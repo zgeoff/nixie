@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -60,7 +61,8 @@ function setupTest() {
         });
 
         waiting.push(entry);
-        void grantNext();
+
+        ignoreRejection(grantNext(), 'the lock request that waits its turn gets the outcome');
       }),
   };
 

@@ -25,7 +25,7 @@ function Call(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >

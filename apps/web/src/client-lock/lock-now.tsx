@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { use } from 'react';
 import type { ReactNode } from 'react';
 import { useCallWhenOn } from '../call/call-context';
@@ -40,7 +41,10 @@ export function LockNow(props: LockNowProps): ReactNode {
       className={props.className}
       type="button"
       onClick={() => {
-        void handleClick();
+        ignoreRejection(
+          handleClick(),
+          'probeOtherCall handles a refused query, and the lock itself never throws',
+        );
       }}
     >
       Lock now

@@ -138,7 +138,7 @@ test('it shows each task as paused when the pause begins after the list loaded',
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
         }}
         type="button"
       >
@@ -182,7 +182,7 @@ test('it shows a task as running again when another client resumed it alone', as
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
         }}
         type="button"
       >

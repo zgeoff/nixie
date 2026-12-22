@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { bindClipboard } from '../computer/bind-clipboard';
@@ -80,19 +81,25 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
     const running = new AbortController();
 
     if (element !== null) {
-      void runComputerWatch({
-        client: nixie.client,
-        target: element,
-        loadViewer: props.loadViewer,
-        signal: running.signal,
-        onState: setState,
-        onViewer: setViewer,
-        onCopy: (text) => {
-          if (isHoldingNow.current) {
-            void copyToClipboard(text, setUncopied);
-          }
-        },
-      });
+      ignoreRejection(
+        runComputerWatch({
+          client: nixie.client,
+          target: element,
+          loadViewer: props.loadViewer,
+          signal: running.signal,
+          onState: setState,
+          onViewer: setViewer,
+          onCopy: (text) => {
+            if (isHoldingNow.current) {
+              ignoreRejection(
+                copyToClipboard(text, setUncopied),
+                'text that the browser would not copy shows with a button',
+              );
+            }
+          },
+        }),
+        'the page shows a failed watch in place of the picture',
+      );
     }
 
     return () => {
@@ -174,7 +181,8 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
       takeover.kind === 'watching'
     ) {
       hasAutoTakeOver.current = true;
-      void takeOver();
+
+      ignoreRejection(takeOver(), 'a failed take-over shows a message');
     }
   });
 
@@ -202,7 +210,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
         {isHolding ? (
           <button
             onClick={() => {
-              void handBack();
+              ignoreRejection(handBack(), 'a failed hand-back shows a message');
             }}
             type="button"
           >
@@ -212,7 +220,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
           <button
             disabled={state.kind !== 'watching' || takeover.kind === 'taking'}
             onClick={() => {
-              void takeOver();
+              ignoreRejection(takeOver(), 'a failed take-over shows a message');
             }}
             type="button"
           >
@@ -224,7 +232,10 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
             Your browser would not copy the text that the computer copied.{' '}
             <button
               onClick={() => {
-                void copyToClipboard(uncopied, setUncopied);
+                ignoreRejection(
+                  copyToClipboard(uncopied, setUncopied),
+                  'text that the browser would not copy stays with its button',
+                );
               }}
               type="button"
             >

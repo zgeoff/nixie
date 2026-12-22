@@ -1,5 +1,6 @@
 import type { TaskControl } from '@heynixie/task-control';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { formatSessionRelease } from '../coding/format-session-release';
@@ -52,8 +53,8 @@ export function TaskControls(props: TaskControlsProps): ReactNode {
   const release = isCodingOn ? formatSessionRelease(task.session) : null;
 
   const refreshList = (): void => {
-    void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
-    void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+    queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
+    queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
   };
 
   const sent = useMutation({
@@ -161,7 +162,7 @@ function StopConfirmation(props: StopConfirmationProps): ReactNode {
           The actions the stop cancels did not load.{' '}
           <button
             onClick={() => {
-              void actions.refetch();
+              ignoreRejection(actions.refetch(), 'the query keeps its own error');
             }}
             type="button"
           >

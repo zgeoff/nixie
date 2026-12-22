@@ -20,7 +20,7 @@ function setupTest() {
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
         }}
         type="button"
       >

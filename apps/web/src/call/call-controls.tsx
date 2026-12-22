@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
@@ -51,7 +52,7 @@ export function CallControls(): ReactNode {
         disabled={isHangingUp}
         name="hang-up"
         onClick={() => {
-          void hangUp();
+          ignoreRejection(hangUp(), 'a failed hang up shows an alert');
         }}
         type="button"
       >

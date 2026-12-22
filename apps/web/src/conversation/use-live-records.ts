@@ -56,7 +56,8 @@ export function useLiveRecords(thread: string, afterSequence: number | undefined
         // a read after a reset can fail, so the stream's next open reads again
         if (reset.current.isPending) {
           reset.current.isPending = false;
-          void queryClient.invalidateQueries();
+
+          queryClient.invalidateQueries();
         }
       },
       onRecord: (record) => {
@@ -77,7 +78,8 @@ export function useLiveRecords(thread: string, afterSequence: number | undefined
           reset.current.isPending = true;
 
           setRecords([record]);
-          void queryClient.invalidateQueries();
+
+          queryClient.invalidateQueries();
 
           return;
         }

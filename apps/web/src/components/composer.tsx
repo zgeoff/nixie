@@ -1,5 +1,6 @@
 import type { SpanState } from '@heynixie/contract';
 import { buildSpanState } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { useAttachedAudio } from '../audio/use-attached-audio';
@@ -60,7 +61,7 @@ export function Composer(props: ComposerProps): ReactNode {
   const hasAudio = props.hasAudio === true;
 
   const attachFiles = (files: readonly File[]): void => {
-    void attached.attach(files);
+    ignoreRejection(attached.attach(files), 'an image that fails to load shows a notice');
 
     if (hasAudio) {
       attachedAudio.attach(files);
@@ -127,7 +128,11 @@ export function Composer(props: ComposerProps): ReactNode {
           rows={3}
           value={message.text}
         />
-        <ImagePickers onPick={(files) => void attached.attach(files)} />
+        <ImagePickers
+          onPick={(files) => {
+            ignoreRejection(attached.attach(files), 'an image that fails to load shows a notice');
+          }}
+        />
         {hasAudio ? <AudioPicker onPick={attachedAudio.attach} /> : null}
         <button className={sendButton} disabled={attached.isPending || !isHydrated} type="submit">
           Send

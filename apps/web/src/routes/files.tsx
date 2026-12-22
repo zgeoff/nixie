@@ -27,14 +27,14 @@ function Files(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
       <FileGallery
         kind={search.kind}
         onKindChange={(kind) => {
-          void navigate({ search: kind === undefined ? {} : { kind } });
+          navigate({ search: kind === undefined ? {} : { kind } });
         }}
       />
     </SignedInPage>

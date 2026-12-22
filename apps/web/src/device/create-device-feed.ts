@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { applyDeviceEvent } from './apply-device-event';
 import { initialDeviceEvents } from './initial-device-events';
@@ -124,7 +125,10 @@ export function createDeviceFeed(options: DeviceFeedOptions): DeviceFeed {
 
     if (isStale && state.stopResizeTimer === null) {
       state.stopResizeTimer = options.startTimer(() => {
-        void sendSize();
+        ignoreRejection(
+          sendSize(),
+          'a size that did not reach the server goes again with the next one',
+        );
       }, resizeDelayMs);
     }
   };
@@ -137,49 +141,52 @@ export function createDeviceFeed(options: DeviceFeedOptions): DeviceFeed {
     // a stream that another tab held may have been open, and this one sends its size again
     state.isOpen = false;
 
-    void subscribeToDeviceEvents({
-      client: options.client,
-      readPixels: () => state.viewPixels ?? readScreenPixels(),
-      onConnection: (connection) => {
-        if (state.controller !== controller) {
-          return;
-        }
+    ignoreRejection(
+      subscribeToDeviceEvents({
+        client: options.client,
+        readPixels: () => state.viewPixels ?? readScreenPixels(),
+        onConnection: (connection) => {
+          if (state.controller !== controller) {
+            return;
+          }
 
-        // a refusal means the session is gone, so the device keeps nothing it showed
-        if (connection === 'refused') {
-          state.isOpen = false;
+          // a refusal means the session is gone, so the device keeps nothing it showed
+          if (connection === 'refused') {
+            state.isOpen = false;
 
-          setEvents({ ...initialDeviceEvents, connection });
+            setEvents({ ...initialDeviceEvents, connection });
 
-          return;
-        }
+            return;
+          }
 
-        setEvents({ ...state.events, connection });
+          setEvents({ ...state.events, connection });
 
-        if (connection !== 'open') {
-          state.isOpen = false;
+          if (connection !== 'open') {
+            state.isOpen = false;
 
-          return;
-        }
+            return;
+          }
 
-        if (!state.isOpen) {
-          state.isOpen = true;
-          state.openings += 1;
-          state.resizedPixels = null;
-        }
+          if (!state.isOpen) {
+            state.isOpen = true;
+            state.openings += 1;
+            state.resizedPixels = null;
+          }
 
-        scheduleSize();
-      },
-      onEvent: (event) => {
-        if (state.controller !== controller) {
-          return;
-        }
+          scheduleSize();
+        },
+        onEvent: (event) => {
+          if (state.controller !== controller) {
+            return;
+          }
 
-        setEvents(applyDeviceEvent(state.events, event));
-      },
-      signal: controller.signal,
-      startTimer: options.startTimer,
-    });
+          setEvents(applyDeviceEvent(state.events, event));
+        },
+        signal: controller.signal,
+        startTimer: options.startTimer,
+      }),
+      'the connection state shows a stream that failed, and it opens again',
+    );
   };
 
   const stop = (): void => {

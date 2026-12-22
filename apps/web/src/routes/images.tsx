@@ -32,7 +32,7 @@ function Images(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
@@ -40,13 +40,13 @@ function Images(): ReactNode {
         <ImageGallery
           isAll={search.all === true}
           onAllChange={(isAll) => {
-            void navigate({ search: makeAllSearch(isAll) });
+            navigate({ search: makeAllSearch(isAll) });
           }}
           onClose={() => {
-            void navigate({ search: makeImageSearch(undefined) });
+            navigate({ search: makeImageSearch(undefined) });
           }}
           onOpen={(image) => {
-            void navigate({ search: makeImageSearch(image) });
+            navigate({ search: makeImageSearch(image) });
           }}
           openImage={search.image}
         />

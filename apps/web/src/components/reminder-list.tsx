@@ -1,5 +1,6 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -32,7 +33,7 @@ export function ReminderList(): ReactNode {
           The reminders did not load.{' '}
           <button
             onClick={() => {
-              void listed.refetch();
+              ignoreRejection(listed.refetch(), 'the query keeps its own error');
             }}
             type="button"
           >

@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect } from 'react';
 import type { DeferSettings } from '../approval/build-defer-times';
 import { useDeferSettings } from '../approval/use-defer-settings';
@@ -54,10 +55,10 @@ export function useCallApprovals(thread: string | null): CallApprovals {
     items: reads.flatMap((read) => read.data?.proposals ?? []),
     defer,
     refresh: () => {
-      void refetchList();
+      ignoreRejection(refetchList(), 'the query keeps its own error');
 
       for (const read of reads) {
-        void read.refetch();
+        ignoreRejection(read.refetch(), 'the query keeps its own error');
       }
     },
   };

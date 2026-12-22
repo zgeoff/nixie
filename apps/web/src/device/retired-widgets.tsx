@@ -1,6 +1,7 @@
 import type { ContractInputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
@@ -65,7 +66,7 @@ export function RetiredWidgets(): ReactNode {
         <button
           type="button"
           onClick={() => {
-            void list.refetch();
+            ignoreRejection(list.refetch(), 'the query keeps its own error');
           }}
         >
           Try again

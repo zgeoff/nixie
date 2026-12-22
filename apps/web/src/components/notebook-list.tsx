@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { findNoteSearchProblem } from '../notebook/find-note-search-problem';
@@ -72,7 +73,7 @@ export function NotebookList(props: NotebookListProps): ReactNode {
     return (
       <EnrolForm
         onEnrolled={() => {
-          void queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
+          queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
         }}
       />
     );
@@ -130,7 +131,7 @@ export function NotebookList(props: NotebookListProps): ReactNode {
           <p>The notes can&apos;t load.</p>
           <button
             onClick={() => {
-              void listed.refetch();
+              ignoreRejection(listed.refetch(), 'the query keeps its own error');
             }}
             type="button"
           >
@@ -179,7 +180,7 @@ export function NotebookList(props: NotebookListProps): ReactNode {
           <button
             disabled={listed.isFetchingNextPage}
             onClick={() => {
-              void listed.fetchNextPage();
+              ignoreRejection(listed.fetchNextPage(), 'the query keeps its own error');
             }}
             type="button"
           >

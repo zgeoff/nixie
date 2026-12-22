@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
 import type { ListedTask } from '../task/use-live-task-list';
@@ -33,7 +34,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
     <Conversation
       {...messageOptions}
       composerNotice={renderComposerNotice(task, read.isError, () => {
-        void read.refetch();
+        ignoreRejection(read.refetch(), 'the query keeps its own error');
       })}
       taskHeader={
         task === undefined ? undefined : (

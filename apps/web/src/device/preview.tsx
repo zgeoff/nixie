@@ -1,6 +1,7 @@
 // oxlint-disable-next-line import/no-unassigned-import -- Vite emits the standalone preview stylesheet from this entry.
 import '../styles.css';
 import { screenContentSchema } from '@heynixie/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
@@ -73,5 +74,11 @@ async function runPreview(): Promise<void> {
   Reflect.set(globalThis, '__nixieReady', true);
 }
 
-// oxlint-disable-next-line unicorn/prefer-top-level-await -- The preview runs as a classic script, which has no top-level await.
-void runPreview();
+// The program that draws the preview reads the errors of the page.
+const background = createBackgroundWork({
+  onError: (error) => {
+    globalThis.reportError(error);
+  },
+});
+
+background.run('draw the preview', runPreview);

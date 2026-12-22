@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
@@ -89,7 +90,7 @@ export function NoteView(props: NoteViewProps): ReactNode {
     return (
       <EnrolForm
         onEnrolled={() => {
-          void queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
+          queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
         }}
       />
     );
@@ -192,7 +193,7 @@ export function NoteView(props: NoteViewProps): ReactNode {
           isLoadingMore={read.isFetchingNextPage}
           note={first.note}
           onLoadMore={() => {
-            void loadMore();
+            ignoreRejection(loadMore(), 'the query result holds the error of a failed page');
           }}
           showPrivate={props.showPrivate}
         />

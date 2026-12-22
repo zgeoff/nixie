@@ -1,5 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { askAssertion } from '../passkey/ask-assertion';
 import type { LockState, LockView } from './client-lock-context';
@@ -49,7 +50,7 @@ export function createClientLock(options: LockOptions) {
   };
 
   const check = () => {
-    void readStatus(false);
+    ignoreRejection(readStatus(false), 'readStatus turns each failure into a lock state');
   };
 
   const cover = () => {
@@ -271,7 +272,8 @@ export function createClientLock(options: LockOptions) {
     }
 
     lastActivityMs = nowMs;
-    void readStatus(true);
+
+    ignoreRejection(readStatus(true), 'readStatus turns each failure into a lock state');
   };
 
   const onStorage = (event: StorageEvent) => {

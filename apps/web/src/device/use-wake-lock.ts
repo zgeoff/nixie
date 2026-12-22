@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect } from 'react';
 
 // Keeps the screen awake while the device shows something. The browser drops a wake lock when the
@@ -29,18 +30,26 @@ export function useWakeLock(isActive: boolean): void {
 
     const handleVisibility = (): void => {
       if (globalThis.document.visibilityState === 'visible' && held.lock?.released !== false) {
-        void acquire();
+        ignoreRejection(
+          acquire(),
+          "a refused request leaves the screen to the device's own sleep setting",
+        );
       }
     };
 
-    void acquire();
+    ignoreRejection(
+      acquire(),
+      "a refused request leaves the screen to the device's own sleep setting",
+    );
+
     globalThis.document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       held.isStopped = true;
 
       globalThis.document.removeEventListener('visibilitychange', handleVisibility);
-      void held.lock?.release();
+
+      ignoreRejection(held.lock?.release(), 'a lock that is released already needs no release');
     };
   }, [isActive]);
 }

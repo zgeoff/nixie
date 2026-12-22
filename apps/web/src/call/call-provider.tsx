@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import { ClientLockContext } from '../client-lock/client-lock-context';
@@ -68,7 +69,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
           snapshot.phase === 'starting' ||
           snapshot.phase === 'asking'))
     ) {
-      void endCall();
+      ignoreRejection(endCall(), 'a failed hang up still ends the call on this page');
     }
   }, [session, lock?.phase, lock?.pending, snapshot.phase]);
 
@@ -97,7 +98,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
       }
     };
 
-    void hold();
+    ignoreRejection(hold(), 'a refused lock only hides this call from the other tabs');
 
     return () => {
       lifetime.resolve();
@@ -128,7 +129,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
   // again, and the old one is never taken
   useEffect(() => {
     if (reconnectedAtMs !== null) {
-      void refetchView();
+      ignoreRejection(refetchView(), 'the query keeps its own error');
     }
   }, [reconnectedAtMs, refetchView]);
 

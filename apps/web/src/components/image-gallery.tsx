@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { css } from '../styled-system/css';
@@ -69,7 +70,7 @@ export function ImageGallery(props: ImageGalleryProps): ReactNode {
   const handleForgotten = useCallback(
     (image: string) => {
       setForgotten((earlier) => new Set([...earlier, image]));
-      void refetch();
+      ignoreRejection(refetch(), 'the query keeps its own error');
     },
     [refetch],
   );
@@ -78,7 +79,7 @@ export function ImageGallery(props: ImageGalleryProps): ReactNode {
     return (
       <EnrolForm
         onEnrolled={() => {
-          void queryClient.resetQueries({ queryKey: nixie.queryUtils.images.list.key() });
+          queryClient.resetQueries({ queryKey: nixie.queryUtils.images.list.key() });
         }}
       />
     );
@@ -106,7 +107,7 @@ export function ImageGallery(props: ImageGalleryProps): ReactNode {
           <p>The images can&apos;t load.</p>
           <button
             onClick={() => {
-              void listed.refetch();
+              ignoreRejection(listed.refetch(), 'the query keeps its own error');
             }}
             type="button"
           >
@@ -133,7 +134,7 @@ export function ImageGallery(props: ImageGalleryProps): ReactNode {
           key={listed.data?.pages.length}
           isLoading={listed.isFetchingNextPage}
           onLoad={() => {
-            void listed.fetchNextPage();
+            ignoreRejection(listed.fetchNextPage(), 'the query keeps its own error');
           }}
         />
       ) : null}
