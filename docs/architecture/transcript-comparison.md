@@ -61,6 +61,5 @@ sends the model. Either change calls for a new recording, which the
 [runbook for recording v1](../runbooks/record-v1-for-the-comparison.md) makes. The recorder masks
 v1's random IDs, which would otherwise differ between two recordings of the same v1 commit.
 
-Two drivers hold the script, one for v1 and one for v2. A change to the script needs a change to
-both drivers, the recording and the expected differences together. Without that, the comparison
-lines up two different conversations.
+When you change the script, change both drivers, record v1 again and update the expected differences
+in the same change.
