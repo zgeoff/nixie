@@ -190,7 +190,7 @@
     "@zgeoff/bun-test-react": "0.3.0",
     "@zgeoff/chex": "catalog:",
     "@zgeoff/commitlint-config": "0.1.2",
-    "@zgeoff/diet": "0.3.13",
+    "@zgeoff/diet": "0.3.15",
     "@zgeoff/format-codemod": "0.4.2",
     "@zgeoff/oxlint-config": "0.16.13",
     "@zgeoff/rig": "catalog:",
