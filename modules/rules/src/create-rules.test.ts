@@ -638,6 +638,44 @@ test('it lists a rule that names an unknown effect with its issue', async () => 
   });
 });
 
+test('it lists a rule you retired with the issue of the unknown effect it names', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no buying', ruling: 'deny', effects: ['wallet.purchase'] },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  await ctx.owner.act('rules.change', {
+    kind: 'retire',
+    rule: written.value.rule,
+    base: written.value.version,
+  });
+
+  const listed = await ctx.owner.act('rules.list', { state: 'retired' });
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [{ type: 'rules.rule', id: expect.any(String) }],
+    value: [
+      {
+        rule: written.value.rule,
+        item: expect.any(String),
+        version: 1,
+        state: 'retired',
+        atMs: expect.any(Number),
+        body: { name: 'no buying', ruling: 'deny', effects: ['wallet.purchase'] },
+        issues: [
+          'it names wallet.purchase, which no installed feature has, so that name matches no action until a feature that has it is installed',
+        ],
+      },
+    ],
+  });
+});
+
 test('it stops matching an allow rule once it expires', async () => {
   const ctx = await setupTest();
 

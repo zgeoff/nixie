@@ -2,10 +2,13 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { NixieClient } from '@heynixie/contract';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
+import { startNixieHost } from '../src/start/start-nixie-host.ts';
+import { systemIDs } from '../src/start/system-ids.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readStoredThreads } from '../src/test-utils/recover/read-stored-threads.ts';
 import { removeContainers } from '../src/test-utils/recover/remove-containers.ts';
@@ -13,6 +16,7 @@ import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
 import { waitForKill } from '../src/test-utils/recover/wait-for-kill.ts';
 
 async function setupTest() {
+  const dayMs = 86_400_000;
   const folder = createTempDir('recover-task').path;
 
   const model = await startTurnModel(
@@ -50,6 +54,55 @@ async function setupTest() {
       started.push(process);
 
       return process;
+    },
+
+    // Creates a task that repeats each day, on a clock two days behind, and pauses nixie. So the
+    // task is overdue when a later nixie starts, and waits for that nixie to resume.
+    writeOverdueTask: async () => {
+      const opened = await startNixieHost(
+        {
+          dataPath: join(folder, 'nixie.db'),
+          rootKeyPath: join(folder, 'root.key'),
+          zone: 'UTC',
+        },
+        {
+          clock: { ...systemClock, now: () => systemClock.now() - 2 * dayMs },
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+        },
+      );
+
+      invariant(opened.kind === 'started', `the start was refused: ${JSON.stringify(opened)}`);
+      registerTestCleanup(() => opened.nixie.stop());
+
+      // half a day away from now, so no time of the task comes while the test runs
+      const at = new Date(systemClock.now() + dayMs / 2).toISOString().slice(11, 16);
+
+      const created = await opened.nixie.you.act('tasks.create', {
+        name: 'Gutters',
+        brief: 'Check the gutters.',
+        when: {
+          on: 'time.repeats',
+          match: { schedule: { repeat: { frequency: 'daily', at: [at] } } },
+        },
+      });
+
+      const paused = await opened.nixie.you.act('kernel.pause', {});
+
+      await opened.nixie.stop();
+
+      invariant(created.kind === 'done', `the task was not created: ${JSON.stringify(created)}`);
+      invariant(paused.kind === 'done', `nixie did not pause: ${JSON.stringify(paused)}`);
+    },
+    resume: (you: NixieClient) => you.act('kernel.resume', {}),
+    readNextAtMs: async (you: NixieClient) => {
+      const listed = await you.act('tasks.list', {});
+
+      invariant(listed.kind === 'done', `nixie listed no tasks: ${JSON.stringify(listed)}`);
+
+      return listed.value.tasks.map((task) => task.nextAtMs);
     },
     createTask: (you: NixieClient) =>
       you.act('tasks.create', { name: 'Watering', brief: 'Water each bed.' }),
@@ -146,3 +199,47 @@ test.each([
     expect(after).toHaveLength(1);
   },
 );
+
+test('it starts a repeating task once, and keeps its next time, after a kill before the commit of its start', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOverdueTask();
+
+  const faultPoint = 'before-commit:tasks.run-opened';
+
+  await using first = await ctx.start(faultPoint);
+
+  const token = await ctx.nixie.enrol(first);
+
+  // the kill can cut the resume too, and its own failure names the fault point
+  const resuming = Promise.allSettled([ctx.resume(ctx.nixie.connect(first, token))]);
+
+  await waitForKill(first, faultPoint);
+  await resuming;
+
+  const atKill = await ctx.readTaskThreads();
+
+  await using second = await ctx.start(null);
+
+  const you = ctx.nixie.connect(second, token);
+
+  const reported = await ctx.readReported(you);
+  const nextAtMs = await ctx.readNextAtMs(you);
+
+  const readAtMs = Date.now();
+
+  await second.stop('SIGTERM');
+
+  const after = await ctx.readTaskThreads();
+
+  expect({ atKill, reported, nextAtMs }).toStrictEqual({
+    atKill: [],
+    reported: {
+      texts: ['Report from the task "Gutters":\n\nThe beds are watered.', 'The beds are watered.'],
+      tasks: [['Gutters', 'waiting']],
+    },
+    nextAtMs: [expect.toBeWithin(readAtMs, readAtMs + 86_400_000)],
+  });
+
+  expect(after).toHaveLength(1);
+});

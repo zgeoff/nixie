@@ -45,16 +45,8 @@ export async function startInstalledNixie() {
     invariant(started.kind === 'started', JSON.stringify(started));
     onTestFinished(() => started.nixie.stop());
 
-    const readTexts = async () => {
-      const read = await started.nixie.you.act('conversation.read', {});
-
-      return read.kind === 'done'
-        ? read.value.flatMap((message) => (message.state === 'present' ? [message.text] : []))
-        : [];
-    };
-
-    return { nixie: started.nixie, requests: scripted.requests, readTexts };
+    return { nixie: started.nixie, requests: scripted.requests };
   };
 
-  return { store, start };
+  return { start };
 }

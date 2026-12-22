@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import type { TestRuntime } from '@heynixie/sandbox-docker/test-utils';
-import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { ModelHostPorts } from '../model-guest/start-model-from-settings.ts';
 import { readModelGuest } from './read-model-guest.ts';
@@ -17,10 +16,6 @@ type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
 export type JourneyTurn = (body: string) => JourneyAnswer | Promise<JourneyAnswer>;
 
 export interface JourneyModelOptions {
-  // The turns of each task by its name. A request whose system prompt names the task gets the
-  // task's next turn; every other request gets the conversation's.
-  readonly tasks?: Readonly<Record<string, readonly JourneyTurn[]>>;
-
   // Runs the model's code in Docker sandboxes of the test image, as nixie start does with a code
   // image set. Without it nixie has no code image.
   readonly hasCode?: boolean;
@@ -38,11 +33,8 @@ export interface JourneyModel {
   // the guest the release build writes.
   readonly ports: ModelHostPorts;
 
-  // The body of each conversation request the model got, in order.
+  // The body of each request the model got, in order.
   readonly requests: readonly string[];
-
-  // The body of each request of each task, by the task's name, in order.
-  readonly taskRequests: Readonly<Record<string, readonly string[]>>;
 
   // The ID of each code sandbox this model's nixie created, in order, across restarts.
   readonly codeSandboxIDs: readonly string[];
@@ -61,13 +53,6 @@ interface CodeRuntimeHolder {
   runtime: Promise<TestRuntime> | null;
 }
 
-// The requests and the turns left of the conversation, whose name is null, or of one task.
-interface JourneyRoute {
-  readonly name: string | null;
-  readonly requests: string[];
-  readonly left: JourneyTurn[];
-}
-
 // Writes a scripted model's key into folder and returns the model. Each request runs the release
 // guest as a process of this host, through the host broker, and the next turn answers it. A request
 // past the last turn gets an error, so a re-delivery shows as an extra request.
@@ -80,18 +65,13 @@ export async function writeJourneyModel(
 
   await writeFile(keyPath, `${MODEL_KEY}\n`);
 
-  const conversation: JourneyRoute = { name: null, requests: [], left: [...turns] };
+  const requests: string[] = [];
+  const left = [...turns];
   const codeSandboxIDs: string[] = [];
 
   // Opened by the first code run and kept across restarts, so a test that runs no code needs no
   // Docker, and a restarted nixie finds the sandboxes its last run left.
   const code: CodeRuntimeHolder = { runtime: null };
-
-  const tasks = Object.entries(options.tasks ?? {}).map(([name, taskTurns]): JourneyRoute => ({
-    name,
-    requests: [],
-    left: [...taskTurns],
-  }));
 
   const answer = async (url: string, init: RequestInit) => {
     const request = new Request(url, init);
@@ -103,11 +83,9 @@ export async function writeJourneyModel(
       'the broker sent the model a request without the key',
     );
 
-    const system = readSystemText(body);
-    const route = tasks.find((task) => system.includes(task.name ?? '')) ?? conversation;
-    const turn = route.left.shift();
+    const turn = left.shift();
 
-    route.requests.push(body);
+    requests.push(body);
 
     const scriptedAnswer = turn === undefined ? null : await turn(body);
     const answers = scriptedAnswer === null ? [] : [buildMessagesStream(scriptedAnswer)];
@@ -190,18 +168,9 @@ export async function writeJourneyModel(
         }),
       readGuestScript: readModelGuest,
     },
-    requests: conversation.requests,
-    taskRequests: Object.fromEntries(
-      tasks.map((task) => [String(task.name), task.requests] as const),
-    ),
+    requests,
     codeSandboxIDs,
   };
-}
-
-function readSystemText(body: string): string {
-  const parsed: unknown = JSON.parse(body);
-
-  return isRecord(parsed) ? JSON.stringify(parsed['system'] ?? '') : '';
 }
 
 // Code runs as root with a writable work folder, as the code image's VM gives it. The end of the

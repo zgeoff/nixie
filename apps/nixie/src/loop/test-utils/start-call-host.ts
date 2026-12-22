@@ -7,7 +7,6 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
-import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 
@@ -18,7 +17,7 @@ export interface CallHostPlan {
   readonly serviceURL: string;
   readonly provider: ModelProvider;
 
-  // The service's HTTP client; the process that starts the host passes its own fetch.
+  // The service's HTTP client; the test that starts the host passes its own fetch.
   readonly fetch: (url: URL, init: RequestInit) => Promise<Response>;
 }
 
@@ -28,29 +27,16 @@ export interface CallState {
   readonly entries: readonly { readonly kind: string; readonly detail: unknown }[];
 }
 
-interface CallEntry {
-  readonly kind: string;
-  readonly detail: unknown;
-  readonly text: string | null;
-}
-
-// What a test reads back of a task: its own transcript, the conversation's, and each task's state.
-export interface TaskState {
-  readonly task: readonly CallEntry[];
-  readonly conversation: readonly CallEntry[];
-  readonly tasks: readonly { readonly state: string; readonly report: string | null }[];
-}
-
 // The name the model calls the probe operation by.
 export const PROBE_TOOL_NAME = 'probe_wait';
 
-// One key for every process a test starts, so each opens the same log.
+// One key for every host a test starts, so each opens the same log.
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 const DEPS = { clock: systemClock, ids: systemIDs };
 
 // The standard distribution's host plan, with one synthetic tool added to the assistant's reach
-// that waits on a service, started on a SQLite file as the distribution starts it. A test kills the
-// process while the tool waits, and starts it again on the same file.
+// that waits on a service, started on a SQLite file as the distribution starts it. A test stops the
+// host while the tool waits, and starts it again on the same file.
 export async function startCallHost(plan: CallHostPlan) {
   const config = {
     dataPath: plan.dataPath,
@@ -96,56 +82,9 @@ export async function startCallHost(plan: CallHostPlan) {
   const nixie = started.nixie;
   const owner = nixie.you;
 
-  const readEntries = async (threadID: string) => {
-    const transcript = await owner.act('agent.transcript', { threadID });
-
-    invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
-
-    return transcript.value.map((entry) => ({
-      kind: entry.kind,
-      detail: entry.detail,
-      text: entry.text,
-    }));
-  };
-
   return {
     host: nixie.host,
-
-    // Stops the host, and with it the search it ran on.
-    stop: async () => {
-      await nixie.stop();
-    },
     post: (text: string) => owner.act('conversation.post', { text }),
-    startTask: async (name: string, brief: string) => {
-      const task = await owner.act('tasks.create', { name, brief });
-
-      invariant(task.kind === 'done', `the task create ended ${task.kind}`);
-
-      return task.value.taskID;
-    },
-    readTaskState: async (): Promise<TaskState> => {
-      const first = await owner.act('tasks.list', { include: 'all' });
-
-      invariant(first.kind === 'done', `the task list ended ${first.kind}`);
-
-      const taskIDs = first.value.tasks.map((view) => view.taskID);
-
-      invariant(taskIDs.length === 1, `the test reads one task, not ${taskIDs.length}`);
-
-      // The task's transcript first, so a turn it shows as ended has its report in the others.
-      const threadID = await readRunThreadID(nixie);
-      const task = await readEntries(threadID);
-      const conversation = await readEntries(CONVERSATION_THREAD_ID);
-      const listed = await owner.act('tasks.list', { include: 'all' });
-
-      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
-
-      return {
-        task,
-        conversation,
-        tasks: listed.value.tasks.map((view) => ({ state: view.state, report: view.report })),
-      };
-    },
     readState: async (): Promise<CallState> => {
       // The transcript first, so a turn it shows as ended has its reply in the conversation read.
       const transcript = await owner.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
@@ -186,17 +125,4 @@ function buildProbeFeature(plan: CallHostPlan) {
   });
 
   return kit.feature({ operations: { 'probe.wait': wait } });
-}
-
-const THREAD_WAIT_MS = 2000;
-
-// The thread of the test's one run, which carries the task's ID and the run's.
-async function readRunThreadID(nixie: NixieHost): Promise<string> {
-  for await (const event of nixie.you.follow(0, AbortSignal.timeout(THREAD_WAIT_MS))) {
-    if (event.kind === 'threads.opened' && event.subject.id.startsWith('tasks/')) {
-      return event.subject.id;
-    }
-  }
-
-  throw new Error('the task opened no thread');
 }

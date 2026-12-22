@@ -449,6 +449,83 @@ test("it starts a waiting task no sooner than the host's clock reaches its time"
   expect([waiting?.state, earlyRequests]).toStrictEqual(['waiting', 0]);
 });
 
+test('it starts a task the model scheduled once you approve, and reports to you once, when its time passed while nixie was stopped', async () => {
+  const at = new Date(Date.now() + 3_600_000).toISOString();
+
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'tasks_create',
+          input: {
+            name: 'Compare kettles',
+            brief: 'Compare three kettles and report the quietest.',
+            when: { on: 'time.at', match: { at } },
+          },
+        },
+      ],
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+    {
+      text: 'I asked to schedule it.',
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+    { text: 'Scheduled.', when: (request) => !request.system.includes('Compare kettles') },
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.create'] });
+  await ctx.post('Compare the kettles in an hour.');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(2);
+  });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(async () => {
+    const shown = await ctx.readConversationTexts();
+
+    expect(shown.at(-1)).toBe('Scheduled.');
+  });
+
+  const requestsBeforeStop = ctx.readTaskRequests().length;
+
+  await ctx.restart(Date.now() + 7_200_000);
+
+  const texts = await waitFor(async () => {
+    const shown = await ctx.readConversationTexts();
+
+    expect(shown.at(-1)).toBe('Noted.');
+
+    return shown;
+  });
+
+  const task = await ctx.readTask('Compare kettles');
+
+  expect({
+    requestsBeforeStop,
+    requests: ctx.readTaskRequests().length,
+    texts,
+    state: task?.state,
+  }).toStrictEqual({
+    requestsBeforeStop: 0,
+    requests: 1,
+    texts: [
+      'Compare the kettles in an hour.',
+      'I asked to schedule it.',
+      'Scheduled.',
+      'Report from the task "Compare kettles":\n\nThe kettles are compared.',
+      'Noted.',
+    ],
+    state: 'done',
+  });
+});
+
 test("it gives a task the regular tools and a way back to its starter, and the conversation the tasks tools but a task's own", async () => {
   const ctx = await setupTest([
     {

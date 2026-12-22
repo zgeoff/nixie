@@ -522,6 +522,7 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
 test('it shows the model a skill fenced as outside text before the first call to a tool it covers', async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
+    { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
     { text: 'It is morning.' },
   ]);
 
@@ -534,12 +535,23 @@ test('it shows the model a skill fenced as outside text before the first call to
   await ctx.post('Is it time to water?');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
-  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /<tool-result source=\\"untrusted\\" fence=\\"[0-9a-f]{12}\\">[^]*Water before nine\./u,
-  );
+  expect({
+    shown: JSON.stringify(ctx.requests[1]?.messages.at(-1)),
+    retried: ctx.requests[2]?.messages.at(-1),
+  }).toStrictEqual({
+    shown: expect.stringMatching(
+      /<tool-result source=\\"untrusted\\" fence=\\"[0-9a-f]{12}\\">[^]*Water before nine\./u,
+    ),
+    retried: expect.objectContaining({
+      role: 'result',
+      name: 'time_now',
+      isError: false,
+      text: expect.stringContaining('"nowMs"'),
+    }),
+  });
 });
 
 test('it tells the model a call that waited for you ran once you approve it, and lets it reply', async () => {
@@ -776,6 +788,48 @@ test('it names the ask rule in the held result of a memory write', async () => {
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
     /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory\.remember; an ask rule outranks any allow rule that also matches\./u,
   );
+});
+
+test('it keeps a memory out of recall until you approve the held call, then tells the model once', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } }],
+      stop: 'calls',
+    },
+    { text: 'I asked you to approve the memory.' },
+    { text: 'Now I remember it.' },
+  ]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('Remember that I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const whileHeld = await ctx.recallSources('waters');
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const approved = await ctx.recallSources('waters');
+
+  const notices = ctx
+    .readUserTexts(2)
+    .filter((text) =>
+      text.includes(
+        'Your call to memory.remember that waited for the owner was approved, and it ran.',
+      ),
+    );
+
+  expect({
+    whileHeld,
+    approved: approved.map((item) => item.text),
+    notices: notices.length,
+  }).toStrictEqual({ whileHeld: [], approved: ['Waters before nine'], notices: 1 });
 });
 
 test('it asks you again when the conversation repeats a call you declined', async () => {

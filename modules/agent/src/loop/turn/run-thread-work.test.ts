@@ -26,6 +26,13 @@ async function setupTest(options: GardenOptions = {}) {
         record.kind === 'request-started' ? [record.purpose] : [],
       );
     },
+
+    // How each request ended that got no answer.
+    readRequestOutcomes: async () => {
+      const records = await garden.readRecords();
+
+      return records.flatMap((record) => (record.kind === 'request-ended' ? [record.outcome] : []));
+    },
   };
 }
 
@@ -546,23 +553,32 @@ test('it hands the feature what an interrupted request used, which model it went
   await ctx.interrupt();
   await ctx.settle();
 
-  expect(ctx.requestEnds).toStrictEqual([
-    {
-      threadID: 'bed',
-      run: null,
-      turnID: expect.any(String),
-      requestID: expect.any(String),
-      startedAtMs,
-      purpose: 'turn',
-      isAnswered: false,
-      usage,
-      source,
-    },
-  ]);
+  const outcomes = await ctx.readRequestOutcomes();
+
+  expect({ ends: ctx.requestEnds, outcomes }).toStrictEqual({
+    ends: [
+      {
+        threadID: 'bed',
+        run: null,
+        turnID: expect.any(String),
+        requestID: expect.any(String),
+        startedAtMs,
+        purpose: 'turn',
+        isAnswered: false,
+        usage,
+        source,
+      },
+    ],
+    outcomes: ['interrupted'],
+  });
 });
 
 test('it ends a request that a restart cut, tells the feature when it began, and answers once', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({
+    readContext: () => [
+      () => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.', sources: [] }]),
+    ],
+  });
 
   const cut = ctx.scriptHeld({ text: 'Half an answer' });
 
@@ -579,15 +595,25 @@ test('it ends a request that a restart cut, tells the feature when it began, and
   await ctx.crashNow();
 
   const log = await ctx.readLog();
+  const outcomes = await ctx.readRequestOutcomes();
+
+  const words = [
+    { role: 'user' as const, text: expect.stringContaining('Robin likes plums.') },
+    { role: 'user' as const, text: expect.stringContaining('Hi.') },
+  ];
 
   expect({
     ends: ctx.requestEnds.map((end) => [end.isAnswered, end.startedAtMs]),
+    outcomes,
+    sent: ctx.requests.map((request) => request.messages),
     log,
   }).toStrictEqual({
     ends: [
       [false, startedAtMs],
       [true, startedAtMs + 60_000],
     ],
+    outcomes: ['interrupted'],
+    sent: [words, words],
     log: ['said: The whole answer.', 'turn finished'],
   });
 });

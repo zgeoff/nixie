@@ -47,7 +47,7 @@ function isSwitchedOn(value: string | undefined): boolean {
 function formatUnreadMessage(): string {
   return [
     "nixie's test preload could not read the command line, because this host has no /proc, so it refused a bare `bun test`.",
-    'Instead, run `bun run test <file>` or `bun run test:heavy <file>`, which go through rig.',
+    'Instead, run `bun run test <file>`, which goes through rig.',
     '',
   ].join('\n');
 }

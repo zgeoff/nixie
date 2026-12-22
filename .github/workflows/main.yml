@@ -33,32 +33,6 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
 
-  # the tests that need a process of their own, and the journeys over a whole nixie
-  test-heavy:
-    needs: [pick-tests, checks]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-heavy'] }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      # CI never commits; skip hook install and execution.
-      LEFTHOOK: 0
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: Heavy tests
-        run: bun run test:heavy
-
   # the tests of what only a real container proves: its isolation, its limits and its clean-up
   test-docker:
     needs: [pick-tests, checks]
@@ -66,6 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      # CI never commits; skip hook install and execution.
       LEFTHOOK: 0
     steps:
       - name: Checkout
