@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useId } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../act/build-act-query.ts';
+import { buildActKey } from '../act/build-act-query.ts';
+import { runRead } from '../act/run-read.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { Contents } from './format-action-contents.ts';
@@ -18,9 +20,14 @@ const muted = css({ color: 'textMuted' });
 // goes. A failed read hides what came before it, since a forget may have been what set it off.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
+  const openingID = useId();
+  const input = { actionID: props.actionID };
 
+  // The key is this opening's own. A read still in flight as the part closes keeps its cached words
+  // until it ends, and the next opening would show them.
   const read = useQuery({
-    ...buildActQuery(nixie, 'kernel.result', { actionID: props.actionID }),
+    queryKey: [...buildActKey('kernel.result'), input, openingID],
+    queryFn: () => runRead(nixie, 'kernel.result', input),
     gcTime: 0,
   });
 

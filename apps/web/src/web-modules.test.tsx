@@ -76,7 +76,7 @@ test('it says nothing of backups when approving a forget changes nothing', () =>
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
 });
 
-test('it keeps the program off the card that asks to run code until you open it, then keeps it up to date', async () => {
+test('it keeps the program off the card that asks to run code until you open it, and shows an edit of the input as it comes', async () => {
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
@@ -110,13 +110,13 @@ test('it keeps the program off the card that asks to run code until you open it,
   await rendered.findByText('print(9)');
 
   stub.updateValue('kernel.result', {
-    result: { kind: 'done', actionID: 'action-9', value: null },
+    result: null,
     input: { kind: 'present', value: { program: 'print(10)' } },
   });
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+    event: buildMockWireEvent({ eventKind: 'kernel.action-edited' }),
   });
 
   await rendered.findByText('print(10)');

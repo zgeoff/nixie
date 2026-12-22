@@ -41,6 +41,10 @@ const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity'
 
 const batchDelayMs = 1000;
 
+// The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
+// none stays on the page while the new read is on its way.
+const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
+
 // Holds the tab's one live stream above every page, so a route change keeps it open.
 export function LiveProvider(props: LiveProviderProps): ReactNode {
   const nixie = useNixieClient();
@@ -69,6 +73,10 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             batcher.schedule(operation);
 
             return Promise.resolve();
+          }
+
+          if (eventKind === 'events.erased' && erasableOperations.has(operation)) {
+            return queryClient.resetQueries({ queryKey: buildActKey(operation) });
           }
 
           return readAgain(queryClient, buildActKey(operation));

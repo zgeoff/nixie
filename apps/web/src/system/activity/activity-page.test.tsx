@@ -152,6 +152,60 @@ test('it says that an open row was forgotten as soon as it is', async () => {
   );
 });
 
+test('it hides what an open row held as soon as something is forgotten, while it reads the row again', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  ctx.stub.hold('kernel.result');
+  ctx.pushEvent('events.erased');
+
+  await rendered.findByText('Loading…');
+
+  expect(rendered.queryByText('nine', { exact: false })).not.toBeInTheDocument();
+});
+
+test('it drops what a row held when you close it while it reads the row again', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  const opened = ctx.countReads();
+
+  ctx.stub.hold('kernel.result');
+  ctx.pushEvent('kernel.action-settled');
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBeGreaterThan(opened);
+  });
+
+  await ctx.user.click(row);
+  await ctx.user.click(row);
+
+  expect(rendered.getByText('Loading…')).toBeInTheDocument();
+  expect(rendered.queryByText('nine', { exact: false })).not.toBeInTheDocument();
+});
+
 test('it hides what an open row held when nixie fails to read it again after a forget', async () => {
   const ctx = setupTest();
 
