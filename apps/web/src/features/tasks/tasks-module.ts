@@ -19,9 +19,12 @@ export const tasksModule: WebModule = {
     { eventKindPrefix: 'time.', operations: ['tasks.list'] },
     { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
 
-    // a task whose turn was interrupted waits, and works again as its next turn opens
+    // a task whose turn was interrupted waits, and works again once a message reaches it
     { eventKindPrefix: 'agent.turn-ended', operations: ['tasks.list'] },
     { eventKindPrefix: 'agent.input', operations: ['tasks.list'] },
+
+    // your message to the conversation also moves the next time of a task that waits for quiet
+    { eventKindPrefix: 'threads.delivered', operations: ['tasks.list'] },
   ],
   erasingOperations: ['tasks.forget'],
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
