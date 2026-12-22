@@ -317,8 +317,6 @@ test('it refuses a runtime change that is not a mandate over the ID of a mandate
     reason: 'a stand-in change',
   });
 
-  await Promise.allSettled([change]);
-
   await expect(change).rejects.toThrow('belongs to a mandate');
 });
 

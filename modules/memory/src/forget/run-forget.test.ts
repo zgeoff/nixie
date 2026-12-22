@@ -175,8 +175,6 @@ test('it rejects a forget bound to a version the item has moved past', async () 
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await forget.catch(() => {});
-
   await expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
@@ -197,8 +195,6 @@ test('it rejects a second forget of a forgotten item', async () => {
     target: item,
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
-
-  await forget.catch(() => {});
 
   await expect(forget).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

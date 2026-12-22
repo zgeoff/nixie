@@ -226,8 +226,6 @@ test('it reports a failed reset as the server failing, and never resolves done',
 
   const run = reset.run();
 
-  await Promise.allSettled([run]);
-
   await expect(run).rejects.toThrowWithMessage(AggregateError, 'a part failed to stop');
 
   expect(onFailure).toHaveBeenCalledExactlyOnceWith(expect.any(AggregateError));

@@ -810,8 +810,6 @@ test('it refuses an enrolment code issued before a reset', async () => {
     tokenDelivery: 'bearer',
   });
 
-  await Promise.allSettled([enrol]);
-
   await expect(enrol).rejects.toMatchObject({ code: 'ENROLMENT_CODE_INVALID' });
 });
 

@@ -277,8 +277,6 @@ test('#memory.listMoments refuses a caller with no session', async () => {
     includeRetired: false,
   });
 
-  await listed.catch(() => {});
-
   await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
@@ -289,8 +287,6 @@ test('#memory.listMoments answers a signed-in caller with MEMORY_NOT_STARTED bef
   const listed = buildTestClient(ctx.url, laptop.token).memory.listMoments({
     includeRetired: false,
   });
-
-  await listed.catch(() => {});
 
   await expect(listed).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
@@ -412,8 +408,6 @@ test('#memory.readMoment refuses a destroyed moment', async () => {
   const read = buildTestClient(ctx.url, laptop.token).memory.readMoment({
     momentID: kept.momentID,
   });
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });
@@ -629,8 +623,6 @@ test.each([
 
     const read = buildTestClient(ctx.url, token).memory.readMoment({ momentID: kept.momentID });
 
-    await read.catch(() => {});
-
     await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   },
 );
@@ -667,8 +659,6 @@ test.each([
 
     const span = buildTestClient(ctx.url, token).memory.readMomentSpan({ momentID: kept.momentID });
 
-    await span.catch(() => {});
-
     await expect(span).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   },
 );
@@ -680,8 +670,6 @@ test('#memory.readMomentSpan refuses a moment that does not exist', async () => 
   const span = buildTestClient(ctx.url, laptop.token).memory.readMomentSpan({
     momentID: 'zzzzzzzzzz',
   });
-
-  await span.catch(() => {});
 
   await expect(span).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });

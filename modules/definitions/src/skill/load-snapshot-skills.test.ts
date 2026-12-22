@@ -162,8 +162,6 @@ test('it refuses a stored skill whose files hold a value that is not text', asyn
 
   const read = loadSnapshotSkills(ctx.writer.db, seeded.inForce.snapshotHash);
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ issues: [{ path: ['SKILL.md'] }] });
 });
 
@@ -193,8 +191,6 @@ test('it refuses a stored skill whose frontmatter lacks a field', async () => {
   );
 
   const read = loadSnapshotSkills(ctx.writer.db, seeded.inForce.snapshotHash);
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toMatchObject({ issues: [{ path: ['description'] }] });
 });

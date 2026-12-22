@@ -1200,8 +1200,6 @@ test('#approvals.readImage refuses a screen picture ID that names no screen clic
 
   const refused = ctx.client.approvals.readImage({ imageID: `screen-${String(other.sequence)}` });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
 });
 

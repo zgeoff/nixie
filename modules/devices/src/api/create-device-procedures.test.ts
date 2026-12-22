@@ -1678,8 +1678,6 @@ test('it refuses an event from a region that shows no page', async () => {
     wake: false,
   });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   region.stop();

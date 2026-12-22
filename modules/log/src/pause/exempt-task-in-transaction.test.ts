@@ -22,8 +22,6 @@ test('it throws when nixie is not paused', async () => {
     }),
   );
 
-  await Promise.allSettled([exempt]);
-
   await expect(exempt).rejects.toThrowWithMessage(Error, /nixie is not paused/u);
 });
 

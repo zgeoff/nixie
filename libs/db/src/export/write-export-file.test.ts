@@ -154,8 +154,6 @@ test('it refuses a link at the path and leaves its target alone', async () => {
 
   const write = ctx.write(ctx.path, ctx.rows);
 
-  await Promise.allSettled([write]);
-
   await expect(write).rejects.toBeInstanceOf(ExportPathExistsError);
 
   const text = await Bun.file(target).text();

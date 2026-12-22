@@ -40,7 +40,5 @@ test('it refuses a second version with the same hash', async () => {
     sql`insert into task_definition_versions (definition_hash, definition_id, form, files)
     values ('hash-1', 'water-plants', '{}', '{}')`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
 });

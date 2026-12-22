@@ -50,8 +50,6 @@ test('#calls.start refuses a second call while one runs', async () => {
 
   const second = ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await Promise.allSettled([second]);
-
   await expect(second).rejects.toMatchObject({ code: 'CALL_RUNNING' });
 });
 
@@ -61,8 +59,6 @@ test('#calls.start answers FEATURE_OFF when the server holds no calls module', a
 
   const client = buildTestClient(api.url, owner.token);
   const refused = client.calls.start({ clientActionID: crypto.randomUUID() });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });
@@ -74,8 +70,6 @@ test('#calls.start answers VOICE_OFF when the voice config is left out', async (
   const client = buildTestClient(api.url, owner.token);
   const refused = client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'VOICE_OFF' });
 });
 
@@ -86,8 +80,6 @@ test('#calls.start answers SPEECH_UNAVAILABLE when no speech layer is wired', as
   const client = buildTestClient(api.url, owner.token);
   const refused = client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'SPEECH_UNAVAILABLE' });
 });
 
@@ -97,8 +89,6 @@ test('#calls.start names voice/voice.yaml when the definitions hold no price', a
 
   const client = buildTestClient(api.url, owner.token);
   const refused = client.calls.start({ clientActionID: crypto.randomUUID() });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({
     code: 'VOICE_PRICE_MISSING',
@@ -111,8 +101,6 @@ test('#calls.start refuses a caller that has no session', async () => {
 
   const anonymous = buildTestClient(ctx.url);
   const refused = anonymous.calls.start({ clientActionID: crypto.randomUUID() });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -198,8 +186,6 @@ test('#calls.get refuses a call that does not exist', async () => {
 
   const refused = ctx.client.calls.get({ callID: 'nothing' });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
@@ -212,8 +198,6 @@ test('#calls.connect refuses a session that does not carry the call', async () =
     callID: started.callID,
   });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'NOT_CARRYING_SESSION' });
 });
 
@@ -221,8 +205,6 @@ test('#calls.connect refuses a call that does not exist', async () => {
   const ctx = await setupTest();
 
   const refused = ctx.client.calls.connect({ callID: 'nothing' });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
@@ -347,8 +329,6 @@ test('#calls.hangUp refuses a call that does not exist', async () => {
     clientActionID: crypto.randomUUID(),
   });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
@@ -364,8 +344,6 @@ test('#calls.connect refuses a session that is revoked right after its check pas
   );
 
   const refused = ctx.client.calls.connect({ callID: started.callID });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
@@ -472,8 +450,6 @@ test('#calls.answer refuses a ring that has ended', async () => {
     clientActionID: crypto.randomUUID(),
   });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
@@ -484,8 +460,6 @@ test('#calls.answer refuses a call that does not exist', async () => {
     callID: 'nothing',
     clientActionID: crypto.randomUUID(),
   });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
@@ -617,8 +591,6 @@ test.each([
   const owner = await createDeviceSession(api.context, 'phone');
 
   const refused = row.run(buildTestClient(api.url, owner.token));
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });

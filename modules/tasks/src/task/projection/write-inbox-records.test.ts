@@ -99,8 +99,6 @@ test('it refuses a record of a kind outside the inbox', async () => {
     { kind: 'turn_finished', definitions: { snapshotHash: 'sha256:test' }, thread: 'conversation' },
   ]);
 
-  await write.catch(() => {});
-
   await expect(write).rejects.toThrowWithMessage(
     Error,
     'a turn_finished record is not an inbox record',
@@ -113,8 +111,6 @@ test('it refuses a record for a task that does not exist', async () => {
   const write = writeInboxRecords(ctx.context, [
     { kind: 'owner_message', definitions: { snapshotHash: 'sha256:test' }, thread: 'task-404' },
   ]);
-
-  await write.catch(() => {});
 
   await expect(write).rejects.toThrowWithMessage(Error, 'no task has the ID task-404');
 });
@@ -129,8 +125,6 @@ test('it refuses a record for a task that is done', async () => {
   const write = writeInboxRecords(ctx.context, [
     { kind: 'owner_message', definitions: { snapshotHash: 'sha256:test' }, thread: 'conversation' },
   ]);
-
-  await write.catch(() => {});
 
   await expect(write).rejects.toThrowWithMessage(
     Error,
@@ -147,8 +141,6 @@ test('it refuses a record for a task that is closed', async () => {
   const write = writeInboxRecords(ctx.context, [
     { kind: 'owner_message', definitions: { snapshotHash: 'sha256:test' }, thread: taskID },
   ]);
-
-  await write.catch(() => {});
 
   await expect(write).rejects.toThrowWithMessage(
     Error,

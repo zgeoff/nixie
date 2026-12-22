@@ -48,7 +48,5 @@ test('it rejects a record with no key', async () => {
 
   const removal = removeTestRecordKey(ctx.log, plain.sequence);
 
-  await removal.catch(() => {});
-
   await expect(removal).rejects.toThrow('has no key');
 });

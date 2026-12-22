@@ -101,8 +101,6 @@ test('it removes the secret of a grant whose sandbox create failed', async () =>
     }),
   );
 
-  await Promise.allSettled([created]);
-
   await expect(created).rejects.toThrow('no capacity');
 
   expect(ctx.stub.removedSecrets).toStrictEqual(['nixie-model-new']);

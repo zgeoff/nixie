@@ -322,8 +322,6 @@ test('it closes the speech session when the charge transaction throws', async ()
     probeCaller: probeStubbedCaller,
   });
 
-  await Promise.allSettled([connecting]);
-
   await expect(connecting).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
 
   expect({

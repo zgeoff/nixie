@@ -255,8 +255,6 @@ test('it refuses a reset before any definitions are in force, and stops no work'
     log: () => {},
   });
 
-  await Promise.allSettled([reset]);
-
   await expect(reset).rejects.toThrowWithMessage(
     Error,
     'no definitions are in force yet, so the reset has nothing to start from',

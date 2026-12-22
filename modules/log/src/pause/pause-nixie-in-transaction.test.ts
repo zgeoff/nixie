@@ -189,8 +189,6 @@ test('it refuses a restore pause with no recovery ID', async () => {
     }),
   );
 
-  await Promise.allSettled([pause]);
-
   await expect(pause).rejects.toThrowWithMessage(Error, 'a restore pause needs a recovery ID');
 });
 
@@ -205,8 +203,6 @@ test('it refuses an owner pause with a recovery ID', async () => {
       definitions: ctx.definitions,
     }),
   );
-
-  await Promise.allSettled([pause]);
 
   await expect(pause).rejects.toThrowWithMessage(Error, 'only a restore pause takes a recovery ID');
 });

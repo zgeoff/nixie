@@ -208,8 +208,6 @@ test('#resolve refuses a rule with no conflict as not found', async () => {
 
   const resolved = ctx.client.resolve({ ruleID: 'ask-mail', keep: 'nixie' });
 
-  await Promise.allSettled([resolved]);
-
   await expect(resolved).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
@@ -217,8 +215,6 @@ test('#resolve refuses with DEFINITIONS_NOT_STARTED before the definitions start
   const ctx = await setupTest();
 
   const resolved = ctx.unstartedClient.resolve({ ruleID: 'ask-mail', keep: 'nixie' });
-
-  await Promise.allSettled([resolved]);
 
   await expect(resolved).rejects.toMatchObject({ code: 'DEFINITIONS_NOT_STARTED' });
 });
@@ -371,8 +367,6 @@ test('#proposals.approve refuses a proposal it has no record of as not found', a
 
   const approved = ctx.client.proposals.approve({ proposalID: 'p-missing' });
 
-  await Promise.allSettled([approved]);
-
   await expect(approved).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
@@ -386,8 +380,6 @@ test('#proposals.reject refuses a proposal you answered as closed', async () => 
     proposalID: proposal.proposalID,
     reason: 'Not this week.',
   });
-
-  await Promise.allSettled([rejected]);
 
   await expect(rejected).rejects.toMatchObject({ code: 'PROPOSAL_CLOSED' });
 });

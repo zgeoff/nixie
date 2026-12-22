@@ -72,7 +72,5 @@ test('it fails when the config sets no spendStop', async () => {
 
   const run = ctx.runCommand(['spend', 'raise', '--turns', '9']);
 
-  await Promise.allSettled([run]);
-
   await expect(run).rejects.toThrow();
 });

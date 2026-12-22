@@ -76,8 +76,6 @@ test('it refuses a record of a kind outside the inbox', async () => {
     ]),
   );
 
-  await write.catch(() => {});
-
   await expect(write).rejects.toThrowWithMessage(
     Error,
     'a turn_finished record is not an inbox record',

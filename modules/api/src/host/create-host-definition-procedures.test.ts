@@ -22,8 +22,6 @@ test('#resolve refuses while the server holds no definitions context', async () 
     .createClient(false)
     .resolve({ definitionID: 'water-the-tomatoes', keep: 'repo' });
 
-  await Promise.allSettled([resolved]);
-
   await expect(resolved).rejects.toMatchObject({ code: 'DEFINITIONS_NOT_STARTED' });
 });
 
@@ -35,8 +33,6 @@ test('#resolve refuses a definition that has no conflict', async () => {
   const resolved = ctx
     .createClient(true)
     .resolve({ definitionID: 'water-the-tomatoes', keep: 'repo' });
-
-  await Promise.allSettled([resolved]);
 
   await expect(resolved).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

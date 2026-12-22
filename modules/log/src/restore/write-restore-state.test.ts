@@ -162,8 +162,6 @@ test('it fails before a restore moves on when the emptied holding marker cannot 
     { state: 'replacing' },
   );
 
-  await write.catch(() => {});
-
   await expect(write).rejects.toThrowWithMessage(Error, 'EIO: i/o error, fsync');
 });
 

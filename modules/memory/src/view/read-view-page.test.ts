@@ -266,8 +266,6 @@ test('it rejects a cursor that no page returned', async () => {
 
   const page = ctx.memory.store.view.readPage({ state: 'active', after: 'page-two' });
 
-  await page.catch(() => {});
-
   await expect(page).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
 });
 

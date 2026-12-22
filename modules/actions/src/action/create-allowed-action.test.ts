@@ -84,8 +84,6 @@ test('it refuses a call the decision point did not allow', async () => {
     decision: { outcome: 'ask', stage: 9, rule: null },
   });
 
-  await create.catch(() => {});
-
   await expect(create).rejects.toThrowWithMessage(
     Error,
     'a call the decision point answered ask queues nothing',

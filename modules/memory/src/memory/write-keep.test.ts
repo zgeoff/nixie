@@ -77,8 +77,6 @@ test('it refuses a keep of an item that does not exist', async () => {
     writeInTransaction: () => Promise.resolve(),
   });
 
-  await keep.catch(() => {});
-
   await expect(keep).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 

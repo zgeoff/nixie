@@ -184,8 +184,6 @@ test('it fails the transaction when a second task takes the definition of the fi
     },
   ]);
 
-  await Promise.allSettled([second]);
-
   await expect(second).rejects.toThrow();
 
   const result = await ctx.readTasks();

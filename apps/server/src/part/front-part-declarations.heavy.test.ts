@@ -398,8 +398,6 @@ test('it keeps the key and the record when the code sandbox will not go, so the 
     sequence: ctx.call.sequence,
   });
 
-  await forgotten.catch(() => {});
-
   await expect(forgotten).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
 
   ctx.nixie.signalStop();

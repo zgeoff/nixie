@@ -152,8 +152,6 @@ test('it rejects an undo that brings back text too long for the 2,000-token pinn
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await undo.catch(() => {});
-
   await expect(undo).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 

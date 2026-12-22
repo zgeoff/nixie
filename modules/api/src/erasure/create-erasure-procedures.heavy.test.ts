@@ -52,8 +52,6 @@ test('#erasure.readStuck refuses until the erasure runner starts', async () => {
 
   const read = ctx.client.erasure.readStuck();
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ code: 'ERASURE_NOT_STARTED' });
 });
 
@@ -63,8 +61,6 @@ test('#erasure.retryStuck refuses a caller with no session', async () => {
   ctx.setErasure(ctx.port);
 
   const retry = buildTestClient(ctx.url).erasure.retryStuck();
-
-  await retry.catch(() => {});
 
   await expect(retry).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

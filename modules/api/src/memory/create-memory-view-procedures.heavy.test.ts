@@ -216,8 +216,6 @@ test('#memory.listItems refuses a cursor that no page returned', async () => {
     after: 'page-two',
   });
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
 });
 
@@ -225,8 +223,6 @@ test('#memory.listItems refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
   const read = buildTestClient(ctx.url).memory.listItems({ state: 'active' });
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -379,8 +375,6 @@ test('#memory.readItem refuses an item that does not exist', async () => {
 
   const read = buildTestClient(ctx.url, laptop.token).memory.readItem({ itemID: 'no-such-item' });
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
@@ -389,8 +383,6 @@ test('#memory.findItems refuses a search before the memory store starts', async 
   const laptop = await createDeviceSession(api.context, 'laptop');
 
   const read = buildTestClient(api.url, laptop.token).memory.findItems({ query: 'cello' });
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });

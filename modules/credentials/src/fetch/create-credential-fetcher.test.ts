@@ -52,8 +52,6 @@ test('it sends nothing when the send check refuses', async () => {
 
   const sending = ctx.send('https://service.test/data');
 
-  await Promise.allSettled([sending]);
-
   await expect(sending).rejects.toThrow('the credential was removed');
 
   expect(ctx.sends).toStrictEqual([]);
@@ -108,8 +106,6 @@ test('it refuses another host that resolves to a private address', async () => {
 
   const sending = send('https://other.test/mcp');
 
-  await Promise.allSettled([sending]);
-
   await expect(sending).rejects.toThrow('not a public address');
 
   expect(reached).toStrictEqual([]);
@@ -131,8 +127,6 @@ test('it refuses the paired host when it resolves outside the range', async () =
   );
 
   const sending = send('https://tracker.test/mcp');
-
-  await Promise.allSettled([sending]);
 
   await expect(sending).rejects.toThrow('not a public address');
 });

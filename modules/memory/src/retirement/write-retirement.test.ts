@@ -112,8 +112,6 @@ test('it rejects a retirement of a retired item', async () => {
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await retire.catch(() => {});
-
   await expect(retire).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 

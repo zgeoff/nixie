@@ -80,8 +80,6 @@ test('#memory.previewForget refuses a version the item moved past', async () => 
 
   const preview = client.memory.previewForget(item);
 
-  await preview.catch(() => {});
-
   await expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
@@ -91,8 +89,6 @@ test('#memory.previewForget refuses an item that does not exist', async () => {
 
   const client = buildTestClient(ctx.url, laptop.token);
   const preview = client.memory.previewForget({ itemID: 'no-such-item', version: 1 });
-
-  await preview.catch(() => {});
 
   await expect(preview).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
@@ -537,8 +533,6 @@ test('#memory.forget refuses a caller with no session', async () => {
     version: 1,
   });
 
-  await forget.catch(() => {});
-
   await expect(forget).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
@@ -595,8 +589,6 @@ test('#memory.previewForgetRetired refuses a caller with no session', async () =
   const ctx = await setupTest();
 
   const preview = buildTestClient(ctx.url).memory.previewForgetRetired();
-
-  await preview.catch(() => {});
 
   await expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -780,8 +772,6 @@ test('#memory.forgetRetired refuses a target listed twice', async () => {
     ],
   });
 
-  await forget.catch(() => {});
-
   await expect(forget).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
@@ -897,8 +887,6 @@ test('#memory.readForgetStatus refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
   const status = buildTestClient(ctx.url).memory.readForgetStatus({ itemIDs: ['item-a'] });
-
-  await status.catch(() => {});
 
   await expect(status).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

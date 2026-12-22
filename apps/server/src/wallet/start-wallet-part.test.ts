@@ -172,8 +172,6 @@ test('it refuses a card entry with WALLET_OFF where there is no wallet section',
 
   const added = ctx.addCard(ctx.card);
 
-  await Promise.allSettled([added]);
-
   await expect(added).rejects.toMatchObject({ code: 'WALLET_OFF' });
 });
 
@@ -234,8 +232,6 @@ test('it refuses to mark a purchase that is not unconfirmed as never charged', a
 
   const marked = ctx.current().wallet.markNotCharged({ purchase: 'lk7m2x9c4b' });
 
-  await Promise.allSettled([marked]);
-
   await expect(marked).rejects.toMatchObject({ code: 'NOT_UNCONFIRMED' });
 });
 
@@ -245,8 +241,6 @@ test('it answers the wallet procedures with FEATURE_OFF while the wallet is off'
   await ctx.registerPasskey();
 
   const spending = ctx.current().wallet.spending({ month: '2026-12' });
-
-  await Promise.allSettled([spending]);
 
   await expect(spending).rejects.toMatchObject({
     code: 'FEATURE_OFF',

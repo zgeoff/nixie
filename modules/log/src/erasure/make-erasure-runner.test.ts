@@ -245,8 +245,6 @@ test('it finishes the images of a record before the record after a crash, when e
 
   const failed = record.finish('p');
 
-  await Promise.allSettled([failed]);
-
   await expect(failed).rejects.toThrow('crash at erasure.cleaned');
 
   const openAtCrash = await ctx.readOpenCount();

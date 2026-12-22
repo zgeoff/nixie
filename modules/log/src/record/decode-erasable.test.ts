@@ -28,8 +28,6 @@ test('it refuses fields sealed under another key ID', async () => {
 
   const decode = decodeErasable(ctx.key, 'key-2', sealed);
 
-  await decode.catch(() => {});
-
   await expect(decode).rejects.toThrow();
 });
 
@@ -40,8 +38,6 @@ test('it refuses sealed fields with a changed byte', async () => {
   sealed[sealed.length - 1] = (sealed.at(-1) ?? 0) ^ 1;
 
   const decode = decodeErasable(ctx.key, 'key-1', sealed);
-
-  await decode.catch(() => {});
 
   await expect(decode).rejects.toThrow();
 });

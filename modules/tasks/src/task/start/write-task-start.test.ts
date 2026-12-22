@@ -206,8 +206,6 @@ test('it leaves no task and no brief when the brief record fails to write', asyn
 
   const started = ctx.start('Tide tables', 'Find the high tides for Saturday.', failing);
 
-  await Promise.allSettled([started]);
-
   await expect(started).rejects.toThrow('the definitions are gone');
 
   const records = await ctx.readStartRecords(before);

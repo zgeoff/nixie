@@ -99,8 +99,6 @@ test('#files.read answers FILE_FORGOTTEN for an image whose record a forget remo
 
   const refused = ctx.client.files.read({ file: 'im4k9q2x7a' });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({ code: 'FILE_FORGOTTEN' });
 });
 
@@ -152,8 +150,6 @@ test('#files.read answers FILE_NOT_FOUND for an unknown ID', async () => {
 
   const refused = ctx.client.files.read({ file: 'zzzzzzzzzz' });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({
     code: 'FILE_NOT_FOUND',
   });
@@ -169,8 +165,6 @@ test('#files.read answers FILE_NOT_FOUND for a file ID where the server holds no
   });
 
   const refused = bare.client.files.read({ file: seeded.files[0]?.file ?? '' });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({
     code: 'FILE_NOT_FOUND',
@@ -212,8 +206,6 @@ test('#files.read answers FILE_FORGOTTEN after a forget of the run record', asyn
 
   const refused = ctx.client.files.read({ file: seeded.files[0]?.file ?? '' });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({
     code: 'FILE_FORGOTTEN',
   });
@@ -224,8 +216,6 @@ test('#files.read refuses a call with no session', async () => {
 
   const client = buildTestClient(ctx.url);
   const refused = client.files.read({ file: 'zzzzzzzzzz' });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({
     code: 'UNAUTHORIZED',

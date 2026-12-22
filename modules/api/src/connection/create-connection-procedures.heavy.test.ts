@@ -308,8 +308,6 @@ test('#connections.registerClient refuses an action ID that another input used',
     origin: ctx.origin,
   });
 
-  await reused.catch(() => {});
-
   await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
@@ -330,8 +328,6 @@ test.each([
     clientSecret: 'secret-value-1',
     origin: ctx.origin,
   });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({ code: row.code });
 });
@@ -396,8 +392,6 @@ test('#connections.removeClient refuses a client that a connection or a consent 
     clientActionID: crypto.randomUUID(),
     client: 'q7m2x9k4ta',
   });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({ code: 'CLIENT_IN_USE' });
 });
@@ -494,8 +488,6 @@ test.each([
     connection: null,
   });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
@@ -537,8 +529,6 @@ test.each([
 
   const refused = ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
@@ -550,8 +540,6 @@ test('#connections.finishConsent carries the error code of Google in a failed ex
   ctx.state.finished = { kind: 'token_exchange_failed', providerError: 'invalid_grant' };
 
   const refused = ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({
     code: 'TOKEN_EXCHANGE_FAILED',
@@ -619,8 +607,6 @@ test('#connections.forget refuses a connection that is unknown', async () => {
     connection: 'zzzzzzzzzz',
   });
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
 });
 
@@ -646,8 +632,6 @@ test('#connections.list refuses until the connections start', async () => {
 
   const listed = ctx.client.connections.list();
 
-  await listed.catch(() => {});
-
   await expect(listed).rejects.toMatchObject({ code: 'CONNECTIONS_NOT_STARTED' });
 });
 
@@ -657,8 +641,6 @@ test('#connections.list refuses a caller with no session', async () => {
   ctx.setConnections(ctx.port);
 
   const listed = buildTestClient(ctx.url).connections.list();
-
-  await listed.catch(() => {});
 
   await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -675,8 +657,6 @@ test('#connections.registerClient refuses a caller with no session before it rea
     clientSecret: 'secret-value-1',
     origin: ctx.origin,
   });
-
-  await refused.catch(() => {});
 
   await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -696,8 +676,6 @@ test.each(['list', 'readSetup'] as const)(
     };
 
     const answer = answers[procedure]();
-
-    await Promise.allSettled([answer]);
 
     await expect(answer).rejects.toMatchObject({
       code: 'FEATURE_OFF',
@@ -736,8 +714,6 @@ test.each(['readSetup', 'registerClient', 'startConsent'] as const)(
     };
 
     const answer = answers[procedure]();
-
-    await Promise.allSettled([answer]);
 
     await expect(answer).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 

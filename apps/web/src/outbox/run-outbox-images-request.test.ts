@@ -14,7 +14,5 @@ test('it rejects with the error of a request that fails', async () => {
 
   const second = runOutboxImagesRequest('readwrite', (store) => store.add(['second'], 'message-a'));
 
-  await Promise.allSettled([second]);
-
   await expect(second).rejects.toMatchObject({ name: 'ConstraintError' });
 });

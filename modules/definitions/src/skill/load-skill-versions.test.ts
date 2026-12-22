@@ -90,8 +90,6 @@ test('it refuses a stored version whose files hold a value that is not text', as
 
   const read = loadSkillVersions(ctx.writer.db, ['a'.repeat(64)]);
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ issues: [{ path: ['SKILL.md'] }] });
 });
 
@@ -106,8 +104,6 @@ test('it refuses a stored version whose frontmatter lacks a field', async () => 
   )`.execute(ctx.writer.db);
 
   const read = loadSkillVersions(ctx.writer.db, ['a'.repeat(64)]);
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toMatchObject({ issues: [{ path: ['description'] }] });
 });

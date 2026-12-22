@@ -72,8 +72,6 @@ test('it requires the exact set of retired instances and keeps the project on a 
     preview: { ...ctx.preview, instances: [] },
   });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   const current = await ctx.client.devices.listRetiredWidgets();
@@ -140,8 +138,6 @@ test('it refuses an action id already used to issue a code', async () => {
   await ctx.client.sessions.issueCode({ clientActionID });
 
   const erase = ctx.client.devices.forgetWidget({ clientActionID, preview: ctx.preview });
-
-  await Promise.allSettled([erase]);
 
   await expect(erase).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 

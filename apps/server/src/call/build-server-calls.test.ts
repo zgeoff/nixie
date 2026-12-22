@@ -51,8 +51,6 @@ test('it answers a call start with VOICE_PRICE_MISSING naming the file, once a s
 
   const refused = api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({
     code: 'VOICE_PRICE_MISSING',
     message: 'voice/voice.yaml in the definitions has no price_per_minute',
@@ -234,8 +232,6 @@ test('it wires the Grok Voice adapter when the voice credential is set, so a sta
   const api = await createTestClient(nixie);
 
   const refused = api.client.calls.start({ clientActionID: crypto.randomUUID() });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'VOICE_PRICE_MISSING' });
 });

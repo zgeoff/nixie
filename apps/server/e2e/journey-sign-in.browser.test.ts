@@ -87,8 +87,6 @@ test('it covers two tabs and Device view, keeps the server locked on reload and 
 
   const listing = client.sessions.list();
 
-  await Promise.allSettled([listing]);
-
   await expect(listing).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   await second.navigate(`${ctx.appURL}/device`);
@@ -100,8 +98,6 @@ test('it covers two tabs and Device view, keeps the server locked on reload and 
   await waitForPage(ctx.view, `document.body.innerText.includes('Enrol this browser')`);
 
   const after = client.sessions.lockState();
-
-  await Promise.allSettled([after]);
 
   await expect(after).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

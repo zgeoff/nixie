@@ -306,8 +306,6 @@ test('#memory.keepMoment answers a signed-in caller with MEMORY_NOT_STARTED befo
     title: 'The night the boiler gave out',
   });
 
-  await keep.catch(() => {});
-
   await expect(keep).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
     cause: { response: { status: 503 } },
@@ -415,8 +413,6 @@ test('#memory.previewMomentDestroy refuses a version the moment moved past', asy
 
   const preview = client.memory.previewMomentDestroy({ momentID: kept.momentID, version: 1 });
 
-  await preview.catch(() => {});
-
   await expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
@@ -449,8 +445,6 @@ test("#memory.previewMomentDestroy refuses a caller with no session, and shows n
     version: 1,
   });
 
-  await preview.catch(() => {});
-
   await expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
@@ -462,8 +456,6 @@ test('#memory.previewMomentDestroy answers a signed-in caller with MEMORY_NOT_ST
     momentID: 'moment-a',
     version: 1,
   });
-
-  await preview.catch(() => {});
 
   await expect(preview).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
@@ -480,8 +472,6 @@ test('#memory.previewMomentDestroy refuses a moment that does not exist', async 
     version: 1,
   });
 
-  await preview.catch(() => {});
-
   await expect(preview).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });
 
@@ -494,8 +484,6 @@ test('#memory.destroyMoment answers a signed-in caller with MEMORY_NOT_STARTED b
     momentID: 'moment-a',
     version: 1,
   });
-
-  await destroy.catch(() => {});
 
   await expect(destroy).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
@@ -843,8 +831,6 @@ test('#memory.destroyMoment refuses a moment that does not exist', async () => {
     momentID: 'no-such-moment',
     version: 1,
   });
-
-  await destroy.catch(() => {});
 
   await expect(destroy).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });

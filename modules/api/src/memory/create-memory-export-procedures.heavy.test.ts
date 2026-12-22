@@ -263,8 +263,6 @@ test('#memory.export refuses a client action ID that another action used', async
 
   const exported = client.memory.export({ clientActionID: '9d4e2b71-3c8a-4f5e-b6d0-1a7c9e3f5b24' });
 
-  await exported.catch(() => {});
-
   await expect(exported).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
@@ -274,8 +272,6 @@ test('#memory.export refuses a caller with no session', async () => {
   const exported = buildTestClient(ctx.url).memory.export({
     clientActionID: '9d4e2b71-3c8a-4f5e-b6d0-1a7c9e3f5b24',
   });
-
-  await exported.catch(() => {});
 
   await expect(exported).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -287,8 +283,6 @@ test('#memory.export refuses an export before the memory store starts', async ()
   const exported = buildTestClient(api.url, laptop.token).memory.export({
     clientActionID: '9d4e2b71-3c8a-4f5e-b6d0-1a7c9e3f5b24',
   });
-
-  await exported.catch(() => {});
 
   await expect(exported).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });

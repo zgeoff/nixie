@@ -33,8 +33,6 @@ test('#recovery.read refuses a caller with no session', async () => {
 
   const read = buildTestClient(ctx.url).recovery.read();
 
-  await Promise.allSettled([read]);
-
   await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 

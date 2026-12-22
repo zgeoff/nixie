@@ -41,8 +41,6 @@ test('it refuses a pause row with an id other than 1', async () => {
   const insert = sql`insert into nixie_pause (id, cause, paused_sequence)
     values (2, 'owner', 1)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
@@ -52,8 +50,6 @@ test('it refuses a restore pause with no recovery ID', async () => {
   const insert = sql`insert into nixie_pause (id, cause, paused_sequence)
     values (1, 'restore', 1)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
@@ -62,8 +58,6 @@ test('it refuses an owner pause with a recovery ID', async () => {
 
   const insert = sql`insert into nixie_pause (id, cause, recovery_id, paused_sequence)
     values (1, 'owner', 'r', 1)`.execute(ctx.db);
-
-  await Promise.allSettled([insert]);
 
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });

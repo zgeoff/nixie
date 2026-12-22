@@ -129,8 +129,6 @@ test('it rolls back the read with its ledger row when the write fails after the 
     throw new Error('the write fails after the ledger folds');
   });
 
-  await Promise.allSettled([attempt]);
-
   await expect(attempt).rejects.toThrow('the write fails after the ledger folds');
 
   const reads = await readMeterReads(ctx.context, ctx.run);

@@ -29,8 +29,6 @@ test('it serves no memory store until the test sets one', async () => {
 
   const read = buildTestClient(ctx.url, laptop.token).memory.readPinnedCore();
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
 

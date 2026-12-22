@@ -94,8 +94,6 @@ test('it refuses a retire that names the revision before a label edit', async ()
 
   const retire = ctx.memory.store.retire({ target: item, provenance: buildMockProvenance() });
 
-  await retire.catch(() => {});
-
   await expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 

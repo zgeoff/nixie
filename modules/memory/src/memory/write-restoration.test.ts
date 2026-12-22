@@ -91,8 +91,6 @@ test('it rejects a restore of an active item', async () => {
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await restore.catch(() => {});
-
   await expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 

@@ -421,8 +421,6 @@ test('it refuses a step record that carries a step key', async () => {
     acknowledged: [],
   });
 
-  await commit.catch(() => {});
-
   await expect(commit).rejects.toThrowWithMessage(
     Error,
     "a step's turn_finished record carries a step key; only its commit does",

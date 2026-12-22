@@ -86,8 +86,6 @@ test('#read refuses an item that does not exist with NOT_FOUND', async () => {
 
   const shown = ctx.client.read({ itemID: '0b8f1d2e-4c6a-4e9b-8d3f-1a2b3c4d5e6f' });
 
-  await shown.catch(() => {});
-
   await expect(shown).rejects.toMatchObject({
     code: 'NOT_FOUND',
     message: 'no memory item has that ID',
@@ -165,8 +163,6 @@ test('#edit refuses text over 6,000 characters as a bad request', async () => {
 
   const edited = ctx.client.edit({ itemID: item.itemID, version: 1, text: 'j'.repeat(6001) });
 
-  await edited.catch(() => {});
-
   await expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
@@ -175,8 +171,6 @@ test('#edit refuses blank text as a bad request', async () => {
   const item = await createMemoryItem(ctx.memory.store, { text: 'Likes jaz' });
 
   const edited = ctx.client.edit({ itemID: item.itemID, version: 1, text: '  ' });
-
-  await edited.catch(() => {});
 
   await expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
@@ -205,8 +199,6 @@ test('#restore refuses an item that is not retired with WRONG_STATE', async () =
   const item = await createMemoryItem(ctx.memory.store, { text: 'Lives in Lisbon' });
 
   const restored = ctx.client.restore({ itemID: item.itemID, version: 1 });
-
-  await restored.catch(() => {});
 
   await expect(restored).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
@@ -260,8 +252,6 @@ test('#forgetAll refuses with MEMORY_NOT_STARTED before the memory store starts'
   const client = createRouterClient(createHostItemProcedures(ctx.context, () => null));
   const forgotten = client.forgetAll();
 
-  await forgotten.catch(() => {});
-
   await expect(forgotten).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
 
@@ -289,8 +279,6 @@ test('#pin refuses an item that does not exist with NOT_FOUND', async () => {
   const ctx = await setupTest();
 
   const pinned = ctx.client.pin({ itemID: '0b8f1d2e-4c6a-4e9b-8d3f-1a2b3c4d5e6f', isPinned: true });
-
-  await pinned.catch(() => {});
 
   await expect(pinned).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

@@ -61,8 +61,6 @@ test('it throws when another holder already claimed the conversation task', asyn
 
   const sent = sendTestMessage(server.context, mock(), 'Say a fruit.');
 
-  await sent.catch(() => {});
-
   await expect(sent).rejects.toThrowWithMessage(Error, 'the conversation had no work to claim');
 });
 

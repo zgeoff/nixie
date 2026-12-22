@@ -39,7 +39,5 @@ test('it refuses an answer that is neither approved nor declined', async () => {
     sql`insert into gap_answers (proposal_id, group_hash, answer, answered_at, answered_sequence)
     values ('p-1', 'group-1', 'lapsed', 1000, 5)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });

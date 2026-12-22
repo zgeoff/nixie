@@ -75,7 +75,5 @@ test('it throws when no task is claimable', async () => {
 
   const claim = claimTestStep(ctx.context);
 
-  await claim.catch(() => {});
-
   await expect(claim).rejects.toThrowWithMessage(Error, 'no task was claimable');
 });

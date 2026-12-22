@@ -181,8 +181,6 @@ test('#memory.retire refuses the version an item had before a label edit', async
     version: 1,
   });
 
-  await retire.catch(() => {});
-
   await expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
@@ -195,8 +193,6 @@ test('#memory.retire refuses an item that does not exist', async () => {
     itemID: 'no-such-item',
     version: 1,
   });
-
-  await retire.catch(() => {});
 
   await expect(retire).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
@@ -229,8 +225,6 @@ test('#memory.retire refuses a client action ID that another change used', async
     version: 1,
   });
 
-  await retire.catch(() => {});
-
   await expect(retire).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
@@ -242,8 +236,6 @@ test('#memory.retire refuses a caller with no session', async () => {
     itemID: 'item-a',
     version: 1,
   });
-
-  await retire.catch(() => {});
 
   await expect(retire).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
@@ -288,8 +280,6 @@ test('#memory.restore refuses an item that is still active', async () => {
     itemID: item.itemID,
     version: 1,
   });
-
-  await restore.catch(() => {});
 
   await expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
@@ -360,8 +350,6 @@ test('#memory.pin refuses a version the item moved past', async () => {
     isPinned: true,
   });
 
-  await pin.catch(() => {});
-
   await expect(pin).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
@@ -380,8 +368,6 @@ test('#memory.pin refuses a pin that takes the pinned core past its budget', asy
     version: 1,
     isPinned: true,
   });
-
-  await pin.catch(() => {});
 
   await expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });

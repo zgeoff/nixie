@@ -25,8 +25,6 @@ test('it refuses a capture state outside open and closed', async () => {
     (capture_id, task_id, step_run_id, role, profile, model, harness, source, state, opened_at)
     values ('c', 't', 's', 'task', 'p', 'm', 'agent-sdk', 'gateway', 'paused', 1)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
@@ -36,8 +34,6 @@ test('it refuses a miss with a count of 0', async () => {
   const insert = sql`insert into turn_input_misses
     (miss_id, task_id, step_run_id, reason, count, created_at)
     values ('m', 't', 's', 'not_received', 0, 1)`.execute(ctx.db);
-
-  await Promise.allSettled([insert]);
 
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
@@ -60,8 +56,6 @@ test('it refuses a second request with the same capture, writer and counter', as
   await insertInput('a');
 
   const second = insertInput('b');
-
-  await Promise.allSettled([second]);
 
   await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });

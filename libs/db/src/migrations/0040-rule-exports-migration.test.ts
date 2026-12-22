@@ -24,7 +24,5 @@ test('it refuses a rule export state outside opened and closed', async () => {
   const insert = sql`insert into rule_exports (export_id, state, updated_at)
     values ('export-a', 'merged', 1)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
   await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });

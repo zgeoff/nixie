@@ -349,8 +349,6 @@ test('it refuses the caller that installs the restore on a restore that stopped 
 
   const start = startWriter({ dataDir: ctx.dataDir, installsRestorePause: true });
 
-  await start.catch(() => {});
-
   await expect(start).rejects.toThrowWithMessage(
     Error,
     `a restore of the data directory ${ctx.dataDir} stopped before it finished, so its databases may come from two backups; run nixie restore again`,

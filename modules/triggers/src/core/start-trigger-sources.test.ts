@@ -125,8 +125,6 @@ test('it aborts and stops the sources already started when a later source fails 
     ctx.core,
   );
 
-  await Promise.allSettled([promise]);
-
   await expect(promise).rejects.toBe(startError);
 
   expect(ctx.started.map((context) => context.signal.aborted)).toStrictEqual([true, true]);
@@ -144,8 +142,6 @@ test('it stops every source and rejects when one stop rejects', async () => {
   );
 
   const promise = sources.stop();
-
-  await Promise.allSettled([promise]);
 
   await expect(promise).rejects.toMatchObject({ errors: [stopError] });
 

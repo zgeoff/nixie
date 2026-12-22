@@ -207,8 +207,6 @@ test('it writes neither erasure.finished nor log_reset before the turn inputs ar
 
   const failed = reset.run();
 
-  await Promise.allSettled([failed]);
-
   await expect(failed).rejects.toThrow('crash at erasure.turn_inputs_removed');
 
   const kinds = await ctx.readKinds();
@@ -243,8 +241,6 @@ test.each<ErasureFaultPoint>([
   reset.effects.crashAt(point);
 
   const failed = reset.run();
-
-  await Promise.allSettled([failed]);
 
   await expect(failed).rejects.toThrow(`crash at ${point}`);
 

@@ -89,8 +89,6 @@ test('it refuses a record whose snapshot hash is empty', async () => {
     { kind: 'owner_message', definitions: { snapshotHash: '' } },
   ]);
 
-  await write.catch(() => {});
-
   await expect(write).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
 });
 
@@ -192,8 +190,6 @@ test('it refuses a second record from the same step', async () => {
   const write = writeRecords(ctx.log, [
     { kind: 'turn_finished', definitions: { snapshotHash: 'sha256:aa11' }, stepKey: 'task-1:s1' },
   ]);
-
-  await write.catch(() => {});
 
   await expect(write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });

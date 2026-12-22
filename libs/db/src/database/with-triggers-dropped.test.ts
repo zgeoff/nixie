@@ -56,8 +56,6 @@ test('it creates the triggers again once the callback returns', async () => {
 
   const remove = sql`delete from entries`.execute(ctx.db);
 
-  await Promise.allSettled([remove]);
-
   await expect(remove).rejects.toThrowWithMessage(Error, 'entries are append-only');
 });
 
@@ -111,8 +109,6 @@ test('it refuses the commit while a row still points at a removed row', async ()
       await sql`delete from entries`.execute(tx);
     }),
   );
-
-  await Promise.allSettled([committed]);
 
   await expect(committed).rejects.toThrowWithMessage(Error, /FOREIGN KEY constraint failed/u);
 });

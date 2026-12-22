@@ -91,8 +91,6 @@ test.each([
 
   const issued = ctx.client.passkeys.challenge({ for: asked });
 
-  await Promise.allSettled([issued]);
-
   await expect(issued).rejects.toMatchObject({ code: 'FEATURE_OFF' });
 });
 
@@ -155,8 +153,6 @@ test.each([
     rules: [{ outcome: 'allow', tools: ['account.sign_in'], vaultGroups: ['household'] }],
     clientActionID: crypto.randomUUID(),
   });
-
-  await Promise.allSettled([proposed]);
 
   await expect(proposed).rejects.toMatchObject({
     code: 'INVALID',

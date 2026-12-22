@@ -126,8 +126,6 @@ test('it rejects a pin of a retired item', async () => {
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await pin.catch(() => {});
-
   await expect(pin).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
@@ -179,8 +177,6 @@ test("it runs the caller's own write before it checks the pinned core's room", a
     writeInTransaction: () => Promise.reject(new Error('the action already ran')),
   });
 
-  await pin.catch(() => {});
-
   await expect(pin).rejects.toThrow('the action already ran');
 });
 
@@ -198,8 +194,6 @@ test('it rejects a new pinned item that takes the pinned core past 2,000 tokens'
     isPinned: true,
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
-
-  await remember.catch(() => {});
 
   await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
@@ -232,8 +226,6 @@ test('it counts the events a new pinned item cites against the pinned core budge
 
   const cited = ctx.memory.store.remember({ text, isPinned: true, provenance, sources });
 
-  await cited.catch(() => {});
-
   await expect(cited).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
@@ -245,8 +237,6 @@ test('it counts the owner name each pinned line shows against the pinned core bu
     isPinned: true,
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
-
-  await remember.catch(() => {});
 
   await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
@@ -330,8 +320,6 @@ test('it rejects a new pinned item whose quote takes the pinned core past 2,000 
     isPinned: true,
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
-
-  await remember.catch(() => {});
 
   await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
@@ -484,8 +472,6 @@ test('it rejects a pin of an item that does not exist', async () => {
     isPinned: true,
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
-
-  await pin.catch(() => {});
 
   await expect(pin).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

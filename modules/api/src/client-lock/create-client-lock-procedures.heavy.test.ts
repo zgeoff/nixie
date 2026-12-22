@@ -74,8 +74,6 @@ test('it refuses a stale activity update after a fresh unlock', async () => {
 
   const refused = ctx.sessions.activity({ generation: 0 });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
 });
 
@@ -91,8 +89,6 @@ test('it refuses a locked passkey assertion on another session with the same gen
   const assertion = await ctx.readAssertion(lock.generation);
 
   const refused = phone.sessions.unlock({ generation: lock.generation, assertion });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({
     code: 'PASSKEY_FAILED',
@@ -138,8 +134,6 @@ test('it refuses an unlock after a newer manual lock', async () => {
 
   const refused = ctx.sessions.unlock({ generation: lock.generation, assertion });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({
     code: 'LOCK_CHANGED',
   });
@@ -169,8 +163,6 @@ test('it refuses activity at expiry after a passive read and an earlier keyboard
 
   const refused = ctx.sessions.activity({ generation });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
 
   const state = await ctx.sessions.lockState();
@@ -184,8 +176,6 @@ test('it refuses a passkey confirmation for a different idle duration', async ()
 
   const refused = ctx.sessions.configureLock({ generation: 0, idleMs: 600_000, assertion });
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'PASSKEY_FAILED' });
 });
 
@@ -197,8 +187,6 @@ test('it lets a locked client sign out and refuses a pending unlock', async () =
   await ctx.sessions.signOut({});
 
   const refused = ctx.sessions.unlock({ generation: lock.generation, assertion });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({
     code: 'UNAUTHORIZED',

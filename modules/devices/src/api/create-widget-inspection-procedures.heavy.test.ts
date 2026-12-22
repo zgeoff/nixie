@@ -231,8 +231,6 @@ test.each(['binary', 'stale file', 'stale revision'])('it refuses a %s request',
       ? ctx.client.devices.readWidget({ widget, revision: old })
       : ctx.client.devices.readWidgetSource(request);
 
-  await result.catch(() => {});
-
   await expect(result).rejects.toMatchObject({ code: 'STALE' });
 });
 

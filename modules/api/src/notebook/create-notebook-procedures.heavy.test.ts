@@ -237,8 +237,6 @@ test('#notebook.readNote refuses an unknown note', async () => {
 
   const read = ctx.client.notebook.readNote({ note: 'zzzzzzzzzz' });
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toMatchObject({
     code: 'UNKNOWN_NOTE',
     cause: { response: { status: 404 } },
@@ -363,8 +361,6 @@ test('#notebook.openPrivate refuses a client action ID that another change used'
     clientActionID: '3b9e2f61-4c7a-4d8e-9f10-5a6b7c8d9e0f',
     note: other.shortID,
   });
-
-  await reused.catch(() => {});
 
   await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
@@ -509,8 +505,6 @@ test('#notebook.forget refuses an unknown note', async () => {
     version: 1,
   });
 
-  await forgotten.catch(() => {});
-
   await expect(forgotten).rejects.toMatchObject({ code: 'UNKNOWN_NOTE' });
 });
 
@@ -519,8 +513,6 @@ test('#notebook.listNotes refuses a call from a device with no session', async (
 
   const client = buildTestClient(ctx.url, 'not-a-token');
   const listed = client.notebook.listNotes({});
-
-  await listed.catch(() => {});
 
   await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

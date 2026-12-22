@@ -33,8 +33,6 @@ test('it fails for an item that holds no short ID', async () => {
 
   const read = readItemShortID(ctx.memory.log, item.itemID);
 
-  await read.catch(() => {});
-
   await expect(read).rejects.toThrowWithMessage(
     Error,
     `memory item ${item.itemID} holds no short ID`,
@@ -45,8 +43,6 @@ test('it fails for an item ID that names no item', async () => {
   const ctx = await setupTest();
 
   const read = readItemShortID(ctx.memory.log, '0b4f4c8e-3d0a-4c39-9a51-6f1f1f2b8c01');
-
-  await read.catch(() => {});
 
   await expect(read).rejects.toThrow();
 });

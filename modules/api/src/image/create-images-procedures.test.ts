@@ -810,8 +810,6 @@ test.each(['list', 'read', 'readBytes', 'forget'] as const)(
 
     const answer = answers[procedure]();
 
-    await Promise.allSettled([answer]);
-
     await expect(answer).rejects.toMatchObject({
       code: 'FEATURE_OFF',
       data: { feature: 'images' },

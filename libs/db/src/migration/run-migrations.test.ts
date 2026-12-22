@@ -289,8 +289,6 @@ test('it refuses a schema newer than the build reads, and names the copy to rest
     copyDir: ctx.directory,
   });
 
-  await run.catch(() => {});
-
   await expect(run).rejects.toThrowWithMessage(
     Error,
     `database schema 3 needs a build that writes schema 3 or later, and this build writes schema 2: restore ${join(ctx.directory, 'nixie-schema-2.db')}, the copy taken before an upgrade`,
@@ -311,8 +309,6 @@ test('it tells a refused build to restore a backup when no older copy exists', a
     schema: { migrations: [{ name: 'one', up: () => Promise.resolve() }], oldestReader: 0 },
     copyDir: ctx.directory,
   });
-
-  await run.catch(() => {});
 
   await expect(run).rejects.toThrowWithMessage(
     Error,
@@ -505,8 +501,6 @@ test('it refuses a schema older than the pause migration while a pause holds the
     copyDir: ctx.directory,
   });
 
-  await Promise.allSettled([run]);
-
   await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
 
@@ -527,8 +521,6 @@ test('it refuses the release before the spending stop tables while a spending pa
     },
     copyDir: ctx.directory,
   });
-
-  await Promise.allSettled([run]);
 
   await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
@@ -679,8 +671,6 @@ test.each([[96], [98], [100], [102], [103], [105]])(
       schema: { migrations: nixieSchema.migrations.slice(0, version - 1), oldestReader: 0 },
       copyDir: testDB.directory,
     });
-
-    await Promise.allSettled([run]);
 
     await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
   },

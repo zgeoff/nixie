@@ -162,8 +162,6 @@ test('it refuses a data directory without keys.db, and copies nothing', async ()
     onCopied: () => {},
   });
 
-  await backup.catch(() => {});
-
   await expect(backup).rejects.toThrowWithMessage(
     Error,
     `the data directory ${ctx.dataDir} holds no keys.db`,
@@ -304,8 +302,6 @@ test('it refuses a data directory whose restore stopped before it finished, and 
     directory: ctx.directory,
     onCopied: () => {},
   });
-
-  await backup.catch(() => {});
 
   await expect(backup).rejects.toThrowWithMessage(
     Error,

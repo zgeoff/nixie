@@ -185,8 +185,6 @@ test('it refuses a move that the transition table forbids', async () => {
     },
   ]);
 
-  await Promise.allSettled([settled]);
-
   await expect(settled).rejects.toThrow('is adopted, so it cannot become retired');
 });
 

@@ -190,8 +190,6 @@ test('it lists a proposal again at the next start when the first start stopped b
     { ...ctx.memory, lapseOpenProposals: () => Promise.reject(stopped) },
   );
 
-  await first.catch(() => {});
-
   await expect(first).rejects.toBe(stopped);
 
   await ctx.warn();

@@ -91,8 +91,6 @@ test('#makeHostResponder answers 500 with the reason when a procedure fails', as
   const client = buildHostTestClient(respond);
   const reset = client.reset();
 
-  await reset.catch(() => {});
-
   await expect(reset).rejects.toMatchObject({
     code: 'INTERNAL_SERVER_ERROR',
     cause: { response: { status: 500 } },
@@ -120,8 +118,6 @@ test('#makeHostResponder answers 503 to a memory procedure before the memory sto
 
   const client = buildHostTestClient(respond);
   const listed = client.memory.subjects();
-
-  await listed.catch(() => {});
 
   await expect(listed).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',

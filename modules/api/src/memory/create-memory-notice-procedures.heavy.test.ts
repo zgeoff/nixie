@@ -75,8 +75,6 @@ test('#memory.listNotices refuses a caller with no session', async () => {
     thread: 'conversation',
   });
 
-  await listed.catch(() => {});
-
   await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 

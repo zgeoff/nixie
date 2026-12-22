@@ -98,8 +98,6 @@ test.each<ErasureFaultPoint>([
       image,
     });
 
-    await Promise.allSettled([failed]);
-
     await expect(failed).rejects.toThrow();
 
     await ctx.restartRunner().finishOpen();
@@ -127,8 +125,6 @@ test('it hides an image from the gallery and the image reader once its forget ha
     clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
     image,
   });
-
-  await Promise.allSettled([failed]);
 
   await expect(failed).rejects.toThrow();
 

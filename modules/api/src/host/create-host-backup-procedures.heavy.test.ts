@@ -65,8 +65,6 @@ test('#stage refuses with the sequence of the set that waits for the backup job'
 
   const stage = ctx.client.stage();
 
-  await Promise.allSettled([stage]);
-
   await expect(stage).rejects.toMatchObject({
     code: 'BACKUP_SET_WAITING',
     message:
@@ -81,8 +79,6 @@ test('#stage refuses when backups are off', async () => {
 
   const stage = ctx.client.stage();
 
-  await Promise.allSettled([stage]);
-
   await expect(stage).rejects.toMatchObject({
     code: 'BACKUPS_OFF',
     message: "backups are off in nixie's configuration, so nixie stages no set",
@@ -93,8 +89,6 @@ test('#stage refuses before the backups part has started', async () => {
   const ctx = await setupTest();
 
   const stage = ctx.client.stage();
-
-  await Promise.allSettled([stage]);
 
   await expect(stage).rejects.toMatchObject({
     code: 'BACKUPS_NOT_STARTED',
@@ -111,8 +105,6 @@ test('#stage refuses while nixie is paused after a restore', async () => {
   await ctx.startSchedule();
 
   const stage = ctx.client.stage();
-
-  await Promise.allSettled([stage]);
 
   await expect(stage).rejects.toMatchObject({
     code: 'RESTORE_PAUSED',

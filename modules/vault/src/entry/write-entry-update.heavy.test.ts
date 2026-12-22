@@ -75,8 +75,6 @@ test('it removes the old key at the next start when a stop cut the removal short
 
   const updated = ctx.update('second-password-34');
 
-  await Promise.allSettled([updated]);
-
   await expect(updated).rejects.toThrow('the key store refuses the delete');
 
   const stranded = await ctx.readKeyIDs();

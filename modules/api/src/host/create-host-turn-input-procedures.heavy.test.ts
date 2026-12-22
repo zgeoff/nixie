@@ -69,8 +69,6 @@ test('#open gives NOT_FOUND for an ID with no row', async () => {
 
   const opening = ctx.client.open({ inputID: 'no-such-input' });
 
-  await Promise.allSettled([opening]);
-
   await expect(opening).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
@@ -81,8 +79,6 @@ test('#open gives REMOVED for a removed request', async () => {
 
   const opening = ctx.client.open({ inputID: ctx.inputID });
 
-  await Promise.allSettled([opening]);
-
   await expect(opening).rejects.toMatchObject({ code: 'REMOVED' });
 });
 
@@ -90,8 +86,6 @@ test('#open gives OPEN_NOT_RECORDED when the opening cannot be committed', async
   const ctx = await setupTest();
 
   const opening = ctx.staleClient.open({ inputID: ctx.inputID });
-
-  await Promise.allSettled([opening]);
 
   await expect(opening).rejects.toMatchObject({ code: 'OPEN_NOT_RECORDED' });
 });
@@ -115,8 +109,6 @@ test.each(['list', 'set', 'open'] as const)(
     };
 
     const call = calls[name]();
-
-    await Promise.allSettled([call]);
 
     await expect(call).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
   },

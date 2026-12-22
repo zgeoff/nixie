@@ -52,8 +52,6 @@ test('it refuses an update of an attachment', async () => {
 
   const update = sql`update record_attachments set sealed = x'03'`.execute(ctx.db);
 
-  await Promise.allSettled([update]);
-
   await expect(update).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
 });
 
@@ -70,8 +68,6 @@ test('it refuses a delete of an attachment', async () => {
     values (1, 0, x'0102')`.execute(ctx.db);
 
   const remove = sql`delete from record_attachments`.execute(ctx.db);
-
-  await Promise.allSettled([remove]);
 
   await expect(remove).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
 });

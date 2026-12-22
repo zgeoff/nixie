@@ -33,8 +33,6 @@ test('it refuses a reset, since no server runs behind the socket', async () => {
 
   const reset = buildHostClient(ctx.path).reset();
 
-  await reset.catch(() => {});
-
   await expect(reset).rejects.toMatchObject({
     cause: { response: { status: 500 } },
     message: 'no server runs behind the test socket',

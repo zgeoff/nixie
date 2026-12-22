@@ -744,8 +744,6 @@ test.each([
     credentialID: tokenID,
   });
 
-  await Promise.allSettled([failure]);
-
   await expect(failure).rejects.toMatchObject({ name: 'TokenRequestError', code: row.code });
 
   const saved = await ctx.backend.readToken(tokenID);
@@ -899,8 +897,6 @@ test('it stops a request whose credential was removed while its host lookup wait
 
   release();
 
-  await Promise.allSettled([sending]);
-
   await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
 
   expect(ctx.provider.requests).toHaveLength(requestsBefore);
@@ -929,8 +925,6 @@ test('it sends no refresh when the credential was removed while the rejected res
   await ctx.store.remove(connection.tokenRef);
 
   gate.resolve();
-
-  await Promise.allSettled([sending]);
 
   await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
 
@@ -1065,8 +1059,6 @@ test('it leaves the status of a reconnected credential alone when an older handl
   const sending = ctx.store.fetcher(connection.token, [ctx.provider.apiOrigin])(
     `${ctx.provider.apiOrigin}/data`,
   );
-
-  await Promise.allSettled([sending]);
 
   await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
 
@@ -1245,8 +1237,6 @@ test('it marks the credential needs_consent, and revokes the new tokens, when a 
   answerWithAccount('subject-2', 'second');
 
   const second = ctx.exchangeCode(connection.client, credentialID);
-
-  await Promise.allSettled([second]);
 
   await expect(second).rejects.toMatchObject({
     name: 'TokenRequestError',
@@ -1514,8 +1504,6 @@ test('it revokes the tokens of an exchange whose save failed before it kept them
 
   const exchanging = ctx.exchangeCode(connection.client);
 
-  await Promise.allSettled([exchanging]);
-
   await expect(exchanging).rejects.toThrow('the key store is unavailable');
 
   const revoked = ctx.provider.requests.filter((request) => request.path === '/revoke');
@@ -1779,8 +1767,6 @@ test('it refuses a code exchange at a private host that no pairing names', async
   const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   const exchanging = ctx.exchangeCode(client);
-
-  await Promise.allSettled([exchanging]);
 
   await expect(exchanging).rejects.toBeDefined();
 });

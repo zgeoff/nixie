@@ -293,8 +293,6 @@ test('#memory.editMoment refuses edges off the thread', async () => {
     change: { kind: 'edges', firstSequence: message.sequence, lastSequence: aside.sequence },
   });
 
-  await edited.catch(() => {});
-
   await expect(edited).rejects.toMatchObject({ code: 'BAD_SPAN' });
 });
 
@@ -329,8 +327,6 @@ test('#memory.editMoment refuses to remove a reflection the moment does not hold
     version: 1,
     change: { kind: 'reflection_removed', reflectionID: 'r8k2m4p6q1' },
   });
-
-  await edited.catch(() => {});
 
   await expect(edited).rejects.toMatchObject({ code: 'REFLECTION_NOT_FOUND' });
 });
@@ -629,8 +625,6 @@ test('#memory.linkMoment refuses an item that does not exist', async () => {
     isLinked: true,
   });
 
-  await linked.catch(() => {});
-
   await expect(linked).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
@@ -679,8 +673,6 @@ test('#memory.linkMoment refuses an item already linked', async () => {
     isLinked: true,
   });
 
-  await linked.catch(() => {});
-
   await expect(linked).rejects.toMatchObject({ code: 'ALREADY_LINKED' });
 });
 
@@ -721,8 +713,6 @@ test('#memory.linkMoment refuses to remove a link that does not exist', async ()
     itemID: item.itemID,
     isLinked: false,
   });
-
-  await linked.catch(() => {});
 
   await expect(linked).rejects.toMatchObject({ code: 'NOT_LINKED' });
 });

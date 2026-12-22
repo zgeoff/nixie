@@ -150,8 +150,6 @@ test('it rejects a failed statement with the SQLite result code', async () => {
 
   const insert = sql`insert into notes (title) values ('same')`.execute(ctx.db);
 
-  await insert.catch(() => {});
-
   await expect(insert).rejects.toMatchObject({
     name: 'DatabaseError',
     code: 'SQLITE_CONSTRAINT_UNIQUE',
@@ -271,8 +269,6 @@ test('it refuses a transaction with an isolation level', async () => {
     .setIsolationLevel('serializable')
     .execute(() => Promise.resolve());
 
-  await transaction.catch(() => {});
-
   await expect(transaction).rejects.toThrowWithMessage(
     Error,
     'SQLite transactions take no isolation level or access mode',
@@ -330,8 +326,6 @@ test('it rejects the next query of a transaction that was open when the database
 
   closed.resolve();
 
-  await transaction.catch(() => {});
-
   await expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
 });
 
@@ -358,8 +352,6 @@ test('it rejects a query that waited on the worker while the database closed', a
   closing.resolve();
 
   await destroyed;
-
-  await transaction.catch(() => {});
 
   await expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
 });

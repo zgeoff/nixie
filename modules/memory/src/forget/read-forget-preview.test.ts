@@ -68,7 +68,5 @@ test('it refuses a preview of an item a forget began', async () => {
 
   const preview = ctx.memory.store.view.readForgetPreview(item);
 
-  await preview.catch(() => {});
-
   await expect(preview).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

@@ -306,8 +306,6 @@ test('it rejects an edit of a pinned item whose kept citations, once forgotten, 
     provenance: buildMockProvenance(),
   });
 
-  await edit.catch(() => {});
-
   await expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 

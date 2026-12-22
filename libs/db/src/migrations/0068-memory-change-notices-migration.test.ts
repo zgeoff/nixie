@@ -38,8 +38,6 @@ test('it admits a label edit, a pin and an unpin, and refuses any other change',
     ctx.db,
   );
 
-  await Promise.allSettled([refused]);
-
   await expect(refused).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 
   const changes = await sql`select change from memory_change_notices order by entry_key`.execute(

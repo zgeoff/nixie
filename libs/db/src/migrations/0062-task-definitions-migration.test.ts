@@ -45,8 +45,6 @@ test('it refuses a second task for one definition', async () => {
 
   const second = ctx.buildInsert('t5n3', 'water-plants').execute(ctx.db);
 
-  await Promise.allSettled([second]);
-
   await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
