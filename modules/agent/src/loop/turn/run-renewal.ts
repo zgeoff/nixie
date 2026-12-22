@@ -13,14 +13,15 @@ import { pickMessageTags } from './pick-message-tags.ts';
 import { pickNewsItems } from './pick-news-items.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
-import { collectOpenTurn } from './pick-step.ts';
+import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import type { Moved, StepRun } from './types.ts';
 
 // Opens a new transcript with the thread's recent messages as the thread holds them now, so a
 // forgotten message is gone and every other one is back. The renewal copies each message it holds,
 // so forgetting one erases it, and the next request renews again.
-export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<Moved> {
+export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Moved> {
+  const reason = asked === 'forget' ? await readLossReason(run) : asked;
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
   const read = end === null ? [] : await readThreadMessages(run, anchor, end);
@@ -55,6 +56,17 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
   });
 
   return 'continue';
+}
+
+// Words go when someone forgets them, and when a result nixie kept grows too old.
+async function readLossReason(run: StepRun): Promise<RenewalReason> {
+  const lostIDs = collectLostRecords(run.records).map((record) => record.eventID);
+
+  const expired = await run.ctx.read((tx) => tx.readExpired(lostIDs));
+
+  return lostIDs.length > 0 && lostIDs.every((eventID) => expired.has(eventID))
+    ? 'expiry'
+    : 'forget';
 }
 
 const PAGE_LIMIT = 100;

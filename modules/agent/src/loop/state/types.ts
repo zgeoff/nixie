@@ -4,7 +4,7 @@ import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'import' | 'overflow';
+export type RenewalReason = 'forget' | 'expiry' | 'import' | 'overflow';
 
 // fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
 export type ClearReason = RenewalReason | 'fresh';

@@ -21,6 +21,7 @@ import {
   readSealedRecords,
 } from './log/read-envelope.ts';
 import type { SealedRecord } from './log/read-envelope.ts';
+import { readErasers } from './log/read-erasers.ts';
 import { readIsErased } from './log/read-is-erased.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
@@ -301,6 +302,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     readIsErased: (tx, subject) => readIsErased(tx, subject),
+
+    readErasers: (tx, eventIDs) => readErasers(tx, eventIDs),
 
     readHeadSeq: async (tx) => {
       const row = await EVENTS_OWNER.toTables(tx)

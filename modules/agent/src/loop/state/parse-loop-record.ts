@@ -17,6 +17,7 @@ const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpo
 
 const RENEWAL_REASONS = [
   'forget',
+  'expiry',
   'import',
   'overflow',
 ] as const satisfies readonly RenewalReason[];

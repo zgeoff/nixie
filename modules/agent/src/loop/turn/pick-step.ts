@@ -312,13 +312,7 @@ function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
 // in the transcript the next request would send, that request renews instead, with the newest
 // summary and the thread's messages as they stand. An import asks for the same with a clear.
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
-  const index = records.findLastIndex(
-    (record) => record.kind === 'compacted' || record.kind === 'renewed',
-  );
-
-  const opening = records[index];
-  const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
-  const window = records.slice(windowStart);
+  const window = collectWindow(records);
 
   // A fresh start opens a transcript that reads no old message, so it asks for no rebuild.
   const cleared = window.flatMap((record) =>
@@ -331,7 +325,12 @@ function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null
     return reason;
   }
 
-  const isErased = window.some(
+  return collectLostRecords(records).length > 0 ? 'forget' : null;
+}
+
+// The records of the transcript that the next request would send without their words.
+export function collectLostRecords(records: readonly LoopRecord[]): readonly LoopRecord[] {
+  return collectWindow(records).filter(
     (record) =>
       record.erased &&
       (record.kind === 'input' ||
@@ -340,8 +339,18 @@ function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null
         record.kind === 'call-ended' ||
         record.kind === 'renewed'),
   );
+}
 
-  return isErased ? 'forget' : null;
+// What came since the newest summary or rebuild, with the rebuild itself once it lost its words.
+function collectWindow(records: readonly LoopRecord[]): readonly LoopRecord[] {
+  const index = records.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = records[index];
+  const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
+
+  return records.slice(windowStart);
 }
 
 function failTurn(turnID: string, reason: FailureReason): Step {

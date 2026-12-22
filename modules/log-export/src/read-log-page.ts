@@ -1,4 +1,4 @@
-import { ERASED_KIND, EVENTS_OWNER, isDamagedRecord, readByChunk } from '@heynixie/events';
+import { EVENTS_OWNER, isDamagedRecord } from '@heynixie/events';
 import type { EventEnvelope } from '@heynixie/events';
 import type { ReadTransaction } from '@heynixie/storage';
 import { PAGE_SIZE } from './constants.ts';
@@ -21,7 +21,7 @@ export function readLogPage(source: LogSource, range: PageRange): Promise<readon
     const envelopes = await readWholeEnvelopes(source.log, tx, eventIDs);
     const payloads = await source.log.readPayloads(tx, eventIDs);
 
-    const erasers = await readErasers(
+    const erasers = await source.log.readErasers(
       tx,
       [...envelopes.values()]
         .filter((envelope) => envelope.payload.kind === 'erased')
@@ -120,25 +120,4 @@ async function readUnlessDamaged(
 
     throw error;
   }
-}
-
-// Who erased each event, by its event ID, from the log's own record of the erasure. An event
-// imported as erased has none.
-async function readErasers(
-  tx: ReadTransaction,
-  eventIDs: readonly string[],
-): Promise<ReadonlyMap<string, string>> {
-  const rows = await readByChunk(eventIDs, (chunk) =>
-    EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_references')
-      .innerJoin('events_log', 'events_log.event_id', 'events_references.event_id')
-      .select(['events_references.target_id', 'events_log.actor_id'])
-      .where('events_references.target_type', '=', 'events.event')
-      .where('events_references.target_id', 'in', chunk)
-      .where('events_references.role', '=', 'erases')
-      .where('events_log.kind', '=', ERASED_KIND)
-      .execute(),
-  );
-
-  return new Map(rows.map((row) => [row.target_id, row.actor_id]));
 }

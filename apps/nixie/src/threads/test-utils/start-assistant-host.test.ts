@@ -477,7 +477,9 @@ test('it takes the result of a tool out of the transcript a year on', async () =
     after: [
       {
         role: 'user',
-        text: expect.stringMatching(/(?<asked>What time is it\?)[\s\S]*It is six\./u),
+        text: expect.stringMatching(
+          /after something in it expired(?<asked>[\s\S]*What time is it\?)[\s\S]*It is six\./u,
+        ),
       },
       { role: 'user', text: expect.stringContaining('Hello again.') },
     ],

@@ -16,6 +16,11 @@ const RENEWAL_LEADS = {
       'nixie cleared your transcript after something was forgotten, so your earlier tool calls and their results are gone. Check again before you rely on one.',
     messages: 'These are the recent messages of this thread, oldest first:',
   },
+  expiry: {
+    reason:
+      'nixie cleared your transcript after something in it expired, so your earlier tool calls and their results are gone. Check again before you rely on one.',
+    messages: 'These are the recent messages of this thread, oldest first:',
+  },
   import: {
     reason: 'nixie moved to a new version and kept this thread.',
     messages: 'These are its recent messages, oldest first:',
