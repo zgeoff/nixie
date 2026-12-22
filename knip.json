@@ -9,8 +9,6 @@
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "workspaces": {
-    // the store's tests start the writer helper as a child process by its path
-    "adapters/store-sqlite": { "entry": ["src/test-utils/run-store-writer.ts"] },
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
@@ -23,7 +21,6 @@
     "apps/nixie": {
       "entry": [
         "src/start/test-utils/run-start-child.ts",
-        "src/backup/test-utils/run-restore-child.ts",
         "src/release/run-release-build.ts",
         "src/sends/test-utils/run-send-child.ts",
         "src/once/test-utils/run-once-child.ts",
@@ -33,7 +30,6 @@
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
         "src/secrets/test-utils/run-secrets-child.ts",
-        "src/search/test-utils/run-search-child.ts",
         "src/threads/test-utils/run-threads-child.ts",
         "src/loop/test-utils/run-call-child.ts",
         "src/loop/test-utils/kill-before-commit-preload.ts",
