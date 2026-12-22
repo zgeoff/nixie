@@ -20,6 +20,9 @@ const [command, guest] = await Promise.all([
     naming: '[name].[ext]',
     target: 'bun',
     external: ['onnxruntime-node'],
+
+    // as the release build sets it
+    development: true,
   }),
   buildModelGuest(outdir),
   readRelayScript().then((relay) => Bun.write(join(outdir, 'relay.js'), relay)),
