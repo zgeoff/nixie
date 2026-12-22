@@ -94,6 +94,46 @@ test.each([
   });
 });
 
+test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.' };
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Sown one row.', gate: gate.promise, when: ctx.isFor('Sow') },
+    { text: 'Sown two rows.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask(sow);
+
+  await ctx.createTask({
+    ...sow,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  await ctx.pass(3_600_000);
+
+  const during = ctx.countTaskRequests('Sow');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Sow')(request));
+
+  expect({
+    during,
+    roles: last?.messages.map((message) => message.role),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    during: 1,
+    roles: ['user', 'assistant', 'user'],
+    task: expect.objectContaining({ state: 'done', report: 'Sown two rows.' }),
+  });
+});
+
 test('it gives each firing of a one-off a clean thread, with its brief first', async () => {
   const ctx = await startTaskHost();
 

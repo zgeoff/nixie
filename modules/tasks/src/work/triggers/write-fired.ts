@@ -11,8 +11,8 @@ import type { TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
 import { pickSkip } from './pick-skip.ts';
 
-// Picks the thread that hears what a task waited for. A one-off opens a new one for each firing, and
-// an ongoing task has its own. A task that the user paused, or that is at its limit, lets the firing
+// Picks the thread that hears what a task waited for. A one-off opens a new one for each firing, unless
+// a run of it still works, which hears it then. An ongoing task has its own. A task that the user paused, or that is at its limit, lets the firing
 // go by and keeps why.
 export async function writeFired(
   tx: WriteTx<TasksScope>,
@@ -41,9 +41,9 @@ export async function writeFired(
   });
 
   if (reason === null) {
-    return task.is_ongoing === 1
-      ? toTaskThreadID(taskID, null)
-      : writeOneOffOpened(tx, parts, task, { wakes: false });
+    const threadID = task.is_ongoing === 1 ? toTaskThreadID(taskID, null) : runs[0]?.thread_id;
+
+    return threadID ?? writeOneOffOpened(tx, parts, task, { wakes: false });
   }
 
   await tx.append({

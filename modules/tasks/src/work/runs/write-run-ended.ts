@@ -39,8 +39,8 @@ export async function writeRunEnded(
   }
 }
 
-// Whether the task has more to do after this run: an ongoing one always, and a one-off while another
-// of its runs works or its wait stands.
+// Whether the task has more to do after this run: an ongoing one always, and a one-off while its wait
+// stands.
 async function readGoesOn(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -49,17 +49,6 @@ async function readGoesOn(
   const task = await readTask(tx, run.task_id);
 
   if (task?.is_ongoing === 1) {
-    return true;
-  }
-
-  const others = await tx.db
-    .selectFrom('tasks_runs')
-    .select('run_id')
-    .where('task_id', '=', run.task_id)
-    .where('state', '=', 'open')
-    .executeTakeFirst();
-
-  if (others !== undefined) {
     return true;
   }
 
