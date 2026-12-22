@@ -4,7 +4,7 @@ import { isRoutineEvent } from './is-routine-event.ts';
 import type { FollowLive, SubscribeToWake } from './run-live-connection.ts';
 import { runLiveConnection } from './run-live-connection.ts';
 
-export type LiveListener = (event: LiveEvent) => Promise<void> | void;
+type LiveListener = (event: LiveEvent) => Promise<void> | void;
 
 export interface LiveFeed {
   // keeps the stream open until the returned function runs
