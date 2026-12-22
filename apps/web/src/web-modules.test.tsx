@@ -3,11 +3,13 @@ import { readOperationNames } from '@heynixie/contract/test-utils';
 import { userEvent } from '@testing-library/user-event';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './system/forget/constants.ts';
 import { LiveProvider } from './system/live/live-provider.tsx';
+import type { CardOutcome } from './system/questions/pick-question-cards.ts';
 import { QuestionCard } from './system/questions/question-card.tsx';
 import { buildLiveStreams } from './system/test-utils/build-live-streams.ts';
 import { buildMockQuestion } from './system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from './system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from './system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from './system/test-utils/render-with-router.tsx';
 import { render } from './system/test-utils/render.tsx';
 import { webModules } from './web-modules.ts';
 
@@ -41,19 +43,22 @@ test('it says older backups keep a note on the card that forgets it', () => {
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
 });
 
-test('it takes the words nixie erased off the card once you approve its forget', () => {
-  const rendered = render(
+test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
+  {
+    title: 'once you approve its forget',
+    outcome: {
+      kind: 'answered',
+      answer: { kind: 'answered', result: { kind: 'done', actionID: 'action-1', value: null } },
+      choice: 'approve',
+    },
+  },
+  { title: 'once its forget was answered on another device', outcome: { kind: 'gone' } },
+])('it takes the words nixie erased off the card $title', async (row) => {
+  const rendered = renderWithRouter(
     <QuestionCard
       areNamesSettled
       onSettled={() => {}}
-      outcome={{
-        kind: 'answered',
-        answer: {
-          kind: 'answered',
-          result: { kind: 'done', actionID: 'action-1', value: null },
-        },
-        choice: 'approve',
-      }}
+      outcome={row.outcome}
       question={buildMockQuestion({
         operation: 'notebook.forget',
         description: {
@@ -70,7 +75,8 @@ test('it takes the words nixie erased off the card once you approve its forget',
     { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
   );
 
-  expect(rendered.getByText('Forget note')).toBeInTheDocument();
+  await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
+
   expect(rendered.queryByText(/Shed keys/u)).toBeNull();
 });
 

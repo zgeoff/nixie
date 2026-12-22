@@ -235,9 +235,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const isApproved = isApproval(outcome);
 
-  // Once the forget is done, the words it drew on the card are words nixie erased.
+  // The words the card drew are words the forget erased.
   const description =
-    drawn !== null && isErasing && isDone(outcome)
+    drawn !== null && isErasing && canHaveRun(outcome)
       ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
       : drawn;
 
@@ -446,11 +446,14 @@ function isApproval(outcome: CardOutcome | null): boolean {
   );
 }
 
-function isDone(outcome: CardOutcome | null): boolean {
+// Whether nixie ran the action, or may have: another device can approve a question that this page
+// only sees go.
+function canHaveRun(outcome: CardOutcome | null): boolean {
   return (
-    outcome?.kind === 'answered' &&
-    (outcome.answer.kind === 'answered' || outcome.answer.kind === 'closed') &&
-    outcome.answer.result?.kind === 'done'
+    outcome !== null &&
+    (outcome.kind !== 'answered' ||
+      ((outcome.answer.kind === 'answered' || outcome.answer.kind === 'closed') &&
+        outcome.answer.result?.kind === 'done'))
   );
 }
 
