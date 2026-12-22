@@ -30,8 +30,6 @@ const createTaskOutput = z.object({
   kind: z.literal('created'),
   taskID: field.id('tasks.task'),
   isRepeat: z.boolean(),
-
-  // Set when a repeat gives something that the task keeps as it was.
   sentence: z.string().optional(),
   tools: words,
   firstAtMs: field.time().nullable(),
