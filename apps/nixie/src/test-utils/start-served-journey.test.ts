@@ -371,6 +371,34 @@ test("it streams the model's reply word by word to a client following the served
   ]);
 });
 
+test('it tells the model how long nixie was off while a reminder came due', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Water the beans.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const first = await ctx.start(0, { model });
+  const laptop = await first.enrol('Laptop');
+
+  await first.client(laptop.token).act('reminders.set', {
+    text: 'water the beans',
+    dueAtMs: ctx.clock.now() + 3_600_000,
+  });
+
+  await first.stop();
+
+  ctx.clock.advance(7_200_000);
+
+  await ctx.start(0, { model });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(1);
+  });
+
+  expect(model.requests[0]).toContain('You were held from 12:00 to 14:00 (2 h).');
+});
+
 test("it shows the model the owner name and wakes the idle conversation with the owner's time, once NIXIE_WAKE_AFTER has passed", async () => {
   const ctx = await setupTest();
 
