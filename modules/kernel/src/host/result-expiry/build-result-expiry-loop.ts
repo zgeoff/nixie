@@ -25,14 +25,23 @@ export function buildResultExpiryLoop(
     work: async (atMs) => {
       let hasExpired = false;
 
+      // One damaged record can quote results that are due in several batches.
+      const reportedIDs = new Set<string>();
+
       try {
         for (let isDone = false; !isDone;) {
           refuseFenced(fence);
 
-          const due = await fence.hold(() => writeExpiredResults(context, atMs - keptMs, atMs));
+          const expired = await fence.hold(() =>
+            writeExpiredResults(context, { settledByMs: atMs - keptMs, atMs, reportedIDs }),
+          );
 
-          isDone = due < BATCH;
-          hasExpired ||= due > 0;
+          for (const eventID of expired.reportedIDs) {
+            reportedIDs.add(eventID);
+          }
+
+          isDone = expired.due < BATCH;
+          hasExpired ||= expired.due > 0;
         }
       } finally {
         if (hasExpired) {
@@ -43,18 +52,29 @@ export function buildResultExpiryLoop(
   };
 }
 
-// Returns how many actions were due, each of which no longer holds a result.
-function writeExpiredResults(
-  context: KernelContext,
-  settledByMs: number,
-  atMs: number,
-): Promise<number> {
+interface ExpiryBatch {
+  readonly settledByMs: number;
+  readonly atMs: number;
+
+  // the damaged records that an earlier batch of the round reported
+  readonly reportedIDs: ReadonlySet<string>;
+}
+
+interface ExpiredBatch {
+  // how many actions were due, each of which no longer holds a result
+  readonly due: number;
+
+  // the damaged records this batch reported
+  readonly reportedIDs: ReadonlySet<string>;
+}
+
+function writeExpiredResults(context: KernelContext, batch: ExpiryBatch): Promise<ExpiredBatch> {
   return context.write(async (ktx) => {
     const due = await ktx.db
       .selectFrom('kernel_actions')
       .select('action_id')
       .where('holds_result', '=', 1)
-      .where('settled_at_ms', '<=', settledByMs)
+      .where('settled_at_ms', '<=', batch.settledByMs)
       .orderBy('settled_at_ms')
       .limit(BATCH)
       .execute();
@@ -66,11 +86,13 @@ function writeExpiredResults(
         context,
         ktx,
         { type: 'kernel.action', id: row.action_id },
-        atMs,
+        batch.atMs,
       );
 
       for (const eventID of skipped) {
-        damagedIDs.add(eventID);
+        if (!batch.reportedIDs.has(eventID)) {
+          damagedIDs.add(eventID);
+        }
       }
 
       // A damaged result counts too, so it holds up no later batch and is reported once.
@@ -91,7 +113,7 @@ function writeExpiredResults(
       });
     }
 
-    return due.length;
+    return { due: due.length, reportedIDs: damagedIDs };
   });
 }
 

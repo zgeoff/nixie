@@ -102,13 +102,16 @@ async function setupTest() {
       return ordered.actionID;
     },
 
-    // A shed log entry that repeats what an action returned.
-    quote: (actionID: string) =>
+    // A shed log entry that repeats what each action returned.
+    quote: (...actionIDs: readonly string[]) =>
       testHost.write(shed, (tx) =>
         tx.append({
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
-          references: [{ role: 'quotes', target: { type: 'kernel.action', id: actionID } }],
+          references: actionIDs.map((id) => ({
+            role: 'quotes',
+            target: { type: 'kernel.action', id },
+          })),
           payload: { text: 'the count said 3' },
         }),
       ),
@@ -277,6 +280,32 @@ test.each([
     });
   },
 );
+
+test('it logs a damaged event once when it quotes old results of two batches', async () => {
+  const ctx = await setupTest();
+
+  const actionIDs: string[] = [];
+
+  // One more than a batch erases.
+  for (let index = 0; index <= 100; index += 1) {
+    const actionID = await ctx.count('north');
+
+    actionIDs.push(actionID);
+    ctx.clock.advance(1);
+  }
+
+  const quote = await ctx.quote(actionIDs.at(0) ?? '', actionIDs.at(-1) ?? '');
+
+  await seedDamagedPayload(ctx.store, quote.eventID);
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const reports = await ctx.readReports();
+
+  expect(reports).toHaveLength(1);
+});
 
 test('it leaves an old result whose own record is damaged, erases the others, and logs it once', async () => {
   const ctx = await setupTest();
