@@ -482,6 +482,49 @@ test('it fires once when nixie is cut off between the timer and the commit of it
   });
 });
 
+test('#time.repeats fires once a day when nixie is cut off before the commit of a firing', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const crashed = Promise.withResolvers<undefined>();
+
+  ctx.script.onPicked = async () => {
+    delete ctx.script.onPicked;
+
+    await ctx.crash();
+
+    crashed.resolve(undefined);
+  };
+
+  ctx.waitTo('2027-06-01T09:00Z');
+  void ctx.runTimers();
+
+  await crashed.promise;
+
+  const atCut = await ctx.readCame();
+
+  await ctx.passTo('2027-06-01T09:01Z');
+  await ctx.passTo('2027-06-01T09:30Z');
+
+  const sameDay = await ctx.readCame();
+
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const nextDay = await ctx.readCame();
+
+  expect({ atCut, sameDay, nextDay }).toStrictEqual({
+    atCut: [],
+    sameDay: ['time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}'],
+    nextDay: [
+      'time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}',
+      'time.came {"dueAtMs":1811926800000,"isLate":false,"missed":0}',
+    ],
+  });
+});
+
 test('it fires once when nixie is cut off after the commit of a firing and before its run', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
   const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
