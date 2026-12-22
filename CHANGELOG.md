@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.180.0](https://github.com/zgeoff/nixie/compare/v0.179.3...v0.180.0) (2026-12-22)
+
+
+### Features
+
+* **images:** let the assistant enlarge part of a picture ([#2267](https://github.com/zgeoff/nixie/issues/2267)) ([46b9fa3](https://github.com/zgeoff/nixie/commit/46b9fa30341e71dc4f6326bd35809f3c6db0619a))
+
 ## [0.179.3](https://github.com/zgeoff/nixie/compare/v0.179.2...v0.179.3) (2026-12-22)
 
 
