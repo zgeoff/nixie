@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -32,21 +33,23 @@ async function setupTest() {
     },
   });
 
+  const prepareHeld = async (place: string): Promise<null> => {
+    prepares.push(place);
+
+    if (place === 'held') {
+      await held.promise;
+    }
+
+    return null;
+  };
+
   const water = kit.operation({
     description: 'Waters the plants.',
     input: z.object({ bed: z.string() }),
     output: z.object({ bed: z.string() }),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Water ${input.bed}.`, fields: [] }),
-    prepare: async (input) => {
-      prepares.push(input.bed);
-
-      if (input.bed === 'held') {
-        await held.promise;
-      }
-
-      return null;
-    },
+    prepare: (input) => prepareHeld(input.bed),
     apply: (_tx, input) => Promise.resolve(done({ bed: input.bed })),
   });
 
@@ -56,6 +59,7 @@ async function setupTest() {
     output: z.null(),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Mow the lawn.', fields: [] }),
+    prepare: (input) => prepareHeld(input.lawn),
     apply: () => Promise.resolve(done(null)),
   });
 
@@ -218,21 +222,47 @@ test('it answers revoked, and prepares nothing, for a capability whose cause was
   });
 });
 
-test('it ends revoked at apply an action that was preparing when its cause stopped', async () => {
+test('it ends as revoked, with no wait for its prepare, an action still preparing when its cause stops', async () => {
   const ctx = await setupTest();
 
   const watering = ctx.inTask('task-1').act('chores.water', { bed: 'held' });
 
+  await waitFor(() => {
+    expect(ctx.prepares).toStrictEqual(['held']);
+  });
+
   await ctx.stopTask('task-1');
 
-  ctx.release();
-
   const result = await watering;
+
+  ctx.release();
 
   expect(result).toStrictEqual({
     kind: 'revoked',
     cause: { type: 'chores.task', id: 'task-1' },
   });
+});
+
+test('it ends revoked at apply an approved action that was preparing when its cause stopped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inTask('task-1').act('chores.mow', { lawn: 'held' });
+
+  const approving = ctx.approveEach();
+
+  await waitFor(() => {
+    expect(ctx.prepares).toStrictEqual(['held']);
+  });
+
+  await ctx.stopTask('task-1');
+
+  ctx.release();
+
+  await approving;
+
+  const mows = await ctx.readMows();
+
+  expect(mows).toStrictEqual([['task-1', 'revoked']]);
 });
 
 test('it lets a capability in another cause act after a stop', async () => {
