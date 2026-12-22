@@ -47,11 +47,33 @@ Commit the drivers, the recording and the expected differences in one change.
 
 ## Check the recording
 
-To check that v1 still gives the recorded text, add `--check` before you remove the worktree:
+Check that v1 still gives the recorded text at the commit it was recorded from:
 
-```bash
-bun run comparison:record-v1 <v1_checkout> --check
-```
+1. Read that commit. It's on the recording's last line, after `Recorded from v1 at`:
 
-Expect: `v1 gives the recorded text.` The check leaves both recorded files as they are. It still
-copies the driver into the checkout and removes it afterwards, so it fails on a read-only checkout.
+   ```bash
+   tail -n 1 migration/v1-comparison/src/recording/v1-transcript.txt
+   ```
+
+2. Check out that commit in a worktree of its own, and install its dependencies. At any other commit
+   the check reports a difference, because the recording names its commit:
+
+   ```bash
+   git worktree add --detach <v1_checkout> <recorded_commit>
+   bun install --cwd <v1_checkout> --ignore-scripts
+   ```
+
+3. Run the check. It leaves both recorded files as they are. It copies the driver into the checkout
+   and removes it afterwards, so it fails on a read-only checkout:
+
+   ```bash
+   bun run comparison:record-v1 <v1_checkout> --check
+   ```
+
+   Expect: `v1 gives the recorded text.`
+
+4. Remove the worktree:
+
+   ```bash
+   git worktree remove <v1_checkout>
+   ```

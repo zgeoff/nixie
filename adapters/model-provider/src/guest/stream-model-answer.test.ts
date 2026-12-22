@@ -316,18 +316,51 @@ test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
     bodies: [
       {
         model: 'claude-opus-5-6',
-        max_tokens: expect.any(Number),
+        max_tokens: 128_000,
         stream: true,
-        thinking: expect.objectContaining({ type: 'adaptive' }),
-        output_config: expect.any(Object),
-        system: expect.arrayContaining([
-          expect.objectContaining({ text: 'You help with the garden.' }),
-        ]),
-        tools: expect.arrayContaining([expect.objectContaining({ name: 'notes_write' })]),
+        thinking: {
+          type: 'adaptive',
+          display: 'summarized',
+          block_binding: { prefix_mismatch_behavior: 'drop_block' },
+        },
+        output_config: { effort: 'low' },
+        system: [
+          { type: 'text', text: expect.any(String), cache_control: { type: 'ephemeral' } },
+          {
+            type: 'text',
+            text: 'You help with the garden.',
+            cache_control: { type: 'ephemeral' },
+          },
+        ],
+        tools: [
+          {
+            name: 'notes_write',
+            description: 'Writes a note.',
+            input_schema: {
+              type: 'object',
+              properties: { text: { type: 'string' } },
+              required: [],
+            },
+            eager_input_streaming: true,
+            cache_control: { type: 'ephemeral' },
+          },
+          {
+            name: '__pi_deferred_placeholder__',
+            description: expect.any(String),
+            input_schema: { type: 'object', properties: {}, required: [] },
+            defer_loading: true,
+          },
+        ],
         messages: [
           {
             role: 'user',
-            content: [expect.objectContaining({ text: 'What should I plant in March?' })],
+            content: [
+              {
+                type: 'text',
+                text: 'What should I plant in March?',
+                cache_control: { type: 'ephemeral' },
+              },
+            ],
           },
           { role: 'system', content: [], output_config: { effort: 'medium' } },
         ],
