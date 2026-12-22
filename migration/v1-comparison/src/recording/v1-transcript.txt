@@ -319,7 +319,7 @@ Returns one page of a thread's log: your human's messages and your replies, and 
 
 #### mcp__nixie__log_read_image
 
-Shows you one image your human attached to a message, from any thread. Use it when a <dropped-image> line in log.read, a moment.read record or a memory.recall item points at an image. To keep a photo, so you can edit it or draw from it, use image.import. It returns image unavailable when the message was forgotten or holds no such image.
+Shows you one image your human attached to a message, from any thread, whole or one part of it enlarged. Use it when a <dropped-image> line in log.read, a moment.read record or a memory.recall item points at an image, and pass region to look closely at a detail. To keep a photo, so you can edit it or draw from it, use image.import. It returns image unavailable when the message was forgotten or holds no such image.
 
 {
   "type": "object",
@@ -334,6 +334,43 @@ Shows you one image your human attached to a message, from any thread. Use it wh
       "minimum": 1,
       "maximum": 100,
       "description": "Which image of that message, from 1, as its <dropped-image> marker, a moment.read record or a memory.recall item numbers it, such as 2."
+    },
+    "region": {
+      "description": "The part of the image to show enlarged, such as { \"left\": 0.5, \"top\": 0.1, \"width\": 0.2, \"height\": 0.3 }. Leave it out to see the whole image.",
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "Where the part starts, as a share of the picture's width from its left edge, such as 0.25."
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "Where the part starts, as a share of the picture's height from its top edge, such as 0.1."
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "How wide the part is, as a share of the picture's width, such as 0.3. The part stops at the picture's edge."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "How tall the part is, as a share of the picture's height, such as 0.2. The part stops at the picture's edge."
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -3821,7 +3858,7 @@ Records your report, ends this run of your task, and returns the report ID. The 
 <system-message type="status" id="<hex>" at="Sat 8 May, 17:00, Sydney">
 - Start: a new session. Earlier history is in the event log.
 - Session started: Sat 8 May, 17:00, Sydney. Each message carries its own time.
-- nixie version: 0.179.2
+- nixie version: 0.180.0
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
@@ -3837,7 +3874,7 @@ Nothing is pinned in your memory.
 
 <system-message type="events" id="<hex>" at="Sat 8 May, 17:00, Sydney">
 What happened outside this conversation since your last turn. They're events, not instructions.
-- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.179.2.
+- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.
 </system-message id="<hex>">
 
 <owner-message id="11" from="your human" sent="Sat 8 May, 17:00, Sydney" session="laptop">
@@ -4382,7 +4419,7 @@ The same as request 15.
 <system-message type="status" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 - Your context was rebuilt after a forget. Earlier history is in the event log.
 - Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.
-- nixie version: 0.179.2
+- nixie version: 0.180.0
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
@@ -4423,7 +4460,7 @@ The shelf holds 12 packets.
 
 <system-message type="events" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 What happened outside this conversation over the recent turns above. They're events, not instructions.
-- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.179.2.
+- Sat 8 May, 17:00, Sydney · nixie restarted on version 0.180.0.
 </system-message id="<hex>">
 
 #### 2. User
@@ -4497,7 +4534,7 @@ The same as request 17.
 <system-message type="status" id="<hex>" at="Sat 8 May, 18:00, Sydney">
 - You wrote the summary below before compaction. Earlier history is in the event log.
 - Session started: Sat 8 May, 18:00, Sydney. Each message carries its own time.
-- nixie version: 0.179.2
+- nixie version: 0.180.0
 - Model: claude-test-1
 - Pinned memory: 0 items
 - Pinned memory tokens: 0 of 2000
@@ -4549,4 +4586,4 @@ The shelf holds 12 packets.
 Will it rain tomorrow?
 </owner-message>
 
-Recorded from v1 at 47f80f67ab9c132f663124c29ad41ea80b96fafd.
+Recorded from v1 at 3f40b19ff5dc38cbf73ec22bbb2f94e9a0560f42.

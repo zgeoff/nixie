@@ -40,7 +40,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   const responsesProfile = (credential: ProviderCredential): ProviderProfile => ({
     api: 'openai-responses',
-    model: 'gpt-5',
+    model: 'gpt-5.5',
     baseURL: `${baseURL}/v1`,
     credential,
     effort: 'medium',
@@ -284,6 +284,88 @@ test("it sends a ChatGPT plan request as plain JSON to the gateway's responses p
     },
     signature: CREDENTIAL_STAND_IN,
     last: { kind: 'answer', stop: 'end' },
+  });
+});
+
+test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.messagesProfile({ kind: 'claude_plan' }),
+    model: 'claude-opus-5-6',
+  });
+
+  const bodies = ctx.scripted.requests.map((request): unknown => JSON.parse(request.body));
+
+  expect({ events, bodies }).toStrictEqual({
+    events: [
+      { kind: 'text-delta', text: 'Kale.' },
+      {
+        kind: 'answer',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Kale.' }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-opus-5-6' },
+        },
+        stop: 'end',
+        usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
+      },
+    ],
+    bodies: [
+      {
+        model: 'claude-opus-5-6',
+        max_tokens: 128_000,
+        stream: true,
+        thinking: {
+          type: 'adaptive',
+          display: 'summarized',
+          block_binding: { prefix_mismatch_behavior: 'drop_block' },
+        },
+        output_config: { effort: 'low' },
+        system: [
+          { type: 'text', text: expect.any(String), cache_control: { type: 'ephemeral' } },
+          {
+            type: 'text',
+            text: 'You help with the garden.',
+            cache_control: { type: 'ephemeral' },
+          },
+        ],
+        tools: [
+          {
+            name: 'notes_write',
+            description: 'Writes a note.',
+            input_schema: {
+              type: 'object',
+              properties: { text: { type: 'string' } },
+              required: [],
+            },
+            eager_input_streaming: true,
+            cache_control: { type: 'ephemeral' },
+          },
+          {
+            name: '__pi_deferred_placeholder__',
+            description: expect.any(String),
+            input_schema: { type: 'object', properties: {}, required: [] },
+            defer_loading: true,
+          },
+        ],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: 'What should I plant in March?',
+                cache_control: { type: 'ephemeral' },
+              },
+            ],
+          },
+          { role: 'system', content: [], output_config: { effort: 'medium' } },
+        ],
+      },
+    ],
   });
 });
 

@@ -25,7 +25,8 @@ interface RecordingIO {
 }
 
 // Runs the comparison conversation through a v1 checkout, and writes what v1 sent the model as the
-// recording. With --check, it compares the text with the recording and writes nothing.
+// recording. With --check, it compares the text with the recording and leaves the recording as it
+// is. Both copy the recorder into the checkout, because it imports v1's own test helpers.
 export async function runV1Recording(args: readonly string[], io: RecordingIO): Promise<number> {
   const parsed = parseRecordingArgs(args);
 

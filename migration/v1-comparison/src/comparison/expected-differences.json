@@ -278,7 +278,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool log_read_image",
-          "digest": "b638c60372ad",
+          "digest": "4e791da59b97",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -885,7 +885,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3b23c66bddaa",
+          "digest": "ca360869b60e",
           "steps": [1]
         },
         {
@@ -905,14 +905,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f3eb7cbf8834",
+          "digest": "aea24a715f22",
           "steps": [1]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "7f01f0dd6947",
+          "digest": "84bfeaab537a",
           "steps": [9]
         },
         {
@@ -1535,7 +1535,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "410dc22b427b",
+          "digest": "708ee9cb3041",
           "steps": [10]
         }
       ]

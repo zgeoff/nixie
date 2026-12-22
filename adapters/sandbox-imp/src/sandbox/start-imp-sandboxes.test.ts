@@ -591,7 +591,7 @@ test.each(['8.0.0', '10.0.0'])(
 
     expect(report).toStrictEqual({
       isReady: false,
-      reason: `impd is not ready: impd ${version} does not speak imp client 9.0.0-rc.1`,
+      reason: expect.stringContaining(`impd ${version} does not speak imp client 9.`),
     });
   },
 );

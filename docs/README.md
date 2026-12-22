@@ -15,6 +15,8 @@
   in its place, and replace older backups after you forget something.
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md): set up an impd and run the suites
   that create real imps.
+- [Record v1 for the transcript comparison](runbooks/record-v1-for-the-comparison.md): record again
+  what v1 sends the model, and check the recording.
 
 ## Decisions
 

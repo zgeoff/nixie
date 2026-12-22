@@ -54,18 +54,12 @@ The comparison fails in three cases:
 When a step of the build is done, add it to `doneSteps`. Add a difference to the list only after the
 repo's owner accepts it. A difference that traces to no decision is a defect in v2.
 
-## Record v1 again
+## v1's half
 
-Record v1 only when the script changes. Run the command from the repo root, and name a clean
-checkout of v1, such as a worktree of `main`:
-
-```sh
-bun run comparison:record-v1 <v1-checkout>
-```
-
-The command copies the v1 driver, `recorder/v1-recorder.ts`, into the checkout, runs it, then
-removes it. It masks v1's random IDs and writes both files of v1's half. Add `--check` to compare a
-new run with the recording and write nothing.
+v1's half is a recording, so it goes out of date when the script changes or when v1 changes what it
+sends the model. Either change calls for a new recording, which the
+[runbook for recording v1](../runbooks/record-v1-for-the-comparison.md) makes. The recorder masks
+v1's random IDs, which would otherwise differ between two recordings of the same v1 commit.
 
 When you change the script, change both drivers, record v1 again and update the expected differences
 in the same change.
