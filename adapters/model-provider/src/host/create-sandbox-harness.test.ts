@@ -387,12 +387,12 @@ test('it ends what a request has out to the provider when its sandbox dies', asy
   });
 });
 
-test('it writes the guest script on the first use of a key, and again once the key has a new sandbox', async () => {
+test('it writes the guest script once for each sandbox, also when a request reaches the old one of a key after its new one', async () => {
   const ctx = setupTest();
 
   const way = ctx.createProvider(
     'north',
-    ['One.', 'Two.', 'Three.', 'Four.'].map((text) => ctx.buildAnswer(text)),
+    ['One.', 'Two.', 'Three.', 'Four.', 'Five.'].map((text) => ctx.buildAnswer(text)),
   );
 
   const readWith = async (guest: RequestGuest) => {
@@ -405,12 +405,14 @@ test('it writes the guest script on the first use of a key, and again once the k
   const again = await readWith(ctx.createGuest('conversation', 'first'));
   const replaced = await readWith(ctx.createGuest('conversation', 'second'));
   const kept = await readWith(ctx.createGuest('conversation', 'second'));
+  const late = await readWith(ctx.createGuest('conversation', 'first'));
 
-  expect({ first, again, replaced, kept, script: ctx.written[0] }).toStrictEqual({
+  expect({ first, again, replaced, kept, late, script: ctx.written[0] }).toStrictEqual({
     first: 1,
     again: 1,
     replaced: 2,
     kept: 2,
+    late: 2,
     script: ['/tmp/model-guest.js: the guest script'],
   });
 });

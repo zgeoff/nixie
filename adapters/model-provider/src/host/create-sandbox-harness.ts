@@ -54,7 +54,7 @@ export function createSandboxHarness(plan: SandboxHarnessPlan): SandboxHarness {
 
                 return startModelGuest(guest, {
                   clock: plan.clock,
-                  writeScript: () => writeScript(request.cacheKey, guest),
+                  writeScript: () => writeScript(guest),
                 });
               },
             }).stream(request, signal),
