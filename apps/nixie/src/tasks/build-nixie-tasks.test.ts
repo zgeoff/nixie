@@ -1633,6 +1633,8 @@ test("it reports a failed task with the provider's own error fenced as outside t
     heard: expect.stringMatching(
       /The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/u,
     ),
-    report: expect.not.stringMatching(/write again/iu),
+    report: expect.stringMatching(
+      /^(?![\s\S]*again)[\s\S]*The last error:[\s\S]*the kettle model refused it/iu,
+    ),
   });
 });
