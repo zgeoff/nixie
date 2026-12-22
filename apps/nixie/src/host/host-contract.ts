@@ -18,6 +18,28 @@ const backupAnswer = z.discriminatedUnion('kind', [
 
 export type BackupAnswer = z.output<typeof backupAnswer>;
 
+const exportAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('written'), events: z.int(), gaps: z.int(), withheld: z.int() }),
+
+  // The user's rules ask first, so nixie writes the file only once the user approves.
+  z.object({ kind: z.literal('asked') }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum([
+      'not-absolute',
+      'path-exists',
+      'no-parent',
+      'path-reserved',
+      'unwritable',
+      'denied',
+      'failed',
+    ]),
+    detail: z.string(),
+  }),
+]);
+
+export type ExportAnswer = z.output<typeof exportAnswer>;
+
 // What the operator may ask the running host for over its socket. None of it is served on the
 // network.
 export const hostContract = {
@@ -31,4 +53,8 @@ export const hostContract = {
   // A copy of the store the host holds, into a new folder named by its absolute path. A backup is
   // machine work, like the copy before an upgrade, so it runs no operation and meets no rule.
   backup: oc.input(z.object({ folder: z.string() })).output(backupAnswer),
+
+  // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
+  // any other action.
+  exportLog: oc.input(z.object({ path: z.string() })).output(exportAnswer),
 };

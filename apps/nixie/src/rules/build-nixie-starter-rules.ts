@@ -2,9 +2,9 @@ import type { RuleBody } from '@heynixie/rules';
 import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
-// The generic rules every installation starts with, naming no person: reads, undoable changes inside
-// nixie and the cancel of a reminder run, and sign-in and the host's codes run unasked for a fresh
-// install. Anything else asks because no rule allows it, so the user can allow it from its card.
+// The generic rules every installation starts with, naming no person: what each allows runs unasked
+// from a fresh install on. Anything else asks because no rule allows it, so the user can allow it
+// from its card.
 export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   return [
     {
@@ -39,6 +39,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors.host.id],
       effects: [...HOST_CODE_OPERATIONS],
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
+    },
+    {
+      name: 'allow-log-export',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['log.export'],
+      note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
     },
   ];
 }

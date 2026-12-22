@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
@@ -21,6 +21,7 @@ import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
+import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -322,6 +323,8 @@ test.each([
   ['no command', []],
   ['a backup that names no folder', ['backup']],
   ['a backup followed by another argument', ['backup', '--to', 'saved', 'now']],
+  ['an export that names no file', ['export']],
+  ['an export followed by another argument', ['export', '--to', 'log.db', 'now']],
   ['a restore that names no folder', ['restore', '--yes']],
   ['a restore with a flag it does not read', ['restore', '--from', 'saved', '--force']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
@@ -512,14 +515,14 @@ test('it refuses an operator code when no nixie runs', async () => {
   });
 });
 
-test('it names backup and restore with their flags in the usage line', async () => {
+test('it names backup, restore and export with their flags in the usage line', async () => {
   const ctx = setupTest();
 
   await ctx.run([]);
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file>, /u,
     ),
   ]);
 });
@@ -562,6 +565,56 @@ test("it refuses a host backup into a relative folder, so the host's working fol
       detail: 'saved is not an absolute path; name the folder by its absolute path',
     },
     isRecorded: false,
+  });
+});
+
+test('it exports the log of a running nixie to a new file', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const path = join(ctx.folder, 'log.db');
+
+  const code = await ctx.run(['export', '--to', path]);
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 0,
+    lines: [
+      `nixie wrote ${readTableRows(path, 'events').length} events to ${path}, with each text decrypted.`,
+      '0 texts are gaps, because their keys are gone or their events are damaged.',
+      '0 texts are left out, because they hold a secret or may hold one.',
+      'The file holds your whole log in clear text and is readable by its owner only.',
+    ],
+  });
+});
+
+test('it exports to a relative path from the folder the command runs in', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const path = join(ctx.folder, 'log.db');
+
+  const code = await ctx.run(['export', '--to', relative(process.cwd(), path)]);
+
+  expect({ code, isWritten: existsSync(path) }).toStrictEqual({ code: 0, isWritten: true });
+});
+
+test('it refuses to export the log of a stopped nixie, and says to start it first', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['export', '--to', join(ctx.folder, 'log.db')]);
+
+  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
+    folder: before,
   });
 });
 

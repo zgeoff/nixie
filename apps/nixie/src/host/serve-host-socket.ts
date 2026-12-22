@@ -4,6 +4,7 @@ import { RPCHandler } from '@orpc/server/fetch';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { hostContract } from './host-contract.ts';
 import type { BackupAnswer } from './host-contract.ts';
+import { runLogExport } from './run-log-export.ts';
 
 export interface HostSocket {
   readonly stop: () => Promise<void>;
@@ -16,7 +17,7 @@ const OWNER_ONLY_UMASK = 0o177;
 // v1's host socket did. Call it only on a started host, which holds the store, so a socket file
 // left at the path belongs to a host that is gone. Throws when the socket can't open.
 export function serveHostSocket(
-  hostCodes: NixieHost['hostCodes'],
+  hostCommands: NixieHost['hostCommands'],
   backup: (folder: string) => Promise<BackupAnswer>,
   socketPath: string,
 ): HostSocket {
@@ -24,7 +25,7 @@ export function serveHostSocket(
 
   const router = implementer.router({
     issueCode: implementer.issueCode.handler(async () => {
-      const issued = await hostCodes.act('devices.issue-operator-code', {});
+      const issued = await hostCommands.act('devices.issue-operator-code', {});
 
       if (issued.kind !== 'done') {
         throw new Error(`devices.issue-operator-code answered ${issued.kind}`);
@@ -34,6 +35,7 @@ export function serveHostSocket(
     }),
     ping: implementer.ping.handler(() => ({})),
     backup: implementer.backup.handler((call) => backup(call.input.folder)),
+    exportLog: implementer.exportLog.handler((call) => runLogExport(hostCommands, call.input.path)),
   });
 
   const handler = new RPCHandler(router);

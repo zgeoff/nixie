@@ -1,0 +1,393 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openEventLog } from '@heynixie/events';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { defineFeature } from '@heynixie/kernel';
+import type { LogExportPorts } from '@heynixie/log-export';
+import type { RuleBody } from '@heynixie/rules';
+import { secrets } from '@heynixie/secrets';
+import { readTableRows } from '@heynixie/store-sqlite/test-utils';
+import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildNixie } from '../start/build-nixie.ts';
+import { openPublicNetwork } from '../start/open-nixie-host.ts';
+import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
+import { openNixieStore } from '../start/open-nixie-store.ts';
+import { startWiredHost } from '../start/start-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { runLogExport } from './run-log-export.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-log-export-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const exports = mkdtempSync(join(folder, 'exports-'));
+
+  const installed = await writeInstalledStore(folder);
+
+  const config = { ...installed, zone: 'UTC' };
+  const path = join(exports, 'log.db');
+
+  const deps = {
+    clock: systemClock,
+    ids: systemIDs,
+    onCommitHookError: (error: unknown) => {
+      throw error;
+    },
+  };
+
+  const kit = defineFeature<object>()({
+    name: 'shed',
+    subjects: {},
+    migrations: [],
+    uses: {
+      tokens: secrets.use({
+        type: 'token',
+        sites: {
+          origins: ['https://shed.test'],
+          methods: ['GET'],
+          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+        },
+      }),
+    },
+  });
+
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  const takeStarted = (started: OpenedHost): NixieHost => {
+    invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+
+    stack.defer(async () => {
+      await started.nixie.stop();
+    });
+
+    return started.nixie;
+  };
+
+  return {
+    exports,
+    path,
+    start: async () => {
+      const started = await startTestNixie({
+        config,
+        deps,
+        add: () => ({ features: [kit.feature({ operations: {} })], rows: {} }),
+      });
+
+      return takeStarted(started);
+    },
+
+    // The same start, with the export's writer in the hands of the test.
+    startWriting: async (
+      wrap: (writeFile: LogExportPorts['writeFile']) => LogExportPorts['writeFile'],
+    ) => {
+      const started = await startWiredHost(config, deps, {
+        openNetwork: openPublicNetwork,
+        buildNixie: (actors, parts) => {
+          const ports = parts.logExport;
+
+          invariant(ports !== undefined, 'a start wires the export');
+
+          return buildNixie(actors, {
+            ...parts,
+            logExport: { ...ports, writeFile: wrap(ports.writeFile) },
+          });
+        },
+      });
+
+      return takeStarted(started);
+    },
+    exportLog: (nixie: NixieHost) => runLogExport(nixie.hostCommands, path),
+    writeRule: (nixie: NixieHost, body: RuleBody) =>
+      nixie.you.act('rules.change', { kind: 'write', body }),
+    putSecret: (nixie: NixieHost, value: string, clientSecret: string) =>
+      nixie.host.writePorts((wired) =>
+        kit.uses.tokens.put(
+          { wired },
+          {
+            value,
+            label: 'the shed',
+            signIn: {
+              tokenURL: 'https://shed.test/token',
+              origins: ['https://shed.test'],
+              clientID: 'nixie-shed',
+              clientSecret,
+            },
+          },
+        ),
+      ),
+    postPicture: async (nixie: NixieHost, name: string) => {
+      const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+      const made = await nixie.you.actByName('files.upload', {
+        name,
+        mediaType: 'image/png',
+        bytes: bytes.length,
+      });
+
+      invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+      const file = z.object({ file: z.string() }).parse(made.value).file;
+
+      await nixie.files.writeUpload(file, bytes);
+
+      const posted = await nixie.you.actByName('conversation.post', {
+        text: 'A bed.',
+        files: [file],
+      });
+
+      invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+    },
+
+    // The key of each saved file as a stopped nixie's log holds it.
+    readFileKeys: async () => {
+      const opened = await openNixieStore(installed, deps);
+
+      invariant(opened.kind === 'opened', 'the store did not open');
+
+      const log = openEventLog({
+        keyRing: opened.keyRing,
+        ids: systemIDs,
+        projections: [],
+        inMemory: [],
+      });
+
+      const payloads = await opened.store.withReadTransaction(async (tx) => {
+        const events = await log.read(tx, { limit: 1000 });
+
+        const saved = events.filter((event) => event.kind === 'files.saved');
+
+        return log.readPayloads(
+          tx,
+          saved.map((event) => event.eventID),
+        );
+      });
+
+      await opened.store.close();
+
+      return [...payloads.values()].map((read) => {
+        invariant(read.kind === 'present', 'a saved file kept its payload');
+
+        return z.object({ key: z.string() }).parse(read.payload).key;
+      });
+    },
+    readRows: () => readTableRows(path, 'events'),
+    readBytes: () => readFileSync(path),
+    readNames: () => readdirSync(exports),
+  };
+}
+
+test("it leaves a stored secret, a sign-in's client secret and a file's key out of every byte of the file", async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  // Before nixie knows the value, so the message keeps it.
+  await nixie.you.act('conversation.post', { text: 'The gate token is gate-token-5512-abcdef.' });
+  await ctx.putSecret(nixie, 'gate-token-5512-abcdef', 'client-secret-quince');
+  await ctx.postPicture(nixie, 'north-bed.png');
+
+  const result = await ctx.exportLog(nixie);
+
+  await nixie.stop();
+
+  const bytes = ctx.readBytes();
+
+  const [key, ...otherKeys] = await ctx.readFileKeys();
+
+  invariant(key !== undefined, 'nixie saved no file');
+
+  expect({
+    result,
+    otherKeys,
+    hasToken: bytes.includes('gate-token-5512-abcdef'),
+    hasClientSecret: bytes.includes('client-secret-quince'),
+    hasKey: bytes.includes(key),
+    hasRawKey: bytes.includes(Buffer.from(key, 'base64')),
+    hasMessage: bytes.includes('The gate token is [secret removed].'),
+    hasFileName: bytes.includes('north-bed.png'),
+  }).toStrictEqual({
+    result: { kind: 'written', events: ctx.readRows().length, gaps: 0, withheld: 2 },
+    otherKeys: [],
+    hasToken: false,
+    hasClientSecret: false,
+    hasKey: false,
+    hasRawKey: false,
+    hasMessage: true,
+    hasFileName: true,
+  });
+
+  expect(
+    ctx
+      .readRows()
+      .filter((row) => row['payload_status'] === 'withheld')
+      .map((row) => ({ kind: row['kind'], payload: row['payload'] })),
+  ).toIncludeSameMembers([
+    { kind: 'secrets.secret-stored', payload: null },
+    { kind: 'secrets.sites-changed', payload: null },
+  ]);
+});
+
+test('it makes a file only its owner reads, with nothing beside it', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  await ctx.exportLog(nixie);
+
+  expect({ mode: statSync(ctx.path).mode & 0o777, names: ctx.readNames() }).toStrictEqual({
+    mode: 0o600,
+    names: ['log.db'],
+  });
+});
+
+test('it writes a message you forgot before the export as a gap with none of its words', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  const posted = await nixie.you.act('conversation.post', {
+    text: 'The key is under the blue pot.',
+  });
+
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+  await nixie.you.act('conversation.forget', { messageID: posted.value.messageID });
+  await ctx.exportLog(nixie);
+
+  expect(ctx.readBytes().includes('under the blue pot')).toBe(false);
+
+  expect(ctx.readRows().filter((row) => row['kind'] === 'conversation.posted')).toMatchObject([
+    {
+      payload: null,
+      payload_status: 'erased',
+      erased_at: expect.any(String),
+      erased_by: 'forget',
+    },
+  ]);
+});
+
+test('it writes no file when you deny the export', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  await ctx.writeRule(nixie, { name: 'no exports', ruling: 'deny', effects: ['log.export'] });
+
+  const result = await ctx.exportLog(nixie);
+
+  expect({ result, names: ctx.readNames() }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      reason: 'denied',
+      detail: 'the rule no exports refuses log.export',
+    },
+    names: [],
+  });
+});
+
+test('it writes the file only once you approve an export that you ask about', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  await ctx.writeRule(nixie, { name: 'ask me', ruling: 'ask', effects: ['log.export'] });
+
+  const result = await ctx.exportLog(nixie);
+
+  const namesBefore = ctx.readNames();
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+  const [question] = open.value;
+
+  invariant(question?.description.kind === 'drawn', 'the export raised no question');
+
+  await nixie.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  expect({ result, namesBefore, names: ctx.readNames() }).toStrictEqual({
+    result: { kind: 'asked' },
+    namesBefore: [],
+    names: ['log.db'],
+  });
+});
+
+test('it shows you the rule that lets the export run', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const listed = await nixie.you.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the rules read ended ${listed.kind}`);
+
+  expect(JSON.stringify(listed.value)).toContain('allow-log-export');
+});
+
+test('it is out of reach of a signed-in browser', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const result = await nixie.you.actByName('log.export', { path: ctx.path });
+
+  expect({ result, names: ctx.readNames() }).toStrictEqual({
+    result: { kind: 'unreachable', operation: 'log.export' },
+    names: [],
+  });
+});
+
+test('it leaves no file and no partial file when nixie stops during the export', async () => {
+  const ctx = await setupTest();
+
+  const isStopped = Promise.withResolvers<void>();
+
+  // Holds the export after its first row, until nixie stops.
+  const nixie = await ctx.startWriting((writeFile) => (file) => {
+    const rows = file.rows[Symbol.asyncIterator]();
+    let taken = 0;
+
+    const takeRow = async () => {
+      taken += 1;
+
+      if (taken > 1) {
+        await isStopped.promise;
+      }
+
+      return rows.next();
+    };
+
+    file.signal.addEventListener('abort', () => {
+      isStopped.resolve();
+    });
+
+    return writeFile({ ...file, rows: { [Symbol.asyncIterator]: () => ({ next: takeRow }) } });
+  });
+
+  const exporting = ctx.exportLog(nixie);
+
+  await waitFor(() => {
+    expect(existsSync(`${ctx.path}.partial`)).toBe(true);
+  });
+
+  const report = await nixie.stop();
+  const answer = await exporting;
+
+  expect({ report, answer, names: ctx.readNames() }).toStrictEqual({
+    report: { errors: [], abandoned: [] },
+    answer: {
+      kind: 'refused',
+      reason: 'failed',
+      detail: 'nixie stopped before the export ended, so it left no file',
+    },
+    names: [],
+  });
+});

@@ -2,6 +2,7 @@ import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
+import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
@@ -18,12 +19,12 @@ import type { Actors, NixieRole } from './types.ts';
 
 export type { NixieOperations } from './build-nixie-features.ts';
 
-// The host command's: the codes that sign a device in while nobody can.
-type HostCodeOperation = 'devices.issue-operator-code';
+// The host commands': the codes that sign a device in while nobody can, and the export of the log.
+type HostCommandOperation = 'devices.issue-operator-code' | 'log.export';
 
-// A thread's own, and what only the host command and sign-in reach.
+// A thread's own, and what only the host commands and sign-in reach.
 type NotYoursOperation =
-  | HostCodeOperation
+  | HostCommandOperation
   | 'devices.enrol'
   | 'devices.check'
   | 'tasks.send'
@@ -44,8 +45,8 @@ export interface NixieHost {
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
 
-  // The host command's, which issues a sign-in code while nobody is signed in.
-  readonly hostCodes: Capability<Pick<NixieOperations, HostCodeOperation>>;
+  // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
+  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
   readonly stop: Host<NixieOperations>['stop'];
 }
 
@@ -64,6 +65,9 @@ export interface NixieOpening {
   // Ends any upgrade on every good start, once the host is whole, such as to take the keys out of
   // each copy.
   readonly endUpgrade?: () => Promise<void>;
+
+  // What the export of the whole log reads and writes through. Left out, the export fails.
+  readonly logExport?: LogExportPorts;
 }
 
 type ResolvedPlan =
@@ -139,8 +143,10 @@ async function resolveNixiePlan(
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): Promise<ResolvedPlan> {
+  const { logExport, ...opening } = wiring.opening;
+
   const installation = await openInstallation(store, {
-    ...wiring.opening,
+    ...opening,
     clock: deps.clock,
     ids: deps.ids,
     roles: NIXIE_ROLES,
@@ -157,6 +163,7 @@ async function resolveNixiePlan(
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.waysOut,
+    ...(logExport === undefined ? {} : { logExport }),
   });
 
   const issue = findConsentIssue(
@@ -221,7 +228,7 @@ async function startNixie(
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
       files: nixie.built.files.web,
-      hostCodes: host.capability(actors.host, capabilities.for('host')),
+      hostCommands: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop().catch((error: unknown) => {

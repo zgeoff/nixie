@@ -13,7 +13,7 @@ export interface NixieCapabilitiesOptions {
 export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
-// the host command, sign-in, and context, for the reads nixie makes as a turn begins. The order of
+// the host commands, sign-in, and context, for the reads nixie makes as a turn begins. The order of
 // the rows is the order of the model's tools.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
@@ -116,6 +116,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],
+
+    // The whole log in clear text, so only a command typed on the host may ask for it.
+    'log.export': ['host'],
 
     // Never reached by a signed-in client.
     'devices.enrol': ['sign-in'],

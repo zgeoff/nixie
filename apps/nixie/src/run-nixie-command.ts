@@ -16,8 +16,10 @@ import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
 import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
+import { parseExportArgs } from './export/parse-export-args.ts';
+import { runExport } from './export/run-export.ts';
 import { openNodeFolder } from './files/open-node-folder.ts';
-import { HOST_BACKUP_TIMEOUT_MS } from './host/constants.ts';
+import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
 import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
@@ -43,7 +45,7 @@ export interface CommandIO {
   readonly argv: readonly string[];
   readonly env: NixieEnv;
 
-  // the platform's fetch, which the operator code sends through
+  // the platform's fetch, which each command that asks a running nixie sends through
   readonly fetch: typeof fetch;
   readonly print: (line: string) => void;
 
@@ -59,15 +61,15 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
   const [command, ...args] = io.argv;
-  const isCopyCommand = command === 'backup' || command === 'restore';
+  const takesFlags = command === 'backup' || command === 'restore' || command === 'export';
 
-  if (command === undefined || (args.length > 0 && !isCopyCommand)) {
+  if (command === undefined || (args.length > 0 && !takesFlags)) {
     io.print(usage);
 
     return 2;
@@ -89,6 +91,25 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       dataPath,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
       rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
+    });
+  }
+
+  if (command === 'export') {
+    const parsed = parseExportArgs(args);
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (parsed.kind === 'usage' || dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return runExport({
+      to: parsed.to,
+      socketPath: readSocketPath(dataPath),
+      send: io.fetch,
+      print: io.print,
+      hostDeadlineMs: HOST_EXPORT_TIMEOUT_MS,
     });
   }
 
@@ -464,7 +485,7 @@ function openHostSocket(
   socketPath: string,
 ): Opened<{ socket: HostSocket }> {
   try {
-    return { kind: 'open', socket: serveHostSocket(nixie.hostCodes, backup, socketPath) };
+    return { kind: 'open', socket: serveHostSocket(nixie.hostCommands, backup, socketPath) };
   } catch (error) {
     return { kind: 'failed', error: `${socketPath}: ${String(error)}` };
   }

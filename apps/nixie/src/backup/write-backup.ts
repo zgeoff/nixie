@@ -7,6 +7,7 @@ import type { StoreCopyRequest } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import type { BackupAnswer } from '../host/host-contract.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
+import { readStoreNames } from './read-store-names.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
 
 export interface BackupRequest {
@@ -137,11 +138,6 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 // store under the store's own name, such as an upgrade copy or what a restore leaves.
 function isReservedFolder(folder: string, storeNames: readonly string[]): boolean {
   return folder.endsWith('.partial') || storeNames.some((store) => folder.startsWith(`${store}.`));
-}
-
-// The store's path as named and with every symlink resolved, each through its real folder.
-function readStoreNames(dataPath: string): readonly string[] {
-  return [join(realpathSync(dirname(dataPath)), basename(dataPath)), realpathSync(dataPath)];
 }
 
 interface BackupRecord {

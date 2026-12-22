@@ -191,7 +191,7 @@ test('it issues a sign-in code from the host command on a fresh install, asking 
 
   invariant(started.kind === 'started', 'the fresh install did not start');
 
-  const result = await started.nixie.hostCodes.act('devices.issue-operator-code', {});
+  const result = await started.nixie.hostCommands.act('devices.issue-operator-code', {});
 
   expect(result).toMatchObject({
     kind: 'done',
@@ -203,7 +203,7 @@ test('it signs a browser in with the code the host command issued', async () => 
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
-  const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
   invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
 
@@ -220,7 +220,7 @@ test('it checks a signed-in session as live and leaves the check out of your act
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
-  const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
   invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
 
@@ -252,7 +252,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
     const ctx = setupTest();
 
     const nixie = await ctx.startInstalled();
-    const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+    const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
 
@@ -270,7 +270,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
     });
 
     const checked = await nixie.sessions.check(enrolled.token);
-    const again = await nixie.hostCodes.act('devices.issue-operator-code', {});
+    const again = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     expect({ checked: checked.kind, again: again.kind }).toStrictEqual({
       checked: 'live',
@@ -318,7 +318,7 @@ test('it refuses a host code when you deny it in a rule that also names an absen
     },
   });
 
-  const result = await nixie.hostCodes.act('devices.issue-operator-code', {});
+  const result = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
   expect(result).toStrictEqual({
     kind: 'denied',

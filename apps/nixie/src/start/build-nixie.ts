@@ -2,6 +2,7 @@ import type { WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
+import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
@@ -68,6 +69,10 @@ export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
   // vault sends nothing, as install and a plan built only to be listed need.
   readonly network?: WaysOut;
+
+  // What the export of the whole log reads and writes through. Left out, the export fails, as on
+  // install and a plan built only to be listed.
+  readonly logExport?: LogExportPorts;
 }
 
 export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures['services']> {
@@ -99,6 +104,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
+    logExport: parts.logExport ?? null,
   };
 }
 

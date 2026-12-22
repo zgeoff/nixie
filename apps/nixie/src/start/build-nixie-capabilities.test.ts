@@ -389,6 +389,7 @@ test('it keeps from you only what a task, the host command and sign-in do, and t
     'tasks.send',
     'kernel.withdraw',
     'devices.issue-operator-code',
+    'log.export',
     'devices.enrol',
     'devices.check',
   ]);

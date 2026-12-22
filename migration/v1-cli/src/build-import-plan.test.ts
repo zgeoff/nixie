@@ -125,7 +125,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
         .act('tasks.list', { include: 'all' }),
-    issueOperatorCode: () => nixie.hostCodes.act('devices.issue-operator-code', {}),
+    issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
     enrol: (code: string) =>
       nixie.sessions.enrol({ clientActionID: 'enrol-laptop', code, deviceName: 'Laptop' }),
 
@@ -1533,6 +1533,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.result',
     'kernel.resume',
     'kernel.status',
+    'log.export',
     'memory.context',
     'memory.forget',
     'memory.notices',

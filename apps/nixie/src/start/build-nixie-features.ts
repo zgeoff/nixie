@@ -1,7 +1,10 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
+import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
 import type { Feature, OperationsOf } from '@heynixie/kernel';
+import { createLogExport } from '@heynixie/log-export';
+import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { Encoder } from '@heynixie/search';
@@ -43,6 +46,10 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
   // What the vault's renewals and revokes leave through: the network's fetch. null for install and
   // a plan that is only listed, which fetch nothing, so each send there throws.
   readonly vaultSend: VaultSend | null;
+
+  // The reader of the whole log, and what writes an export's file. null for install and a plan that
+  // is only listed, which export nothing.
+  readonly logExport: LogExportPorts | null;
 }
 
 export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -93,6 +100,7 @@ const NO_MODEL: NixieFeatureOptions = {
   clock: systemClock,
   fileStorage: null,
   vaultSend: null,
+  logExport: null,
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -179,6 +187,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
   const assistant = buildNixieAssistantFeatures(actors, { ...options, files });
 
+  const logExport = createLogExport({
+    ports: options.logExport,
+    canHoldSecret: vault.canHoldSecret,
+    toKeylessPayload,
+    scrubText: vault.scrubText,
+  });
+
   return {
     ruling,
     signIn,
@@ -186,7 +201,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     files,
     vault,
     assistant,
-    features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
+    features: [
+      ruling.feature,
+      signIn.feature,
+      modelChoice.feature,
+      logExport,
+      ...assistant.features,
+    ] as const,
   };
 }
 
