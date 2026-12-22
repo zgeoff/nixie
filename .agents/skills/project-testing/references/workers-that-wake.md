@@ -2,9 +2,8 @@
 
 - Find the workers that wake on a commit with `git grep wakesOn`. Expect such a worker to do its
   work when another writer commits an event of a kind its `wakesOn` names, or an event on a subject
-  of a type it names. It sleeps through every other commit, and through its own commits, except
-  after a round that a hold on everything, such as a pause, kept from running: the next commit wakes
-  it then.
+  of a type it names. It sleeps through every other commit and through its own, with one exception.
+  When a hold on everything, such as a pause, kept a round from running, the next commit wakes it.
 - Expect every worker to do its work at the due time its last round returned, or after `everyMs`
   when that comes first.
 - To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
@@ -21,7 +20,7 @@
   Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
 - When you change what wakes a worker, run each heavy, e2e, docker or browser test file that starts
   nixie or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them
-  in this list, and count a file whose child starts the host:
+  in the output of this command, and count a file whose child starts the host:
 
   ```bash
   git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/e2e/*.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
