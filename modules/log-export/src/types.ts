@@ -19,14 +19,14 @@ export interface ExportFile {
   // Each row's values in the order of the columns. Reading them fails when the log can't be read.
   readonly rows: AsyncIterable<readonly ExportValue[]>;
 
-  // Aborts when nixie stops, and then no file may stay.
+  // Aborts when nixie stops, so the writer can clean up.
   readonly signal: AbortSignal;
 }
 
 export type ExportRefusal = z.output<typeof exportRefusalSchema>;
 
+// The caller can try to remove a written file while the path still holds it.
 export type ExportFileAnswer =
-  // The remove takes the file away before it returns, and only while the path still holds that file.
   | { readonly kind: 'written'; readonly remove: () => void }
   | { readonly kind: 'refused'; readonly refusal: ExportRefusal };
 
