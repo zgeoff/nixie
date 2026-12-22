@@ -1,11 +1,9 @@
 import type { OutputOf } from '@heynixie/contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { match } from 'ts-pattern';
-import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
-import { runRead } from '../../system/act/run-read.ts';
+import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -14,6 +12,7 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatNoteLink } from './format-note-link.ts';
+import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 
 export interface NotePageProps {
   readonly noteID: string;
@@ -170,31 +169,9 @@ interface NoteForgetControlProps {
   readonly onForgotten: () => void;
 }
 
-// Forgets the note at the version the owner reads, so nothing written since goes unseen.
 function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
-  const nixie = useNixieClient();
-  const queryClient = useQueryClient();
-
   // the version shown when the owner opened the confirmation, which the forget names
   const [openVersion, setOpenVersion] = useState<number | null>(null);
-
-  const forget = useMutation({
-    mutationFn: (version: number) =>
-      runRead(nixie, 'notebook.forget', { noteID: props.note.noteID, version }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.list') });
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.find') });
-
-      match(result)
-        .with({ kind: 'stale' }, () => {
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.read') });
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.versions') });
-        })
-        .otherwise(() => {
-          props.onForgotten();
-        });
-    },
-  });
 
   if (openVersion === null) {
     return (
@@ -211,39 +188,13 @@ function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
   }
 
   return (
-    <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">
-      <span>
-        Forget this note for good at version {openVersion}? It goes with all its versions and links.
-      </span>
-      <button
-        disabled={forget.isPending}
-        onClick={() => {
-          forget.mutate(openVersion);
-        }}
-        type="button"
-      >
-        Forget for good
-      </button>
-      <button
-        disabled={forget.isPending}
-        onClick={() => {
-          setOpenVersion(null);
-
-          forget.reset();
-        }}
-        type="button"
-      >
-        Keep
-      </button>
-      {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
-      ) : null}
-      {forget.data?.kind === 'stale' ? (
-        <p role="alert">
-          The note changed to version {forget.data.version} since you opened this, so nothing was
-          forgotten. Read it again before you forget it.
-        </p>
-      ) : null}
-    </div>
+    <NoteForgetConfirmation
+      noteID={props.note.noteID}
+      onClosed={() => {
+        setOpenVersion(null);
+      }}
+      onForgotten={props.onForgotten}
+      version={openVersion}
+    />
   );
 }
