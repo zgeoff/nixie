@@ -8,52 +8,54 @@ import type { PolicyInput, Ruling } from '../../types.ts';
 import { BEGUN_APPROVAL_REASON } from './run-answer-sweep.ts';
 
 async function setupTest() {
-  const kit = defineFeature<Record<string, never>>()({
-    name: 'orchard',
-    subjects: { tree: { shortIDPrefix: 'tre' } },
-    migrations: [],
-  });
-
   const preparing = Promise.withResolvers<undefined>();
   const gate: { blocks: boolean } = { blocks: true };
   const pruned: string[] = [];
   const prepares: string[] = [];
   const judged: PolicyInput[] = [];
 
-  // While the gate blocks, prepare holds until the host stops, so the stop cuts the answer short as
-  // when the process dies during it.
-  const prune = kit.operation({
-    description: 'Prunes a tree.',
-    input: z.object({ name: z.string().min(1) }),
-    output: z.object({ pruned: z.string() }),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: (input) => ({ sentence: `Prune ${input.name}.`, fields: [] }),
-    prepare: async (input, context) => {
-      prepares.push(input.name);
-      preparing.resolve(undefined);
+  // Each call defines the feature again, as a new process does. While the gate blocks, prepare holds
+  // until the host stops, so a stop or a crash cuts the answer short.
+  const buildOrchard = () => {
+    const kit = defineFeature<Record<string, never>>()({
+      name: 'orchard',
+      subjects: { tree: { shortIDPrefix: 'tre' } },
+      migrations: [],
+    });
 
-      if (gate.blocks) {
-        const stopped = Promise.withResolvers<undefined>();
+    const prune = kit.operation({
+      description: 'Prunes a tree.',
+      input: z.object({ name: z.string().min(1) }),
+      output: z.object({ pruned: z.string() }),
+      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+      describe: (input) => ({ sentence: `Prune ${input.name}.`, fields: [] }),
+      prepare: async (input, context) => {
+        prepares.push(input.name);
+        preparing.resolve(undefined);
 
-        context.signal.addEventListener(
-          'abort',
-          () => {
-            stopped.resolve(undefined);
-          },
-          { once: true },
-        );
+        if (gate.blocks) {
+          const stopped = Promise.withResolvers<undefined>();
 
-        await stopped.promise;
-      }
-    },
-    apply: (_tx, input) => {
-      pruned.push(input.name);
+          context.signal.addEventListener(
+            'abort',
+            () => {
+              stopped.resolve(undefined);
+            },
+            { once: true },
+          );
 
-      return Promise.resolve(done({ pruned: input.name }));
-    },
-  });
+          await stopped.promise;
+        }
+      },
+      apply: (_tx, input) => {
+        pruned.push(input.name);
 
-  const orchard = kit.feature({ operations: { 'orchard.prune': prune }, projections: [] });
+        return Promise.resolve(done({ pruned: input.name }));
+      },
+    });
+
+    return kit.feature({ operations: { 'orchard.prune': prune }, projections: [] });
+  };
 
   const policy = (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
     judged.push(input);
@@ -66,20 +68,24 @@ async function setupTest() {
     });
   };
 
-  const host = await startTestHost({ features: [orchard], policy, startMs: 4_000_000 });
+  const host = await startTestHost({ features: [buildOrchard()], policy, startMs: 4_000_000 });
 
   const capability = host.capability();
 
   return {
     host,
-    orchard,
+    buildOrchard,
     gate,
     pruned,
     prepares,
     preparing: preparing.promise,
     capability,
     askToPrune: async () => {
-      const asked = await capability.act('orchard.prune', { name: 'apple' });
+      const asked = await capability.act(
+        'orchard.prune',
+        { name: 'apple' },
+        { once: 'thread-1/call-1' },
+      );
 
       invariant(asked.kind === 'asked', `the policy asks before pruning, got ${asked.kind}`);
 
@@ -92,9 +98,12 @@ async function setupTest() {
       invariant(question?.description.kind === 'drawn', 'the question has a description');
 
       return {
-        questionID: asked.questionID,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
+        actionID: asked.actionID,
+        answer: {
+          questionID: asked.questionID,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        },
       };
     },
   };
@@ -102,13 +111,13 @@ async function setupTest() {
 
 test('#runAnswerSweep settles an answer a stopped host left running as failed, at the next start', async () => {
   const ctx = await setupTest();
-  const answer = await ctx.askToPrune();
+  const asked = await ctx.askToPrune();
 
-  void Promise.allSettled([ctx.capability.act('kernel.answer', answer)]);
+  void Promise.allSettled([ctx.capability.act('kernel.answer', asked.answer)]);
 
   await ctx.preparing;
 
-  const restarted = await ctx.host.restart([ctx.orchard]);
+  const restarted = await ctx.host.restart([ctx.buildOrchard()]);
   const activity = await restarted.capability().act('kernel.activity', {});
 
   const answers =
@@ -121,57 +130,118 @@ test('#runAnswerSweep settles an answer a stopped host left running as failed, a
   expect(answers).toStrictEqual(['failed']);
 });
 
-test('#runAnswerSweep settles a held action whose approval a stop cut short in prepare as failed, as one that may have run', async () => {
+test.each(['restart', 'crash'] as const)(
+  '#runAnswerSweep settles a held action whose approval a %s cut short in prepare as failed, as one that may have run',
+  async (end) => {
+    const ctx = await setupTest();
+    const asked = await ctx.askToPrune();
+
+    void Promise.allSettled([ctx.capability.act('kernel.answer', asked.answer)]);
+
+    await ctx.preparing;
+
+    const restarted = await ctx.host[end]([ctx.buildOrchard()]);
+    const questions = await restarted.capability().act('kernel.questions', {});
+    const activity = await restarted.capability().act('kernel.activity', {});
+
+    const states =
+      questions.kind === 'done' ? questions.value.map((question) => question.state) : null;
+
+    const prunes =
+      activity.kind === 'done'
+        ? activity.value.records
+            .filter((record) => record.operation === 'orchard.prune')
+            .map((record) => record.result)
+        : null;
+
+    expect({ states, prunes }).toStrictEqual({
+      states: [
+        {
+          kind: 'answered',
+          byActorID: 'owner',
+          choice: 'approve',
+          atMs: 4_000_000,
+          presence: null,
+        },
+      ],
+      prunes: ['failed'],
+    });
+  },
+);
+
+test.each(['restart', 'crash'] as const)(
+  '#runAnswerSweep leaves a held action whose approval a %s cut short in prepare closed to a later answer, which prepares nothing',
+  async (end) => {
+    const ctx = await setupTest();
+    const asked = await ctx.askToPrune();
+
+    void Promise.allSettled([ctx.capability.act('kernel.answer', asked.answer)]);
+
+    await ctx.preparing;
+
+    ctx.gate.blocks = false;
+
+    const restarted = await ctx.host[end]([ctx.buildOrchard()]);
+    const again = await restarted.capability().act('kernel.answer', asked.answer);
+
+    const value = again.kind === 'done' ? again.value : null;
+
+    expect({ value, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
+      value: {
+        kind: 'closed',
+        state: expect.objectContaining({ kind: 'answered', choice: 'approve' }),
+        result: { kind: 'failed', actionID: expect.any(String), reason: BEGUN_APPROVAL_REASON },
+      },
+      prepares: ['apple'],
+      pruned: [],
+    });
+  },
+);
+
+test('#runAnswerSweep leaves an approved action that finished before a crash done, and a repeat under its key gives its result and asks nothing new', async () => {
   const ctx = await setupTest();
-  const answer = await ctx.askToPrune();
+  const asked = await ctx.askToPrune();
 
-  void Promise.allSettled([ctx.capability.act('kernel.answer', answer)]);
+  ctx.gate.blocks = false;
 
-  await ctx.preparing;
+  await ctx.capability.act('kernel.answer', asked.answer);
 
-  const restarted = await ctx.host.restart([ctx.orchard]);
-  const questions = await restarted.capability().act('kernel.questions', {});
-  const activity = await restarted.capability().act('kernel.activity', {});
+  const restarted = await ctx.host.crash([ctx.buildOrchard()]);
+
+  const you = restarted.capability();
+
+  const repeat = await you.act('orchard.prune', { name: 'apple' }, { once: 'thread-1/call-1' });
+  const questions = await you.act('kernel.questions', {});
 
   const states =
-    questions.kind === 'done' ? questions.value.map((question) => question.state) : null;
+    questions.kind === 'done' ? questions.value.map((question) => question.state.kind) : null;
 
-  const prunes =
-    activity.kind === 'done'
-      ? activity.value.records
-          .filter((record) => record.operation === 'orchard.prune')
-          .map((record) => record.result)
-      : null;
-
-  expect({ states, prunes }).toStrictEqual({
-    states: [
-      { kind: 'answered', byActorID: 'owner', choice: 'approve', atMs: 4_000_000, presence: null },
-    ],
-    prunes: ['failed'],
+  expect({ repeat, states, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
+    repeat: { kind: 'done', actionID: asked.actionID, value: { pruned: 'apple' }, sources: [] },
+    states: ['answered'],
+    prepares: ['apple'],
+    pruned: ['apple'],
   });
 });
 
-test('#runAnswerSweep leaves a held action whose approval a stop cut short in prepare closed to a later answer, which prepares nothing', async () => {
+test('#runAnswerSweep gives a repeat under the key of an approved action that a crash cut short in prepare the reason it failed, and prepares nothing again', async () => {
   const ctx = await setupTest();
-  const answer = await ctx.askToPrune();
+  const asked = await ctx.askToPrune();
 
-  void Promise.allSettled([ctx.capability.act('kernel.answer', answer)]);
+  void ctx.capability.act('kernel.answer', asked.answer);
 
   await ctx.preparing;
 
   ctx.gate.blocks = false;
 
-  const restarted = await ctx.host.restart([ctx.orchard]);
-  const again = await restarted.capability().act('kernel.answer', answer);
+  const restarted = await ctx.host.crash([ctx.buildOrchard()]);
 
-  const value = again.kind === 'done' ? again.value : null;
+  const repeat = await restarted
+    .capability()
+    .act('orchard.prune', { name: 'apple' }, { once: 'thread-1/call-1' });
 
-  expect({ value, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
-    value: {
-      kind: 'closed',
-      state: expect.objectContaining({ kind: 'answered', choice: 'approve' }),
-      result: { kind: 'failed', actionID: expect.any(String), reason: BEGUN_APPROVAL_REASON },
-    },
+  expect({ repeat, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
+    repeat: { kind: 'failed', actionID: asked.actionID, reason: BEGUN_APPROVAL_REASON },
     prepares: ['apple'],
     pruned: [],
   });
