@@ -12,7 +12,8 @@ the loop consumes: threads, context sources, tool instructions, delivery, wake a
 contract. The loop is the agent's own. Each harness is an adapter that implements the harness
 contract, and a distribution plugs in the ones it wants. Tool definitions come from the operations,
 dispatch goes through a capability, and the layer holds no roles. Tool instructions name operations,
-never tool names.
+never tool names, because
+[each distribution chooses the tools the model sees](0070-a-distribution-chooses-the-model-tools.md).
 
 ## Why
 
