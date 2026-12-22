@@ -54,6 +54,22 @@ function setupTest() {
       reply: null,
       atMs: 0,
     }),
+    ended: (turnID: string): RecordSpec => ({
+      kind: 'turn-ended',
+      turnID,
+      outcome: 'failed',
+      silent: false,
+      omitted: false,
+      atMs: 0,
+    }),
+    news: (turnID: string): RecordSpec => ({
+      kind: 'news',
+      turnID,
+      version: '2.0.0',
+      persona: 'p-1',
+      outageToMs: null,
+      atMs: 0,
+    }),
   };
 }
 
@@ -76,8 +92,19 @@ test('it lists each failure of a turn whose retry failed too, apart from one tha
       ctx.failed('t-1', 1),
       ctx.started('t-1'),
       ctx.failed('t-1', 2),
+      ctx.ended('t-1'),
     ),
   ).toStrictEqual(['e-2', 'e-4']);
+});
+
+test('it lists the newest failure of an open turn, which tries again, and none that earlier news told of', () => {
+  const ctx = setupTest();
+  const failures = [ctx.failed('t-1', 0), ctx.started('t-1'), ctx.failed('t-1', 1)];
+
+  expect([
+    ctx.collect(ctx.input('t-1'), ...failures),
+    ctx.collect(ctx.input('t-1'), ...failures, ctx.news('t-1'), ctx.started('t-1')),
+  ]).toStrictEqual([['e-2', 'e-4'], []]);
 });
 
 test.each([

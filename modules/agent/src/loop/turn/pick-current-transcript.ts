@@ -24,3 +24,13 @@ export function pickCurrentTranscript(records: readonly LoopRecord[]): readonly 
 
   return endIndex === -1 ? records : [start, ...after.slice(endIndex + 1)];
 }
+
+// Whether the thread started afresh while the turn was open, so what comes now is for the next
+// transcript.
+export function hasStartedFresh(turn: readonly LoopRecord[]): boolean {
+  const openedAt = turn.findIndex((record) => record.kind === 'input');
+
+  return turn
+    .slice(openedAt + 1)
+    .some((record) => record.kind === 'cleared' && record.reason === 'fresh');
+}

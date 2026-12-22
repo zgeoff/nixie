@@ -1,6 +1,6 @@
 import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
 import type { Message, Step } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type { RequestVerdict, ThreadMessage, ToolSurfaceFor, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
 import type {
@@ -10,6 +10,7 @@ import type {
   ProcessStart,
   UnreadMessage,
 } from '../turn/types.ts';
+import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 export interface StepThreadParts {
@@ -26,6 +27,13 @@ export interface StepThreadParts {
   // The messages that no step had taken as this one began.
   readonly unreadIDs: ReadonlySet<string>;
 }
+
+// What a use comes to when nobody waits for its action any more.
+const CUT_USE: KeyedUse = {
+  outcome: { kind: 'failed', text: CUT_ACTION_TEXT, isError: true, sources: [], isPrivate: false },
+  isCut: true,
+  questionShortID: null,
+};
 
 // One step of the threads service, as the thread the loop reads and answers. Work with a run ends by
 // itself and has a limit. A thread without one is there for good, so it keeps trying, and is told
@@ -58,7 +66,11 @@ export function buildStepThread<S extends Scope>(
     use: ToolUse,
     ask: (operation: string, input: unknown) => Promise<ActionResult | null>,
   ): Promise<KeyedUse | null> => {
-    const heard = { isCut: false, isMissing: false };
+    const heard: { isCut: boolean; isMissing: boolean; questionShortID: string | null } = {
+      isCut: false,
+      isMissing: false,
+      questionShortID: null,
+    };
 
     const surface = parts.tools({
       threadID,
@@ -74,6 +86,7 @@ export function buildStepThread<S extends Scope>(
           }
 
           heard.isCut = result.kind === 'failed' && result.reason === CUT_ACTION_TEXT;
+          heard.questionShortID = result.kind === 'asked' ? result.shortID : null;
 
           return result;
         },
@@ -82,7 +95,42 @@ export function buildStepThread<S extends Scope>(
 
     const outcome = await surface.use(use);
 
-    return heard.isMissing ? null : { outcome, isCut: heard.isCut };
+    return heard.isMissing
+      ? null
+      : { outcome, isCut: heard.isCut, questionShortID: heard.questionShortID };
+  };
+
+  // Runs a use, and stops waiting for it once the user interrupts. An action already over still
+  // gives its result, and one that never began never begins.
+  const runUncut = (key: string, use: ToolUse, interrupted: AbortSignal) => {
+    const action: { state: 'waiting' | 'running' | 'over' } = { state: 'waiting' };
+
+    const using = useThrough(use, async (operation, input) => {
+      if (interrupted.aborted) {
+        return null;
+      }
+
+      action.state = 'running';
+
+      const result = await runOnce(step, key, operation, input);
+
+      action.state = 'over';
+
+      return result;
+    });
+
+    const waitForCut = async () => {
+      await waitForAbort(interrupted);
+
+      return match(action.state)
+        .returnType<Promise<KeyedUse | null> | KeyedUse | null>()
+        .with('waiting', () => null)
+        .with('running', () => CUT_USE)
+        .with('over', () => using)
+        .exhaustive();
+    };
+
+    return Promise.race([using, waitForCut()]);
   };
 
   return {
@@ -176,18 +224,29 @@ export function buildStepThread<S extends Scope>(
         step.within(wired, (tx) =>
           tx.take(messages.flatMap((message) => held.get(message.messageID) ?? [])),
         ),
-      runKeyed: async (key, use) => {
-        const used = await useThrough(use, (operation, input) =>
-          runOnce(step, key, operation, input),
-        );
-
-        invariant(used !== null, 'an action always comes to something');
-
-        return used;
-      },
+      runKeyed: runUncut,
       readKeyed: (key, use) => useThrough(use, (operation) => step.findAction(key, operation)),
     },
   };
+}
+
+// An action whose input reads differently after a restart, such as a time in a zone that changed,
+// still counts as the one its key began.
+async function runOnce<S extends Scope>(
+  step: Step<S>,
+  key: string,
+  operation: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const result = await step.act(key, operation, input);
+
+  if (result.kind !== 'diverged') {
+    return result;
+  }
+
+  const began = await step.findAction(key, operation);
+
+  return began ?? result;
 }
 
 function readActionID(
@@ -210,23 +269,4 @@ async function wordUnread(
   const worded = await wordMessage(message);
 
   return { ...worded, wakesAtMs: message.wakesAtMs };
-}
-
-// An action whose input reads differently after a restart, such as a time in a zone that changed,
-// still counts as the one its key began.
-async function runOnce<S extends Scope>(
-  step: Step<S>,
-  key: string,
-  operation: string,
-  input: unknown,
-): Promise<ActionResult> {
-  const result = await step.act(key, operation, input);
-
-  if (result.kind !== 'diverged') {
-    return result;
-  }
-
-  const began = await step.findAction(key, operation);
-
-  return began ?? result;
 }

@@ -39,6 +39,9 @@ export const UNKNOWN_RESULT_TEXT =
 export const CUT_ACTION_TEXT =
   'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
 
+// What the kernel says of an action whose record a forget erased, word for word.
+export const FORGOTTEN_ACTION_TEXT = 'the record of this action was forgotten';
+
 export const DEFAULT_LOOP_SETTINGS = {
   everyMs: 60_000,
   backOffMs: 500,

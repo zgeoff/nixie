@@ -33,7 +33,7 @@ export interface LoopRuntime {
   readonly timeZone: string;
   readonly ownerName: string;
 
-  // The abort of each thread's running request, so an interrupt can cut it.
+  // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;
 }
 
@@ -49,8 +49,11 @@ export interface UnreadMessage extends ThreadMessage {
 export interface KeyedUse {
   readonly outcome: ToolOutcome;
 
-  // A crash cut the action, so nobody knows whether it ran.
+  // A crash or an interrupt cut the action, so nobody knows whether it ran.
   readonly isCut: boolean;
+
+  // The short ID of the question that the user was asked first, or null when none was.
+  readonly questionShortID: string | null;
 }
 
 // What a step of the threads service gives the loop. A thread without one is polled through its own
@@ -70,14 +73,23 @@ export interface ThreadStep {
   // Marks messages as read, in the caller's transaction.
   readonly take: (wired: WiredTx, messages: readonly UnreadMessage[]) => Promise<void>;
 
-  // Runs a tool use under a key, which acts once: a repeat returns what the first try became.
-  readonly runKeyed: (key: string, use: ToolUse) => Promise<KeyedUse>;
+  // Runs a tool use under a key, which acts once: a repeat returns what the first try became. An
+  // interrupt ends the wait at once: null before the action began, and cut while it ran, since the
+  // action goes on alone.
+  readonly runKeyed: (
+    key: string,
+    use: ToolUse,
+    interrupted: AbortSignal,
+  ) => Promise<KeyedUse | null>;
 
   // What a use under the key became, or null when none began. It never acts.
   readonly readKeyed: (key: string, use: ToolUse) => Promise<KeyedUse | null>;
 
   // What the action under the key stands at now, by the tool's name, or null when none began.
-  readonly readKept: (key: string, toolName: string) => Promise<KeptAction | null>;
+  readonly readKept: (
+    key: string,
+    toolName: string,
+  ) => Promise<Omit<KeptAction, 'questionShortID'> | null>;
 
   // What the thread's news is told from, or null for a thread that works for a run.
   readonly start: ProcessStart | null;

@@ -3,11 +3,11 @@ import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildToolUse } from './build-tool-use.ts';
-import { getUseKey } from './get-use-key.ts';
 import { readCallInput } from './read-call-input.ts';
+import { runKeyedCall } from './run-keyed-call.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
-import { sendCallEnded, writeCallEnd, writeKeyedEnd } from './write-call-end.ts';
+import { sendCallEnded, writeCallEnd } from './write-call-end.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
 // Records the use's start, hands it to the tool surface, and records its result. Only a stop before
@@ -41,9 +41,7 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
   const use = buildToolUse(run, call, input);
 
   if (run.thread.step !== undefined) {
-    const used = await run.thread.step.runKeyed(getUseKey(run.records, call.id), use);
-
-    return writeKeyedEnd(run, turnID, call, used);
+    return runKeyedCall(run, run.thread.step, { turnID, call, use });
   }
 
   const outcome = await run.surface.use(use);
@@ -61,7 +59,7 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     return 'recheck';
   }
 
-  return writeCallEnd(run, turnID, call, outcome);
+  return writeCallEnd(run, turnID, call, { outcome, questionShortID: null });
 }
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.

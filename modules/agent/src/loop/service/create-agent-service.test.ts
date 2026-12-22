@@ -162,6 +162,33 @@ test('it tells a turn once where its actions stand when a second crash cuts the 
   expect(counts).toStrictEqual([0, 1, 1]);
 });
 
+test('it tells a cut turn of a proposal that the user approved, beside the action it became', async () => {
+  const ctx = await setupTest({ asks: ['garden.dig'] });
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Lost.', gate: new Promise(() => {}) },
+    { text: 'Dug.' },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.approve();
+
+  void ctx.crash();
+
+  await ctx.waitForStart();
+
+  const state = ctx.readWords(2).find((words) => words.includes('where the task stands'));
+
+  expect(state?.split('\n').slice(2, -1)).toStrictEqual([
+    'Proposals:',
+    expect.stringMatching(/^- proposal \w+ \(action\): approved by Robin$/u),
+    'Actions:',
+    expect.stringMatching(/^- action act_\w+ \(garden\.dig\): done$/u),
+  ]);
+});
+
 test('it words a message with the name of an operation that the thread may not run', async () => {
   const ctx = await setupTest();
 
@@ -382,6 +409,106 @@ test('it ends an interrupted turn at once, and the thread answers its next messa
   });
 });
 
+test('it ends an interrupted turn at once while an action is stuck, and the model reads that nobody knows whether it ran', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'I will look.' },
+  );
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.hooks.digging = () => gate.promise;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const interrupted = await ctx.readLog();
+
+  await ctx.say('Well?');
+  await ctx.settle();
+
+  gate.resolve();
+
+  expect({ interrupted, words: ctx.readWords(1).slice(1) }).toStrictEqual({
+    interrupted: ['turn interrupted'],
+    words: [
+      '(garden_dig)',
+      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      expect.stringContaining('Well?'),
+    ],
+  });
+});
+
+test('it never starts an action that the user interrupted before it began', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
+
+  ctx.hooks.asking = () => gate.promise;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const interrupted = await ctx.readLog();
+
+  gate.resolve();
+
+  await ctx.say('Well?');
+  await ctx.settle();
+
+  expect({ interrupted, dug: ctx.dug, result: ctx.readWords(1)[2] }).toStrictEqual({
+    interrupted: ['turn interrupted'],
+    dug: [],
+    result: 'This call did not run: the owner interrupted the turn.',
+  });
+});
+
+test('it ends an interrupted turn at once while a context source is stuck', async () => {
+  const ctx = await setupTest({ readContext: () => [() => new Promise(() => {})] });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted']);
+});
+
+test('it cuts the request of a turn that the user interrupts as the request is prepared', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Too late.', gate: new Promise(() => {}) });
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.hooks.choosing = () => {
+    reached.resolve();
+
+    return Promise.resolve();
+  };
+
+  await ctx.say('Hi.');
+
+  await reached.promise;
+
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted']);
+});
+
 test('it ends a turn that waits to retry when the user interrupts through the operation', async () => {
   const ctx = await setupTest();
 
@@ -585,6 +712,26 @@ test('it reads context for a message that joins the turn, from the words of that
       expect.stringContaining('\nMind the peas.\n'),
     ],
   });
+});
+
+test('it reads context for a message that cuts the wait before a retry', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) => Promise.resolve([{ title: 'Garden', text: `On ${query.text}`, sources: [] }]),
+    ],
+  });
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Mind the peas.');
+  await ctx.settle();
+
+  expect(ctx.readWords(1).slice(-2)).toStrictEqual([
+    expect.stringContaining('On Mind the peas.'),
+    expect.stringContaining('\nMind the peas.\n'),
+  ]);
 });
 
 test('it reads context as the thread, with a key of its own for each read', async () => {

@@ -124,6 +124,9 @@ export type LoopRecord = RecordBase &
 
         // A stopped call that the host stopped before any of it ran, so it may run again.
         readonly isUnstarted: boolean;
+
+        // The short ID of the question that the user was asked first, left out when none was.
+        readonly questionShortID?: string;
       }
     | {
         readonly kind: 'request-ended';

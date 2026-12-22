@@ -9,7 +9,9 @@ import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findFreshStart } from './find-fresh-start.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { runUntilInterrupted } from './run-until-interrupted.ts';
 import type { Moved, StepRun } from './types.ts';
+import { waitForAbort } from './wait-for-abort.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
 // Asks each context reader once for each batch of messages the turn reads. A reader that fails
@@ -30,10 +32,15 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
     act: run.runtime.readContextAct(run.thread),
   };
 
-  const blocks: ContextBlock[] = [];
+  const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
+    Promise.race([
+      readAllBlocks(run.runtime.context, query, AbortSignal.any([run.ctx.signal, interrupted])),
+      waitForAbort(interrupted).then(() => null),
+    ]),
+  );
 
-  for (const readContext of run.runtime.context) {
-    blocks.push(...(await readBlocks(readContext, query, run.ctx.signal)));
+  if (blocks === null) {
+    return 'continue';
   }
 
   const sources = blocks.flatMap((block) => block.sources);
@@ -71,6 +78,20 @@ async function readUnmatchedText(
   });
 
   return texts.join('\n\n');
+}
+
+async function readAllBlocks(
+  sources: readonly ContextSource[],
+  query: ContextQuery,
+  signal: AbortSignal,
+): Promise<readonly ContextBlock[]> {
+  const blocks: ContextBlock[] = [];
+
+  for (const readContext of sources) {
+    blocks.push(...(await readBlocks(readContext, query, signal)));
+  }
+
+  return blocks;
 }
 
 // A reader that fails, or marks a block wrongly, gives one block that says its part failed.

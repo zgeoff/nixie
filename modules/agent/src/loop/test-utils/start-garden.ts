@@ -48,6 +48,9 @@ interface GardenHooks {
   asking?: () => Promise<void>;
   acted?: () => Promise<void>;
   digging?: () => Promise<void>;
+
+  // As the model of an open turn is read.
+  choosing?: () => Promise<void>;
   replied?: () => Promise<void>;
 }
 
@@ -80,14 +83,16 @@ export async function startGarden(options: GardenOptions = {}) {
 
     const running = agent.create({
       harness: () => scripted.provider,
-      readModel: () => {
+      readModel: async () => {
+        await hooks.choosing?.();
+
         const chosen = {
           profile: null,
           contextWindow: options.contextWindow ?? 200_000,
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
 
-        return model.isSet ? Promise.resolve(chosen) : Promise.resolve(null);
+        return model.isSet ? chosen : null;
       },
       buildSurface: () => ({
         tools: (holder) => ({

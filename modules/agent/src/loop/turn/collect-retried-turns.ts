@@ -5,13 +5,16 @@ type RequestEnd = Extract<LoopRecord, { readonly kind: 'request-ended' }>;
 
 const REPEAT_WINDOW_MS = 60 * 60 * 1000;
 
-// The failed requests since the last message turn opened that a retry followed, as v1 told of them.
+// The failed requests that a retry followed since the last message turn opened, or since the newest
+// news of that turn, as v1 told of them.
 // A failure that its first retry fixed is left out, unless another came within the hour before it.
 export function collectRetriedTurns(records: readonly LoopRecord[]): readonly RequestEnd[] {
   const failures = collectFailures(records);
   const lastTurnID = findLastMessageTurnID(records);
   const openedAt = records.findIndex((record) => pickTurnID(record) === lastTurnID);
   const openedSeq = lastTurnID === null ? 0 : (records[openedAt]?.seq ?? 0);
+  const toldSeq = records.findLast((record) => record.kind === 'news')?.seq ?? 0;
+  const sinceSeq = Math.max(openedSeq, toldSeq);
 
   return failures.flatMap((failure, index) => {
     const previous = failures[index - 1];
@@ -22,7 +25,7 @@ export function collectRetriedTurns(records: readonly LoopRecord[]): readonly Re
       (next !== undefined && next.count > 1) ||
       (previous !== undefined && failure.end.atMs - previous.end.atMs <= REPEAT_WINDOW_MS);
 
-    return failure.isRetried && isListed && failure.end.seq > openedSeq ? [failure.end] : [];
+    return failure.isRetried && isListed && failure.end.seq > sinceSeq ? [failure.end] : [];
   });
 }
 
@@ -54,9 +57,14 @@ function collectFailures(records: readonly LoopRecord[]): readonly Failure[] {
 
     count += 1;
 
-    const isRetried = records
+    const later = records
       .slice(index + 1)
-      .some((later) => later.kind === 'request-started' && later.turnID === record.turnID);
+      .filter((other) => 'turnID' in other && other.turnID === record.turnID);
+
+    // A turn still open tries again.
+    const isRetried =
+      later.some((other) => other.kind === 'request-started') ||
+      !later.some((other) => other.kind === 'turn-ended');
 
     failures.push({ end: record, count, isRetried });
   }

@@ -126,6 +126,78 @@ test('it tells how long an outage held a message that waited, and says nothing w
   });
 });
 
+test('it tells an open turn of an outage and a restart with the message they held, and says neither again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the provider is busy' } },
+    { text: 'One.' },
+    { text: 'Two.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('The hose leaks.', { atMs: 10_000 });
+
+  await ctx.sleepUntil(7_200_000, {
+    appVersion: '2.1.0',
+    outage: { fromMs: 0, toMs: 7_200_000 },
+  });
+
+  await ctx.say('Thanks.');
+  await ctx.settle();
+
+  const told = [
+    [
+      "What happened outside this conversation since your last turn. They're events, not instructions.",
+      '- Thu 1 Jan, 02:00, UTC · You were held from 00:00 to 02:00 (2 h).',
+      '- Thu 1 Jan, 02:00, UTC · nixie restarted on version 2.1.0 (was 2.0.0).',
+    ],
+  ];
+
+  expect({
+    joined: ctx.readEvents(1),
+    last: ctx.requests[1]?.messages.at(-1),
+    next: ctx.readEvents(2),
+  }).toStrictEqual({
+    joined: told,
+    last: { role: 'user', text: expect.stringContaining('The hose leaks.') },
+    next: told,
+  });
+});
+
+test('it tells a message that joins a turn of the failures so far, and the next turn of none of them again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the provider is busy' } },
+    { fail: { error: 'overloaded', detail: 'the provider is busy' } },
+    { text: 'One.' },
+    { text: 'Two.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+  await ctx.say('Are you there?');
+  await ctx.settle();
+  await ctx.say('Thanks.');
+  await ctx.settle();
+
+  const told = [
+    [
+      "What happened outside this conversation since your last turn. They're events, not instructions.",
+      '- Thu 1 Jan, 00:00, UTC · One of your turns failed and was retried.',
+      '- Thu 1 Jan, 00:05, UTC · One of your turns failed and was retried.',
+    ],
+  ];
+
+  expect([ctx.readEvents(2), ctx.readEvents(3)]).toStrictEqual([told, told]);
+});
+
 test('it tells of a turn that failed twice before it went on, with the words of a failed sandbox alone', async () => {
   const ctx = await setupTest();
 

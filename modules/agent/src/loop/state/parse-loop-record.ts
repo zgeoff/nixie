@@ -203,6 +203,9 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       isUntraced: open['untraced'] === true,
       endsTurn: open['endsTurn'] === true,
       isUnstarted: open['unstarted'] === true,
+      ...(typeof open['questionShortID'] === 'string'
+        ? { questionShortID: open['questionShortID'] }
+        : {}),
     };
   }
 

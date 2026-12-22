@@ -1,4 +1,3 @@
-import type { ToolOutcome } from '../../types.ts';
 import { CUT_ACTION_TEXT, LOOP_KINDS } from '../constants.ts';
 import type { CallRef } from '../state/types.ts';
 import type { CallOutcome } from '../types.ts';
@@ -7,23 +6,26 @@ import { sendUpdate } from './send-update.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
+type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
+
 // Keeps a call's result.
 export async function writeCallEnd(
   run: StepRun,
   turnID: string,
   call: CallRef,
-  outcome: ToolOutcome,
+  used: EndedUse,
 ): Promise<Moved> {
-  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, used));
 
-  sendCallEnded(run, turnID, call, outcome.kind);
+  sendCallEnded(run, turnID, call, used.outcome.kind);
 
   return 'continue';
 }
 
 // The result copies its sources, so forgetting one erases it and the next request renews. Its
 // marks sit in the clear, so a mark that could hold words fails the work, and the call ends unknown.
-function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
+function buildCallEnd(turnID: string, callID: string, used: EndedUse) {
+  const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const marks = outcome.marks ?? [];
   const issue = pickMarkIssue(marks);
@@ -41,6 +43,7 @@ function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
       ...(marks.length > 0 ? { marks: [...marks] } : {}),
       ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
+      ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
     },
     payload: { text: outcome.text, isError: outcome.isError },
     references: sources.map((target) => ({ role: 'copies', target })),
@@ -56,7 +59,7 @@ export function writeKeyedEnd(
 ): Promise<Moved> {
   return used.isCut
     ? writeCallText(run, turnID, call, { outcome: 'unknown', text: CUT_ACTION_TEXT })
-    : writeCallEnd(run, turnID, call, used.outcome);
+    : writeCallEnd(run, turnID, call, used);
 }
 
 interface CallText {

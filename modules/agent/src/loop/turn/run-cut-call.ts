@@ -3,6 +3,7 @@ import { buildToolUse } from './build-tool-use.ts';
 import { getUseKey } from './get-use-key.ts';
 import type { Step } from './pick-step.ts';
 import { readCallInput } from './read-call-input.ts';
+import { runKeyedCall } from './run-keyed-call.ts';
 import { runSkippedCall } from './run-skipped-call.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeCallText, writeKeyedEnd } from './write-call-end.ts';
@@ -23,16 +24,13 @@ export async function runCutCall(run: StepRun, cut: CutCall): Promise<Moved> {
     return writeCallText(run, turnID, call, { outcome: 'unknown', text: UNKNOWN_RESULT_TEXT });
   }
 
-  const key = getUseKey(run.records, call.id);
   const use = buildToolUse(run, call, input);
 
   if (cut.stop === undefined) {
-    const again = await step.runKeyed(key, use);
-
-    return writeKeyedEnd(run, turnID, call, again);
+    return runKeyedCall(run, step, { turnID, call, use });
   }
 
-  const found = await step.readKeyed(key, use);
+  const found = await step.readKeyed(getUseKey(run.records, call.id), use);
 
   return found === null
     ? runSkippedCall(run, turnID, call, cut.stop)

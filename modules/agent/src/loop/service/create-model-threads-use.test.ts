@@ -86,6 +86,80 @@ test('#startFresh lets an open turn end in its own transcript first', async () =
   });
 });
 
+test('#startFresh keeps a late result that comes while a turn is open for the new transcript', async () => {
+  const ctx = await setupTest({ asks: ['garden.dig'], hasPlanting: true });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    {
+      text: 'Looking.',
+      calls: [{ name: 'garden_plant', input: { bed: 'south' } }],
+      gate: gate.promise,
+    },
+    { text: 'Asked about the shed.' },
+    { text: 'Good.' },
+  );
+
+  await ctx.say('Dig the north bed by the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.approve();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    old: ctx.readRequest(2).includes('Late:'),
+    fresh: ctx.requests[3]?.messages,
+  }).toStrictEqual({
+    old: false,
+    fresh: [
+      {
+        role: 'user',
+        text: expect.stringMatching(
+          /^<system-message [^>]+>\nLate: Digs a bed\. The north bed is dug\.\n<\/system-message [^>]+>$/u,
+        ),
+      },
+    ],
+  });
+});
+
+test.each([
+  { waits: 'to retry its model', isModelSet: true },
+  { waits: 'for a model', isModelSet: false },
+])(
+  '#startFresh ends an open turn that waits $waits once a message comes for the new transcript',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Hello.' });
+
+    ctx.model.isSet = row.isModelSet;
+
+    await ctx.say('The beans are in the shed.');
+    await ctx.settle();
+    await ctx.startFresh();
+    await ctx.say('Hi.');
+    await ctx.settle();
+
+    const log = await ctx.readLog();
+
+    ctx.model.isSet = true;
+
+    ctx.clock.advance(60_000);
+
+    await ctx.settle();
+
+    expect({ log: log[0], words: ctx.requests.at(-1)?.messages }).toStrictEqual({
+      log: 'turn interrupted',
+      words: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+    });
+  },
+);
+
 test('#startFresh brings nothing back when a forget reaches the old transcript, or rebuilds the new one', async () => {
   const ctx = await setupTest();
 

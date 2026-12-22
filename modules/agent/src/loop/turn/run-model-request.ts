@@ -10,6 +10,7 @@ import type {
 import { LOOP_KINDS } from '../constants.ts';
 import type { RequestPurpose } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
@@ -42,6 +43,24 @@ export async function runModelRequest(
   request: ModelRequest,
   start: RequestStart,
 ): Promise<SentRequest> {
+  const sent = await runUntilInterrupted(run, turnID, (interrupted) =>
+    runUncutRequest(run, { turnID, request, start, interrupted }),
+  );
+
+  return sent ?? { kind: 'ended' };
+}
+
+interface UncutRequest {
+  readonly turnID: string;
+  readonly request: ModelRequest;
+  readonly start: RequestStart;
+  readonly interrupted: AbortSignal;
+}
+
+async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<SentRequest> {
+  const turnID = sending.turnID;
+  const start = sending.start;
+  const interrupted = sending.interrupted;
   const threadID = run.thread.threadID;
   const model = run.runtime.model;
 
@@ -81,55 +100,45 @@ export async function runModelRequest(
     startedAtMs: started.startedAtMs,
   };
 
-  const interrupt = new AbortController();
+  const ended = await readStream(run, {
+    provider: model.provider,
+    turnID,
+    purpose: start.purpose,
+    request: sending.request,
+    signal: AbortSignal.any([run.ctx.signal, interrupted]),
+  });
 
-  const signal = AbortSignal.any([run.ctx.signal, interrupt.signal]);
+  if (run.ctx.signal.aborted) {
+    return { kind: 'stopped' };
+  }
 
-  run.runtime.active.set(threadID, interrupt);
-
-  try {
-    const ended = await readStream(run, {
-      provider: model.provider,
-      turnID,
-      purpose: start.purpose,
-      request,
-      signal,
-    });
-
-    if (run.ctx.signal.aborted) {
-      return { kind: 'stopped' };
-    }
-
-    if (interrupt.signal.aborted) {
-      await writeRequestEnd(run, {
-        ...key,
-        outcome: 'interrupted',
-        error: null,
-        detail: 'interrupted',
-        usage: ended.usage,
-        source: ended.source,
-      });
-
-      return { kind: 'ended' };
-    }
-
-    if (ended.event.kind === 'answer') {
-      return { kind: 'answer', requestID, startedAtMs: started.startedAtMs, event: ended.event };
-    }
-
+  if (interrupted.aborted) {
     await writeRequestEnd(run, {
       ...key,
-      outcome: 'failed',
-      error: ended.event.error,
-      detail: ended.event.detail,
+      outcome: 'interrupted',
+      error: null,
+      detail: 'interrupted',
       usage: ended.usage,
       source: ended.source,
     });
 
     return { kind: 'ended' };
-  } finally {
-    run.runtime.active.delete(threadID);
   }
+
+  if (ended.event.kind === 'answer') {
+    return { kind: 'answer', requestID, startedAtMs: started.startedAtMs, event: ended.event };
+  }
+
+  await writeRequestEnd(run, {
+    ...key,
+    outcome: 'failed',
+    error: ended.event.error,
+    detail: ended.event.detail,
+    usage: ended.usage,
+    source: ended.source,
+  });
+
+  return { kind: 'ended' };
 }
 
 interface StreamPlan {

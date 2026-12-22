@@ -394,6 +394,26 @@ test.each([
   },
 );
 
+test('it reads the context and rebuilds the transcript before a request that a message sends early', () => {
+  const ctx = setupTest(true);
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+  const failed = [ctx.input(), context, ctx.started(), ctx.failed('r-1', 'rate_limit')];
+  const joined = ctx.build(...failed, ctx.input());
+  const forgotten = ctx.build(...failed, { kind: 'cleared', reason: 'forget' }, ctx.input());
+  const read = ctx.build(...failed, ctx.input(), context);
+  const facts = { ...ctx.facts, keepsRetrying: true, newMessageID: 'm-2', nowMs: 10 };
+
+  expect([
+    pickStep(joined, facts),
+    pickStep(forgotten, facts),
+    pickStep(read, facts),
+  ]).toStrictEqual([
+    { kind: 'context', turnID: 't-1' },
+    { kind: 'renew', turnID: 't-1', reason: 'forget' },
+    { kind: 'request', turnID: 't-1', cutBy: 'm-2' },
+  ]);
+});
+
 test('it rebuilds the transcript once for a request refused for its size, and fails the turn when the next one is refused too, at the request limit or not', () => {
   const ctx = setupTest();
   const first = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow'));

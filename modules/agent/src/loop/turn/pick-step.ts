@@ -396,21 +396,16 @@ function pickRequestStep(
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
   }
 
-  if (
-    lastEnd !== undefined &&
-    lastEnd.kind === 'request-ended' &&
-    lastEnd.error !== null &&
-    lastEnd.error !== 'overflow'
-  ) {
-    const retryAtMs = lastEnd.atMs + pickRetryDelayMs(ends, facts);
+  const retryAtMs =
+    lastEnd?.kind === 'request-ended' && lastEnd.error !== null && lastEnd.error !== 'overflow'
+      ? lastEnd.atMs + pickRetryDelayMs(ends, facts)
+      : null;
 
-    if (facts.nowMs < retryAtMs) {
-      const cutBy = pickWaitCut(turn, facts);
+  const isEarly = retryAtMs !== null && facts.nowMs < retryAtMs;
+  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
 
-      return cutBy === null
-        ? { kind: 'wait', untilMs: retryAtMs }
-        : { kind: 'request', turnID, cutBy };
-    }
+  if (isEarly && cutBy === null) {
+    return { kind: 'wait', untilMs: retryAtMs };
   }
 
   const refusal = pickRefusalEnd(records, turn, turnID, facts);
@@ -459,7 +454,7 @@ function pickRequestStep(
     return { kind: 'compact', turnID, contextTokens };
   }
 
-  return { kind: 'request', turnID, cutBy: null };
+  return { kind: 'request', turnID, cutBy };
 }
 
 // A compaction that failed leaves the turn on the transcript it has, so it counts for nothing in the

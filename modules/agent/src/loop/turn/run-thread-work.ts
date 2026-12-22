@@ -8,7 +8,7 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { findCursor } from './find-cursor.ts';
-import { pickCurrentTranscript } from './pick-current-transcript.ts';
+import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { OpenTurn, Step } from './pick-step.ts';
@@ -18,6 +18,7 @@ import { runCall } from './run-call.ts';
 import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runCutCall } from './run-cut-call.ts';
+import { runFreshUnread } from './run-fresh-unread.ts';
 import { runInboxRead } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
@@ -107,7 +108,7 @@ export async function runThreadWork(
     const first = pickStep(records, facts);
 
     // Only a wait in an open turn asks whether a message waits, so idle work reads nothing more.
-    const step =
+    let step =
       threadStep === undefined && first.kind === 'wait' && facts.keepsRetrying && model !== null
         ? pickStep(records, {
             ...facts,
@@ -124,11 +125,20 @@ export async function runThreadWork(
       allRecords: read.records,
     };
 
-    if (threadStep !== undefined && turn !== null && JOINED_STEPS.has(step.kind)) {
-      const isJoined = await runUnreadJoin(run, threadStep, turn.turnID);
+    const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
 
-      if (isJoined) {
+    if (threadStep !== undefined && turn !== null && JOINED_STEPS.has(step.kind)) {
+      const isFresh = hasStartedFresh(turn.records);
+
+      const isMoved = await runJoiningUnread(run, threadStep, turn, { isFresh, isStuck });
+
+      if (isMoved && !isFresh) {
         continue;
+      }
+
+      // The user started afresh, and the turn can't go on now, so it ends for what came since.
+      if (isMoved) {
+        step = { kind: 'end-turn', turnID: turn.turnID, end: { outcome: 'interrupted' } };
       }
     }
 
@@ -237,6 +247,26 @@ async function readNewestMessageID(
 
     after = last.messageID;
   }
+}
+
+interface JoinFacts {
+  readonly isFresh: boolean;
+  readonly isStuck: boolean;
+}
+
+// Reads what came since the turn opened, and returns whether it changes what the turn does next. A
+// message for the next transcript changes nothing while the turn goes on.
+function runJoiningUnread(
+  run: StepRun,
+  step: ThreadStep,
+  turn: OpenTurn,
+  facts: JoinFacts,
+): Promise<boolean> {
+  if (!facts.isFresh) {
+    return runUnreadJoin(run, step, turn.turnID);
+  }
+
+  return facts.isStuck ? runFreshUnread(run, step) : Promise.resolve(false);
 }
 
 // What this process knows of the open turn, from the records when it meets the turn first.
