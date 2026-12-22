@@ -24,17 +24,19 @@ export function buildResultExpiryLoop(
     work: async (atMs) => {
       let hasExpired = false;
 
-      for (let isDone = false; !isDone;) {
-        refuseFenced(fence);
+      try {
+        for (let isDone = false; !isDone;) {
+          refuseFenced(fence);
 
-        const due = await fence.hold(() => writeExpiredResults(context, atMs - keptMs, atMs));
+          const due = await fence.hold(() => writeExpiredResults(context, atMs - keptMs, atMs));
 
-        isDone = due < BATCH;
-        hasExpired ||= due > 0;
-      }
-
-      if (hasExpired) {
-        await context.store.scrub();
+          isDone = due < BATCH;
+          hasExpired ||= due > 0;
+        }
+      } finally {
+        if (hasExpired) {
+          await context.store.scrub();
+        }
       }
     },
   };

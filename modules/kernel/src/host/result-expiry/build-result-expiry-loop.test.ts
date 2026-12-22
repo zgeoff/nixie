@@ -43,6 +43,8 @@ async function setupTest() {
     },
   });
 
+  const jam = { isJammed: false };
+
   const shed = kit.feature({
     operations: { 'shed.count': count, 'shed.order': order },
     projections: [
@@ -52,7 +54,8 @@ async function setupTest() {
         kinds: ['shed.log-written'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
-        forget: () => Promise.resolve(),
+        forget: () =>
+          jam.isJammed ? Promise.reject(new Error('the shed is jammed')) : Promise.resolve(),
       }),
     ],
   });
@@ -91,6 +94,9 @@ async function setupTest() {
           payload: { text: 'the count said 3' },
         }),
       ),
+    jam: () => {
+      jam.isJammed = true;
+    },
     readResult: async (actionID: ActionID) => {
       const read = await owner.act('kernel.result', { actionID });
 
@@ -206,6 +212,34 @@ test('it clears the write-ahead log once, after the last batch', async () => {
   );
 
   expect(checkpoints).toStrictEqual([true]);
+});
+
+test('it clears the write-ahead log of the batches before one that fails', async () => {
+  const ctx = await setupTest();
+
+  for (let count = 0; count < 100; count += 1) {
+    await ctx.count(`shelf ${count}`);
+  }
+
+  ctx.clock.advance(1);
+
+  const last = await ctx.count('north');
+
+  await ctx.quote(last);
+
+  ctx.jam();
+  ctx.clock.advance(31_536_000_000);
+
+  const statements = ctx.store.recordStatements();
+
+  const [round] = await Promise.allSettled([ctx.runWorker('kernel.result-expiry')]);
+
+  const checkpoints = statements.filter((statement) => statement.sql.includes('wal_checkpoint'));
+
+  expect({ round: round.status, checkpoints: checkpoints.length }).toStrictEqual({
+    round: 'rejected',
+    checkpoints: 1,
+  });
 });
 
 test('it leaves the write-ahead log alone when no result is due', async () => {
