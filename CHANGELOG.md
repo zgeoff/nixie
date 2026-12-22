@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.180.1](https://github.com/zgeoff/nixie/compare/v0.180.0...v0.180.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **images:** keep pictures whole when a card code matches by chance ([612420e](https://github.com/zgeoff/nixie/commit/612420ea744c5eb386992ee25f875d67430d45f0))
+* **images:** keep pictures whole when they match a card code ([#2278](https://github.com/zgeoff/nixie/issues/2278)) ([612420e](https://github.com/zgeoff/nixie/commit/612420ea744c5eb386992ee25f875d67430d45f0))
+
 ## [0.180.0](https://github.com/zgeoff/nixie/compare/v0.179.3...v0.180.0) (2026-12-22)
 
 
