@@ -107,7 +107,11 @@ export async function startModelHost(plan: ModelHostPlan) {
     stop,
     you,
     clock,
-    readRetryWait: started.nixie.readRetryWait,
+    readRetryWait: async () => {
+      const previews = await started.nixie.readCurrentPreviews();
+
+      return previews.find((preview) => preview.kind === 'retry-wait') ?? null;
+    },
     post: async (text: string) => {
       const posted = await you.act('conversation.post', { text });
 
