@@ -208,13 +208,81 @@ test('it adds a new question below the cards already shown, wherever the list ha
   ]);
 });
 
-test('it opens a card again in its place, as nixie draws it now, when its question comes back', () => {
+test('it keeps the drawing the user first saw when nixie draws an open question again', () => {
+  const shown = buildMockQuestion();
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  expect(pickQuestionCards([redrawn], [shown], [])).toStrictEqual([
+    { question: shown, outcome: null },
+  ]);
+});
+
+test('it takes the new drawing once nixie refuses the one on the card as stale', () => {
+  const shown = buildMockQuestion();
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  const answer = { kind: 'stale', current: { sentence: 'Water every bed', fields: [] } } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [shown],
+      [{ question: shown, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
+});
+
+test('it keeps the drawing it took after a stale answer when nixie draws the question once more', () => {
+  const refused = buildMockQuestion();
+
+  const shown = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water the bean bed', fields: [] },
+      version: 'version-3',
+    },
+  });
+
+  const answer = { kind: 'stale', current: { sentence: 'Water every bed', fields: [] } } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [shown],
+      [{ question: refused, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: shown, outcome: null }]);
+});
+
+test('it opens a card again in its place, as the user last saw it, when its question comes back', () => {
   const first = buildMockQuestion({ id: 'question-1' });
   const second = buildMockQuestion({ id: 'question-2' });
   const back = buildMockQuestion({ id: 'question-1', laterUntilMs: 1_800_000_600_000 });
 
   expect(pickQuestionCards([second, back], [first, second], [])).toStrictEqual([
-    { question: back, outcome: null },
+    { question: first, outcome: null },
     { question: second, outcome: null },
   ]);
 });

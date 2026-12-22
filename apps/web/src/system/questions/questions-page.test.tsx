@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
@@ -148,7 +148,7 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
   });
 });
 
-test('it sends the version the card first showed after an unseen change, then the new one once nixie says stale', async () => {
+test('it changes nothing on a card nixie redraws until a press on it is refused as stale, then shows and sends the new version', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
@@ -165,7 +165,13 @@ test('it sends the version the card first showed after an unseen change, then th
     { nixie: ctx.nixie },
   );
 
-  await rendered.findByRole('button', { name: 'Water' });
+  const card = await rendered.findByRole('region');
+
+  await waitFor(() => {
+    expect(within(card).getByRole('button', { name: 'Water' })).toBeEnabled();
+  });
+
+  const opened = card.textContent;
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
@@ -175,23 +181,39 @@ test('it sends the version the card first showed after an unseen change, then th
         version: 'version-2',
       },
     }),
+    buildMockQuestion({
+      id: 'question-2',
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water the bean bed', fields: [] },
+        version: 'version-1',
+      },
+    }),
   ]);
 
   ctx.pushEvent('kernel.question-redrawn');
 
-  await rendered.findByText('Water every bed');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+  await rendered.findByText('Water the bean bed');
 
-  await waitFor(() => {
-    expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
-    expect(ctx.readAnswers()).toHaveLength(1);
-  });
+  const redrawn = card.textContent;
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+  await ctx.user.click(within(card).getByRole('button', { name: 'Water' }));
+
+  const changed = await within(card).findByRole('alert', { name: 'What changed' });
+
+  await within(card).findByText('Water every bed');
+
+  await ctx.user.click(within(card).getByRole('button', { name: 'Water' }));
 
   await waitFor(() => {
     expect(ctx.readAnswers()).toHaveLength(2);
   });
+
+  expect(redrawn).toBe(opened);
+
+  expect(changed).toHaveTextContent(
+    'This changed after you opened it. Check it before you answer.',
+  );
 
   expect(ctx.readAnswers()).toStrictEqual([
     { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
@@ -199,11 +221,22 @@ test('it sends the version the card first showed after an unseen change, then th
   ]);
 });
 
-test('it names no ending while the reply to your answer is still to come', async () => {
+test('it shows no buttons and names no ending when a question leaves the list before the reply to your answer', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('kernel.answer');
 
-  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Water the tomato bed',
+          fields: [{ label: 'Bed', value: 'Tomatoes', edit: { path: ['bed'], kind: 'text' } }],
+        },
+        version: 'version-1',
+      },
+    }),
+  ]);
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
@@ -230,14 +263,20 @@ test('it names no ending while the reply to your answer is still to come', async
 
   await rendered.findByText('Water the bean bed');
 
+  const [card] = rendered.getAllByRole('region');
+
+  invariant(card !== undefined, 'the answered card is there');
+
   const early = rendered.queryByRole('status');
+  const buttons = within(card).queryAllByRole('button');
 
   gate.resolve();
 
   const ended = await rendered.findByRole('status');
 
-  expect({ early, ended: ended.textContent }).toStrictEqual({
+  expect({ early, buttons, ended: ended.textContent }).toStrictEqual({
     early: null,
+    buttons: [],
     ended: 'Approved. nixie ran it.',
   });
 });
@@ -370,4 +409,56 @@ test('it keeps the buttons off until it knows who asked', async () => {
 
   expect(approve).toBeEnabled();
   expect(isOffWhileLoading).toBe(true);
+});
+
+test('it keeps the names a card showed when its buttons came on, when later reads bring longer ones', async () => {
+  const ctx = setupTest();
+  const question = buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] });
+
+  const readName = mock<() => Promise<string>>()
+    .mockRejectedValueOnce(new Error('the shed is locked'))
+    .mockResolvedValue('the tomato bed by the south wall');
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'garden.', operations: ['kernel.actors'] }],
+          subjects: { types: ['garden.bed'], name: readName },
+        },
+      ],
+    },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  ctx.stub.updateValue('kernel.actors', [
+    { id: 'actor-assistant', role: 'assistant', label: 'the assistant' },
+  ]);
+
+  ctx.stub.updateValue('kernel.questions', [question, { ...question, id: 'question-2' }]);
+  ctx.pushEvent('garden.renamed');
+  ctx.pushEvent('kernel.question-raised');
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('region')[1]).toHaveTextContent(
+      /the assistant asked for this.*It came from the tomato bed by the south wall\./u,
+    );
+  });
+
+  const [first] = rendered.getAllByRole('region');
+
+  expect(first).toHaveTextContent(/Asked by an unknown actor.*It came from garden\.bed bed-1\./u);
+  expect(approve).toBeEnabled();
 });

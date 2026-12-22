@@ -6,12 +6,9 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
 import { runRead } from '../act/run-read.ts';
-import { formatAsker } from '../actors/format-actor.ts';
-import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
@@ -24,12 +21,11 @@ import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
-import type { SeenVersion } from './pick-seen-version.ts';
-import { pickSeenVersion } from './pick-seen-version.ts';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { RuleSentence } from './rule-sentence.tsx';
 import type { Question } from './types.ts';
+import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
 
@@ -155,25 +151,13 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 
 // One question as a card. Its words come from the operation that drew the description, the rule
 // that asked and the API's answer, never from a model's reply, and never the raw input. The answer
-// names the description the owner saw first, and the card says so when nixie drew a new one since.
+// names the description the card shows, and the card says so once nixie refuses that one as stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const modules = useWebModules();
-  const actors = useActors();
   const question = props.question;
-  const version = question.description.kind === 'drawn' ? question.description.version : null;
-  const [seen, setSeen] = useState<SeenVersion>({ version, isRefused: false });
-  const isChanged = version !== seen.version;
-  const nextSeen = pickSeenVersion(seen, version);
-
-  if (nextSeen !== seen) {
-    setSeen(nextSeen);
-  }
-
-  const credits = question.reason.kind === 'ruling' ? question.reason.reason.credits : [];
-  const causeNames = useSubjectNames(question.cause);
-  const creditNames = useSubjectNames(credits.map((credit) => credit.item));
+  const names = useCardNames(question, props.areNamesSettled);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');
@@ -192,7 +176,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       const result = await runRead(
         nixie,
         'kernel.answer',
-        buildAnswerInput(question, given, { seenVersion: seen.version, edits, note }),
+        buildAnswerInput(question, given, edits, note),
       );
 
       // Saved once the approval stands, so a card that changed leaves no rule behind.
@@ -207,10 +191,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       return result;
     },
     onSuccess: (result, given) => {
-      if (result.kind === 'stale') {
-        setSeen({ version: seen.version, isRefused: true });
-      }
-
       props.onSettled(question, { kind: 'answered', answer: result, choice: given.choice });
     },
     onError: () => {
@@ -238,12 +218,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <div>
         <p className={title}>{description?.sentence ?? question.operation}</p>
         <p className={meta}>
-          {formatQuestionReason(question.reason)}.{' '}
-          {formatAsker(question.actorID, actors.youID, actors.labels)} at{' '}
+          {formatQuestionReason(question.reason)}. {names.asker} at{' '}
           <time dateTime={new Date(question.raisedAtMs).toISOString()}>
             {formatTime(question.raisedAtMs)}
           </time>
-          .{causeNames.length === 0 ? null : <> It came from {causeNames.join(', then ')}.</>}
+          .{names.causes.length === 0 ? null : <> It came from {names.causes.join(', then ')}.</>}
           {question.laterUntilMs === null ? null : (
             <>
               {' '}
@@ -270,8 +249,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         ) : (
           <p className={meta}>{question.operation}</p>
         )}
-        {creditNames.length === 0 ? null : (
-          <p className={meta}>Asked because of {creditNames.join(', ')}.</p>
+        {names.credits.length === 0 ? null : (
+          <p className={meta}>Asked because of {names.credits.join(', ')}.</p>
         )}
         {failedConditions.length === 0 ? null : (
           <ul aria-label="Conditions that failed" className={meta}>
@@ -305,7 +284,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {outcome === null && isErasing && isApprovable ? (
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
-      {outcome === null && (isChanged || isStale) ? (
+      {outcome === null && isStale ? (
         <div aria-label="What changed" className={changed} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
         </div>
@@ -326,7 +305,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           Approving this changes nothing, so approve is off. Reject it to dismiss it.
         </p>
       ) : null}
-      {outcome === null ? (
+      {props.outcome === null ? (
         <div className={controls}>
           {question.choices
             .filter((choice) => choice.choice !== 'later')

@@ -25,9 +25,9 @@ export interface QuestionCardView {
   readonly outcome: CardOutcome | null;
 }
 
-// Every question this page showed, in the order it first showed them, then each new one, so no card
-// moves while the user is about to press it. A question that leaves the list keeps its card, which
-// says how it ended as far as this page knows.
+// Every question this page showed, in the order it first showed them, then each new one. A card
+// changes nothing while the user is about to press it: it takes a new drawing only once nixie
+// refuses the one it shows as stale, and it stays when its question leaves the list.
 export function pickQuestionCards(
   open: readonly Question[],
   seen: readonly Question[],
@@ -35,9 +35,11 @@ export function pickQuestionCards(
 ): QuestionCardView[] {
   const answered = new Map(tracked.map((entry) => [entry.question.id, entry]));
   const waiting = new Map(open.map((question) => [question.id, question]));
-  const shown = new Map([...seen, ...open].map((question) => [question.id, question]));
+  const seenIDs = new Set(seen.map((question) => question.id));
 
-  return [...shown.values()].map((question) => {
+  const added = open.filter((question) => !seenIDs.has(question.id));
+
+  return [...seen, ...added].map((question) => {
     const entry = answered.get(question.id);
     const answer = entry?.answer;
 
@@ -45,8 +47,10 @@ export function pickQuestionCards(
       return { question: entry.question, outcome: answer };
     }
 
-    if (waiting.has(question.id)) {
-      return { question, outcome: null };
+    const drawn = waiting.get(question.id);
+
+    if (drawn !== undefined) {
+      return { question: isRefused(question, entry) ? drawn : question, outcome: null };
     }
 
     return { question, outcome: { kind: answer?.kind === 'failed' ? 'unknown' : 'gone' } };
@@ -61,4 +65,18 @@ function isRetryable(answer: AnswerResult): boolean {
     answer.kind === 'invalid-edit' ||
     (answer.kind === 'not-run' && !isBegunStop(answer.result))
   );
+}
+
+// Whether nixie said that the drawing on this card is stale, which it can say before the list holds
+// the new one.
+function isRefused(shown: Question, entry: TrackedQuestion | undefined): boolean {
+  return (
+    entry?.answer.kind === 'answered' &&
+    entry.answer.answer.kind === 'stale' &&
+    pickVersion(entry.question) === pickVersion(shown)
+  );
+}
+
+function pickVersion(question: Question): string | null {
+  return question.description.kind === 'drawn' ? question.description.version : null;
 }
