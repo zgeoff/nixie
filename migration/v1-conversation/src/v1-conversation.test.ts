@@ -604,9 +604,7 @@ test("it forgets an imported turn with its history record, and keeps the thread'
     forgotten: {
       kind: 'done',
       actionID: expect.any(String),
-
-      // the notice that tells the assistant which message went
-      sources: [{ type: 'threads.message', id: expect.any(String) }],
+      sources: [],
       value: { kind: 'forgotten', sources: [] },
     },
     states: ['present', 'erased', 'present', 'present', 'present'],

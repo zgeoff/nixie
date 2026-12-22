@@ -78,6 +78,22 @@ test('#describe offers only a choice that changes nothing for a message already 
   });
 });
 
+test('#describe offers only a choice that changes nothing for the line of a fresh start', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.start-fresh', {});
+
+  const read = await ctx.owner.act('conversation.read', {});
+  const description = await ctx.describeForget(pickDoneValue(read)[0]?.messageID ?? 'missing');
+
+  expect(description).toStrictEqual({
+    sentence: 'Forget a message and the records it copied',
+    fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
+    approveLabel: 'Forget',
+    approvingChangesNothing: true,
+  });
+});
+
 test('#describe says the words could not be opened for a damaged message, and leaves the forget to approve', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
@@ -105,6 +121,37 @@ test('it reports an unknown message as not found when asked to forget it', async
   });
 });
 
+test('it reports the line of a fresh start as not found, and leaves it in place', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.start-fresh', {});
+
+  const before = await ctx.owner.act('conversation.read', {});
+
+  const messageID = pickDoneValue(before)[0]?.messageID ?? 'missing';
+
+  const forgotten = await ctx.owner.act('conversation.forget', { messageID });
+  const after = await ctx.owner.act('conversation.read', {});
+  const erased = await ctx.owner.act('conversation.read', { forgotten: true });
+
+  expect({
+    forgotten: pickDoneValue(forgotten),
+    messages: pickDoneValue(after),
+    erased: pickDoneValue(erased),
+  }).toStrictEqual({
+    forgotten: { kind: 'not-found' },
+    messages: [
+      {
+        messageID,
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'conversation' },
+        state: 'fresh-start',
+      },
+    ],
+    erased: [],
+  });
+});
+
 test('it keeps a forgotten message in place with no text, and erases its event', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
@@ -115,12 +162,13 @@ test('it keeps a forgotten message in place with no text, and erases its event',
   const read = await ctx.owner.act('conversation.read', {});
   const [payload] = await ctx.readDelivered();
 
-  expect({
-    forgotten: pickDoneValue(forgotten),
-    messages: pickDoneValue(read),
-    payload,
-  }).toStrictEqual({
-    forgotten: { kind: 'forgotten', sources: [] },
+  expect({ forgotten, messages: pickDoneValue(read), payload }).toStrictEqual({
+    forgotten: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { kind: 'forgotten', sources: [] },
+    },
     messages: [
       {
         messageID,

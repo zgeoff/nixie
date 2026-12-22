@@ -109,6 +109,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.read': ['you'],
     'conversation.forget': ['you'],
     'conversation.retry': ['you'],
+    'conversation.start-fresh': ['you'],
     'skills.list': ['you'],
     'memory.forget': ['you'],
     'memory.notices': ['you'],

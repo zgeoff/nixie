@@ -9,6 +9,7 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { ForgetControl } from './forget-control.tsx';
+import { FreshStartLine } from './fresh-start-line.tsx';
 import type { Message } from './types.ts';
 
 export interface MessageItemProps {
@@ -29,6 +30,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
   // the records the owner just forgot a message from, kept past the forget that drops its words
   const [sources, setSources] = useState<readonly SourceRef[]>([]);
+
+  if (message.state === 'fresh-start') {
+    return <FreshStartLine atMs={message.atMs} />;
+  }
 
   return (
     <li>

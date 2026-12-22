@@ -15,6 +15,10 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   an alert with the button "Retry" stands above the composer.
 - forget: each message and reply has a "Forget" button, which asks you to confirm with "Forget for
   good" or "Keep". A forgotten message stays in the list as "— forgotten".
+- start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
+  press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
+  none of the messages before it. The button is off with no messages, right after a fresh start, and
+  while "Stop" shows.
 - composer: the textbox "Message" and the button "Send".
 
 ## How a user reaches it
@@ -73,6 +77,28 @@ as the [sign-in map](feature-sign-in.md) says. The harness starts it again. Wait
 reply, and read in `conversation turn` how the call that was running ended, and that your message
 was answered once.
 
+To start fresh, send a message and wait for its reply. Read the conversation's newest message with
+`db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.
+Press "Start fresh", then run the query again until it gives a later `seq`, of the type
+`conversation.startedFresh`. That message is your "Started fresh at" line, which the page shows last
+in the list:
+
+```wringer
+bun verify browser click --role button --name 'Start fresh'
+bun verify browser snapshot
+```
+
+Once the page shows your line, queue another reply, send another message, and read what the model
+was sent for it:
+
+```wringer
+bun verify action script-reply --text 'Good evening.'
+bun verify browser type --role textbox --name Message --value 'Hello again.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'Good evening.'
+bun verify model input
+```
+
 To forget a message, find it in `data.records` of `conversation turn`, and read its event in the log
 with
 `db query "select kind, erased, payload is null as is_empty from events_log where seq = <sequence>"`.
@@ -88,4 +114,8 @@ bun verify browser snapshot --until-text 'forgotten'
 - `conversation turn` reads only the records since `use --feature`, so run `use` before you send.
 - A turn you stop leaves its closing reply in the queue, and your next message takes it.
 - The tool group goes from the page after a reload. Read the turn's calls in `conversation turn`.
-- Only the user can forget a message: the model has no tool for it, so no reply can ask to.
+- Only the user can forget a message or start fresh: the model has no tool for either, so no
+  scripted reply can do either.
+- After a fresh start, the model still reads in the first message how long ago the last turn and the
+  user's last message were. When a tool call from before the fresh start ends later, such as one
+  that waited for approval, the model still gets the result.

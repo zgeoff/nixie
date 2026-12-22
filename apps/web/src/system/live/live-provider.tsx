@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildActKey } from '../act/build-act-query.ts';
+import { readAgain } from '../act/read-again.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
 import type { LiveWatch } from '../modules/types.ts';
@@ -103,13 +104,6 @@ function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
   void queryClient.invalidateQueries({ queryKey });
 
   return true;
-}
-
-// A read in flight may hold the state from before the change. A read that already has data is
-// replaced by the new one, but a first read with no data yet is reused, so it is cancelled first.
-async function readAgain(queryClient: QueryClient, queryKey: QueryKey): Promise<void> {
-  await queryClient.cancelQueries({ queryKey });
-  await queryClient.invalidateQueries({ queryKey });
 }
 
 // A subject's name reads its module's shared reads, so it reads again only after them.

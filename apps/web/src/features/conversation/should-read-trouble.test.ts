@@ -8,6 +8,8 @@ test.each([
   ['a failed summary', 'agent.request-ended', { purpose: 'compaction', outcome: 'failed' }, true],
   ['a failed request', 'agent.request-ended', { purpose: 'turn', outcome: 'failed' }, false],
   ['a turn that began', 'agent.input', {}, false],
+  ['a fresh start', 'agent.cleared', { reason: 'fresh' }, true],
+  ['a transcript cleared to rebuild it', 'agent.cleared', { reason: 'import' }, false],
 ])('it answers for %s while nothing is wrong', (_name, eventKind, clear, expected) => {
   const event = buildMockWireEvent({
     eventKind,

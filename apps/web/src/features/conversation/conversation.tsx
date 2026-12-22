@@ -1,7 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { buildActKey } from '../../system/act/build-act-query.ts';
+import { readAgain } from '../../system/act/read-again.ts';
 import { runAct } from '../../system/act/run-act.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -14,6 +16,7 @@ import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
+import { StartFreshControl } from './start-fresh-control.tsx';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
@@ -22,7 +25,8 @@ import { useTurnTrouble } from './use-turn-trouble.ts';
 const layout = css({
   display: 'flex',
   flexDirection: 'column',
-  height: 'calc(100dvh - token(sizes.appBar))',
+  inset: '0',
+  position: 'absolute',
 });
 
 const composerBar = css({
@@ -43,6 +47,7 @@ const notice = css({
 
 export function Conversation(): ReactNode {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
   const retryWait = use(RetryWaitContext);
@@ -65,10 +70,25 @@ export function Conversation(): ReactNode {
     youID: actors.youID,
   });
 
+  // The page reads what a press changed itself, because the live updates may be away.
+  const readFreshStart = async (): Promise<void> => {
+    await Promise.all([
+      conversation.onReadOn(),
+      readAgain(queryClient, buildActKey('agent.transcript')),
+    ]);
+  };
+
+  const canStop = conversation.turn !== null || retryWait !== null;
+
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
   return (
     <main className={layout}>
+      <StartFreshControl
+        canStop={canStop}
+        messages={conversation.messages}
+        onStarted={readFreshStart}
+      />
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…
@@ -154,11 +174,11 @@ export function Conversation(): ReactNode {
           }}
           text={outbox.draft}
           onStop={
-            conversation.turn === null && retryWait === null
-              ? undefined
-              : () => {
+            canStop
+              ? () => {
                   interrupt.mutate();
                 }
+              : undefined
           }
         />
       </div>

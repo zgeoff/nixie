@@ -24,6 +24,8 @@ function setupTest() {
     }),
     compacted: buildMockTranscriptRecord({ kind: 'compacted' }),
     renewed: buildMockTranscriptRecord({ kind: 'renewed' }),
+    startedFresh: buildMockTranscriptRecord({ kind: 'cleared', detail: { reason: 'fresh' } }),
+    clearedToRebuild: buildMockTranscriptRecord({ kind: 'cleared', detail: { reason: 'forget' } }),
   };
 }
 
@@ -71,3 +73,24 @@ test.each(['compacted', 'renewed'] as const)(
     });
   },
 );
+
+test('it finds nothing that failed before the newest fresh start', () => {
+  const ctx = setupTest();
+  const records = [ctx.input, ctx.failedSummary, ctx.failedTurn, ctx.startedFresh];
+
+  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: false, failedSummaries: 0 });
+});
+
+test('it finds a turn that failed after the newest fresh start', () => {
+  const ctx = setupTest();
+  const records = [ctx.input, ctx.startedFresh, ctx.failedTurn];
+
+  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: true, failedSummaries: 0 });
+});
+
+test('it still finds a failed turn once a forget cleared the transcript to rebuild it', () => {
+  const ctx = setupTest();
+  const records = [ctx.input, ctx.failedTurn, ctx.clearedToRebuild];
+
+  expect(findTurnTrouble(records)).toStrictEqual({ hasFailedTurn: true, failedSummaries: 0 });
+});

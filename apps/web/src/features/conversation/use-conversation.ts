@@ -28,6 +28,9 @@ export interface ConversationView {
   readonly onEarlierRetry: () => void;
   readonly onReloadRetry: () => void;
 
+  // reads each message after the newest one shown, and settles once the read ends
+  readonly onReadOn: () => Promise<void>;
+
   // drops the words of a message the API confirmed forgotten, whether or not the stream says so
   readonly onForgotten: (messageID: string) => void;
 }
@@ -80,6 +83,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
   const refetchPage = useRef(page.refetch);
   const catchUpRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const readOnRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   shown.current = {
     newest: messages.at(-1)?.messageID ?? null,
@@ -146,6 +150,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     };
 
     catchUpRef.current = runCatchUp;
+    readOnRef.current = () => runSafely(catchUpMessages);
 
     const unsubscribe = feed.subscribe((event) => {
       if (event.kind === 'opened') {
@@ -245,6 +250,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     onReloadRetry: () => {
       void page.refetch();
     },
+    onReadOn: () => readOnRef.current(),
     onForgotten: (messageID) => {
       setLive((current) =>
         applyConversationChange(current, { kind: 'forgotten', messageIDs: [messageID] }, null),

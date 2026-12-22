@@ -12,5 +12,6 @@ export interface ChatThread {
     query: RecordQuery,
   ) => Promise<readonly RecordedMessage[]>;
   readonly deliver: Threads<typeof CHAT_MESSAGE_TYPES>['deliver'];
+  readonly startFresh: (wired: WiredTx) => Promise<void>;
   readonly forgetMessage: (wired: WiredTx, messageID: string) => Promise<ForgottenMessage>;
 }

@@ -12,11 +12,18 @@ import { pickNavEntries } from './pick-nav-entries.ts';
 import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
 
+const shell = css({ display: 'flex', flexDirection: 'column', minHeight: '100dvh' });
+
+// A page that fills the window, such as the conversation, takes all of this room and no more, however
+// many rows stand above it.
+const page = css({ flexGrow: '1', position: 'relative' });
+
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
   borderBottomWidth: '1px',
   display: 'flex',
+  flexShrink: '0',
   gap: '2',
   height: 'appBar',
   justifyContent: 'flex-end',
@@ -131,7 +138,7 @@ export function AppShell(props: AppShellProps): ReactNode {
   };
 
   return (
-    <>
+    <div className={shell}>
       <header className={bar}>
         <nav aria-label="Main" className={barNav}>
           {entries.map((entry) => (
@@ -198,16 +205,18 @@ export function AppShell(props: AppShellProps): ReactNode {
           </div>
         </dialog>
       </header>
-      <PauseBanner />
-      <FailureNotice />
-      <RetryNotice />
-      {signOut.isError ? (
-        <p className={alert} role="alert">
-          Sign-out did not finish, so this browser stays signed in.{' '}
-          {describeCallError(signOut.error)}
-        </p>
-      ) : null}
-      {isStatusSettled ? props.children : null}
-    </>
+      <div>
+        <PauseBanner />
+        <FailureNotice />
+        <RetryNotice />
+        {signOut.isError ? (
+          <p className={alert} role="alert">
+            Sign-out did not finish, so this browser stays signed in.{' '}
+            {describeCallError(signOut.error)}
+          </p>
+        ) : null}
+      </div>
+      <div className={page}>{isStatusSettled ? props.children : null}</div>
+    </div>
   );
 }

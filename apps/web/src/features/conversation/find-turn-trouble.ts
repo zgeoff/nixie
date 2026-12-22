@@ -1,8 +1,14 @@
 import type { TranscriptRecord, TurnTrouble } from './types.ts';
 
-// What the conversation's newest records say went wrong. A failed turn counts until another begins,
-// and failed summaries until one works or the transcript is rebuilt.
-export function findTurnTrouble(records: readonly TranscriptRecord[]): TurnTrouble {
+// What the conversation's records since its newest fresh start say went wrong. A failed turn counts
+// until another begins, and failed summaries until one works or the transcript is rebuilt.
+export function findTurnTrouble(all: readonly TranscriptRecord[]): TurnTrouble {
+  const freshStart = all.findLastIndex(
+    (record) => record.kind === 'cleared' && record.detail['reason'] === 'fresh',
+  );
+
+  const records = all.slice(freshStart + 1);
+
   const lastTurn = records.findLast(
     (record) => record.kind === 'input' || record.kind === 'turn-ended',
   );

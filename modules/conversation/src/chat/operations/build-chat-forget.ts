@@ -14,6 +14,7 @@ const GONE = 'gone, or already forgotten';
 
 // Erases what the message says, with every copy of it, and tells the assistant that it went. The
 // message keeps its place, its author and its time. A delivered copy leaves its source and names it.
+// The line of a fresh start holds no words, so there is no message to forget.
 export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
@@ -25,7 +26,11 @@ export function buildChatForget(
   ): Promise<{ readonly text: string; readonly isSpent: boolean }> => {
     const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
 
-    if (message === undefined || message.state === 'forgotten') {
+    if (
+      message === undefined ||
+      message.state === 'forgotten' ||
+      CHAT_MESSAGE_TYPES.startedFresh.is(message)
+    ) {
       return { text: GONE, isSpent: true };
     }
 
@@ -43,6 +48,9 @@ export function buildChatForget(
     input: forgetInput,
     output: forgetOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+
+    // The answer holds no words, so no later forget may erase the record that the message went.
+    sources: () => [],
     describe: async (input, tx) => {
       const shown = await readShownText(tx, input.messageID);
 
@@ -57,6 +65,12 @@ export function buildChatForget(
       const messageID = input.messageID;
 
       await chat.open(tx.wired);
+
+      const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+
+      if (message !== undefined && CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
+        return done({ kind: 'not-found' });
+      }
 
       const gone = await chat.forgetMessage(tx.wired, messageID);
 

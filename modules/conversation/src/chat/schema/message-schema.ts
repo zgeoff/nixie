@@ -25,6 +25,7 @@ export const messageSchema = z.union([
     text: z.string(),
     files: fileIDsSchema,
   }),
+  z.object({ ...head, author: authorSchema, state: z.literal('fresh-start') }),
   z.object({ ...head, author: authorSchema, state: z.literal('forgotten') }),
   z.object({ ...head, author: authorSchema, state: z.literal('damaged'), detail: z.string() }),
 ]);
