@@ -98,7 +98,7 @@ async function setupTest() {
     actor: { id: 'actor-you', label: 'you' },
     sessions,
     readHeadSeq: you.readHeadSeq,
-    readRetryWait: () => Promise.resolve(null),
+    readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: null,
     clock: createFakeClock({ startMs: 1000 }),
     sessionRecheckMs: 60_000,

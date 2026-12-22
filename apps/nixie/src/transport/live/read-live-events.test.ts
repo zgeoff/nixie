@@ -12,7 +12,7 @@ function setupTest() {
   const controller = new AbortController();
 
   const streams: AsyncGenerator[] = [];
-  const retry: { wait: WirePreview | null } = { wait: null };
+  const current: { previews: readonly WirePreview[] } = { previews: [] };
 
   onTestFinished(async () => {
     controller.abort();
@@ -26,7 +26,7 @@ function setupTest() {
     actor: { id: 'actor-you', label: 'you' },
     sessions: createSessionStandIn(),
     readHeadSeq: you.readHeadSeq,
-    readRetryWait: () => Promise.resolve(retry.wait),
+    readCurrentPreviews: () => Promise.resolve(current.previews),
     verifyPresence: null,
     clock: createFakeClock({ startMs: 1000 }),
     sessionRecheckMs: 60_000,
@@ -58,7 +58,7 @@ function setupTest() {
     return stream;
   };
 
-  return { you, retry, follow };
+  return { you, current, follow };
 }
 
 test('it reads the log no further than the event a slow client takes next', async () => {
@@ -82,8 +82,9 @@ test('it reads the log no further than the event a slow client takes next', asyn
   }).toStrictEqual({ taken: ['opened', 'event', 'event'], followed: 2 });
 });
 
-test('it tells a stream that opens while a turn waits for its model of the wait', async () => {
+test('it tells a stream that opens in the middle of a turn of the turn, then of its wait', async () => {
   const ctx = setupTest();
+  const turn = { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' } as const;
 
   const wait = {
     kind: 'retry-wait',
@@ -92,15 +93,17 @@ test('it tells a stream that opens while a turn waits for its model of the wait'
     nextAtMs: 30_000,
   } as const;
 
-  ctx.retry.wait = wait;
+  ctx.current.previews = [turn, wait];
 
   const stream = ctx.follow(0, true);
 
   const opened = await stream.next();
-  const next = await stream.next();
+  const first = await stream.next();
+  const second = await stream.next();
 
-  expect([opened.value, next.value]).toStrictEqual([
+  expect([opened.value, first.value, second.value]).toStrictEqual([
     { kind: 'opened', headSeq: 0 },
+    { kind: 'preview', preview: turn },
     { kind: 'preview', preview: wait },
   ]);
 });

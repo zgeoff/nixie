@@ -5,6 +5,7 @@ import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { Conversation } from './conversation.tsx';
 import { OutboxProvider } from './outbox-provider.tsx';
@@ -227,4 +228,61 @@ test('it reads the transcript again after a fresh start on another device while 
   await waitFor(() => {
     expect(countReads()).toBeGreaterThan(before);
   });
+
+test('it shows Stop after a reconnect only while the stream tells of a turn', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const started = {
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  } as const;
+
+  await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push(started);
+
+  await rendered.findByRole('button', { name: 'Stop' });
+
+  streams.opened[0]?.fail(new Error('nixie was killed'));
+
+  // The page reads the activity on a timer of its own, so the wait before the next try may not be
+  // the first timer due.
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  streams.opened[1]?.push(started);
+
+  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
 });

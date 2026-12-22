@@ -95,6 +95,9 @@ export interface AgentOptions<Profile> {
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature> {
   readonly owner: LoopFeature;
 
+  // The thread's open turn, which runs or waits to go on, or null when none is open.
+  readonly readOpenTurnID: (threadID: string) => Promise<string | null>;
+
   // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
   readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;
 }

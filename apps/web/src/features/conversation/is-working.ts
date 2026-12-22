@@ -32,7 +32,7 @@ export function isWorking(state: WorkingState): boolean {
 
   const isAnswered = state.messages
     .slice(sentAt + 1)
-    .some((message) => message.author.kind === 'actor' && message.author.actorID !== state.youID);
+    .some((message) => message.author.kind !== 'actor' || message.author.actorID !== state.youID);
 
   const hasEnded = state.endedTurns.some(
     (ended) => ended.afterMessageID !== null && ids.indexOf(ended.afterMessageID) >= sentAt,

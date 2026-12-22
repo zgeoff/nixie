@@ -348,6 +348,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }));
     },
     readRequestCount: () => testHost.scripted.requests.length,
+    readCurrentPreviews: () => nixie.readCurrentPreviews(),
 
     askToRunCode: async (program: string) => {
       const asked = await coder(CONVERSATION_THREAD_ID).act('code.run', {
@@ -504,6 +505,39 @@ test('it answers a message you post in the conversation with the model reply', a
     'What needs doing in the garden?',
     'The tomatoes need water today.',
   ]);
+});
+
+test("it tells a client that connects of the conversation's open turn, then of its wait for the model", async () => {
+  const ctx = await setupTest([
+    { fail: { error: 'overloaded', detail: 'busy' } },
+    { text: 'It opens at eight.' },
+  ]);
+
+  const idle = await ctx.readCurrentPreviews();
+
+  await ctx.post('When does the market open?');
+
+  await waitFor(async () => {
+    const waiting = await ctx.readCurrentPreviews();
+
+    expect(waiting).toStrictEqual([
+      { kind: 'turn-started', threadID: 'conversation', turnID: expect.any(String) },
+      {
+        kind: 'retry-wait',
+        threadID: 'conversation',
+        reason: 'overloaded',
+        nextAtMs: expect.any(Number),
+      },
+    ]);
+  });
+
+  ctx.advanceClock(300_000);
+
+  await waitFor(async () => {
+    const ended = await ctx.readCurrentPreviews();
+
+    expect({ idle, ended }).toStrictEqual({ idle: [], ended: [] });
+  });
 });
 
 test('it shows the model the device you wrote from', async () => {

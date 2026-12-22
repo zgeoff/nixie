@@ -57,7 +57,7 @@ export function openStartingServer(serve: NixieServeSettings, io: ServerIO): Ope
         actor: nixie.actors.owner,
         sessions: nixie.sessions,
         readHeadSeq: () => nixie.host.readHeadSeq(),
-        readRetryWait: nixie.readRetryWait,
+        readCurrentPreviews: nixie.readCurrentPreviews,
         verifyPresence: null,
         clock: io.clock,
         sessionRecheckMs: SESSION_RECHECK_MS,

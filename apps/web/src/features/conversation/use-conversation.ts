@@ -154,6 +154,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
     const unsubscribe = feed.subscribe((event) => {
       if (event.kind === 'opened') {
+        apply({ kind: 'opened' });
         void runCatchUp();
       } else if (event.kind === 'preview') {
         if (event.preview.threadID === conversationThreadID) {

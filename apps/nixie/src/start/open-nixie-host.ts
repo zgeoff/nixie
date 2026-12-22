@@ -51,8 +51,9 @@ export interface NixieHost {
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
 
-  // The wait of the conversation's turn that tries its model again later, or null while none waits.
-  readonly readRetryWait: () => Promise<WirePreview | null>;
+  // The previews that hold as a client connects: the conversation's open turn, then its wait for the
+  // model, because the start of a turn ends a wait on the page.
+  readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
@@ -249,12 +250,17 @@ async function startNixie(
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
       files: nixie.built.files.web,
-      readRetryWait: async () => {
-        const retry = await nixie.built.assistant.agent.readRetry(CONVERSATION_THREAD_ID);
+      readCurrentPreviews: async () => {
+        const agent = nixie.built.assistant.agent;
+        const threadID = CONVERSATION_THREAD_ID;
 
-        return retry === null
-          ? null
-          : { kind: 'retry-wait', threadID: CONVERSATION_THREAD_ID, ...retry };
+        const turnID = await agent.readOpenTurnID(threadID);
+        const retry = await agent.readRetry(threadID);
+
+        return [
+          ...(turnID === null ? [] : [{ kind: 'turn-started', threadID, turnID } as const]),
+          ...(retry === null ? [] : [{ kind: 'retry-wait', threadID, ...retry } as const]),
+        ];
       },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
