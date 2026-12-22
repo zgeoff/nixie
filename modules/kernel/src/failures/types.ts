@@ -2,7 +2,7 @@ import type { ActionID } from '../types.ts';
 
 // A send that waits because the rules can't be checked. An action sends at most once, so the action
 // names its send.
-export interface WaitingSend {
+interface WaitingSend {
   readonly actionID: ActionID;
   readonly operation: string;
 }
