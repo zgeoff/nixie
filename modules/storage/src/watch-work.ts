@@ -23,7 +23,7 @@ export function createWatch(isWatched: boolean): Watch {
   };
 }
 
-// Races work against the check, so a wait outside the database rejects at once, and Kysely rolls
+// Races work against the check, so a wait that the check sees rejects at once, and Kysely rolls
 // back and frees the writer without waiting for work that may never settle. The transaction ends
 // when either settles, before Kysely commits, so the abandoned work can't run another statement.
 export async function watchWork<T>(watch: Watch, work: () => Promise<T>): Promise<T> {
@@ -60,6 +60,7 @@ function armCheck(watch: Watch): void {
     return;
   }
 
+  // A wait that ends before this runs goes unseen, and the write then ends as its work does.
   watch.armed = setImmediate(() => {
     watch.armed = null;
 
