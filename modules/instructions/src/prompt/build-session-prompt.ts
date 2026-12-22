@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import type {
   FeaturePart,
   InstructionsOptions,
@@ -10,8 +11,19 @@ type SessionContext = PromptContexts['session'];
 
 const sessionPaths = ['persona', 'owner.name'] as const;
 
+// The prompt's own parts. A place under one of these names would take that part's words or its turn
+// in the order, so a distribution can't use them.
+const OWN_PARTS = ['persona', 'conversation', 'placement', 'output', 'safetyDelivered', 'safety'];
+
 export function buildSessionPrompt(options: InstructionsOptions): PromptEntry<SessionContext> {
   const places = options.places ?? {};
+  const taken = Object.keys(places).find((name) => OWN_PARTS.includes(name));
+
+  invariant(
+    taken === undefined,
+    `the session prompt has its own part named ${taken}; give the place a name other than ${OWN_PARTS.join(', ')}`,
+  );
+
   const placeSlots = Object.keys(places).map((name) => `{{ parts.${name} }}`);
 
   return {
