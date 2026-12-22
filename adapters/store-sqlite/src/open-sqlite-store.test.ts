@@ -342,6 +342,10 @@ test('it leaves no deleted value on disk when a scrub that a reader blocked runs
 
   const reader = openBusyReader(ctx.path);
 
+  onTestFinished(() => {
+    reader.release();
+  });
+
   await store.withWriteTransaction(async (tx) => {
     await seedEmptyTable(demoOwner.toTables(tx), 'demo_blobs');
   });

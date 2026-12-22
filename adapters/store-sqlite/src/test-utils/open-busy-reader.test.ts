@@ -54,6 +54,10 @@ test('it lets scrub succeed after release', async () => {
 
   const reader = openBusyReader(ctx.path);
 
+  onTestFinished(() => {
+    reader.release();
+  });
+
   await ctx.removeItems();
 
   reader.release();
@@ -61,4 +65,16 @@ test('it lets scrub succeed after release', async () => {
   const [scrubbed] = await Promise.allSettled([ctx.store.scrub()]);
 
   expect(scrubbed).toStrictEqual({ status: 'fulfilled', value: undefined });
+});
+
+test('it does nothing on a second release', async () => {
+  const ctx = await setupTest();
+
+  const reader = openBusyReader(ctx.path);
+
+  reader.release();
+
+  expect(() => {
+    reader.release();
+  }).not.toThrow();
 });
