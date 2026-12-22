@@ -57,6 +57,7 @@ test('it compiles the gateway, lists it in SHA256SUMS and gives the sha256 of SH
         'build',
         '--compile',
         '--target=bun-linux-x64',
+        '--development',
         '--define',
         'NIXIE_TEST_BUILD=false',
         'apps/model-gateway/src/main.ts',
