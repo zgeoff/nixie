@@ -1232,6 +1232,7 @@ test.each([
 
   await ctx.waitForQuiet();
 
+  const home = await ctx.readTranscript('home');
   const sessions = await ctx.readCrewSessions();
   const waiting = await ctx.countLate('job');
   const isStepping = await ctx.readIsStepping('job');
@@ -1239,12 +1240,14 @@ test.each([
   expect({
     calls: ctx.session.calls,
     keyCount: new Set(ctx.session.spawnKeys).size,
+    home,
     sessions,
     waiting,
     isStepping,
   }).toStrictEqual({
     calls: [...row.calls],
     keyCount: 1,
+    home: [],
     sessions: ['session-1'],
     waiting: 0,
     isStepping: false,
