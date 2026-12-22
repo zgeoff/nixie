@@ -12,7 +12,8 @@ page, and can stop it there. When a task finishes, its report comes into the con
   a turn of its own.
 - stop: "Stop" ends the task, and withdraws a question the task asked that waits for an answer.
 - task-memory: a task can save a memory, as the conversation does.
-- fresh-reader: a task can start with none of the user's persona.
+- fresh-reader: a task can start with none of the user's persona. Can't be seen: `model input` reads
+  only the newest request, and the turn of the task's report replaces it.
 - limits: a run that reaches its turn or dollar limit waits for the user to raise it. Can't be
   driven: no reply uses up a limit.
 
@@ -55,6 +56,8 @@ To check a task with no persona, add `"persona":"none"` to the JSON of `--task`.
 
 ## Gotchas
 
+- A task you stop before it starts leaves its reply in the queue, and the next task takes it. Run
+  `up --restart` after you stop one.
 - A task's first turn can take a plain reply that you queued for the conversation, when that reply
   stands before the task's own. Queue the task's replies first.
 - `task --name` reads the task with the name that changed last, which can be an earlier one. Use a

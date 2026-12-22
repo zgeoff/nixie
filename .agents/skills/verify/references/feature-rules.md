@@ -34,7 +34,7 @@ bun verify browser click --role link --name 'allow-notebook'
 bun verify browser snapshot --until-text 'Test the draft'
 bun verify browser type --role textbox --name Operation --value 'notebook.link'
 bun verify browser click --role button --name Test
-bun verify browser snapshot
+bun verify browser snapshot --until-text 'Test result'
 ```
 
 Change the draft so the rule no longer allows retiring a note, save it, and read the new version:

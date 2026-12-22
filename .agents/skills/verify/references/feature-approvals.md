@@ -59,9 +59,9 @@ bun verify proposals --tool notebook.forget
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
 ```
 
-For the other answers, hold a new call each time. Press "Reject" with a note typed into the card,
-and read the note in `bun verify model input` once the next turn has run. Press "Ask me later", and
-pick a time.
+For the other answers, hold a new call each time. Type a note into the textbox "Note (optional),
+sent with a reject or a later", press "Reject", and read the note in `bun verify model input` once
+the next turn has run. Press "Ask me later", then a time such as "In 1 hour".
 
 ## Gotchas
 

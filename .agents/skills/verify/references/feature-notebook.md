@@ -10,8 +10,9 @@ stays hidden until the user asks for retired notes.
 - list: `/notebook` shows the heading "Notebook", the textboxes "Words" and "Tag", the button
   "Search", the checkbox "Show retired notes" and the list "Notes". Each entry shows its tags, its
   version and when it was edited.
-- note-page: a note's page shows the title, its ID, its version, the tags, the body, and the regions
-  "Links" and "History".
+- note-page: a note's page shows the title, its ID, its version, the tags, the body, and the region
+  "History". It shows the region "Links" only when the note has a link to a note that isn't private.
+  Can't be driven: `--notebook` links the note to a private one.
 - private: a private note is left out of the list. Can't be driven from the page: no link leads to
   one.
 - retired: "Show retired notes" lists the notes that `notebook.retire` hid.
@@ -33,9 +34,10 @@ bun verify browser click --role link --name 'Boiler notes'
 bun verify browser snapshot --until-text 'The boiler trips after a cold night.'
 ```
 
-Read on the list that the private note is left out. The note's page shows its ID, such as
-`nte_4k2p`. To retire the note, queue `action script-reply --retire-note <note ID> --text '<reply>'`
-and send a message. Then find the note on the list:
+Read on the list that the private note is left out. To search, type a word of the title into "Words"
+and press "Search". The note's page shows its ID, such as `nte_4k2p`. To retire the note, queue
+`action script-reply --retire-note <note ID> --text '<reply>'` and send a message. Then find the
+note on the list:
 
 ```wringer
 bun verify browser goto /notebook

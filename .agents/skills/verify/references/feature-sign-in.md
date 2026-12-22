@@ -45,6 +45,11 @@ bun verify http request --path /control/devices
   with `browser type`, press "Enrol" with `browser click`, and read the alert with
   `browser snapshot`.
 
+To check that the session is kept, run `browser goto /` again, and read the textbox "Message". Then
+end nixie, and open the page once more. nixie is the `run-fault-nixie.js start` process whose
+working directory holds the file in `data.endpoints.db` of `bun verify status`. End it with
+`kill -9`, and the harness starts it again on the same data.
+
 Sign out, and read that the form is back and the device has left the list:
 
 ```wringer

@@ -44,7 +44,7 @@ bun verify db query "select state from tasks_runs order by opened_seq desc limit
 For the other triggers, change `when` in the JSON of `--task`:
 
 - For one time, use `{"on":"time.at","match":{"at":"<time>"}}`, with an ISO 8601 time ahead of
-  nixie's clock.
+  nixie's clock. That clock shows the real time plus the minutes you moved it since `up`.
 - For a quiet conversation, use
   `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`, and move
   the clock 45 minutes.

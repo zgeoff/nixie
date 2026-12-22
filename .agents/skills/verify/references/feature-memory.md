@@ -54,6 +54,9 @@ bun verify browser click --role button --name 'Forget for good'
 bun verify db query "select operation, state from kernel_actions where operation = 'memory.forget' order by asked_at_ms desc limit 1"
 ```
 
+To undo a save, save another item, open its notice with "View", and press "Undo". The notice then
+says "Undone". "Retire" sits beside it, and an item's page has "Pin" and "Retire".
+
 ## Gotchas
 
 - Each scripted item has the gist "a scripted note", which the search lists in place of its text.

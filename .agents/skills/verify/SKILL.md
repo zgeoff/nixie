@@ -44,8 +44,10 @@ command's flags, before you guess one. When anything goes wrong, read
    [Drive this app](#drive-this-app). `up` starts a launch target's app from your worktree. `attach`
    connects to an app that runs elsewhere, which never holds your edits. Run `bun verify doctor`.
    Expect: `data.passed: true`.
-3. Take one feature at a time. Run `bun verify use --feature <feature>`, then drive each path your
-   change can affect with the map's "How to drive it", and open each file in `evidence`.
+3. Take one feature at a time. When it needs a fresh start, run `up --restart` and `doctor` first,
+   because a restart drops the feature's earlier commands from the report. Run
+   `bun verify use --feature <feature>`, then drive each path your change can affect with the map's
+   "How to drive it", and open each file in `evidence`.
 4. Before the next feature, run
    `bun verify done --checked '<what you did, and what you then saw, in 1,000 characters or fewer>'`.
    Expect: `ok: true`, and no `warnings`.
@@ -83,7 +85,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. Every other map needs no Docker.
 - Find a page element by its role and accessible name, and wait for what a user would see next with
-  `browser snapshot --until-text`, never for a fixed time.
+  `browser snapshot --until-text`. Wait for a fixed time only to show that nothing happens, such as
+  a paused task that doesn't start.
 - Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`. Add
   `--reset` to clear the browser's cookies, storage and tabs first. Skip it only to drive the enrol
   form, as the [sign-in map](references/feature-sign-in.md) says.
@@ -95,7 +98,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `conversation turn` says why. When a leftover reply answers the wrong turn, run `up --restart`.
 - A run keeps what each check since `up` left: rows, queued replies, waiting cards and open tabs.
   Find the item your check made, and read it before and after. Run `up --restart` before a check
-  whose map needs a fresh start.
+  whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier runs
+  too, so record your own for each feature you check.
 - The test build's clock runs at real speed, and `action advance-clock` moves it forward, up to
   1,440 minutes at a time. Only `up --restart` sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
