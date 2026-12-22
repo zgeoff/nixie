@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -58,9 +59,26 @@ function setupTest(hasWebDir = true) {
     };
   };
 
+  const connect = (host: string): Promise<string> => {
+    const answered = Promise.withResolvers<string>();
+    const socket = createConnection({ host, port: Number(new URL(server.url).port) });
+
+    socket.once('connect', () => {
+      socket.destroy();
+      answered.resolve('connected');
+    });
+
+    socket.once('error', (error) => {
+      answered.resolve(String(Reflect.get(error, 'code')));
+    });
+
+    return answered.promise;
+  };
+
   return {
     server,
     read,
+    connect,
     removePage: () => {
       rmSync(join(webDir, 'index.html'));
     },
@@ -134,10 +152,17 @@ test('it answers liveness as ready while the store cannot be read', async () => 
   });
 });
 
-test('it listens on loopback only', () => {
+// Linux answers on all of 127.0.0.0/8, so only a server bound to a wider address takes a connection
+// to 127.0.0.2.
+test.each([
+  ['answers on 127.0.0.1', '127.0.0.1', 'connected'],
+  ['refuses a connection to any other address', '127.0.0.2', 'ECONNREFUSED'],
+])('it %s', async (_name, host, outcome) => {
   const ctx = setupTest();
 
-  expect(ctx.server.url).toStartWith('http://127.0.0.1:');
+  const answered = await ctx.connect(host);
+
+  expect(answered).toBe(outcome);
 });
 
 test.each([
