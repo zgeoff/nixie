@@ -66,6 +66,7 @@ export function QuestionsPage(): ReactNode {
       {cards.map((card, index) => (
         <QuestionCard
           areNamesSettled={index < settledCount}
+          isRedrawDue={card.isRedrawDue === true}
           key={card.question.id}
           onSettled={onSettled}
           outcome={card.outcome}

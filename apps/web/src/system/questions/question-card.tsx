@@ -38,6 +38,10 @@ export interface QuestionCardProps {
   // whether each name on this card and the cards above it has loaded or failed, so none can still
   // come and move the buttons
   readonly areNamesSettled: boolean;
+
+  // whether nixie refused the drawing on this card, and the new one is still to come, which would
+  // change the card under a press
+  readonly isRedrawDue?: boolean;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
 }
 
@@ -210,7 +214,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   useHeldHeight(cardRef, outcome !== null || !answer.isIdle);
 
   const isStale = answer.data?.kind === 'stale';
-  const areChoicesOff = answer.isPending || !props.areNamesSettled;
+  const areChoicesOff = answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
   const isApprovable = canApproveQuestion(question);
   const description = question.description.kind === 'drawn' ? question.description.value : null;
 
@@ -273,6 +277,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                 <QuestionField
                   draft={pickFieldDraft(field, drafts, isEditing)}
                   field={field}
+                  isReadOnly={props.outcome !== null || answer.isPending}
                   onDraft={(value) => {
                     setDrafts(new Map(drafts).set(field.label, value));
                   }}

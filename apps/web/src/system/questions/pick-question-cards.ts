@@ -23,6 +23,9 @@ export interface QuestionCardView {
 
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
+
+  // nixie refused the drawing on this card as stale, and the list doesn't hold the new one yet
+  readonly isRedrawDue?: true;
 }
 
 // Every question this page showed, in the order it first showed them, then each new one. A card
@@ -50,7 +53,15 @@ export function pickQuestionCards(
     const drawn = waiting.get(question.id);
 
     if (drawn !== undefined) {
-      return { question: isRefused(question, entry) ? drawn : question, outcome: null };
+      if (!isRefused(question, entry)) {
+        return { question, outcome: null };
+      }
+
+      const version = pickVersion(drawn);
+
+      return version !== null && version === pickVersion(question)
+        ? { question, outcome: null, isRedrawDue: true }
+        : { question: drawn, outcome: null };
     }
 
     return { question, outcome: { kind: answer?.kind === 'failed' ? 'unknown' : 'gone' } };

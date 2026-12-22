@@ -224,7 +224,57 @@ test('it changes nothing on a card nixie redraws until a press on it is refused 
   ]);
 });
 
-test('it shows no buttons and names no ending when a question leaves the list before the reply to your answer', async () => {
+test('it keeps the buttons off after a stale answer until the card shows the new version', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Water every bed', fields: [] },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  const gate = ctx.stub.hold('kernel.questions');
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water every bed', fields: [] },
+        version: 'version-2',
+      },
+    }),
+  ]);
+
+  await ctx.user.click(approve);
+  await rendered.findByRole('alert', { name: 'What changed' });
+
+  const enabledEarly = rendered
+    .getAllByRole('button')
+    .filter((button) => !button.hasAttribute('disabled'));
+
+  gate.resolve();
+
+  await rendered.findByText('Water every bed');
+
+  expect(enabledEarly).toStrictEqual([]);
+  expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
+});
+
+test('it shows no buttons, takes no more words and names no ending when a question leaves the list before the reply to your answer', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('kernel.answer');
 
@@ -250,6 +300,8 @@ test('it shows no buttons and names no ending when a question leaves the list be
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Bed' }), ' and peas');
   await ctx.user.click(approve);
 
   const added = buildMockQuestion({
@@ -273,6 +325,8 @@ test('it shows no buttons and names no ending when a question leaves the list be
   const early = rendered.queryByRole('status');
   const buttons = within(card).queryAllByRole('button');
 
+  await ctx.user.type(within(card).getByRole('textbox', { name: 'Bed' }), ' and beans');
+
   gate.resolve();
 
   const ended = await rendered.findByRole('status');
@@ -282,6 +336,8 @@ test('it shows no buttons and names no ending when a question leaves the list be
     buttons: [],
     ended: 'Approved. nixie ran it.',
   });
+
+  expect(within(card).getByRole('textbox', { name: 'Bed' })).toHaveValue('Tomatoes and peas');
 });
 
 test('it keeps the buttons off until the names on the card and on the cards above it have loaded', async () => {
