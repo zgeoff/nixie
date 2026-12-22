@@ -107,6 +107,8 @@ metadata:
   write in flight rolls back, and nothing hears an abort. Pass it each feature from a new
   `defineFeature` call, and each service built again, because the crashed host never releases its
   own.
+- Expect code that already runs to go on until its next store call or clock sleep. So a test that
+  counts model requests can see one more.
 - Await the promise that `crash` returns to get the next host. Never await a call to the crashed
   host, because that call stays unanswered. When a feature's code calls `crash` inside a write, hand
   the promise to the test, as
