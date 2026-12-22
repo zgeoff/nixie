@@ -405,6 +405,58 @@ test.each([
   });
 });
 
+test('it holds a new task at your default limit', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { default: { turns: 1 } });
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 1,
+  });
+});
+
+test('it holds a run with a dollar limit at an answer that has no price', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.prices.dollarsEach = 0.1;
+
+  ctx.script(
+    {
+      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      gate: gate.promise,
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+
+  ctx.prices.dollarsEach = null;
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 1,
+  });
+});
+
 test('it holds a run at its dollar limit', async () => {
   const ctx = await startTaskHost();
 
@@ -591,6 +643,27 @@ test('it tells the conversation the last error of a task that failed', async () 
       /The task "Compare kettles" failed and did no more work\.[\s\S]*the kettle model refused it/u,
     ),
     state: 'failed',
+  });
+});
+
+test('it closes the open questions of a run that failed', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    {
+      fail: { error: 'invalid_request', detail: 'the model refused it' },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, asked: await ctx.readQuestions() }).toStrictEqual({
+    state: 'failed',
+    asked: [],
   });
 });
 
