@@ -1,8 +1,6 @@
 import type { AnswerGuest, Guest } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { NewSandbox } from '../state/write-notes.ts';
-import { markSettled } from './mark-settled.ts';
-import type { PendingWork } from './mark-settled.ts';
 import type { LateCreate, SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
@@ -19,6 +17,10 @@ export interface CreateRequest {
   readonly giveUp: (id: string, late: LateCreate) => void;
 }
 
+interface CreateOutcome {
+  isPending: boolean;
+}
+
 // Notes the sandbox, then has the runtime make it.
 export async function createSandbox(
   life: SandboxLife,
@@ -30,8 +32,9 @@ export async function createSandbox(
 
   const limitEndsAtMs = life.clock.now() + RUNTIME_WAIT_MS;
   const creating = life.runtime.create(id, sandbox.spec, answer);
-  const outcome: PendingWork = { isPending: true };
+  const outcome: CreateOutcome = { isPending: true };
 
+  // Started before any wait on the create, so a create that settled is never read as pending.
   void markSettled(creating, outcome);
 
   try {
@@ -51,4 +54,14 @@ export async function createSandbox(
 
     throw error;
   }
+}
+
+async function markSettled(creating: Promise<Guest>, outcome: CreateOutcome): Promise<void> {
+  try {
+    await creating;
+  } catch {
+    // The wait on the create hears of its failure.
+  }
+
+  outcome.isPending = false;
 }

@@ -1128,9 +1128,102 @@ test('it puts a sandbox back to sleep when the runtime wakes it and then fails t
 
   const [failed] = await Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
 
-  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+  await waitFor(() => {
+    expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+  });
+
+  expect(failed.status).toBe('rejected');
+});
+
+test('it ends an open whose wake fails though the sleep after it never answers, and gives a key that was given up a new sandbox at once', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  await box.close();
+
+  const asleep = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment === 'open') {
+      return Promise.reject(new Error('the answer would not listen'));
+    }
+
+    if (moment !== 'sleep') {
+      return Promise.resolve();
+    }
+
+    asleep.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const [failed] = await Promise.allSettled([guest.open('thread-1')]);
+
+  await asleep.promise;
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().press.feature, (tx) => guest.remove(tx.wired, 'thread-1'));
+
+  const next = await guest.open('thread-1');
+
+  expect({ failed: failed.status, isNew: next.isNew }).toStrictEqual({
     failed: 'rejected',
-    held: ['guest:1 asleep'],
+    isNew: true,
+  });
+});
+
+test('it ends an open that waits for a sleep that never answers once its caller gives up, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  await box.close();
+
+  const asleep = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment === 'open') {
+      return Promise.reject(new Error('the answer would not listen'));
+    }
+
+    asleep.resolve();
+
+    return new Promise(() => {});
+  };
+
+  await Promise.allSettled([guest.open('thread-1')]);
+
+  await asleep.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  const caller = new AbortController();
+
+  const waiting = Promise.allSettled([guest.open('thread-1', { signal: caller.signal })]);
+
+  await ctx.readNotes();
+
+  caller.abort();
+
+  const [stuck] = await waiting;
+
+  const next = guest.open('thread-1');
+
+  await ctx.readNotes();
+
+  ctx.clock.advance(120_000);
+
+  await next;
+
+  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    held: ['guest:1 awake'],
   });
 });
 
