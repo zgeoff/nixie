@@ -230,6 +230,37 @@ test('it hands the time of a one-off that still works to the run it has, and ope
   });
 });
 
+test('it says when a task that waits for a quiet conversation may next start, counted from your last message', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Good night.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const created = await ctx.act('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  });
+
+  await ctx.pass(6 * 3_600_000 + 50 * 60_000);
+  await ctx.post({ text: 'Still up.' });
+
+  const [talking] = await ctx.readTasks();
+
+  await ctx.pass(30 * 60_000);
+
+  const [ran] = await ctx.readTasks();
+
+  expect({ created, next: [talking?.nextAtMs, ran?.nextAtMs], report: ran?.report }).toStrictEqual({
+    created: expect.objectContaining({ firstAtMs: Date.parse('2027-03-03T01:00:00Z') }),
+    next: [Date.parse('2027-03-03T01:20:00Z'), Date.parse('2027-03-04T01:00:00Z')],
+    report: 'Sown.',
+  });
+});
+
 test('it gives each firing of a one-off a clean thread, with its brief first', async () => {
   const ctx = await startTaskHost();
 

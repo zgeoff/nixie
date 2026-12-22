@@ -17,6 +17,7 @@ export const tasksModule: WebModule = {
     { eventKindPrefix: 'kernel.held', operations: ['tasks.list'] },
     { eventKindPrefix: 'kernel.released', operations: ['tasks.list'] },
     { eventKindPrefix: 'time.', operations: ['tasks.list'] },
+    { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
 
     // a task whose turn was interrupted waits, and works again as its next turn opens
     { eventKindPrefix: 'agent.turn-ended', operations: ['tasks.list'] },

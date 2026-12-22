@@ -43,7 +43,7 @@ export interface Timers {
   // Why postpone would refuse now, or null.
   readonly checkPostpone: WiredReadPort<[key: string, untilMs: number], PostponeRefusal | null>;
 
-  // The next times of a repeat, the soonest first.
+  // The next times of a repeat, the soonest first, or the one time of a timer that doesn't repeat.
   readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
 }
 

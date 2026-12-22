@@ -19,6 +19,7 @@ import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
+import { readQuietRow } from './quiet/read-quiet-row.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
 
 const OFFERS = {
@@ -65,6 +66,7 @@ export function createConversation(options: CreateConversationOptions) {
 
           await writeQuietArmed(tx, wait.waitID, match, firstMs);
         },
+        readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
       }),
       due: timers.use<ChatScope>({ onDue: (tx, due) => writeQuietDue(tx, due) }),
@@ -168,15 +170,32 @@ export function createConversation(options: CreateConversationOptions) {
     });
   };
 
+  // The timer keeps the time it was set for when the user writes, so this counts again from what they
+  // wrote last.
+  const readNextAtMs = async (tx: ReadTx<ChatScope>, wait: Wait): Promise<number | null> => {
+    const row = await readQuietRow(tx, wait.waitID);
+
+    const [dueAtMs] =
+      row === undefined ? [] : await kit.uses.due.readNext(tx.wired, row.timer_key, 1);
+
+    if (dueAtMs === undefined) {
+      return null;
+    }
+
+    const next = pickNextQuiet(quietMatch.parse(wait.match), {
+      afterMs: dueAtMs,
+      lastMessageAtMs: await readLastMessageAtMs(tx),
+      zone: await options.readZone(tx.wired),
+    });
+
+    return next?.atMs ?? null;
+  };
+
   const writeQuietCleared = async (
     tx: WriteTx<ChatScope>,
     wait: Wait | StoppedWait,
   ): Promise<void> => {
-    const row = await tx.db
-      .selectFrom('conversation_quiet')
-      .select('timer_key')
-      .where('wait_id', '=', wait.waitID)
-      .executeTakeFirst();
+    const row = await readQuietRow(tx, wait.waitID);
 
     if (row === undefined) {
       return;
