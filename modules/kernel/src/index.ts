@@ -16,6 +16,7 @@ export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { useKey } from './feature-kit/use-key.ts';
 export { done } from './authoring/done.ts';
+export { fieldMarks } from './authoring/field-marks.ts';
 export { field, type SubjectID } from './authoring/field.ts';
 export { invalid } from './authoring/invalid.ts';
 export { refuse } from './authoring/refuse.ts';

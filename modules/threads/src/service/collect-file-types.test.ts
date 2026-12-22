@@ -32,15 +32,21 @@ test("it names only text among the service's own types", () => {
   expect([...collectFileTypes(types)]).toStrictEqual(['text']);
 });
 
-test('it throws for a type whose value no JSON Schema can show, by name', () => {
-  const value = z.object({
+test('it reads a type whose value has two parts under one name', () => {
+  const edge = z.object({
     bank: z.string().meta({ id: 'shore' }),
     beach: z.string().meta({ id: 'shore' }),
   });
 
-  const types = new Map([['pond.edge', createMessageType({ value })]]);
+  const postcard = z.object({
+    front: field.file().meta({ id: 'side', field: 'file' }),
+    back: z.string().meta({ id: 'side' }),
+  });
 
-  expect(() => collectFileTypes(types)).toThrow(
-    'no JSON Schema can show the value of the message type pond.edge',
-  );
+  const types = new Map<string, AnyMessageType>([
+    ['pond.edge', createMessageType({ value: edge })],
+    ['pond.postcard', createMessageType({ value: postcard })],
+  ]);
+
+  expect([...collectFileTypes(types)]).toStrictEqual(['pond.postcard']);
 });
