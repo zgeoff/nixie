@@ -13,7 +13,7 @@ test('it names the memory limit when the kill count rose while the guest failed'
     pickMemoryKillEnd(end, { kind: 'count', kills: 2 }, { kind: 'count', kills: 3 }, 512),
   ).toStrictEqual({
     kind: 'failed',
-    error: 'unknown',
+    error: 'out_of_memory',
     detail: 'the guest ran out of memory in its 512 MiB sandbox',
   });
 });

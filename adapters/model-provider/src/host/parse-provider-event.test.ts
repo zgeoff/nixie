@@ -32,7 +32,7 @@ test.each([
   { kind: 'text-delta', text: 'Pe' },
   { kind: 'reasoning-delta', text: 'Th' },
   { kind: 'failed', error: 'rate_limit', detail: 'slow down' },
-  { kind: 'failed', error: 'guest', detail: 'the guest failed: out of file handles' },
+  { kind: 'failed', error: 'sandbox', detail: 'the guest failed: out of file handles' },
 ])('it accepts a well-formed $kind frame as it is', (frame) => {
   expect(parseProviderEvent(frame)).toStrictEqual(frame);
 });
@@ -47,6 +47,10 @@ test.each([
   { name: 'a frame that is not an object', frame: 'answer' },
   { name: 'an unknown kind', frame: { kind: 'tool-run', text: 'rm' } },
   { name: 'a delta with no text', frame: { kind: 'text-delta' } },
+  {
+    name: 'a memory kill that the guest claims',
+    frame: { kind: 'failed', error: 'out_of_memory', detail: 'the guest ran out of memory' },
+  },
   { name: 'an unknown failure kind', frame: { kind: 'failed', error: 'teapot', detail: '' } },
 ])('it refuses $name', (row) => {
   expect(parseProviderEvent(row.frame)).toBeNull();

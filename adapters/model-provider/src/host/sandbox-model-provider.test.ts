@@ -228,7 +228,7 @@ test('it refuses a frame from the guest in a shape the loop does not read', asyn
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest sent a frame the host refused',
     },
   ]);
@@ -245,7 +245,7 @@ test('it fails a request whose guest closes before it answers', async () => {
     { kind: 'text-delta', text: 'Pe' },
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -257,7 +257,7 @@ test('it fails a request whose guest never starts', async () => {
   const events = await ctx.readEvents(() => Promise.reject(new Error('the sandbox is full')));
 
   expect(events).toStrictEqual([
-    { kind: 'failed', error: 'guest', detail: 'no provider guest started: the sandbox is full' },
+    { kind: 'failed', error: 'sandbox', detail: 'no provider guest started: the sandbox is full' },
   ]);
 });
 
@@ -503,7 +503,7 @@ test('it ends the request when the guest refuses the request frame', async () =>
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -560,7 +560,7 @@ test('it names the memory limit when the kill count rose while the guest closed 
     { kind: 'text-delta', text: 'Pe' },
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -631,7 +631,7 @@ test('it keeps the closed-channel failure when the kill count read throws', asyn
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -655,7 +655,7 @@ test('it names the memory limit when the guest refused the request frame and the
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -678,7 +678,7 @@ test('it names the memory limit when the guest sent a frame the host refused and
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -788,7 +788,7 @@ test('it sends the request with no baseline once the kill count from before take
     events: [
       {
         kind: 'failed',
-        error: 'guest',
+        error: 'sandbox',
         detail: 'the provider guest closed its channel before it answered',
       },
     ],

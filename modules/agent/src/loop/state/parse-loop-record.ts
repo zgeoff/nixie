@@ -63,7 +63,8 @@ const FAILURE_KINDS = [
   'rate_limit',
   'overloaded',
   'server_error',
-  'guest',
+  'sandbox',
+  'out_of_memory',
   'unknown',
 ] as const satisfies readonly FailureKind[];
 

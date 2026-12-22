@@ -756,7 +756,7 @@ test.each([
   { error: 'invalid_request', isLasting: false },
   { error: 'overflow', isLasting: true },
   { error: 'overflow', isLasting: false },
-  { error: 'guest', isLasting: true },
+  { error: 'sandbox', isLasting: true },
   { error: 'auth', isLasting: true },
 ] as const)(
   'it sends the turn at once after a compaction that failed with $error, with isLasting $isLasting, and compacts again in the next turn',
@@ -893,23 +893,26 @@ test('it retries a passing failure past the unanswered limit on a thread that is
   });
 });
 
-test('it fails the turn of a thread that is there for good once a restart or the sandbox cut the limit of requests in a row', () => {
-  const ctx = setupTest();
+test.each([{ error: 'sandbox' }, { error: 'out_of_memory' }] as const)(
+  'it fails the turn of a thread that is there for good once a restart or $error cut the limit of requests in a row',
+  (row) => {
+    const ctx = setupTest();
 
-  const records = ctx.build(
-    ctx.input(),
-    ctx.started(),
-    ctx.cut('r-1'),
-    ctx.started('r-2'),
-    ctx.failed('r-2', 'guest'),
-  );
+    const records = ctx.build(
+      ctx.input(),
+      ctx.started(),
+      ctx.cut('r-1'),
+      ctx.started('r-2'),
+      ctx.failed('r-2', row.error),
+    );
 
-  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
-    kind: 'end-turn',
-    turnID: 't-1',
-    end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
-  });
-});
+    expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
+    });
+  },
+);
 
 test('it counts cut requests anew after a passing failure on a thread that is there for good', () => {
   const ctx = setupTest();

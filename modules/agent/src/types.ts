@@ -285,8 +285,11 @@ export type FailureKind =
   | 'overloaded'
   | 'server_error'
 
-  // The sandbox that runs the request failed, such as a memory kill, so the model never answered.
-  | 'guest'
+  // The sandbox that runs the request failed, so the model never answered.
+  | 'sandbox'
+
+  // The sandbox's memory limit killed the request.
+  | 'out_of_memory'
   | 'unknown';
 
 export type ModelEvent =

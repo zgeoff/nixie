@@ -143,7 +143,7 @@ async function stopQuietly(channel: GuestChannel): Promise<void> {
 // The guest failed on its own, before any stop, so the loop counts it toward its limit on requests in
 // a row that end unanswered.
 function buildGuestFailure(detail: string): ModelEvent {
-  return { kind: 'failed', error: 'guest', detail };
+  return { kind: 'failed', error: 'sandbox', detail };
 }
 
 interface GuestRequest {

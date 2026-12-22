@@ -252,7 +252,7 @@ test('it tells of a turn that failed twice before it went on, with the words of 
   const ctx = await setupTest();
 
   ctx.script(
-    { fail: { error: 'guest', detail: 'the guest exited before it ended its turn' } },
+    { fail: { error: 'sandbox', detail: 'the guest exited before it ended its turn' } },
     { fail: { error: 'overloaded', detail: 'the provider is busy' } },
     { text: 'There.' },
     { text: 'Two.' },
