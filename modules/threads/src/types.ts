@@ -259,7 +259,6 @@ export interface RunnerOptions<S extends Scope> {
 
 export interface NewThread {
   readonly id: string;
-  readonly name: string;
 
   // What the thread is for, such as a task. It is in the cause of each action.
   readonly cause: readonly SubjectRef[];

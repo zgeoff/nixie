@@ -130,7 +130,7 @@ export async function startGarden(options: GardenOptions = {}) {
       await work(tx.wired);
     });
 
-  await write((wired) => parts.work.open(wired, { id: 'bed', name: 'Bed', cause: [] }));
+  await write((wired) => parts.work.open(wired, { id: 'bed', cause: [] }));
 
   const starting: { next: Promise<unknown> } = { next: Promise.resolve() };
 
@@ -244,7 +244,7 @@ export async function startGarden(options: GardenOptions = {}) {
     // Starts a thread that works for a run.
     plant: (threadID: string) =>
       write(async (wired) => {
-        await parts.work.open(wired, { id: threadID, name: threadID, cause: [] });
+        await parts.work.open(wired, { id: threadID, cause: [] });
 
         await parts.work.begin(wired, threadID, {
           run: { type: 'garden.season', id: `run-${threadID}` },

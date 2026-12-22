@@ -57,6 +57,5 @@ export async function writeThreadOpened(
         in: [...limit.in],
       })),
     },
-    payload: { name: thread.name },
   });
 }

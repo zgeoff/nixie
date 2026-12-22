@@ -195,7 +195,7 @@ async function setupTest() {
       inChores(async (tx) => {
         const parts = current.parts.chores;
 
-        await parts.work.open(tx.wired, { id: threadID, name: threadID, cause: [] });
+        await parts.work.open(tx.wired, { id: threadID, cause: [] });
 
         await parts.work.begin(tx.wired, threadID, {
           run: tx.newSubject('chores.run'),

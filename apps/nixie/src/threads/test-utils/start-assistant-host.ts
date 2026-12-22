@@ -2,6 +2,7 @@ import { agent } from '@heynixie/agent';
 import type { ModelRequest, Outage, SurfaceHost } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature, field, listOperations, toBroughtReach } from '@heynixie/kernel';
@@ -390,6 +391,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
+
+    // The words of every event that the log can still open, as an export would hold them.
+    readLogText: async () => {
+      const kinds = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),
+      );
+
+      const payloads = await Promise.all(kinds.map((row) => testHost.readKindPayloads(row.kind)));
+
+      return JSON.stringify(payloads);
+    },
 
     // Moves the time on, and lets nixie finish what came due.
     pass: async (durationMs: number) => {

@@ -7,7 +7,7 @@ import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID, CONVERSATION_THREAD_NAME } from '../constants.ts';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
@@ -99,7 +99,6 @@ export function createConversation(options: CreateConversationOptions) {
     if (!isOpen) {
       await chat.open(wired, {
         id: CONVERSATION_THREAD_ID,
-        name: CONVERSATION_THREAD_NAME,
         cause: [],
       });
     }

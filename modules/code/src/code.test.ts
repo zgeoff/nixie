@@ -80,7 +80,7 @@ async function setupTest() {
   const running = { host: testHost };
 
   await testHost.host.writePorts((wired) =>
-    first.bench.work.open(wired, { id: 'conversation', name: 'Conversation', cause: [] }),
+    first.bench.work.open(wired, { id: 'conversation', cause: [] }),
   );
 
   const reach = ['code.run', 'code.send-file', 'shed.paint'] as const;

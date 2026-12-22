@@ -1,8 +1,4 @@
-import {
-  CONVERSATION_FEATURE,
-  CONVERSATION_THREAD_NAME,
-  POSTED_MESSAGE_TYPE,
-} from '@heynixie/conversation/import';
+import { CONVERSATION_FEATURE, POSTED_MESSAGE_TYPE } from '@heynixie/conversation/import';
 import type { JsonObject } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import {
@@ -69,7 +65,6 @@ export function buildConversationEvents(
   const opened: ImportRecord = {
     ...buildThreadRecord(THREAD_KINDS.opened, first.atMs, openedClear),
     references: plan.sessionEventIDs.map((eventID) => buildCopiedFrom(eventID)),
-    content: { kind: 'present', payload: { name: CONVERSATION_THREAD_NAME } },
   };
 
   const messages = plan.messages.map((message): ImportRecord => {

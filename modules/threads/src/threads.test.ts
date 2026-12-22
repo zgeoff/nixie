@@ -295,7 +295,6 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       inDesk((tx) =>
         current.parts.desk.work.open(tx.wired, {
           id,
-          name: id,
           cause: [],
           ...(startedBy === undefined ? {} : { startedBy }),
         }),
@@ -326,7 +325,6 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.write(current.parts.crew.feature, async (tx) => {
         await current.parts.crew.work.open(tx.wired, {
           id,
-          name: id,
           cause: [],
           startedBy: 'home',
         });
@@ -377,7 +375,6 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.write(current.parts.bench.feature, (tx) =>
         current.parts.bench.work.open(tx.wired, {
           id,
-          name: id,
           cause: [{ type: 'bench.job', id }],
         }),
       ),
@@ -2525,9 +2522,7 @@ test('it gives a step the onlyUses of its run and of its starter', async () => {
   });
 
   await ctx.inBench((tx) =>
-    ctx
-      .parts()
-      .bench.work.open(tx.wired, { id: 'job', name: 'job', cause: [], startedBy: 'starter' }),
+    ctx.parts().bench.work.open(tx.wired, { id: 'job', cause: [], startedBy: 'starter' }),
   );
 
   await ctx.beginBench('job', {

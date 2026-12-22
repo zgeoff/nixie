@@ -34,7 +34,7 @@ export function buildJobs(desk: Desk) {
           const job = tx.newSubject('jobs.job');
 
           await tx.append({ kind: 'jobs.started', subject: job });
-          await desk.work.open(tx.wired, { id: job.id, name: input.name, cause: [job] });
+          await desk.work.open(tx.wired, { id: job.id, cause: [job] });
 
           await desk.messages.deliver(tx.wired, job.id, 'text', {
             key: 'brief',

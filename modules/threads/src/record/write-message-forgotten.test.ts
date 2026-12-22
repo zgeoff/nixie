@@ -78,7 +78,7 @@ async function setupTest() {
   const running = { host: first };
 
   await first.write(current.parts.desk.feature, (tx) =>
-    current.parts.desk.work.open(tx.wired, { id: 'home', name: 'home', cause: [] }),
+    current.parts.desk.work.open(tx.wired, { id: 'home', cause: [] }),
   );
 
   const runEncode = async () => {

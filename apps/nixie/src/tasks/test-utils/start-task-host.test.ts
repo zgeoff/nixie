@@ -1622,3 +1622,40 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
     holdsName: false,
   });
 });
+
+test.each([
+  ['a one-off', {}],
+  ['an ongoing task', { ongoing: true }],
+])(
+  'it leaves no event with the name or the brief of %s you forgot while it worked',
+  async (_case, kind) => {
+    const ctx = await startTaskHost();
+
+    const gate = Promise.withResolvers<void>();
+
+    ctx.script({ text: 'Counted.', when: ctx.isFor('marker-kettle-3048'), gate: gate.promise });
+
+    const taskID = await ctx.createTask({
+      name: 'marker-kettle-3048',
+      brief: 'Count the marker-lids-77.',
+      when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+      ...kind,
+    });
+
+    await ctx.pass(60_000);
+
+    const working = await ctx.readTask(taskID);
+
+    await ctx.act('tasks.forget', { taskID });
+
+    const log = await ctx.readLogText();
+
+    expect({
+      state: working.state,
+      held: log.match(/.{0,120}marker-(?:kettle|lids).{0,40}/gu),
+    }).toStrictEqual({
+      state: 'running',
+      held: null,
+    });
+  },
+);

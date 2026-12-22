@@ -30,7 +30,7 @@ export async function startTimeSurface() {
   });
 
   await testHost.write(chores.feature, (tx) =>
-    chores.work.open(tx.wired, { id: 'home/1', name: 'home/1', cause: [] }),
+    chores.work.open(tx.wired, { id: 'home/1', cause: [] }),
   );
 
   const listed = await testHost.read(chores.feature, (tx) =>

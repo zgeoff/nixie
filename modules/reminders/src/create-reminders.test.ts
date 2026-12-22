@@ -72,7 +72,7 @@ async function setupTest() {
   const running = { ...first, host: testHost, owner: testHost.capability() };
 
   await testHost.host.writePorts((wired) =>
-    first.bench.work.open(wired, { id: 'home', name: 'Home', cause: [] }),
+    first.bench.work.open(wired, { id: 'home', cause: [] }),
   );
 
   const helperCapability = testHost.host.capability(helper, [

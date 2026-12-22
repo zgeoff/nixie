@@ -175,7 +175,7 @@ async function setupTest() {
   const running = { host: first, parts };
 
   await first.write(parts.home, (tx) =>
-    parts.homeKit.uses.work.open(tx.wired, { id: 'home/1', name: 'home/1', cause: [] }),
+    parts.homeKit.uses.work.open(tx.wired, { id: 'home/1', cause: [] }),
   );
 
   // What each thread may wait for, as threads read it last.
