@@ -67,10 +67,11 @@ bun verify browser snapshot --until-text 'You stopped this turn.'
 bun verify conversation turn
 ```
 
-To crash nixie in the middle of a turn, queue and send the same program. While the page shows
-"Stop", end nixie with `kill -9`, as the [sign-in map](feature-sign-in.md) says. The harness starts
-it again. Wait for the closing reply, and read in `conversation turn` how the call that was running
-ended, and that your message was answered once.
+To crash nixie in the middle of a turn, first send a message to use up any reply that a stopped turn
+left. Then queue and send the same program. While the page shows "Stop", end nixie with `kill -9`,
+as the [sign-in map](feature-sign-in.md) says. The harness starts it again. Wait for the closing
+reply, and read in `conversation turn` how the call that was running ended, and that your message
+was answered once.
 
 To forget a message, find it in `data.records` of `conversation turn`, and read its event in the log
 with

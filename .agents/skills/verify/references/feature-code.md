@@ -9,6 +9,9 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - run: the model's call returns the program's exit code, its output and its files.
 - failing-run: a program that fails returns its exit code and its error output, and the turn goes
   on.
+- card: when a rule asks before a run, the card names its sandbox, network, credentials and input
+  files. The closed part "What nixie will run" opens to show the program.
+- activity: the run's row on the "Activity" page opens to show the program, then what it printed.
 - forget: when the user forgets a message that holds a file from a run, nixie offers to forget the
   run as well, with "Forget the code run" or "Keep the run".
 
@@ -33,6 +36,23 @@ bun verify model received --text '42 herons'
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.
 
+To check the card, open the rule `allow-log-export` and save a draft that asks before a run, as the
+[rules map](feature-rules.md) says:
+`{ "name": "allow-log-export", "ruling": "ask", "effects": ["code.run"] }`. Queue the run, then one
+more plain reply for the turn that your answer starts, and send a message. Open the program, run it,
+and read the same run on the activity page:
+
+```wringer
+bun verify browser goto /approvals
+bun verify browser click --text 'What nixie will run'
+bun verify browser snapshot --until-text 'herons'
+bun verify browser click --role button --name 'Run program'
+bun verify browser snapshot --until-text 'nixie ran it'
+bun verify browser goto /activity
+bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
+bun verify browser snapshot --until-text '42 herons'
+```
+
 To forget a run, first queue one that sends a file, as the [files map](feature-files.md) says. Read
 the run's ID with the first query below, and its events in the log with
 `db query "select kind, erased, payload is null as is_empty from events_log where subject_id = '<run ID>'"`.
@@ -51,5 +71,6 @@ bun verify db query "select run_id from code_runs"
 
 - The test image holds bash and Bun, so use `bash`, `javascript` or `typescript`. A `python` program
   fails, because the image has no Python.
+- Run `up --restart` after you change `allow-log-export`, or every later run waits for an answer.
 - Without `NIXIE_VERIFY_CODE=1`, nixie has no code tool, and the scripted call fails.
 - The offer to forget the run goes when you reload the page. Send another file to see it again.
