@@ -2,13 +2,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { ActionResult, LateNotice, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import {
-  lateResult,
-  runStopped,
-  text,
-  unanswered,
-  wakeLimitReached,
-} from '../messages/own-types.ts';
+import { lateResult, runStopped, text, wakeLimitReached } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
 import type { Message, Step } from '../types.ts';
 
@@ -344,10 +338,6 @@ function describe(message: Message): string {
 
   if (lateResult.is(message) && message.value !== null) {
     return `late ${message.value.key ?? 'of another thread'}: ${JSON.stringify(pickShown(message.value.result, message.value.later))}`;
-  }
-
-  if (unanswered.is(message)) {
-    return 'never answered';
   }
 
   if (runStopped.is(message)) {

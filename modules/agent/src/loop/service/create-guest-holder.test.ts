@@ -261,7 +261,7 @@ test('it gives up the sandboxes of a thread that ended', async () => {
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1', 'remove peas']);
 });
 
-test('it keeps the sandbox of a thread that rests', async () => {
+test('it keeps the sandbox of a thread that stays open', async () => {
   const ctx = await setupTest();
 
   await ctx.plant('peas');
@@ -270,7 +270,7 @@ test('it keeps the sandbox of a thread that rests', async () => {
 
   await ctx.sayTo('peas', 'Hi.');
   await ctx.settle();
-  await ctx.finish('peas', 'resting');
+  await ctx.finish('peas', 'open');
 
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1']);
 });

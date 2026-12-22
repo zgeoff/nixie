@@ -3,7 +3,7 @@ import { z } from 'zod';
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
 const useLimits = z.array(useLimit);
-const threadState = z.enum(['open', 'resting', 'ended']);
+const threadState = z.enum(['open', 'ended']);
 
 // What each event keeps in the clear: IDs, names of kinds, and counts, never anyone's words.
 export const THREAD_SCHEMAS = {
@@ -34,8 +34,6 @@ export const THREAD_SCHEMAS = {
     }),
     wakes: z.boolean(),
     wakesAtMs: z.int(),
-    asks: z.boolean(),
-    answers: z.string().nullable(),
     wakesInRow: z.int().nonnegative(),
     actionID: z.string().nullable(),
     isHeld: z.boolean(),

@@ -135,8 +135,6 @@ function pickMessageParts(message: PlannedMessage, threadID: string): MessagePar
     keyDigest: `${IMPORTED_KEY_PREFIX}${message.messageID}`,
     wakes: false,
     wakesAtMs: 0,
-    asks: false,
-    answers: null,
     wakesInRow: 0,
     actionID: null,
     isHeld: false,

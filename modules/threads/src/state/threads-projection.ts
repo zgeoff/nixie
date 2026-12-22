@@ -10,7 +10,7 @@ import { THREAD_SCHEMAS } from './thread-schemas.ts';
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: '1',
+  version: '2',
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -87,7 +87,6 @@ async function writeThreadEvent(
       await db
         .updateTable('threads_threads')
         .set((eb) => ({
-          state: 'open',
           run_type: clear.run.type,
           run_id: clear.run.id,
           operations: clear.operations === null ? null : JSON.stringify(clear.operations),
@@ -171,8 +170,6 @@ async function writeThreadEvent(
         from: { kind: 'self', id: clear.threadID, actionID: null },
         wakes: false,
         wakesAtMs: 0,
-        asks: false,
-        answers: null,
         wakesInRow: 0,
         actionID: null,
         state: 'taken',
@@ -267,14 +264,6 @@ async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelo
       .where('thread_id', '=', clear.threadID)
       .execute();
   }
-
-  if (clear.answers !== null) {
-    await db
-      .updateTable('threads_messages')
-      .set({ is_answered: 1 })
-      .where('message_id', '=', clear.answers)
-      .execute();
-  }
 }
 
 type MessageFacts = Omit<
@@ -309,9 +298,6 @@ async function writeMessageRow(
       from_action_id: facts.from.actionID,
       wakes: facts.wakes ? 1 : 0,
       wakes_at_ms: facts.wakesAtMs,
-      asks: facts.asks ? 1 : 0,
-      answers: facts.answers,
-      is_answered: 0,
       wakes_in_row: facts.wakesInRow,
       state: facts.state,
       action_id: facts.actionID,

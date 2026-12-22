@@ -72,11 +72,6 @@ export interface ThreadsTables {
 
     // The earliest time it may start a step; 0 for at once.
     wakes_at_ms: number;
-    asks: 0 | 1;
-    answers: string | null;
-
-    // 1 once another thread answered it, or ended without answering.
-    is_answered: 0 | 1;
 
     // How many wakes in a row between threads led to it: one more than its sending thread's, and 0
     // from anyone else.
