@@ -5,7 +5,6 @@ import type {
   CompactedPayload,
   CursorClear,
 } from '@heynixie/agent/import';
-import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from '@heynixie/conversation';
 import type { JsonObject, Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { LoopPlan } from './types.ts';
@@ -62,8 +61,8 @@ export function buildLoopEvents(plan: LoopPlan, options: LoopEventOptions): Impo
     // The summary names the v1 record it copies, as every imported copy does, so forgetting the
     // transcript forgets that record too.
     const source = {
-      role: COPIED_FROM_ROLE,
-      target: { type: EVENT_TARGET_TYPE, id: summary.eventID },
+      role: 'copied-from',
+      target: { type: 'event', id: summary.eventID },
     };
 
     append(

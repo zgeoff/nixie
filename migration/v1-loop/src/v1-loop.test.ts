@@ -2,9 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { modelLoop } from '@heynixie/agent';
-import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/test-utils';
-import { conversation } from '@heynixie/conversation';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { Store } from '@heynixie/storage';
@@ -18,6 +16,7 @@ import {
   openTargetStore,
 } from '@heynixie/v1-import/test-utils';
 import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildLoopEvents } from './build-loop-events.ts';
 import type { LoopPlan } from './types.ts';
@@ -30,18 +29,23 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const talk = conversation();
+  // Each conversation the import and the test start, in order.
+  const started: ReturnType<typeof createTestConversation>[] = [];
 
-  const loop = modelLoop({
-    provider: buildScriptedProvider().provider,
-    threads: [],
-    tools: buildScriptedSurface([]).tools,
-    system: 'Answer briefly.',
-    timeZone: 'UTC',
-    ownerName: 'Robin',
+  const kernel = createKernelTestTarget({
+    build: (actors) => {
+      const built = createTestConversation({
+        ownerID: actors.owner.id,
+        assistantID: actors.assistant.id,
+        replies: [{ text: 'Plant them too.' }],
+      });
+
+      started.push(built);
+
+      return built;
+    },
   });
 
-  const kernel = createKernelTestTarget({ features: [talk.feature, loop.feature] });
   const targetPath = join(folder, 'v2', 'nixie.db');
   const targetKeyFile = join(folder, 'root.key');
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
@@ -129,29 +133,61 @@ function setupTest() {
       },
     }),
 
+    // Starts the imported store, posts one message as its owner, and returns every request the model
+    // got since the start.
+    postToConversation: async (text: string) => {
+      const store = await openImported();
+
+      const opened = await kernel.startImported(
+        { ...store, close: () => Promise.resolve() },
+        keyRing,
+      );
+
+      invariant(opened.kind === 'started', `the imported store starts: ${JSON.stringify(opened)}`);
+      onTestFinished(() => opened.host.stop());
+
+      const owner = opened.host.actors.get('owner');
+
+      invariant(owner !== undefined, 'the owner actor is kept');
+
+      const posted = await opened.host
+        .capability(owner, ['conversation.post'])
+        .actByName('conversation.post', { text });
+
+      invariant(posted.kind === 'done', `the message arrives: ${JSON.stringify(posted)}`);
+
+      const requests = started.at(-1)?.requests ?? [];
+
+      await waitFor(() => {
+        expect(requests).not.toBeEmpty();
+      });
+
+      return requests;
+    },
+
     // Starts the imported store and forgets one conversation message as its owner.
     forgetMessage: async (messageID: string) => {
       const store = await openImported();
 
-      const started = await kernel.startImported(
+      const running = await kernel.startImported(
         { ...store, close: () => Promise.resolve() },
         keyRing,
       );
 
       invariant(
-        started.kind === 'started',
-        `the imported store starts: ${JSON.stringify(started)}`,
+        running.kind === 'started',
+        `the imported store starts: ${JSON.stringify(running)}`,
       );
 
-      const owner = started.host.actors.get('owner');
+      const owner = running.host.actors.get('owner');
 
       invariant(owner !== undefined, 'the owner actor is kept');
 
-      const forgot = await started.host
+      const forgot = await running.host
         .capability(owner, ['conversation.forget'])
         .actByName('conversation.forget', { messageID });
 
-      await started.host.stop();
+      await running.host.stop();
 
       return forgot;
     },
@@ -405,5 +441,52 @@ test('it keeps the imported summary when the owner forgets a message it covers',
 
   expect(events.find((event) => event.kind === 'agent.compacted')?.payload).toStrictEqual({
     summary: 'Robin plants tulips in October.',
+  });
+});
+
+test("it starts the first turn from v1's summary and the messages after it, and answers none of them", async () => {
+  const ctx = setupTest();
+
+  await ctx.importV1(
+    [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
+    ],
+    [v1Conversation(), v1Loop()],
+  );
+
+  const requests = await ctx.postToConversation('Is it too late?');
+
+  const words = JSON.stringify(requests[0]?.messages);
+
+  expect({
+    requests: requests.length,
+    hasSummary: words.includes('Robin plants tulips in October.'),
+    hasLater: words.includes('And the daffodils?'),
+    hasNew: words.includes('Is it too late?'),
+    hasCovered: words.includes('Plant them in October.'),
+  }).toStrictEqual({
+    requests: 1,
+    hasSummary: true,
+    hasLater: true,
+    hasNew: true,
+    hasCovered: false,
   });
 });

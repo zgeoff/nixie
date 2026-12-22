@@ -2,13 +2,14 @@ import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
-import type { Feature, OperationsOf } from '@heynixie/kernel';
+import type { Feature, OperationsOf, WiredReadPort } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
@@ -19,8 +20,7 @@ import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS } from './constants.ts';
-import { systemIDs } from './system-ids.ts';
+import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -30,9 +30,14 @@ export interface NixieModelDeps {
   readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
 }
 
+type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
+
 type VaultSend = Parameters<typeof secrets.create>[0]['send'];
 
-export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model' | 'prices'> {
+export interface NixieFeatureOptions extends Omit<
+  NixieAssistantOptions,
+  'model' | 'prices' | 'readDeviceName'
+> {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
 
@@ -58,8 +63,11 @@ export interface NixieTables {
   // What each caller reaches now.
   readonly capabilities: NixieCapabilities;
 
-  // The same with a code runner set, whose tasks column is every tool a job may be granted.
+  // The same with a code runner set, whose tasks column is every tool a task may be given.
   readonly grantable: NixieCapabilities;
+
+  // The features the table was built over.
+  readonly features: readonly Feature[];
 
   // Each feature's operations as it declares them, which name their own tools.
   readonly operations: Feature['operations'];
@@ -83,21 +91,22 @@ export type NixieOperations = OperationsOf<
     ...ReturnType<typeof buildNixieServices>,
     NixieFeatureParts['files'],
     NixieFeatureParts['vault'],
+    NixieAssistant['threads'],
     NixieAssistant['agent'],
   ]
 >;
 
-// With no model, no turn runs, and every feature's tables and operations are still there. Search
-// runs on keywords alone, since nothing runs a turn to search.
+// With no model, each turn waits for one, and every feature's tables and operations are still there.
+// Search runs on keywords alone, since nothing runs a turn to search.
 const NO_MODEL: NixieFeatureOptions = {
   zone: () => 'UTC',
-  ids: systemIDs,
   ownerName: null,
   model: null,
   encoder: null,
   wakeAfterMs: null,
   codeRunner: null,
   clock: systemClock,
+  outage: null,
   fileStorage: null,
   vaultSend: null,
   logExport: null,
@@ -120,6 +129,7 @@ export function buildNixieTables(
   return {
     capabilities: buildNixieCapabilities({ hasCode: options.codeRunner !== null, features }),
     grantable: buildNixieCapabilities({ hasCode: true, features }),
+    features,
     operations: Object.fromEntries(
       features.flatMap((feature) => Object.entries(feature.operations)),
     ),
@@ -143,18 +153,23 @@ export function assembleNixieFeatures(
         ? null
         : { readRole: parts.modelChoice.readRole, makeProvider: options.model.makeProvider },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
+    readDeviceName: parts.signIn.readDeviceName,
   };
 
   const assistant = buildNixieAssistant(
     actors,
-    parts.assistant,
+    { assistant: parts.assistant, files: parts.files, rules: parts.ruling },
     {
       forKind: capabilities.forKind,
-      grantable: tables.grantable.forKind('tasks'),
+      isKindNamed: (kind) => capabilities.callers.includes(kind),
+      grantable: tables.grantable.forKind(TASKS_FEATURE),
       operations: tables.operations,
+      features: tables.features,
     },
     assistantOptions,
   );
+
+  parts.bindTaskGrant(assistant.readTaskGrant);
 
   const features: PlanFeatures = [...parts.features, assistant.tasks];
 
@@ -173,6 +188,7 @@ export function assembleNixieFeatures(
       searching,
       parts.files,
       parts.vault,
+      assistant.threads,
       assistant.agent,
     ] as const,
   };
@@ -180,12 +196,28 @@ export function assembleNixieFeatures(
 
 // The features that the capabilities table types against, built before it.
 export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
-  const ruling = createRules({ maxMandateHours: MAX_MANDATE_HOURS });
+  const held: { readTaskGrant: ReadTaskGrant } = { readTaskGrant: () => Promise.resolve(null) };
+
+  // The rules come before the capabilities table, and the tasks a card offers rules for after it.
+  const ruling = createRules({
+    maxMandateHours: MAX_MANDATE_HOURS,
+    readTask: async (wired, taskID) => {
+      const grant = await held.readTaskGrant(wired, taskID);
+
+      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+    },
+  });
+
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
   const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
-  const assistant = buildNixieAssistantFeatures(actors, { ...options, files });
+
+  const assistant = buildNixieAssistantFeatures(actors, {
+    ...options,
+    files,
+    readDeviceName: signIn.readDeviceName,
+  });
 
   const logExport = createLogExport({
     ports: options.logExport,
@@ -201,6 +233,11 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     files,
     vault,
     assistant,
+
+    // What the rules read a task from, bound once the tasks feature is built.
+    bindTaskGrant: (readTaskGrant: ReadTaskGrant) => {
+      held.readTaskGrant = readTaskGrant;
+    },
     features: [
       ruling.feature,
       signIn.feature,

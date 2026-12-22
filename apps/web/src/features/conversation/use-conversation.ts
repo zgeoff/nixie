@@ -9,17 +9,19 @@ import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
-import { conversationThreadID, erasedEventKind, messageEventKinds } from './constants.ts';
+import { conversationThreadID, erasedEventKind } from './constants.ts';
+import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
 import { readMessagesSince } from './read-messages-since.ts';
-import type { EndedTurn, Message, TurnPreview } from './types.ts';
+import type { EndedTurn, Message, RetryWait, TurnPreview } from './types.ts';
 
 export interface ConversationView {
   readonly status: 'pending' | 'failed' | 'ready';
   readonly messages: readonly Message[];
   readonly turn: TurnPreview | null;
   readonly endedTurns: readonly EndedTurn[];
+  readonly retryWait: RetryWait | null;
   readonly isLiveUnavailable: boolean;
   readonly hasEarlier: boolean;
   readonly isEarlierLoading: boolean;
@@ -148,12 +150,13 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
     const unsubscribe = feed.subscribe((event) => {
       if (event.kind === 'opened') {
+        apply({ kind: 'opened' });
         void runCatchUp();
       } else if (event.kind === 'preview') {
         if (event.preview.threadID === conversationThreadID) {
           apply({ kind: 'preview', preview: event.preview });
         }
-      } else if (messageEventKinds.includes(event.event.eventKind)) {
+      } else if (isConversationMessage(event.event)) {
         void runSafely(catchUpMessages);
       } else if (event.event.eventKind === erasedEventKind) {
         void runSafely(readForgotten);
@@ -236,6 +239,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     messages,
     turn: live.turn,
     endedTurns: live.endedTurns,
+    retryWait: live.retryWait,
     isLiveUnavailable,
     hasEarlier,
     isEarlierLoading: earlier.isLoading,

@@ -7,12 +7,13 @@ import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import { z } from 'zod';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { CONVERSATION_THREAD_ID, CONVERSATION_THREAD_NAME } from '../constants.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
+import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
@@ -57,7 +58,12 @@ export function createConversation(options: CreateConversationOptions) {
         offers: OFFERS,
         onWaitSet: async (tx, wait) => {
           await writeQuietCleared(tx, wait);
-          await writeQuietArmed(tx, wait.waitID, quietMatch.parse(wait.match), tx.nowMs);
+
+          const match = quietMatch.parse(wait.match);
+
+          const firstMs = await readFirstMs(tx, match);
+
+          await writeQuietArmed(tx, wait.waitID, match, firstMs);
         },
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
       }),
@@ -89,7 +95,11 @@ export function createConversation(options: CreateConversationOptions) {
     const isOpen = await readIsOpen(wired);
 
     if (!isOpen) {
-      await chat.open(wired, { id: CONVERSATION_THREAD_ID, name: 'Conversation', cause: [] });
+      await chat.open(wired, {
+        id: CONVERSATION_THREAD_ID,
+        name: CONVERSATION_THREAD_NAME,
+        cause: [],
+      });
     }
   };
 
@@ -106,6 +116,23 @@ export function createConversation(options: CreateConversationOptions) {
     const [last] = await readMessages(tx.wired, { isNewest: true, isFromUser: true, limit: 1 });
 
     return last?.atMs ?? null;
+  };
+
+  // When a new wait may first fire. The window that an import's time lies in was handled already.
+  const readFirstMs = async (tx: ReadTx<ChatScope>, match: QuietMatch): Promise<number> => {
+    const carriedMs = options.readCarriedAfterMs?.() ?? null;
+
+    if (carriedMs === null) {
+      return tx.nowMs;
+    }
+
+    const window = pickNextQuiet(match, {
+      afterMs: carriedMs,
+      lastMessageAtMs: null,
+      zone: await options.readZone(tx.wired),
+    });
+
+    return window?.atMs === carriedMs ? Math.max(tx.nowMs, window.closesAtMs) : tx.nowMs;
   };
 
   // Sets one timer for the wait, for the next moment that the conversation may be quiet.
@@ -210,6 +237,7 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.post': buildChatPost(kit, parts, options),
       'conversation.read': buildChatRead(kit, parts, options),
       'conversation.forget': buildChatForget(kit, parts, options),
+      'conversation.retry': buildChatRetry(kit, parts, options),
     },
     projections: [kit.projection(QUIET_PROJECTION)],
   });

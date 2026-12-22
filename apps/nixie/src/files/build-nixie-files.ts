@@ -1,4 +1,3 @@
-import { AGENT_THREAD_TYPE } from '@heynixie/agent';
 import { files } from '@heynixie/files';
 import type { FileStorage, FilesService } from '@heynixie/files';
 import type { Actors } from '../start/types.ts';
@@ -18,7 +17,7 @@ export function buildNixieFiles(actors: Actors, storage: FileStorage | null): Fi
   return files.create({
     storage: storage ?? NO_STORAGE,
     userID: actors.owner.id,
-    threadType: AGENT_THREAD_TYPE,
+    threadType: 'threads.thread',
     uploads: NIXIE_UPLOADS,
   });
 }

@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import { toThreadRef } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
@@ -32,7 +31,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   const coder = (threadID: string) =>
     nixie.host.capability(nixie.actors.assistant, ['code.run', 'code.send-file'], {
-      cause: [toThreadRef(threadID)],
+      cause: [{ type: 'threads.thread', id: threadID }],
     });
 
   const writeCodeFile = async (threadID: string, path: string, text: string) => {
@@ -79,7 +78,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   const assistant = () =>
     nixie.host.capability(nixie.actors.assistant, ['skills.write'], {
-      cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     });
 
   return {
@@ -225,14 +224,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return shortID;
     },
-    scheduleJob: async (name: string, brief: string, atMs: number) => {
-      const scheduled = await readYou().act('tasks.schedule', {
+    createWaitingTask: async (name: string, brief: string, atMs: number) => {
+      const created = await readYou().act('tasks.create', {
         name,
         brief,
-        at: new Date(atMs).toISOString(),
+        when: { on: 'time.at', match: { at: atMs } },
       });
 
-      invariant(scheduled.kind === 'done', `the schedule ended ${scheduled.kind}`);
+      invariant(created.kind === 'done', `the create ended ${created.kind}`);
     },
     setReminder,
     forgetReminder: async (reminderID: Awaited<ReturnType<typeof setReminder>>) => {
@@ -240,19 +239,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(forgotten.kind === 'done', `the reminder forget ended ${forgotten.kind}`);
     },
-    readJobs: async () => {
-      const read = await readYou().act('tasks.jobs', { include: 'all' });
-
-      invariant(read.kind === 'done', `the job list ended ${read.kind}`);
-
-      return read.value.jobs.map((job) => ({ name: job.name, state: job.state, fires: job.fires }));
-    },
-    readTaskNames: async () => {
+    readTasks: async () => {
       const read = await readYou().act('tasks.list', { include: 'all' });
 
       invariant(read.kind === 'done', `the task list ended ${read.kind}`);
 
-      return read.value.tasks.map((task) => task.name);
+      return read.value.tasks.map((task) => ({ name: task.name, state: task.state }));
     },
     readReminders: async () => {
       const read = await readYou().act('reminders.list', { include: 'all' });
@@ -262,7 +254,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return read.value.map((reminder) => ({
         text: reminder.text,
         state: reminder.state,
-        attempts: reminder.attempts,
       }));
     },
     readRequestCount: () => testHost.scripted.requests.length,
@@ -432,6 +423,8 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
     'skills_retire',
     'skills_write',
     'time_now',
+    'time_postpone',
+    'time_skip',
   ]);
 });
 
@@ -927,12 +920,15 @@ test('it asks the model for a readable time only in the fields that carry a time
       .toSorted(),
   ).toStrictEqual([
     'kernel_activity',
+    'log_read',
     'memory_edit',
     'memory_remember',
     'notebook_find',
     'notebook_list',
     'reminders_reschedule',
     'reminders_set',
+    'tasks_create',
+    'time_postpone',
   ]);
 });
 
@@ -1134,7 +1130,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
       text: 'Plants garlic in March',
       version: 1,
       sources: [
-        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
         { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
       ],
     },
@@ -1199,7 +1195,7 @@ test('it adds a note to the sources a memory keeps, citing the note by short ID 
       text: 'Plants garlic in March',
       version: 2,
       sources: [
-        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
         { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
       ],
     },
@@ -1344,14 +1340,14 @@ test('it edits a memory to come from your message and a note together, citing bo
       text: 'Plants garlic in March',
       version: 2,
       sources: [
-        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'threads.message', id: messageID }, isForgotten: false },
         { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
       ],
     },
   ]);
 });
 
-test('it runs a one-time job and a reminder due at the same moment on the timers service, and later rounds run neither again', async () => {
+test('it runs a task and a reminder due at the same moment on the timers service, and later rounds run neither again', async () => {
   const ctx = await setupTest([
     {
       text: 'The gutters are clear.',
@@ -1365,7 +1361,12 @@ test('it runs a one-time job and a reminder due at the same moment on the timers
 
   const dueAtMs = ctx.readNowMs() + 60_000;
 
-  await ctx.scheduleJob('Check the gutters', 'Check the gutters, and say what you find.', dueAtMs);
+  await ctx.createWaitingTask(
+    'Check the gutters',
+    'Check the gutters, and say what you find.',
+    dueAtMs,
+  );
+
   await ctx.setReminder('Call the plumber', dueAtMs);
 
   // Due only once the clock moves again, so its delivery shows that a later round ran over both.
@@ -1374,11 +1375,11 @@ test('it runs a one-time job and a reminder due at the same moment on the timers
   ctx.advanceClock(60_000);
 
   await waitFor(async () => {
-    const fired = await ctx.readJobs();
+    const tasks = await ctx.readTasks();
     const posted = await ctx.readTexts();
 
-    expect({ fired, posted: posted.includes('Call the plumber') }).toStrictEqual({
-      fired: [{ name: 'Check the gutters', state: 'spent', fires: 1 }],
+    expect({ tasks, posted: posted.includes('Call the plumber') }).toStrictEqual({
+      tasks: [{ name: 'Check the gutters', state: 'done' }],
       posted: true,
     });
   });
@@ -1391,22 +1392,19 @@ test('it runs a one-time job and a reminder due at the same moment on the timers
     expect(posted).toContain('Feed the cat');
   });
 
-  const jobs = await ctx.readJobs();
-  const tasks = await ctx.readTaskNames();
+  const tasks = await ctx.readTasks();
   const reminders = await ctx.readReminders();
   const texts = await ctx.readTexts();
 
   expect({
-    jobs,
     tasks,
     reminders,
     texts: texts.filter((text) => text === 'Call the plumber'),
   }).toStrictEqual({
-    jobs: [{ name: 'Check the gutters', state: 'spent', fires: 1 }],
-    tasks: ['Check the gutters'],
+    tasks: [{ name: 'Check the gutters', state: 'done' }],
     reminders: [
-      { text: 'Call the plumber', state: 'delivered', attempts: 1 },
-      { text: 'Feed the cat', state: 'delivered', attempts: 1 },
+      { text: 'Call the plumber', state: 'delivered' },
+      { text: 'Feed the cat', state: 'delivered' },
     ],
     texts: ['Call the plumber'],
   });

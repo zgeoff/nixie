@@ -2,7 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { conversation } from '@heynixie/conversation';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { SubjectID } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
@@ -53,8 +53,20 @@ export function startV1MemoryFixture() {
   onTestFinished(() => searching.close());
 
   const kernel = createKernelTestTarget({
-    features: (actors) => buildFeatures(actors.owner.id),
-    services: [searching],
+    build: (actors) => {
+      const conversing = createTestConversation({
+        ownerID: actors.owner.id,
+        assistantID: actors.assistant.id,
+      });
+
+      return {
+        features: [
+          ...conversing.features,
+          memory({ isOwner: (actor) => actor.id === actors.owner.id }),
+        ] as const,
+        services: [searching, ...conversing.services],
+      };
+    },
   });
 
   mkdirSync(join(folder, 'v2'));
@@ -177,10 +189,6 @@ export function startV1MemoryFixture() {
       };
     },
   };
-}
-
-function buildFeatures(ownerID: string) {
-  return [conversation().feature, memory({ isOwner: (actor) => actor.id === ownerID })] as const;
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

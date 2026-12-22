@@ -1,20 +1,18 @@
-import {
-  CONTEXT_IMPORTED_KIND,
-  CONTEXT_ROLE,
-  COPIED_FROM_ROLE,
-  EVENT_TARGET_TYPE,
-  MESSAGE_SHORT_ID_PREFIX,
-  MESSAGE_SUBJECT_TYPE,
-} from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import {
+  MESSAGE_SHORT_ID_PREFIX,
+  MESSAGE_SUBJECT_TYPE,
+  THREAD_KINDS,
+} from '@heynixie/threads/import';
 import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
 import { buildConversationEvents } from './build-conversation-events.ts';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
 import type { StagedConversation, StagedMessage } from './collect-conversation-mismatches.ts';
 import { OPENED_V1_KINDS, collectConversationPlan } from './collect-conversation-plan.ts';
+import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from './constants.ts';
 import type { HistoryEvent, KeyGone, PlannedMessage } from './types.ts';
 
 // Imports the turns of the v1 conversation as conversation messages, so the owner can read and
@@ -202,23 +200,37 @@ async function readMismatches(target: StagedStore) {
   return collectConversationMismatches(plan, read.staged);
 }
 
+type OpenedMessage = Omit<StagedMessage, 'isTaken'>;
+
 // The conversation's imported events, read back through the log as any reader sees them.
 async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedConversation> {
-  const messages = new Map<string, StagedMessage>();
+  const opened = new Map<string, OpenedMessage>();
+  const taken = new Set<unknown>();
 
-  let contextCopies: string[] = [];
+  let sessionCopies: string[] | null = null;
 
   for await (const envelope of readAllEvents(tx, log)) {
-    if (envelope.kind === CONTEXT_IMPORTED_KIND) {
-      contextCopies = collectCopiedFrom(envelope);
+    if (envelope.kind === THREAD_KINDS.opened) {
+      sessionCopies = collectCopiedFrom(envelope);
+    } else if (envelope.kind === THREAD_KINDS.taken) {
+      for (const messageID of pickList(envelope.clear['messageIDs'])) {
+        taken.add(messageID);
+      }
     } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
       const message = await readStagedMessage(tx, log, envelope);
 
-      messages.set(envelope.subject.id, message);
+      opened.set(envelope.subject.id, message);
     }
   }
 
-  return { messages, contextCopies };
+  const messages = new Map(
+    [...opened].map(([messageID, message]): [string, StagedMessage] => [
+      messageID,
+      { ...message, isTaken: message.from === 'assistant' || taken.has(messageID) },
+    ]),
+  );
+
+  return { messages, sessionCopies };
 }
 
 function collectCopiedFrom(envelope: EventEnvelope): string[] {
@@ -230,23 +242,37 @@ function collectCopiedFrom(envelope: EventEnvelope): string[] {
     .map((reference) => reference.target.id);
 }
 
+function pickList(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
 async function readStagedMessage(
   tx: ReadTransaction,
   log: EventLog,
   envelope: EventEnvelope,
-): Promise<StagedMessage> {
+): Promise<OpenedMessage> {
   const read = await log.readPayload(tx, envelope.eventID);
 
-  const text = read.kind === 'present' ? read.payload['text'] : null;
-  const sender = envelope.clear['sender'];
-  const context = envelope.references.find((reference) => reference.role === CONTEXT_ROLE);
+  const value = read.kind === 'present' ? read.payload['value'] : null;
+  const text = isJsonObject(value) ? value['text'] : null;
+  const threadID = envelope.clear['threadID'];
 
   return {
     forgotten: envelope.payload.kind === 'erased',
     text: typeof text === 'string' ? text : null,
-    sender: typeof sender === 'string' ? sender : null,
+    from: pickFrom(envelope),
     hasShortID: envelope.shortID !== null,
     copiedFrom: collectCopiedFrom(envelope),
-    contextID: context?.target.id ?? null,
+    threadID: typeof threadID === 'string' ? threadID : null,
   };
+}
+
+function pickFrom(envelope: EventEnvelope): StagedMessage['from'] {
+  if (envelope.kind === THREAD_KINDS.said) {
+    return 'assistant';
+  }
+
+  const from = envelope.clear['from'];
+
+  return isJsonObject(from) && from['kind'] === 'user' ? 'user' : 'task';
 }

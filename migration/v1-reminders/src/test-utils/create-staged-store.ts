@@ -33,8 +33,8 @@ export async function createStagedStore() {
   invariant(timerOwner !== undefined, 'the timers service owns its tables');
 
   const reminding = createReminders({
-    deliver: () => Promise.resolve({ kind: 'accepted', receipt: 'unused' }),
-    readZone: () => 'UTC',
+    threadID: 'conversation',
+    readZone: () => Promise.resolve('UTC'),
     seesAll: () => true,
   });
 

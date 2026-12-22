@@ -106,7 +106,7 @@ test('it imports the v1 journey source with its conversation, memory, notes and 
         'notebook.forgotten': 1,
         pending: 4,
         overdue: 1,
-        'tasks.jobsPlanned': 1,
+        'tasks.planned': 1,
       },
     },
   });
@@ -407,7 +407,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       return {
         blocks: [
           { type: 'tool_use', id: 'toolu_notes', name: 'notebook_list', input: {} },
-          { type: 'tool_use', id: 'toolu_jobs', name: 'tasks_jobs', input: {} },
+          { type: 'tool_use', id: 'toolu_tasks', name: 'tasks_list', input: {} },
           {
             type: 'tool_use',
             id: 'toolu_reminders',
@@ -462,14 +462,14 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
     const texts = await readTexts();
 
-    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.schedule', 'Noted.']);
+    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.create', 'Noted.']);
 
     return found;
   });
 
-  invariant(held?.description.kind === 'drawn', 'the imported job has no question');
+  invariant(held?.description.kind === 'drawn', 'the imported task has no question');
 
-  const jobsBeforeApproval = await you.act('tasks.jobs', {});
+  const tasksBeforeApproval = await you.act('tasks.list', {});
 
   await you.act('kernel.answer', {
     questionID: held.id,
@@ -478,9 +478,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   });
 
   await waitFor(async () => {
-    const listed = await you.act('tasks.jobs', {});
+    const listed = await you.act('tasks.list', {});
 
-    const names = listed.kind === 'done' ? listed.value.jobs.map((job) => job.name) : [];
+    const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
     expect(names).toStrictEqual([reachable.job.name]);
   });
@@ -517,15 +517,15 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       .find((result) => result !== null) ?? null;
 
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
-  const listedJob = z.object({ name: z.string() });
+  const listedTask = z.object({ name: z.string() });
   const listedReminder = z.object({ text: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('found'), note: z.object({ body: z.string() }) });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
-  const jobsJSON: unknown = JSON.parse(resultOf('toolu_jobs') ?? 'null');
+  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
   const readJSON: unknown = JSON.parse(resultOf('toolu_read') ?? 'null');
   const modelNotes = z.array(listedNote).parse(notesJSON);
-  const modelJobs = z.object({ jobs: z.array(listedJob) }).parse(jobsJSON).jobs;
+  const modelTasks = z.object({ tasks: z.array(listedTask) }).parse(tasksJSON).tasks;
   const modelReminders = z.array(listedReminder).parse(remindersJSON);
   const modelRead = readNote.safeParse(readJSON);
   const modelBody = modelRead.success ? modelRead.data.note.body : null;
@@ -540,10 +540,12 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
   expect({
     held: held.description.value.fields.map((field) => ('value' in field ? field.value : null))[0],
-    jobsBeforeApproval:
-      jobsBeforeApproval.kind === 'done' ? jobsBeforeApproval.value.jobs : jobsBeforeApproval.kind,
+    tasksBeforeApproval:
+      tasksBeforeApproval.kind === 'done'
+        ? tasksBeforeApproval.value.tasks
+        : tasksBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
-    modelJobs: modelJobs.map((job) => job.name),
+    modelTasks: modelTasks.map((task) => task.name),
     modelReminders: modelReminders.map((reminder) => [
       reminder.text.split('\n')[0],
       reminder.state,
@@ -555,12 +557,12 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     conversation,
   }).toStrictEqual({
     held: reachable.job.name,
-    jobsBeforeApproval: [],
+    tasksBeforeApproval: [],
     modelNotes: [
       [reachable.notes.private, true],
       [reachable.notes.active, false],
     ],
-    modelJobs: [reachable.job.name],
+    modelTasks: [reachable.job.name],
     modelReminders: [
       ['Starter', 'delivered'],
       ['Seeds', 'cancelled'],
@@ -619,12 +621,12 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
 
     const texts = await readTexts(first);
 
-    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.schedule', 'Noted.']);
+    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.create', 'Noted.']);
 
     return found;
   });
 
-  invariant(held?.description.kind === 'drawn', 'the imported job has no question');
+  invariant(held?.description.kind === 'drawn', 'the imported task has no question');
 
   await first.client(laptop.token).act('kernel.answer', {
     questionID: held.id,
@@ -633,9 +635,9 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
   });
 
   await waitFor(async () => {
-    const listed = await first.client(laptop.token).act('tasks.jobs', {});
+    const listed = await first.client(laptop.token).act('tasks.list', {});
 
-    const names = listed.kind === 'done' ? listed.value.jobs.map((job) => job.name) : [];
+    const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
     expect(names).toStrictEqual([reachable.job.name]);
   });
@@ -659,17 +661,17 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
   });
 
   const questions = await you.act('kernel.questions', {});
-  const jobs = await you.act('tasks.jobs', {});
+  const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', { include: 'all' });
 
   expect({
     scheduleQuestions:
       questions.kind === 'done'
         ? questions.value
-            .filter((asked) => asked.operation === 'tasks.schedule')
+            .filter((asked) => asked.operation === 'tasks.create')
             .map((asked) => [asked.id, asked.state.kind])
         : questions.kind,
-    jobNames: jobs.kind === 'done' ? jobs.value.jobs.map((job) => job.name) : jobs.kind,
+    taskNames: tasks.kind === 'done' ? tasks.value.tasks.map((task) => task.name) : tasks.kind,
     reminders:
       reminders.kind === 'done'
         ? reminders.value.map((reminder) => [reminder.text.split('\n')[0], reminder.state])
@@ -678,7 +680,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
     afterRestart,
   }).toStrictEqual({
     scheduleQuestions: [[held.id, 'answered']],
-    jobNames: [reachable.job.name],
+    taskNames: [reachable.job.name],
     reminders: [
       ['Starter', 'delivered'],
       ['Seeds', 'cancelled'],
@@ -807,7 +809,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
       [
         'You wrote the garden plan for 2027.',
         [
-          { source: { type: 'conversation.message', id: posted.messageID }, isForgotten: false },
+          { source: { type: 'threads.message', id: posted.messageID }, isForgotten: false },
           { source: { type: 'notebook.note', id: plan.noteID }, isForgotten: false },
         ],
       ],

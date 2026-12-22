@@ -21,6 +21,8 @@ async function setupTest(startAt: string) {
   } = { workOn: () => 'over' };
 
   // Each start builds fresh features and services, as a restarted process would.
+  const carried: { afterMs: number | null } = { afterMs: null };
+
   const createAll = () => {
     const chores = buildChores({
       workOn: (heard) => script.workOn(heard),
@@ -40,7 +42,10 @@ async function setupTest(startAt: string) {
     return {
       chores,
       bench,
-      features: [chores.feature, createTime({ readZone })],
+      features: [
+        chores.feature,
+        createTime({ readZone, readCarriedAfterMs: () => carried.afterMs }),
+      ],
       services: [service, bench.service],
     };
   };
@@ -68,6 +73,7 @@ async function setupTest(startAt: string) {
     place,
     row,
     script,
+    carried,
     act,
     actAsAssistant: (operation: string, input: unknown) =>
       running.host.host
@@ -911,3 +917,29 @@ test('#time.now answers in the zone the user is in now', async () => {
 
   expect(now).toMatchObject({ kind: 'done', value: { local: '2027-06-01T02:00:00+02:00' } });
 });
+
+test.each([
+  { on: 'time.at', match: { at: Date.parse('2027-06-01T09:00Z') } },
+  {
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  },
+] as const)(
+  'it fires $on once for a time missed since the moment its import counts from',
+  async (row) => {
+    const ctx = await setupTest('2027-06-01T10:00Z');
+
+    ctx.carried.afterMs = Date.parse('2027-06-01T08:00Z');
+
+    await ctx.create(row.on, row.match);
+
+    ctx.carried.afterMs = null;
+
+    await ctx.passTo('2027-06-01T10:01Z');
+    await ctx.passTo('2027-06-01T10:30Z');
+
+    const came = await ctx.readCame();
+
+    expect(came).toHaveLength(1);
+  },
+);

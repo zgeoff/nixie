@@ -13,8 +13,10 @@ import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
+import { useTurnTrouble } from './use-turn-trouble.ts';
 
 const layout = css({
   display: 'flex',
@@ -42,6 +44,7 @@ export function Conversation(): ReactNode {
   const nixie = useNixieClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
+  const trouble = useTurnTrouble();
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
   const actors = useActors();
@@ -123,6 +126,7 @@ export function Conversation(): ReactNode {
           endedTurns={conversation.endedTurns}
           entries={outbox.entries}
           isWorking={working}
+          isWaiting={conversation.retryWait !== null}
           messages={conversation.messages}
           notes={notes.sets}
           onDiscard={outbox.discard}
@@ -131,6 +135,7 @@ export function Conversation(): ReactNode {
           turn={conversation.turn}
         />
       </ConversationScroller>
+      <TurnTroubleNotice retryWait={conversation.retryWait} trouble={trouble} />
       <HeldCallsNotice />
       {interrupt.isError ? (
         <p className={notice} role="alert">
@@ -147,7 +152,7 @@ export function Conversation(): ReactNode {
           }}
           text={outbox.draft}
           onStop={
-            conversation.turn === null
+            conversation.turn === null && conversation.retryWait === null
               ? undefined
               : () => {
                   interrupt.mutate();

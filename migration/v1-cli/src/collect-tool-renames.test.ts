@@ -12,7 +12,7 @@ test('it names the task tool of a renamed v1 tool, by its v1 name and its SDK na
 
 test('it names no tool for a renamed v1 tool whose operation no task may hold', () => {
   expect(
-    collectToolRenames({ 'task.start': { kind: 'renamed', operation: 'tasks.start' } }, [
+    collectToolRenames({ 'task.start': { kind: 'renamed', operation: 'tasks.create' } }, [
       { name: 'time_now', operation: 'time.now' },
     ]),
   ).toStrictEqual({});

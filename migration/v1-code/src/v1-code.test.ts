@@ -1,9 +1,9 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { code } from '@heynixie/code';
-import type { FileMessage } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
 import type { CodeImportPlan } from '@heynixie/code/import';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
@@ -12,7 +12,6 @@ import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import {
   activateImport,
-  buildSubjectsService,
   buildTestCapabilities,
   createTestIDs,
   manualClock,
@@ -98,49 +97,52 @@ async function setupTest(contents: V1Contents) {
   });
 
   const runtime = createFakeCodeRuntime(runFakeLines);
-  const delivered: FileMessage[] = [];
 
   const feature = code({
     image: 'code-test',
     clock: manualClock(0),
-    deliver: (_wired, message) => {
-      delivered.push(message);
-
-      return Promise.resolve({ kind: 'accepted', receipt: message.key });
-    },
+    threadID: 'conversation',
   });
-
-  const store = await createTestStore(listOwnerSchemas([feature]));
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
   const ids = createTestIDs();
   const log = openEventLog({ keyRing, ids, projections: [], inMemory: [] });
   const owner = { role: 'owner', id: crypto.randomUUID(), label: 'Owner' };
   const assistant = { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' };
-  const kept = { ...store, close: () => Promise.resolve() };
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
+  const conversing = createTestConversation({ ownerID: owner.id, assistantID: assistant.id });
+  const features = [feature, ...conversing.features] as const;
+
+  const store = await createTestStore(
+    listOwnerSchemas([
+      ...features,
+      ...conversing.services.flatMap((service) => service.owner ?? []),
+    ]),
+  );
 
   const services = [
-    buildSubjectsService('agent', ['thread']),
+    ...conversing.services,
     files.create({
       storage: createStoreStorage(store),
       userID: owner.id,
-      threadType: 'agent.thread',
+      threadType: 'threads.thread',
       uploads: [],
     }),
     sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
   ];
 
   const hostPlan = {
-    features: [feature],
+    features,
     services,
-    capabilities: buildTestCapabilities([feature], services),
+    capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
   };
+
+  const kept = { ...store, close: () => Promise.resolve() };
 
   // Stages the store as the import does, so the first start finds an imported installation.
   const staged = await stageImport(kept, {
@@ -267,7 +269,7 @@ async function setupTest(contents: V1Contents) {
       host.capability(
         { id: actorID, label: actorID },
         ['code.run', 'code.send-file', 'code.forget', 'files.open'],
-        { cause: [{ type: 'agent.thread', id: threadID }] },
+        { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
     return {
@@ -287,12 +289,13 @@ async function setupTest(contents: V1Contents) {
           program: 'cat input.txt',
           files: [{ path: 'input.txt', file: fileID }],
         }),
+      readConversation: () =>
+        host.capability(owner, ['conversation.read']).act('conversation.read', {}),
       stop: () => host.stop(),
     };
   };
 
   return {
-    delivered,
     check: () => importer.check(v1.source),
     runImport: () => importer.run(v1.source, target),
     verify: () => importer.verify(v1.source, target),
@@ -478,10 +481,11 @@ test("it opens a task's file v1 sent to the conversation, and delivers nothing a
   invariant(fileID !== null, 'the v1 file ID names the imported file');
 
   const read = await nixie.catFile('conversation', fileID);
+  const messages = await nixie.readConversation();
 
-  expect({ read, delivered: ctx.delivered }).toMatchObject({
+  expect({ read, messages }).toMatchObject({
     read: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
-    delivered: [],
+    messages: { kind: 'done', value: [] },
   });
 });
 

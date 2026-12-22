@@ -1,17 +1,18 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { threads } from '@heynixie/threads';
+import { buildBench } from '@heynixie/threads/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { createReminders } from '../create-reminders.ts';
-import { buildBenchFeature } from '../test-utils/build-bench-feature.ts';
 
 async function setupTest() {
-  const bench = buildBenchFeature();
+  const bench = buildBench({});
   const timing = buildTimerBench(() => testHost);
 
   const remind = createReminders({
-    deliver: (wired, item) => bench.receive(wired, bench.reply, item),
-    readZone: () => 'UTC',
+    threadID: 'home',
+    readZone: () => Promise.resolve('UTC'),
     seesAll: () => true,
   });
 
@@ -19,7 +20,16 @@ async function setupTest() {
   // action goes through.
   const testHost = await startTestHost({
     features: [remind.feature, bench.feature],
-    services: [timing.service],
+    services: [
+      timing.service,
+      threads.create({
+        actorID: 'assistant',
+        userID: 'owner',
+        operationsFor: () => [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 4, tells: 'home' },
+      }),
+    ],
     policy: (_wired, input) => {
       const ruling =
         input.operation === 'reminders.reschedule' && input.check.kind === 'new'

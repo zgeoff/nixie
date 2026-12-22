@@ -40,6 +40,15 @@ const forgotten = threads.messages.type({
   formatWords: (shown) => `${shown.ownerName} forgot message ${String(shown.messageID)}`,
 });
 
+// The user pressed Retry after a turn came to nothing. ownerName is their name at the start of a
+// sentence.
+const retried = threads.messages.type({
+  isForThread: true,
+  pickShownAs: () => 'events',
+  value: z.object({ ownerName: z.string() }),
+  formatWords: (shown) => `${shown.ownerName} asked you to try again`,
+});
+
 const wentQuiet = threads.messages.type({
   value: z.object({
     // When the user last wrote, left out when they never did.
@@ -52,4 +61,4 @@ const wentQuiet = threads.messages.type({
 });
 
 // The conversation's own messages, by the name each is delivered under.
-export const CHAT_MESSAGE_TYPES = { posted, failed, forgotten, wentQuiet } as const;
+export const CHAT_MESSAGE_TYPES = { posted, failed, forgotten, retried, wentQuiet } as const;

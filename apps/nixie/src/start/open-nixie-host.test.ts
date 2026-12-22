@@ -66,14 +66,14 @@ async function setupTest() {
         return ['notebook.forget', { noteID: written.value.noteID, version: 1 }] as const;
       },
       task: async () => {
-        const started = await you.act('tasks.start', {
+        const created = await you.act('tasks.create', {
           name: 'Marigold census',
           brief: 'Count them.',
         });
 
-        invariant(started.kind === 'done', `the task start ended ${started.kind}`);
+        invariant(created.kind === 'done', `the task create ended ${created.kind}`);
 
-        return ['tasks.forget', { taskID: started.value.taskID }] as const;
+        return ['tasks.forget', { taskID: created.value.taskID }] as const;
       },
     },
     approveOpenQuestion: async () => {

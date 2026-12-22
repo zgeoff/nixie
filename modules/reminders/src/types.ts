@@ -1,9 +1,5 @@
-import type { Deliver } from '@heynixie/agent';
 import type { Actor } from '@heynixie/kernel';
-import type { FeatureTimers } from '@heynixie/timers';
-
-// Ports. Reminders declares the shapes it needs; the distribution passes the conversation's
-// receiver, which matches it structurally.
+import type { FeatureTimers, ReadZone } from '@heynixie/timers';
 
 export interface ReminderOccurrence {
   readonly reminderID: string;
@@ -15,10 +11,11 @@ export interface ReminderOccurrence {
 export type ReminderTimers = Pick<FeatureTimers, 'at' | 'cancel'>;
 
 export interface ReminderOptions {
-  readonly deliver: Deliver;
+  // The thread that each reminder comes to, such as the conversation's.
+  readonly threadID: string;
 
   // The owner's IANA zone, read as each reminder is delivered, for the time a late one was set for.
-  readonly readZone: () => string;
+  readonly readZone: ReadZone;
 
   // Whether an actor sees every reminder, as the owner does, or only the ones it set.
   readonly seesAll: (actor: Actor) => boolean;
@@ -26,9 +23,7 @@ export interface ReminderOptions {
 
 // State.
 
-// scheduled: waiting for its time. waiting: the receiver asked to wait. failing: the receiver
-// threw; the timer keeps retrying until it is delivered, rescheduled or cancelled.
-export type ReminderState = 'scheduled' | 'waiting' | 'failing' | 'delivered' | 'cancelled';
+export type ReminderState = 'scheduled' | 'delivered' | 'cancelled';
 
 interface ReminderItemsTable {
   reminder_id: string;
@@ -37,9 +32,6 @@ interface ReminderItemsTable {
   set_event_id: string;
   due_at_ms: number;
   state: ReminderState;
-  attempts: number;
-  last_reason_event_id: string | null;
-  last_reason_seq: number | null;
   receipt_event_id: string | null;
   receipt_seq: number | null;
   created_at_ms: number;
@@ -65,8 +57,6 @@ export interface ReminderView {
   readonly text: string;
   readonly dueAtMs: number;
   readonly state: ReminderState;
-  readonly attempts: number;
-  readonly lastReason: string | null;
   readonly receipt: string | null;
   readonly createdAtMs: number;
   readonly settledAtMs: number | null;
@@ -93,24 +83,11 @@ export interface ReminderRescheduledPayload {
   readonly dueAtMs: number;
 }
 
-export interface ReminderWaitingPayload {
-  readonly occurrenceID: string;
-  readonly reason: string;
-  readonly attempt: number;
-}
-
-export interface ReminderDeliveryFailedPayload {
-  readonly occurrenceID: string;
-  readonly reason: string;
-  readonly attempt: number;
-}
-
 export interface ReminderDeliveredPayload {
   readonly occurrenceID: string;
 
   // null for an occurrence imported as already delivered, which has no receipt in this install.
   readonly receipt: string | null;
-  readonly attempt: number;
 }
 
 export interface ReminderCancelledPayload {
@@ -120,8 +97,6 @@ export interface ReminderCancelledPayload {
 export type ReminderEvent =
   | { readonly kind: 'reminders.set'; readonly payload: ReminderSetPayload }
   | { readonly kind: 'reminders.rescheduled'; readonly payload: ReminderRescheduledPayload }
-  | { readonly kind: 'reminders.waiting'; readonly payload: ReminderWaitingPayload }
-  | { readonly kind: 'reminders.delivery-failed'; readonly payload: ReminderDeliveryFailedPayload }
   | { readonly kind: 'reminders.delivered'; readonly payload: ReminderDeliveredPayload }
   | { readonly kind: 'reminders.cancelled'; readonly payload: ReminderCancelledPayload };
 

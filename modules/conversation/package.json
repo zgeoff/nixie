@@ -5,7 +5,9 @@
   "description": "the local conversation and its delivered messages",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

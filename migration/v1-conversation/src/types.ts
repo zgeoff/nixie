@@ -34,8 +34,8 @@ export interface PlannedMessage {
   readonly atMs: number;
   readonly actorID: string;
 
-  // The sender a delivered message arrives from, or null for a message its actor posted.
-  readonly sender: string | null;
+  // Who wrote it: the user, the assistant on its own thread, or one of the tasks.
+  readonly from: 'user' | 'assistant' | 'task';
   readonly content:
     | { readonly kind: 'present'; readonly text: string }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null; readonly keyGone: KeyGone };
@@ -43,7 +43,8 @@ export interface PlannedMessage {
 }
 
 export interface ConversationPlan {
-  readonly contextID: string | null;
+  // The thread the messages go to, or null when v1 held none.
+  readonly threadID: string | null;
   readonly sessionEventIDs: readonly string[];
   readonly messages: readonly PlannedMessage[];
 

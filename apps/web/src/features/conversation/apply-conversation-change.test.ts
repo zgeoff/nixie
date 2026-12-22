@@ -215,3 +215,42 @@ test('it notes each message nixie reports forgotten once', () => {
 
   expect(state.forgottenIDs).toStrictEqual(['msg-1', 'msg-3']);
 });
+
+test.each([
+  ['the turn tries again', { kind: 'retry-wait-ended', threadID: 'conversation' }],
+  [
+    'the turn ends',
+    { kind: 'turn-ended', threadID: 'conversation', turnID: 'turn-1', outcome: 'interrupted' },
+  ],
+] as const)('it holds the wait for the model until %s', (_name, end) => {
+  const waiting = applyConversationChange(
+    emptyLiveConversation,
+    {
+      kind: 'preview',
+      preview: {
+        kind: 'retry-wait',
+        threadID: 'conversation',
+        reason: 'overloaded',
+        nextAtMs: 30_000,
+      },
+    },
+    null,
+  );
+
+  const over = applyConversationChange(waiting, { kind: 'preview', preview: end }, null);
+
+  expect([waiting.retryWait, over.retryWait]).toStrictEqual([
+    { reason: 'overloaded', nextAtMs: 30_000 },
+    null,
+  ]);
+});
+
+test('it drops the wait when the stream opens again, which tells of one that is still on', () => {
+  const state = applyConversationChange(
+    { ...emptyLiveConversation, retryWait: { reason: 'overloaded', nextAtMs: 30_000 } },
+    { kind: 'opened' },
+    null,
+  );
+
+  expect(state.retryWait).toBeNull();
+});

@@ -1,6 +1,10 @@
 import { defineCapabilities } from '@heynixie/kernel';
 import type { Feature } from '@heynixie/kernel';
 import type { NixieOperations } from './build-nixie-features.ts';
+import type { NIXIE_TRIGGERS } from './constants.ts';
+
+// A trigger's row names the conversation, which sets a wait, and the tasks that wait.
+type NixieTrigger = (typeof NIXIE_TRIGGERS)[number];
 
 export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
@@ -19,7 +23,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
 
-  return defineCapabilities<NixieOperations>(options.features)({
+  return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
+    options.features,
+  )({
     'notebook.write': ['you', ...threads],
     'notebook.edit': ['you', ...threads],
     'notebook.read': ['you', ...threads],
@@ -34,6 +40,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'skills.edit': ['you', ...threads],
     'skills.retire': ['you', ...threads],
     'time.now': ['you', ...threads],
+    'time.skip': ['you', 'conversation'],
+    'time.postpone': ['you', 'conversation'],
+    'time.at': threads,
+    'time.repeats': threads,
+    'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
     'reminders.reschedule': ['you', ...threads],
@@ -46,17 +57,20 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
-    'tasks.start': ['you', 'conversation'],
+    'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation'],
     'tasks.stop': ['you', 'conversation'],
-    'tasks.schedule': ['you', 'conversation'],
-    'tasks.jobs': ['you', 'conversation'],
-    'tasks.unschedule': ['you', 'conversation'],
     'tasks.message': ['you', 'conversation'],
     'tasks.questions': ['you', 'conversation'],
 
     // It shares its tool name with tasks.message, so only a task holds it.
     'tasks.send': ['tasks'],
+
+    // Only an ongoing task ends itself. Anyone else stops it.
+    'tasks.end': ['tasks'],
+
+    // The record of every thread, with what was said on it.
+    'threads.read': ['you', ...threads],
 
     // Only the asker takes a question back, and your own action never asks; you reject instead.
     'kernel.withdraw': threads,
@@ -68,6 +82,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.list-standing': ['you', 'conversation'],
     'rules.propose-mandate': ['you', 'conversation'],
 
+    // The conversation offers the rules of a task it created. The offer always asks you.
+    'rules.grant-task': ['you', 'conversation'],
+
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
 
@@ -76,7 +93,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.list': ['you'],
     'rules.history': ['you'],
     'rules.change': ['you'],
-    'rules.grant-task': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],
@@ -89,6 +105,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.post': ['you'],
     'conversation.read': ['you'],
     'conversation.forget': ['you'],
+    'conversation.retry': ['you'],
     'skills.list': ['you'],
     'memory.forget': ['you'],
     'memory.notices': ['you'],
@@ -98,7 +115,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'tasks.forget': ['you'],
-    'tasks.forget-job': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],

@@ -52,11 +52,12 @@ test('it turns on the sandboxes service beside the others when a code image is s
     'search',
     'files',
     'secrets',
+    'threads',
     'agent',
   ]);
 });
 
-test('it turns on the timers, search, the files, the secrets and the agent service, and no sandboxes service with no code image, so reminders, jobs, search, files, secrets and turns run with no loop code in the app', () => {
+test('it turns on the timers, search, the files, the secrets, the threads and the agent service, and no sandboxes service with no code image, so reminders, tasks, search, files, secrets and turns run with no loop code in the app', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
@@ -65,6 +66,7 @@ test('it turns on the timers, search, the files, the secrets and the agent servi
     'search',
     'files',
     'secrets',
+    'threads',
     'agent',
   ]);
 });

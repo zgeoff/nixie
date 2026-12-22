@@ -7,6 +7,7 @@ import type { Forgotten } from '../../operations/forget-input.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { readMessageWords } from './read-message-words.ts';
+import { toSentenceStart } from './to-sentence-start.ts';
 import type { ChatThread } from './types.ts';
 
 const GONE = 'gone, or already forgotten';
@@ -87,8 +88,4 @@ export function buildChatForget(
       );
     },
   });
-}
-
-function toSentenceStart(name: string): string {
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }

@@ -40,6 +40,28 @@ test('it calls the tool until a request holds a result, then gives the last answ
   expect(ctx.model.requests).toHaveLength(3);
 });
 
+test('it gives the last answer at once to a request without the words it calls for', async () => {
+  const model = await startTurnModel(
+    createTempDir('turn-model').path,
+    { name: 'garden_water', input: { bed: 'ferns' } },
+    'The ferns are watered.',
+    { callsFor: 'Water the ferns.' },
+  );
+
+  const texts = await Promise.all(
+    ['Water the ferns.', 'Good morning.'].map(async (text) => {
+      const response = await fetch(`${model.url}/v1/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ messages: [{ role: 'user', content: [{ type: 'text', text }] }] }),
+      });
+
+      return response.text();
+    }),
+  );
+
+  expect(texts.map((text) => text.includes('garden_water'))).toStrictEqual([true, false]);
+});
+
 test('it leaves one request for the last answer open, and answers the next', async () => {
   const ctx = await setupTest();
 

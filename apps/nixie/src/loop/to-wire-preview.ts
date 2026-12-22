@@ -42,6 +42,15 @@ export function toWirePreview(update: LoopUpdate): WirePreview | null {
       turnID: ended.turnID,
       outcome: ended.outcome,
     }))
-    .with({ kind: 'retry-wait' }, { kind: 'retry-wait-ended' }, () => null)
+    .with({ kind: 'retry-wait' }, (wait) => ({
+      kind: 'retry-wait',
+      threadID: wait.threadID,
+      reason: wait.reason,
+      nextAtMs: wait.nextAtMs,
+    }))
+    .with({ kind: 'retry-wait-ended' }, (ended) => ({
+      kind: 'retry-wait-ended',
+      threadID: ended.threadID,
+    }))
     .exhaustive();
 }

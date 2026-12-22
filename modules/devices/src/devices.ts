@@ -7,6 +7,7 @@ import { buildListSessions } from './operations/build-list-sessions.ts';
 import { buildRevoke } from './operations/build-revoke.ts';
 import { buildSignOut } from './operations/build-sign-out.ts';
 import { buildDeviceProjection } from './state/build-device-projection.ts';
+import { readDeviceName } from './state/read-device-name.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
 import type { Devices } from './types.ts';
 
@@ -18,6 +19,7 @@ export function devices(): Devices {
 
   return {
     recordUse: kit.port((tx, sessionID: string) => writeSessionUse(tx, sessionID)),
+    readDeviceName: kit.readPort((tx, sessionID: string) => readDeviceName(tx, sessionID)),
     feature: kit.feature({
       operations: {
         'devices.issue-code': buildIssueCode(kit),

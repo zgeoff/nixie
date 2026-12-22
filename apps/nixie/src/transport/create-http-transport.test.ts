@@ -24,6 +24,7 @@ function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
   const printed: string[] = [];
+  const actedOn: string[] = [];
 
   const you = createCapabilityStandIn({
     'example.write': {
@@ -87,9 +88,15 @@ function setupTest() {
 
   const transport = createHTTPTransport({
     you,
+    youOn: (sessionID) => {
+      actedOn.push(sessionID);
+
+      return you;
+    },
     actor: { id: 'actor-you', label: 'you' },
     sessions,
     readHeadSeq: you.readHeadSeq,
+    readRetryWait: () => Promise.resolve(null),
     verifyPresence: (_request, check) => {
       const verified = check.evidence === `tap-for-${check.inputDigest}`;
       const presence = verified ? { transport: 'test', evidence: check.evidence } : null;
@@ -161,7 +168,19 @@ function setupTest() {
     return { events, state };
   };
 
-  return { baseURL, clock, sessions, printed, you, transport, send, buildClient, signIn, follow };
+  return {
+    baseURL,
+    clock,
+    sessions,
+    printed,
+    actedOn,
+    you,
+    transport,
+    send,
+    buildClient,
+    signIn,
+    follow,
+  };
 }
 
 test('it runs nothing for a call without the client header, and answers 403', async () => {
@@ -353,6 +372,19 @@ test('#operations.act answers a done action as a value, through your capability'
     result: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
     acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null }],
   });
+});
+
+test('#operations.act runs each action on the session that called it', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  await signedIn.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+  });
+
+  expect(ctx.actedOn).toStrictEqual([signedIn.sessionID]);
 });
 
 test('#operations.act answers a feature refusal as a value with its sentence, never as a transport error', async () => {

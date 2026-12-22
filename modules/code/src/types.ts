@@ -1,5 +1,5 @@
 import type { StagedFile } from '@heynixie/files';
-import type { ActionOrigin, Clock, SubjectRef, WiredPort } from '@heynixie/kernel';
+import type { Clock } from '@heynixie/kernel';
 
 // What a code run calls on its open sandbox, which the sandboxes service's sandbox fits
 // structurally.
@@ -50,31 +50,9 @@ export interface CodeOptions {
   readonly image: string | null;
   readonly clock: Clock;
 
-  // the receiver of a sent file, such as the conversation
-  readonly deliver: DeliverFile;
+  // the thread that shows the user a sent file, such as the conversation's
+  readonly threadID: string;
 }
-
-// A message that holds one file, handed to the receiver in the sender's transaction.
-export interface FileMessage {
-  // Stable per message: a repeat of the key delivers nothing new.
-  readonly key: string;
-
-  // May be blank.
-  readonly text: string;
-
-  // The record the message copies, so forgetting it erases the message too.
-  readonly source: SubjectRef;
-  readonly files: readonly string[];
-
-  // The action that hands the files on, which must be able to open each one.
-  readonly giver: ActionOrigin;
-}
-
-type FileDelivered =
-  | { readonly kind: 'accepted'; readonly receipt: string }
-  | { readonly kind: 'wait'; readonly reason: string };
-
-export type DeliverFile = WiredPort<[message: FileMessage], FileDelivered>;
 
 // State. The tables hold IDs only: the program's output stays in a sealed event, and each file it
 // wrote in the files service.

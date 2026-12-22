@@ -2,7 +2,7 @@ import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { OPEN_STATES, REMINDER_EVENT_KINDS, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { REMINDER_EVENT_KINDS, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import type { RemindersTables } from '../types.ts';
 import { parseReminderEvent } from './parse-reminder-event.ts';
 
@@ -10,7 +10,7 @@ import { parseReminderEvent } from './parse-reminder-event.ts';
 // An event for a reminder whose reminders.set was erased finds no row and changes nothing.
 export const reminderProjection: Projection<RemindersTables> = {
   name: 'items',
-  version: '2',
+  version: '3',
   kinds: REMINDER_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('reminders_items').execute();
@@ -36,7 +36,7 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
       .updateTable('reminders_items')
       .where('reminder_id', '=', reminderID)
       .where('occurrence_id', '=', occurrenceID)
-      .where('state', 'in', OPEN_STATES);
+      .where('state', '=', 'scheduled');
 
   await match(parsed.input)
     .with({ kind: 'reminders.set' }, async (reminderEvent) => {
@@ -53,9 +53,6 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
           set_event_id: event.eventID,
           due_at_ms: payload.dueAtMs,
           state: 'scheduled',
-          attempts: 0,
-          last_reason_event_id: null,
-          last_reason_seq: null,
           receipt_event_id: null,
           receipt_seq: null,
           created_at_ms: event.atMs,
@@ -65,32 +62,13 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
     })
     .with({ kind: 'reminders.rescheduled' }, async (reminderEvent) => {
       await updateOpen(reminderEvent.payload.occurrenceID)
-        .set({
-          due_at_ms: reminderEvent.payload.dueAtMs,
-          state: 'scheduled',
-          attempts: 0,
-          last_reason_event_id: null,
-          last_reason_seq: seq,
-        })
-        .execute();
-    })
-    .with({ kind: 'reminders.waiting' }, { kind: 'reminders.delivery-failed' }, async (outcome) => {
-      await updateOpen(outcome.payload.occurrenceID)
-        .set({
-          state: outcome.kind === 'reminders.waiting' ? 'waiting' : 'failing',
-          attempts: outcome.payload.attempt,
-          last_reason_event_id: event.eventID,
-          last_reason_seq: seq,
-        })
+        .set({ due_at_ms: reminderEvent.payload.dueAtMs })
         .execute();
     })
     .with({ kind: 'reminders.delivered' }, async (reminderEvent) => {
       await updateOpen(reminderEvent.payload.occurrenceID)
         .set({
           state: 'delivered',
-          attempts: reminderEvent.payload.attempt,
-          last_reason_event_id: null,
-          last_reason_seq: seq,
           receipt_event_id: event.eventID,
           receipt_seq: seq,
           settled_at_ms: event.atMs,
@@ -105,8 +83,6 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
     .exhaustive();
 }
 
-// Reminder events are erased as a whole subject. Erasing one waiting or failed event by ID gives other
-// attempt counts live and after a rebuild, so a feature that does that must first put attempts in open.
 async function forgetReminderEvent(db: ReminderDb, event: EventEnvelope): Promise<void> {
   if (event.subject.type !== REMINDER_SUBJECT_TYPE) {
     return;
@@ -120,15 +96,6 @@ async function forgetReminderEvent(db: ReminderDb, event: EventEnvelope): Promis
 
   // A rebuild forgets each erased event at its place in seq order, so blank a value only when this
   // event or an older one wrote it, and the live rows match the rebuilt ones.
-  await db
-    .updateTable('reminders_items')
-    .set({ last_reason_event_id: null, last_reason_seq: event.seq })
-    .where('reminder_id', '=', event.subject.id)
-    .where((eb) =>
-      eb.or([eb('last_reason_seq', 'is', null), eb('last_reason_seq', '<=', event.seq)]),
-    )
-    .execute();
-
   await db
     .updateTable('reminders_items')
     .set({ receipt_event_id: null, receipt_seq: event.seq })

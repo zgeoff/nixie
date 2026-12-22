@@ -11,7 +11,13 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { TEXT_TYPE, THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import {
+  MESSAGE_SHORT_ID_PREFIX,
+  TEXT_TYPE,
+  THREADS_SERVICE,
+  THREAD_KINDS,
+  THREAD_SUBJECT_TYPE,
+} from '../constants.ts';
 import { text } from '../messages/own-types.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
@@ -147,7 +153,7 @@ export function createThreadsService(
     name: THREADS_SERVICE,
     subjects: {
       thread: { shortIDPrefix: 'thr' },
-      message: { shortIDPrefix: 'msg' },
+      message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
       wait: { shortIDPrefix: 'wai' },
     },
     migrations: THREADS_MIGRATIONS,

@@ -19,18 +19,15 @@ test('it matches the committed operation types; run bun run contract:operations 
   );
 });
 
-test('it keeps the job schedule open, so a valid repeat with hours and idleMinutes type-checks', () => {
+test('it keeps what a trigger matches open, so a task that repeats type-checks', () => {
   const input = {
     name: 'Garden',
     brief: 'Plan the garden.',
-    schedule: {
-      repeat: { frequency: 'daily', at: ['09:00'] },
-      hours: { from: '09:00', until: '17:00' },
-      idleMinutes: 30,
-      zone: 'owner',
-      catchUp: 'once',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
     },
   };
 
-  expectTypeOf(input).toExtend<Operations['tasks.schedule']['input']>();
+  expectTypeOf(input).toExtend<Operations['tasks.create']['input']>();
 });

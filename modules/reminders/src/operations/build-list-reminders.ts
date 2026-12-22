@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { OPEN_STATES, READS_REMINDERS } from '../constants.ts';
+import { READS_REMINDERS } from '../constants.ts';
 import { listRemindersInput } from '../inputs/list-reminders-input.ts';
 import { readReminderViews } from '../state/read-reminder-views.ts';
 import type { ReminderOptions, RemindersScope } from '../types.ts';
@@ -13,9 +13,7 @@ const reminderViewOutput = z.object({
   ownerID: z.string(),
   text: field.ownerText(),
   dueAtMs: field.time(),
-  state: z.enum(['scheduled', 'waiting', 'failing', 'delivered', 'cancelled']),
-  attempts: z.int(),
-  lastReason: z.string().nullable(),
+  state: z.enum(['scheduled', 'delivered', 'cancelled']),
   receipt: z.string().nullable(),
   createdAtMs: field.time(),
   settledAtMs: field.time().nullable(),
@@ -52,7 +50,7 @@ export function buildListReminders(
       }
 
       if (input.include !== 'all') {
-        query = query.where('state', 'in', OPEN_STATES);
+        query = query.where('state', '=', 'scheduled');
       }
 
       const rows = await query

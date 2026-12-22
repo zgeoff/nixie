@@ -101,7 +101,7 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
         callID: 'call-1',
         name: 'probe_wait',
         isError: true,
-        text: 'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
+        text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
       },
     ],
   });

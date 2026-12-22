@@ -98,7 +98,7 @@ test('it offers the conversation and a task the code tools when it is given a co
     { codeRunner: { runtime: fake.runtime, image: 'code-test' } },
   );
 
-  await testHost.nixie.you.act('tasks.start', {
+  await testHost.nixie.you.act('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles and report the quietest.',
   });
@@ -122,7 +122,7 @@ test('it offers the conversation and a task the code tools when it is given a co
   });
 });
 
-test('it offers no code tools with no code runner, even to a scheduled job it granted code_run', async () => {
+test('it offers no code tools with no code runner, even to a task you gave code_run', async () => {
   const testHost = await startAssistantTestHost(
     [
       { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -131,11 +131,11 @@ test('it offers no code tools with no code runner, even to a scheduled job it gr
     {},
   );
 
-  const scheduled = await testHost.nixie.you.act('tasks.schedule', {
+  const created = await testHost.nixie.you.act('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles and report the quietest.',
-    tools: ['code_run', 'time_now'],
-    at: new Date(Date.now() + 3_600_000).toISOString(),
+    actions: ['code_run', 'time_now'],
+    when: { on: 'time.at', match: { at: Date.now() + 3_600_000 } },
   });
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
@@ -154,23 +154,22 @@ test('it offers no code tools with no code runner, even to a scheduled job it gr
       .toSorted();
 
   expect({
-    scheduled: scheduled.kind,
+    created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ scheduled: 'done', conversation: [], task: [] });
+  }).toStrictEqual({ created: 'done', conversation: [], task: [] });
 });
 
-test('it refuses a task you start now that names a code tool with no code runner', async () => {
+test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {
   const testHost = await startAssistantTestHost([{ text: 'Noted.' }], {});
 
-  const started = await testHost.nixie.you.act('tasks.start', {
+  const created = await testHost.nixie.you.act('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles and report the quietest.',
-    tools: ['code_run', 'time_now'],
+    actions: ['code_run', 'time_now'],
   });
 
-  expect(started).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'unknown-tools', unknown: ['code_run'] },
-  });
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now'] });
 });

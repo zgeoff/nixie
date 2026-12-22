@@ -1,218 +1,169 @@
-import { formatClockText, pollingLoop, toThreadRef } from '@heynixie/agent';
-import type { Thread } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE } from '@heynixie/conversation';
-import type { ThreadOptions, conversation } from '@heynixie/conversation';
+import { agent } from '@heynixie/agent';
+import type { AgentService, ContextSource } from '@heynixie/agent';
+import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
-import type { Feature, UntypedCapability } from '@heynixie/kernel';
+import type { Feature, WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
-import type { ModelRole } from '@heynixie/models';
-import { TASK_SENDER } from '@heynixie/tasks';
-import { buildNixieConversation } from '../conversation/build-nixie-conversation.ts';
+import type { ProviderProfile } from '@heynixie/model-provider';
+import type { createRules } from '@heynixie/rules';
+import { threads } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
+import { NIXIE_VERSION } from '../nixie-version.ts';
+import {
+  CONTEXT_CALLER,
+  CONVERSATION_FEATURE,
+  TASKS_FEATURE,
+  WAKE_LIMIT,
+} from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
-import { fillOwnerName } from '../tools/fill-owner-name.ts';
-import { makeToolSurface } from '../tools/make-tool-surface.ts';
 import type {
   NixieAssistantOptions,
   buildNixieAssistantFeatures,
 } from './build-nixie-assistant-features.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { NOTICE_SENDER } from './constants.ts';
-import { makeBoundCapability } from './make-bound-capability.ts';
-import { makeNoticeOutbox } from './make-notice-outbox.ts';
 import { readRoleModel } from './read-role-model.ts';
 
 // What the capabilities table gives the assistant, read as the assistant is built.
 export interface NixieAssistantReach {
-  // Each caller's operations, in the order of the table's rows.
+  // Each caller's operations and triggers, in the order of the table's rows.
   readonly forKind: (kind: string) => readonly string[];
+  readonly isKindNamed: (kind: string) => boolean;
 
-  // The tasks column with a code runner set: every tool a job may be granted, so an imported or
-  // scheduled job keeps its grant whether or not a runner is set.
+  // The tasks column with a code runner set: every tool a task may be given, so an imported task
+  // keeps its choice whether or not a runner is set.
   readonly grantable: readonly string[];
 
-  // The operations a task's tools run, as their features declare them.
+  // The operations a task's tools run, as their features declare them, and the features installed
+  // beside tasks, some of which bring tools of their own.
   readonly operations: Feature['operations'];
+  readonly features: readonly Feature[];
 }
 
-// The subject types whose commits give the conversation work: its messages, and a resume or a
-// let-through, which records its change on a hold.
-const CONVERSATION_WAKES = [MESSAGE_SUBJECT_TYPE, 'kernel.hold'];
+export interface NixieAssistantParts {
+  readonly assistant: ReturnType<typeof buildNixieAssistantFeatures>;
+  readonly files: FilesService;
+  readonly rules: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+}
 
-// The conversation and each task as the agent service's threads, with the tools the capabilities
-// table gives them, and the outbox for late results. The capabilities and the short IDs come from
-// the agent service's context once the host has started.
+// The tasks, and the services that run every thread on a model with what the capabilities table gives
+// its kind. The threads service delivers each late result.
 export function buildNixieAssistant(
   actors: Actors,
-  built: ReturnType<typeof buildNixieAssistantFeatures>,
+  parts: NixieAssistantParts,
   reach: NixieAssistantReach,
   options: NixieAssistantOptions,
 ) {
-  const held = built.held;
-  const inbox = built.inbox;
+  const built = parts.assistant;
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
-  const conversationReach = reach.forKind('conversation');
+  const contextOperations = reach.forKind(CONTEXT_CALLER);
+  const readCarriedTask = options.readCarriedTask;
 
-  // The conversation's capability, made on its first use, once every service has started.
-  const capability = makeBoundCapability(() => {
-    if (held.context === null) {
-      return null;
-    }
+  built.held.features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
 
-    held.capability ??= held.context.capability(actors.assistant.id, conversationReach, [
-      toThreadRef(CONVERSATION_THREAD_ID),
-    ]);
-
-    return held.capability;
+  const threading = threads.create({
+    actorID: actors.assistant.id,
+    userID: actors.owner.id,
+    operationsFor: (kind) => [...reach.forKind(kind), ...contextOperations],
+    isKindNamed: reach.isKindNamed,
+    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_FEATURE },
+    isRecordSearchable: true,
+    giveFiles: parts.files.giveMarked,
   });
 
-  const features = collectFeatureNames(conversationReach);
-
-  // A run is offered only the tools it can use now.
-  const grantableTools = pickTaskTools(reach.grantable, reach.operations);
-  const usableTools = pickTaskTools(reach.forKind('tasks'), reach.operations);
+  const listTools = () =>
+    pickTaskTools({
+      grantable: reach.grantable,
+      usable: reach.forKind(TASKS_FEATURE),
+      operations: { ...reach.operations, ...threading.owner.operations },
+      features: reach.features,
+    });
 
   const tasked = buildNixieTasks({
-    deliver: inbox.deliverFrom(TASK_SENDER),
-    taskTools: usableTools,
-    grantableTools,
-    system: (task) => built.instructing.renderTask({ owner: { name: ownerName }, task }),
-    readZone: options.zone,
-    readLastOwnerMessageAtMs: (wired) => inbox.readLastMessageAtMs(wired, actors.owner.id),
+    listTools,
+    renderSystem: (_wired, task) =>
+      Promise.resolve(
+        built.instructing.renderTask({
+          owner: { name: ownerName },
+          task: { name: task.name, brief: task.brief, restsBetweenRuns: task.isOngoing },
+          hasPersona: task.context.persona,
+        }),
+      ),
+    contextOperations,
+    ownerName,
     prices: options.prices,
-    ids: options.ids,
-    ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
+    wakeLimit: WAKE_LIMIT,
+    rules: {
+      readProposal: (wired, grant) =>
+        parts.rules.readTaskProposal(wired, { ...grant, actorID: actors.assistant.id }),
+      takeBack: parts.rules.takeBackTask,
+    },
+    ...(readCarriedTask === undefined
+      ? {}
+      : { readCarriedTaskID: () => readCarriedTask()?.taskID ?? null }),
   });
 
-  const thread = buildAssistantThread(
-    inbox,
-    capability,
-    { ...options, readFile: built.readMessageFile },
-    () => built.instructing.renderSession({ owner: { name: ownerName }, features }),
-  );
+  const remember = makeMemoryContext({ includesThread: () => true });
+
+  const readContext = async (
+    wired: WiredRead,
+    feature: string,
+    threadID: string,
+  ): Promise<readonly ContextSource[]> => {
+    if (feature !== TASKS_FEATURE) {
+      return [built.skilling.catalog, remember];
+    }
+
+    const context = await tasked.readTaskContext(wired, threadID);
+
+    return context.memory ? [remember] : [];
+  };
 
   const source = options.model;
 
-  // With no model the service still owns the transcript and agent.thread, which install and
-  // import need, and runs no thread.
-  const agent = pollingLoop.create({
-    actorID: actors.assistant.id,
-    readModel: (wired, threadID) => {
-      if (source === null) {
-        return Promise.resolve(null);
-      }
+  // With no model the service still owns the transcript and agent.thread, which install and import
+  // need, and each turn waits for a model.
+  const running: AgentService = agent.create<ProviderProfile>({
+    harness: (profile) => {
+      invariant(source !== null, 'a request goes out only on a model that is set');
 
-      const role: ModelRole = threadID === CONVERSATION_THREAD_ID ? 'conversation' : 'task';
-
-      return readRoleModel({
-        readRole: (at) => source.readRole(at, role),
-        runRead: (work) => work(wired),
-        makeProvider: source.makeProvider,
-      });
+      return source.makeProvider(profile);
     },
-    readContext: () => [built.skilling.catalog, makeMemoryContext({ includesThread: () => true })],
-    contextOperations: reach.forKind('context'),
+    readModel: (wired, feature) => {
+      const role = feature === TASKS_FEATURE ? 'task' : 'conversation';
+
+      return source === null ? Promise.resolve(null) : readRoleModel(source.readRole, wired, role);
+    },
+    readContext,
+    contextOperations,
     zone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
-    buildSurface: (shortIDs) => (forThread) => {
-      const surface = makeToolSurface({ ...built.surfaceOptions, shortIDs })(forThread);
-
-      return { specs: () => fillOwnerName(surface.specs(), ownerName), use: surface.use };
-    },
-    threads: (context) => {
-      held.context = context;
-
-      tasked.bindCapability((taskReach, cause, run) =>
-        context.capability(actors.assistant.id, taskReach, cause, { run }),
-      );
-
-      return source === null
-        ? { fixed: [], pools: [] }
-        : {
-            fixed: [
-              {
-                threadID: CONVERSATION_THREAD_ID,
-                build: () => thread,
-                wakesOn: { subjectTypes: CONVERSATION_WAKES },
-
-                // The conversation goes on answering during a pause, and its sends wait for the
-                // resume.
-                runsWhileHeld: true,
-              },
-            ],
-            pools: [tasked.pool],
-          };
-    },
+    buildSurface: (host) => built.buildSurface(host, threading.readTriggers),
+    appVersion: NIXIE_VERSION,
+    outage: options.outage,
   });
 
-  tasked.bindRuntime(agent.runtime);
-
-  const outbox = makeNoticeOutbox({
-    inboxes: [inbox.threadInbox(NOTICE_SENDER), tasked.threadInbox(NOTICE_SENDER)],
-
-    // A task's call names the conversation in its cause only when the conversation started it, so
-    // the task's own thread, or its starter once the task ends, is asked first.
-    resolvers: [tasked.resolveNoticeThread, inbox.resolveNoticeThread],
-    capability,
-    surface: built.surfaceOptions,
-    ownerName: options.ownerName,
-    clock: options.clock,
-  });
+  const tools = listTools();
 
   return {
     tasks: tasked.feature,
-    agent,
-    outbox,
-    runtime: agent.runtime,
+    readTaskGrant: tasked.readTaskGrant,
+    threads: threading,
+    agent: running,
+    outbox: threading.outbox,
+
+    // Opens the conversation's thread when nothing has yet.
+    openConversation: built.chatting.open,
 
     // Readable once the host has started, which is before any action meets the policy.
     readShortID: built.surfaceOptions.shortIDs.readShortID,
 
     // The tools a task may hold, which an import checks each carried task against.
-    taskToolNames: grantableTools.map((tool) => tool.name),
+    taskToolNames: tools.map((tool) => tool.name),
 
     // The same tools with the operation each runs, so an import can map a renamed v1 tool.
-    taskTools: grantableTools.map((tool) => ({ name: tool.name, operation: tool.operation })),
-  };
-}
-
-// v1's words under the conversation's prompt while the idle clock is on, so the model knows why a
-// bare time reaches it.
-const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
-
-function buildAssistantThread(
-  inbox: ReturnType<typeof conversation>,
-  capability: UntypedCapability,
-  options: NixieAssistantOptions & Required<Pick<ThreadOptions, 'readFile'>>,
-  renderSystem: () => string,
-): Thread {
-  const wakeAfterMs = options.wakeAfterMs;
-
-  const built = buildNixieConversation(inbox, capability, {
-    canEndSilently: wakeAfterMs !== null,
-    readFile: options.readFile,
-    ...(wakeAfterMs === null
-      ? {}
-      : {
-          idleWake: {
-            afterMs: wakeAfterMs,
-            renderText: (nowMs: number) => formatClockText(nowMs, options.zone()),
-          },
-        }),
-  });
-
-  return {
-    ...built,
-    hasHeadsUp: true,
-
-    // v1's conversation retried a transient model failure with no end, and capped no turn's
-    // requests; a task keeps the loop's limits.
-    keepsRetrying: true,
-    requestLimit: null,
-    get system() {
-      return wakeAfterMs === null ? renderSystem() : `${renderSystem()}\n\n${IDLE_WAKE_SENTENCE}`;
-    },
+    taskTools: tools.map((tool) => ({ name: tool.name, operation: tool.operation })),
   };
 }

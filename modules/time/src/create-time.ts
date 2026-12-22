@@ -27,6 +27,8 @@ const LATE_MS = 60_000;
 // Time as a source of triggers like any other: one timer for each wait, which fires the wait's
 // trigger when it comes due. It also tells the time, and moves one time of a wait that repeats.
 export function createTime(options: CreateTimeOptions) {
+  const readFromMs = (nowMs: number) => options.readCarriedAfterMs?.() ?? nowMs;
+
   const kit = defineFeature<TimeTables>()({
     name: 'time',
     subjects: { timer: { shortIDPrefix: 'tim' } },
@@ -37,7 +39,10 @@ export function createTime(options: CreateTimeOptions) {
       triggers: threads.triggers.offer<TimeScope, typeof TIME_OFFERS>({
         offers: TIME_OFFERS,
         checkWait: async (tx, asked) =>
-          findTimeRefusal(asked, { nowMs: tx.nowMs, zone: await options.readZone(tx.wired) }),
+          findTimeRefusal(asked, {
+            nowMs: readFromMs(tx.nowMs),
+            zone: await options.readZone(tx.wired),
+          }),
         onWaitSet: async (tx, wait) => {
           await writeTimerCleared(tx, wait);
           await (wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait));
@@ -65,8 +70,10 @@ export function createTime(options: CreateTimeOptions) {
   // A new key for each schedule, since a repeat fires a local date and time once under one key, and
   // the schedule set now may name one that the schedule before it fired.
   const writeRepeatsArmed = async (tx: WriteTx<TimeScope>, wait: Wait): Promise<void> => {
+    const fromMs = readFromMs(tx.nowMs);
+
     const checked = pickCheckedSchedule(repeatsMatch.parse(wait.match).schedule, {
-      nowMs: tx.nowMs,
+      nowMs: fromMs,
       zone: await options.readZone(tx.wired),
     });
 
@@ -78,6 +85,7 @@ export function createTime(options: CreateTimeOptions) {
       key: timerKey,
       schedule: checked.schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
+      afterMs: fromMs,
     });
 
     await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);

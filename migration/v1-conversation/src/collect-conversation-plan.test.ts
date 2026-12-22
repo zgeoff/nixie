@@ -39,14 +39,14 @@ test('it plans each v1 message on the conversation thread in order, with its tex
   ]);
 
   expect(plan).toStrictEqual({
-    contextID: 'conversation',
+    threadID: 'conversation',
     sessionEventIDs: [],
     messages: [
       {
         messageID: 'e-1',
         atMs: 100,
         actorID: 'owner-1',
-        sender: null,
+        from: 'user',
         content: { kind: 'present', text: 'Is the shed locked?' },
         copiedFrom: ['e-1'],
       },
@@ -54,7 +54,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
         messageID: 'e-2',
         atMs: 200,
         actorID: 'assistant-1',
-        sender: null,
+        from: 'assistant',
         content: { kind: 'present', text: 'Yes, since noon.' },
         copiedFrom: ['e-2'],
       },
@@ -62,7 +62,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
         messageID: 'e-3',
         atMs: 300,
         actorID: 'owner-1',
-        sender: null,
+        from: 'user',
         content: { kind: 'erased', erasedAtMs: 350, keyGone: 'forgotten' },
         copiedFrom: ['e-3'],
       },
@@ -73,7 +73,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
   });
 });
 
-test("it links a delivered report to the request and the run end that hold the same words, as the tasks sender's message", () => {
+test('it links a delivered report to the request and the run end that hold the same words, as a message from a task', () => {
   const plan = collectConversationPlan([
     {
       eventID: 'e-request',
@@ -128,14 +128,14 @@ test("it links a delivered report to the request and the run end that hold the s
       messageID: 'e-report',
       atMs: 120,
       actorID: 'system/history',
-      sender: 'tasks',
+      from: 'task',
       content: { kind: 'present', text: 'High tide is at 06:10.' },
       copiedFrom: ['e-report', 'e-request', 'e-ended'],
     },
   ]);
 });
 
-test("it puts only the conversation thread's transcripts and summaries in its context", () => {
+test("it links only the conversation thread's transcripts and summaries to its thread", () => {
   const plan = collectConversationPlan([
     {
       eventID: 'e-opened',
@@ -192,7 +192,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
   expect(plan.sessionEventIDs).toStrictEqual(['e-opened', 'e-summary']);
 });
 
-test('it plans no message and no context for a history with no conversation turn', () => {
+test('it plans no message and no thread for a history with no conversation turn', () => {
   const plan = collectConversationPlan([
     {
       eventID: 'e-elsewhere',
@@ -207,7 +207,7 @@ test('it plans no message and no context for a history with no conversation turn
   ]);
 
   expect(plan).toStrictEqual({
-    contextID: null,
+    threadID: null,
     sessionEventIDs: [],
     messages: [],
     damaged: [],
@@ -216,7 +216,7 @@ test('it plans no message and no context for a history with no conversation turn
   });
 });
 
-test('it leaves out a reply that a void took back, and puts its record in the context', () => {
+test('it leaves out a reply that a void took back, and links its record to the thread', () => {
   const plan = collectConversationPlan([
     {
       eventID: 'e-question',

@@ -16,7 +16,7 @@ import { formatTaskState, isStoppable } from './format-task-state.ts';
 export function TasksPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
-  const include = isAll ? 'all' : 'running';
+  const include = isAll ? 'all' : 'open';
   const listed = useQuery(buildActQuery(nixie, 'tasks.list', { include }));
   const tasks = listed.data?.tasks ?? [];
 
@@ -49,7 +49,7 @@ export function TasksPage(): ReactNode {
         </p>
       ) : null}
       {listed.isSuccess && tasks.length === 0 ? (
-        <p className={pageStyles.muted}>No task is at work.</p>
+        <p className={pageStyles.muted}>No task is open.</p>
       ) : null}
       <ul aria-label="Tasks" className={pageStyles.list}>
         {tasks.map((task) => (
@@ -91,8 +91,15 @@ function TaskRow(props: TaskRowProps): ReactNode {
     <li aria-label={name} className={pageStyles.row}>
       <span>{name}</span>
       <span className={pageStyles.muted}>
-        Started <ShownTime atMs={task.createdAtMs} /> · {formatTaskState(task.state)}
+        Created <ShownTime atMs={task.createdAtMs} /> · {formatTaskState(task.state)}
+        {task.nextAtMs === null ? null : (
+          <>
+            {' '}
+            · next at <ShownTime atMs={task.nextAtMs} />
+          </>
+        )}
       </span>
+      {task.problem === null ? null : <p>{formatOutsideText(task.problem)}</p>}
       {task.report === null ? null : <p>{formatOutsideText(task.report)}</p>}
       {canStop && !isOpen ? (
         <button

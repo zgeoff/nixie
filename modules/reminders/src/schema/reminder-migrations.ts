@@ -2,7 +2,7 @@ import type { Migration } from '@heynixie/kernel';
 import { sql } from 'kysely';
 
 // One row per reminder, rebuilt from the reminders events. The table holds IDs, times and state
-// only: the text and each reason stay in their sealed events, named by event ID.
+// only: the text and the receipt stay in their sealed events, named by event ID.
 export const REMINDER_MIGRATIONS: readonly Migration[] = [
   {
     name: 'create-items',
@@ -13,10 +13,7 @@ export const REMINDER_MIGRATIONS: readonly Migration[] = [
         owner_id TEXT NOT NULL,
         set_event_id TEXT NOT NULL,
         due_at_ms INTEGER NOT NULL,
-        state TEXT NOT NULL CHECK (state IN ('scheduled', 'waiting', 'failing', 'delivered', 'cancelled')),
-        attempts INTEGER NOT NULL,
-        last_reason_event_id TEXT,
-        last_reason_seq INTEGER,
+        state TEXT NOT NULL CHECK (state IN ('scheduled', 'delivered', 'cancelled')),
         receipt_event_id TEXT,
         receipt_seq INTEGER,
         created_at_ms INTEGER NOT NULL,

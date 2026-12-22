@@ -134,6 +134,8 @@ async function setupTest() {
 
       return { sessions, reads: reads.length };
     },
+    readDeviceName: (sessionID: string) =>
+      testHost.host.writePorts((wired) => device.readDeviceName(wired, sessionID)),
     recordUse: (sessionID: string) =>
       testHost.write(device.feature, (tx) => device.recordUse(tx.wired, sessionID)),
     restart: async () => {
@@ -696,4 +698,13 @@ test('it keeps sessions, revocations and used codes across a restart and a rebui
   expect(callerChecked).toMatchObject({ kind: 'live' });
   expect(phoneChecked).toStrictEqual({ kind: 'refused' });
   expect(reenrolled).toStrictEqual({ kind: 'invalid-code' });
+});
+
+test('#readDeviceName gives the name of the device a session signed in on, and null for a session nixie does not know', async () => {
+  const ctx = await setupTest();
+  const enrolled = await ctx.enrolFirst('Hallway tablet');
+
+  const names = [await ctx.readDeviceName(enrolled.sessionID), await ctx.readDeviceName('nobody')];
+
+  expect(names).toStrictEqual(['Hallway tablet', null]);
 });

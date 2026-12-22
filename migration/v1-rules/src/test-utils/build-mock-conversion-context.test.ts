@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { buildMockConversionContext } from './build-mock-conversion-context.ts';
 
-test('it builds a context with one imported job, for the assistant', () => {
+test('it builds a context with one imported task, for the assistant', () => {
   const context = buildMockConversionContext();
 
   expect({
-    jobs: [...context.jobIDs],
+    tasks: [...context.taskIDs],
     operations: [...context.effects.keys()],
     assistantID: context.assistantID,
   }).toStrictEqual({
-    jobs: [['tidy-notes', 'job-tidy']],
+    tasks: [['tidy-notes', 'task-tidy']],
     operations: ['notebook.write', 'notebook.read', 'mail.send', 'mail.read', 'reminders.set'],
     assistantID: 'assistant',
   });

@@ -85,18 +85,23 @@ export interface V1TaskSource {
   readonly keyDefinitionIDs: readonly string[];
 }
 
-// One armed task schedule, as the job it becomes.
-export interface PlannedJob {
+// One armed task schedule, as the task it becomes.
+export interface PlannedTask {
   readonly definitionID: string;
 
-  // The newest v1 task the schedule ran as, or null when it never ran. The job's task keeps its ID
-  // when no other schedule ran as it last.
-  readonly taskID: string | null;
+  // The newest v1 task the schedule ran as, or null when it never ran. The task keeps its ID when
+  // no other schedule ran as it last.
+  readonly v1TaskID: string | null;
   readonly name: string;
   readonly brief: string;
+
+  // The operations of the tools the v1 definition listed.
   readonly tools: readonly string[];
 
-  // The limits the v1 definition set. A job takes the owner's default for each one it left out,
+  // true when v1 kept the task's context from one run to the next.
+  readonly isOngoing: boolean;
+
+  // The limits the v1 definition set. A task takes the owner's default for each one it left out,
   // which the import sets from v1's task run limits.
   readonly limits: { readonly turns?: number; readonly dollars?: number };
   readonly trigger: unknown;
@@ -113,7 +118,7 @@ export interface Excluded {
 }
 
 export interface TaskPlan {
-  readonly jobs: readonly PlannedJob[];
+  readonly tasks: readonly PlannedTask[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 }

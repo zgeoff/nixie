@@ -5,20 +5,22 @@ import type { ConversationPlan, HistoryEvent, PlannedMessage } from './types.ts'
 // The v1 thread of the conversation, the only thread whose turns become conversation messages.
 const CONVERSATION_THREAD = 'conversation';
 
-// The sender a task's message arrives from, so an imported one reads as a live one does.
-const TASK_SENDER = 'tasks';
+interface MessageKind {
+  // The sealed field that holds the message's words.
+  readonly textField: string;
+  readonly from: PlannedMessage['from'];
+}
 
-// Each v1 message kind and the sealed field that holds its words.
-const MESSAGE_TEXT_FIELDS: ReadonlyMap<string, string> = new Map([
-  ['owner_message', 'text'],
-  ['model.reply', 'text'],
-  ['task_message', 'body'],
+const MESSAGE_KINDS: ReadonlyMap<string, MessageKind> = new Map([
+  ['owner_message', { textField: 'text', from: 'user' }],
+  ['model.reply', { textField: 'text', from: 'assistant' }],
+  ['task_message', { textField: 'body', from: 'task' }],
 ]);
 
 // The kinds whose sealed content the plan reads: the messages, the records of a report, and the
 // voids that take a reply back.
 export const OPENED_V1_KINDS: ReadonlySet<string> = new Set([
-  ...MESSAGE_TEXT_FIELDS.keys(),
+  ...MESSAGE_KINDS.keys(),
   'task.run_report_requested',
   'task.run_ended',
   'model.reply_voided',
@@ -36,7 +38,7 @@ const sessionKinds: ReadonlySet<string> = new Set([
 
 // One message per v1 message on the conversation thread, in v1 order, with its history event's ID
 // as its own. A reply that a void took back is no message, because v1 never showed it as one: it
-// goes to the thread's one context with the session records, and its content is never read.
+// goes with the thread's session records, and its content is never read.
 export function collectConversationPlan(events: readonly HistoryEvent[]): ConversationPlan {
   const thread = events.filter((event) => event.thread === CONVERSATION_THREAD);
   const voided = collectVoidedSequences(thread);
@@ -44,11 +46,11 @@ export function collectConversationPlan(events: readonly HistoryEvent[]): Conver
   const isVoided = (event: HistoryEvent) =>
     event.v1Kind === 'model.reply' && voided.has(event.v1Sequence);
 
-  const turns = thread.filter((event) => MESSAGE_TEXT_FIELDS.has(event.v1Kind) && !isVoided(event));
+  const turns = thread.filter((event) => MESSAGE_KINDS.has(event.v1Kind) && !isVoided(event));
 
   if (turns.length === 0) {
     return {
-      contextID: null,
+      threadID: null,
       sessionEventIDs: [],
       messages: [],
       damaged: [],
@@ -68,7 +70,7 @@ export function collectConversationPlan(events: readonly HistoryEvent[]): Conver
             messageID: entry.turn.eventID,
             atMs: entry.turn.atMs,
             actorID: entry.turn.actorID,
-            sender: entry.turn.v1Kind === 'task_message' ? TASK_SENDER : null,
+            from: MESSAGE_KINDS.get(entry.turn.v1Kind)?.from ?? 'user',
             content: entry.content,
             copiedFrom: [
               entry.turn.eventID,
@@ -81,7 +83,7 @@ export function collectConversationPlan(events: readonly HistoryEvent[]): Conver
   );
 
   return {
-    contextID: CONVERSATION_THREAD,
+    threadID: CONVERSATION_THREAD,
     sessionEventIDs: thread
       .filter((event) => sessionKinds.has(event.v1Kind) || isVoided(event))
       .map((event) => event.eventID),
@@ -166,14 +168,14 @@ function pickContent(turn: HistoryEvent): PlannedMessage['content'] | null {
     };
   }
 
-  const field = MESSAGE_TEXT_FIELDS.get(turn.v1Kind) ?? '';
+  const field = MESSAGE_KINDS.get(turn.v1Kind)?.textField ?? '';
   const text = pickObject(turn.content.payload?.['fields'])?.[field];
 
   return typeof text === 'string' ? { kind: 'present', text } : null;
 }
 
 function describeDamage(turn: HistoryEvent): string {
-  const field = MESSAGE_TEXT_FIELDS.get(turn.v1Kind) ?? '';
+  const field = MESSAGE_KINDS.get(turn.v1Kind)?.textField ?? '';
 
   return `v1 record ${String(turn.v1Sequence)} (${turn.v1Kind}) has no ${field} to import as a message. Restore the v1 data from a backup taken by v1, and import again.`;
 }

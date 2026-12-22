@@ -52,13 +52,15 @@ async function setupTest(program: string) {
     },
     post: (you: NixieClient) => you.act('conversation.post', { text: 'Water the beds.' }),
 
-    // How many code runs nixie's record of its actions holds.
-    countKeptRuns: async (you: NixieClient) => {
+    // How each code run ended, as nixie's record of its actions holds it.
+    readRunResults: async (you: NixieClient) => {
       const activity = await you.act('kernel.activity', {});
 
       invariant(activity.kind === 'done', `nixie read no activity: ${JSON.stringify(activity)}`);
 
-      return activity.value.records.filter((record) => record.operation === 'code.run').length;
+      return activity.value.records
+        .filter((record) => record.operation === 'code.run')
+        .map((record) => record.result);
     },
 
     // What Docker says runs in the first container, or an error once it is gone.
@@ -116,8 +118,8 @@ test('it removes the sandbox that a kill left running, and never runs the progra
 
 // The event exists only once the program has ended, so its work ran before either kill.
 test.each([
-  { faultPoint: 'before-commit:code.ran', keptRuns: 0 },
-  { faultPoint: 'after-commit:code.ran', keptRuns: 1 },
+  { faultPoint: 'before-commit:code.ran', call: 'unknown', result: 'failed' },
+  { faultPoint: 'after-commit:code.ran', call: 'done', result: 'done' },
 ])('it never runs a finished program again after a kill at $faultPoint', async (row) => {
   const ctx = await setupTest('echo watered');
 
@@ -136,12 +138,12 @@ test.each([
   const you = ctx.nixie.connect(second, token);
 
   const turn = await readAnsweredTurn(you);
-  const keptRuns = await ctx.countKeptRuns(you);
+  const results = await ctx.readRunResults(you);
 
-  expect({ ...turn, keptRuns }).toStrictEqual({
+  expect({ ...turn, results }).toStrictEqual({
     texts: ['Water the beds.', 'The beds are watered.'],
-    calls: ['unknown'],
-    keptRuns: row.keptRuns,
+    calls: [row.call],
+    results: [row.result],
   });
 
   expect(ctx.countProgramRuns()).toBe(1);

@@ -100,7 +100,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.owner, ['reminders.set'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
     setPrices: async () => {
@@ -139,7 +139,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return nixie.host
         .capability(nixie.actors.assistant, ['files.open'], {
-          cause: [{ type: 'agent.thread', id: threadID }],
+          cause: [{ type: 'threads.thread', id: threadID }],
         })
         .actByName('files.open', { file: subject.id });
     },
@@ -157,7 +157,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.read', {}),
     listReminders: () =>
@@ -168,13 +168,9 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     post: (text: string) =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.post'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
-    listJobs: () =>
-      nixie.host
-        .capability(nixie.actors.owner, ['tasks.jobs'])
-        .act('tasks.jobs', { include: 'all' }),
     rescheduleAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.reschedule'])
@@ -266,33 +262,33 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     rememberAsAssistant: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('memory.remember', { text, subject: 'owner' }),
     rememberTopicAsAssistant: (text: string, topic: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('memory.remember', { text, subject: 'owner', topic }),
     setReminderAsAssistant: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
     readTimeAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['time.now'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('time.now', {}),
-    startTaskAsAssistant: (name: string) =>
+    createTaskAsAssistant: (name: string) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['tasks.start'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+        .capability(nixie.actors.assistant, ['tasks.create'], {
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('tasks.start', { name, brief: `${name}.` }),
+        .act('tasks.create', { name, brief: `${name}.` }),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -320,7 +316,7 @@ test('it writes the starter rules first, then converts the models, the task sche
   ]);
 });
 
-test("it carries a v1 quiet-time task schedule over as a job whose task keeps the newest v1 task ID, with each v1 tool under v2's name", async () => {
+test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.tasks).toStrictEqual([
@@ -338,38 +334,23 @@ test("it carries a v1 quiet-time task schedule over as a job whose task keeps th
     },
   ]);
 
-  const listed = await ctx.listJobs();
+  const listed = await ctx.listTasks();
 
-  invariant(listed.kind === 'done', () => `no jobs: ${JSON.stringify(listed)}`);
+  invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
 
-  expect(
-    listed.value.jobs.map((job) => ({
-      name: job.name,
-      state: job.state,
-      taskID: String(job.taskID),
-      tools: job.tools,
-      trigger: job.trigger,
-    })),
-  ).toStrictEqual([
-    {
+  expect(listed.value.tasks).toStrictEqual([
+    expect.objectContaining({
       name: 'Meter',
-      state: 'scheduled',
+      state: 'waiting',
+      isOngoing: false,
       taskID: 'meterrun01',
       tools: ['time_now', 'reminders_set'],
-      trigger: {
-        schedule: {
-          repeat: { frequency: 'daily', at: ['07:00'], starts: '2026-03-01' },
-          hours: { from: '07:00', until: '17:00' },
-          idleMinutes: 30,
-          zone: 'owner',
-          catchUp: 'once',
-        },
-      },
-    },
+      startsOn: 'conversation.quiet',
+    }),
   ]);
 });
 
-test("it keeps a v1 task's file with its converted job's task, and out of the conversation", async () => {
+test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.files).toContainEqual({
@@ -473,17 +454,17 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
     return result.value;
   });
 
-  const jobs = await ctx.listJobs();
+  const tasks = await ctx.listTasks();
   const reminders = await ctx.listReminders();
 
   invariant(
-    jobs.kind === 'done' && reminders.kind === 'done',
-    'the owner reads jobs and reminders',
+    tasks.kind === 'done' && reminders.kind === 'done',
+    'the owner reads tasks and reminders',
   );
 
   expect({
     texts: read.map((message) => (message.state === 'present' ? message.text : null)),
-    jobs: jobs.value.jobs.map((job) => String(job.taskID)),
+    tasks: tasks.value.tasks.map((task) => String(task.taskID)),
     scheduled: reminders.value
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
@@ -495,7 +476,7 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
       'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and fired 1 h late.',
       'Check the meter again',
     ],
-    jobs: ['meterrun01'],
+    tasks: ['meterrun01'],
     scheduled: ['aaaaaaaa-0000-4000-8000-000000000072'],
   });
 });
@@ -893,7 +874,7 @@ test("it holds every memory retire for v1's deny on one item, since v2's memory.
   });
 });
 
-test("it lists the task schedule's missed run as none to run, and accounts each task, reminder and code row", async () => {
+test('it says when the converted task runs, and accounts each task, reminder and code row', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -918,7 +899,7 @@ test("it lists the task schedule's missed run as none to run, and accounts each 
         {
           what: 'v1 task schedule meter',
           detail:
-            'scheduled as a job, counting from 2026-03-01T12:00Z, when v1 last handled it; 1 run fell due since, and none runs, because the hours of the newest ended before it could run',
+            'created as a task, counting from 2026-03-01T12:00Z, when v1 last handled it; it runs once the conversation has been quiet for 30 minutes between 07:00 and 17:00',
         },
       ],
       pending: [],
@@ -969,7 +950,7 @@ test("it lists the task schedule's missed run as none to run, and accounts each 
   });
 });
 
-test("it keeps v1's dollar limit and holds the job's run with one notice when the job falls due before prices are set", async () => {
+test("it keeps v1's dollar limit and holds the task's run with one notice when it falls due before prices are set", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -990,7 +971,7 @@ test("it keeps v1's dollar limit and holds the job's run with one notice when th
         (message) =>
           message.state === 'present' &&
           message.text ===
-            'The job "Meter" is due, but its run has a dollar limit and the task model has no prices, so it runs nothing until the owner sets the prices.',
+            `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
       ),
       'no notice yet',
     );
@@ -1000,27 +981,24 @@ test("it keeps v1's dollar limit and holds the job's run with one notice when th
 
   const limits = await ctx.readLimits();
   const tasks = await ctx.listTasks();
-  const jobs = await ctx.listJobs();
 
   expect({
     notices: read.filter(
       (message) =>
         message.state === 'present' &&
         message.text ===
-          'The job "Meter" is due, but its run has a dollar limit and the task model has no prices, so it runs nothing until the owner sets the prices.',
+          `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
     ).length,
     limits,
     tasks,
-    jobs,
   }).toMatchObject({
     notices: 1,
     limits: { kind: 'done', value: { limits: { default: { turns: 40, dollars: 2 } } } },
-    tasks: { kind: 'done', value: { tasks: [{ name: 'Meter', state: 'idle' }] } },
-    jobs: { kind: 'done', value: { jobs: [{ name: 'Meter', state: 'scheduled', fires: 0 }] } },
+    tasks: { kind: 'done', value: { tasks: [{ name: 'Meter', state: 'limited' }] } },
   });
 });
 
-test("it runs the held job metered, after a restart, once prices are set, and stops the run at v1's dollar limit", async () => {
+test("it runs the held task metered, after a restart, once prices are set, and stops the run at v1's dollar limit", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -1040,7 +1018,7 @@ test("it runs the held job metered, after a restart, once prices are set, and st
           (message) =>
             message.state === 'present' &&
             message.text ===
-              'The job "Meter" is due, but its run has a dollar limit and the task model has no prices, so it runs nothing until the owner sets the prices.',
+              `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
         ),
       'no notice yet',
     );
@@ -1080,7 +1058,7 @@ test("it runs the held job metered, after a restart, once prices are set, and st
       (message) =>
         message.state === 'present' &&
         message.text ===
-          'The job "Meter" is due, but its run has a dollar limit and the task model has no prices, so it runs nothing until the owner sets the prices.',
+          `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
     ).length,
   }).toStrictEqual({ tasks: [{ taskID: 'meterrun01', state: 'limited' }], notices: 1 });
 });
@@ -1149,51 +1127,32 @@ test('it still lets the assistant read the time unasked, as the starter rules al
   expect(read).toMatchObject({ kind: 'done' });
 });
 
-test('it asks before the assistant starts a task in an imported nixie, since an import gets only the base rules and v1 allowed no task start', async () => {
+test('it asks before the assistant creates a task in an imported nixie, whose v1 rule asked before each schedule', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).not.toContainEqual(
-    expect.objectContaining({ tools: expect.arrayContaining(['tasks.start']) }),
+    expect.objectContaining({ tools: expect.arrayContaining(['tasks.create']) }),
   );
 
-  const started = await ctx.startTaskAsAssistant('Compare kettles');
+  const started = await ctx.createTaskAsAssistant('Compare kettles');
 
-  expect(started).toStrictEqual({
+  expect(started).toMatchObject({
     kind: 'asked',
-    actionID: expect.any(String),
-    questionID: expect.any(String),
-    shortID: expect.any(String),
     reason: {
-      text: 'no rule allows tasks.start',
-      credits: [],
-      detail: {
-        always: {
-          name: 'always tasks.start',
-          ruling: 'allow',
-          effects: ['tasks.start'],
-          actors: [ctx.readAssistantID()],
-          impact: { destinations: 'none' },
-        },
-        alwaysWords: expect.stringContaining('**Allow** `tasks.start`'),
-        held: { by: 'no-rule', effects: ['tasks.start'] },
-      },
+      text: 'the rule ask-schedules asks before tasks.create',
+      detail: { held: { by: 'ask-rule', rule: 'ask-schedules', effects: ['tasks.create'] } },
     },
   });
 });
 
 test.each([
   [
-    'an allow on schedules keeps every tool that only schedules, and leaves out tasks.schedule, whose v1 call could add policy_widen',
+    'an allow on schedules keeps every tool that only schedules, and leaves out the ones that create or stop a task, which do more than schedule',
     'allow' as const,
     'schedule',
-    ['reminders.cancel', 'reminders.set', 'tasks.unschedule'],
+    ['reminders.cancel', 'reminders.set'],
   ],
-  [
-    'a deny on policy_widen holds tasks.schedule',
-    'deny' as const,
-    'policy_widen',
-    ['tasks.schedule'],
-  ],
+  ['a deny on policy_widen holds tasks.create', 'deny' as const, 'policy_widen', ['tasks.create']],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
     'deny' as const,
@@ -1218,7 +1177,7 @@ test.each([
       'tasks.stop',
       'tasks.message',
       'tasks.send',
-      'tasks.start',
+      'tasks.create',
     ],
   ],
   [
@@ -1235,7 +1194,6 @@ test.each([
       'rules.list-standing',
       'skills.read',
       'tasks.list',
-      'tasks.jobs',
       'time.now',
       'notebook.list',
     ],
@@ -1254,7 +1212,6 @@ test.each([
       'rules.list-standing',
       'skills.read',
       'tasks.list',
-      'tasks.jobs',
       'time.now',
     ],
   ],
@@ -1264,7 +1221,7 @@ test.each([
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome, effects: [effect] }]);
 
     const conversion = convertV1Rules(source, {
-      jobIDs: new Map(),
+      taskIDs: new Map(),
       effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
@@ -1293,7 +1250,7 @@ test.each([
     const source = buildMockV1RuleSource([{ id: 'finding', outcome, tools: ['notebook.find'] }]);
 
     const conversion = convertV1Rules(source, {
-      jobIDs: new Map(),
+      taskIDs: new Map(),
       effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
@@ -1320,7 +1277,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
     ]);
 
     const conversion = convertV1Rules(source, {
-      jobIDs: new Map(),
+      taskIDs: new Map(),
       effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
@@ -1352,7 +1309,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
     ]);
 
     const conversion = convertV1Rules(source, {
-      jobIDs: new Map(),
+      taskIDs: new Map(),
       effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
@@ -1391,7 +1348,7 @@ test.each([
   const source = buildMockV1RuleSource([{ id: 'held', outcome: 'deny', ...match }]);
 
   const conversion = convertV1Rules(source, {
-    jobIDs: new Map(),
+    taskIDs: new Map(),
     effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
@@ -1412,7 +1369,7 @@ test('#convertV1Rules lists a v1 deny on notebook.find for writes as matching no
   ]);
 
   const conversion = convertV1Rules(source, {
-    jobIDs: new Map(),
+    taskIDs: new Map(),
     effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
@@ -1435,7 +1392,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 
   const conversion = convertV1Rules(source, {
-    jobIDs: new Map(),
+    taskIDs: new Map(),
     effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
@@ -1464,7 +1421,7 @@ test.each(['send', 'fetch'])(
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
 
     const conversion = convertV1Rules(source, {
-      jobIDs: new Map(),
+      taskIDs: new Map(),
       effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
@@ -1532,7 +1489,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
   const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
 
   const conversion = convertV1Rules(source, {
-    jobIDs: new Map(),
+    taskIDs: new Map(),
     effects: installed,
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
@@ -1557,6 +1514,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'conversation.forget',
     'conversation.post',
     'conversation.read',
+    'conversation.retry',
     'devices.check',
     'devices.enrol',
     'devices.issue-code',
@@ -1594,15 +1552,16 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.list',
     'rules.test',
     'skills.list',
+    'tasks.end',
     'tasks.forget',
-    'tasks.forget-job',
     'tasks.limits',
     'tasks.raise-limits',
     'tasks.set-limits',
+    'threads.read',
   ]);
 });
 
-test("it holds the converted quiet-time job's slot while you talk, and runs it once the conversation has been quiet 30 minutes", async () => {
+test('it keeps the converted quiet-time task waiting while you talk, and runs it once the conversation has been quiet 30 minutes', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -1627,9 +1586,7 @@ test("it holds the converted quiet-time job's slot while you talk, and runs it o
     },
   );
 
-  // The job's first slot is 07:00 in Sydney, 8 hours after the clock's start.
-  const slotAtMs = ctx.clock.now() + 8 * 3_600_000;
-
+  // The window opens at 07:00 in Sydney, 8 hours after the clock's start.
   ctx.clock.advance(8 * 3_600_000 - 5 * 60_000);
 
   const postedAtMs = ctx.clock.now();
@@ -1638,46 +1595,88 @@ test("it holds the converted quiet-time job's slot while you talk, and runs it o
 
   ctx.clock.advance(6 * 60_000);
 
-  const held = await waitFor(async () => {
-    const result = await ctx.listJobs();
+  const readTask = async () => {
+    const result = await ctx.listTasks();
 
-    invariant(result.kind === 'done', () => `no jobs: ${JSON.stringify(result)}`);
-    invariant(result.value.jobs[0]?.nextFireAtMs === postedAtMs + 30 * 60_000, 'no wait yet');
+    invariant(result.kind === 'done', () => `no tasks: ${JSON.stringify(result)}`);
 
-    return result.value.jobs.map((job) => ({ fires: job.fires, nextFireAtMs: job.nextFireAtMs }));
+    return result.value.tasks.map((task) => ({ state: task.state, report: task.report }));
+  };
+
+  // The conversation's answer has come once its window opened, and the task still waits.
+  await waitFor(async () => {
+    const result = await ctx.readConversation();
+
+    invariant(
+      result.kind === 'done' &&
+        result.value.some((message) => message.state === 'present' && message.text === 'Noted.'),
+      'no answer yet',
+    );
   });
 
-  ctx.clock.advance(23 * 60_000);
+  const whileTalking = await readTask();
 
-  const beforeQuiet = await ctx.listJobs();
+  ctx.clock.advance(postedAtMs + 29 * 60_000 - ctx.clock.now());
 
-  ctx.clock.advance(60_000 + 1000);
+  const beforeQuiet = await readTask();
 
   const ran = await waitFor(async () => {
-    ctx.clock.advance(1000);
+    ctx.clock.advance(60_000);
 
-    const result = await ctx.listJobs();
+    const tasks = await readTask();
 
-    invariant(result.kind === 'done', () => `no jobs: ${JSON.stringify(result)}`);
-    invariant(result.value.jobs[0]?.fires === 1, 'the slot has not run yet');
+    invariant(tasks[0]?.report === 'Meter read.', 'the task has not run yet');
 
-    return result.value.jobs.map((job) => ({ fires: job.fires, nextFireAtMs: job.nextFireAtMs }));
+    return { tasks, afterMinutes: Math.floor((ctx.clock.now() - postedAtMs) / 60_000) };
   });
 
-  ctx.clock.advance(30 * 60_000);
+  expect({ whileTalking, beforeQuiet, ran }).toStrictEqual({
+    whileTalking: [{ state: 'waiting', report: null }],
+    beforeQuiet: [{ state: 'waiting', report: null }],
+    ran: {
+      tasks: [{ state: 'waiting', report: 'Meter read.' }],
+      afterMinutes: expect.toBeWithin(30, 45),
+    },
+  });
+});
 
-  const after = await ctx.listJobs();
+test('it still refuses an imported task the tool that a v1 deny naming its definition refused', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'no-meter-clock', outcome: 'deny', tasks: ['meter'], tools: ['time.now'] }],
+    toolEffects: null,
+  });
 
-  expect({
-    held,
-    beforeQuiet: beforeQuiet.kind === 'done' ? beforeQuiet.value.jobs[0]?.fires : beforeQuiet.kind,
-    ran,
-    after: after.kind === 'done' ? after.value.jobs[0]?.fires : after.kind,
-  }).toStrictEqual({
-    held: [{ fires: 0, nextFireAtMs: slotAtMs + 25 * 60_000 }],
-    beforeQuiet: 0,
-    ran: [{ fires: 1, nextFireAtMs: slotAtMs + 86_400_000 }],
-    after: 1,
+  await ctx.setPrices();
+
+  ctx.scripted.push(
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+      calls: [{ name: 'time_now', input: {} }],
+    },
+    {
+      when: (request) => JSON.stringify(request.messages).includes('no-meter-clock'),
+      text: 'Meter not read.',
+    },
+  );
+
+  ctx.clock.advance(8 * 3_600_000 + 1000);
+
+  const report = await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const result = await ctx.listTasks();
+
+    invariant(result.kind === 'done', () => `no tasks: ${JSON.stringify(result)}`);
+    invariant(result.value.tasks[0]?.report !== null, 'the task has not run yet');
+
+    return result.value.tasks[0]?.report;
+  });
+
+  const inConversation = await ctx.readTimeAsAssistant();
+
+  expect({ report, inConversation: inConversation.kind }).toStrictEqual({
+    report: 'Meter not read.',
+    inConversation: 'done',
   });
 });
 

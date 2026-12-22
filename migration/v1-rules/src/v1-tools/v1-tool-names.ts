@@ -2,7 +2,13 @@
 export type V1ToolNames = Readonly<
   Record<
     string,
-    | { readonly kind: 'renamed'; readonly operation: string }
+    | {
+        readonly kind: 'renamed';
+        readonly operation: string;
+
+        // The other v1 tools that change something and whose work the operation does too.
+        readonly mergedWith?: readonly string[];
+      }
     | { readonly kind: 'gone'; readonly fix: string; readonly successor?: string }
   >
 >;
@@ -12,13 +18,13 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
   'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
-  'task.start': { kind: 'renamed', operation: 'tasks.start' },
+  'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
-  'task.close': { kind: 'renamed', operation: 'tasks.stop' },
+  'task.close': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.undefine'] },
   'task.message': { kind: 'renamed', operation: 'tasks.message' },
-  'task.define': { kind: 'renamed', operation: 'tasks.schedule' },
-  'task.undefine': { kind: 'renamed', operation: 'tasks.unschedule' },
-  'task.list_definitions': { kind: 'renamed', operation: 'tasks.jobs' },
+  'task.define': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.start'] },
+  'task.undefine': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.close'] },
+  'task.list_definitions': { kind: 'renamed', operation: 'tasks.list' },
   'proposal.list_pending': { kind: 'renamed', operation: 'tasks.questions' },
   'proposal.withdraw': { kind: 'renamed', operation: 'kernel.withdraw' },
   'skill.read': { kind: 'renamed', operation: 'skills.read' },
@@ -30,7 +36,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
   'task.list_runs': {
     kind: 'gone',
-    fix: 'this release lists a task with tasks.list and its schedule with tasks.jobs, so name those',
+    fix: 'this release lists a task and its schedule with tasks.list, so name that',
   },
   'task.report': {
     kind: 'gone',

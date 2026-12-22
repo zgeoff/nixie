@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { toThreadRef } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
@@ -20,7 +19,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
     ['notebook.write', 'notebook.edit', 'notebook.read', 'notebook.list', 'notebook.find'],
-    { cause: [toThreadRef(CONVERSATION_THREAD_ID)] },
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
   return {
@@ -41,6 +40,25 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       invariant(written.kind === 'done', `your write ended ${written.kind}`);
 
       return written.value;
+    },
+    readNowMs: () => testHost.clock.now(),
+    advanceClock: testHost.advanceClock,
+
+    // The first events of these kinds, in the order they were logged.
+    readEventIDs: async (kinds: readonly string[], count: number) => {
+      const eventIDs: string[] = [];
+
+      for await (const event of nixie.you.follow(0, new AbortController().signal)) {
+        if (kinds.includes(event.kind)) {
+          eventIDs.push(event.eventID);
+        }
+
+        if (eventIDs.length === count) {
+          break;
+        }
+      }
+
+      return eventIDs;
     },
     post: async (text: string) => {
       const posted = await nixie.you.act('conversation.post', { text });
@@ -334,5 +352,87 @@ test("it erases a note's words from the owner's transcript once the owner forget
   }).toStrictEqual({
     isTitleShown: false,
     isBodyShown: false,
+  });
+});
+
+test('it leaves the messages and reminders a forgotten note cited, and their activity, as they were', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted.' }]);
+
+  await ctx.post('The kiln cools by noon.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.you.act('reminders.set', {
+    text: 'Glaze the bowls.',
+    dueAtMs: ctx.readNowMs() + 3_600_000,
+  });
+
+  ctx.advanceClock(3_600_000);
+
+  const cited = await ctx.readEventIDs(['reminders.set', 'threads.delivered'], 3);
+  const written = await ctx.writeAsYou({ title: 'Kiln log', body: 'Firing notes.' });
+
+  const links = await Promise.all(
+    cited.map((eventID) =>
+      ctx.you.act('notebook.link', {
+        fromNoteID: written.noteID,
+        to: { kind: 'event', eventID },
+        type: 'cites',
+      }),
+    ),
+  );
+
+  invariant(
+    links.every((link) => link.kind === 'done' && link.value.kind === 'linked'),
+    `the note did not cite every event: ${JSON.stringify(links)}`,
+  );
+
+  const forgot = await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 });
+
+  invariant(
+    forgot.kind === 'done' && forgot.value.kind === 'forgotten',
+    `the forget ended ${JSON.stringify(forgot)}`,
+  );
+
+  const activity = await ctx.you.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+  const messages = await ctx.you.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', `the conversation read ended ${messages.kind}`);
+
+  const left = {
+    reasons: activity.value.records
+      .filter((record) => /^(?:conversation|reminders|notebook)\./u.test(record.operation))
+      .map((record) => [
+        record.operation,
+        new Set(record.rulings.map((ruling) => ruling.ruling.reason.text)),
+      ]),
+    note: await ctx.you.act('notebook.read', { noteID: written.noteID }),
+    texts: messages.value.map((message) => (message.state === 'present' ? message.text : null)),
+    reminders: await ctx.you.act('reminders.list', { include: 'all' }),
+  };
+
+  const forgottenReason = new Set(['The reason for this ruling was forgotten.']);
+
+  expect(left).toStrictEqual({
+    reasons: [
+      ['conversation.post', new Set(['you acted'])],
+      ['reminders.set', new Set(['you acted'])],
+      ['notebook.write', forgottenReason],
+      ['notebook.link', forgottenReason],
+      ['notebook.link', forgottenReason],
+      ['notebook.link', forgottenReason],
+      ['notebook.forget', new Set(['you acted'])],
+    ],
+    note: expect.objectContaining({ kind: 'done', value: { kind: 'not-found' } }),
+    texts: expect.toIncludeAllMembers(['The kiln cools by noon.', 'Glaze the bowls.']),
+    reminders: expect.objectContaining({
+      kind: 'done',
+      value: [expect.objectContaining({ text: 'Glaze the bowls.', state: 'delivered' })],
+    }),
   });
 });

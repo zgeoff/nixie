@@ -39,6 +39,10 @@ const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
+interface RenderedTask extends Omit<PromptContexts['task'], 'persona'> {
+  readonly hasPersona: boolean;
+}
+
 // The owner's persona and prompt overrides, each a versioned item that only the owner changes, and
 // the prompts rendered from them. One per host.
 export function instructions(options: InstructionsOptions = {}) {
@@ -173,10 +177,14 @@ export function instructions(options: InstructionsOptions = {}) {
         held.overrides,
       );
     },
-    renderTask: (context: Omit<PromptContexts['task'], 'persona'>) => {
-      const held = collectHeld();
 
-      return renderPrompt(registry, 'task', { ...context, persona: held.persona }, held.overrides);
+    // The prompt of one task. A task created without the persona reads none.
+    renderTask: (context: RenderedTask) => {
+      const { hasPersona, ...shown } = context;
+      const held = collectHeld();
+      const persona = hasPersona ? held.persona : '';
+
+      return renderPrompt(registry, 'task', { ...shown, persona }, held.overrides);
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
   };

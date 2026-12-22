@@ -1,19 +1,22 @@
 import type { Mismatch } from '@heynixie/v1-import/extension';
-import type { ConversationPlan } from './types.ts';
+import type { ConversationPlan, PlannedMessage } from './types.ts';
 
 // What the staged log holds for one planned message.
 export interface StagedMessage {
   readonly forgotten: boolean;
   readonly text: string | null;
-  readonly sender: string | null;
+  readonly from: PlannedMessage['from'];
   readonly hasShortID: boolean;
   readonly copiedFrom: readonly string[];
-  readonly contextID: string | null;
+  readonly threadID: string | null;
+  readonly isTaken: boolean;
 }
 
 export interface StagedConversation {
   readonly messages: ReadonlyMap<string, StagedMessage>;
-  readonly contextCopies: readonly string[];
+
+  // The v1 session records the thread names, or null while no thread was opened.
+  readonly sessionCopies: readonly string[] | null;
 }
 
 export function collectConversationMismatches(
@@ -31,10 +34,11 @@ export function collectConversationMismatches(
     const expected = {
       forgotten: message.content.kind === 'erased',
       text: message.content.kind === 'present' ? message.content.text : null,
-      sender: message.sender,
+      from: message.from,
       hasShortID: true,
       copiedFrom: [...message.copiedFrom].toSorted(),
-      contextID: plan.contextID,
+      threadID: plan.threadID,
+      isTaken: true,
     };
 
     const actual = { ...found, copiedFrom: [...found.copiedFrom].toSorted() };
@@ -44,13 +48,19 @@ export function collectConversationMismatches(
       : [{ what, detail: 'reads back other than the v1 record it was imported from' }];
   });
 
-  const expectedContext = [...plan.sessionEventIDs].toSorted();
-  const actualContext = [...staged.contextCopies].toSorted();
+  const threadID = plan.threadID;
 
-  if (JSON.stringify(expectedContext) !== JSON.stringify(actualContext)) {
+  if (threadID !== null && staged.sessionCopies === null) {
+    mismatches.push({ what: `thread ${threadID}`, detail: 'missing from the staged store' });
+  }
+
+  const expectedCopies = [...plan.sessionEventIDs].toSorted();
+  const actualCopies = [...(staged.sessionCopies ?? [])].toSorted();
+
+  if (JSON.stringify(expectedCopies) !== JSON.stringify(actualCopies)) {
     mismatches.push({
-      what: `conversation context ${plan.contextID ?? 'none'}`,
-      detail: `links ${String(actualContext.length)} session records where v1 held ${String(expectedContext.length)}`,
+      what: `thread ${threadID ?? 'none'}`,
+      detail: `links ${String(actualCopies.length)} session records where v1 held ${String(expectedCopies.length)}`,
     });
   }
 

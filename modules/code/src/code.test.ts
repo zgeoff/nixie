@@ -3,16 +3,17 @@ import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxFailure } from '@heynixie/sandboxes';
+import { threads } from '@heynixie/threads';
+import { buildBench } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { code } from './code.ts';
 import { createFakeCodeRuntime } from './test-utils/create-fake-code-runtime.ts';
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
-import type { FileMessage } from './types.ts';
 
 async function setupTest() {
   const ranFiles = z.object({ run: z.string(), files: z.array(z.string()) });
@@ -27,10 +28,6 @@ async function setupTest() {
   };
 
   const outside = createOutsideStorage();
-  const delivered: FileMessage[] = [];
-
-  // the reason the receiver gives while it waits; none while it takes each message
-  const waiting: string[] = [];
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
 
@@ -39,38 +36,21 @@ async function setupTest() {
     const service = files.create({
       storage: outside.storage,
       userID: user.id,
-      threadType: 'agent.thread',
+      threadType: 'threads.thread',
       uploads: [],
     });
 
-    // The conversation's receiver, which gives each file to its thread as the message arrives.
-    const feature = code({
-      image: 'code-test',
-      clock,
-      deliver: async (wired, message) => {
-        const [reason] = waiting;
-
-        if (reason !== undefined) {
-          return { kind: 'wait', reason };
-        }
-
-        const refused = await service.give(wired, {
-          fileIDs: message.files,
-          threadID: 'conversation',
-          message: message.source,
-          from: { kind: 'action', action: message.giver },
-        });
-
-        invariant(
-          refused === null,
-          `the conversation refused the file: ${JSON.stringify(refused)}`,
-        );
-
-        delivered.push(message);
-
-        return { kind: 'accepted', receipt: `receipt-${message.key}` };
-      },
+    const threading = threads.create({
+      actorID: assistant.id,
+      userID: user.id,
+      operationsFor: () => ['code.run', 'code.send-file', 'shed.paint'],
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'conversation' },
+      giveFiles: service.giveMarked,
     });
+
+    const bench = buildBench({});
+    const feature = code({ image: 'code-test', clock, threadID: 'conversation' });
 
     const sandboxesService = sandboxes.create({
       runtime: fake.runtime,
@@ -82,8 +62,10 @@ async function setupTest() {
     const shed = createShed();
 
     return {
-      features: [feature, shed.feature],
-      services: [buildSubjectsService('agent', ['thread']), service, sandboxesService],
+      bench,
+      threading,
+      features: [feature, shed.feature, bench.feature],
+      services: [service, sandboxesService, threading],
     };
   };
 
@@ -96,11 +78,16 @@ async function setupTest() {
   });
 
   const running = { host: testHost };
+
+  await testHost.host.writePorts((wired) =>
+    first.bench.work.open(wired, { id: 'conversation', name: 'Conversation', cause: [] }),
+  );
+
   const reach = ['code.run', 'code.send-file', 'shed.paint'] as const;
 
   const inThread = (threadID: string) =>
     testHost.host.capability(assistant, [...reach], {
-      cause: [{ type: 'agent.thread', id: threadID }],
+      cause: [{ type: 'threads.thread', id: threadID }],
     });
 
   const capabilityOfUser = () =>
@@ -129,7 +116,24 @@ async function setupTest() {
     },
     failures,
     outside,
-    delivered,
+
+    // What the user's own view of the conversation shows.
+    readShown: async () => {
+      const shown = await testHost.read(first.bench.feature, (tx) =>
+        first.bench.work.readRecord(tx.wired, 'conversation', { limit: 100 }),
+      );
+
+      return shown.map((message) => ({
+        sender: message.sender,
+        value: message.value,
+        state: message.state,
+        wakes: message.wakesAtMs !== null,
+      }));
+    },
+    endConversation: () =>
+      testHost.host.writePorts((wired) =>
+        first.bench.work.finish(wired, 'conversation', { leave: 'ended' }),
+      ),
 
     // Starts a new host over the same store and runtime, as a start after a kill does: the old
     // host's handle refuses every write from the moment the restart begins.
@@ -148,16 +152,13 @@ async function setupTest() {
       return began.length - gone.length;
     },
     stopThread: (threadID: string) => {
-      const [subjects] = first.services;
+      const owner = first.threading.owner;
 
-      invariant(subjects?.owner !== undefined, 'the subjects service has an owner');
+      invariant(owner !== undefined, 'the threads service has an owner');
 
-      return running.host.write(subjects.owner, (tx) =>
-        tx.stopCause({ type: 'agent.thread', id: threadID }),
+      return running.host.write(owner, (tx) =>
+        tx.stopCause({ type: 'threads.thread', id: threadID }),
       );
-    },
-    holdDeliveries: (reason: string) => {
-      waiting.push(reason);
     },
     user: capabilityOfUser(),
     conversation: inThread('conversation'),
@@ -166,8 +167,8 @@ async function setupTest() {
     conversationThenTask: (taskID: string) =>
       testHost.host.capability(assistant, [...reach], {
         cause: [
-          { type: 'agent.thread', id: 'conversation' },
-          { type: 'agent.thread', id: `tasks/${taskID}` },
+          { type: 'threads.thread', id: 'conversation' },
+          { type: 'threads.thread', id: `tasks/${taskID}` },
         ],
       }),
     writeRun,
@@ -399,24 +400,33 @@ test("it opens a task's file to the conversation only once the task sends it", a
     .act('code.send-file', { file: written.file, caption: 'The beet count' });
 
   const after = await ctx.conversation.act('code.run', input);
+  const shown = await ctx.readShown();
 
-  expect({ before: before.kind, sent, after, delivered: ctx.delivered }).toMatchObject({
+  expect({ before: before.kind, sent, after, shown }).toMatchObject({
     before: 'invalid',
     sent: { kind: 'done', value: { kind: 'sent', file: written.file } },
     after: { kind: 'done', value: { stdout: 'beet' } },
-    delivered: [
+    shown: [
       {
-        key: expect.stringMatching(/^file-sent\//u),
-        text: 'The beet count',
-        source: { type: 'code.run', id: written.run },
-        files: [written.file],
-        giver: {
-          actor: { id: 'assistant', label: 'the assistant' },
-          cause: [{ type: 'agent.thread', id: 'tasks/weekly-harvest' }],
-        },
+        sender: 'code',
+        value: { text: 'The beet count', fileIDs: [written.file] },
+        state: 'present',
+        wakes: false,
       },
     ],
   });
+});
+
+test('it takes back a sent file once the user forgets the code run that wrote it', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/beet.txt', 'beet');
+
+  await ctx.conversation.act('code.send-file', { file: written.file });
+  await ctx.forget({ type: 'code.run', id: written.run });
+
+  const shown = await ctx.readShown();
+
+  expect(shown.map((message) => message.state)).toStrictEqual(['forgotten']);
 });
 
 test('it sends a file that no code run wrote as the source of its own message', async () => {
@@ -425,17 +435,25 @@ test('it sends a file that no code run wrote as the source of its own message', 
 
   await ctx.conversation.act('code.send-file', { file: picture });
 
-  expect(ctx.delivered).toMatchObject([
-    { text: '', source: { type: 'files.file', id: picture }, files: [picture] },
-  ]);
+  const before = await ctx.readShown();
+
+  await ctx.forget({ type: 'files.file', id: picture });
+
+  const after = await ctx.readShown();
+
+  expect({ before, after }).toMatchObject({
+    before: [{ value: { text: '', fileIDs: [picture] }, state: 'present' }],
+    after: [{ state: 'forgotten' }],
+  });
 });
 
 test('it refuses to send a file the thread may not open', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/kale.txt', 'kale');
   const result = await ctx.task('weekly-harvest').act('code.send-file', { file });
+  const shown = await ctx.readShown();
 
-  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+  expect({ result, shown }).toStrictEqual({
     result: {
       kind: 'invalid',
       issues: [
@@ -446,7 +464,7 @@ test('it refuses to send a file the thread may not open', async () => {
         },
       ],
     },
-    delivered: [],
+    shown: [],
   });
 });
 
@@ -457,8 +475,9 @@ test('it refuses to send a file whose stored bytes are damaged, and delivers not
   ctx.damageFile(file);
 
   const result = await ctx.conversation.act('code.send-file', { file });
+  const shown = await ctx.readShown();
 
-  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+  expect({ result, shown }).toStrictEqual({
     result: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -467,7 +486,7 @@ test('it refuses to send a file whose stored bytes are damaged, and delivers not
         message: `The stored copy of the file ${file} is damaged, so nixie cannot read it.`,
       },
     },
-    delivered: [],
+    shown: [],
   });
 });
 
@@ -478,8 +497,9 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
   ctx.outside.held.delete(file);
 
   const result = await ctx.conversation.act('code.send-file', { file });
+  const shown = await ctx.readShown();
 
-  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+  expect({ result, shown }).toStrictEqual({
     result: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -488,29 +508,29 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
         message: `No file ${file} is open to this conversation or task. It may have been forgotten.`,
       },
     },
-    delivered: [],
+    shown: [],
   });
 });
 
-test('it refuses to send a file the conversation does not take yet, and delivers nothing', async () => {
+test('it refuses to send a file once the conversation has ended, and says why', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/parsnip.txt', 'parsnip');
 
-  ctx.holdDeliveries('the conversation is busy');
+  await ctx.endConversation();
 
   const result = await ctx.conversation.act('code.send-file', { file });
+  const shown = await ctx.readShown();
 
-  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+  expect({ result, shown }).toStrictEqual({
     result: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: {
         kind: 'refused',
-        message:
-          'The conversation did not take the file, so nixie sent nothing: the conversation is busy. Call again later to send it.',
+        message: 'The conversation did not take the file, so nixie sent nothing: it has ended.',
       },
     },
-    delivered: [],
+    shown: [],
   });
 });
 
@@ -688,7 +708,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
   });
 
   expect({ result, programs, made: ctx.fake.made.length }).toStrictEqual({
-    result: { kind: 'revoked', cause: { type: 'agent.thread', id: 'tasks/seed-order' } },
+    result: { kind: 'revoked', cause: { type: 'threads.thread', id: 'tasks/seed-order' } },
     programs: [],
     made: 1,
   });
@@ -714,7 +734,7 @@ test('it destroys its sandbox and runs nothing when its thread is forgotten duri
     expect(ctx.fake.gate.waiting).toHaveLength(1);
   });
 
-  await ctx.forget({ type: 'agent.thread', id: 'tasks/seed-order' });
+  await ctx.forget({ type: 'threads.thread', id: 'tasks/seed-order' });
 
   ctx.fake.gate.waiting[0]?.resolve();
 
@@ -903,7 +923,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
     },
     opened: {
       kind: 'refused',

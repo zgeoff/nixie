@@ -1,17 +1,14 @@
 import { expect, test } from 'bun:test';
 import { pickDueStep } from './pick-due-step.ts';
 
-test.each(['scheduled', 'waiting', 'failing'] as const)('it delivers a %s reminder', (state) => {
+test('it delivers a scheduled reminder', () => {
   const row = {
     reminder_id: 'r-1',
     occurrence_id: 'o-1',
     owner_id: 'a-1',
     set_event_id: 'e-1',
     due_at_ms: 10,
-    state,
-    attempts: 0,
-    last_reason_event_id: null,
-    last_reason_seq: null,
+    state: 'scheduled' as const,
     receipt_event_id: null,
     receipt_seq: null,
     created_at_ms: 1,
@@ -28,7 +25,7 @@ test.each([
   ['a delivered reminder', 'delivered', 'o-1'],
   ['a cancelled reminder', 'cancelled', 'o-1'],
   ['another occurrence', 'scheduled', 'o-2'],
-] as const)('it skips %s without calling the receiver', (_name, state, occurrenceID) => {
+] as const)('it skips %s', (_name, state, occurrenceID) => {
   const row = {
     reminder_id: 'r-1',
     occurrence_id: 'o-1',
@@ -36,9 +33,6 @@ test.each([
     set_event_id: 'e-1',
     due_at_ms: 10,
     state,
-    attempts: 0,
-    last_reason_event_id: null,
-    last_reason_seq: null,
     receipt_event_id: null,
     receipt_seq: null,
     created_at_ms: 1,
@@ -50,7 +44,7 @@ test.each([
   });
 });
 
-test('it skips a forgotten reminder without calling the receiver', () => {
+test('it skips a forgotten reminder', () => {
   expect(pickDueStep(undefined, { reminderID: 'r-1', occurrenceID: 'o-1' })).toStrictEqual({
     kind: 'skip',
   });

@@ -3,7 +3,7 @@ import type {
   ReadTx,
   Scope,
   Service,
-  ShortIDs,
+  ServiceContext,
   SubjectRef,
   WiredRead,
   WiredTx,
@@ -35,6 +35,9 @@ export interface MessageReader {
   readonly findOperation: (operation: string) => Listing | null;
 }
 
+// What the words and the tools read of the host once it starts.
+export type SurfaceHost = Pick<ServiceContext, 'shortIDs' | 'findOperation'>;
+
 // What the model reads and does through, such as the regular tools.
 export interface AgentSurface {
   // The tools of one of the feature's threads, read as each step begins.
@@ -63,7 +66,7 @@ export interface AgentOptions<Profile> {
     feature: string,
     threadID: string,
   ) => Promise<ChosenModel<Profile> | null>;
-  readonly buildSurface: (shortIDs: ShortIDs) => AgentSurface;
+  readonly buildSurface: (host: SurfaceHost) => AgentSurface;
 
   // The context sources one of the feature's threads reads, such as memory.
   readonly readContext: (

@@ -13,6 +13,10 @@ export interface CreateConversationOptions {
   // The user's IANA zone now, which a window with a quiet time is in.
   readonly readZone: ReadZone;
 
+  // The time that a wait an import sets counts from, so a window that already had its firing in the
+  // earlier system has none now, or null for any other wait. A running nixie leaves it out.
+  readonly readCarriedAfterMs?: () => number | null;
+
   // Words a message that another feature sent, for the user's own view of the conversation. null when
   // nothing is left to read.
   readonly wordForUser: (wired: WiredRead, message: Message) => Promise<string | null>;

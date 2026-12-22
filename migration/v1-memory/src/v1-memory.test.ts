@@ -179,7 +179,7 @@ test('it imports an item with its short ID, versions, labels, subject, pin and t
       editedAtMs: 6000,
       sources: [
         {
-          source: { type: 'conversation.message', id: ctx.eventIDOf(1) },
+          source: { type: 'threads.message', id: ctx.eventIDOf(1) },
           isForgotten: false,
         },
       ],
@@ -376,7 +376,7 @@ test('it shows the cited message as forgotten once the owner forgets the importe
   expect(named.map((item) => [item.text, item.sources])).toStrictEqual([
     [
       'Waters the ferns on Thursdays',
-      [{ source: { type: 'conversation.message', id: ctx.eventIDOf(1) }, isForgotten: true }],
+      [{ source: { type: 'threads.message', id: ctx.eventIDOf(1) }, isForgotten: true }],
     ],
   ]);
 });

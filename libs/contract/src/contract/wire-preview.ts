@@ -4,7 +4,7 @@ const threadID = z.string();
 const turnID = z.string();
 
 // The model loop's live view of a turn. A stream gets these only when it asks, and a reconnect
-// never replays one: the durable record is the event log.
+// replays none of them: the durable record is the event log.
 export const wirePreview = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('turn-started'), threadID, turnID }),
   z.object({ kind: z.literal('text-delta'), threadID, turnID, text: z.string() }),
@@ -43,4 +43,26 @@ export const wirePreview = z.discriminatedUnion('kind', [
     turnID,
     outcome: z.enum(['finished', 'interrupted', 'failed', 'limit']),
   }),
+
+  // The turn waits to try its model again. A stream that opens during the wait gets this at once.
+  z.object({
+    kind: z.literal('retry-wait'),
+    threadID,
+    reason: z.enum([
+      'overflow',
+      'invalid_request',
+      'auth',
+      'billing',
+      'quota',
+      'account',
+      'model_not_found',
+      'rate_limit',
+      'overloaded',
+      'server_error',
+      'guest',
+      'unknown',
+    ]),
+    nextAtMs: z.int(),
+  }),
+  z.object({ kind: z.literal('retry-wait-ended'), threadID }),
 ]);

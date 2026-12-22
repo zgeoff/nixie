@@ -1,24 +1,44 @@
 import { isRecord } from '@zgeoff/std';
 
-export type ScheduleInput =
-  | { readonly at: string }
+// What a task waits for: a trigger by its full name, and what to ask of it.
+export type TaskWait =
+  | { readonly on: 'time.at'; readonly match: { readonly at: number } }
   | {
-      readonly schedule: {
-        readonly repeat: Readonly<Record<string, unknown>>;
-        readonly hours?: Readonly<Record<string, unknown>>;
-        readonly idleMinutes?: number;
-        readonly zone: string;
-        readonly catchUp: string;
+      readonly on: 'time.repeats';
+      readonly match: {
+        readonly schedule: {
+          readonly repeat: Readonly<Record<string, unknown>>;
+          readonly hours?: Readonly<Record<string, unknown>>;
+          readonly zone: string;
+          readonly catchUp: string;
+        };
+      };
+    }
+  | {
+      readonly on: 'conversation.quiet';
+      readonly match: {
+        readonly from: string;
+        readonly to: string;
+        readonly quietMinutes: number;
+        readonly byDay?: readonly unknown[];
       };
     };
 
-export type SchedulePick =
-  | { readonly kind: 'input'; readonly input: ScheduleInput }
+export interface ZoneFacts {
+  // The user's zone, which every quiet wait reads its hours in.
+  readonly userZone: string;
+
+  // The trigger's zone's offset at the start of 1970.
+  readonly epochOffsetMinutes: number;
+}
+
+export type WaitPick =
+  | { readonly kind: 'input'; readonly input: TaskWait }
   | { readonly kind: 'unrepresentable'; readonly reason: string };
 
-// A v1 trigger in the repeat shape, when the repeat fires at the same times. A repeat counts minutes
+// What a v1 trigger becomes, when the task then starts at the same times. A repeat counts minutes
 // from 1970's local midnight and v1 from the epoch, so the zone's offset must be whole steps.
-export function pickScheduleInput(trigger: unknown, epochOffsetMinutes: number): SchedulePick {
+export function pickWaitInput(trigger: unknown, facts: ZoneFacts): WaitPick {
   if (!isRecord(trigger)) {
     return { kind: 'unrepresentable', reason: 'its trigger is not an object' };
   }
@@ -26,7 +46,7 @@ export function pickScheduleInput(trigger: unknown, epochOffsetMinutes: number):
   const at = trigger['at'];
 
   if (typeof at === 'string') {
-    return { kind: 'input', input: { at } };
+    return { kind: 'input', input: { on: 'time.at', match: { at: Date.parse(at) } } };
   }
 
   const schedule = trigger['schedule'];
@@ -44,13 +64,13 @@ export function pickScheduleInput(trigger: unknown, epochOffsetMinutes: number):
   const idleMinutes = schedule['idleMinutes'];
 
   if (window !== undefined) {
-    return pickQuietWindow(schedule, { window, idleMinutes, base });
+    return pickQuietWindow(schedule, { window, idleMinutes, zone: base.zone, facts });
   }
 
   if (idleMinutes !== undefined) {
     return {
       kind: 'unrepresentable',
-      reason: 'it waits for a quiet conversation outside any window, which v2 schedules cannot say',
+      reason: 'it waits for a quiet conversation outside any window, which v2 cannot say',
     };
   }
 
@@ -60,42 +80,53 @@ export function pickScheduleInput(trigger: unknown, epochOffsetMinutes: number):
 
     return {
       kind: 'input',
-      input: { schedule: { repeat: schedule['repeat'], ...hours, ...base } },
+      input: {
+        on: 'time.repeats',
+        match: { schedule: { repeat: schedule['repeat'], ...hours, ...base } },
+      },
     };
   }
 
-  const repeat = pickRepeat(schedule, epochOffsetMinutes);
+  const repeat = pickRepeat(schedule, facts.epochOffsetMinutes);
 
   return repeat.kind === 'repeat'
-    ? { kind: 'input', input: { schedule: { repeat: repeat.repeat, ...base } } }
+    ? {
+        kind: 'input',
+        input: { on: 'time.repeats', match: { schedule: { repeat: repeat.repeat, ...base } } },
+      }
     : repeat;
 }
 
 interface WindowFields {
   readonly window: unknown;
   readonly idleMinutes: unknown;
-  readonly base: { readonly zone: string; readonly catchUp: string };
+  readonly zone: string;
+  readonly facts: ZoneFacts;
 }
 
-// A v1 window that waits for a quiet conversation fires once a day or week from the window's start,
-// waits within the window, and is skipped once the window ends, as a v2 schedule with hours and
-// idleMinutes does. A window with no wait let a late fire through until its end, which v2 can't say.
+// A v1 window that waits for a quiet conversation fires at most once each day or week, inside the
+// window, as a wait for a quiet conversation does. A window with no quiet time let a late fire
+// through until its end, which v2 can't say.
 function pickQuietWindow(
   schedule: Readonly<Record<string, unknown>>,
   fields: WindowFields,
-): SchedulePick {
+): WaitPick {
   const window = fields.window;
   const idleMinutes = fields.idleMinutes;
 
   if (typeof idleMinutes !== 'number') {
     return {
       kind: 'unrepresentable',
-      reason: 'it fires once in a window of the day, which v2 schedules cannot say',
+      reason: 'it fires once in a window of the day, which v2 cannot say',
     };
   }
 
-  if (!isRecord(window) || typeof window['from'] !== 'string') {
-    return { kind: 'unrepresentable', reason: 'its window has no start' };
+  if (
+    !isRecord(window) ||
+    typeof window['from'] !== 'string' ||
+    typeof window['until'] !== 'string'
+  ) {
+    return { kind: 'unrepresentable', reason: 'its window has no start or no end' };
   }
 
   const every = schedule['every'];
@@ -104,16 +135,24 @@ function pickQuietWindow(
     return { kind: 'unrepresentable', reason: 'its window repeats in a way v2 cannot read' };
   }
 
-  const times = { at: [window['from']] };
-
-  const repeat =
-    every === 'week'
-      ? { frequency: 'weekly', byDay: [schedule['on']], ...times }
-      : { frequency: 'daily', ...times };
+  if (fields.zone !== 'owner' && fields.zone !== fields.facts.userZone) {
+    return {
+      kind: 'unrepresentable',
+      reason: `it waits for a quiet conversation in the zone ${fields.zone}, and v2 reads those hours in yours, which is ${fields.facts.userZone}; create the task again with the hours in your own zone`,
+    };
+  }
 
   return {
     kind: 'input',
-    input: { schedule: { repeat, hours: window, idleMinutes, ...fields.base } },
+    input: {
+      on: 'conversation.quiet',
+      match: {
+        from: window['from'],
+        to: window['until'],
+        quietMinutes: idleMinutes,
+        ...(every === 'week' ? { byDay: [schedule['on']] } : {}),
+      },
+    },
   };
 }
 

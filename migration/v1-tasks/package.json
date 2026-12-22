@@ -15,13 +15,16 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/tasks": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@heynixie/v1-definitions": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/conversation": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/timers": "workspace:*",
+    "@heynixie/time": "workspace:*",
+    "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

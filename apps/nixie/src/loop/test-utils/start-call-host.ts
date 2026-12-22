@@ -7,6 +7,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
+import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 
@@ -116,9 +117,9 @@ export async function startCallHost(plan: CallHostPlan) {
     },
     post: (text: string) => owner.act('conversation.post', { text }),
     startTask: async (name: string, brief: string) => {
-      const task = await owner.act('tasks.start', { name, brief });
+      const task = await owner.act('tasks.create', { name, brief });
 
-      invariant(task.kind === 'done', `the task start ended ${task.kind}`);
+      invariant(task.kind === 'done', `the task create ended ${task.kind}`);
 
       return task.value.taskID;
     },
@@ -132,7 +133,8 @@ export async function startCallHost(plan: CallHostPlan) {
       invariant(taskIDs.length === 1, `the test reads one task, not ${taskIDs.length}`);
 
       // The task's transcript first, so a turn it shows as ended has its report in the others.
-      const task = await readEntries(`tasks/${taskIDs.join('')}`);
+      const threadID = await readRunThreadID(nixie);
+      const task = await readEntries(threadID);
       const conversation = await readEntries(CONVERSATION_THREAD_ID);
       const listed = await owner.act('tasks.list', { include: 'all' });
 
@@ -184,4 +186,17 @@ function buildProbeFeature(plan: CallHostPlan) {
   });
 
   return kit.feature({ operations: { 'probe.wait': wait } });
+}
+
+const THREAD_WAIT_MS = 2000;
+
+// The thread of the test's one run, which carries the task's ID and the run's.
+async function readRunThreadID(nixie: NixieHost): Promise<string> {
+  for await (const event of nixie.you.follow(0, AbortSignal.timeout(THREAD_WAIT_MS))) {
+    if (event.kind === 'threads.opened' && event.subject.id.startsWith('tasks/')) {
+      return event.subject.id;
+    }
+  }
+
+  throw new Error('the task opened no thread');
 }

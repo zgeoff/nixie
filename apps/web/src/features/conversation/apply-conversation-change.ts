@@ -4,6 +4,7 @@ import type {
   EndedCall,
   EndedTurn,
   Message,
+  RetryWait,
   ToolUseEnded,
   TurnCall,
   TurnPreview,
@@ -14,11 +15,15 @@ export interface LiveConversation {
   readonly forgottenIDs: readonly string[];
   readonly turn: TurnPreview | null;
   readonly endedTurns: readonly EndedTurn[];
+
+  // null while the turn doesn't wait for its model
+  readonly retryWait: RetryWait | null;
 }
 
-// read: messages a catch-up read after the newest one shown. forgotten: messages nixie reports
+// opened: the stream opened, and tells again of a wait that is still on. read: messages a catch-up read after the newest one shown. forgotten: messages nixie reports
 // forgotten. preview: one step of the conversation's running turn.
 export type ConversationChange =
+  | { readonly kind: 'opened' }
   | { readonly kind: 'read'; readonly messages: readonly Message[]; readonly youID: string }
   | { readonly kind: 'forgotten'; readonly messageIDs: readonly string[] }
   | { readonly kind: 'preview'; readonly preview: WirePreview };
@@ -28,6 +33,7 @@ export const emptyLiveConversation: LiveConversation = {
   forgottenIDs: [],
   turn: null,
   endedTurns: [],
+  retryWait: null,
 };
 
 export function applyConversationChange(
@@ -36,6 +42,7 @@ export function applyConversationChange(
   newestMessageID: string | null,
 ): LiveConversation {
   return match(change)
+    .with({ kind: 'opened' }, () => ({ ...state, retryWait: null }))
     .with({ kind: 'read' }, (read) => ({
       ...state,
       messages: [...state.messages, ...read.messages],
@@ -66,6 +73,7 @@ function applyPreview(
     .with({ kind: 'turn-started' }, (started) => ({
       ...state,
       turn: { turnID: started.turnID, text: '', calls: [] },
+      retryWait: null,
     }))
     .with({ kind: 'text-delta' }, (delta) => {
       const turn = pickTurn(state.turn, delta.turnID);
@@ -85,9 +93,15 @@ function applyPreview(
 
       return { ...state, turn: { ...turn, calls: endCall(turn.calls, ended) } };
     })
+    .with({ kind: 'retry-wait' }, (wait) => ({
+      ...state,
+      retryWait: { reason: wait.reason, nextAtMs: wait.nextAtMs },
+    }))
+    .with({ kind: 'retry-wait-ended' }, () => ({ ...state, retryWait: null }))
     .with({ kind: 'turn-ended' }, (ended) => ({
       ...state,
       turn: null,
+      retryWait: null,
       endedTurns: [
         ...state.endedTurns,
         {

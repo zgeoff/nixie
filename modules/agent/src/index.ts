@@ -21,6 +21,7 @@ export type {
   ModelThreads,
   ModelThreadsOptions,
   ModelTurnEnd,
+  SurfaceHost,
 } from './loop/service/types.ts';
 
 export type { Outage } from './loop/turn/types.ts';

@@ -24,7 +24,7 @@ test('it gives the very first turn every tool, when a message waited for nixie t
   const [first, second] = running.requests.map((request) => request.tools.map((tool) => tool.name));
 
   expect({ first, isSame: JSON.stringify(first) === JSON.stringify(second) }).toStrictEqual({
-    first: expect.arrayContaining(['tasks_start', 'memory_recall']),
+    first: expect.arrayContaining(['tasks_create', 'memory_recall']),
     isSame: true,
   });
 });

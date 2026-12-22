@@ -1,8 +1,9 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
+import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
-import type { DueResult, DueTime } from '@heynixie/timers';
-import { runReceiver } from './delivery/run-receiver.ts';
+import type { DueTime } from '@heynixie/timers';
+import { reminderDue } from './delivery/reminder-due.ts';
 import { writeDueReminder } from './delivery/write-due-reminder.ts';
 import { buildCancelReminder } from './operations/build-cancel-reminder.ts';
 import { buildForgetReminder } from './operations/build-forget-reminder.ts';
@@ -13,23 +14,25 @@ import { REMINDER_MIGRATIONS } from './schema/reminder-migrations.ts';
 import { reminderProjection } from './state/reminder-projection.ts';
 import type { ReminderOptions, RemindersScope, RemindersTables } from './types.ts';
 
-// One-time reminders. Each occurrence sets a time on the timers service; deliver hands a due
-// occurrence to the receiver, in the timer's transaction. Each call builds its own kit, so every
+// One-time reminders. Each occurrence sets a time on the timers service, and comes to its thread as a
+// message once it is due, in the timer's transaction. Each call builds its own kit, so every
 // host installs a fresh reminders feature.
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
     subjects: { reminder: { shortIDPrefix: 'rem' } },
     migrations: REMINDER_MIGRATIONS,
-    uses: { due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }) },
+    uses: {
+      messages: threads.messages.use({ due: reminderDue }),
+      due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }),
+    },
   });
 
-  const receive = kit.port(runReceiver);
-
-  const ring = (tx: WriteTx<RemindersScope>, due: DueTime): Promise<DueResult> =>
+  const ring = (tx: WriteTx<RemindersScope>, due: DueTime): Promise<void> =>
     writeDueReminder(tx, due, {
-      deliver: (wired, item) => receive(wired, options.deliver, item),
-      zone: options.readZone(),
+      deliver: kit.uses.messages.deliver,
+      threadID: options.threadID,
+      readZone: options.readZone,
     });
 
   const due = kit.uses.due;

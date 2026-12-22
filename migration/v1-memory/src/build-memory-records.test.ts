@@ -8,7 +8,7 @@ function setupTest() {
     identity: {
       actors: { ownerID: 'owner-1', assistantID: 'assistant-1', systemID: 'system-1' },
       citeOf: (sequence: number) =>
-        sequence === 1 ? { type: 'conversation.message' as const, id: 'message-1' } : null,
+        sequence === 1 ? { type: 'threads.message' as const, id: 'message-1' } : null,
       erasedAtOf: () => null,
       newID: () => {
         drawn += 1;
@@ -129,7 +129,7 @@ test('#buildMemoryRecords cites a message, leaves out a record with nothing to c
 
   expect([built.uncited, built.records.map((record) => record.references)]).toStrictEqual([
     [{ itemID: 'item-1', version: 1, sequence: 2 }],
-    [[{ role: 'cites', target: { type: 'conversation.message', id: 'message-1' } }]],
+    [[{ role: 'cites', target: { type: 'threads.message', id: 'message-1' } }]],
   ]);
 });
 

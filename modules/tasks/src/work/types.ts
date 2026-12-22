@@ -68,6 +68,10 @@ export interface CreateTasksOptions {
   // whatever it was given.
   readonly contextOperations?: readonly string[];
 
+  // The ID that the task an import creates next takes, so what the earlier system kept under that ID
+  // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
+  readonly readCarriedTaskID?: () => string | null;
+
   // The user's configured name, such as your human.
   readonly ownerName: string;
   readonly priceAnswer: PriceAnswer;

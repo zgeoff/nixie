@@ -1,5 +1,5 @@
 import { agent } from '@heynixie/agent';
-import type { ModelRequest, Outage } from '@heynixie/agent';
+import type { ModelRequest, Outage, SurfaceHost } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { files } from '@heynixie/files';
@@ -116,8 +116,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   let facts: Facts = { outage: null };
 
   const build = () => {
-    const held: { shortIDs: ShortIDs | null; nowMs: () => number } = {
-      shortIDs: null,
+    const held: { host: SurfaceHost | null; nowMs: () => number } = {
+      host: null,
       nowMs: () => START_MS,
     };
 
@@ -142,14 +142,14 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       readZone: () => Promise.resolve(ZONE),
       wordForUser: (wired, message) => {
-        invariant(held.shortIDs !== null, 'nixie has not started');
+        invariant(held.host !== null, 'nixie has not started');
 
         const word = makeUserWording({
-          surface: buildSurface(held.shortIDs),
+          surface: buildSurface(held.host.shortIDs),
           ownerName: 'your human',
           nowMs: held.nowMs,
           threadID: 'conversation',
-          findOperation: () => null,
+          findOperation: held.host.findOperation,
         });
 
         return word(wired, message);
@@ -232,10 +232,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           contextWindow: model.contextWindow,
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),
-      buildSurface: (shortIDs) => {
-        held.shortIDs = shortIDs;
+      buildSurface: (host) => {
+        held.host = host;
 
-        const surface = buildSurface(shortIDs);
+        const surface = buildSurface(host.shortIDs);
 
         return {
           readTools: async (wired, threadID) => {
@@ -310,9 +310,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     () => listOperations(parts.features, parts.services),
     {
       readShortID: (subject, wired) => {
-        invariant(parts.held.shortIDs !== null, 'nixie has not started');
+        invariant(parts.held.host !== null, 'nixie has not started');
 
-        return parts.held.shortIDs.readShortID(subject, wired);
+        return parts.held.host.shortIDs.readShortID(subject, wired);
       },
       isBrought: () => false,
     },

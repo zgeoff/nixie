@@ -1,10 +1,12 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
+import { threads } from '@heynixie/threads';
 import { CODE_RUN_LIMITS, CODE_RUN_SANDBOX_LIMITS, RUN_SHORT_ID_PREFIX } from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
+import { fileSent } from './operations/file-sent.ts';
 import { CODE_MIGRATIONS } from './schema/code-migrations.ts';
 import { codeProjection } from './state/code-projection.ts';
 import type { CodeOptions, CodeTables } from './types.ts';
@@ -28,7 +30,11 @@ export function code(options: CodeOptions) {
     name: 'code',
     subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX } },
     migrations: CODE_MIGRATIONS,
-    uses: { files: files.use(), ...(runs === null ? {} : { runs }) },
+    uses: {
+      files: files.use(),
+      messages: threads.messages.use({ sent: fileSent }),
+      ...(runs === null ? {} : { runs }),
+    },
   });
 
   const plan = { runs, clock: options.clock, files: kit.uses.files };
@@ -37,7 +43,11 @@ export function code(options: CodeOptions) {
     operations: {
       'code.run': kit.operation(buildRunCode(plan)),
       'code.send-file': kit.operation(
-        buildSendFile({ deliver: options.deliver, files: kit.uses.files }),
+        buildSendFile({
+          deliver: kit.uses.messages.deliver,
+          threadID: options.threadID,
+          files: kit.uses.files,
+        }),
       ),
       'code.forget': kit.operation(buildForgetRun()),
     },

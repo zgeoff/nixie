@@ -55,7 +55,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
     },
     access: 'feature-code',
     start: (uses, context) => {
-      const surface = options.buildSurface(context.shortIDs);
+      const surface = options.buildSurface(context);
 
       const processStart: ProcessStart = {
         atMs: context.clock.now(),

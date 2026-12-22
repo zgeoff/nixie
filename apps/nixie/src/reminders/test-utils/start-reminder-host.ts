@@ -15,18 +15,17 @@ export interface TimerLine {
   readonly attempts: number;
 }
 
-interface JobLine {
+interface TaskLine {
   readonly name: string | null;
   readonly state: string;
-  readonly fires: number;
 }
 
 export interface ReminderHostState {
   readonly timers: readonly TimerLine[];
-  readonly jobs: readonly JobLine[];
+  readonly tasks: readonly TaskLine[];
 }
 
-// Runs inside each write that leaves a job's timer fired, after its writes and before its commit,
+// Runs inside each write that leaves a trigger's timer fired, after its writes and before its commit,
 // with the timers as that write sees them, as a fault point a crash test arms.
 export type AfterTimerFired = (timers: readonly TimerLine[]) => void;
 
@@ -80,19 +79,20 @@ export async function startReminderHost(
   return {
     stop: started.nixie.stop,
 
-    // Schedules a job that repeats on each fifth minute.
-    scheduleRepeatingJob: async (name: string) => {
-      const result = await you.act('tasks.schedule', {
+    // Creates a task that starts on each fifth minute.
+    createRepeatingTask: async (name: string) => {
+      const result = await you.act('tasks.create', {
         name,
         brief: 'Check the gutters, and say what you find.',
-        schedule: {
-          repeat: { frequency: 'minutely', interval: 5, starts: '2026-01-01' },
-          zone: 'UTC',
-          catchUp: 'once',
+        when: {
+          on: 'time.repeats',
+          match: {
+            schedule: { repeat: { frequency: 'minutely', interval: 5, starts: '2026-01-01' } },
+          },
         },
       });
 
-      invariant(result.kind === 'done', `the job was not scheduled: ${JSON.stringify(result)}`);
+      invariant(result.kind === 'done', `the task was not created: ${JSON.stringify(result)}`);
     },
     countRuns: () =>
       opened.store.withReadTransaction(async (tx) => {
@@ -105,17 +105,13 @@ export async function startReminderHost(
         return rows.length;
       }),
     readState: async (): Promise<ReminderHostState> => {
-      const jobs = await you.act('tasks.jobs', { include: 'all' });
+      const listed = await you.act('tasks.list', { include: 'all' });
 
-      invariant(jobs.kind === 'done', `the job list ended ${jobs.kind}`);
+      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
 
       return {
         timers: await readTimers(opened.store),
-        jobs: jobs.value.jobs.map((job) => ({
-          name: job.name,
-          state: job.state,
-          fires: job.fires,
-        })),
+        tasks: listed.value.tasks.map((task) => ({ name: task.name, state: task.state })),
       };
     },
   };
@@ -135,7 +131,7 @@ function armFaultPoint(
         if (afterTimerFired !== null && readArmed()) {
           const timers = await readTimerRows(tx);
 
-          if (timers.some((timer) => timer.key.startsWith('tasks/') && timer.state !== 'pending')) {
+          if (timers.some((timer) => timer.key.startsWith('time/') && timer.state !== 'pending')) {
             afterTimerFired(timers);
           }
         }

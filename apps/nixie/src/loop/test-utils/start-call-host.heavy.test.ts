@@ -193,7 +193,7 @@ test('it ends a tool use a kill cut off as unknown, runs it no more, and answers
         callID: 'call-1',
         name: 'probe_wait',
         isError: true,
-        text: 'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
+        text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
       },
     ],
   });
@@ -232,7 +232,6 @@ test("it answers a task's final request that a kill cut before it committed once
       {
         text: 'Report from the task "Compare kettles":\n\nThe Wren kettle is the quietest.',
         from: 'sender',
-        sender: 'tasks',
       },
     ],
   });
@@ -267,16 +266,20 @@ test("it rolls back a task's final reply, its turn end and its report together w
       held: [
         'tasks.replied',
         'tasks.task',
+        'threads.said',
+        'threads.message',
         'agent.message',
         'agent.thread',
         'tasks.metered',
         'tasks.run',
         'agent.turn-ended',
         'agent.thread',
-        'tasks.read',
-        'tasks.task',
-        'conversation.received',
-        'conversation.message',
+        'threads.delivered',
+        'threads.message',
+        'tasks.run-ended',
+        'tasks.run',
+        'threads.finished',
+        'threads.thread',
         'tasks.ended',
         'tasks.task',
       ],
@@ -290,7 +293,6 @@ test("it rolls back a task's final reply, its turn end and its report together w
       {
         text: 'Report from the task "Compare kettles":\n\nThe Wren kettle is the quietest.',
         from: 'sender',
-        sender: 'tasks',
       },
     ],
   });

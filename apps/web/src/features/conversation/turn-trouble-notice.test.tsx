@@ -1,0 +1,79 @@
+import { expect, test } from 'bun:test';
+import userEvent from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
+
+test('it shows nothing while the turns go well', () => {
+  const rendered = render(
+    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: false, failedSummaries: 0 }} />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.container).toBeEmptyDOMElement();
+});
+
+test('it says that a failed turn waits for you, and tries again when you press Retry', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'conversation.retry': { kind: 'retrying' } });
+
+  const rendered = render(
+    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: true, failedSummaries: 0 }} />,
+    { nixie: stub.nixie },
+  );
+
+  const alert = rendered.getByRole('alert').textContent;
+
+  await user.click(rendered.getByRole('button', { name: 'Retry' }));
+
+  expect({ alert, calls: stub.calls }).toStrictEqual({
+    alert: 'nixie failed to answer. It waits until you retry or send a message.',
+    calls: [{ operation: 'conversation.retry', input: {} }],
+  });
+});
+
+test('it offers Retry while a turn waits for its model', () => {
+  const rendered = render(
+    <TurnTroubleNotice
+      retryWait={{ reason: 'overloaded', nextAtMs: 1_800_000_000_000 }}
+      trouble={{ hasFailedTurn: false, failedSummaries: 0 }}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Retry' })).toBeEnabled();
+
+  expect(rendered.getByRole('alert')).toHaveTextContent(
+    /^nixie failed to answer: the model provider is overloaded\./u,
+  );
+});
+
+test('it says so when the retry does not go through', async () => {
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: true, failedSummaries: 0 }} />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Retry' }));
+
+  const status = await rendered.findByRole('status');
+
+  expect(status).toHaveTextContent(/^The retry did not go through\./u);
+});
+
+test.each([
+  [1, 'nixie failed to summarize the conversation once. It tries again before your next message.'],
+  [
+    3,
+    'nixie failed to summarize the conversation 3 times in a row. It tries again before your next message.',
+  ],
+])('it says that the last %p summaries failed', (failedSummaries, text) => {
+  const rendered = render(
+    <TurnTroubleNotice retryWait={null} trouble={{ hasFailedTurn: false, failedSummaries }} />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('alert')).toHaveTextContent(text);
+});

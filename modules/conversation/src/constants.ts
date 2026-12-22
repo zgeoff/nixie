@@ -8,6 +8,13 @@ export const RECEIVED_KIND = 'conversation.received';
 // The one thread the conversation is, as the loop and the outbox name it.
 export const CONVERSATION_THREAD_ID = 'conversation';
 
+// The feature that opens the thread and sends the user's messages to it, and what the thread is named.
+export const CONVERSATION_FEATURE = 'conversation';
+export const CONVERSATION_THREAD_NAME = 'Conversation';
+
+// The message type of what the user wrote.
+export const POSTED_MESSAGE_TYPE = 'conversation.posted';
+
 // The sender name the loop's replies arrive under.
 export const ASSISTANT_SENDER = 'assistant';
 

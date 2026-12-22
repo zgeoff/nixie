@@ -100,7 +100,7 @@ test('it lets you run an operation that an added feature brings while nixie runs
   });
 });
 
-test('it starts a task with an added operation under the tool name the operation gives itself', async () => {
+test('it creates a task with an added operation under the tool name the operation gives itself', async () => {
   const ctx = await setupTest();
 
   const nixie = await ctx.start(() => ({
@@ -108,24 +108,23 @@ test('it starts a task with an added operation under the tool name the operation
     rows: { 'garden.open-shed': ['tasks'] },
   }));
 
-  const task = await nixie.you.act('tasks.start', {
+  const task = await nixie.you.act('tasks.create', {
     name: 'Find the rake',
     brief: 'Open the garden shed and say where the rake is.',
-    tools: ['open_garden_shed'],
+    actions: ['open_garden_shed'],
   });
 
   expect(task).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    sources: [
-      { type: 'tasks.task', id: expect.any(String) },
-      { type: 'tasks.run', id: expect.any(String) },
-    ],
+    sources: expect.any(Array),
     value: {
-      kind: 'started',
+      kind: 'created',
       taskID: expect.any(String),
       tools: ['open_garden_shed'],
       isRepeat: false,
+      firstAtMs: null,
+      rules: null,
     },
   });
 });

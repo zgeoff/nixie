@@ -265,7 +265,12 @@ test('it writes a message you forgot before the export as a gap with none of its
 
   expect(ctx.readBytes().includes('under the blue pot')).toBe(false);
 
-  expect(ctx.readRows().filter((row) => row['kind'] === 'conversation.posted')).toMatchObject([
+  const delivered = ctx.readRows().filter((row) => row['kind'] === 'threads.delivered');
+
+  // The message, then the line that tells the model you forgot it.
+  expect(delivered.map((row) => row['payload_status'])).toStrictEqual(['erased', 'present']);
+
+  expect(delivered.slice(0, 1)).toMatchObject([
     {
       payload: null,
       payload_status: 'erased',

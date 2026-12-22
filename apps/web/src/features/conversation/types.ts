@@ -34,6 +34,19 @@ export interface EndedTurn {
   readonly afterMessageID: string | null;
 }
 
+// Why the running turn waits to try its model again, and when it does.
+export type RetryWait = Pick<Extract<WirePreview, { kind: 'retry-wait' }>, 'reason' | 'nextAtMs'>;
+
+// One record of the conversation's transcript, newest last.
+export type TranscriptRecord = OutputOf<'agent.transcript'>[number];
+
+// What the last turns came to nothing over: whether the last one failed, with none begun since, and
+// how many summaries in a row failed.
+export interface TurnTrouble {
+  readonly hasFailedTurn: boolean;
+  readonly failedSummaries: number;
+}
+
 export interface OutboxEntry {
   readonly clientMessageID: string;
   readonly text: string;

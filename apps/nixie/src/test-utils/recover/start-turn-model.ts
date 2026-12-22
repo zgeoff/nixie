@@ -18,6 +18,11 @@ export interface TurnModel extends Pick<StubServer, 'url' | 'requests'> {
   readonly holdLastAnswer: () => Promise<void>;
 }
 
+export interface TurnModelOptions {
+  // Calls the tool only for a request that holds these words, and gives any other the last answer.
+  readonly callsFor?: string;
+}
+
 const CALL_ID = 'toolu_1';
 
 // Serves the model's API for turns of one tool call, and refuses any other request. It answers by
@@ -27,6 +32,7 @@ export async function startTurnModel(
   folder: string,
   call: ToolCall,
   lastAnswer: string,
+  options: TurnModelOptions = {},
 ): Promise<TurnModel> {
   const hold: { arrived: PromiseWithResolvers<void> | null } = { arrived: null };
   const keyPath = join(folder, 'model.key');
@@ -58,7 +64,9 @@ export async function startTurnModel(
       return new Promise<never>(() => {});
     }
 
-    const answer = hasResult
+    const isAnswered = hasResult || !body.includes(options.callsFor ?? '');
+
+    const answer = isAnswered
       ? { blocks: [{ type: 'text' as const, text: lastAnswer }], stopReason: 'end_turn' }
       : {
           blocks: [{ type: 'tool_use' as const, id: CALL_ID, ...call }],

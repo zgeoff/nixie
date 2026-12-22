@@ -5,7 +5,7 @@ import { buildMockV1TaskSource } from './test-utils/build-mock-v1-task-source';
 import { buildMockV1TaskTriggerRow } from './test-utils/build-mock-v1-task-trigger-row';
 import { buildMockV1VersionRow } from './test-utils/build-mock-v1-version-row';
 
-test('it plans an armed schedule as a job on the newest task it ran as, and accounts for every other row', () => {
+test('it plans an armed schedule as a task with the ID of the newest one it ran as, and accounts for every other row', () => {
   const source = buildMockV1TaskSource({
     tasks: [
       {
@@ -76,18 +76,22 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
 
   expect(
     collectTaskPlan(source, {
-      taskTools: ['notes_list', 'reminders_set'],
+      taskTools: [
+        { name: 'notes_list', operation: 'notes.list' },
+        { name: 'reminders_set', operation: 'reminders.set' },
+      ],
       ownerZone: null,
       toolRenames: {},
     }),
   ).toStrictEqual({
-    jobs: [
+    tasks: [
       {
         definitionID: 'digest',
-        taskID: 'digest-b',
+        v1TaskID: 'digest-b',
         name: 'Morning digest',
         brief: 'Sum up the overnight mail.\n\nKeep it short.',
-        tools: ['notes_list'],
+        tools: ['notes.list'],
+        isOngoing: false,
         limits: {},
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
@@ -111,7 +115,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
       {
         table: 'tasks',
         reason:
-          "a scheduled task's row; its job's task takes its ID, and its runs stay in imported history",
+          "a scheduled task's row; the task made from it takes its ID, and its runs stay in imported history",
         rows: 1,
       },
       {
@@ -137,12 +141,12 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
       },
       {
         table: 'task_definition_versions',
-        reason: 'a definition version no imported job runs; its records stay in imported history',
+        reason: 'a definition version no imported task runs; its records stay in imported history',
         rows: 1,
       },
       {
         table: 'task_definition_versions',
-        reason: "an armed schedule's definition version; its job converts from it",
+        reason: "an armed schedule's definition version; its task converts from it",
         rows: 1,
       },
     ],
@@ -261,7 +265,7 @@ test.each([
   ],
 ])('it refuses %s', (_case, tables, code) => {
   const plan = collectTaskPlan(buildMockV1TaskSource(tables), {
-    taskTools: ['notes_list'],
+    taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
     ownerZone: null,
     toolRenames: {},
   });
@@ -305,7 +309,7 @@ test('it imports nothing and refuses nothing for a withdrawn schedule, an ended 
     { taskTools: null, ownerZone: null, toolRenames: {} },
   );
 
-  expect({ jobs: plan.jobs, refusals: plan.refusals }).toStrictEqual({ jobs: [], refusals: [] });
+  expect({ tasks: plan.tasks, refusals: plan.refusals }).toStrictEqual({ tasks: [], refusals: [] });
 });
 
 test.each([
@@ -313,7 +317,7 @@ test.each([
     'no tools, with a v2 match for v1 default time tool',
     undefined,
     ['notes_list', 'time_now'],
-    ['time_now'],
+    ['time.now'],
   ],
   [
     'no tools, with no v2 match for the default set',
@@ -325,22 +329,22 @@ test.each([
     "a list with v1's base tools",
     ['task.list', 'task.message', 'task.report', 'notes.list'],
     ['notes_list', 'reminders_set'],
-    ['notes_list'],
+    ['notes.list'],
   ],
   [
     "a list with v1's base tools and the time tool",
     ['task.list', 'task.message', 'task.report', 'time.now'],
     ['notes_list', 'time_now'],
-    ['time_now'],
+    ['time.now'],
   ],
   [
     'a list of SDK names',
     ['mcp__nixie__task_list', 'mcp__nixie__notes.list', 'notes_list', 'reminders.set'],
     ['notes_list', 'reminders_set', 'mail_read'],
-    ['notes_list', 'reminders_set'],
+    ['notes.list', 'reminders.set'],
   ],
 ])(
-  'it gives a v1 definition with %s only the v2 tools that match',
+  'it gives a v1 definition with %s only the operations of the v2 tools that match',
   (_case, listed, taskTools, tools) => {
     const form = JSON.stringify({
       name: 'Digest',
@@ -353,10 +357,14 @@ test.each([
         versions: [buildMockV1VersionRow({ form })],
         triggers: [buildMockV1TaskTriggerRow()],
       }),
-      { taskTools, ownerZone: null, toolRenames: {} },
+      {
+        taskTools: taskTools.map((name) => ({ name, operation: name.replace('_', '.') })),
+        ownerZone: null,
+        toolRenames: {},
+      },
     );
 
-    expect(plan.jobs.map((job) => job.tools)).toStrictEqual([tools]);
+    expect(plan.tasks.map((task) => task.tools)).toStrictEqual([tools]);
   },
 );
 
@@ -371,15 +379,18 @@ test("it gives a v1 tool that v2 renamed its v2 name, and still drops v1's base 
       triggers: [buildMockV1TaskTriggerRow()],
     }),
     {
-      taskTools: ['reminders_set', 'time_now'],
+      taskTools: [
+        { name: 'reminders_set', operation: 'reminders.set' },
+        { name: 'time_now', operation: 'time.now' },
+      ],
       ownerZone: null,
       toolRenames: { 'reminder.set': 'reminders_set', 'task.list': 'tasks_list' },
     },
   );
 
-  expect({ refusals: plan.refusals, tools: plan.jobs.map((job) => job.tools) }).toStrictEqual({
+  expect({ refusals: plan.refusals, tools: plan.tasks.map((task) => task.tools) }).toStrictEqual({
     refusals: [],
-    tools: [['reminders_set', 'time_now']],
+    tools: [['reminders.set', 'time.now']],
   });
 });
 
@@ -393,7 +404,11 @@ test("it names only the listed tools v2 has no match for, past v1's base tools",
       ],
       triggers: [buildMockV1TaskTriggerRow()],
     }),
-    { taskTools: ['notes_list'], ownerZone: null, toolRenames: {} },
+    {
+      taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
+      ownerZone: null,
+      toolRenames: {},
+    },
   );
 
   expect(plan.refusals).toStrictEqual([
@@ -418,13 +433,14 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
   );
 
   expect(plan).toStrictEqual({
-    jobs: [
+    tasks: [
       {
         definitionID: 'digest',
-        taskID: null,
+        v1TaskID: null,
         name: 'Digest',
         brief: 'Sum up the mail.',
         tools: [],
+        isOngoing: false,
         limits: {},
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
@@ -435,7 +451,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
     excluded: [
       {
         table: 'task_definition_versions',
-        reason: "an armed schedule's definition version; its job converts from it",
+        reason: "an armed schedule's definition version; its task converts from it",
         rows: 1,
       },
     ],
@@ -455,10 +471,10 @@ test.each([
     { taskTools: [], ownerZone: null, toolRenames: {} },
   );
 
-  expect(plan.jobs.map((job) => job.afterMs)).toStrictEqual([afterMs]);
+  expect(plan.tasks.map((task) => task.afterMs)).toStrictEqual([afterMs]);
 });
 
-test('it records that the assistant defined a job whose v1 change in force came from the conversation', () => {
+test('it records that the assistant defined a task whose v1 change in force came from the conversation', () => {
   const source = buildMockV1TaskSource({
     versions: [buildMockV1VersionRow()],
     triggers: [buildMockV1TaskTriggerRow()],
@@ -485,23 +501,23 @@ test('it records that the assistant defined a job whose v1 change in force came 
   expect(
     collectTaskPlan(source, { taskTools: [], ownerZone: 'UTC', toolRenames: {} }),
   ).toMatchObject({
-    jobs: [{ definitionID: 'digest', definedBy: 'assistant' }],
+    tasks: [{ definitionID: 'digest', definedBy: 'assistant' }],
     refusals: [],
     excluded: [
       {
         table: 'runtime_task_definitions',
         reason:
-          "the change in force for an imported job; the job's schedule event names who made it",
+          "the change in force for an imported task; the task's first event names who made it",
         rows: 1,
       },
       {
         table: 'runtime_task_definitions',
-        reason: 'a definition change no imported job runs; its records stay in imported history',
+        reason: 'a definition change no imported task runs; its records stay in imported history',
         rows: 1,
       },
       {
         table: 'task_definition_versions',
-        reason: "an armed schedule's definition version; its job converts from it",
+        reason: "an armed schedule's definition version; its task converts from it",
         rows: 1,
       },
     ],
@@ -542,7 +558,7 @@ test('it carries the turn and dollar limits a v1 definition set', () => {
     { taskTools: [], ownerZone: null, toolRenames: {} },
   );
 
-  expect(plan.jobs.map((job) => job.limits)).toStrictEqual([{ turns: 5, dollars: 1.5 }]);
+  expect(plan.tasks.map((task) => task.limits)).toStrictEqual([{ turns: 5, dollars: 1.5 }]);
 });
 
 test('it refuses a schedule whose definition caps calls per tool, which v2 cannot keep', () => {
@@ -556,8 +572,25 @@ test('it refuses a schedule whose definition caps calls per tool, which v2 canno
     { taskTools: [], ownerZone: null, toolRenames: {} },
   );
 
-  expect({ jobs: plan.jobs, codes: plan.refusals.map((refusal) => refusal.code) }).toStrictEqual({
-    jobs: [],
+  expect({ tasks: plan.tasks, codes: plan.refusals.map((refusal) => refusal.code) }).toStrictEqual({
+    tasks: [],
     codes: ['task-call-caps-unported'],
   });
+});
+
+test.each([
+  ['continuing', true],
+  ['fresh', false],
+])('it plans a v1 definition whose context is %s as ongoing: %p', (context, isOngoing) => {
+  const form = JSON.stringify({ name: 'Digest', brief: 'Sum up the mail.', context });
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect(plan.tasks.map((task) => task.isOngoing)).toStrictEqual([isOngoing]);
 });

@@ -94,9 +94,11 @@ async function setupTest() {
 
   const transport = createHTTPTransport({
     you,
+    youOn: () => you,
     actor: { id: 'actor-you', label: 'you' },
     sessions,
     readHeadSeq: you.readHeadSeq,
+    readRetryWait: () => Promise.resolve(null),
     verifyPresence: null,
     clock: createFakeClock({ startMs: 1000 }),
     sessionRecheckMs: 60_000,

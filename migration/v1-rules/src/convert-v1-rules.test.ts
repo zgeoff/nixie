@@ -3,7 +3,7 @@ import { convertV1Rules } from './convert-v1-rules.ts';
 import { buildMockConversionContext } from './test-utils/build-mock-conversion-context.ts';
 import { buildMockV1RuleSource } from './test-utils/build-mock-v1-rule-source.ts';
 
-test("it converts the allow v1 wrote for an approved task to the job's own allow, scoped to the assistant", () => {
+test("it converts the allow v1 wrote for an approved task to the task's own allow, scoped to the assistant", () => {
   const source = buildMockV1RuleSource([
     {
       id: 'task-tidy-notes',
@@ -27,13 +27,13 @@ test("it converts the allow v1 wrote for an approved task to the job's own allow
           actors: ['assistant'],
           effects: ['notebook.write'],
           cause: ['tasks.run'],
-          subjects: [{ type: 'tasks.job', id: 'job-tidy' }],
+          subjects: [{ type: 'tasks.task', id: 'task-tidy' }],
           impact: { destinations: 'none' },
         },
       },
       notes: [
         'approved by the owner in v1 on 2026-12-01, in the change change-task-tidy-notes',
-        "it names the job imported from v1's task tidy-notes",
+        "it names the task imported from v1's task tidy-notes",
       ],
       attention: [
         "v1's @task places become no place outside nixie, so the rule allows less than v1 did",
@@ -359,7 +359,7 @@ test('it carries the rules v1 wrote for an approved task without leaving any out
         input: {
           body: {
             effects: ['notebook.write'],
-            except: [{ subjects: [{ type: 'tasks.job', id: 'job-tidy' }] }],
+            except: [{ subjects: [{ type: 'tasks.task', id: 'task-tidy' }] }],
           },
         },
       },
@@ -446,7 +446,7 @@ test.each([
   });
 });
 
-test("it holds every job's runs for a deny on a task with no imported job", () => {
+test("it holds every task's runs for a deny on a task with no imported task", () => {
   const source = buildMockV1RuleSource([
     { id: 'no-task-mail', outcome: 'deny', tasks: ['weekly-digest'], tools: ['mail.send'] },
   ]);
@@ -466,7 +466,7 @@ test("it holds every job's runs for a deny on a task with no imported job", () =
       },
       notes: ['approved by the owner in v1 on 2026-12-01, in the change change-no-task-mail'],
       attention: [
-        "no v2 job was imported from v1's task weekly-digest, and one may come from a schedule still waiting as a question, so the rule holds every job's runs",
+        "no v2 task was imported from v1's task weekly-digest, and one may come from a schedule still waiting as a question, so the rule holds every task's runs",
       ],
     },
   ]);
@@ -693,17 +693,18 @@ test('it holds every schedule for a v1 deny on policy_widen, and says v1 held on
   ]);
 
   const context = buildMockConversionContext({
-    effects: new Map([['tasks.schedule', []]]),
+    effects: new Map([['tasks.create', []]]),
     v1ToolEffects: new Map([['task.define', ['schedule', 'policy_widen']]]),
     v1PartialEffects: new Map([['task.define', ['policy_widen']]]),
   });
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
     {
-      input: { body: { ruling: 'deny', effects: ['tasks.schedule'] } },
+      input: { body: { ruling: 'deny', effects: ['tasks.create'] } },
       attention: [
         "v1's coarse effects become the v1 tools that declared them",
-        'v1 held task.define on policy_widen only on some calls or on none, so the rule holds more than v1 did: every tasks.schedule',
+        'v2 does what task.define and task.start did with tasks.create, so the rule holds them all',
+        'v1 held task.define on policy_widen only on some calls or on none, so the rule holds more than v1 did: every tasks.create',
       ],
     },
   ]);
@@ -1044,5 +1045,39 @@ test('it excepts every forget of a note from an allow that itself excepts only s
         'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
       ]),
     },
+  ]);
+});
+
+test('it leaves an allow on scheduling tasks out, since v2 creates every task with the same operation', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'schedules', outcome: 'allow', tools: ['task.define', 'mail.send'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['tasks.create', []],
+      ['mail.send', []],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    {
+      input: { body: { ruling: 'allow', effects: ['mail.send'] } },
+      attention: [
+        'left out task.define: v2 does it with tasks.create, which also does what task.start did',
+      ],
+    },
+  ]);
+});
+
+test('it allows creating a task for a v1 rule that allowed both starting and scheduling one', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'tasks', outcome: 'allow', tools: ['task.start', 'task.define'] },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['tasks.create', []]]) });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'allow', effects: ['tasks.create'] } } },
   ]);
 });

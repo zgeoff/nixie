@@ -245,6 +245,41 @@ test('it tells the user why a turn failed, and never as words of the assistant',
   });
 });
 
+test('it tries again after a failed turn once the user presses Retry, and adds no message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'HTTP 401' } }, { text: 'Here now.' });
+
+  await ctx.post({ text: 'Are you there?' });
+  await ctx.act('conversation.retry', {});
+
+  const asked = ctx.requests
+    .at(-1)
+    ?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : []));
+
+  expect({ asked: asked?.join('\n'), texts: await ctx.readTexts() }).toStrictEqual({
+    asked: expect.stringMatching(/Are you there\?[\s\S]*Your human asked you to try again/u),
+    texts: ['Are you there?', expect.stringContaining('could not answer'), 'Here now.'],
+  });
+});
+
+test('it tries at once when the user presses Retry while a turn waits for its model', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Here now.' });
+
+  await ctx.post({ text: 'Are you there?' });
+
+  const waiting = await ctx.readTexts();
+
+  await ctx.act('conversation.retry', {});
+
+  expect({ waiting, texts: await ctx.readTexts() }).toStrictEqual({
+    waiting: ['Are you there?'],
+    texts: ['Are you there?', 'Here now.'],
+  });
+});
+
 test('it shows the user and the model a reminder that came through a pause of nixie', async () => {
   const ctx = await setupTest();
 

@@ -105,7 +105,9 @@ async function writeAction(
     ...(signal === undefined ? {} : { signal }),
   };
 
-  const result = await ports.you.actByName(request.operation, request.input, options);
+  const result = await ports
+    .youOn(scope.caller.sessionID)
+    .actByName(request.operation, request.input, options);
 
   await writeEndedSessions(scope);
 

@@ -64,6 +64,7 @@ export function buildTestNixie(
       capabilities: addRows(tables.capabilities, added.rows),
       grantable: addRows(tables.grantable, added.rows),
       operations: tables.operations,
+      features: tables.features,
     },
     options,
   );

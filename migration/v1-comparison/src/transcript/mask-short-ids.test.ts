@@ -8,7 +8,9 @@ test.each([
   ],
   ['{"kind":"set","reminderID":"rem_lh5q"}', '{"kind":"set","reminderID":"<id>"}'],
   ['{"itemID":"mem_92mm","shortID":"mem_92mm"}', '{"itemID":"<id>","shortID":"<id>"}'],
+  ['{"source":"msg_799q"}', '{"source":"<id>"}'],
   ['Waiting for approval as `qst_7k2m`.', 'Waiting for approval as `<id>`.'],
+  ['- 18:00 · Your human forgot message msg_5l67', '- 18:00 · Your human forgot message <id>'],
 ])('it masks the short ID in %p', (text, expected) => {
   expect(maskShortIDs(text)).toStrictEqual(expected);
 });

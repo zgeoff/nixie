@@ -21,5 +21,8 @@
     "@heynixie/v1-import": "workspace:*",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/conversation": "workspace:*"
   }
 }

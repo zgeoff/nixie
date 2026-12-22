@@ -88,7 +88,8 @@ export function buildCreateTask(
         return refuse({ kind: 'wait-refused', sentence: plan.message } as const);
       }
 
-      const task = plan.kind === 'repeat' ? plan.task : await writeCreated(tx, input, plan.actions);
+      const task =
+        plan.kind === 'repeat' ? plan.task : await writeCreated(tx, parts, input, plan.actions);
 
       const waitRefusal = await writeWait(tx, parts, input, task);
 
@@ -130,10 +131,16 @@ async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): P
 
 async function writeCreated(
   tx: WriteTx<TasksScope>,
+  parts: TaskParts,
   input: CreateTaskInput,
   actions: readonly TaskAction[] | null,
 ): Promise<TaskItemRow> {
-  const subject = tx.newSubject(TASK_SUBJECT_TYPE);
+  const carriedID = parts.options.readCarriedTaskID?.() ?? null;
+
+  const subject =
+    carriedID === null
+      ? tx.newSubject(TASK_SUBJECT_TYPE)
+      : ({ type: TASK_SUBJECT_TYPE, id: carriedID } as const);
 
   await tx.append({
     kind: TASK_KINDS.created,

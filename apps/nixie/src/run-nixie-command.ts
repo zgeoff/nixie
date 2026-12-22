@@ -28,6 +28,8 @@ import { makePreviewRelay } from './loop/make-preview-relay.ts';
 import { pickModelHostDeps } from './model-guest/pick-model-host-deps.ts';
 import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
 import type { ModelFromSettings, ModelHostPorts } from './model-guest/start-model-from-settings.ts';
+import { readOutage } from './outage/read-outage.ts';
+import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
@@ -329,9 +331,14 @@ async function runStart(
     return 1;
   }
 
+  const alivePath = `${settings.dataPath}.alive`;
+
+  const outage = await readOutage(alivePath, deps.clock.now());
+
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
     deniedRanges: settings.deniedRanges,
+    ...(outage === null ? {} : { outage }),
     onUpdate: previews.writeUpdate,
     onWorkerFailure: (failure) => {
       io.print(`worker warning: ${failure.worker}: ${failure.reason}`);
@@ -404,6 +411,16 @@ async function runStart(
     return 1;
   }
 
+  const stopHeartbeat = startHeartbeat({
+    path: alivePath,
+    clock: deps.clock,
+    onError: (error) => {
+      io.print(
+        `warning: could not write when nixie was last alive to ${alivePath}: ${String(error)}`,
+      );
+    },
+  });
+
   served?.attach(nixie);
   io.print(`running ${settings.dataPath}`);
 
@@ -412,6 +429,7 @@ async function runStart(
   }
 
   await io.stopRequested;
+  await stopHeartbeat();
 
   await served?.server.stop();
   await socket.socket.stop();
