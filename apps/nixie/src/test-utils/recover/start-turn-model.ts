@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { startStubServer } from '@zgeoff/testing/server';
 import type { StubServer } from '@zgeoff/testing/server';
+import { readModelToolResult } from '../read-model-tool-result.ts';
 
 export interface ToolCall {
   readonly name: string;
@@ -17,9 +18,11 @@ export interface TurnModel extends Pick<StubServer, 'url' | 'requests'> {
   readonly holdLastAnswer: () => Promise<void>;
 }
 
-// Serves the model's API for turns of one tool call: a request with no tool result gets the call,
-// and one that holds a result gets lastAnswer. It answers by what a request holds, so a turn that
-// nixie repeats after a restart gets the same answers. It writes the key files in folder.
+const CALL_ID = 'toolu_1';
+
+// Serves the model's API for turns of one tool call, and refuses any other request. It answers by
+// whether a request holds the call's result, so a turn that nixie repeats after a restart gets the
+// same answers. It writes the key files in folder.
 export async function startTurnModel(
   folder: string,
   call: ToolCall,
@@ -33,9 +36,18 @@ export async function startTurnModel(
   await writeFile(tokenPath, 'unused');
 
   const server = startStubServer(async (request) => {
+    const path = new URL(request.url).pathname;
+
+    if (request.method !== 'POST' || path !== '/v1/messages') {
+      return new Response(
+        `the turn model answers only POST /v1/messages, and got ${request.method} ${path}`,
+        { status: 404 },
+      );
+    }
+
     const body = await request.text();
 
-    const hasResult = body.includes('"tool_result"');
+    const hasResult = readModelToolResult(body, CALL_ID) !== null;
     const arrived = hold.arrived;
 
     if (hasResult && arrived !== null) {
@@ -49,7 +61,7 @@ export async function startTurnModel(
     const answer = hasResult
       ? { blocks: [{ type: 'text' as const, text: lastAnswer }], stopReason: 'end_turn' }
       : {
-          blocks: [{ type: 'tool_use' as const, id: 'toolu_1', ...call }],
+          blocks: [{ type: 'tool_use' as const, id: CALL_ID, ...call }],
           stopReason: 'tool_use',
         };
 

@@ -11,10 +11,11 @@ async function setupTest() {
 
   return {
     model,
-    ask: async (content: string) => {
+    ask: async (block: Readonly<Record<string, unknown>>, signal?: AbortSignal) => {
       const response = await fetch(`${model.url}/v1/messages`, {
         method: 'POST',
-        body: JSON.stringify({ messages: [{ role: 'user', content: [{ type: content }] }] }),
+        body: JSON.stringify({ messages: [{ role: 'user', content: [block] }] }),
+        signal: signal ?? null,
       });
 
       return response.text();
@@ -24,9 +25,14 @@ async function setupTest() {
 
 test('it calls the tool until a request holds a result, then gives the last answer', async () => {
   const ctx = await setupTest();
-  const first = await ctx.ask('text');
-  const again = await ctx.ask('text');
-  const last = await ctx.ask('tool_result');
+  const first = await ctx.ask({ type: 'text', text: 'Water the ferns.' });
+  const again = await ctx.ask({ type: 'text', text: 'tool_result' });
+
+  const last = await ctx.ask({
+    type: 'tool_result',
+    tool_use_id: 'toolu_1',
+    content: 'watered',
+  });
 
   expect(first).toInclude('garden_water');
   expect(again).toBe(first);
@@ -38,13 +44,30 @@ test('it leaves one request for the last answer open, and answers the next', asy
   const ctx = await setupTest();
 
   const arrived = ctx.model.holdLastAnswer();
-  const held = ctx.ask('tool_result');
+  const result = { type: 'tool_result', tool_use_id: 'toolu_1', content: 'watered' };
+
+  // an answer within this time settles the request before its signal can
+  const held = Promise.allSettled([ctx.ask(result, AbortSignal.timeout(250))]);
 
   await arrived;
 
-  const next = await ctx.ask('tool_result');
-  const first = await Promise.race([held, Promise.resolve('still open')]);
+  const next = await ctx.ask(result);
+  const [first] = await held;
 
   expect(next).toInclude('The ferns are watered.');
-  expect(first).toBe('still open');
+  expect(first).toMatchObject({ status: 'rejected', reason: { name: 'TimeoutError' } });
+});
+
+test.each([
+  { method: 'GET', path: '/v1/messages' },
+  { method: 'POST', path: '/v1/models' },
+])('it refuses $method $path and names it', async (row) => {
+  const ctx = await setupTest();
+  const response = await fetch(`${ctx.model.url}${row.path}`, { method: row.method });
+  const text = await response.text();
+
+  expect({ status: response.status, text }).toStrictEqual({
+    status: 404,
+    text: `the turn model answers only POST /v1/messages, and got ${row.method} ${row.path}`,
+  });
 });
