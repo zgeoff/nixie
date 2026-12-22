@@ -79,7 +79,7 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Show in `describe` every field the user's answer depends on. The kernel draws it again when the
   user answers, and answers `stale` when it changed, so the user never approves something they
   didn't see. Set `basis` for a change no field shows. Return words for an item that is gone,
-  because activity keeps a new drawing once `apply` forgets the item.
+  because activity keeps a new drawing once `apply` forgets one that `describe` read.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild
   from the log gives the same rows.
