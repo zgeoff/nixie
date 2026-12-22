@@ -319,7 +319,7 @@ test('it retries a refused credential on a thread with a run', () => {
   });
 });
 
-test('it counts the failed requests of a thread with a run across the whole turn', () => {
+test('it counts the failed requests of a thread with a run from the last answer', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -334,10 +334,77 @@ test('it counts the failed requests of a thread with a run across the whole turn
   );
 
   expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
-    kind: 'end-turn',
+    kind: 'request',
     turnID: 't-1',
-    end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
+    cutBy: null,
   });
+});
+
+test.each([
+  {
+    title: 'goes on after failures at requests 5, 30 and 60 with every other one answered',
+    requests: Array.from({ length: 60 }, (_, index) =>
+      [5, 30, 60].includes(index + 1) ? 'failed' : 'answered',
+    ),
+    step: 'request',
+  },
+  {
+    title: 'ends at the third failure in a row',
+    requests: ['answered', 'failed', 'failed', 'failed'],
+    step: 'end-turn',
+  },
+  {
+    title: 'ends at the third failure in a row when a message joined between them',
+    requests: ['failed', 'failed', 'joined', 'failed'],
+    step: 'end-turn',
+  },
+  {
+    title: 'lets the first cut after an answer go free again',
+    requests: ['cut', 'cut', 'cut', 'answered', 'cut', 'cut', 'cut'],
+    step: 'request',
+  },
+  {
+    title: 'ends at the fourth cut after an answer',
+    requests: ['cut', 'answered', 'cut', 'cut', 'cut', 'cut'],
+    step: 'end-turn',
+  },
+  {
+    title: 'ends at the third failure when a summary came between them',
+    requests: ['failed', 'failed', 'summarised', 'failed'],
+    step: 'end-turn',
+  },
+  {
+    title: 'counts no cut summary',
+    requests: ['failed', 'failed', 'cut-summary', 'cut-summary', 'cut-summary'],
+    step: 'request',
+  },
+] as const)('it $title, on a thread with a run and a limit of 3', (row) => {
+  const ctx = setupTest();
+
+  const parts = {
+    answered: (id: string) => [ctx.started(id), ctx.calls(id, [`c-${id}`]), ctx.ended(`c-${id}`)],
+    failed: (id: string) => [ctx.started(id), ctx.failed(id, 'rate_limit')],
+    cut: (id: string) => [ctx.started(id), ctx.cut(id)],
+    joined: () => [ctx.input()],
+    summarised: (id: string) => [
+      ctx.compacting(id),
+      { kind: 'compacted', turnID: 't-1', requestID: id } satisfies RecordSpec,
+    ],
+    'cut-summary': (id: string) => [ctx.compacting(id), ctx.cut(id, 'compaction')],
+  };
+
+  const records = ctx.build(
+    ctx.input(),
+    ...row.requests.flatMap((request, index) => parts[request](`r-${index + 1}`)),
+  );
+
+  const facts = {
+    ...ctx.facts,
+    requestLimit: null,
+    settings: { ...ctx.facts.settings, unansweredLimit: 3 },
+  };
+
+  expect(pickStep(records, facts).kind).toBe(row.step);
 });
 
 test.each([

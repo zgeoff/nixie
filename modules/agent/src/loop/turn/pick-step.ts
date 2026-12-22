@@ -388,7 +388,9 @@ function pickRequestStep(
     return failTurn(turnID, { kind: 'model', error: lastEnd.error });
   }
 
-  const unanswered = facts.isLasting ? countTrailingCuts(ends) : countTurnFailures(turn);
+  const unanswered = facts.isLasting
+    ? countTrailingCuts(ends)
+    : countTurnFailures(turn.filter((record) => record.seq > (lastMessage?.seq ?? 0)));
 
   if (unanswered >= settings.unansweredLimit) {
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
@@ -476,13 +478,13 @@ function countTrailingCuts(ends: readonly LoopRecord[]): number {
   return ends.length - lastOther - 1;
 }
 
-// A failed request counts across the whole turn, an answer between them or not, and the first
-// request a restart cut is free, as each later cut is not: v1 counted a task step's errors so.
-function countTurnFailures(turn: readonly LoopRecord[]): number {
+// A failed request counts from the model's last answer, and so does each cut after the first, which
+// is free: v1 counted a task step's errors so. A summary's request counts for nothing.
+function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   let errors = 0;
   let cuts = 0;
 
-  for (const record of turn) {
+  for (const record of sinceAnswer) {
     if (
       record.kind === 'request-ended' &&
       record.error !== null &&
@@ -492,7 +494,7 @@ function countTurnFailures(turn: readonly LoopRecord[]): number {
       errors += 1;
     }
 
-    if (record.kind === 'request-ended' && record.error === null) {
+    if (record.kind === 'request-ended' && record.error === null && record.purpose === 'turn') {
       cuts += 1;
     }
   }
