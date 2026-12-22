@@ -160,36 +160,54 @@ async function setupTest() {
 
       return Buffer.from(row.payload).toString('latin1');
     },
-    readSentences: async (operation: string) => {
+    readSummaries: async (operation: string) => {
       const activity = await you.act('kernel.activity', {});
 
       invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
 
       return activity.value.records
         .filter((record) => record.operation === operation)
-        .map((record) => record.summary?.sentence);
+        .map((record) => record.summary);
     },
   };
 }
 
 test.each([
-  ['message', 'Forget a message and the records it copied'],
-  ['reminder', 'Forget a reminder'],
-  ['note', "Forget a note you can't read: it is private, or gone"],
-  ['task', 'Forget a task'],
+  [
+    'message',
+    {
+      sentence: 'Forget a message and the records it copied',
+      fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
+    },
+  ],
+  [
+    'reminder',
+    {
+      sentence: 'Forget a reminder',
+      fields: [{ label: 'Reminder', value: 'gone, or not yours to see' }],
+    },
+  ],
+  ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
+  [
+    'task',
+    {
+      sentence: 'Forget a task',
+      fields: [{ label: 'Task', value: expect.stringMatching(/^[\da-f-]{36}$/u) }],
+    },
+  ],
 ] as const)(
   'it keeps no words of a %s you forget, and still says that you forgot it',
-  async (item, sentence) => {
+  async (item, summary) => {
     const ctx = await setupTest();
     const [operation, input] = await ctx.seed[item]();
     const forgotten = await ctx.you.actByName(operation, input);
     const held = await ctx.readWithWord('marigold');
-    const sentences = await ctx.readSentences(operation);
+    const summaries = await ctx.readSummaries(operation);
 
-    expect({ forgotten: forgotten.kind, held, sentences }).toStrictEqual({
+    expect({ forgotten: forgotten.kind, held, summaries }).toStrictEqual({
       forgotten: 'done',
       held: { found: [], notes: [], kept: [] },
-      sentences: [sentence],
+      summaries: [summary],
     });
   },
 );
@@ -212,28 +230,46 @@ test('it leaves no expired result in the write-ahead log', async () => {
 });
 
 test.each([
-  ['message', 'Forget a message and the records it copied'],
-  ['reminder', 'Forget a reminder'],
-  ['note', "Forget a note you can't read: it is private, or gone"],
-  ['task', 'Forget a task'],
+  [
+    'message',
+    {
+      sentence: 'Forget a message and the records it copied',
+      fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
+    },
+  ],
+  [
+    'reminder',
+    {
+      sentence: 'Forget a reminder',
+      fields: [{ label: 'Reminder', value: 'gone, or not yours to see' }],
+    },
+  ],
+  ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
+  [
+    'task',
+    {
+      sentence: 'Forget a task',
+      fields: [{ label: 'Task', value: expect.stringMatching(/^[\da-f-]{36}$/u) }],
+    },
+  ],
 ] as const)(
   'it keeps no words of a %s once you approve its forget, and still says that it was forgotten',
-  async (item, sentence) => {
+  async (item, summary) => {
     const ctx = await setupTest();
     const [operation, input] = await ctx.seed[item]();
     const asked = await ctx.assistant.actByName(operation, input);
     const answered = await ctx.approveOpenQuestion();
     const held = await ctx.readWithWord('marigold');
-    const sentences = await ctx.readSentences(operation);
+    const summaries = await ctx.readSummaries(operation);
 
-    expect({ asked: asked.kind, answered, held, sentences }).toStrictEqual({
+    expect({ asked: asked.kind, answered, held, summaries }).toStrictEqual({
       asked: 'asked',
       answered: expect.objectContaining({
         kind: 'done',
         value: { kind: 'answered', result: expect.objectContaining({ kind: 'done' }) },
       }),
       held: { found: [], notes: [], kept: [] },
-      sentences: [sentence],
+      summaries: [summary],
     });
   },
 );
