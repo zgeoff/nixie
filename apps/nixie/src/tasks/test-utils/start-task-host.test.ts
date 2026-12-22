@@ -248,6 +248,47 @@ test('it starts no call or request past the limit of turns, and goes on once you
   });
 });
 
+test.each([
+  {
+    title: 'only its dollars',
+    limits: { turns: 1, dollars: 10 },
+    raise: { dollars: 11 },
+    reached: { limit: 'turns', used: 1 },
+  },
+  {
+    title: 'its dollars to less than it spent',
+    limits: { dollars: 1 },
+    raise: { dollars: 1.5 },
+    reached: { limit: 'dollars', used: 2 },
+  },
+])('it keeps a run held that is still at a limit once you raise $title', async (row) => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = 2;
+
+  ctx.script(
+    {
+      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: row.limits });
+  const raised = await ctx.attempt('tasks.raise-limits', { taskID, ...row.raise });
+  const task = await ctx.readTask(taskID);
+
+  expect({ raised, state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    raised: expect.objectContaining({
+      kind: 'refused',
+      refusal: { kind: 'still-at-limit', ...row.reached },
+    }),
+    state: 'limited',
+    requests: 1,
+  });
+});
+
 test('it holds a run at its dollar limit', async () => {
   const ctx = await startTaskHost();
 
