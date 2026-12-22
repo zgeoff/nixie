@@ -3,14 +3,14 @@ import invariant from 'tiny-invariant';
 import type { ReminderRow, ReminderView, RemindersScope } from '../types.ts';
 import { parseEventText } from './parse-event-text.ts';
 
-// Opens the text, the last reason and the receipt for rows the caller already filtered on indexed columns. A
-// damaged event fails the read, so a reminder is never shown without its text or silently dropped.
+// Opens the text and the receipt for rows the caller already filtered on indexed columns. A damaged
+// event fails the read, so a reminder is never shown without its text or silently dropped.
 export async function readReminderViews(
   tx: ReadTx<RemindersScope>,
   rows: readonly ReminderRow[],
 ): Promise<ReminderView[]> {
   const eventIDs = rows.flatMap((row) =>
-    [row.set_event_id, row.last_reason_event_id, row.receipt_event_id].filter((id) => id !== null),
+    [row.set_event_id, row.receipt_event_id].filter((id) => id !== null),
   );
 
   const payloads = await tx.readPayloads(eventIDs);
@@ -36,8 +36,6 @@ function buildReminderView(row: ReminderRow, payloads: Payloads): ReminderView {
     text: text.text,
     dueAtMs: row.due_at_ms,
     state: row.state,
-    attempts: row.attempts,
-    lastReason: findLastReason(row, payloads),
     receipt: findReceipt(row, payloads),
     createdAtMs: row.created_at_ms,
     settledAtMs: row.settled_at_ms,
@@ -56,22 +54,6 @@ function describeUnreadable(
   text: { readonly kind: 'erased' } | { readonly kind: 'damaged'; readonly detail: string },
 ): string {
   return text.kind === 'erased' ? 'its set event is erased but the row remains' : text.detail;
-}
-
-function findLastReason(row: ReminderRow, payloads: Payloads): string | null {
-  const eventID = row.last_reason_event_id;
-
-  if (eventID === null) {
-    return null;
-  }
-
-  const reason = parseEventText(getOpened(payloads, eventID), eventID, 'reason');
-
-  if (reason.kind === 'damaged') {
-    throw new Error(`reminder ${row.reminder_id} has an unreadable reason: ${reason.detail}`);
-  }
-
-  return reason.kind === 'present' ? reason.text : null;
 }
 
 // An occurrence imported as already delivered has a delivered event with no receipt.

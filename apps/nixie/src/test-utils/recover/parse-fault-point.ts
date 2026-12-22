@@ -8,7 +8,7 @@ export interface FaultPoint {
   readonly name: string;
   readonly moment: (typeof FAULT_MOMENTS)[number];
 
-  // the kind of an event that the transaction appends, such as conversation.posted
+  // the kind of an event that the transaction appends, such as threads.delivered
   readonly eventKind: string;
 }
 

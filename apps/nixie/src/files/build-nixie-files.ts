@@ -1,6 +1,6 @@
-import { AGENT_THREAD_TYPE } from '@heynixie/agent';
 import { files } from '@heynixie/files';
 import type { FileStorage, FilesService } from '@heynixie/files';
+import { pickTaskThreadID } from '@heynixie/tasks';
 import type { Actors } from '../start/types.ts';
 import { NIXIE_UPLOADS } from './constants.ts';
 
@@ -13,12 +13,13 @@ const NO_STORAGE: FileStorage = {
 };
 
 // The files service of the standard distribution: you open any file, and a thread opens the files
-// it made or was given.
+// it made or was given. Each run of a one-off opens the files that an import gave its task, too.
 export function buildNixieFiles(actors: Actors, storage: FileStorage | null): FilesService {
   return files.create({
     storage: storage ?? NO_STORAGE,
     userID: actors.owner.id,
-    threadType: AGENT_THREAD_TYPE,
+    threadType: 'threads.thread',
+    pickSharedThread: pickTaskThreadID,
     uploads: NIXIE_UPLOADS,
   });
 }

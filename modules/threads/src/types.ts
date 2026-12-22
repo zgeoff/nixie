@@ -32,6 +32,14 @@ export interface MessageWords<V = unknown> {
 
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
   readonly isForUser?: true;
+
+  // Only the thread itself reads it, such as news of something it should know. The user's own view
+  // leaves it out.
+  readonly isForThread?: true;
+
+  // Its value holds words as text's does, in text, with fileIDs and pasted beside them, so
+  // threads.read shows it and a search finds it. Left out, the record takes it for facts.
+  readonly hasWords?: true;
 }
 
 // A value as a model reads it: an ID and a time are text by then.
@@ -68,11 +76,30 @@ export interface Message<V = unknown> {
 
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+
+  // When what it tells of was due, where that is not when it came. A thread held since then counts
+  // it as work that waited.
+  readonly dueAtMs?: number;
   readonly from: Sender;
   readonly answers: string | null;
 
+  // Set on the first message of each thread whose messages, of those a step reads together, came past
+  // the wake limit and so woke nobody.
+  readonly pastLimit?: PastLimit;
+
   // The type that declared it, or null when its feature is no longer installed.
   readonly [typeKey]: AnyMessageType | null;
+}
+
+export interface PastLimit {
+  // How many of the thread's messages came past the limit, this one included.
+  readonly count: number;
+
+  // The message that woke the step, or null for a step that goes on with earlier work.
+  readonly wokenBy: Message | null;
+
+  // Whether a message from this step would wake the thread that sent them.
+  readonly canReplyWake: boolean;
 }
 
 // user is only ever the actor the distribution names as the user. A screen or any other actor has a
@@ -103,6 +130,9 @@ export interface Delivery<V> {
   // Who it is from, when it isn't the feature itself: the action that sends it, as tx.action, or
   // another thread.
   readonly from?: { readonly action: SendingAction } | { readonly thread: string };
+
+  // When what it tells of was due, such as a time that came while nixie was held.
+  readonly dueAtMs?: number;
 
   // It expects an answer. The asking thread hears if the other one ends without giving it.
   readonly asks?: true;
@@ -229,7 +259,6 @@ export interface RunnerOptions<S extends Scope> {
 
 export interface NewThread {
   readonly id: string;
-  readonly name: string;
 
   // What the thread is for, such as a task. It is in the cause of each action.
   readonly cause: readonly SubjectRef[];
@@ -320,6 +349,9 @@ export interface Trigger<Match = unknown, V = unknown> {
   // The waiter hears it and decides.
   readonly whileRunning: 'skip' | 'count';
 
+  // It comes once for each wait, such as one time. Left out, it may come again.
+  readonly comesOnce?: true;
+
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;
@@ -386,6 +418,9 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // setter's commit, as the feature, such as to set a timer for the wait.
   readonly onWaitSet?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
 
+  // When a wait may next fire, where the feature knows that ahead, or null.
+  readonly readNextAtMs?: (tx: ReadTx<S>, wait: Wait) => Promise<number | null>;
+
   // Nobody waits under the wait any more, or it heard its last firing. Runs in the stopper's commit,
   // as the feature.
   readonly onWaitStopped?: (tx: WriteTx<S>, wait: StoppedWait) => Promise<void>;
@@ -411,6 +446,9 @@ export interface Firing<Match = unknown, V = unknown> {
 
     // Forgetting any of them erases what the message says.
     readonly copies: readonly SubjectRef[];
+
+    // When it was due, where that is not when it came.
+    readonly dueAtMs?: number;
   };
 }
 
@@ -516,6 +554,12 @@ export interface WaitView {
   // false while nothing offers the trigger, or the waiter may not wait for it.
   readonly canFire: boolean;
   readonly broken: WaitBreak | null;
+
+  // Its trigger comes only once, so nothing more follows the firing it waits for.
+  readonly comesOnce: boolean;
+
+  // When it may next fire, or null when what it waits for has no time that is known ahead.
+  readonly nextAtMs: number | null;
 }
 
 export interface Waits {

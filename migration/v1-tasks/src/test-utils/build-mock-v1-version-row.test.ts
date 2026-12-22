@@ -5,7 +5,7 @@ test('it builds a digest version with the given fields in place', () => {
   expect(buildMockV1VersionRow({ files: 'not json' })).toStrictEqual({
     definition_hash: 'h1',
     definition_id: 'digest',
-    form: '{"name":"Digest","brief":"Sum up the mail."}',
+    form: '{"name":"Digest","brief":"Sum up the mail.","report":"wake"}',
     files: 'not json',
   });
 });

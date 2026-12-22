@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 
@@ -9,7 +8,7 @@ async function setupTest() {
   const nixie = testHost.nixie;
 
   const conversation = nixie.host.capability(nixie.actors.assistant, ['rules.propose-mandate'], {
-    cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
   });
 
   return {

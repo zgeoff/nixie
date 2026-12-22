@@ -44,6 +44,10 @@ export function buildContext(
     input: contextInput,
     output: contextOutput,
     content: ['text'],
+
+    // The text is a copy of the turn's messages. The record of this action names none of them, so a
+    // forget of one couldn't erase it there.
+    secret: { input: ['text'] },
     impact: () => READS_MEMORY,
     describe: () => ({
       sentence: 'Read the memory for a turn',

@@ -253,6 +253,10 @@ export interface ReadTx<S extends Scope> {
   readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
   readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
 
+  // Those of this feature's own events whose words went because a result they quote grew too old, and
+  // not because someone forgot it.
+  readonly readExpired: (eventIDs: readonly EventID[]) => Promise<ReadonlySet<EventID>>;
+
   // Whether the log holds the subject, so an operation can refuse an ID that names nothing.
   readonly readSubjectState: (subject: SubjectRef) => Promise<SubjectState>;
   readonly nowMs: number;

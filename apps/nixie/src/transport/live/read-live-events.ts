@@ -48,8 +48,13 @@ export async function* readLiveEvents(
     const events = log[Symbol.asyncIterator]();
     let next: Promise<IteratorResult<EventEnvelope>> | null = null;
     let checkedAtMs = ports.clock.now();
+    const retryWait = follow.previews ? await ports.readRetryWait() : null;
 
     yield { kind: 'opened', headSeq };
+
+    if (retryWait !== null) {
+      yield { kind: 'preview', preview: retryWait };
+    }
 
     while (!stop.signal.aborted) {
       yield* subscription.take();

@@ -1,0 +1,558 @@
+import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { startAssistantHost } from './start-assistant-host.ts';
+import type { AssistantHostOptions } from './start-assistant-host.ts';
+
+async function setupTest(options: AssistantHostOptions = {}) {
+  const host = await startAssistantHost(options);
+
+  // The words of each message the user sees.
+  const readTexts = async () => {
+    const read = await host.read();
+
+    const page = z.array(z.object({ text: z.string().optional() })).parse(read);
+
+    return page.map((message) => message.text ?? null);
+  };
+
+  return { ...host, readTexts };
+}
+
+test('it keeps what the user wrote and what the assistant said', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Water them tonight.' });
+
+  const messageID = await ctx.post({ text: 'The beans look dry.' });
+  const answered = await ctx.read();
+
+  expect(answered).toStrictEqual([
+    {
+      messageID,
+      atMs: ctx.startMs,
+      author: { kind: 'actor', actorID: 'user' },
+      state: 'present',
+      text: 'The beans look dry.',
+    },
+    {
+      messageID: expect.any(String),
+      atMs: ctx.startMs,
+      author: { kind: 'sender', sender: 'assistant' },
+      state: 'present',
+      text: 'Water them tonight.',
+    },
+  ]);
+});
+
+test('it shows the model a message with its short ID, its device and the time since the last turn', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Water them tonight.' }, { text: 'Good.' });
+
+  await ctx.post({ text: 'The beans look dry.' });
+  await ctx.pass(3 * 3_600_000);
+
+  const messageID = await ctx.post({ text: 'Done.' }, [
+    { type: 'devices.session', id: 'kitchen tablet' },
+  ]);
+
+  const shortID = await ctx.readShortID({ type: 'threads.message', id: messageID });
+
+  expect(ctx.readLastInput()).toBe(
+    `<owner-message id="${String(shortID)}" from="your human" sent="Tue 2 Mar, 21:00, London" session="kitchen tablet" since-your-last-turn="3 h" since-owner-last-wrote="3 h">\nDone.\n</owner-message>`,
+  );
+});
+
+test.each([
+  {
+    name: 'both times, in the zone it was written in',
+    zone: 'Australia/Sydney',
+    when: 'sent="typed 04:50, sent Wed 3 Mar, 05:00, Sydney"',
+  },
+  {
+    name: "both times in the user's zone for a zone nobody knows",
+    zone: 'Mars/Base',
+    when: 'sent="typed 17:50, sent Tue 2 Mar, 18:00, London"',
+  },
+  {
+    name: "both times in the user's zone with no zone",
+    zone: undefined,
+    when: 'sent="typed 17:50, sent Tue 2 Mar, 18:00, London"',
+  },
+])('it shows the model $name for a message that came late', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  await ctx.post({
+    text: 'The gate is open.',
+    writtenAtMs: ctx.startMs - 10 * 60_000,
+    ...(row.zone === undefined ? {} : { zone: row.zone }),
+  });
+
+  expect(ctx.readLastInput()).toContain(row.when);
+});
+
+test('it shows the model each trigger that its thread may wait for in the field that takes one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  await ctx.post({ text: 'Water the ferns at noon.' });
+
+  const create = ctx.requests[0]?.tools.find((tool) => tool.name === 'tasks_create');
+  const when = z.object({ when: z.unknown() }).parse(create?.inputSchema['properties']).when;
+
+  expect(JSON.stringify(when).match(/"const":"[^"]+"/gu)).toStrictEqual([
+    '"const":"conversation.quiet"',
+    '"const":"time.at"',
+    '"const":"time.repeats"',
+  ]);
+});
+
+test('it hands the model a message sent during a turn in the same turn', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'beans' } }], gate: gate.promise },
+    { text: 'Beans and peas, then.' },
+  );
+
+  await ctx.post({ text: 'Plant beans.' });
+  await ctx.post({ text: 'And peas.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({ input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
+    input: expect.stringContaining('And peas.'),
+    texts: ['Plant beans.', 'And peas.', 'Beans and peas, then.'],
+  });
+});
+
+test('it forgets a message, and tells the model which one by its short ID', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' }, { text: 'Hello.' });
+
+  const messageID = await ctx.post({ text: 'The spare key is under the fern.' });
+  const shortID = await ctx.readShortID({ type: 'threads.message', id: messageID });
+  const forgotten = await ctx.act('conversation.forget', { messageID });
+
+  const turns = ctx.requests.length;
+
+  await ctx.post({ text: 'Hi.' });
+
+  const request = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    forgotten,
+    turns,
+    isGone: !request.includes('fern'),
+    news: request.includes(`Your human forgot message ${String(shortID)}`),
+    texts: await ctx.readTexts(),
+  }).toStrictEqual({
+    forgotten: { kind: 'forgotten', sources: [] },
+    turns: 1,
+    isGone: true,
+    news: true,
+    texts: [null, 'Noted.', 'Hi.', 'Hello.'],
+  });
+});
+
+test.each(['afterMessageID', 'beforeMessageID'])(
+  'it answers a read from an ID in %s that the conversation does not hold with an empty page',
+  async (cursor) => {
+    const ctx = await setupTest();
+
+    ctx.script({ text: 'Hello.' });
+
+    await ctx.post({ text: 'Hi.' });
+
+    const page = await ctx.read({ [cursor]: 'gone' });
+
+    expect(page).toStrictEqual([]);
+  },
+);
+
+test('it answers a second forget of a message as already forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  const messageID = await ctx.post({ text: 'Forget this one.' });
+
+  await ctx.act('conversation.forget', { messageID });
+
+  const answered = await ctx.act('conversation.forget', { messageID });
+
+  expect(answered).toStrictEqual({
+    kind: 'already-forgotten',
+  });
+});
+
+test('it goes on from a summary once the transcript is too long, with every message still on the record', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.contextWindow = 1000;
+
+  ctx.script(
+    {
+      text: 'Hello.',
+      usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+    },
+    { text: 'We said hello.' },
+    { text: 'Still here.' },
+  );
+
+  await ctx.post({ text: 'Hi.' });
+  await ctx.post({ text: 'Still there?' });
+
+  expect({
+    isSummarised: JSON.stringify(ctx.requests.at(-1)?.messages).includes('We said hello.'),
+    texts: await ctx.readTexts(),
+  }).toStrictEqual({
+    isSummarised: true,
+    texts: ['Hi.', 'Hello.', 'Still there?', 'Still here.'],
+  });
+});
+
+test('it tells the user why a turn failed, and never as words of the assistant', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'HTTP 401' } }, { text: 'Here now.' });
+
+  await ctx.post({ text: 'Are you there?' });
+
+  const page = await ctx.read();
+
+  await ctx.post({ text: 'And now?' });
+
+  expect({
+    page,
+    isTold: JSON.stringify(ctx.requests.at(-1)?.messages).includes('could not answer'),
+  }).toStrictEqual({
+    page: [
+      expect.objectContaining({ text: 'Are you there?' }),
+      {
+        messageID: expect.any(String),
+        atMs: ctx.startMs,
+        author: { kind: 'sender', sender: 'conversation' },
+        state: 'present',
+        text: 'nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
+      },
+    ],
+    isTold: false,
+  });
+});
+
+test('it tries again after a failed turn once the user presses Retry, and adds no message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'HTTP 401' } }, { text: 'Here now.' });
+
+  await ctx.post({ text: 'Are you there?' });
+  await ctx.act('conversation.retry', {});
+
+  const asked = ctx.requests
+    .at(-1)
+    ?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : []));
+
+  expect({ asked: asked?.join('\n'), texts: await ctx.readTexts() }).toStrictEqual({
+    asked: expect.stringMatching(
+      /Are you there\?[\s\S]*<system-message type="retry"[^>]*>\nYour human asked you to try again\n<\/system-message/u,
+    ),
+    texts: ['Are you there?', expect.stringContaining('could not answer'), 'Here now.'],
+  });
+});
+
+test('it tries at once when the user presses Retry while a turn waits for its model', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Here now.' });
+
+  await ctx.post({ text: 'Are you there?' });
+
+  const waiting = await ctx.readTexts();
+
+  await ctx.act('conversation.retry', {});
+
+  expect({ waiting, texts: await ctx.readTexts() }).toStrictEqual({
+    waiting: ['Are you there?'],
+    texts: ['Are you there?', 'Here now.'],
+  });
+});
+
+test('it shows the user and the model a reminder that came through a pause of nixie', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Time to water.' });
+
+  await ctx.act('kernel.pause', {});
+  await ctx.remind('water the beans');
+
+  expect({ input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
+    input: expect.stringMatching(/^<system-message[^>]*reminder[\s\S]*water the beans/u),
+    texts: [expect.stringContaining('water the beans'), 'Time to water.'],
+  });
+});
+
+test('it goes on, and says so, when nixie can not word a message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.remind('water the beans', ctx.startMs, Number.MAX_SAFE_INTEGER);
+  await ctx.post({ text: 'Hi.' });
+
+  const texts = await ctx.readTexts();
+
+  expect(texts).toStrictEqual(['nixie could not show this message.', 'Hello.', 'Hi.']);
+});
+
+test('it posts a repeat of a key once, with its first message, after a restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  const messageID = await ctx.post({ text: 'Hi.', key: 'first' });
+
+  await ctx.sleep(1000);
+
+  const repeated = await ctx.act('conversation.post', {
+    text: 'Hi.',
+    key: 'first',
+    zone: 'Asia/Tokyo',
+    writtenAtMs: ctx.startMs,
+  });
+
+  expect(repeated).toStrictEqual({ messageID, repeat: 'same-text' });
+});
+
+test('it says that a repeat of a key has other words', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  const messageID = await ctx.post({ text: 'Hi.', key: 'first' });
+  const answered = await ctx.act('conversation.post', { text: 'Bye.', key: 'first' });
+
+  expect(answered).toStrictEqual({
+    messageID,
+    repeat: 'other-text',
+  });
+});
+
+test('it answers a repeat of a post whose file was forgotten with the first message', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  ctx.script({ text: 'Nice beans.' });
+
+  const messageID = await ctx.post({ text: 'Look.', files: [file], key: 'photo' });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  const repeated = await ctx.act('conversation.post', {
+    text: 'Look.',
+    files: [file],
+    key: 'photo',
+  });
+
+  expect(repeated).toStrictEqual({ messageID, repeat: expect.any(String) });
+});
+
+test('it shows a file of a message to the user, the model and a read of the record', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.upload('beans.png');
+
+  ctx.script({ calls: [{ name: 'log_read', input: {} }] }, { text: 'Nice beans.' });
+
+  await ctx.post({ text: 'Look.', files: [file] });
+
+  const shortID = await ctx.readShortID({ type: 'files.file', id: file });
+
+  const shownID = String(shortID);
+  const result = ctx.requests.at(-1)?.messages.at(-1);
+
+  expect({
+    page: await ctx.read({ limit: 1 }),
+    input: ctx.readLastInput(),
+    result,
+  }).toStrictEqual({
+    page: [expect.objectContaining({ text: 'Look.', files: [file] })],
+    input: expect.stringContaining(
+      `<file id="${String(shortID)}" name="beans.png" type="image/png"`,
+    ),
+    result: expect.objectContaining({
+      isError: false,
+      text: expect.stringContaining(shownID),
+    }),
+  });
+});
+
+test('it brings the conversation a result that waited for the user, with a file it can open', async () => {
+  const ctx = await setupTest({ asks: ['shed.order'] });
+
+  ctx.script(
+    { calls: [{ name: 'shed_order', input: { subject: 'beans' } }] },
+    { text: 'I asked you.' },
+    { text: 'Here it is.' },
+  );
+
+  await ctx.post({ text: 'Paint the beans.' });
+  await ctx.answer('approve');
+
+  expect(ctx.readLastInput()).toMatch(
+    /^<system-message type="outcome"[^>]*>\nYour call to shed\.order settled:\n\{"picture":\{"file":"fle_/u,
+  );
+});
+
+test('it finds a message by its words, from the user and not from a feature', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' }, { text: 'Water them.' });
+
+  const messageID = await ctx.post({ text: 'The beans look dry.' });
+
+  await ctx.remind('beans need water');
+
+  const answered = await ctx.act('threads.read', { thread: 'conversation', query: 'beans' });
+
+  expect(answered).toStrictEqual({
+    entries: [
+      { messageID, who: 'user', atMs: ctx.startMs, text: 'The beans look dry.', isCut: false },
+    ],
+    next: null,
+  });
+});
+
+test('it tells the model once how long nixie was off while a reminder waited', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' }, { text: 'Water them now.' }, { text: 'Yes.' });
+
+  await ctx.post({ text: 'Hi.' });
+  await ctx.sleep(2 * 3_600_000);
+  await ctx.remind('water the beans', ctx.startMs + 3_600_000);
+  await ctx.post({ text: 'Sure?' });
+
+  const counts = ctx.requests.map(
+    (request) =>
+      JSON.stringify(request.messages).split('You were held from 18:00 to 20:00 (2 h).').length - 1,
+  );
+
+  expect(counts).toStrictEqual([0, 1, 1]);
+});
+
+test('it says nothing of a time nixie was off when nothing waited', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.sleep(2 * 3_600_000);
+  await ctx.post({ text: 'Hi.' });
+
+  expect(JSON.stringify(ctx.requests[0]?.messages)).not.toContain('You were held');
+});
+
+test('it fires once the conversation is quiet inside the window, counted from what the user wrote', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Good night.' }, { text: 'Remember the beans.' });
+
+  await ctx.act('chores.create', {
+    brief: 'tidy up',
+    when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  });
+
+  await ctx.pass(6 * 3_600_000 + 50 * 60_000);
+  await ctx.post({ text: 'Still up.' });
+  await ctx.pass(20 * 60_000);
+  await ctx.remind('water the beans');
+  await ctx.pass(9 * 60_000);
+
+  const before = await ctx.readChores();
+
+  await ctx.pass(60_000);
+
+  const after = await ctx.readChores();
+
+  await ctx.pass(3 * 3_600_000);
+
+  const heard = [
+    [
+      'tidy up',
+      `conversation.wentQuiet {"lastMessageAtMs":${String(Date.parse('2027-03-03T00:50:00Z'))}}`,
+    ],
+  ];
+
+  expect({ before, after, later: await ctx.readChores() }).toStrictEqual({
+    before: [],
+    after: heard,
+    later: heard,
+  });
+});
+
+test('it never fires on a night the user keeps writing, and fires on the next', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' }, { text: 'Hello.' });
+
+  await ctx.act('chores.create', {
+    brief: 'tidy up',
+    when: { on: 'conversation.quiet', match: { from: '01:00', to: '02:00', quietMinutes: 45 } },
+  });
+
+  await ctx.pass(6 * 3_600_000 + 50 * 60_000);
+  await ctx.post({ text: 'Still up.' });
+  await ctx.pass(40 * 60_000);
+  await ctx.post({ text: 'And still.' });
+  await ctx.pass(12 * 3_600_000);
+
+  const first = await ctx.readChores();
+
+  await ctx.pass(12 * 3_600_000);
+
+  const second = await ctx.readChores();
+
+  expect({ first: first.length, second: second.length }).toStrictEqual({
+    first: 0,
+    second: 1,
+  });
+});
+
+test('it takes the result of a tool out of the transcript a year on', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'time_now', input: {} }] },
+    { text: 'It is six.' },
+    { text: 'Still here.' },
+  );
+
+  await ctx.post({ text: 'What time is it?' });
+
+  const [before] = ctx.requests.at(-1)?.messages.filter((one) => one.role === 'result') ?? [];
+
+  await ctx.pass(366 * 86_400_000);
+  await ctx.post({ text: 'Hello again.' });
+
+  const after = ctx.requests.at(-1)?.messages;
+
+  expect({ before, after }).toStrictEqual({
+    before: expect.objectContaining({ text: expect.stringContaining('2027-03-02') }),
+    after: [
+      {
+        role: 'user',
+        text: expect.stringMatching(
+          /after something in it expired(?<asked>[\s\S]*What time is it\?)[\s\S]*It is six\./u,
+        ),
+      },
+      { role: 'user', text: expect.stringContaining('Hello again.') },
+    ],
+  });
+});

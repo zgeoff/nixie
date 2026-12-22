@@ -168,7 +168,6 @@ async function setupTest() {
     'rules.change',
     'rules.list',
     'rules.history',
-    'rules.propose-job',
     'rules.test',
     'market.open',
     'wallet.add-card',
@@ -314,7 +313,7 @@ async function setupTest() {
         {
           cause: [
             { type: 'tasks.run', id: `run-${jobID}` },
-            { type: 'tasks.job', id: jobID },
+            { type: 'tasks.task', id: jobID },
           ],
         },
       ),
@@ -733,33 +732,6 @@ test('it refuses a rule whose condition fails the check, before it is written', 
   });
 });
 
-test('it lets a job the owner approved run, and asks for another job with the same operations', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('rules.change', {
-    kind: 'write',
-    body: { name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] },
-  });
-
-  const proposed = await ctx.owner.act('rules.propose-job', {
-    job: { type: 'tasks.job', id: 'tidy-notes' },
-    runType: 'tasks.run',
-    actorID: 'assistant',
-    operations: ['notebook.write'],
-  });
-
-  invariant(proposed.kind === 'done');
-
-  for (const change of proposed.value.changes) {
-    await ctx.owner.act('rules.change', change);
-  }
-
-  const approved = await ctx.inJob('tidy-notes').act('notebook.write', { title: 'groceries' });
-  const other = await ctx.inJob('sort-mail').act('notebook.write', { title: 'groceries' });
-
-  expect([approved.kind, other.kind]).toStrictEqual(['done', 'asked']);
-});
-
 test('it keeps every version of a rule in its history, oldest first', async () => {
   const ctx = await setupTest();
 
@@ -833,41 +805,6 @@ test('it records no lapse for a rule that has not expired', async () => {
   const lapses = await ctx.readLapses();
 
   expect(lapses).toStrictEqual([]);
-});
-
-test('it keeps asking in an approved job for an operation the approval did not name', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('rules.change', {
-    kind: 'write',
-    body: { name: 'notes', ruling: 'allow', effects: ['notebook.*'] },
-  });
-
-  await ctx.owner.act('rules.change', {
-    kind: 'write',
-    body: { name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] },
-  });
-
-  const proposed = await ctx.owner.act('rules.propose-job', {
-    job: { type: 'tasks.job', id: 'tidy-notes' },
-    runType: 'tasks.run',
-    actorID: 'assistant',
-    operations: ['notebook.write'],
-  });
-
-  invariant(proposed.kind === 'done');
-
-  for (const change of proposed.value.changes) {
-    await ctx.owner.act('rules.change', change);
-  }
-
-  const named = await ctx.inJob('tidy-notes').act('notebook.write', { title: 'groceries' });
-
-  const unnamed = await ctx
-    .inJob('tidy-notes')
-    .act('notebook.tag', { title: 'groceries', tag: 'home' });
-
-  expect([named.kind, unnamed.kind]).toStrictEqual(['done', 'asked']);
 });
 
 test('it offers with a question the always-allow rule that pins every argument but the free text', async () => {

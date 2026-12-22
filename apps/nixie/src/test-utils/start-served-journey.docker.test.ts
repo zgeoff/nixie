@@ -144,7 +144,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     hasCodeRun: true,
     ran: [expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u)],
     sent: {
-      author: { kind: 'sender', sender: 'code' },
+      author: { kind: 'actor', actorID: expect.any(String) },
       text: 'The sowing plan',
       files: 1,
     },
@@ -208,16 +208,16 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
     sandboxesCreated: model.codeSandboxIDs.length,
     afterRestart: ctx.readCodeSandboxes(model, 'all'),
     requests: model.requests.length,
-    result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
+    isToldUnknown: (model.requests[1] ?? '').includes(
+      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+    ),
     texts,
   }).toStrictEqual({
     runningAfterStop: [],
     sandboxesCreated: 1,
     afterRestart: [],
     requests: 2,
-    result: [
-      'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
-    ],
+    isToldUnknown: true,
     texts: ['Run the watering job.', 'The run was cut off.'],
   });
 });

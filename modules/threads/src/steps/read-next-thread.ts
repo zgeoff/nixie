@@ -58,6 +58,10 @@ export async function readNextThread(
     }
   }
 
+  // A forget takes away a message's wake. A run that was opened to read it still needs a step, or it
+  // would never end.
+  const working = free.flatMap((thread) => (thread.run_id === null ? [] : [thread.thread_id]));
+
   const waking =
     free.length === 0
       ? []
@@ -74,7 +78,12 @@ export async function readNextThread(
             free.map((thread) => thread.thread_id),
           )
           .where('state', '=', 'unread')
-          .where('wakes', '=', 1)
+          .where((eb) =>
+            eb.or([
+              eb('wakes', '=', 1),
+              eb.and([eb('is_forgotten', '=', 1), eb('thread_id', 'in', working)]),
+            ]),
+          )
           .groupBy('thread_id')
           .orderBy('seq')
           .execute();

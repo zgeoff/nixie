@@ -96,9 +96,9 @@ test.each([
     edit: { actorID: 'wrong' },
   },
   {
-    fault: 'a delivery with another receipt and attempt',
+    fault: 'a delivery with another receipt',
     field: 'payload',
-    edit: { payload: { occurrenceID: 'o-1', receipt: 'wrong', attempt: 99 } },
+    edit: { payload: { occurrenceID: 'o-1', receipt: 'wrong' } },
   },
   {
     fault: 'a delivery with no cause',

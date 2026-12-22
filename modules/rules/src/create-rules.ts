@@ -1,4 +1,4 @@
-import type { InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { InvalidInput, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
@@ -6,9 +6,13 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { isWidening } from './change/is-widening.ts';
 import type { RuleChange } from './change/is-widening.ts';
+import { renderChange } from './change/render-change.ts';
 import { checkCondition } from './condition/check-condition.ts';
 import { LAPSE_EVERY_MS, RULE_LAPSED_KIND } from './constants.ts';
 import { collectDraftRules } from './draft/collect-draft-rules.ts';
+import { buildGrantTask } from './grant/build-grant-task.ts';
+import { createTaskGrants } from './grant/create-task-grants.ts';
+import type { RuledTask } from './grant/types.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
@@ -20,11 +24,12 @@ import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { ListKeeper, RulesPolicyConfig } from './policy/types.ts';
-import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
 import { buildMandateRulesProjection } from './schema/build-mandate-rules-projection.ts';
+import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
+import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
 import {
   changeInputSchema,
   changeOutputSchema,
@@ -33,8 +38,6 @@ import {
   listInputSchema,
   listOutputSchema,
   missingSchema,
-  proposeJobInputSchema,
-  proposeJobOutputSchema,
   ruleIDSchema,
   testInputSchema,
   testOutputSchema,
@@ -62,6 +65,10 @@ const OWN_ACTION_ISSUE =
 export interface RulesOptions {
   // the longest a mandate may last
   readonly maxMandateHours: number;
+
+  // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
+  // Left out, no task has rules of its own.
+  readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
 }
 
 export function createRules(options: RulesOptions) {
@@ -77,7 +84,12 @@ export function createRules(options: RulesOptions) {
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: { rule: { shortIDPrefix: 'rul' } },
-    migrations: [...items.migrations, buildLapsesMigration(), buildMandateRulesMigration()],
+    migrations: [
+      ...items.migrations,
+      buildLapsesMigration(),
+      buildMandateRulesMigration(),
+      buildTaskRulesMigration(),
+    ],
   });
 
   // The policy's config, which says which operations there are, the zone and your actor.
@@ -217,6 +229,14 @@ export function createRules(options: RulesOptions) {
     return written.item;
   };
 
+  const grants = createTaskGrants({
+    items,
+    readActiveRules: (tx) => readStoredRules(tx, 'active'),
+    readEffects,
+    readZone,
+    writeRule,
+  });
+
   const operations = {
     'rules.propose-mandate': kit.operation(
       buildProposeMandate({ maxHours: maxMandateHours, readZone, writeRule }),
@@ -302,7 +322,7 @@ export function createRules(options: RulesOptions) {
       describe: async (input, tx) => {
         const change = await readChange(tx, input);
 
-        return describeChange(input, change);
+        return renderChange(input, change);
       },
       apply: async (tx, input) => {
         const result = await writeChange(tx, input);
@@ -321,51 +341,14 @@ export function createRules(options: RulesOptions) {
       },
     }),
 
-    'rules.propose-job': kit.operation({
-      description:
-        'Builds the rule changes a yes to a job proposes: an exception for the job on each ask rule its runs always meet, and an allow for the job for each operation no rule covers. Changes no rule.',
-      input: proposeJobInputSchema,
-      output: proposeJobOutputSchema,
-      impact: () => READ_IMPACT,
-      describe: (input) => ({
-        sentence: `Propose the rules for the job ${input.job.id}`,
-        fields: [],
+    'rules.grant-task': kit.operation(
+      buildGrantTask({
+        readTask: options.readTask ?? (() => Promise.resolve(null)),
+        readChanges: grants.readChanges,
+        writeChange: grants.writeChange,
+        readZone,
       }),
-      apply: async (tx, input) => {
-        const stored = await readStoredRules(tx, 'active');
-
-        const jobOperations = input.operations.map((operation) => ({
-          operation,
-          effects: readEffects(operation),
-        }));
-
-        const proposed = collectJobRuleChanges({
-          rules: stored,
-          job: input.job,
-          runType: input.runType,
-          actorID: input.actorID,
-          operations: jobOperations,
-          atMs: tx.nowMs,
-        });
-
-        const changes = proposed.changes.map((change): ChangeInput =>
-          change.rule === null
-            ? { kind: 'write', body: change.body }
-            : {
-                kind: 'edit',
-                rule: change.rule.shortID,
-                base: change.rule.version,
-                body: change.body,
-              },
-        );
-
-        return done({
-          changes,
-          mayStillAsk: [...proposed.mayStillAsk],
-          refused: [...proposed.refused],
-        });
-      },
-    }),
+    ),
 
     'rules.test': kit.operation({
       description:
@@ -480,7 +463,12 @@ export function createRules(options: RulesOptions) {
 
   const feature = kit.feature({
     operations,
-    projections: [items.projection, buildLapsesProjection(), buildMandateRulesProjection()],
+    projections: [
+      items.projection,
+      buildLapsesProjection(),
+      buildMandateRulesProjection(),
+      buildTaskRulesProjection(),
+    ],
     workers: [lapses],
   });
 
@@ -527,6 +515,12 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
+
+    // The rules that would let the task run without asking now, in words. It writes none of them.
+    readTaskProposal: kit.readPort(grants.readProposal),
+
+    // Takes back what a yes to the task's card added, once the task has ended.
+    takeBackTask: kit.port(grants.writeTakenBack),
   };
 }
 
@@ -544,31 +538,4 @@ function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   const checked = checkCondition({ cel: condition, note: input.body.note });
 
   return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
-}
-
-// change: the rule as it stands and as the change leaves it; null when the rule can't be read
-function describeChange(input: ChangeInput, change: RuleChange | null) {
-  const before =
-    change === null || change.kind === 'write'
-      ? []
-      : [{ label: 'Before', value: JSON.stringify(change.before) }];
-
-  return match(input)
-    .with({ kind: 'write' }, (write) => ({
-      sentence: `Add the rule ${write.body.name}, which says ${write.body.ruling}`,
-      fields: [{ label: 'Rule', value: JSON.stringify(write.body) }],
-    }))
-    .with({ kind: 'edit' }, (edit) => ({
-      sentence: `Change the rule ${edit.rule} to say ${edit.body.ruling}`,
-      fields: [...before, { label: 'After', value: JSON.stringify(edit.body) }],
-    }))
-    .with({ kind: 'retire' }, (retire) => ({
-      sentence: `Retire the rule ${retire.rule}`,
-      fields: before,
-    }))
-    .with({ kind: 'restore' }, (restore) => ({
-      sentence: `Restore the rule ${restore.rule}`,
-      fields: before,
-    }))
-    .exhaustive();
 }

@@ -62,10 +62,10 @@ async function setupTest() {
     benchStepped,
     clock: host.clock,
     waitForQuiet,
-    openDesk: (id: string) => inDesk((tx) => desk.work.open(tx.wired, { id, name: id, cause: [] })),
+    openDesk: (id: string) => inDesk((tx) => desk.work.open(tx.wired, { id, cause: [] })),
     openBench: (id: string) =>
       host.write(bench.feature, (tx) =>
-        bench.work.open(tx.wired, { id, name: id, cause: [{ type: 'bench.job', id }] }),
+        bench.work.open(tx.wired, { id, cause: [{ type: 'bench.job', id }] }),
       ),
     begin: (id: string, runID: string) =>
       inDesk((tx) => desk.work.begin(tx.wired, id, { run: { type: 'desk.run', id: runID } })),

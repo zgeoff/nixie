@@ -21,8 +21,8 @@ async function setupTest() {
 }
 
 test.each([
-  { faultPoint: 'before-commit:conversation.posted', kept: [] },
-  { faultPoint: 'after-commit:conversation.posted', kept: ['Water the ferns.'] },
+  { faultPoint: 'before-commit:threads.delivered', kept: [] },
+  { faultPoint: 'after-commit:threads.delivered', kept: ['Water the ferns.'] },
 ])(
   'it keeps a message once when nixie is killed at $faultPoint and the client posts it again',
   async (row) => {

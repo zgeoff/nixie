@@ -576,6 +576,35 @@ test('it says that older backups keep the text when it offers to forget the code
   );
 });
 
+test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => Promise.reject(new Error('the model is out of reach')),
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('or when you send a message.');
+  await page.view.navigate(served.webURL);
+
+  const reloaded = await page.waitForText('or when you send a message.');
+
+  await page.clickButton('Retry');
+
+  const answered = await page.waitForText('The beans need water.');
+
+  expect({
+    isExplained: /nixie failed to answer: .+\. It tries again at/u.test(reloaded),
+    isNoticeGone: !answered.includes('It tries again at'),
+    messages: answered.match(/How do the beans look\?/gu)?.length,
+  }).toStrictEqual({ isExplained: true, isNoticeGone: true, messages: 1 });
+});
+
 test('it shows on the open failures page what keeps failing, and that it recovered, with no reload', async () => {
   const ctx = await setupTest();
 

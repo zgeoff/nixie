@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { conversation } from '@heynixie/conversation';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
 import type { JsonObject } from '@heynixie/events';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
@@ -75,8 +75,14 @@ const SYSTEM_ID = 'system/history';
 // imported store as nixie would.
 export async function startV1MemoryImport() {
   const keys = createV1KeyStore();
+  const built = buildParts();
 
-  const store = await createTestStore(listOwnerSchemas(buildFeatures().features));
+  const store = await createTestStore(
+    listOwnerSchemas([
+      ...built.features,
+      ...built.services.flatMap((service) => service.owner ?? []),
+    ]),
+  );
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 11));
 
@@ -113,8 +119,9 @@ export async function startV1MemoryImport() {
   onTestFinished(() => searching.close());
 
   const buildPlan = () => {
-    const features = buildFeatures().features;
-    const services = [searching] as const;
+    const parts = buildParts();
+    const features = parts.features;
+    const services = [searching, ...parts.services] as const;
 
     return {
       features,
@@ -127,10 +134,12 @@ export async function startV1MemoryImport() {
     };
   };
 
+  const staging = buildPlan();
+
   const staged = await stageImport(kept, {
     ...opening,
-    features: buildPlan().features,
-    services: [searching],
+    features: staging.features,
+    services: staging.services,
     importedActors: [OWNER, ASSISTANT],
   });
 
@@ -298,10 +307,14 @@ export async function startV1MemoryImport() {
   };
 }
 
-function buildFeatures() {
+function buildParts() {
+  const conversing = createTestConversation({ ownerID: OWNER.id, assistantID: ASSISTANT.id });
   const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id });
 
-  return { features: [conversation().feature, memoryFeature] as const };
+  return {
+    features: [...conversing.features, memoryFeature] as const,
+    services: conversing.services,
+  };
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

@@ -1,5 +1,5 @@
 // The entry of the test build that rig.config.ts declares. It starts what main.ts starts, and kills
-// it at the fault point in NIXIE_FAULT_POINT, such as before-commit:conversation.posted. The guests
+// it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The guests
 // run as processes of this host and the model's code in Docker, because the tests have no impd.
 import { writeSync } from 'node:fs';
 import { join } from 'node:path';

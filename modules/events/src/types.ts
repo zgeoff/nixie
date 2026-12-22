@@ -262,6 +262,13 @@ export interface EventLog {
   // True when the subject has events and every one of them is erased. Opens no payload.
   readIsErased: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
 
+  // Who erased each event, by its event ID, from the log's own record of the erasure. An event
+  // imported as erased has none.
+  readErasers: (
+    tx: ReadTransaction,
+    eventIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
+
   // The seq of the newest event, erased events and the log's own records included, or 0 when the
   // log is empty.
   readHeadSeq: (tx: ReadTransaction) => Promise<number>;

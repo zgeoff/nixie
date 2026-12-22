@@ -8,6 +8,7 @@ import type { ExecResult } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { RuntimeMoment } from '@heynixie/sandboxes/test-utils';
+import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import { code } from '../code.ts';
 import { CODE_RUN_SANDBOX_LIMITS } from '../constants.ts';
@@ -91,7 +92,7 @@ async function setupTest() {
   const feature = code({
     image: null,
     clock,
-    deliver: () => Promise.reject(new Error('the test sends no file')),
+    threadID: 'conversation',
   });
 
   const store = await startTestHost({
@@ -100,10 +101,18 @@ async function setupTest() {
       files.create({
         storage: createOutsideStorage().storage,
         userID: 'user',
-        threadType: 'agent.thread',
+        threadType: 'threads.thread',
         uploads: [],
       }),
       sandboxes.create({ runtime: fake.runtime, onFailure: () => {} }),
+      threads.create({
+        actorID: 'assistant',
+        userID: 'user',
+        operationsFor: () => [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 4, tells: 'conversation' },
+        giveFiles: () => Promise.resolve(null),
+      }),
     ],
   });
 

@@ -1,25 +1,29 @@
-# 0061: A job's yes is a rule change
+# 0061: A task's yes is a rule change
 
 - Date: 2026-12-09
-- Updated: 2026-12-20
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-When the assistant defines a job (a task's scheduled work) whose actions would ask at every job run,
-nixie asks you once, when it defines the job. Your yes is a change to your rules and nothing else.
-The question proposes these rule changes:
+When the assistant creates a task whose tools would ask at every run of the task, nixie can ask you
+once, when the assistant offers you the task's rules. Your yes is a change to your rules and nothing
+else. The question proposes these rule changes:
 
-- an exception that names the job, added to each ask rule that matches every action the job takes;
-- an allow rule that names the job, for each action that no rule covers.
+- an exception that names the task, added to each ask rule that matches every action of a tool the
+  task was given;
+- one allow rule that names the task and lists each of those tools whose actions no rule covers.
 
-Each exception and each allow rule matches the job's own subject in the action's cause, which is the
+Each exception and the allow rule match the task's own subject in the action's cause, which is the
 list of subjects that led to the action, as
-[decision 0065](0065-a-cause-is-a-list-of-subject-references.md) defines it. It also matches the
-`tasks.run` subject type that the cause of every job run holds. So it covers that job's runs and no
-other job. The yes never touches a deny rule, or a rule whose match depends on arguments,
-destinations, a price, what an action uses or a condition. Those rules keep deciding each action.
+[decision 0065](0065-a-cause-is-a-list-of-subject-references.md) defines it. They also match the
+`tasks.run` subject type that the cause of every task run holds. So the yes covers that task's runs
+and no other task. nixie takes back the rule changes once the task ends. The yes never touches a
+deny rule, or a rule whose match depends on arguments, destinations, a price, what an action uses or
+a condition. Those rules keep deciding each action. Neither an exception nor the allow rule covers
+an action that reaches a place outside nixie, so an ask rule that you wrote still asks before such
+an action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens
 access. The rules stay the one place that decides an action, as
@@ -28,15 +32,15 @@ access. The rules stay the one place that decides an action, as
 
 ## Why
 
-- You can read every grant a job holds on the rules page, because each grant is a rule.
-- A rule lists its own exceptions in its match fields, so a job's exception never loosens a rule
-  that judges each action by its content.
+- You can read every grant a task holds on the rules page, because each grant is a rule.
+- Each exception sits in the match fields of one rule, so a task's exceptions loosen only the rules
+  nixie adds them to, and never a rule that judges each action by its content.
 - One path to approve a widening keeps one passkey tap and one check of the version read.
 
 ## Rejected alternatives
 
-| Option                                       | Why not                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| an approval of the job's own, outside rules  | It would be a second place that decides an action, which the rules page never shows. |
-| a table of grants that each job owns         | It would be a store beside the rules, with rows to move on every redefinition.       |
-| asking at each job run until a rule is added | The job would never run in the background, which the vision asks for.                |
+| Option                                        | Why not                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| an approval of the task's own, outside rules  | It would be a second place that decides an action, which the rules page never shows. |
+| a table of grants that each task owns         | It would be a store beside the rules, with rows to clear when the task ends.         |
+| asking at each task run until a rule is added | The task would never run in the background, which the vision asks for.               |

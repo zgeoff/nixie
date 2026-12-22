@@ -40,8 +40,8 @@ async function setupTest() {
   });
 
   await first.write(desk.feature, async (tx) => {
-    await desk.work.open(tx.wired, { id: 'home', name: 'home', cause: [] });
-    await desk.work.open(tx.wired, { id: 'job', name: 'job', cause: [] });
+    await desk.work.open(tx.wired, { id: 'home', cause: [] });
+    await desk.work.open(tx.wired, { id: 'job', cause: [] });
   });
 
   const running = { host: first };
@@ -227,9 +227,7 @@ test('it asks to give the files of a type whose mark sits in a definition', asyn
     ],
   });
 
-  await testHost.write(desk.feature, (tx) =>
-    desk.work.open(tx.wired, { id: 'home', name: 'home', cause: [] }),
-  );
+  await testHost.write(desk.feature, (tx) => desk.work.open(tx.wired, { id: 'home', cause: [] }));
 
   const value = { album: { cover: 'file-1', inside: [{ cover: 'file-2', inside: [] }] } };
 

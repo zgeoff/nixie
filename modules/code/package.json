@@ -17,6 +17,7 @@
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"

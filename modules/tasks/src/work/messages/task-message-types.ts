@@ -1,0 +1,97 @@
+import { field } from '@heynixie/kernel';
+import { threads } from '@heynixie/threads';
+import { z } from 'zod';
+
+const named = z.object({ name: z.string(), text: z.string() });
+const goneActions = z.object({ actions: z.array(z.string()) });
+
+// The brief stands for the user's words, so the task reads it as theirs.
+const brief = threads.messages.type({
+  hasWords: true,
+  pickShownAs: () => 'owner',
+  value: z.object({ text: field.ownerText() }),
+});
+
+// What a run came to, in its own last words.
+const report = threads.messages.type({
+  pickShownAs,
+  value: named,
+  formatWords: (shown) => `Report from the task "${shown.name}":\n\n${shown.text}`,
+});
+
+const failed = threads.messages.type({
+  pickShownAs,
+  value: z.object({
+    name: z.string(),
+
+    // Why, in nixie's own words.
+    text: z.string(),
+
+    // The provider's own words for the last request that failed.
+    lastError: field.outsideText().nullable(),
+  }),
+  formatWords: (shown) =>
+    `The task "${shown.name}" failed and did no more work.\n\n${shown.text}${renderLastError(shown.lastError)}`,
+});
+
+const limited = threads.messages.type({
+  pickShownAs,
+  value: z.object({ text: z.string(), lastError: field.outsideText().nullable() }),
+  formatWords: (shown) => `${shown.text}${renderLastError(shown.lastError)}`,
+});
+
+const raised = threads.messages.type({
+  isForThread: true,
+  value: z.object({}),
+  formatWords: () => 'The owner raised your limits. Go on with the work.',
+});
+
+// What the run goes without, each in words of its own. It reads as news, which a turn tells before any
+// message, so the run knows it before its work even when a message opened the run.
+const toolGone = threads.messages.type({
+  isForThread: true,
+  pickShownAs: () => 'events',
+  value: goneActions,
+  formatWords: (shown) => shown.actions.map((action) => `${action}.`).join(' '),
+});
+
+const said = threads.messages.type({
+  pickShownAs,
+  value: named,
+  formatWords: (shown) => `Message from the task "${shown.name}":\n\n${shown.text}`,
+});
+
+const ended = threads.messages.type({
+  pickShownAs,
+  value: z.object({ name: z.string(), reason: z.string() }),
+  formatWords: (shown) => `The task "${shown.name}" ended itself: ${shown.reason}`,
+});
+
+const waitBroken = threads.messages.type({
+  pickShownAs,
+  value: z.object({ name: z.string(), reason: z.string() }),
+  formatWords: (shown) =>
+    `The task "${shown.name}" can no longer start on its own: ${shown.reason}. Set it again, or end it.`,
+});
+
+// The messages tasks sends, by the name each is delivered under.
+export const TASK_MESSAGE_TYPES = {
+  brief,
+  report,
+  failed,
+  limited,
+  raised,
+  toolGone,
+  said,
+  ended,
+  waitBroken,
+} as const;
+
+// The element that a model reads each in, as the messages of a task.
+function pickShownAs(): string {
+  return 'task-messages';
+}
+
+function renderLastError(lastError: string | null): string {
+  return lastError === null ? '' : ` The last error:\n${lastError}`;
+}

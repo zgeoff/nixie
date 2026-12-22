@@ -1,10 +1,10 @@
 # The transcript comparison
 
 The transcript comparison checks that v2 sends the model what v1 sent, apart from the differences
-the repo's owner accepted. One scripted conversation runs through both. Its replies, clock and IDs
-are fixed, and its text is invented. Its steps cover pictures, a pasted text, a late answer, a
-question the user puts off, a task, a search, a reminder, a forgotten message and a compaction. The
-package is `migration/v1-comparison`.
+the repo's owner accepted. One scripted conversation runs through both. Its replies are fixed, and
+its text is invented. Its steps cover pictures, a pasted text, a late answer, a question the user
+puts off, a task, a search, a reminder, a forgotten message and a compaction. The package is
+`migration/v1-comparison`.
 
 ## What it compares
 
@@ -24,8 +24,10 @@ Each entry of the expected differences lists its parts. Each part pins its exact
 `digest`, the start of the text's SHA-256, and lists in `steps` the step of each time it differs. A
 part that differs once more than its `steps` say fails the comparison.
 
-v2's short IDs after the task starts change from one run to the next, so the comparison masks every
-short ID in v2's half. It can't tell whether v2 cites the right record.
+v2 draws its short IDs in an order that changes from one run to the next, so the comparison masks
+every short ID in v2's half, and every record that a call cites. It can't tell whether v2 cites the
+right record. It masks the seconds of each time on both sides, because v2's test clock runs on
+through a step.
 
 The comparison strips the `mcp__nixie__` prefix from v1's tool names, because v1's harness added
 that prefix and the model was told nothing about it.
@@ -52,7 +54,7 @@ The comparison fails in three cases:
   remove the entry, or fix v2.
 
 When a step of the build is done, add it to `doneSteps`. Add a difference to the list only after the
-repo's owner accepts it. A difference that traces to no decision is a defect in v2.
+repo's owner accepts it. A difference that has none of the reasons above is a defect in v2.
 
 ## v1's half
 

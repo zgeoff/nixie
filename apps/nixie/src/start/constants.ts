@@ -17,6 +17,19 @@ export const LISTED_ACTORS = {
   'sign-in': { id: 'sign-in', label: 'sign-in' },
 };
 
+// The kinds of thread, by the feature that runs each, as the capabilities table names them.
+export const CONVERSATION_FEATURE = 'conversation';
+export const TASKS_FEATURE = 'tasks';
+
+// The caller that the reads nixie makes as a turn begins stand under.
+export const CONTEXT_CALLER = 'context';
+
+// What a task may wait for.
+export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+
+// How many messages in a row threads may wake each other with before one waits for you, v1's limit.
+export const WAKE_LIMIT = 20;
+
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
@@ -35,6 +48,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.edit',
   'skills.retire',
   'rules.change',
+  'rules.grant-task',
   'instructions.change',
 ] as const;
 

@@ -9,7 +9,8 @@ import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
-import { conversationThreadID, erasedEventKind, messageEventKinds } from './constants.ts';
+import { conversationThreadID, erasedEventKind } from './constants.ts';
+import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
 import { readMessagesSince } from './read-messages-since.ts';
@@ -153,7 +154,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
         if (event.preview.threadID === conversationThreadID) {
           apply({ kind: 'preview', preview: event.preview });
         }
-      } else if (messageEventKinds.includes(event.event.eventKind)) {
+      } else if (isConversationMessage(event.event)) {
         void runSafely(catchUpMessages);
       } else if (event.event.eventKind === erasedEventKind) {
         void runSafely(readForgotten);

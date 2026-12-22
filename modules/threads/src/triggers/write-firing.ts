@@ -64,6 +64,7 @@ export async function writeFiring(
         key: firing.message.key,
         value,
         copies: firing.message.copies,
+        ...(firing.message.dueAtMs === undefined ? {} : { dueAtMs: firing.message.dueAtMs }),
         wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },
       },
     });

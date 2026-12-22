@@ -49,20 +49,6 @@ export const changeRefusalSchema = z.discriminatedUnion('code', [
 const placeSchema = z.object({ kind: z.string(), id: z.string() });
 const subjectSchema = z.object({ type: z.string(), id: z.string() });
 
-export const proposeJobInputSchema = z.object({
-  job: subjectSchema,
-  runType: z.string(),
-  actorID: z.string(),
-  operations: z.array(z.string()).min(1),
-});
-
-// each change is a rules.change input to act as it is
-export const proposeJobOutputSchema = z.object({
-  changes: z.array(changeInputSchema),
-  mayStillAsk: z.array(z.string()),
-  refused: z.array(z.string()),
-});
-
 const draftSchema = z.object({
   rule: ruleIDSchema
     .optional()

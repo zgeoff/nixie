@@ -6,7 +6,6 @@ export { createReminders } from './create-reminders.ts';
 export type {
   ReminderCancelledPayload,
   ReminderDeliveredPayload,
-  ReminderDeliveryFailedPayload,
   ReminderEvent,
   ReminderEventKind,
   ReminderOccurrence,
@@ -15,5 +14,4 @@ export type {
   ReminderSetPayload,
   ReminderState,
   ReminderView,
-  ReminderWaitingPayload,
 } from './types.ts';

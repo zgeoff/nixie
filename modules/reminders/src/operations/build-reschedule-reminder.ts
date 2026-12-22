@@ -27,7 +27,6 @@ const rescheduleRefusal = z.discriminatedUnion('kind', [
 type RescheduleRefusal = z.infer<typeof rescheduleRefusal>;
 
 // Keeps the occurrence ID: the occurrence was never accepted, so its delivery key is still unused.
-// A waiting or failing reminder goes back to scheduled, which is how the owner recovers one.
 export function buildRescheduleReminder(
   timers: ReminderTimers,
   seesAll: ReminderOptions['seesAll'],

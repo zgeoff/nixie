@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
 
-test('it finds nothing when each message and the context read back as planned', () => {
+test('it finds nothing when each message and the thread read back as planned', () => {
   expect(
     collectConversationMismatches(
       {
-        contextID: 'conversation',
+        threadID: 'conversation',
         sessionEventIDs: ['e-summary'],
         damaged: [],
         unseen: [],
@@ -15,7 +15,7 @@ test('it finds nothing when each message and the context read back as planned', 
             messageID: 'e-1',
             atMs: 100,
             actorID: 'owner-1',
-            sender: null,
+            from: 'user',
             content: { kind: 'present', text: 'Water the ferns.' },
             copiedFrom: ['e-1'],
           },
@@ -28,24 +28,25 @@ test('it finds nothing when each message and the context read back as planned', 
             {
               forgotten: false,
               text: 'Water the ferns.',
-              sender: null,
+              from: 'user',
               hasShortID: true,
               copiedFrom: ['e-1'],
-              contextID: 'conversation',
+              threadID: 'conversation',
+              isTaken: true,
             },
           ],
         ]),
-        contextCopies: ['e-summary'],
+        sessionCopies: ['e-summary'],
       },
     ),
   ).toStrictEqual([]);
 });
 
-test('it names a missing message, a changed text and a context that lost a link', () => {
+test('it names a missing message, a changed text and a thread that lost a link', () => {
   expect(
     collectConversationMismatches(
       {
-        contextID: 'conversation',
+        threadID: 'conversation',
         sessionEventIDs: ['e-summary', 'e-transcript'],
         damaged: [],
         unseen: [],
@@ -55,7 +56,7 @@ test('it names a missing message, a changed text and a context that lost a link'
             messageID: 'e-1',
             atMs: 100,
             actorID: 'owner-1',
-            sender: null,
+            from: 'user',
             content: { kind: 'present', text: 'Water the ferns.' },
             copiedFrom: ['e-1'],
           },
@@ -63,7 +64,7 @@ test('it names a missing message, a changed text and a context that lost a link'
             messageID: 'e-2',
             atMs: 200,
             actorID: 'owner-1',
-            sender: null,
+            from: 'user',
             content: { kind: 'erased', erasedAtMs: 250, keyGone: 'forgotten' },
             copiedFrom: ['e-2'],
           },
@@ -76,14 +77,15 @@ test('it names a missing message, a changed text and a context that lost a link'
             {
               forgotten: false,
               text: 'Water the cacti.',
-              sender: null,
+              from: 'user',
               hasShortID: true,
               copiedFrom: ['e-1'],
-              contextID: 'conversation',
+              threadID: 'conversation',
+              isTaken: true,
             },
           ],
         ]),
-        contextCopies: ['e-summary'],
+        sessionCopies: ['e-summary'],
       },
     ),
   ).toStrictEqual([
@@ -93,8 +95,55 @@ test('it names a missing message, a changed text and a context that lost a link'
     },
     { what: 'conversation message e-2', detail: 'missing from the staged store' },
     {
-      what: 'conversation context conversation',
+      what: 'thread conversation',
       detail: 'links 1 session records where v1 held 2',
     },
+  ]);
+});
+
+test('it names a message the first start would answer again, and a thread that was never opened', () => {
+  expect(
+    collectConversationMismatches(
+      {
+        threadID: 'conversation',
+        sessionEventIDs: [],
+        damaged: [],
+        unseen: [],
+        unseenAttachments: 0,
+        messages: [
+          {
+            messageID: 'e-1',
+            atMs: 100,
+            actorID: 'owner-1',
+            from: 'user',
+            content: { kind: 'present', text: 'Water the ferns.' },
+            copiedFrom: ['e-1'],
+          },
+        ],
+      },
+      {
+        messages: new Map([
+          [
+            'e-1',
+            {
+              forgotten: false,
+              text: 'Water the ferns.',
+              from: 'user',
+              hasShortID: true,
+              copiedFrom: ['e-1'],
+              threadID: 'conversation',
+              isTaken: false,
+            },
+          ],
+        ]),
+        sessionCopies: null,
+      },
+    ),
+  ).toStrictEqual([
+    {
+      what: 'conversation message e-1',
+      detail: 'reads back other than the v1 record it was imported from',
+    },
+    { what: 'thread conversation', detail: 'missing from the staged store' },
   ]);
 });

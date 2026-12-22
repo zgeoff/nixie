@@ -1,4 +1,4 @@
-import type { Scope, UseBinding, WiredTx } from '@heynixie/kernel';
+import type { Scope, UseBinding, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import type { ModelThreadsOptions } from './types.ts';
 
@@ -18,6 +18,7 @@ export interface AgentPorts {
   ) => Promise<{ readonly nextAtMs: number } | void>;
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
+  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 export interface Attachable {

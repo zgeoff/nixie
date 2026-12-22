@@ -1,10 +1,12 @@
 import { pickUnread } from './pick-unread.ts';
-import type { StepRun, ThreadStep } from './types.ts';
+import type { StepRun } from './types.ts';
 
 // Looks at what came for the transcript that opens once the turn ends, while the turn only waits.
 // Returns whether a message there is due, which the turn must make room for. One with no words left
 // only counts as read.
-export async function runFreshUnread(run: StepRun, step: ThreadStep): Promise<boolean> {
+export async function runFreshUnread(run: StepRun): Promise<boolean> {
+  const step = run.thread.step;
+
   const unread = await step.readUnread();
 
   const plan = pickUnread(unread, {

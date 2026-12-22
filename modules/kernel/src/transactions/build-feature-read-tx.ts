@@ -1,5 +1,6 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
+import { RESULT_EXPIRY_ACTOR } from '../act/constants.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
@@ -31,6 +32,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
     readIsErased: (subject) => scope.log.readIsErased(tx, subject),
+    readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
     readOpenQuestions: (cause) => {
@@ -175,6 +177,23 @@ async function openAttachment(
     kind: 'damaged',
     detail: read.kind === 'missing' ? `the attachment ${attachmentID} is missing` : read.detail,
   };
+}
+
+// The log keeps who erased each event, and the result expiry erases as an actor of its own.
+async function readExpired(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventIDs: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (eventIDs.length === 0) {
+    return new Set();
+  }
+
+  await readOwnEnvelopes(tx, scope, eventIDs);
+
+  const erasers = await scope.log.readErasers(tx, eventIDs);
+
+  return new Set(eventIDs.filter((eventID) => erasers.get(eventID) === RESULT_EXPIRY_ACTOR.id));
 }
 
 async function readOwnDerived(

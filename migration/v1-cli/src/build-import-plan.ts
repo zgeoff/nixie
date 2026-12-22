@@ -26,26 +26,26 @@ import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectOperationArguments } from './collect-operation-arguments.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 
-type CarriedJob = Parameters<V1TasksOptions['carryJob']>[0];
+type CarriedTask = Parameters<V1TasksOptions['carryTask']>[0];
 
 interface PlanState {
   zone: string;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
-  // The job the tasks conversion schedules next, which the conversion build's tasks feature reads.
-  carriedJob: CarriedJob;
+  // What the task that the conversion creates next carries over, which the conversion build reads.
+  carriedTask: CarriedTask;
 
-  // The v2 job of each converted v1 task schedule, by v1 definition ID, for the rules importer.
-  jobIDs: ReadonlyMap<string, string>;
+  // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
+  taskIDs: ReadonlyMap<string, string>;
 }
 
 // The standard distribution's import: its kernel target, the starter rules first in the conversion
 // window, then the importer of each v1 area whose feature the distribution wires. The tasks
-// conversion runs before the rules conversion, so a v1 rule on a task schedule names its job.
+// conversion runs before the rules conversion, so a v1 rule on a task schedule names its task.
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { zone: 'UTC', built: null, carriedJob: null, jobIDs: new Map() };
+  const state: PlanState = { zone: 'UTC', built: null, carriedTask: null, taskIDs: new Map() };
   const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
@@ -68,7 +68,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         zone: state.zone,
         clock: deps.clock,
         ids: deps.ids,
-        readCarriedJob: () => state.carriedJob,
+        readCarriedTask: () => state.carriedTask,
       });
 
       state.built = { actors, nixie };
@@ -94,14 +94,14 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Reminders(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Tasks({
-          taskTools: assistant.taskToolNames,
+          taskTools: assistant.taskTools,
           ownerZone: settings.ownerZone,
           toolRenames: collectToolRenames(V1_TOOL_NAMES, assistant.taskTools),
-          onJobs: (jobIDs) => {
-            state.jobIDs = jobIDs;
+          onTasks: (taskIDs) => {
+            state.taskIDs = taskIDs;
           },
-          carryJob: (job) => {
-            state.carriedJob = job;
+          carryTask: (task) => {
+            state.carriedTask = task;
           },
           readNowMs: deps.clock.now,
           v1ConfigFile: settings.v1ConfigFile,
@@ -110,7 +110,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           v1ToolEffects: V1_TOOL_EFFECTS,
           arguments: collectOperationArguments(listed.features),
           effects: collectInstalledEffects(listed),
-          readJobIDs: () => state.jobIDs,
+          readTaskIDs: () => state.taskIDs,
           readHostID: () => {
             const actors = readActors();
 

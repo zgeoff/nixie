@@ -34,7 +34,7 @@ export type ExportFileAnswer =
 // distribution passes these in.
 export interface LogSource {
   readonly store: Pick<Store, 'withReadTransaction'>;
-  readonly log: Pick<EventLog, 'readEnvelopes' | 'readHeadSeq' | 'readPayloads'>;
+  readonly log: Pick<EventLog, 'readEnvelopes' | 'readHeadSeq' | 'readErasers' | 'readPayloads'>;
 }
 
 export interface LogExportPorts {

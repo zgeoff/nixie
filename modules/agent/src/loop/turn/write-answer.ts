@@ -14,7 +14,6 @@ import type { AnswerEvent } from './run-model-request.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
 import type { AnsweredRequest, StepRun } from './types.ts';
-import { writeReply } from './write-reply.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
@@ -43,12 +42,10 @@ export async function writeAnswer(
       }
     }
 
-    const receipt =
-      text === ''
-        ? null
-        : await writeReply(tx, run.thread, { key: requestID, text, final: isFinal });
+    const messageID =
+      text === '' ? null : await run.thread.say(tx.wired, { key: requestID, text, isFinal });
 
-    const reply = receipt === null ? null : { type: run.thread.receiptType, id: receipt };
+    const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 
     await appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
       clear: {
@@ -113,7 +110,7 @@ export async function writeAnswer(
       throw error;
     }
 
-    const known = run.thread.step?.knownTurns.get(threadID);
+    const known = run.thread.step.knownTurns.get(threadID);
 
     if (known !== undefined) {
       known.unkept = answer;
@@ -158,7 +155,7 @@ async function readIsStale(
   const erased = new Set(run.records.flatMap((record) => (record.erased ? [record.eventID] : [])));
 
   return (
-    run.thread.step?.isInterrupted() === true ||
+    run.thread.step.isInterrupted() ||
     pickUnkeptAnswer(answer, records) === null ||
     records.some((record) => record.erased && !erased.has(record.eventID))
   );

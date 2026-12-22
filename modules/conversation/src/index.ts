@@ -1,30 +1,6 @@
-export {
-  ASSISTANT_SENDER,
-  CONTEXT_IMPORTED_KIND,
-  CONTEXT_ROLE,
-  CONTEXT_SUBJECT_TYPE,
-  CONVERSATION_EVENT_KINDS,
-  CONVERSATION_THREAD_ID,
-  COPIED_FROM_ROLE,
-  EVENT_TARGET_TYPE,
-  MESSAGE_SHORT_ID_PREFIX,
-  MESSAGE_SUBJECT_TYPE,
-  POSTED_KIND,
-  RECEIVED_KIND,
-} from './constants.ts';
-
-export { conversation } from './conversation.ts';
-export type { ConversationMessage, MessageAuthor } from './messages/message-schema.ts';
-export type { Forgotten } from './operations/build-forget-message.ts';
-export type { ReadInput } from './operations/build-read-messages.ts';
-
-export type {
-  ConversationOptions,
-  Conversation,
-  ConversationOperations,
-  ConversationScope,
-  ConversationTables,
-  ReceivedItem,
-  ThreadFile,
-  ThreadOptions,
-} from './types.ts';
+export { CONVERSATION_THREAD_ID } from './constants.ts';
+export type { ConversationMessage, MessageAuthor } from './chat/schema/message-schema.ts';
+export type { Forgotten } from './chat/schema/forget-input.ts';
+export type { ReadInput } from './chat/schema/read-input.ts';
+export { createConversation } from './chat/create-conversation.ts';
+export type { ChatScope, CreateConversationOptions } from './chat/types.ts';

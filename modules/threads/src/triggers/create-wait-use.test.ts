@@ -195,7 +195,7 @@ async function setupTest() {
       inChores(async (tx) => {
         const parts = current.parts.chores;
 
-        await parts.work.open(tx.wired, { id: threadID, name: threadID, cause: [] });
+        await parts.work.open(tx.wired, { id: threadID, cause: [] });
 
         await parts.work.begin(tx.wired, threadID, {
           run: tx.newSubject('chores.run'),
@@ -1014,6 +1014,8 @@ test('it keeps the wait its waiter set again while it heard its last firing', as
       match: { pond: 'east' },
       canFire: true,
       broken: null,
+      comesOnce: false,
+      nextAtMs: null,
     },
     stopped: [],
   });
@@ -1243,6 +1245,8 @@ test('it takes a short end with no window, since no default window runs past it'
     match: {},
     canFire: true,
     broken: null,
+    comesOnce: false,
+    nextAtMs: null,
   });
 });
 

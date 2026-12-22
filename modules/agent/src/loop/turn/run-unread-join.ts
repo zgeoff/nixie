@@ -2,17 +2,15 @@ import { readThreadRecords } from '../state/read-thread-records.ts';
 import { hasStartedFresh } from './pick-current-transcript.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { readCurrentWords } from './read-current-words.ts';
-import type { StepRun, ThreadStep } from './types.ts';
+import type { StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
 
 // Adds the messages that came since the turn opened, so its next request reads them. Returns whether
 // the records changed. They come with the news since the model was last told, as a turn's first do.
-export async function runUnreadJoin(
-  run: StepRun,
-  step: ThreadStep,
-  turnID: string,
-): Promise<boolean> {
+export async function runUnreadJoin(run: StepRun, turnID: string): Promise<boolean> {
+  const step = run.thread.step;
+
   const unread = await step.readUnread();
 
   if (unread.length === 0) {
@@ -36,11 +34,11 @@ export async function runUnreadJoin(
 
     await step.take(tx.wired, messages);
 
-    if (step.start !== null && hasWords) {
-      await writeNews(tx, run, step.start, { turnID, messages });
+    if (hasWords) {
+      await writeNews(tx, run, { turnID, messages });
     }
 
-    await writeInputs(tx, run.thread, turnID, messages);
+    await writeInputs(tx, run.thread, { turnID, messages });
 
     return hasWords;
   });

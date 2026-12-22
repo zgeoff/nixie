@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
+import { threads } from '@heynixie/threads';
+import { timers } from '@heynixie/timers';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -28,7 +30,7 @@ async function setupTest(image = TEST_IMAGE) {
 
   const feature = buildCodeFeature({
     runner: { runtime: docker.runtime, image },
-    deliver: () => Promise.reject(new Error('the test sends no file')),
+    threadID: 'conversation',
     clock,
   });
 
@@ -50,15 +52,25 @@ async function setupTest(image = TEST_IMAGE) {
         .filter((container) => container !== ''),
     );
 
+  const filing = files.create({
+    storage: createOutsideStorage().storage,
+    userID: 'user',
+    threadType: 'threads.thread',
+    uploads: [],
+  });
+
   const testHost = await startTestHost({
     services: [
-      buildSubjectsService('agent', ['thread']),
-      files.create({
-        storage: createOutsideStorage().storage,
+      timers.create({ readZone: () => Promise.resolve('UTC') }),
+      threads.create({
+        actorID: 'assistant',
         userID: 'user',
-        threadType: 'agent.thread',
-        uploads: [],
+        operationsFor: () => [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 1, tells: 'conversation' },
+        giveFiles: filing.give,
       }),
+      filing,
       sandboxes.create({ runtime: docker.runtime, onFailure: () => {} }),
     ],
     features: [feature],
@@ -71,7 +83,7 @@ async function setupTest(image = TEST_IMAGE) {
   return {
     clock,
     run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run'], {
-      cause: [{ type: 'agent.thread', id: 'conversation' }],
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
     }),
     open: (file: string) =>
       testHost.host

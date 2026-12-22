@@ -26,6 +26,7 @@
     "7b",
     "7c",
     "7d",
+    "8b",
     "10b"
   ],
   "differences": [
@@ -95,179 +96,6 @@
           "thread": "conversation",
           "part": "the tool file_send",
           "digest": "4ea9b5469ec9",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the task and time tools differently, and v2 has no task_report or task_close",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool time_now",
-          "digest": "ea0be16f40ee",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_list",
-          "digest": "fed86a099d88",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_message",
-          "digest": "f183e675ccae",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_start",
-          "digest": "e50fc7be2304",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_close",
-          "digest": "73c371e9adf5",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_list_definitions",
-          "digest": "94a3be9ec093",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_list_runs",
-          "digest": "10e4af436aaa",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_define",
-          "digest": "c14614e1d9c4",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_undefine",
-          "digest": "f0d5be16af33",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool task_report",
-          "digest": "d502799d0c59",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool time_now",
-          "digest": "485123797d55",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_start",
-          "digest": "135233ccd907",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_list",
-          "digest": "a26663119a49",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_stop",
-          "digest": "288eeac54d40",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_schedule",
-          "digest": "936b16302a3e",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_jobs",
-          "digest": "1a9361021d42",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_unschedule",
-          "digest": "875b6862133c",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_message",
-          "digest": "2052c53d83fb",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_list",
-          "digest": "fed86a099d88",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_message",
-          "digest": "f183e675ccae",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_report",
-          "digest": "d502799d0c59",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool time_now",
-          "digest": "ea0be16f40ee",
-          "steps": [6]
-        }
-      ]
-    },
-    {
-      "what": "v1 offers log_read to the conversation, and v2 builds it but gives no thread kind a row for it yet",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool log_read",
-          "digest": "5a45290923ac",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -890,7 +718,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "debeeaaa7ed9",
+          "digest": "0ae700e423aa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -927,18 +755,11 @@
           "steps": [1]
         },
         {
-          "side": "v1",
+          "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "84bfeaab537a",
-          "steps": [9]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "3b49c42c2617",
-          "steps": [9]
+          "digest": "dee67f23905f",
+          "steps": [1]
         }
       ]
     },
@@ -982,13 +803,6 @@
           "steps": [4]
         },
         {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "c5c083d7a89a",
-          "steps": [4]
-        },
-        {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
@@ -1001,6 +815,13 @@
           "part": "a message",
           "digest": "8edddc642722",
           "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f4385154a583",
+          "steps": [4]
         }
       ]
     },
@@ -1025,82 +846,6 @@
       ]
     },
     {
-      "what": "v1 writes each of the user's messages with the device and the time since the last turn, and numbers it",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "415f28060f10",
-          "steps": [1]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "d52339be2250",
-          "steps": [3]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "09db49d2f9e4",
-          "steps": [3]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "921720bb041d",
-          "steps": [4]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "ff8d1b71c037",
-          "steps": [4]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "a585eb8e106b",
-          "steps": [5]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "6250b7b2f5ce",
-          "steps": [5]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "a3ad7be7894a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "98e36f4c137b",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "f6036a0b8725",
-          "steps": [9]
-        }
-      ]
-    },
-    {
       "what": "v1 and v2 word a late result differently",
       "why": { "kind": "step", "step": "8e" },
       "parts": [
@@ -1115,13 +860,13 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f8f3fbb96c79",
+          "digest": "31f9afbd9df3",
           "steps": [2]
         }
       ]
     },
     {
-      "what": "v1 and v2 take and answer a reminder differently",
+      "what": "v1 and v2 take, answer and deliver a reminder differently",
       "why": { "kind": "feature", "feature": "reminders, until their port" },
       "parts": [
         {
@@ -1151,6 +896,20 @@
           "part": "a message",
           "digest": "a2bc33212eb0",
           "steps": [3]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ad40b7b4b4bd",
+          "steps": [7]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d1d5f6b8164a",
+          "steps": [7]
         }
       ]
     },
@@ -1169,159 +928,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "90be431e4e39",
-          "steps": [6, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 start a task, pass it its brief, and carry its report and its end to the conversation differently, and deliver a reminder differently. v2's tasks_start result is {kind, taskID, tools, isRepeat}, where v1's has the task ID, its name and a note. v2's tasks_message result says hop: 2, where v1's says hop: 1. In v2 the task's report reaches the conversation in the same request as the task's message, where v1 sends the report alone",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "631521e1bc90",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "dd01518f7f28",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "db373880ae0d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "858538d83284",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "61da89ce8760",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "8d18dc1dc270",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "efe78d7986fe",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "6a5ccede5520",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "a message",
-          "digest": "90f0fd36e6be",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "a message",
-          "digest": "97673db6dc14",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "a message",
-          "digest": "997f00064dc7",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "861c4f297811",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "c8e168b97454",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "102542ee491f",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "8d18dc1dc270",
-          "steps": [7]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "ad40b7b4b4bd",
-          "steps": [7]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "d89ed94da11e",
-          "steps": [7]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "5a3179d9771b",
-          "steps": [7]
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 word the task's system prompt differently",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the system prompt",
-          "digest": "65ec12f2883a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the system prompt",
-          "digest": "3dc6666cf1d5",
+          "digest": "a61db76aa806",
           "steps": [6]
         }
       ]
@@ -1525,49 +1132,295 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool tasks_message",
-          "digest": "9c6be4fcf040",
+          "part": "the tool proposal_withdraw",
+          "digest": "a476e56b03d2",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_list",
+          "digest": "fed86a099d88",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_message",
+          "digest": "f183e675ccae",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_report",
+          "digest": "d502799d0c59",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool time_now",
+          "digest": "ea0be16f40ee",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool proposal_withdraw",
-          "digest": "a476e56b03d2",
+          "part": "the tool tasks_message",
+          "digest": "db35d9249a67",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool log_read",
+          "digest": "6f47eb8883e0",
           "steps": [6]
         }
       ]
     },
     {
-      "what": "v1 and v2 tell the assistant differently that a forget rebuilt its history",
-      "why": { "kind": "step", "step": "8b" },
+      "what": "v2 creates every task with tasks_create, now or on a wait, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, a task's rules come as one rules_grant_task card, and v2 has no task_report, because a task's final answer is its report",
+      "why": {
+        "kind": "decision",
+        "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
+      },
       "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool time_now",
+          "digest": "ea0be16f40ee",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_list",
+          "digest": "fed86a099d88",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_message",
+          "digest": "f183e675ccae",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_start",
+          "digest": "e50fc7be2304",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_close",
+          "digest": "73c371e9adf5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_list_definitions",
+          "digest": "94a3be9ec093",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_list_runs",
+          "digest": "10e4af436aaa",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_define",
+          "digest": "c14614e1d9c4",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_undefine",
+          "digest": "f0d5be16af33",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool task_report",
+          "digest": "d502799d0c59",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool time_now",
+          "digest": "485123797d55",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool time_skip",
+          "digest": "02f37195bf08",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool time_postpone",
+          "digest": "be28260c9c8e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_create",
+          "digest": "7f5860a87558",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_list",
+          "digest": "beb4ce3e9a5e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_stop",
+          "digest": "915cb57defac",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_message",
+          "digest": "ccc04b85bbde",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool rules_grant_task",
+          "digest": "b148e188fcb6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 describe log_read differently: v2's reads what was said on a thread, and leaves what a tool returned to kernel_activity",
+      "why": {
+        "kind": "decision",
+        "decision": "threads.read reads each thread's messages under the tool name log_read"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool log_read",
+          "digest": "5a45290923ac",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool log_read",
+          "digest": "6f47eb8883e0",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 names each of the user's messages by its short ID, where v1 numbers it. The news of a forget names the message the same way, in a message before the user's own",
+      "why": {
+        "kind": "decision",
+        "decision": "Short IDs are global, minted by the kernel, so you and the model share one ID for each message"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d52339be2250",
+          "steps": [3]
+        },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f6df299a9438",
-          "steps": [9]
+          "digest": "f3bc34fa3301",
+          "steps": [3]
         },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "708ee9cb3041",
-          "steps": [10]
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 compact differently: v2 keeps the recent exchanges word for word after the summary, and words its notices differently",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
+          "digest": "921720bb041d",
+          "steps": [4]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "e948794334b2",
+          "steps": [4]
+        },
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "19700308bfc8",
-          "steps": [10]
+          "digest": "a585eb8e106b",
+          "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a8956710f403",
+          "steps": [5]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a3ad7be7894a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f025dbd64fea",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "3b49c42c2617",
+          "steps": [9]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "34a4dce6d5d9",
+          "steps": [9]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "697ccccccdad",
+          "steps": [9]
         },
         {
           "side": "v1",
@@ -1580,14 +1433,275 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "776000875b7f",
-          "steps": [10, 10]
+          "digest": "0f08f1bd2b26",
+          "steps": [10]
+        }
+      ]
+    },
+    {
+      "what": "v2's tasks_create answers with what it did, the task's ID, its tools, its first time and its rules, where v1's task.start has the task's ID, its name and a note. v2's tasks_message says whether the message woke its reader, with no hop or kind",
+      "why": {
+        "kind": "decision",
+        "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "631521e1bc90",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "dd01518f7f28",
+          "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "9cbebd2d695f",
+          "digest": "3e5c34f3f594",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "550569980076",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "97673db6dc14",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "997f00064dc7",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "c8e168b97454",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "046b5660f3cd",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 gives a task its brief as the user's words, and shows what a task sends in a system message of type task-messages, where v1 has a task-message element with a sender and a kind. The task's final answer reaches the conversation as its report, after any message the task sent",
+      "why": {
+        "kind": "decision",
+        "decision": "The feature that sends a kind of message declares its value and writes the words a model reads"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "db373880ae0d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "41291fc68e4b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ed686af94f21",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "90f0fd36e6be",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "7b69721b76c6",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [7]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d89ed94da11e",
+          "steps": [7]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 word the task's system prompt differently: v2's names no persona, and says that the task's final answer is its report",
+      "why": { "kind": "step", "step": "10c" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the system prompt",
+          "digest": "65ec12f2883a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the system prompt",
+          "digest": "3dc6666cf1d5",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 opens a transcript that a forget or a compaction shortened with status lines, the pinned memory and the memory index, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "31f9afbd9df3",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f3bc34fa3301",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "e948794334b2",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a8956710f403",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a61db76aa806",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f025dbd64fea",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "41291fc68e4b",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ed686af94f21",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d89ed94da11e",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d1d5f6b8164a",
+          "steps": [10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "84bfeaab537a",
+          "steps": [9]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "86ed9d62fa43",
+          "steps": [9]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "697ccccccdad",
+          "steps": [10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "708ee9cb3041",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "0f08f1bd2b26",
           "steps": [10]
         },
         {
@@ -1608,21 +1722,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f8f3fbb96c79",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
           "digest": "0787584fcb6c",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "09db49d2f9e4",
           "steps": [10]
         },
         {
@@ -1636,21 +1736,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "ff8d1b71c037",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
           "digest": "ead154a92c8f",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "6250b7b2f5ce",
           "steps": [10]
         },
         {
@@ -1664,49 +1750,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "98e36f4c137b",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
           "digest": "06641ef10e9a",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "61da89ce8760",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "8d18dc1dc270",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "efe78d7986fe",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "d89ed94da11e",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "5a3179d9771b",
           "steps": [10]
         },
         {
@@ -1720,14 +1764,27 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f6036a0b8725",
+          "digest": "5373e0352346",
+          "steps": [10]
+        }
+      ]
+    },
+    {
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, which v2's leaves out until it has them",
+      "why": { "kind": "step", "step": "10c" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "19700308bfc8",
           "steps": [10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "5373e0352346",
+          "digest": "9cbebd2d695f",
           "steps": [10]
         }
       ]

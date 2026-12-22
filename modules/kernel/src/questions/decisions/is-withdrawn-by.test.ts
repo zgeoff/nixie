@@ -9,7 +9,7 @@ function setupTest() {
     reason: 'ruling',
     cause: [
       { type: 'tasks.run', id: 'run-7' },
-      { type: 'tasks.job', id: 'job-2' },
+      { type: 'tasks.task', id: 'job-2' },
     ],
     inputErased: false,
     raisedEventErased: false,
@@ -33,7 +33,7 @@ test.each([
   },
   {
     name: 'a stop of the same ID under another type',
-    by: { kind: 'stop', cause: { type: 'tasks.job', id: 'run-7' } },
+    by: { kind: 'stop', cause: { type: 'tasks.task', id: 'run-7' } },
     overrides: {},
     expected: false,
   },
@@ -45,7 +45,7 @@ test.each([
   },
   {
     name: 'a forget of a subject in the cause',
-    by: { kind: 'forget', subject: { type: 'tasks.job', id: 'job-2' } },
+    by: { kind: 'forget', subject: { type: 'tasks.task', id: 'job-2' } },
     overrides: {},
     expected: true,
   },

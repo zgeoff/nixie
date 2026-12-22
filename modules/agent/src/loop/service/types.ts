@@ -3,7 +3,7 @@ import type {
   ReadTx,
   Scope,
   Service,
-  ShortIDs,
+  ServiceContext,
   SubjectRef,
   WiredRead,
   WiredTx,
@@ -21,8 +21,10 @@ import type {
   ThreadMessage,
   ToolSurfaceFor,
   TurnEnded,
+  TurnFailure,
 } from '../../types.ts';
-import type { LoopModel, ModelLoop, ModelRetry, WriteUpdate } from '../types.ts';
+import type { Outage } from '../turn/types.ts';
+import type { LoopFeature, LoopModel, ModelRetry, WriteUpdate } from '../types.ts';
 
 // The thread that reads a message.
 export interface MessageReader {
@@ -33,9 +35,13 @@ export interface MessageReader {
   readonly findOperation: (operation: string) => Listing | null;
 }
 
+// What the words and the tools read of the host once it starts.
+export type SurfaceHost = Pick<ServiceContext, 'shortIDs' | 'findOperation'>;
+
 // What the model reads and does through, such as the regular tools.
 export interface AgentSurface {
-  readonly tools: ToolSurfaceFor;
+  // The tools of one of the feature's threads, read as each step begins.
+  readonly readTools: (wired: WiredRead, threadID: string) => Promise<ToolSurfaceFor>;
 
   // Words a message as the model reads it. One with nothing left to read has null text, and one the
   // thread itself said is from the assistant.
@@ -50,12 +56,6 @@ export interface ChosenModel<Profile> extends Pick<LoopModel, 'contextWindow' | 
   readonly send: SendOut;
 }
 
-// A stretch in which nixie was down or held.
-export interface Outage {
-  readonly fromMs: number;
-  readonly toMs: number;
-}
-
 export interface AgentOptions<Profile> {
   readonly harness: Harness<Profile>;
 
@@ -66,7 +66,7 @@ export interface AgentOptions<Profile> {
     feature: string,
     threadID: string,
   ) => Promise<ChosenModel<Profile> | null>;
-  readonly buildSurface: (shortIDs: ShortIDs) => AgentSurface;
+  readonly buildSurface: (host: SurfaceHost) => AgentSurface;
 
   // The context sources one of the feature's threads reads, such as memory.
   readonly readContext: (
@@ -92,8 +92,8 @@ export interface AgentOptions<Profile> {
   readonly outage: Outage | null;
 }
 
-export interface AgentService extends Service<typeof AGENT_SERVICE, ModelLoop['feature']> {
-  readonly owner: ModelLoop['feature'];
+export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature> {
+  readonly owner: LoopFeature;
 
   // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
   readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;
@@ -115,6 +115,10 @@ export interface ModelReply {
 export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
   readonly threadID: string;
   readonly run: SubjectRef | null;
+
+  // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
+  // feature tells whoever reads the thread.
+  readonly failure: TurnFailure | null;
 }
 
 export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {
@@ -150,4 +154,8 @@ export interface ModelThreads extends OwnThreads {
   // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
   // forget still erases it.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // Whether the thread's last turn was interrupted, and none has opened since. A message that waits
+  // opens the next one.
+  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }

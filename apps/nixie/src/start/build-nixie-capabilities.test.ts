@@ -15,7 +15,7 @@ function setupTest() {
 
   return {
     build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
-    readTaskToolNames: () => built.assistant.taskTools.map((tool) => tool.name),
+    readTaskToolNames: () => built.assistant.taskToolNames,
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(actors, { zone: 'UTC', ids: systemIDs, clock: systemClock }, () => ({
         features: [],
@@ -47,7 +47,7 @@ test("it offers the conversation's model and a task's model their tools in the t
 
   const testHost = await ctx.startHost(true);
 
-  await testHost.nixie.you.act('tasks.start', {
+  await testHost.nixie.you.act('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles and report the quietest.',
   });
@@ -85,6 +85,8 @@ test("it offers the conversation's model and a task's model their tools in the t
       'skills_edit',
       'skills_retire',
       'time_now',
+      'time_skip',
+      'time_postpone',
       'reminders_set',
       'reminders_list',
       'reminders_reschedule',
@@ -97,19 +99,18 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_pin',
       'code_run',
       'file_send',
-      'tasks_start',
+      'tasks_create',
       'tasks_list',
       'tasks_stop',
-      'tasks_schedule',
-      'tasks_jobs',
-      'tasks_unschedule',
       'tasks_message',
       'proposal_list_pending',
+      'log_read',
       'proposal_withdraw',
       'kernel_activity',
       'kernel_status',
       'rule_list',
       'rule_propose_mandate',
+      'rules_grant_task',
     ],
     task: [
       'notebook_write',
@@ -138,9 +139,10 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_pin',
       'code_run',
       'file_send',
-      'kernel_activity',
       'tasks_message',
+      'log_read',
       'proposal_withdraw',
+      'kernel_activity',
     ],
   });
 });
@@ -150,7 +152,7 @@ test("it offers the conversation's model and a task's model their tools in the t
 
   const testHost = await ctx.startHost(false);
 
-  await testHost.nixie.you.act('tasks.start', {
+  await testHost.nixie.you.act('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles and report the quietest.',
   });
@@ -188,6 +190,8 @@ test("it offers the conversation's model and a task's model their tools in the t
       'skills_edit',
       'skills_retire',
       'time_now',
+      'time_skip',
+      'time_postpone',
       'reminders_set',
       'reminders_list',
       'reminders_reschedule',
@@ -198,19 +202,18 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_retire',
       'memory_restore',
       'memory_pin',
-      'tasks_start',
+      'tasks_create',
       'tasks_list',
       'tasks_stop',
-      'tasks_schedule',
-      'tasks_jobs',
-      'tasks_unschedule',
       'tasks_message',
       'proposal_list_pending',
+      'log_read',
       'proposal_withdraw',
       'kernel_activity',
       'kernel_status',
       'rule_list',
       'rule_propose_mandate',
+      'rules_grant_task',
     ],
     task: [
       'notebook_write',
@@ -237,9 +240,10 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_retire',
       'memory_restore',
       'memory_pin',
-      'kernel_activity',
       'tasks_message',
+      'log_read',
       'proposal_withdraw',
+      'kernel_activity',
     ],
   });
 });
@@ -274,6 +278,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'memory_pin',
     'code_run',
     'file_send',
+    'log_read',
     'kernel_activity',
   ]);
 });
@@ -307,6 +312,11 @@ test('it gives the conversation and a task their operations in order, the code o
       'skills.edit',
       'skills.retire',
       'time.now',
+      'time.skip',
+      'time.postpone',
+      'time.at',
+      'time.repeats',
+      'conversation.quiet',
       'reminders.set',
       'reminders.list',
       'reminders.reschedule',
@@ -319,19 +329,18 @@ test('it gives the conversation and a task their operations in order, the code o
       'memory.pin',
       'code.run',
       'code.send-file',
-      'tasks.start',
+      'tasks.create',
       'tasks.list',
       'tasks.stop',
-      'tasks.schedule',
-      'tasks.jobs',
-      'tasks.unschedule',
       'tasks.message',
       'tasks.questions',
+      'threads.read',
       'kernel.withdraw',
       'kernel.activity',
       'kernel.status',
       'rules.list-standing',
       'rules.propose-mandate',
+      'rules.grant-task',
     ],
     tasks: [
       'notebook.write',
@@ -348,6 +357,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'skills.edit',
       'skills.retire',
       'time.now',
+      'time.at',
+      'time.repeats',
+      'conversation.quiet',
       'reminders.set',
       'reminders.list',
       'reminders.reschedule',
@@ -361,6 +373,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'code.run',
       'code.send-file',
       'tasks.send',
+      'tasks.end',
+      'threads.read',
       'kernel.withdraw',
       'kernel.activity',
     ],
@@ -382,20 +396,34 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, and taking back a question', () => {
+test('it keeps from you only what a task, the host command and sign-in do, taking back a question, and the triggers a wait names', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
   const yours = new Set(capabilities.forKind('you'));
 
   expect(capabilities.rows.filter((name) => !yours.has(name))).toStrictEqual([
+    'time.at',
+    'time.repeats',
+    'conversation.quiet',
     'tasks.send',
+    'tasks.end',
     'kernel.withdraw',
     'devices.issue-operator-code',
     'log.export',
     'devices.enrol',
     'devices.check',
   ]);
+});
+
+test('it lets the conversation create a task, and no task', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  expect({
+    conversation: capabilities.forKind('conversation').includes('tasks.create'),
+    tasks: capabilities.forKind('tasks').includes('tasks.create'),
+  }).toStrictEqual({ conversation: true, tasks: false });
 });
 
 test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {

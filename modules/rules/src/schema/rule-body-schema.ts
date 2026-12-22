@@ -103,10 +103,10 @@ const matchFields = {
   effects: listOf(effectPatternSchema),
   impact: impactSchema.optional(),
   cause: listOf(subjectTypeSchema).describe(
-    "Subject types in the action's cause, such as tasks.run for a job run. Leave it out for any cause.",
+    "Subject types in the action's cause, such as tasks.run for a task's run. Leave it out for any cause.",
   ),
   subjects: listOf(subjectSchema).describe(
-    "Exact subjects in the action's cause, such as one job. Leave it out for any.",
+    "Exact subjects in the action's cause, such as one task. Leave it out for any.",
   ),
   uses: listOf(usedThingSchema).describe(
     'Things the action uses, such as one skill. An allow rule covers an action only when it uses a thing of a listed type, and each one of that type is listed.',

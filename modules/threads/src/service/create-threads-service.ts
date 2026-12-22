@@ -11,7 +11,13 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import {
+  MESSAGE_SHORT_ID_PREFIX,
+  TEXT_TYPE,
+  THREADS_SERVICE,
+  THREAD_KINDS,
+  THREAD_SUBJECT_TYPE,
+} from '../constants.ts';
 import { text } from '../messages/own-types.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
@@ -147,7 +153,7 @@ export function createThreadsService(
     name: THREADS_SERVICE,
     subjects: {
       thread: { shortIDPrefix: 'thr' },
-      message: { shortIDPrefix: 'msg' },
+      message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
       wait: { shortIDPrefix: 'wai' },
     },
     migrations: THREADS_MIGRATIONS,
@@ -177,6 +183,7 @@ export function createThreadsService(
   const facts: DeliveryFacts = {
     userID: options.userID,
     isForUser: (type) => known.types.get(type)?.isForUser === true,
+    hasWords: (type) => known.types.get(type)?.hasWords === true,
     wakeLimit: options.wakeLimit,
     findFileSchema: (type) =>
       known.fileTypes.has(type) ? (known.types.get(type)?.value ?? null) : null,
@@ -357,6 +364,7 @@ export function createThreadsService(
         const deps: StepDeps = {
           ...pickRunner(use),
           types: known.types,
+          wakeLimit: options.wakeLimit.times,
           take,
           say,
           operationsFor: options.operationsFor,
@@ -447,7 +455,12 @@ export function createThreadsService(
     return { ...parts, owner: kit.feature({ operations: {}, projections }) };
   }
 
-  const read = kit.operation(buildReadRecord(record));
+  const read = kit.operation(
+    buildReadRecord(record, () => [
+      TEXT_TYPE,
+      ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
+    ]),
+  );
 
   return { ...parts, owner: kit.feature({ operations: { 'threads.read': read }, projections }) };
 }

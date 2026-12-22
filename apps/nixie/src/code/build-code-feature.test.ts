@@ -2,24 +2,37 @@ import { expect, test } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { threads } from '@heynixie/threads';
+import { timers } from '@heynixie/timers';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildCodeFeature } from './build-code-feature.ts';
 
 async function setupTest() {
   const feature = buildCodeFeature({
     runner: undefined,
-    deliver: () => Promise.reject(new Error('the test sends no file')),
+    threadID: 'conversation',
     clock: createFakeClock(),
+  });
+
+  const filing = files.create({
+    storage: createOutsideStorage().storage,
+    userID: 'user',
+    threadType: 'threads.thread',
+    uploads: [],
   });
 
   const testHost = await startTestHost({
     services: [
-      files.create({
-        storage: createOutsideStorage().storage,
+      timers.create({ readZone: () => Promise.resolve('UTC') }),
+      threads.create({
+        actorID: 'assistant',
         userID: 'user',
-        threadType: 'agent.thread',
-        uploads: [],
+        operationsFor: () => [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 1, tells: 'conversation' },
+        giveFiles: filing.give,
       }),
+      filing,
     ],
     features: [feature],
     actors: [{ id: 'assistant', label: 'Assistant' }],

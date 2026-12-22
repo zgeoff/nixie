@@ -1,39 +1,51 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { ThreadMessage } from '../../types.ts';
-import { LOOP_KINDS } from '../constants.ts';
+import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
+import type { TurnGaps } from '../render/format-turn-gaps.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
 import type { LoopThread } from './types.ts';
 
-// Keeps each message that still has words as an input of the turn, in the caller's transaction.
+export interface TakenInputs {
+  readonly turnID: string;
+  readonly messages: readonly ThreadMessage[];
+
+  // The gaps before the turn, for messages that start one.
+  readonly gaps?: TurnGaps;
+}
+
+// Keeps each message that still has words as an input of the turn, in the caller's transaction, apart
+// from an event, which the turn's news tells. The first carries the gaps before the turn it starts.
 export async function writeInputs(
   tx: WriteTx<LoopScope>,
   thread: LoopThread,
-  turnID: string,
-  inputs: readonly ThreadMessage[],
+  taken: TakenInputs,
 ): Promise<void> {
-  for (const message of inputs) {
-    if (message.text === null) {
-      continue;
-    }
+  const kept = taken.messages.filter(
+    (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
+  );
 
+  for (const message of kept) {
     await appendLoopEvent(tx, thread.threadID, LOOP_KINDS.input, {
       clear: {
-        turnID,
+        turnID: taken.turnID,
         messageID: message.messageID,
         source: { type: message.source.type, id: message.source.id },
         sentAtMs: message.atMs,
         ...pickMessageTags(message),
         ...pickMessageMarks(message),
+        ...(message === kept[0] ? { ...taken.gaps } : {}),
         ...pickTurnScope(thread),
       },
       payload: {
         text: message.text,
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
+        ...pickDeviceFacts(message),
       },
       references: [{ role: 'copies', target: message.source }],
     });

@@ -109,7 +109,7 @@ test("it shows the model the owner name and wakes the idle conversation with the
   }).toStrictEqual({
     heard: [
       expect.stringMatching(
-        /^<owner-message id="\w+" from="Robin Ashgrove" sent="[^"]+">\nHi\.\n<\/owner-message>$/u,
+        /^<owner-message id="\w+" from="Robin Ashgrove" sent="[^"]+" session="Laptop">\nHi\.\n<\/owner-message>$/u,
       ),
     ],
     namesOwner: true,
@@ -140,7 +140,11 @@ test('it calls the owner by the default name, and offers no silent end or wake, 
     isWakeExplained: first.system.includes('The clock occasionally wakes you'),
     canEndSilently: first.toolNames.includes('turn_end_silently'),
   }).toStrictEqual({
-    heard: [expect.stringMatching(/^<owner-message id="\w+" from="your human" sent="[^"]+">/u)],
+    heard: [
+      expect.stringMatching(
+        /^<owner-message id="\w+" from="your human" sent="[^"]+" session="Laptop">/u,
+      ),
+    ],
     isWakeExplained: false,
     canEndSilently: false,
   });

@@ -1,9 +1,9 @@
-import type { Operation, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { Operation, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { RuleBody } from '../types.ts';
+import type { RuleBody, WrittenRule } from '../types.ts';
 import {
   MANDATE_RULE_WRITTEN_KIND,
   mandateInputSchema,
@@ -15,12 +15,6 @@ import { pickMandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
-
-interface WrittenRule {
-  readonly item: SubjectRef;
-  readonly shortID: string;
-  readonly version: number;
-}
 
 export interface ProposeMandateDeps {
   readonly maxHours: number;

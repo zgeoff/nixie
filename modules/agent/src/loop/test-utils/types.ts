@@ -1,0 +1,73 @@
+import type { JsonObject, SubjectRef } from '@heynixie/kernel';
+import type { ContextSource, IdleWake, ModelProvider, RequestVerdict } from '../../types.ts';
+import type { LOOP_KINDS } from '../constants.ts';
+import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
+import type { Outage } from '../turn/types.ts';
+import type { ScriptedTool } from './build-scripted-surface.ts';
+
+// What a start of the garden may change from the one before it.
+export interface GardenStart {
+  readonly persona: string;
+  readonly appVersion: string;
+  readonly outage: Outage | null;
+
+  // Whether the garden has the operation that plants, beside the one that digs.
+  readonly hasPlanting: boolean;
+
+  // What the surface adds to the name of each bed, as one that reads an input another way does.
+  readonly bedSuffix: string;
+}
+
+export interface GardenOptions extends Partial<GardenStart> {
+  readonly contextWindow?: number;
+  readonly slots?: number;
+  readonly idleWake?: IdleWake;
+  readonly readContext?: () => readonly ContextSource[];
+  readonly onRequestEnded?: (end: ModelRequestEnd) => RequestVerdict;
+
+  // Answers the requests in place of the script.
+  readonly provider?: ModelProvider;
+
+  // Tools that answer from the script and never act, beside the garden's own.
+  readonly tools?: readonly ScriptedTool[];
+
+  // The operations the user is asked about first.
+  readonly asks?: readonly string[];
+}
+
+export interface GardenRecord {
+  readonly kind: (typeof LOOP_KINDS)[keyof typeof LOOP_KINDS];
+  readonly clear: JsonObject;
+  readonly payload: JsonObject;
+  readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
+}
+
+// Code that runs at a point of a step, such as one that crashes the host there.
+export interface GardenHooks {
+  // As a step reads a message, before it keeps the turn that the message opens.
+  reading?: (reader: MessageReader) => Promise<void>;
+
+  // Before the use of a tool begins its action, and after the action is over.
+  asking?: () => Promise<void>;
+  acted?: () => Promise<void>;
+  digging?: () => Promise<void>;
+
+  // As the model of an open turn is read.
+  choosing?: () => Promise<void>;
+  replied?: () => Promise<void>;
+
+  // What the results of tools copy words from.
+  quotes?: readonly SubjectRef[];
+
+  // The marks of what each message from the garden itself shows.
+  marks?: readonly string[];
+}
+
+// The model that each step finds.
+export interface GardenModel {
+  isSet: boolean;
+  contextWindow: number;
+
+  // Whether the model a step read is still the one to send to.
+  isCurrent: () => boolean;
+}

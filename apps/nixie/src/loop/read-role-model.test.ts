@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import invariant from 'tiny-invariant';
@@ -11,28 +10,17 @@ async function setupTest(bootstrap: { profile: ProviderProfile; contextWindow: n
 
   const testHost = await startTestHost({ features: [built.feature], startMs: 1_000_000 });
 
-  const providerModels: string[] = [];
-
   return {
     clock: testHost.clock,
     owner: testHost.capability(),
-    providerModels,
     readModel: () =>
-      readRoleModel({
-        readRole: (wired) => built.readRole(wired, 'conversation'),
-        runRead: (work) => testHost.host.writePorts(work),
-        makeProvider: (profile) => {
-          providerModels.push(profile.model);
-
-          return buildScriptedProvider().provider;
-        },
-      }),
+      testHost.host.writePorts((wired) => readRoleModel(built.readRole, wired, 'conversation')),
     readIsCurrent: (check: (wired: Parameters<typeof built.readRole>[0]) => Promise<boolean>) =>
       testHost.host.writePorts(check),
   };
 }
 
-test("it builds the provider from the deployment's profile with that profile's window", async () => {
+test("it picks the deployment's profile with that profile's window", async () => {
   const ctx = await setupTest({
     profile: {
       api: 'anthropic-messages',
@@ -47,7 +35,7 @@ test("it builds the provider from the deployment's profile with that profile's w
 
   const model = await ctx.readModel();
 
-  expect([model?.contextWindow, ctx.providerModels]).toStrictEqual([200_000, ['orchard-large']]);
+  expect([model?.contextWindow, model?.profile.model]).toStrictEqual([200_000, 'orchard-large']);
 });
 
 test('it gives no model while the role has no profile, so the turn waits', async () => {
@@ -57,7 +45,7 @@ test('it gives no model while the role has no profile, so the turn waits', async
   expect(model).toBeNull();
 });
 
-test("it builds the provider from the profile the owner chose for the role, at that profile's window", async () => {
+test("it picks the profile the owner chose for the role, at that profile's window", async () => {
   const ctx = await setupTest({
     profile: {
       api: 'anthropic-messages',
@@ -82,7 +70,7 @@ test("it builds the provider from the profile the owner chose for the role, at t
 
   const model = await ctx.readModel();
 
-  expect([model?.contextWindow, ctx.providerModels]).toStrictEqual([50_000, ['orchard-small']]);
+  expect([model?.contextWindow, model?.profile.model]).toStrictEqual([50_000, 'orchard-small']);
 });
 
 test('it reports a picked model stale once the role moves to another profile', async () => {

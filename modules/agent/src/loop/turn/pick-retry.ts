@@ -12,12 +12,10 @@ export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelR
   const step = pickStep(records, {
     settings: DEFAULT_LOOP_SETTINGS,
     hasContext: false,
-    hasHeadsUp: false,
-    keepsRetrying: scopeID === null,
+    isLasting: scopeID === null,
     newMessageID: null,
     requestLimit: null,
     scopeID,
-    isScopeStrict: false,
     nowMs,
   });
 

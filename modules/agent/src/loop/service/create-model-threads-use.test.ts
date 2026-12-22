@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startGarden } from '../test-utils/start-garden.ts';
-import type { GardenOptions } from '../test-utils/start-garden.ts';
+import type { GardenOptions } from '../test-utils/types.ts';
 
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
@@ -318,8 +318,7 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
     hasReply: ctx.readRequest(2).includes('Hello.'),
   }).toStrictEqual({
     log: [
-      'said: nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
-      'turn failed',
+      'turn failed: nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
       'said: Hello.',
       'turn finished',
       'said: Still here.',

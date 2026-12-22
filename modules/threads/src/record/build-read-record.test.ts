@@ -56,9 +56,7 @@ async function setupTest() {
     actors: [user, assistant],
   });
 
-  await host.write(desk.feature, (tx) =>
-    desk.work.open(tx.wired, { id: 'home', name: 'home', cause: [] }),
-  );
+  await host.write(desk.feature, (tx) => desk.work.open(tx.wired, { id: 'home', cause: [] }));
 
   const inDesk = <T>(work: (tx: WriteTx<DeskScope>) => Promise<T>): Promise<T> =>
     host.write(desk.feature, work);

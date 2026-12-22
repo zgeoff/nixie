@@ -25,9 +25,9 @@ export interface V1RulesOptions {
   // every operation the distribution installs, with the argument paths its input takes
   readonly arguments: ReadonlyMap<string, ReadonlySet<string>>;
 
-  // the v2 job the import made for each v1 task, by the task's definition ID, once the jobs are
+  // the v2 task the import made for each v1 task, by the task's definition ID, once the tasks are
   // staged
-  readonly readJobIDs: () => ReadonlyMap<string, string>;
+  readonly readTaskIDs: () => ReadonlyMap<string, string>;
 
   // the actor of the host's commands, once the conversion window has bound the actors
   readonly readHostID: () => string;
@@ -65,7 +65,7 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
       const conversion = readConversion(source, options, {
         assistantID,
         hostID: STAND_IN_ID,
-        jobIDs: new Map(),
+        taskIDs: new Map(),
       });
 
       return Promise.resolve({
@@ -80,7 +80,7 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
       const conversion = readConversion(source, options, {
         assistantID,
         hostID: options.readHostID(),
-        jobIDs: options.readJobIDs(),
+        taskIDs: options.readTaskIDs(),
       });
 
       return applyV1RuleConversion(conversion, session).then((report): ConversionReport => ({
@@ -92,13 +92,13 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
   };
 }
 
-// Check reads the rules with stand-in IDs, since the actors and jobs get theirs only when staged.
+// Check reads the rules with stand-in IDs, since the actors and tasks get theirs only when staged.
 function readRefusals(source: V1Source, options: V1RulesOptions): readonly Refusal[] {
   try {
     return readConversion(source, options, {
       assistantID: STAND_IN_ID,
       hostID: STAND_IN_ID,
-      jobIDs: new Map(),
+      taskIDs: new Map(),
     }).refusals;
   } catch (error) {
     if (
@@ -120,7 +120,7 @@ function readRefusals(source: V1Source, options: V1RulesOptions): readonly Refus
 function readConversion(
   source: V1Source,
   options: V1RulesOptions,
-  ids: Pick<ConversionContext, 'assistantID' | 'hostID' | 'jobIDs'>,
+  ids: Pick<ConversionContext, 'assistantID' | 'hostID' | 'taskIDs'>,
 ): V1RuleConversion {
   const rules = readV1RuleSource(source);
 

@@ -1,12 +1,12 @@
 import type { ConversionContext } from '../types.ts';
 
 // A conversion into a v2 with notebook, mail, reminder and memory operations that declare no
-// effects of their own, one imported job, and v1's coarse effects for the same tools.
+// effects of their own, one imported task, and v1's coarse effects for the same tools.
 export function buildMockConversionContext(
   overrides: Partial<ConversionContext> = {},
 ): ConversionContext {
   return {
-    jobIDs: new Map([['tidy-notes', 'job-tidy']]),
+    taskIDs: new Map([['tidy-notes', 'task-tidy']]),
     effects: new Map([
       ['notebook.write', []],
       ['notebook.read', []],

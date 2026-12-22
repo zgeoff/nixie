@@ -2,24 +2,18 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDeferred } from '@heynixie/kernel';
-import type { UntypedCapability } from '@heynixie/kernel';
-import {
-  buildSubjectsService,
-  capabilityAllExcept,
-  createTestIDs,
-  startTestHost,
-} from '@heynixie/kernel/test-utils';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { capabilityAllExcept, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTasks } from '@heynixie/tasks';
-import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
-import { buildBenchFeature } from '@heynixie/tasks/test-utils';
-import { buildTimerBench } from '@heynixie/timers/test-utils';
+import { createTime } from '@heynixie/time';
 import type {
   ConversionReport,
   ConversionResult,
   ConversionSession,
   StagedStore,
 } from '@heynixie/v1-import/extension';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildMockV1TaskRow } from './test-utils/build-mock-v1-task-row';
 import { buildMockV1TaskSource } from './test-utils/build-mock-v1-task-source';
@@ -28,6 +22,7 @@ import { buildMockV1VersionRow } from './test-utils/build-mock-v1-version-row';
 import { seedV1TaskSource } from './test-utils/seed-v1-task-source';
 import type { V1TaskSource } from './types';
 import { v1Tasks } from './v1-tasks';
+import type { CarriedTask } from './v1-tasks';
 
 interface Act {
   readonly role: 'owner' | 'assistant';
@@ -55,57 +50,52 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   });
 
   const owner = { id: 'owner', label: 'Owner' };
-  const bench = buildBenchFeature();
-  const timing = buildTimerBench(() => testHost);
-  const carried: { job: CarriedJob | null } = { job: null };
-  const makeCapability = createDeferred<MakeCapability>();
-  const runtime = createDeferred<TranscriptEraser>();
+  const assistant = { id: 'assistant', label: 'Assistant' };
+  const carried: { task: CarriedTask | null } = { task: null };
+  const readCarriedAfterMs = () => carried.task?.afterMs ?? null;
 
-  runtime.resolve({ eraseTranscript: bench.eraseTranscript });
+  const conversing = createTestConversation({
+    ownerID: owner.id,
+    assistantID: assistant.id,
+    zone: 'Australia/Sydney',
+    replies: [{ text: 'Done.' }, { text: 'Done.' }, { text: 'Done.' }, { text: 'Done.' }],
+    operationsFor: () => ['notes.list', 'time.at', 'time.repeats', 'conversation.quiet'],
+    readCarriedAfterMs,
+  });
 
-  // The conversion build's tasks feature, which takes the job the importer carries over.
-  const delegating = createTasks({
-    makeCapability,
-    runtime,
-    ids: createTestIDs(),
-    deliver: (wired, item) => bench.receive(wired, bench.reply, item),
-    taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
-    readZone: () => 'Australia/Sydney',
-    readCarriedJob: () => carried.job,
-    readLastOwnerMessageAtMs: () => Promise.resolve(null),
-    renderOutsideText: (text) => text,
+  // The conversion build's tasks feature, which takes what the importer carries over.
+  const working = createTasks({
+    listTools: () => [
+      { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
+    ],
+    renderSystem: () => Promise.resolve('Do the work.'),
+    readCarriedTaskID: () => carried.task?.taskID ?? null,
+    ownerName: 'Robin',
     priceAnswer: () => Promise.resolve(null),
     hasPrices: () => Promise.resolve(false),
+    wakeLimit: 20,
   });
+
+  const timing = createTime({
+    readZone: () => Promise.resolve('Australia/Sydney'),
+    readCarriedAfterMs,
+  });
+
+  const features = [working.feature, timing, ...conversing.features] as const;
 
   const testHost = await startTestHost({
-    features: [delegating.feature, bench.feature],
-    services: [timing.service, buildSubjectsService('agent', ['thread'])],
-    policy: () => Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } }),
+    features,
+    services: conversing.services,
+    actors: [owner, assistant],
     startMs: nowMs,
+    workers: 'running',
   });
 
-  const names = new Set([
-    ...Object.keys(delegating.feature.operations),
-    ...Object.keys(bench.feature.operations),
-  ]);
-
-  const isInstalled = (
-    name: string,
-  ): name is keyof typeof delegating.feature.operations | keyof typeof bench.feature.operations =>
-    names.has(name);
-
-  makeCapability.resolve((reach, cause): UntypedCapability =>
-    testHost.host.capability(
-      owner,
-      reach.filter((name) => isInstalled(name)),
-      { cause },
-    ),
-  );
+  await testHost.host.writePorts((wired) => conversing.open(wired));
 
   const ownerCapability = capabilityAllExcept(
     testHost.host,
-    { features: [delegating.feature, bench.feature], services: [timing.service] },
+    { features, services: conversing.services },
     owner,
     ['tasks.send'],
   );
@@ -132,20 +122,20 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     },
   };
 
-  const handedJobs: ReadonlyMap<string, string>[] = [];
-  const carriedJobs: (CarriedJob | null)[] = [];
+  const handedTasks: ReadonlyMap<string, string>[] = [];
+  const carriedTasks: (CarriedTask | null)[] = [];
 
   const importer = v1Tasks({
-    taskTools: ['notes_list'],
+    taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
     ownerZone: 'Australia/Sydney',
     toolRenames: {},
-    onJobs: (jobIDs) => {
-      handedJobs.push(jobIDs);
+    onTasks: (taskIDs) => {
+      handedTasks.push(taskIDs);
     },
-    carryJob: (job) => {
-      carriedJobs.push(job);
+    carryTask: (task) => {
+      carriedTasks.push(task);
 
-      carried.job = job;
+      carried.task = task;
     },
     readNowMs: () => nowMs,
     v1ConfigFile,
@@ -161,9 +151,10 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   return {
     source: seeded.source,
+    clock: testHost.clock,
     acts,
-    handedJobs,
-    carriedJobs,
+    handedTasks,
+    carriedTasks,
     check: () => importer.check(seeded.source),
     run: () => importer.run(seeded.source, untouched),
     countRows: (table: string) => seeded.source.all(`SELECT count(*) AS count FROM ${table}`),
@@ -177,19 +168,29 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
       return importer.convert(seeded.source, hostSession);
     },
-    parseSchedule: (input: unknown) =>
-      delegating.feature.operations['tasks.schedule'].input.safeParse(input).success,
+    isAccepted: (input: unknown) =>
+      working.feature.operations['tasks.create'].input.safeParse(input).success,
+    readTasks: async () => {
+      const result = await ownerCapability.act('tasks.list', { include: 'all' });
 
-    // Fires each armed timer that is due, as the scheduler does when nixie starts.
-    fireDueTimers: () => timing.run(),
-    readJobs: async () => {
-      const result = await ownerCapability.act('tasks.jobs', { include: 'all' });
+      invariant(result.kind === 'done', 'the owner lists tasks');
 
-      invariant(result.kind === 'done', 'the owner lists jobs');
-
-      return result.value.jobs;
+      return result.value.tasks;
     },
-    listThreads: () => testHost.write(bench.feature, (tx) => delegating.pool.list(tx.wired)),
+
+    // The threads that tasks opened, by their IDs.
+    listTaskThreads: async () => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .where('kind', '=', 'threads.opened')
+          .where('subject_id', 'like', 'tasks/%')
+          .select('subject_id')
+          .execute(),
+      );
+
+      return rows.map((row) => row.subject_id);
+    },
     writeV1Config: (text: string) => {
       writeFileSync(v1ConfigFile, text);
     },
@@ -203,7 +204,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   };
 }
 
-test('it schedules an armed v1 schedule through tasks.schedule as its definer, with an input the operation takes', async () => {
+test('it carries an armed v1 schedule over through tasks.create as its definer, with an input the operation takes', async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
@@ -214,7 +215,7 @@ test('it schedules an armed v1 schedule through tasks.schedule as its definer, w
       versions: [buildMockV1VersionRow()],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -222,16 +223,16 @@ test('it schedules an armed v1 schedule through tasks.schedule as its definer, w
   expect({
     report,
     acts: ctx.acts.map((act) => ({ role: act.role, operation: act.operation })),
-    isAccepted: ctx.acts.map((act) => ctx.parseSchedule(act.input)),
-    handedJobs: ctx.handedJobs,
-    carriedJobs: ctx.carriedJobs,
+    isAccepted: ctx.acts.map((act) => ctx.isAccepted(act.input)),
+    handedTasks: ctx.handedTasks,
+    carriedTasks: ctx.carriedTasks,
   }).toStrictEqual({
     report: {
       applied: [
         {
           what: 'v1 task schedule digest',
           detail:
-            'scheduled as a job, counting from 2026-03-01T12:00Z, when v1 last handled it; no run fell due since',
+            'created as a task, counting from 2026-03-01T12:00Z, when v1 last handled it; no run fell due since',
         },
       ],
       pending: [],
@@ -246,14 +247,46 @@ test('it schedules an armed v1 schedule through tasks.schedule as its definer, w
         },
       },
     },
-    acts: [{ role: 'owner', operation: 'tasks.schedule' }],
+    acts: [{ role: 'owner', operation: 'tasks.create' }],
     isAccepted: [true],
-    handedJobs: [new Map([['digest', 'job-1']])],
-    carriedJobs: [{ afterMs: Date.parse('2026-03-01T12:00:00Z'), taskID: 'digest-1' }, null],
+    handedTasks: [new Map([['digest', 'task-1']])],
+    carriedTasks: [{ afterMs: Date.parse('2026-03-01T12:00:00Z'), taskID: 'digest-1' }, null],
   });
 });
 
-test('it lists a schedule the policy asks about as pending, with no catch-up, and its newest v1 task as kept by no job', async () => {
+test('it says once that reports come sooner than v1 sent them, for the tasks that set no time for theirs', async () => {
+  const form = '{"name":"Digest","brief":"Sum up the mail."}';
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({ form }),
+        buildMockV1VersionRow({
+          definition_hash: 'h2',
+          definition_id: 'tides',
+          form: '{"name":"Tides","brief":"Read the tides."}',
+        }),
+      ],
+      triggers: [
+        buildMockV1TaskTriggerRow(),
+        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2' }),
+      ],
+    }),
+    { kind: 'done', value: { taskID: 'task-1' } },
+  );
+
+  const report = await ctx.convert();
+
+  expect(report.unrepresentable).toStrictEqual([
+    {
+      what: 'when a v1 task reports',
+      detail:
+        "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+    },
+  ]);
+});
+
+test('it lists a schedule the policy asks about as pending, with no catch-up, and its newest v1 task as kept by no task', async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
@@ -267,21 +300,21 @@ test('it lists a schedule the policy asks about as pending, with no catch-up, an
 
   const report = await ctx.convert();
 
-  expect({ report, handedJobs: ctx.handedJobs }).toStrictEqual({
+  expect({ report, handedTasks: ctx.handedTasks }).toStrictEqual({
     report: {
       applied: [],
       pending: [
         {
           what: 'v1 task schedule digest',
           detail:
-            'waits for the owner as question q1ab; once approved, its job counts its slots from then, so no run that fell due since v1 last handled it at 2026-03-01T12:00Z runs',
+            'waits for the owner as question q1ab; once approved, its task counts its times from then, so no run that fell due since v1 last handled it at 2026-03-01T12:00Z runs',
         },
       ],
       unrepresentable: [
         {
           what: 'v1 task digest-1',
           detail:
-            "its schedule digest didn't convert to a job, so any of its files stay under tasks/digest-1 with no task to reach them, and its history stays in imported history",
+            "its schedule digest didn't convert to a task, so any of its files stay under tasks/digest-1 with no task to reach them, and its history stays in imported history",
         },
       ],
       accounted: {
@@ -294,11 +327,11 @@ test('it lists a schedule the policy asks about as pending, with no catch-up, an
         },
       },
     },
-    handedJobs: [new Map()],
+    handedTasks: [new Map()],
   });
 });
 
-test('it tells, for a converted job, how many runs fell due since v1 last handled it and that it runs once', async () => {
+test('it tells, for a converted task, how many runs fell due since v1 last handled it and that it runs once', async () => {
   const afterMs = Date.parse('2026-02-26T12:00:00Z');
 
   const ctx = await setupTest(
@@ -311,7 +344,7 @@ test('it tells, for a converted job, how many runs fell due since v1 last handle
         }),
       ],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -320,31 +353,26 @@ test('it tells, for a converted job, how many runs fell due since v1 last handle
     {
       what: 'v1 task schedule digest',
       detail:
-        'scheduled as a job, counting from 2026-02-26T12:00Z, when v1 last handled it; 4 runs fell due since, and the job runs once for the newest when nixie starts',
+        'created as a task, counting from 2026-02-26T12:00Z, when v1 last handled it; 4 runs fell due since, and the task runs once for the newest when nixie starts',
     },
   ]);
 });
 
-test.each([
-  [
-    'runs once the conversation is quiet, when its hours are still open',
-    '{"schedule":{"every":"day","window":{"from":"20:00","until":"23:00"},"idleMinutes":30,"zone":"UTC","catchUp":"once"}}',
-    '1 run fell due since, and the job runs once for the newest when nixie starts, once the conversation has been quiet for 30 minutes, unless its hours end first',
-  ],
-  [
-    'runs nothing, when its hours have ended',
-    '{"schedule":{"every":"day","window":{"from":"09:00","until":"17:00"},"idleMinutes":30,"zone":"UTC","catchUp":"once"}}',
-    '1 run fell due since, and none runs, because the hours of the newest ended before it could run',
-  ],
-])('it tells that a converted quiet-time job %s', async (_case, trigger, fell) => {
+test('it tells when a converted quiet-time task runs', async () => {
   const afterMs = Date.parse('2026-03-01T08:00:00Z');
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [buildMockV1VersionRow()],
-      triggers: [buildMockV1TaskTriggerRow({ trigger, after: afterMs })],
+      triggers: [
+        buildMockV1TaskTriggerRow({
+          trigger:
+            '{"schedule":{"every":"day","window":{"from":"20:00","until":"23:00"},"idleMinutes":30,"zone":"owner","catchUp":"once"}}',
+          after: afterMs,
+        }),
+      ],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -352,12 +380,13 @@ test.each([
   expect(report.applied).toStrictEqual([
     {
       what: 'v1 task schedule digest',
-      detail: `scheduled as a job, counting from 2026-03-01T08:00Z, when v1 last handled it; ${fell}`,
+      detail:
+        'created as a task, counting from 2026-03-01T08:00Z, when v1 last handled it; it runs once the conversation has been quiet for 30 minutes between 20:00 and 23:00',
     },
   ]);
 });
 
-test('it lists the newest v1 task of a one-time schedule that already ran as kept by no job', async () => {
+test('it lists the newest v1 task of a one-time schedule that already ran as kept by no task', async () => {
   const afterMs = Date.parse('2026-02-20T09:00:00+11:00');
 
   const ctx = await setupTest(
@@ -371,7 +400,7 @@ test('it lists the newest v1 task of a one-time schedule that already ran as kep
         }),
       ],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -384,7 +413,7 @@ test('it lists the newest v1 task of a one-time schedule that already ran as kep
         {
           what: 'v1 task dentist-1',
           detail:
-            'its one-time schedule digest already ran and becomes no job, so any of its files stay under tasks/dentist-1 with no task to reach them, and its history stays in imported history',
+            'its one-time schedule digest already ran and becomes no task, so any of its files stay under tasks/dentist-1 with no task to reach them, and its history stays in imported history',
         },
       ],
       accounted: {
@@ -412,7 +441,7 @@ test('it lists a windowed v1 schedule as unrepresentable, and acts nothing for i
         }),
       ],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -436,7 +465,7 @@ test('it lists a windowed v1 schedule as unrepresentable, and acts nothing for i
   });
 });
 
-test('it schedules a v1 window that waits for a quiet conversation as a job with hours and idleMinutes, which tasks.schedule accepts', async () => {
+test('it carries a v1 window that waits for a quiet conversation over as a quiet wait, which tasks.create accepts', async () => {
   const afterMs = Date.parse('2026-02-27T09:00:00+11:00');
 
   const ctx = await setupTest(
@@ -450,23 +479,21 @@ test('it schedules a v1 window that waits for a quiet conversation as a job with
         }),
       ],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   await ctx.convert();
 
   expect({
     inputs: ctx.acts.map((act) => act.input),
-    isAccepted: ctx.acts.map((act) => ctx.parseSchedule(act.input)),
+    isAccepted: ctx.acts.map((act) => ctx.isAccepted(act.input)),
   }).toStrictEqual({
     inputs: [
       expect.objectContaining({
-        schedule: {
-          repeat: { frequency: 'daily', at: ['09:00'] },
-          hours: { from: '09:00', until: '17:00' },
-          idleMinutes: 30,
-          zone: 'owner',
-          catchUp: 'once',
+        actions: ['conversation.quiet'],
+        when: {
+          on: 'conversation.quiet',
+          match: { from: '09:00', to: '17:00', quietMinutes: 30 },
         },
       }),
     ],
@@ -497,8 +524,8 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
     taskTools: [],
     ownerZone: null,
     toolRenames: {},
-    onJobs: () => {},
-    carryJob: () => {},
+    onTasks: () => {},
+    carryTask: () => {},
     readNowMs: () => 0,
     v1ConfigFile: null,
   });
@@ -547,7 +574,7 @@ test('it accounts for every row of each table it reads, between its run and its 
       ],
       keyDefinitionIDs: ['dentist'],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.run();
@@ -620,7 +647,7 @@ test('it accounts for every row of each table it reads, between its run and its 
   });
 });
 
-test('it schedules a v1 schedule with no tools as a job with none, never every task tool', async () => {
+test('it gives a v1 schedule with no tools a task with none, never every task tool', async () => {
   const afterMs = Date.parse('2026-02-27T07:30:00Z');
 
   const ctx = await setupTest(
@@ -628,7 +655,7 @@ test('it schedules a v1 schedule with no tools as a job with none, never every t
       versions: [buildMockV1VersionRow()],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   await ctx.convert();
@@ -637,48 +664,125 @@ test('it schedules a v1 schedule with no tools as a job with none, never every t
     {
       name: 'Digest',
       brief: 'Sum up the mail.',
-      tools: [],
-      schedule: { repeat: { frequency: 'daily', at: ['07:30'] }, zone: 'UTC', catchUp: 'once' },
+      actions: [],
+      context: { memory: false },
+      when: {
+        on: 'time.repeats',
+        match: {
+          schedule: {
+            repeat: { frequency: 'daily', at: ['07:30'] },
+            zone: 'UTC',
+            catchUp: 'once',
+          },
+        },
+      },
     },
   ]);
 });
 
-test('it lists a schedule that tasks.schedule merges into an earlier job as unrepresentable, and hands no job for it', async () => {
+test('it lists a schedule whose name an earlier one took as unrepresentable, and leaves the earlier task its times', async () => {
   const ctx = await setupTest(
     buildMockV1TaskSource({
-      versions: [buildMockV1VersionRow()],
-      triggers: [buildMockV1TaskTriggerRow()],
+      versions: [
+        buildMockV1VersionRow(),
+        buildMockV1VersionRow({ definition_hash: 'h2', definition_id: 'evening-digest' }),
+      ],
+      triggers: [
+        buildMockV1TaskTriggerRow(),
+        buildMockV1TaskTriggerRow({
+          definition_id: 'evening-digest',
+          definition_hash: 'h2',
+          trigger: '{"schedule":{"every":"day","at":"19:00","zone":"UTC","catchUp":"once"}}',
+        }),
+      ],
     }),
-    { kind: 'done', value: { jobID: 'job-1', isRepeat: true } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
 
-  expect({ report, handedJobs: ctx.handedJobs }).toStrictEqual({
-    report: {
-      applied: [],
-      pending: [],
-      unrepresentable: [
-        {
-          what: 'v1 task schedule digest',
-          detail: 'another v1 schedule with the same name and brief already converted to a job',
-        },
-      ],
-      accounted: {
-        trigger_definitions: {
-          kind: 'rows',
-          imported: 0,
-          skipped: 0,
-          pending: 0,
-          unrepresentable: 1,
-        },
+  expect({
+    unrepresentable: report.unrepresentable,
+    acts: ctx.acts.length,
+    handedTasks: ctx.handedTasks,
+  }).toStrictEqual({
+    unrepresentable: [
+      {
+        what: 'v1 task schedule evening-digest',
+        detail:
+          'another v1 schedule with the same name already became a task; create this one again under another name',
       },
-    },
-    handedJobs: [new Map()],
+    ],
+    acts: 1,
+    handedTasks: [new Map([['digest', 'task-1']])],
   });
 });
 
-test('it converts a due one-off and a repeating job that each run once at start on their v1 task, and makes no job of a one-off that already ran', async () => {
+test('it carries a schedule whose v1 definition kept its context over as an ongoing task', async () => {
+  const trigger = buildMockV1TaskTriggerRow({ after: Date.parse('2026-03-01T12:00:00Z') });
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      tasks: [buildMockV1TaskRow({ task_id: 'digest-1', definition_id: 'digest' })],
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Digest","brief":"Sum up the mail.","context":"continuing"}',
+        }),
+      ],
+      triggers: [trigger],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  await ctx.convertOnHost();
+
+  const tasks = await ctx.readTasks();
+  const threads = await ctx.listTaskThreads();
+
+  expect({
+    tasks: tasks.map((task) => ({ taskID: String(task.taskID), isOngoing: task.isOngoing })),
+    threads,
+  }).toStrictEqual({
+    tasks: [{ taskID: 'digest-1', isOngoing: true }],
+    threads: ['tasks/digest-1'],
+  });
+});
+
+test('it runs a quiet-time task no second time in the window v1 already handled', async () => {
+  const window = '"window":{"from":"07:00","until":"10:00"},"idleMinutes":30,"zone":"owner"';
+
+  const trigger = buildMockV1TaskTriggerRow({
+    trigger: `{"schedule":{"every":"day",${window},"catchUp":"once"}}`,
+    after: Date.parse('2026-03-02T07:00:00+11:00'),
+  });
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow()],
+      triggers: [trigger],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  await ctx.convertOnHost();
+
+  await waitForQuiet();
+
+  const atStart = await ctx.listTaskThreads();
+
+  ctx.clock.advance(24 * 3_600_000);
+
+  await waitForQuiet();
+
+  const nextDay = await ctx.listTaskThreads();
+
+  expect({ atStart: atStart.length, nextDay: nextDay.length }).toStrictEqual({
+    atStart: 0,
+    nextDay: 1,
+  });
+});
+
+test('it converts a due one-off and a repeating task that each run once at start under their v1 task, and makes no task of a one-off that already ran', async () => {
   const binsAfterMs = Date.parse('2026-03-01T12:00:00+11:00');
   const meterAfterMs = Date.parse('2026-02-27T12:00:00+11:00');
   const dentistAfterMs = Date.parse('2026-02-20T09:00:00+11:00');
@@ -733,24 +837,30 @@ test('it converts a due one-off and a repeating job that each run once at start 
 
   const report = await ctx.convertOnHost();
 
-  await ctx.fireDueTimers();
+  await waitForQuiet();
 
-  const jobs = await ctx.readJobs();
-  const threads = await ctx.listThreads();
+  await waitFor(async () => {
+    const running = await ctx.readTasks();
+
+    expect(running.map((task) => task.state)).not.toContain('running');
+  });
+
+  const tasks = await ctx.readTasks();
+  const threads = await ctx.listTaskThreads();
 
   expect({
     unrepresentable: report.unrepresentable.map((item) => item.what),
-    jobs: jobs
-      .map((job) => ({ taskID: String(job.taskID), state: job.state, fires: job.fires }))
+    tasks: tasks
+      .map((task) => ({ taskID: String(task.taskID), state: task.state }))
       .toSorted((first, second) => first.taskID.localeCompare(second.taskID)),
-    threads: threads.map((thread) => thread.threadID).toSorted(),
+    runs: threads.map((threadID) => threadID.split('/').slice(0, 2).join('/')).toSorted(),
   }).toStrictEqual({
-    unrepresentable: ['v1 task dentist-1'],
-    jobs: [
-      { taskID: 'bins-1', state: 'spent', fires: 1 },
-      { taskID: 'meter-1', state: 'scheduled', fires: 1 },
+    unrepresentable: ['when a v1 task reports', 'v1 task dentist-1'],
+    tasks: [
+      { taskID: 'bins-1', state: 'done' },
+      { taskID: 'meter-1', state: 'waiting' },
     ],
-    threads: ['tasks/bins-1', 'tasks/meter-1'],
+    runs: ['tasks/bins-1', 'tasks/meter-1'],
   });
 });
 
@@ -848,7 +958,7 @@ test("it lists v1's task run limits as unrepresentable when the v1 config file i
   });
 });
 
-test("it keeps v1's dollar limits and an armed schedule's job while the task model has no prices", async () => {
+test("it keeps v1's dollar limits and an armed schedule's task while the task model has no prices", async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
@@ -858,7 +968,7 @@ test("it keeps v1's dollar limits and an armed schedule's job while the task mod
       ],
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Digest","brief":"Sum up the mail.","limits":{"dollars":1}}',
+          form: '{"name":"Digest","brief":"Sum up the mail.","report":"wake","limits":{"dollars":1}}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
@@ -874,20 +984,20 @@ test("it keeps v1's dollar limits and an armed schedule's job while the task mod
 
   const report = await ctx.convertOnHost();
   const limits = await ctx.readLimits();
-  const jobs = await ctx.readJobs();
+  const tasks = await ctx.readTasks();
 
   expect({
     unrepresentable: report.unrepresentable,
     limits,
-    jobs: jobs.map((job) => ({ name: job.name, state: job.state })),
+    tasks: tasks.map((task) => ({ name: task.name, state: task.state })),
   }).toStrictEqual({
     unrepresentable: [],
     limits: { default: { turns: 40, dollars: 2 }, max: { turns: null, dollars: null } },
-    jobs: [{ name: 'Digest', state: 'scheduled' }],
+    tasks: [{ name: 'Digest', state: 'waiting' }],
   });
 });
 
-test('it lists a v1 schedule whose name is longer than a v2 job takes as unrepresentable, and acts nothing for it', async () => {
+test('it lists a v1 schedule whose name is longer than a v2 task takes as unrepresentable, and acts nothing for it', async () => {
   const form = JSON.stringify({ name: 'n'.repeat(121), brief: 'Sum up the mail.' });
 
   const ctx = await setupTest(
@@ -895,7 +1005,7 @@ test('it lists a v1 schedule whose name is longer than a v2 job takes as unrepre
       versions: [buildMockV1VersionRow({ form })],
       triggers: [buildMockV1TaskTriggerRow()],
     }),
-    { kind: 'done', value: { jobID: 'job-1' } },
+    { kind: 'done', value: { taskID: 'task-1' } },
   );
 
   const report = await ctx.convert();
@@ -904,9 +1014,51 @@ test('it lists a v1 schedule whose name is longer than a v2 job takes as unrepre
     unrepresentable: [
       {
         what: 'v1 task schedule digest',
-        detail: 'its name is 121 characters, over the 120 a v2 job takes',
+        detail: 'its name is 121 characters, over the 120 a v2 task takes',
       },
     ],
     acts: [],
+  });
+});
+
+test('it leaves out the persona and memory a v1 task ran without, and lists the settings v2 has no match for', async () => {
+  const afterMs = Date.parse('2026-03-01T12:00:00Z');
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"heron","report":"none"}',
+        }),
+      ],
+      triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
+    }),
+    { kind: 'asked', questionShortID: 'q1ab' },
+  );
+
+  const asked = await ctx.convert();
+  const created = await ctx.convertOnHost();
+
+  const dropped =
+    '. Its v1 definition set what v2 leaves out: the model heron, since v2 sets no model for a single task; sending no report, since every v2 task reports to the conversation';
+
+  expect({
+    inputs: ctx.acts.map((act) => act.input),
+    pending: asked.pending,
+    applied: created.applied,
+  }).toStrictEqual({
+    inputs: [expect.objectContaining({ context: { persona: false, memory: false } })],
+    pending: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(`2026-03-01T12:00Z runs${dropped}`),
+      },
+    ],
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(`no run fell due since${dropped}`),
+      },
+    ],
   });
 });

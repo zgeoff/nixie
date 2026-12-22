@@ -14,7 +14,6 @@ import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 export interface StepThreadParts {
-  readonly system: string;
   readonly tools: ToolSurfaceFor;
 
   // The operations that only a context source runs, so the model is offered none of them.
@@ -132,32 +131,24 @@ export function buildStepThread<S extends Scope>(
 
   return {
     threadID,
-    system: parts.system,
-    ...(run === null
-      ? { hasHeadsUp: true, keepsRetrying: true, requestLimit: null }
-      : { scopeID: run.id }),
-    ...(idleWake === undefined ? {} : { idleWake, canEndSilently: true }),
-    receiptType: 'threads.message',
+    ...(run === null ? {} : { scopeID: run.id }),
+    ...(idleWake === undefined ? {} : { idleWake }),
     capability: {
       ...shared,
       actByName: () => Promise.reject(new Error('a step acts only under a key')),
     },
-    read: () => Promise.reject(new Error('a step reads its thread through the threads service')),
-    deliver: async (wired, reply) => {
-      const receipt = await step.within(wired, async (tx) => {
+    say: (wired, reply) =>
+      step.within(wired, async (tx) => {
         const copies = await options.onReplied?.(tx, {
           threadID,
           run,
           key: reply.key,
           text: reply.text,
-          isFinal: reply.final,
+          isFinal: reply.isFinal,
         });
 
         return tx.say({ text: reply.text, copies: copies ?? [] });
-      });
-
-      return { kind: 'accepted', receipt };
-    },
+      }),
     ...(onTurnEnded === undefined
       ? {}
       : {
@@ -165,7 +156,13 @@ export function buildStepThread<S extends Scope>(
           turnEnded: async (wired, end) => {
             if (end.scopeID === run?.id) {
               await step.within(wired, (tx) =>
-                onTurnEnded(tx, { threadID, run, turnID: end.turnID, outcome: end.outcome }),
+                onTurnEnded(tx, {
+                  threadID,
+                  run,
+                  turnID: end.turnID,
+                  outcome: end.outcome,
+                  failure: end.failure ?? null,
+                }),
               );
             }
           },
@@ -182,7 +179,9 @@ export function buildStepThread<S extends Scope>(
           },
         }),
     step: {
-      start: run === null ? parts.start : null,
+      start: parts.start,
+      isLasting: run === null,
+      runsWhileHeld: options.runsWhileHeld === true,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
         const listing = step.capability.list().find((candidate) => candidate.toolName === toolName);

@@ -2,7 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS } from '../constants.ts';
 import { probeCanOpen } from '../state/probe-can-open.ts';
 import type { OpenRules } from '../state/probe-can-open.ts';
-import type { FilesScope, GiveRefusal, GiveRequest, UploadRule } from '../types.ts';
+import type { FilesScope, GiveRefusal, GivenFiles, UploadRule } from '../types.ts';
 import type { HeldFiles } from './create-held-files.ts';
 import { isOwnUpload } from './is-own-upload.ts';
 import { writeSaved } from './write-saved.ts';
@@ -17,7 +17,7 @@ export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
   giveRules: GiveRules,
-  request: GiveRequest,
+  request: GivenFiles,
 ): Promise<GiveRefusal | null> {
   const fileIDs = [...new Set(request.fileIDs)];
   const from = request.from;

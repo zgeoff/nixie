@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { GateDecision, GateQuery, Thread, ToolUse } from '@heynixie/agent';
+import type { GateDecision, GateQuery, ToolHolder, ToolUse } from '@heynixie/agent';
 import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Policy, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -324,12 +324,9 @@ async function setupTest() {
 
   const controller = new AbortController();
 
-  const openThread = (reach: readonly (keyof typeof garden.operations)[]): Thread => ({
+  const openThread = (reach: readonly (keyof typeof garden.operations)[]): ToolHolder => ({
     threadID: 'thread-1',
     capability: testHost.capability(reach),
-    read: () => Promise.reject(new Error('a tool surface reads no messages')),
-    deliver: () => Promise.reject(new Error('a tool surface delivers nothing')),
-    receiptType: 'garden.receipt',
   });
 
   const outcomeOptions = {
@@ -685,6 +682,7 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
   const shortID = await ctx.readShortID('garden.plant', plantID);
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'done',
     text: `{"plantID":"${shortID}","plantedAtMs":"2027-01-01T09:00:00+11:00 (Friday)"}`,
     isError: false,
@@ -801,6 +799,7 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
   const outcome = await surface.use(ctx.buildUse('garden_harvest', { plantID: shortID }));
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'refused',
     text: `{"plantID":"${shortID}","readyAtMs":"2027-02-01T09:00:00+11:00 (Monday)"}`,
     isError: false,
@@ -858,6 +857,7 @@ test('it marks the result of a private operation private', async () => {
   const outcome = await surface.use(ctx.buildUse('garden_read_diary', {}));
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'done',
     text: '{"entry":"The basil looks tired"}',
     isError: false,
@@ -874,6 +874,7 @@ test('it tells the model the rules refused a call, copying no subject', async ()
   const outcome = await surface.use(ctx.buildUse('garden_dig', {}));
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'denied',
     text: "The owner's rules refuse this call: no digging after dark",
     isError: true,
@@ -890,6 +891,7 @@ test('it tells the model a call waits for the owner, and why', async () => {
   const outcome = await surface.use(ctx.buildUse('garden_prune', {}));
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'asked',
     text: expect.stringMatching(
       /^Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because pruning cuts what grew\.$/u,
@@ -917,7 +919,6 @@ test('it returns stopped and runs nothing when the use is stopped first', async 
     isError: true,
     sources: [],
     isPrivate: false,
-    hasBegun: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);
@@ -931,6 +932,7 @@ test('it tells the model a send is under way, keeping the result private', async
   const outcome = await surface.use(ctx.buildUse('garden_post', { text: 'Seed swap on Sunday' }));
 
   expect(outcome).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'sending',
     text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
     isError: false,
@@ -980,6 +982,7 @@ test('it reads the late notice of a held call the owner approved as done', async
   const notice = await ctx.readLateNotice('garden.prune');
 
   expect(notice).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'done',
     text: '{}',
     isError: false,
@@ -999,6 +1002,7 @@ test('it reads the late notice of a held call the owner rejected as not run', as
   const notice = await ctx.readLateNotice('garden.prune');
 
   expect(notice).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'rejected',
     text: 'This call was rejected by the owner, so it did not run.',
     isError: true,
@@ -1018,6 +1022,7 @@ test('it keeps the late notice of an approved private call private', async () =>
   const notice = await ctx.readLateNotice('garden.read-journal');
 
   expect(notice).toStrictEqual({
+    actionID: expect.any(String),
     kind: 'done',
     text: '{"entry":"The tomatoes split after rain"}',
     isError: false,

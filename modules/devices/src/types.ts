@@ -1,4 +1,4 @@
-import type { Feature, FeatureKit, WiredPort } from '@heynixie/kernel';
+import type { Feature, FeatureKit, WiredPort, WiredReadPort } from '@heynixie/kernel';
 import type { buildCheckToken } from './operations/build-check-token.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
@@ -69,4 +69,7 @@ export interface Devices {
 
   // Records a live session's use, at most once an hour, in the caller's transaction.
   readonly recordUse: WiredPort<[sessionID: string], void>;
+
+  // The name of the device that a session signed in on, or null for a session nixie does not know.
+  readonly readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 }

@@ -1,12 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { RuleBody } from '@heynixie/rules';
-import { openSqliteStore } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -55,14 +52,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   return {
     startTask: async (name: string, brief: string) => {
-      const started = await readYou().act('tasks.start', { name, brief });
+      const created = await readYou().act('tasks.create', { name, brief });
 
-      invariant(started.kind === 'done', `the start ended ${started.kind}`);
+      invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
-      return started.value;
+      return created.value;
     },
     startLimited: (limits: RunLimits) =>
-      readYou().act('tasks.start', {
+      readYou().act('tasks.create', {
         name: 'Compare kettles',
         brief: 'Compare three kettles and report the quietest.',
         limits,
@@ -91,26 +88,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(roles.kind === 'done', `the role choice ended ${roles.kind}`);
     },
     post: (text: string) => readYou().act('conversation.post', { text }),
-    scheduleInOneHour: async () => {
-      const scheduled = await readYou().act('tasks.schedule', {
-        name: 'Compare kettles',
-        brief: 'Compare three kettles and report the quietest.',
-        at: new Date(Date.now() + 3_600_000).toISOString(),
+    createForNextHour: async (name: string) => {
+      const created = await readYou().act('tasks.create', {
+        name,
+        brief: 'Note what the run finds.',
+        actions: ['notebook_write'],
+        when: { on: 'time.at', match: { at: testHost.clock.now() + 3_600_000 } },
       });
 
-      invariant(scheduled.kind === 'done', `the schedule ended ${scheduled.kind}`);
+      invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+      return created.value;
     },
     setReminderInHalfAnHour: async (text: string) => {
       const set = await readYou().act('reminders.set', { text, dueAtMs: Date.now() + 1_800_000 });
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
-    },
-    readJobFires: async () => {
-      const listed = await readYou().act('tasks.jobs', { include: 'all' });
-
-      invariant(listed.kind === 'done', `the jobs read ended ${listed.kind}`);
-
-      return listed.value.jobs.map((job) => job.fires);
     },
     readConversationTexts: async () => {
       const read = await readYou().act('conversation.read', {});
@@ -142,39 +135,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     readTask,
 
-    // Stops the host, then lists each job event's kind and the actor that wrote it, from the log.
-    stopAndReadJobEvents: async () => {
-      await nixie.stop();
-
-      const opened = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
-        onCommitHookError: () => {},
-      });
-
-      invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
-
-      onTestFinished(async () => {
-        await opened.store.close();
-      });
-
-      const rootKey = readFileSync(join(testHost.folder, 'root.key'));
-
-      const log = openEventLog({
-        keyRing: openLocalKeyRing(rootKey),
-        ids: systemIDs,
-        projections: [],
-        inMemory: [],
-      });
-
-      const events = await opened.store.withReadTransaction((tx) => log.read(tx, { limit: 1000 }));
-
-      const actors = Object.entries({ ...nixie.actors });
-
-      const roles = new Map(actors.map(([role, actor]) => [actor.id, role]));
-
-      return events
-        .filter((event) => event.subject.type === 'tasks.job')
-        .map((event) => [event.kind, roles.get(event.actorID) ?? event.actorID]);
-    },
     advanceClockToMidnight: () => {
       const dayMs = 86_400_000;
 
@@ -183,21 +143,17 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     advanceClockTo: (atMs: number) => {
       testHost.advanceClock(atMs - testHost.clock.now());
     },
-    scheduleQuietJob: async (idleMinutes: number) => {
-      const scheduled = await readYou().act('tasks.schedule', {
+    createForQuietTime: async () => {
+      const created = await readYou().act('tasks.create', {
         name: 'Compare kettles',
         brief: 'Compare three kettles and report the quietest.',
-        schedule: {
-          repeat: { frequency: 'daily', at: ['09:00'] },
-          hours: { from: '09:00', until: '17:00' },
-          idleMinutes,
+        when: {
+          on: 'conversation.quiet',
+          match: { from: '09:00', to: '17:00', quietMinutes: 30 },
         },
       });
 
-      invariant(scheduled.kind === 'done', `the schedule ended ${JSON.stringify(scheduled)}`);
-      invariant(scheduled.value.nextFireAtMs !== null, 'the job has a next run');
-
-      return scheduled.value.nextFireAtMs;
+      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
     },
     postAndReadAtMs: async (text: string) => {
       await readYou().act('conversation.post', { text });
@@ -258,7 +214,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         { text: 'Noted.', when: (request) => !isTaskRequest(request) },
       );
 
-      await readYou().act('tasks.start', { name: 'Compare kettles', brief: 'Compare kettles.' });
+      await readYou().act('tasks.create', { name: 'Compare kettles', brief: 'Compare kettles.' });
 
       await waitFor(() => {
         expect(readTaskRequests()).toHaveLength(2);
@@ -296,30 +252,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       nixie = started.nixie;
     },
-    scheduleHourly: async () => {
-      const scheduled = await readYou().act('tasks.schedule', {
-        name: 'Compare kettles',
-        brief: 'Compare three kettles and save a skill on the quietest.',
-        tools: ['skills_write'],
-        schedule: { repeat: { frequency: 'hourly' } },
-      });
-
-      invariant(scheduled.kind === 'done', `the schedule ended ${JSON.stringify(scheduled)}`);
-      invariant(scheduled.value.nextFireAtMs !== null, 'the job has a next run');
-
-      return { ...scheduled.value, nextFireAtMs: scheduled.value.nextFireAtMs };
-    },
-    readJob: async () => {
-      const jobs = await readYou().act('tasks.jobs', { include: 'all' });
-
-      invariant(jobs.kind === 'done', `the jobs read ended ${jobs.kind}`);
-
-      const [job] = jobs.value.jobs;
-
-      invariant(job !== undefined, 'one job is scheduled');
-
-      return { fires: job.fires, skips: job.skips, nextFireAtMs: job.nextFireAtMs };
-    },
 
     // What each of the conversation's calls returned to the model, across its requests.
     readConversationResults: () =>
@@ -334,20 +266,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         .filter((request) => !isTaskRequest(request))
         .flatMap((request) => request.messages)
         .flatMap((message) => (message.role === 'user' ? [message.text] : [])),
-    scheduleTaskInOneHour: async (name: string) => {
-      const at = new Date(Date.now() + 3_600_000).toISOString();
-
-      const scheduled = await readYou().act('tasks.schedule', {
-        name,
-        brief: 'Note what the run finds.',
-        tools: ['notebook_write'],
-        at,
-      });
-
-      invariant(scheduled.kind === 'done', `the schedule ended ${scheduled.kind}`);
-
-      return scheduled.value;
-    },
     readResult: (requests: readonly ModelRequest[], index: number) =>
       requests[index]?.messages.find((message) => message.role === 'result'),
     writeRule: (body: RuleBody) => readYou().act('rules.change', { kind: 'write', body }),
@@ -359,6 +277,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value;
     },
+    assistantID: nixie.actors.assistant.id,
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     isTaskRequest,
@@ -471,7 +390,7 @@ test('it says that a task paused at its turn limit and that its message is too l
     sent: 2,
     heard: [
       expect.stringContaining(
-        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
+        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
       ),
     ],
   });
@@ -497,7 +416,7 @@ test("it sends a task's requests to the conversation's profile while you have ch
   expect(ctx.readModelsBySender()).toStrictEqual([['task', 'orchard-large']]);
 });
 
-test("it runs a scheduled job no sooner than the host's clock reaches its time", async () => {
+test("it starts a waiting task no sooner than the host's clock reaches its time", async () => {
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
@@ -506,7 +425,7 @@ test("it runs a scheduled job no sooner than the host's clock reaches its time",
     { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.scheduleInOneHour();
+  await ctx.createForNextHour('Compare kettles');
   await ctx.setReminderInHalfAnHour('Water the ferns');
 
   ctx.advanceClock(1_800_000);
@@ -517,7 +436,9 @@ test("it runs a scheduled job no sooner than the host's clock reaches its time",
     expect(texts).toSatisfyAny((text: string | null) => text?.includes('Water the ferns') === true);
   });
 
-  const earlyFires = await ctx.readJobFires();
+  const waiting = await ctx.readTask('Compare kettles');
+
+  const earlyRequests = ctx.readTaskRequests().length;
 
   ctx.advanceClock(1_800_000);
 
@@ -525,7 +446,7 @@ test("it runs a scheduled job no sooner than the host's clock reaches its time",
     expect(ctx.readTaskRequests()).toHaveLength(1);
   });
 
-  expect(earlyFires).toStrictEqual([0]);
+  expect([waiting?.state, earlyRequests]).toStrictEqual(['waiting', 0]);
 });
 
 test("it gives a task the regular tools and a way back to its starter, and the conversation the tasks tools but a task's own", async () => {
@@ -566,6 +487,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'code_run',
       'file_send',
       'kernel_activity',
+      'log_read',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -595,6 +517,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'code_run',
       'file_send',
       'kernel_activity',
+      'log_read',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -627,6 +550,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'file_send',
       'kernel_activity',
       'kernel_status',
+      'log_read',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -650,18 +574,18 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_set',
       'rule_list',
       'rule_propose_mandate',
+      'rules_grant_task',
       'skills_edit',
       'skills_read',
       'skills_retire',
       'skills_write',
-      'tasks_jobs',
+      'tasks_create',
       'tasks_list',
       'tasks_message',
-      'tasks_schedule',
-      'tasks_start',
       'tasks_stop',
-      'tasks_unschedule',
       'time_now',
+      'time_postpone',
+      'time_skip',
     ],
   });
 });
@@ -698,7 +622,7 @@ test("it passes a task's message for the conversation on without asking, under t
     name: 'tasks_message',
     isError: false,
     text: expect.stringMatching(
-      /^\{"kind":"sent","messageID":"[0-9a-f-]+","hop":2,"woke":true,"hold":null\}$/u,
+      /^\{"kind":"sent","messageID":"[0-9a-f-]+","woke":true,"note":null\}$/u,
     ),
   });
 });
@@ -706,7 +630,7 @@ test("it passes a task's message for the conversation on without asking, under t
 test('it lets a task find an earlier action by a word of its result alone, through kernel_activity', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'kernel_activity', input: { query: 'STARTED', newestFirst: true } }],
+      calls: [{ name: 'kernel_activity', input: { query: 'CREATED', newestFirst: true } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -730,7 +654,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
     name: 'kernel_activity',
     isError: false,
     text: expect.stringMatching(
-      /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"tasks\.start",[^\n]*"isStoppedEarly":false\}\n/u,
+      /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"tasks\.create",[^\n]*"isStoppedEarly":false\}\n/u,
     ),
   });
 });
@@ -739,7 +663,7 @@ test('it starts a task with any turn limit while you have set no maximum, as v1 
   const ctx = await setupTest([{ text: 'The kettles are compared.' }]);
   const started = await ctx.startLimited({ turns: 100_000 });
 
-  expect(started).toMatchObject({ kind: 'done', value: { kind: 'started' } });
+  expect(started).toMatchObject({ kind: 'done', value: { kind: 'created' } });
 });
 
 test('it refuses a task whose turn limit is over the maximum you set', async () => {
@@ -758,7 +682,7 @@ test('it refuses a task whose turn limit is over the maximum you set', async () 
 test('it refuses a task its call to a tool it was not given', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'tasks_start', input: { name: 'Nested', brief: 'Start another task.' } }],
+      calls: [{ name: 'tasks_create', input: { name: 'Nested', brief: 'Start another task.' } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -776,7 +700,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
 
   const result = ctx.readTaskRequests()[1]?.messages.find((message) => message.role === 'result');
 
-  expect(result).toMatchObject({ name: 'tasks_start', isError: true });
+  expect(result).toMatchObject({ name: 'tasks_create', isError: true });
 });
 
 test('it runs a task the model starts under your ask rule, once you approve, with only the tools it names, and reports to you', async () => {
@@ -784,11 +708,11 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
     {
       calls: [
         {
-          name: 'tasks_start',
+          name: 'tasks_create',
           input: {
             name: 'Compare kettles',
             brief: 'Compare three kettles and report the quietest.',
-            tools: ['time_now'],
+            actions: ['time_now'],
           },
         },
       ],
@@ -810,7 +734,7 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
     { text: 'Nothing more.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.start'] });
+  await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.create'] });
   await ctx.post('Which kettle is quietest?');
 
   await waitFor(() => {
@@ -856,6 +780,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
       .toSorted(),
   ).toStrictEqual([
     'kernel_activity',
+    'log_read',
     'memory_edit',
     'memory_remember',
     'notebook_find',
@@ -919,7 +844,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
   });
 });
 
-test("it judges each job's run by your rule for that one job, so the same call runs for another job", async () => {
+test("it judges each task's run by your rule for that one task, so the same call runs for another task", async () => {
   const ctx = await setupTest([
     {
       calls: [{ name: 'notebook_write', input: { title: 'Fern notes', body: 'Mist daily.' } }],
@@ -935,30 +860,30 @@ test("it judges each job's run by your rule for that one job, so the same call r
     { text: 'Noted the roses.', when: (request) => request.system.includes('Water roses') },
   ]);
 
-  const ferns = await ctx.scheduleTaskInOneHour('Water ferns');
+  const ferns = await ctx.createForNextHour('Water ferns');
 
-  await ctx.scheduleTaskInOneHour('Water roses');
+  await ctx.createForNextHour('Water roses');
 
   await ctx.writeRule({
     name: 'no fern notes',
     ruling: 'deny',
     effects: ['notebook.write'],
-    subjects: [{ type: 'tasks.job', id: ferns.jobID }],
+    subjects: [{ type: 'tasks.task', id: ferns.taskID }],
   });
 
   ctx.advanceClock(3_600_000);
 
-  const readJobRequests = (name: string) =>
+  const readRequestsOf = (name: string) =>
     ctx.readConversationRequests().filter((request) => request.system.includes(name));
 
   await waitFor(() => {
-    expect(readJobRequests('Water ferns')).toHaveLength(2);
-    expect(readJobRequests('Water roses')).toHaveLength(2);
+    expect(readRequestsOf('Water ferns')).toHaveLength(2);
+    expect(readRequestsOf('Water roses')).toHaveLength(2);
   });
 
   expect({
-    ferns: ctx.readResult(readJobRequests('Water ferns'), 1),
-    roses: ctx.readResult(readJobRequests('Water roses'), 1),
+    ferns: ctx.readResult(readRequestsOf('Water ferns'), 1),
+    roses: ctx.readResult(readRequestsOf('Water roses'), 1),
   }).toMatchObject({
     ferns: {
       isError: true,
@@ -1036,7 +961,7 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
       {
         messageID: expect.any(String),
         atMs: expect.any(Number),
-        author: { kind: 'sender', sender: 'code' },
+        author: { kind: 'actor', actorID: ctx.assistantID },
         state: 'present',
         text: 'The quietest kettle',
         files: [expect.any(String)],
@@ -1332,7 +1257,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
     expect(ended?.state).toBe('done');
   });
 
-  const notice = 'Your call to tasks.send expired before the owner decided, so it did not run.';
+  const notice = 'Your call to tasks.send expired before your human decided, so it did not run.';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   const openQuestions = await ctx.readOpenQuestionCount();
@@ -1344,73 +1269,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
   }).toStrictEqual({ noticesPerRequest: [0, 0, 1], isAsked: false, openQuestions: 0 });
 });
 
-test("it keeps a job's run whose call waits for you, and skips the slots that come due until you answer", async () => {
-  const ctx = await setupTest([
-    {
-      calls: [
-        {
-          name: 'skills_write',
-          input: { name: 'kettles', files: [{ path: 'SKILL.md', text: 'Quiet ones.' }] },
-        },
-      ],
-      stop: 'calls',
-      when: (request) => request.system.includes('Compare kettles'),
-    },
-    { text: 'Asked to save it.', when: (request) => request.system.includes('Compare kettles') },
-    { text: 'It is saved.', when: (request) => request.system.includes('Compare kettles') },
-  ]);
-
-  await ctx.writeRule({ name: 'ask skills', ruling: 'ask', effects: ['skills.write'] });
-
-  const scheduled = await ctx.scheduleHourly();
-
-  const firstAtMs = scheduled.nextFireAtMs;
-
-  ctx.advanceClock(firstAtMs - Date.now() + 1000);
-
-  await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(2);
-  });
-
-  await waitFor(async () => {
-    const openQuestions = await ctx.readOpenQuestionCount();
-
-    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
-  });
-
-  ctx.advanceClock(60 * 60_000);
-
-  const heldJob = await waitFor(async () => {
-    const job = await ctx.readJob();
-
-    expect(job.nextFireAtMs).toBe(firstAtMs + 2 * 60 * 60_000);
-
-    return job;
-  });
-
-  const whileHeld = { job: heldJob, requests: ctx.readTaskRequests().length };
-
-  await ctx.answerOpenQuestion('approve');
-
-  await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(3);
-  });
-
-  const notice = 'Your call to skills.write that waited for the owner was approved, and it ran.';
-  const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
-
-  expect({
-    whileHeld,
-    after: await ctx.readJob(),
-    noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
-  }).toStrictEqual({
-    whileHeld: { job: { fires: 1, skips: 1, nextFireAtMs: firstAtMs + 7_200_000 }, requests: 2 },
-    after: { fires: 1, skips: 1, nextFireAtMs: firstAtMs + 7_200_000 },
-    noticesPerRequest: [0, 0, 1],
-  });
-});
-
-test('it runs a quiet-time job only once your conversation has been quiet for its idle minutes', async () => {
+test('it starts a task that waits for a quiet time once your conversation has been quiet long enough, across a restart', async () => {
   const ctx = await setupTest([
     { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
     {
@@ -1421,23 +1280,17 @@ test('it runs a quiet-time job only once your conversation has been quiet for it
 
   ctx.advanceClockToMidnight();
 
-  const slotAtMs = await ctx.scheduleQuietJob(30);
+  await ctx.createForQuietTime();
 
-  ctx.advanceClockTo(slotAtMs - 5 * 60_000);
+  ctx.advanceClock(9 * 3_600_000 - 5 * 60_000);
 
   const postedAtMs = await ctx.postAndReadAtMs('Kettles later, please.');
 
-  ctx.advanceClockTo(slotAtMs + 60_000);
+  await ctx.restart(postedAtMs + 29 * 60_000);
 
-  const waitingJob = await waitFor(async () => {
-    const job = await ctx.readJob();
+  const talking = await ctx.readTask('Compare kettles');
 
-    expect(job.nextFireAtMs).toBe(postedAtMs + 30 * 60_000);
-
-    return job;
-  });
-
-  const whileTalking = { job: waitingJob, requests: ctx.readTaskRequests().length };
+  const requestsWhileTalking = ctx.readTaskRequests().length;
 
   ctx.advanceClockTo(postedAtMs + 30 * 60_000 + 1000);
 
@@ -1445,184 +1298,32 @@ test('it runs a quiet-time job only once your conversation has been quiet for it
     expect(ctx.readTaskRequests()).toHaveLength(1);
   });
 
-  expect({ whileTalking, after: await ctx.readJob() }).toStrictEqual({
-    whileTalking: {
-      job: { fires: 0, skips: 0, nextFireAtMs: postedAtMs + 30 * 60_000 },
-      requests: 0,
-    },
-    after: { fires: 1, skips: 0, nextFireAtMs: slotAtMs + 86_400_000 },
-  });
-
-  const events = await ctx.stopAndReadJobEvents();
-
-  expect(events).toStrictEqual([
-    ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/timers'],
-    ['tasks.fired', 'system/timers'],
-  ]);
-});
-
-test('it runs a quiet-time job at its slot when nobody has spoken', async () => {
-  const ctx = await setupTest([
-    {
-      text: 'The kettles are compared.',
-      when: (request) => request.system.includes('Compare kettles'),
-    },
-  ]);
-
-  ctx.advanceClockToMidnight();
-
-  const slotAtMs = await ctx.scheduleQuietJob(30);
-
-  ctx.advanceClockTo(slotAtMs + 1000);
-
-  await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(1);
-  });
-
-  const job = await ctx.readJob();
-
-  expect(job).toStrictEqual({ fires: 1, skips: 0, nextFireAtMs: slotAtMs + 86_400_000 });
-
-  const events = await ctx.stopAndReadJobEvents();
-
-  expect(events).toStrictEqual([
-    ['tasks.scheduled', 'owner'],
-    ['tasks.fired', 'system/timers'],
-  ]);
-});
-
-test('it keeps a quiet-time job waiting across a restart while your conversation is not yet quiet', async () => {
-  const ctx = await setupTest([
-    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-    {
-      text: 'The kettles are compared.',
-      when: (request) => request.system.includes('Compare kettles'),
-    },
-  ]);
-
-  ctx.advanceClockToMidnight();
-
-  const slotAtMs = await ctx.scheduleQuietJob(30);
-
-  ctx.advanceClockTo(slotAtMs - 5 * 60_000);
-
-  const postedAtMs = await ctx.postAndReadAtMs('Kettles later, please.');
-
-  await ctx.restart(slotAtMs + 60_000);
-
-  const waitingJob = await waitFor(async () => {
-    const job = await ctx.readJob();
-
-    expect(job.nextFireAtMs).toBe(postedAtMs + 30 * 60_000);
-
-    return job;
-  });
-
-  const afterRestart = { job: waitingJob, requests: ctx.readTaskRequests().length };
-
-  ctx.advanceClockTo(postedAtMs + 30 * 60_000 + 1000);
-
-  await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(1);
-  });
-
-  expect({ afterRestart, after: await ctx.readJob() }).toStrictEqual({
-    afterRestart: {
-      job: { fires: 0, skips: 0, nextFireAtMs: postedAtMs + 30 * 60_000 },
-      requests: 0,
-    },
-    after: { fires: 1, skips: 0, nextFireAtMs: slotAtMs + 86_400_000 },
-  });
-
-  const events = await ctx.stopAndReadJobEvents();
-
-  expect(events).toStrictEqual([
-    ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/timers'],
-    ['tasks.fired', 'system/timers'],
-  ]);
-});
-
-test("it skips a quiet-time job's slot when its hours end before your conversation goes quiet, and runs it the next day", async () => {
-  const ctx = await setupTest([
-    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-    {
-      text: 'The kettles are compared.',
-      when: (request) => request.system.includes('Compare kettles'),
-    },
-  ]);
-
-  ctx.advanceClockToMidnight();
-
-  const slotAtMs = await ctx.scheduleQuietJob(600);
-
-  ctx.advanceClockTo(slotAtMs - 5 * 60_000);
-
-  await ctx.postAndReadAtMs('Kettles later, please.');
-
-  ctx.advanceClockTo(slotAtMs + 60_000);
-
-  await waitFor(async () => {
-    const job = await ctx.readJob();
-
-    expect(job.nextFireAtMs).toBe(slotAtMs + 8 * 60 * 60_000 + 1);
-  });
-
-  ctx.advanceClockTo(slotAtMs + 8 * 60 * 60_000 + 60_000);
-
-  const skippedJob = await waitFor(async () => {
-    const job = await ctx.readJob();
-
-    expect(job.skips).toBe(1);
-
-    return job;
-  });
-
-  const skipped = { job: skippedJob, requests: ctx.readTaskRequests().length };
-
-  ctx.advanceClockTo(slotAtMs + 86_400_000 + 1000);
-
-  await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(1);
-  });
-
-  expect({ skipped, after: await ctx.readJob() }).toStrictEqual({
-    skipped: { job: { fires: 0, skips: 1, nextFireAtMs: slotAtMs + 86_400_000 }, requests: 0 },
-    after: { fires: 1, skips: 1, nextFireAtMs: slotAtMs + 2 * 86_400_000 },
-  });
-
-  const events = await ctx.stopAndReadJobEvents();
-
-  expect(events).toStrictEqual([
-    ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/timers'],
-    ['tasks.skipped', 'system/timers'],
-    ['tasks.fired', 'system/timers'],
-  ]);
+  expect([talking?.state, requestsWhileTalking]).toStrictEqual(['waiting', 0]);
 });
 
 test.each([
-  ['start', 'tasks.start', 'tasks_start', {}],
+  ['a task', {}],
   [
-    'schedule',
-    'tasks.schedule',
-    'tasks_schedule',
-    { schedule: { repeat: { frequency: 'daily' } } },
+    'a task that repeats',
+    {
+      when: {
+        on: 'time.repeats',
+        match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+      },
+    },
   ],
 ] as const)(
-  'it refuses to %s a task with a tool nobody has before it asks you',
-  async (_title, effect, name, timing) => {
+  'it refuses to create %s with a tool nobody has before it asks you',
+  async (_title, timing) => {
     const ctx = await setupTest([
       {
         calls: [
           {
-            name,
+            name: 'tasks_create',
             input: {
               name: 'Prune the figs',
               brief: 'Prune the figs.',
-              tools: ['fig_prune'],
+              actions: ['fig_prune'],
               ...timing,
             },
           },
@@ -1632,7 +1333,7 @@ test.each([
       { text: 'I tried.' },
     ]);
 
-    await ctx.writeRule({ name: 'ask first', ruling: 'ask', effects: [effect] });
+    await ctx.writeRule({ name: 'ask first', ruling: 'ask', effects: ['tasks.create'] });
     await ctx.post('Prune the figs.');
 
     const result = await waitFor(() => {
@@ -1673,12 +1374,10 @@ test("it reports a failed task with the provider's own error fenced as outside t
 
   const task = await ctx.readTask('Compare kettles');
 
-  expect({ heard, report: task?.report }).toStrictEqual({
+  expect({ state: task?.state, heard }).toStrictEqual({
+    state: 'failed',
     heard: expect.stringMatching(
-      /The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/u,
-    ),
-    report: expect.stringMatching(
-      /^(?![\s\S]*again)[\s\S]*The last error:[\s\S]*the kettle model refused it/iu,
+      /^(?![\s\S]*again)[\s\S]*The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/iu,
     ),
   });
 });

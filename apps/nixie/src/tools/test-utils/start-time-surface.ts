@@ -1,4 +1,4 @@
-import type { Thread } from '@heynixie/agent';
+import type { ToolHolder } from '@heynixie/agent';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -30,7 +30,7 @@ export async function startTimeSurface() {
   });
 
   await testHost.write(chores.feature, (tx) =>
-    chores.work.open(tx.wired, { id: 'home/1', name: 'home/1', cause: [] }),
+    chores.work.open(tx.wired, { id: 'home/1', cause: [] }),
   );
 
   const listed = await testHost.read(chores.feature, (tx) =>
@@ -45,12 +45,9 @@ export async function startTimeSurface() {
     triggers: () => listed,
   });
 
-  const thread: Thread = {
+  const thread: ToolHolder = {
     threadID: 'home/1',
     capability: testHost.capability(['chores.create', 'time.skip']),
-    read: () => Promise.reject(new Error('a tool surface reads no messages')),
-    deliver: () => Promise.reject(new Error('a tool surface delivers nothing')),
-    receiptType: 'home.receipt',
   };
 
   const tools = surface(thread);

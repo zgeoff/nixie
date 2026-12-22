@@ -122,13 +122,3 @@ test('it holds what the kernel says of a result that expired', async () => {
 
   expect(ctx.readReason(repeat)).toBeOneOf([...LOST_RESULT_TEXTS]);
 });
-
-test('it holds what the kernel says of a result that it never kept', async () => {
-  const ctx = await setupTest();
-
-  await ctx.you.act('kernel.questions', { state: 'open' }, { once: 'bed/call-1' });
-
-  const repeat = await ctx.you.act('kernel.questions', { state: 'open' }, { once: 'bed/call-1' });
-
-  expect(ctx.readReason(repeat)).toBeOneOf([...LOST_RESULT_TEXTS]);
-});

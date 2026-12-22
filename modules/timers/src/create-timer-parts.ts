@@ -1,8 +1,8 @@
 import { defineFeature } from '@heynixie/kernel';
 import { runCheckedHandler } from './delivery/run-checked-handler.ts';
 import { runDueTimers } from './delivery/run-due-timers.ts';
+import { readNextTimes } from './repeats/read-next-times.ts';
 import { readPostponeRefusal } from './repeats/read-postpone-refusal.ts';
-import { readRepeatNext } from './repeats/read-repeat-next.ts';
 import { repeatProjection } from './repeats/repeat-projection.ts';
 import { runZoneChange } from './repeats/run-zone-change.ts';
 import { writeCancel } from './repeats/write-cancel.ts';
@@ -51,7 +51,7 @@ export function createTimerParts(options: TimerPartsOptions) {
     checkPostpone: kit.readPort((tx, key, untilMs) =>
       readPostponeRefusal(tx, readZone, { key, untilMs }),
     ),
-    readNext: kit.readPort((tx, key, count) => readRepeatNext(tx, readZone, { key, count })),
+    readNext: kit.readPort((tx, key, count) => readNextTimes(tx, readZone, { key, count })),
   };
 
   const deliver = kit.port(runCheckedHandler);

@@ -49,9 +49,8 @@ import type {
   FilesTables,
   FilesWeb,
   GiveFiles,
-  GiveMarkedFiles,
   GiveRefusal,
-  GiveRequest,
+  GivenFiles,
   ThreadFiles,
   UploadRule,
 } from './types.ts';
@@ -79,11 +78,9 @@ interface CardFacts {
 export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> {
   readonly owner: FilesOwner;
 
-  // For whatever delivers a message, which hands its files on in the same transaction.
+  // For whatever delivers a message, which hands on the files that the message's schema marks, in the
+  // same transaction.
   readonly give: GiveFiles;
-
-  // The same, for a message whose schema marks its files.
-  readonly giveMarked: GiveMarkedFiles;
 
   // For the agent and the tool surface, which read a thread's files.
   readonly readThreadFile: ThreadFiles;
@@ -347,7 +344,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     return known;
   };
 
-  const give = kit.port(async (tx, request: GiveRequest) => {
+  const giveFiles = kit.port(async (tx, request: GivenFiles) => {
     const refused = await writeGiven(tx, heldFiles, options, request);
 
     // Nothing was given, even when an earlier file of the same message was.
@@ -436,13 +433,12 @@ export function createFilesService(options: FilesOptions): FilesService {
       },
       projections: [kit.projection(FILES_PROJECTION)],
     }),
-    give,
-    giveMarked: (wired, request) => {
+    give: (wired, request) => {
       const found = collectFileFields(readMarkedSchema(request.schema), request.value);
 
       return found.length === 0
         ? Promise.resolve(null)
-        : give(wired, {
+        : giveFiles(wired, {
             fileIDs: found.map((entry) => entry.fileID),
             threadID: request.threadID,
             message: request.message,

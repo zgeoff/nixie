@@ -1,0 +1,87 @@
+import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { runAct } from '../../system/act/run-act.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { formatRetryWait } from './format-retry-wait.ts';
+import type { RetryWait, TurnTrouble } from './types.ts';
+
+export interface TurnTroubleNoticeProps {
+  readonly trouble: TurnTrouble;
+  readonly retryWait: RetryWait | null;
+}
+
+const notice = css({
+  color: 'textMuted',
+  fontSize: 'sm',
+  marginInline: 'auto',
+  maxWidth: '3xl',
+  paddingBlock: '2',
+  paddingInline: '4',
+  width: 'full',
+});
+
+// What went wrong with the conversation's last turns, above the composer, with a way to try again.
+export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
+  const failedSummaries = props.trouble.failedSummaries;
+  const failure = pickFailureText(props);
+
+  return (
+    <>
+      {failedSummaries === 0 ? null : (
+        <p className={notice} role="alert">
+          nixie failed to summarize the conversation{' '}
+          {failedSummaries === 1 ? 'once' : `${String(failedSummaries)} times in a row`}. It tries
+          again before your next message.
+        </p>
+      )}
+      {failure === null ? null : (
+        <div className={notice}>
+          <p role="alert">{failure}</p>
+          <RetryControl />
+        </div>
+      )}
+    </>
+  );
+}
+
+function pickFailureText(props: TurnTroubleNoticeProps): string | null {
+  if (props.retryWait !== null) {
+    return formatRetryWait(props.retryWait);
+  }
+
+  return props.trouble.hasFailedTurn
+    ? 'nixie failed to answer. It waits until you retry or send a message.'
+    : null;
+}
+
+const button = css({
+  borderColor: 'borderStrong',
+  borderWidth: '1px',
+  paddingBlock: '1',
+  paddingInline: '3',
+});
+
+function RetryControl(): ReactNode {
+  const nixie = useNixieClient();
+  const retry = useMutation({ mutationFn: () => runAct(nixie, 'conversation.retry', {}) });
+
+  return (
+    <p>
+      <button
+        className={button}
+        disabled={retry.isPending}
+        onClick={() => {
+          retry.mutate();
+        }}
+        type="button"
+      >
+        {retry.isPending ? 'Retrying…' : 'Retry'}
+      </button>
+      {retry.isError ? (
+        <span role="status"> The retry did not go through. {describeCallError(retry.error)}</span>
+      ) : null}
+    </p>
+  );
+}

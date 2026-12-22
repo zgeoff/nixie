@@ -31,7 +31,7 @@ export function buildPostponeTime(
   return {
     description:
       'Moves the next time of a wait that repeats to a later time, before the time after it, and ' +
-      'returns the next 3 times, as nextAtMs. Use it when the user says "later" to something that ' +
+      'returns the next 3 times, as nextAtMs. Use it when {{ owner.name }} says "later" to something that ' +
       'repeats. The schedule stays as it is. To drop the next time instead, use time_skip. A wait ' +
       'for one time, and one that has stopped, comes back as refused.',
     input: postponeInput,

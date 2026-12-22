@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 function setupTest() {
   const timerSchema = z.object({ key: z.string(), state: z.string(), attempts: z.number() });
-  const jobSchema = z.object({ name: z.string().nullable(), state: z.string(), fires: z.number() });
+  const taskSchema = z.object({ name: z.string().nullable(), state: z.string() });
   const folder = mkdtempSync(join(tmpdir(), 'nixie-reminders-'));
   const dataPath = join(folder, 'nixie.db');
   const childPath = join(import.meta.dir, 'run-reminder-child.ts');
@@ -32,10 +32,10 @@ function setupTest() {
   };
 
   return {
-    // Installs nixie and schedules a repeating job. The process kills itself inside the write that
-    // starts the job's first run, before the commit.
-    runJobThenDie: async () => {
-      const child = spawnChild(['act-job', dataPath]);
+    // Installs nixie and creates a repeating task. The process kills itself inside the write that
+    // starts the task's first run, before the commit.
+    runTaskThenDie: async () => {
+      const child = spawnChild(['act-task', dataPath]);
 
       const line = await readLine(child);
 
@@ -43,13 +43,13 @@ function setupTest() {
 
       return { exitCode: await child.exited, ...died };
     },
-    restartJob: async (diedAtMs: number) => {
-      const child = spawnChild(['resume-job', dataPath, String(diedAtMs)]);
+    restartTask: async (diedAtMs: number) => {
+      const child = spawnChild(['resume-task', dataPath, String(diedAtMs)]);
 
       const line = await readLine(child);
 
       const state = z
-        .object({ jobs: z.array(jobSchema), timers: z.array(timerSchema), runs: z.number() })
+        .object({ tasks: z.array(taskSchema), timers: z.array(timerSchema), runs: z.number() })
         .parse(line);
 
       return { exitCode: await child.exited, ...state };
@@ -57,33 +57,33 @@ function setupTest() {
   };
 }
 
-test('it starts a job whose run died before its commit once, at the same time of its schedule', async () => {
+test('it starts a task whose run died before its commit once, at the same time of its schedule', async () => {
   const ctx = setupTest();
 
-  const died = await ctx.runJobThenDie();
-  const restarted = await ctx.restartJob(died.diedAtMs);
+  const died = await ctx.runTaskThenDie();
+  const restarted = await ctx.restartTask(died.diedAtMs);
 
-  const jobKey = expect.stringMatching(/^tasks\//u);
+  const timerKey = expect.stringMatching(/^time\//u);
 
   expect({ died, restarted }).toStrictEqual({
     died: {
       exitCode: 137,
       diedAtMs: expect.any(Number),
       timers: expect.toIncludeSameMembers([
-        { key: jobKey, state: 'fired', attempts: 1 },
-        { key: jobKey, state: 'pending', attempts: 0 },
+        { key: timerKey, state: 'fired', attempts: 1 },
+        { key: timerKey, state: 'pending', attempts: 0 },
       ]),
     },
     restarted: {
       exitCode: 0,
-      jobs: [{ name: 'Check the gutters', state: 'scheduled', fires: 1 }],
+      tasks: [{ name: 'Check the gutters', state: 'running' }],
       timers: expect.toIncludeSameMembers([
         {
           key: died.timers.find((timer) => timer.state === 'fired')?.key,
           state: 'fired',
           attempts: 1,
         },
-        { key: jobKey, state: 'pending', attempts: 0 },
+        { key: timerKey, state: 'pending', attempts: 0 },
       ]),
       runs: 1,
     },

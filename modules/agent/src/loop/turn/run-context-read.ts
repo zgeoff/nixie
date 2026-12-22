@@ -33,7 +33,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
     epoch: (opening ?? findFreshStart(run.records))?.eventID ?? 'start',
     ...collectGivenSources(run.records),
     contextWindow: run.runtime.model?.contextWindow ?? 0,
-    act: run.runtime.readContextAct(run.thread),
+    act: run.runtime.actForContext,
   };
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>

@@ -11,12 +11,15 @@ export function toMessage(
   payload: PayloadOpened | undefined,
   types: ReadonlyMap<string, AnyMessageType>,
 ): Message {
+  const dueAtMs = payload?.kind === 'present' ? payload.payload['dueAtMs'] : undefined;
+
   return {
     id: row.message_id,
     type: row.type,
     value: payload?.kind === 'present' ? (payload.payload['value'] ?? null) : null,
     atMs: row.at_ms,
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
+    ...(typeof dueAtMs === 'number' ? { dueAtMs } : {}),
     from: toSender(row),
     answers: row.answers,
     [typeKey]: types.get(row.type) ?? null,

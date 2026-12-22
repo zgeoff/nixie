@@ -1,0 +1,130 @@
+import type { ActionResult } from '@heynixie/kernel';
+import { lateResult, text } from '@heynixie/threads';
+import type { Message } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import type { ToolHolder, ToolOutcome, ToolUse } from '../../types.ts';
+import type { AgentSurface } from '../service/types.ts';
+import type { ScriptedSurface } from './build-scripted-surface.ts';
+import type { GardenHooks } from './types.ts';
+
+interface GardenSurfaceParts {
+  readonly hooks: GardenHooks;
+
+  // The tools that answer from the script, by their names, beside the garden's own.
+  readonly scripted: ScriptedSurface;
+  readonly scriptedNames: readonly string[];
+  readonly bedSuffix: string;
+}
+
+// The garden's tools and the words of its messages, with a hook at each point where a test may act.
+export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
+  const hooks = parts.hooks;
+
+  return {
+    readTools: () =>
+      Promise.resolve((holder) => {
+        const scriptedTools = parts.scripted.tools(holder);
+        const useGarden = makeGardenUse(holder, hooks, parts.bedSuffix);
+
+        const useTool = (use: ToolUse) =>
+          parts.scriptedNames.includes(use.name) ? scriptedTools.use(use) : useGarden(use);
+
+        return {
+          specs: () => [
+            ...holder.capability.list().map((listing) => ({
+              name: listing.toolName,
+              description: listing.description,
+              inputSchema: {},
+            })),
+            ...scriptedTools.specs(),
+          ],
+          use: useTool,
+        };
+      }),
+    wordMessage: async (message, reader) => {
+      await hooks.reading?.(reader);
+
+      return {
+        messageID: message.id,
+        atMs: message.atMs,
+        from: pickAuthor(message, reader.threadID),
+        ...(message.from.kind === 'actor' || message.from.kind === 'user'
+          ? {}
+          : { messageType: 'message' }),
+        text: wordValue(message, (operation) => reader.findOperation(operation)?.description),
+        source: { type: 'threads.message', id: message.id },
+        ...(message.from.kind === 'feature' ? { marks: hooks.marks ?? [] } : {}),
+      };
+    },
+  };
+}
+
+const BED = z.object({ bed: z.string() });
+
+function makeGardenUse(
+  holder: ToolHolder,
+  hooks: GardenHooks,
+  bedSuffix: string,
+): (use: ToolUse) => Promise<ToolOutcome> {
+  return async (use) => {
+    const listing = holder.capability.list().find((candidate) => candidate.toolName === use.name);
+
+    invariant(listing !== undefined, `the garden has no tool named ${use.name}`);
+
+    await hooks.asking?.();
+
+    const input = BED.parse(use.input);
+
+    const result = await holder.capability.actByName(listing.operation, {
+      bed: `${input.bed}${bedSuffix}`,
+    });
+
+    await hooks.acted?.();
+
+    return { ...toOutcome(result), sources: hooks.quotes ?? [] };
+  };
+}
+
+function toOutcome(result: ActionResult): ToolOutcome {
+  return {
+    kind: result.kind,
+    text: wordResult(result),
+    isError: result.kind !== 'done',
+    sources: [],
+    isPrivate: false,
+  };
+}
+
+function wordResult(result: ActionResult): string {
+  if (result.kind === 'done') {
+    return String(result.value);
+  }
+
+  return result.kind === 'failed' ? result.reason : `The action is ${result.kind}.`;
+}
+
+function pickAuthor(message: Message, threadID: string) {
+  if (message.from.kind === 'thread' && message.from.threadID === threadID) {
+    return 'assistant';
+  }
+
+  return message.from.kind === 'feature' ? 'sender' : 'owner';
+}
+
+function wordValue(
+  message: Message,
+  findDescription: (operation: string) => string | undefined,
+): string | null {
+  if (message.value === null) {
+    return null;
+  }
+
+  if (text.is(message)) {
+    return message.value.text;
+  }
+
+  return lateResult.is(message)
+    ? `Late: ${findDescription(message.value.operation) ?? 'gone'} ${wordResult(message.value.result)}`
+    : `A message of type ${message.type}`;
+}

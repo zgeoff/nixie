@@ -1,8 +1,8 @@
-import type { PayloadOpened } from '@heynixie/kernel';
 import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
+import { pickDeviceName } from '../state/pick-device-name.ts';
 import type { DeviceKit } from '../types.ts';
 
 const sessionView = z.object({
@@ -38,17 +38,11 @@ export function buildListSessions(kit: DeviceKit) {
       return done(
         rows.map((row) => ({
           sessionID: row.session_id,
-          deviceName: findDeviceName(payloads.get(row.enrolled_event_id)),
+          deviceName: pickDeviceName(payloads.get(row.enrolled_event_id)),
           createdAtMs: row.created_at_ms,
           lastUsedAtMs: row.last_used_at_ms,
         })),
       );
     },
   });
-}
-
-function findDeviceName(opened: PayloadOpened | undefined): string | null {
-  const deviceName = opened?.kind === 'present' ? opened.payload['deviceName'] : null;
-
-  return typeof deviceName === 'string' ? deviceName : null;
 }

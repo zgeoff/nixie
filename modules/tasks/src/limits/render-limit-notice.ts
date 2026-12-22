@@ -11,10 +11,9 @@ export interface ReachedLimit {
 }
 
 export function renderLimitNotice(name: string, reached: ReachedLimit): string {
-  return (
-    `The task "${name}" paused: ${renderLimitReason(reached)}. It keeps its work, and goes on ` +
-    `only when the owner raises its limits.${reached.failure === null ? '' : `\n\n${reached.failure}`}`
-  );
+  const notice = `The task "${name}" paused: ${renderLimitReason(reached)}. ${renderWayOn(reached.meter)} A limit at the maximum for all tasks needs that maximum raised first.`;
+
+  return reached.failure === null ? notice : `${notice}\n\n${reached.failure}`;
 }
 
 // Names the meter and gives no dollar figure, as v1's runs listing did, so a figure the provider
@@ -25,12 +24,27 @@ function renderLimitReason(reached: ReachedLimit): string {
     .with(
       'unpriced',
       () =>
-        "a request couldn't be priced, because the model's prices changed while it ran or no stored prices cover the model",
+        "it has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used",
     )
     .with(
       'turns',
       () =>
         `the run used ${String(reached.usedTurns)} turns of its limit of ${String(reached.limitTurns)}`,
+    )
+    .exhaustive();
+}
+
+function renderWayOn(meter: LimitMeter): string {
+  return match(meter)
+    .with(
+      'unpriced',
+      () =>
+        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, it needs one in the model settings first.',
+    )
+    .with(
+      'turns',
+      'dollars',
+      () => 'It keeps its work, and goes on only when the owner raises its limits.',
     )
     .exhaustive();
 }

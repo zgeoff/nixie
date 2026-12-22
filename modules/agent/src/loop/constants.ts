@@ -20,6 +20,10 @@ export const LOOP_KINDS = {
   taskState: 'agent.task-state',
 } as const;
 
+// The type of a message that tells of something that happened outside the thread. It reads as a line
+// of the turn's news.
+export const EVENTS_TYPE = 'events';
+
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_TOOL = {
   name: 'turn_end_silently',
@@ -46,14 +50,13 @@ export const FORGOTTEN_RESULT_TEXT = '(This result was forgotten.)';
 export const LOST_RESULT_TEXTS = [
   'the record of this action was forgotten',
   'the result of this action expired: it is old enough that it was removed, which is no error',
-  'nixie keeps no result of this action',
   'the record of this action is missing',
   'the record of this action is damaged',
 ] as const;
 
 export const DEFAULT_LOOP_SETTINGS = {
-  everyMs: 60_000,
-  backOffMs: 500,
+  minRecheckMs: 500,
+  maxRecheckMs: 60_000,
   contextWindow: 200_000,
   compactionThreshold: 0.8,
   headsUp: 0.7,

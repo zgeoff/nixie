@@ -49,14 +49,14 @@ function setupTest(rows: V1RuleSource) {
       ['notebook.write', []],
       ['log.export', []],
     ]),
-    readJobIDs: () => new Map([['tidy-notes', 'job-1']]),
+    readTaskIDs: () => new Map([['tidy-notes', 'task-1']]),
     readHostID: () => 'host-1',
   });
 
   return { source: v1.source, session, staged, importer, acted };
 }
 
-test("it converts a v1 deny through rules.change as the owner, naming the staged assistant and the task's job", async () => {
+test('it converts a v1 deny through rules.change as the owner, naming the staged assistant and the imported task', async () => {
   const ctx = setupTest(
     buildMockV1RuleSource([
       { id: 'no-task-notes', outcome: 'deny', tools: ['notebook.write'], tasks: ['tidy-notes'] },
@@ -73,7 +73,7 @@ test("it converts a v1 deny through rules.change as the owner, naming the staged
         {
           what: 'v1 rule no-task-notes',
           detail:
-            "approved by the owner in v1 on 2026-12-01, in the change change-no-task-notes; it names the job imported from v1's task tidy-notes",
+            "approved by the owner in v1 on 2026-12-01, in the change change-no-task-notes; it names the task imported from v1's task tidy-notes",
         },
       ],
       pending: [],
@@ -93,7 +93,7 @@ test("it converts a v1 deny through rules.change as the owner, naming the staged
             ruling: 'deny',
             actors: ['assistant-1'],
             effects: ['notebook.write'],
-            subjects: [{ type: 'tasks.job', id: 'job-1' }],
+            subjects: [{ type: 'tasks.task', id: 'task-1' }],
           },
         },
       },
@@ -244,7 +244,7 @@ test('it refuses a source whose rule tables lack a column it reads', async () =>
     v1ToolEffects: new Map(),
     arguments: new Map([['mail.send', new Set(['to'])]]),
     effects: new Map(),
-    readJobIDs: () => new Map(),
+    readTaskIDs: () => new Map(),
     readHostID: () => 'host-1',
   });
 
@@ -309,7 +309,7 @@ test('it lets the import activate with every rule row accounted for, the allow w
       ['mail.send', []],
       ['notebook.write', []],
     ]),
-    readJobIDs: () => new Map(),
+    readTaskIDs: () => new Map(),
     readHostID: () => 'host-1',
   });
 
@@ -357,7 +357,7 @@ test.each([
       v1ToolEffects: new Map([['memory.remember', ['memory_write']]]),
       arguments: new Map(),
       effects: new Map([['memory.remember', []]]),
-      readJobIDs: () => new Map(),
+      readTaskIDs: () => new Map(),
       readHostID: () => 'host-1',
     });
 
@@ -411,7 +411,7 @@ test('it still holds a tool on an effect the definitions folder took off it in v
     v1ToolEffects: new Map([['memory.remember', ['memory_write']]]),
     arguments: new Map(),
     effects: new Map([['memory.remember', []]]),
-    readJobIDs: () => new Map(),
+    readTaskIDs: () => new Map(),
     readHostID: () => 'host-1',
   });
 
@@ -457,7 +457,7 @@ test('it refuses a source whose snapshot in force holds no list of its tools', a
     v1ToolEffects: new Map(),
     arguments: new Map(),
     effects: new Map(),
-    readJobIDs: () => new Map(),
+    readTaskIDs: () => new Map(),
     readHostID: () => 'host-1',
   });
 

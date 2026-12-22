@@ -1,6 +1,7 @@
 import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
 import type {
   FeatureImporter,
   ImportReport,
@@ -220,7 +221,6 @@ async function readIdentity(
   };
 }
 
-const MESSAGE_SUBJECT_TYPE = 'conversation.message';
 const HISTORY_RECORD_TYPE = 'history.record';
 
 async function readCite(tx: ReadTransaction, log: EventLog, eventID: string) {

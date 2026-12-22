@@ -111,7 +111,7 @@ test('it recalls the imported items by name and by query after a restart, and fi
           editedAtMs: 1_797_437_864_021,
           sources: [
             {
-              source: { type: 'conversation.message', id: expect.any(String) },
+              source: { type: 'threads.message', id: expect.any(String) },
               isForgotten: false,
             },
           ],
@@ -194,7 +194,7 @@ test('it cites the imported message that v1 cited, by the ID the conversation sh
   expect(received).toStrictEqual([
     [
       {
-        source: { type: 'conversation.message', id: messages[0]?.messageID },
+        source: { type: 'threads.message', id: messages[0]?.messageID },
         isForgotten: false,
       },
     ],

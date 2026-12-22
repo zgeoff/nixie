@@ -1,0 +1,58 @@
+import type { WaitBreak } from '@heynixie/threads';
+import { match } from 'ts-pattern';
+import type { RunMeter } from '../../types.ts';
+import { renderGoneAction } from '../choice/render-gone-action.ts';
+import { renderWaitBreak } from '../triggers/render-wait-break.ts';
+import type { TaskAction } from '../types.ts';
+
+export interface TaskProblemFacts {
+  // The limit a run of the task is held at, or null.
+  readonly meter: RunMeter | null;
+
+  // Its run was interrupted, and waits for a message.
+  readonly isInterrupted: boolean;
+  readonly waitBreak: WaitBreak | null;
+
+  // What it was given that has gone.
+  readonly gone: readonly TaskAction[];
+}
+
+// What keeps a task from working and what to do about it, or null.
+export function renderTaskProblem(facts: TaskProblemFacts): string | null {
+  const problems = [
+    ...(facts.meter === null ? [] : [renderMeter(facts.meter)]),
+    ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
+    ...(facts.waitBreak === null
+      ? []
+      : [
+          `It can no longer start on its own: ${renderWaitBreak(facts.waitBreak)}. Set it again, or end it.`,
+        ]),
+    ...facts.gone.map((action) => `${renderGoneAction(action)}.`),
+  ];
+
+  return problems.length === 0 ? null : problems.join(' ');
+}
+
+const AT_MAXIMUM = 'If the limit is at the maximum for all tasks, raise the maximum first.';
+
+function renderMeter(meter: RunMeter): string {
+  return match(meter)
+    .with(
+      'turns',
+      () => `It used all the turns of its limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+    )
+    .with(
+      'dollars',
+      () => `It reached its dollar limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+    )
+    .with(
+      'unpriced',
+      () =>
+        `It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used. Make sure the model has a price, then raise the limit to let it go on. ${AT_MAXIMUM}`,
+    )
+    .with(
+      'no-price',
+      () => 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
+    )
+    .exhaustive();
+}

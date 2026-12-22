@@ -36,25 +36,21 @@ test.each([
     moment: 'inside the action',
     faultPoint: 'before-commit:notebook.note-written',
     requests: { atKill: 1, after: 2 },
-    kept: { notes: 0, calls: ['unknown'] },
   },
   {
     moment: 'after the action and before the loop keeps its result',
     faultPoint: 'after-commit:notebook.note-written',
     requests: { atKill: 1, after: 2 },
-    kept: { notes: 1, calls: ['unknown'] },
   },
   {
     moment: 'before the commit of the last answer',
     faultPoint: 'before-commit:agent.turn-ended',
     requests: { atKill: 2, after: 3 },
-    kept: { notes: 1, calls: ['done'] },
   },
   {
     moment: 'after the commit of the last answer',
     faultPoint: 'after-commit:agent.turn-ended',
     requests: { atKill: 2, after: 2 },
-    kept: { notes: 1, calls: ['done'] },
   },
 ])('it answers once and repeats no action after a kill $moment', async (row) => {
   const ctx = await setupTest();
@@ -80,8 +76,8 @@ test.each([
 
   expect({ ...turn, notes }).toStrictEqual({
     texts: ['Note the ferns.', 'The note is written.'],
-    notes: row.kept.notes,
-    calls: [...row.kept.calls],
+    notes: 1,
+    calls: ['done'],
   });
 
   expect(ctx.model.requests).toHaveLength(row.requests.after);

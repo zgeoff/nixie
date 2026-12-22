@@ -40,7 +40,7 @@ export async function startThreadFilesHost() {
     operationsFor: () => ['shed.paint', 'post.came'],
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
-    giveFiles: filing.giveMarked,
+    giveFiles: filing.give,
   });
 
   const desk = buildDesk({ model: buildScript({}) });
@@ -57,8 +57,8 @@ export async function startThreadFilesHost() {
   const host = testHost.host;
 
   await testHost.write(desk.feature, async (tx) => {
-    await desk.work.open(tx.wired, { id: 'home', name: 'home', cause: [] });
-    await desk.work.open(tx.wired, { id: 'job', name: 'job', cause: [], startedBy: 'home' });
+    await desk.work.open(tx.wired, { id: 'home', cause: [] });
+    await desk.work.open(tx.wired, { id: 'job', cause: [], startedBy: 'home' });
   });
 
   const act = (actor: Actor, cause: readonly SubjectRef[], operation: string, input: unknown) =>
@@ -248,7 +248,7 @@ function buildPost(broken: BrokenWait[]) {
         onFired: async (tx, fired) => {
           const threadID = `post/${fired.key}`;
 
-          await post.uses.work.open(tx.wired, { id: threadID, name: threadID, cause: [] });
+          await post.uses.work.open(tx.wired, { id: threadID, cause: [] });
 
           return threadID;
         },

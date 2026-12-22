@@ -13,9 +13,19 @@ interface MandateRuleRow {
   readonly expires_at_ms: number;
 }
 
+interface TaskRuleRow {
+  readonly event_id: string;
+  readonly item_id: string;
+  readonly task_type: string;
+  readonly task_id: string;
+  readonly change: 'added' | 'excepted';
+  readonly version: number;
+}
+
 export type RulesTables = VersionsTables<'rules', 'rule'> & {
   readonly rules_lapses: LapseRow;
   readonly rules_mandate_rules: MandateRuleRow;
+  readonly rules_task_rules: TaskRuleRow;
 };
 
 export interface RulesScope {

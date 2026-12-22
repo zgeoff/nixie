@@ -48,6 +48,40 @@ test('it brings every pinned item and each item whose phrase matches the turn cl
   });
 });
 
+test("it keeps none of the turn's text in the log, though an item matches it", async () => {
+  const ctx = await setupTest();
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
+  const context = await ctx.readContext('Is the early train to Leeds on platform 41?');
+  const started = await ctx.readKindPayloads('kernel.action-started');
+
+  expect({
+    triggered: context.triggered.map((item) => item.itemID),
+    holdsText: JSON.stringify(started).includes('platform 41'),
+  }).toStrictEqual({ triggered: [train.itemID], holdsText: false });
+});
+
+test('it answers a repeat of a turn under its key with what the turn got', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Takes the early train to Leeds', ['early train']);
+
+  const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
+
+  const first = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
+
+  await ctx.remember('Books the early train to Leeds', ['train to Leeds']);
+
+  const again = await ctx.assistant.act('memory.context', input, { once: 'turn-1' });
+
+  const other = await ctx.assistant.act(
+    'memory.context',
+    { ...input, text: 'Good morning!' },
+    { once: 'turn-1' },
+  );
+
+  expect({ again, other: other.kind }).toStrictEqual({ again: first, other: 'diverged' });
+});
+
 test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', async () => {
   const ctx = await setupTest();
 

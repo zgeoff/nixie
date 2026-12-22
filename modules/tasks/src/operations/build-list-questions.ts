@@ -1,4 +1,3 @@
-import { collectCauseThreads, toThreadRef } from '@heynixie/agent';
 import { done } from '@heynixie/kernel';
 import type { Operation, Question, ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
@@ -46,10 +45,29 @@ const listQuestionsOutput = z.object({ proposals: z.array(pendingQuestion) });
 
 type ListQuestionsInput = z.infer<typeof listQuestionsInput>;
 
+export interface StartedTask {
+  readonly taskID: string;
+  readonly eventID: string;
+}
+
+export interface ListQuestionsOptions {
+  // The family of each operation's question that isn't a plain action.
+  readonly family: Readonly<Record<string, QuestionFamily>>;
+
+  // The type of the subject that stands for a thread in a cause.
+  readonly threadType: string;
+
+  // The tasks a thread started, the oldest first, each with the event that holds its name.
+  readonly readStarted: (
+    tx: ReadTx<TasksScope>,
+    threadID: string,
+  ) => Promise<readonly StartedTask[]>;
+}
+
 // v1's proposal_list_pending: the questions that wait on the caller's own thread, and on each task
 // that thread started. Only tasks knows which tasks those are, so the kernel learns nothing of them.
 export function buildListQuestions(
-  family: Readonly<Record<string, QuestionFamily>>,
+  options: ListQuestionsOptions,
 ): Operation<TasksScope, ListQuestionsInput, z.infer<typeof listQuestionsOutput>> {
   return {
     description: DESCRIPTION,
@@ -63,12 +81,13 @@ export function buildListQuestions(
       approvingChangesNothing: true,
     }),
     apply: async (tx, input) => {
-      const threadID = collectCauseThreads(tx.action.cause)[0] ?? null;
+      const threadID =
+        tx.action.cause.find((subject) => subject.type === options.threadType)?.id ?? null;
 
-      const listed = await readListedQuestions(tx, input, threadID);
+      const listed = await readListedQuestions(tx, options, input, threadID);
 
       const proposals = listed
-        .map((entry) => buildPendingQuestion(entry, family, tx.nowMs))
+        .map((entry) => buildPendingQuestion(entry, options.family, tx.nowMs))
         .filter((proposal) => input.family === undefined || proposal.family === input.family);
 
       return done({ proposals });
@@ -87,6 +106,7 @@ interface ListedQuestion {
 
 async function readListedQuestions(
   tx: ReadTx<TasksScope>,
+  options: ListQuestionsOptions,
   input: ListQuestionsInput,
   threadID: string | null,
 ): Promise<readonly ListedQuestion[]> {
@@ -96,8 +116,12 @@ async function readListedQuestions(
 
   const isOwnListed = input.by !== 'tasks';
   const isTasksListed = input.by !== 'me';
-  const own = isOwnListed ? await tx.readOpenQuestions(toThreadRef(threadID)) : [];
-  const ofTasks = isTasksListed ? await readTaskQuestions(tx, threadID) : [];
+
+  const own = isOwnListed
+    ? await tx.readOpenQuestions({ type: options.threadType, id: threadID })
+    : [];
+
+  const ofTasks = isTasksListed ? await readTaskQuestions(tx, options, threadID) : [];
   const listed = [...own.map((question) => ({ question, task: null })), ...ofTasks];
 
   return listed.toSorted((left, right) => left.question.raisedAtMs - right.question.raisedAtMs);
@@ -105,27 +129,23 @@ async function readListedQuestions(
 
 async function readTaskQuestions(
   tx: ReadTx<TasksScope>,
+  options: ListQuestionsOptions,
   threadID: string,
 ): Promise<readonly ListedQuestion[]> {
-  const rows = await tx.db
-    .selectFrom('tasks_items')
-    .select(['task_id', 'started_event_id'])
-    .where('starter_thread', '=', threadID)
-    .orderBy('created_at_ms')
-    .execute();
+  const started = await options.readStarted(tx, threadID);
 
   const listed: ListedQuestion[] = [];
 
-  for (const row of rows) {
-    const questions = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: row.task_id });
+  for (const one of started) {
+    const questions = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: one.taskID });
 
     if (questions.length === 0) {
       continue;
     }
 
-    const started = await tx.readPayload(row.started_event_id);
+    const opened = await tx.readPayload(one.eventID);
 
-    const task = findEventText(started, 'name') ?? row.task_id;
+    const task = findEventText(opened, 'name') ?? one.taskID;
 
     for (const question of questions) {
       listed.push({ question, task });

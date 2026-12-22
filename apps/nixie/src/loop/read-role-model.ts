@@ -1,36 +1,34 @@
-import type { LoopModel, ModelProvider } from '@heynixie/agent';
+import type { ChosenModel } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { RoleProfile } from '@heynixie/models';
+import type { ModelRole, RoleProfile } from '@heynixie/models';
 
-export interface RoleModelOptions {
-  // The role's effective profile, through the handle of the transaction it runs in.
-  readonly readRole: (wired: WiredRead) => Promise<RoleProfile<ProviderProfile>>;
-
-  // Runs a read outside any transaction the loop holds.
-  readonly runRead: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
-}
+type ReadRole = (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
 
 // The model a role's next request goes to: its effective profile now, or null while the role has
 // none, which leaves the turn waiting. The request goes out only while that profile is still the
 // role's in the transaction that records its start, so it runs and is priced on one profile.
-export async function readRoleModel(options: RoleModelOptions): Promise<LoopModel | null> {
-  const picked = await options.runRead(options.readRole);
+export async function readRoleModel(
+  readRole: ReadRole,
+  wired: WiredRead,
+  role: ModelRole,
+): Promise<ChosenModel<ProviderProfile> | null> {
+  const picked = await readRole(wired, role);
 
   if (picked.kind !== 'set') {
     return null;
   }
 
-  const readIsCurrent = async (wired: WiredRead) => {
-    const current = await options.readRole(wired);
+  const readIsCurrent = async (current: WiredRead): Promise<boolean> => {
+    const now = await readRole(current, role);
 
-    return isSameProfile(picked, current);
+    return isSameProfile(picked, now);
   };
 
   return {
-    provider: options.makeProvider(picked.profile),
+    profile: picked.profile,
     contextWindow: picked.contextWindow,
+    send: sendNothing,
     isCurrent: readIsCurrent,
   };
 }
@@ -45,4 +43,9 @@ function isSameProfile(
     current.profileID === picked.profileID &&
     current.changedAtMs === picked.changedAtMs
   );
+}
+
+// The model runs in a sandbox whose own broker adds the credential, so no harness sends from here.
+function sendNothing(url: string): Promise<Response> {
+  return Promise.reject(new Error(`a request leaves through the model's sandbox, never to ${url}`));
 }

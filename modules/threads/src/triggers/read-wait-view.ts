@@ -28,5 +28,26 @@ export async function readWaitView(
     offers.has(name),
   ).includes(row.trigger_name);
 
-  return { waitID: row.wait_id, on: row.trigger_name, match, canFire, broken: row.broken };
+  const offer = offers.get(row.trigger_name);
+  const offering = offer?.offering;
+  const readNextAtMs = offering?.options.readNextAtMs;
+
+  const nextAtMs =
+    offering === undefined || readNextAtMs === undefined
+      ? null
+      : await readNextAtMs(offering.getBinding().enterRead(tx.wired), {
+          waitID: row.wait_id,
+          on: row.trigger_name,
+          match,
+        });
+
+  return {
+    waitID: row.wait_id,
+    on: row.trigger_name,
+    match,
+    canFire,
+    broken: row.broken,
+    comesOnce: offer?.trigger.comesOnce === true,
+    nextAtMs,
+  };
 }

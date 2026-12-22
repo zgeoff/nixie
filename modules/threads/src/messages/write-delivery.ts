@@ -42,6 +42,9 @@ export interface DeliveryFacts {
   // Whether only the user's own view shows messages of a type.
   readonly isForUser: (type: string) => boolean;
 
+  // Whether a type holds words that the record shows and search finds.
+  readonly hasWords: (type: string) => boolean;
+
   // How many wakes in a row threads may give each other, and the thread told when they pass it.
   readonly wakeLimit: WakeLimit;
 
@@ -99,6 +102,7 @@ export async function writeDelivery(
   const isPastLimit = wakesInRow > facts.wakeLimit.times;
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
+  const isWakeRefused = delivery.wake !== false && isPastLimit && !isForUser;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const schema = facts.findFileSchema(request.type);
 
@@ -143,9 +147,15 @@ export async function writeDelivery(
       isForUser,
     },
 
-    // The type again beside the value, so the record's search reads words only from a text, and
-    // never from a typed value that has a text field.
-    payload: { type: request.type, value: delivery.value },
+    // The type again beside the value, so the record's search reads words only from a type that
+    // says it holds them, and never from a typed value that has a text field.
+    payload: {
+      type: request.type,
+      value: delivery.value,
+      ...(facts.hasWords(request.type) ? { hasWords: true } : {}),
+      ...(delivery.dueAtMs === undefined ? {} : { dueAtMs: delivery.dueAtMs }),
+      ...(isWakeRefused ? { isPastLimit: true } : {}),
+    },
   });
 
   // The notice woke the thread that wrote this, so that thread knows already.
@@ -155,7 +165,7 @@ export async function writeDelivery(
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
 
-  if (delivery.wake !== false && isPastLimit && !isForUser && !isTold) {
+  if (isWakeRefused && !isTold) {
     await writeWakeLimitReached(tx, facts, request, count.from);
   }
 

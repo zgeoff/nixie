@@ -1,6 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
-import type { WakeItem } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { appendLoopEvent } from '../turn/append-loop-event.ts';
 import type { LoopScope } from '../types.ts';
@@ -9,7 +8,15 @@ import type { LoopScope } from '../types.ts';
 // keeps, so it may hold no words.
 const WAKE_KEY = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9_.-]{1,64}$|^[A-Za-z0-9_.-]{1,64}$/u;
 
-// Queues a wake for the thread's next inbox read. A repeat of the key adds nothing, so a trigger
+interface WakeItem {
+  readonly threadID: string;
+
+  // Names the wake, such as the idle period it ends.
+  readonly key: string;
+  readonly text: string;
+}
+
+// Queues a wake that opens the thread's next turn. A repeat of the key adds nothing, so a trigger
 // that checks again before the wake is read wakes the thread once. Returns whether it queued one.
 export async function writeNewWake(tx: WriteTx<LoopScope>, item: WakeItem): Promise<boolean> {
   if (!WAKE_KEY.test(item.key)) {

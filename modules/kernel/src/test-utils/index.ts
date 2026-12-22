@@ -10,6 +10,7 @@ export { stageImport, stageImportAt, type StagePoints } from '../installation/st
 export { buildMarket, buildStall, type StallSpec } from './build-market.ts';
 export { buildTestCapabilities } from './build-test-capabilities.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
+export { listAllReach } from './list-all-reach.ts';
 export type { CapabilityPlan } from './types.ts';
 export { buildSubjectsService } from './build-subjects-service.ts';
 

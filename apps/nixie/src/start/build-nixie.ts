@@ -1,12 +1,12 @@
-import type { WriteUpdate } from '@heynixie/agent';
+import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
-import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
@@ -24,11 +24,14 @@ export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
 
-  // The deployment's model binding. Left out, no turn runs, as install and import need.
+  // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
 
-  // What a one-time import carries over into each job it schedules. A running start leaves it out.
-  readonly readCarriedJob?: () => CarriedJob | null;
+  // What a one-time import carries over into each task it creates. A running start leaves it out.
+  readonly readCarriedTask?: () => CarriedTask | null;
+
+  // The time nixie was off before this start. Left out, it was not off for long.
+  readonly outage?: Outage;
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
@@ -97,8 +100,8 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     model: parts.model ?? null,
     encoder: parts.encoder ?? null,
     wakeAfterMs: parts.wakeAfterMs ?? null,
-    ids: parts.ids,
-    ...(parts.readCarriedJob === undefined ? {} : { readCarriedJob: parts.readCarriedJob }),
+    outage: parts.outage ?? null,
+    ...(parts.readCarriedTask === undefined ? {} : { readCarriedTask: parts.readCarriedTask }),
     codeRunner: parts.code ?? null,
     clock: parts.clock,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),

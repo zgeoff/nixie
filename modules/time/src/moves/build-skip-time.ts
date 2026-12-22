@@ -23,7 +23,7 @@ export function buildSkipTime(
     description:
       'Drops the next time of a wait that repeats, and returns the time it dropped, as ' +
       'skippedAtMs, and the next 3 times, as nextAtMs. The times after it still come. Use it when ' +
-      'the user wants to skip one time, such as a class on a holiday. To move the next time ' +
+      '{{ owner.name }} wants to skip one time, such as a class on a holiday. To move the next time ' +
       'instead, use time_postpone. A wait for one time, and one that has stopped, comes back as ' +
       'refused.',
     input: skipInput,

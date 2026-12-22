@@ -1,6 +1,9 @@
+import type { WirePreview } from '@heynixie/contract';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
-import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
+import type { Capability, Host, KeyRing, OpenedInstallation, SubjectRef } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
@@ -28,6 +31,7 @@ type NotYoursOperation =
   | 'devices.enrol'
   | 'devices.check'
   | 'tasks.send'
+  | 'tasks.end'
   | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
@@ -40,10 +44,16 @@ export interface NixieHost {
 
   // Yours, as a signed-in client reaches it. Your own reads through it are routine.
   readonly you: Capability<Omit<NixieOperations, NotYoursOperation>>;
+
+  // The same, on one signed-in device, whose session each action names as its cause.
+  readonly youOn: (sessionID: string) => NixieHost['you'];
   readonly sessions: SessionPort;
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The wait of the conversation's turn that tries its model again later, or null while none waits.
+  readonly readRetryWait: () => Promise<WirePreview | null>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
@@ -201,6 +211,16 @@ async function startNixie(
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
 
+  // A feature can send to the conversation from here on, before you first write in it.
+  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+
+  const makeYours = (cause: readonly SubjectRef[]) =>
+    host.capability(actors.owner, capabilities.for('you'), {
+      transport: 'http',
+      inspection: true,
+      cause,
+    });
+
   const signIn = host.capability(actors['sign-in'], capabilities.for('sign-in'), {
     transport: 'http',
     inspection: true,
@@ -212,10 +232,8 @@ async function startNixie(
       installationID: installation.id,
       actors,
       host,
-      you: host.capability(actors.owner, capabilities.for('you'), {
-        transport: 'http',
-        inspection: true,
-      }),
+      you: makeYours([]),
+      youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
       sessions: buildSessionPort({
         signIn,
         you: host.capability(
@@ -228,6 +246,13 @@ async function startNixie(
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
       files: nixie.built.files.web,
+      readRetryWait: async () => {
+        const retry = await nixie.built.assistant.agent.readRetry(CONVERSATION_THREAD_ID);
+
+        return retry === null
+          ? null
+          : { kind: 'retry-wait', threadID: CONVERSATION_THREAD_ID, ...retry };
+      },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.

@@ -2,23 +2,36 @@ import type { Files } from '@heynixie/files';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import type { Delivered, Threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
-import type { CodeScope, DeliverFile } from '../types.ts';
+import type { CodeScope } from '../types.ts';
 import { codeRefused } from './code-refused.ts';
+import type { fileSent } from './file-sent.ts';
 
 const sendFileOutput = z.object({ kind: z.literal('sent'), file: field.file() });
 
 export interface SendFilePlan {
-  readonly deliver: DeliverFile;
+  readonly deliver: Threads<{ readonly sent: typeof fileSent }>['deliver'];
+
+  // The thread that shows the user the file.
+  readonly threadID: string;
   readonly files: Pick<Files, 'readBytes'>;
 }
 
+// Why a thread took no message.
+const NOT_TAKEN: Readonly<Record<Exclude<Delivered['kind'], 'accepted'>, string>> = {
+  ended: 'it has ended',
+  unknown: 'it has not started',
+  'no-file': 'you may not open this file',
+  'too-many-files': 'a message takes fewer files',
+};
+
 type ReadSent = { readonly kind: 'read' } | z.infer<typeof codeRefused>;
 
-// Hands the receiver a message that holds a file the caller may open, once its bytes read whole. A
+// Hands the user a message that holds a file the caller may open, once its bytes read whole. A
 // file a code run wrote is sent as a copy of that run, so forgetting the run erases the message; any
 // other file is the message's own source.
 export function buildSendFile(
@@ -75,18 +88,18 @@ export function buildSendFile(
           ? { type: FILE_SUBJECT_TYPE, id: input.file }
           : { type: RUN_SUBJECT_TYPE, id: output.run_id };
 
-      const received = await plan.deliver(tx.wired, {
+      const delivered = await plan.deliver(tx.wired, plan.threadID, 'sent', {
         key: `file-sent/${tx.newID()}`,
-        text: input.caption ?? '',
-        source,
-        files: [input.file],
-        giver: { actor: tx.action.actor, cause: tx.action.cause },
+        value: { text: input.caption ?? '', fileIDs: [input.file] },
+        copies: [source],
+        wake: false,
+        from: { action: tx.action },
       });
 
-      if (received.kind === 'wait') {
+      if (delivered.kind !== 'accepted') {
         return refuse({
           kind: 'refused',
-          message: `The conversation did not take the file, so nixie sent nothing: ${received.reason}. Call again later to send it.`,
+          message: `The conversation did not take the file, so nixie sent nothing: ${NOT_TAKEN[delivered.kind]}.`,
         } as const);
       }
 

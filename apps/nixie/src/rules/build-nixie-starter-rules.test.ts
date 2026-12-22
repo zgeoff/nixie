@@ -1,15 +1,16 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { toThreadRef } from '@heynixie/agent';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { InputOf } from '@heynixie/kernel';
 import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -28,7 +29,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
   });
 
   const nixie = testHost.nixie;
-  const cause = [toThreadRef(CONVERSATION_THREAD_ID)];
+  const cause = [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }];
 
   return {
     requests: testHost.scripted.requests,
@@ -82,7 +83,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         .act('memory.remember', { text, subject: 'owner' }),
     actAsAssistant: (
       operation:
-        | 'tasks.start'
+        | 'tasks.create'
         | 'notebook.retire'
         | 'notebook.link'
         | 'notebook.forget'
@@ -90,12 +91,23 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'skills.retire'
         | 'memory.forget'
         | 'rules.list-standing'
-        | 'rules.propose-mandate',
+        | 'rules.propose-mandate'
+        | 'rules.grant-task',
       input: unknown,
     ) =>
       nixie.host
         .capability(nixie.actors.assistant, [operation], { cause })
         .actByName(operation, input),
+
+    createTask: async (input: InputOf<NixieOperations['tasks.create']>) => {
+      const created = await nixie.host
+        .capability(nixie.actors.assistant, ['tasks.create'], { cause })
+        .act('tasks.create', input);
+
+      invariant(created.kind === 'done', `the task create ended ${created.kind}`);
+
+      return created.value;
+    },
 
     // Starts a task whose model makes the calls in its first turn, and hands back what each call
     // answered once the task's second turn has read them.
@@ -109,11 +121,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         { text: 'Noted.', when: (request) => !isTaskRequest(request) },
       );
 
-      const started = await nixie.host
-        .capability(nixie.actors.assistant, ['tasks.start'], { cause })
-        .act('tasks.start', { name: taskName, brief: 'Tidy the notes on the garden.' });
+      const created = await nixie.host
+        .capability(nixie.actors.assistant, ['tasks.create'], { cause })
+        .act('tasks.create', { name: taskName, brief: 'Tidy the notes on the garden.' });
 
-      invariant(started.kind === 'done', `the task start ended ${started.kind}`);
+      invariant(created.kind === 'done', `the task create ended ${created.kind}`);
 
       const readTaskRequests = () =>
         testHost.scripted.requests.filter((request) => isTaskRequest(request));
@@ -157,7 +169,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       }),
     runCode: (threadID: string, program: string) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['code.run'], { cause: [toThreadRef(threadID)] })
+        .capability(nixie.actors.assistant, ['code.run'], {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        })
         .act('code.run', { language: 'bash', program }),
     readQuestions: (state: 'open' | 'answered') => nixie.you.act('kernel.questions', { state }),
     stop: () => nixie.stop(),
@@ -204,9 +218,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 }
 
 test.each([
-  { ruling: 'allow', cause: 'agent.thread', result: 'done' },
+  { ruling: 'allow', cause: 'threads.thread', result: 'done' },
   { ruling: 'allow', cause: 'tasks.run', result: 'asked' },
-  { ruling: 'deny', cause: 'agent.thread', result: 'denied' },
+  { ruling: 'deny', cause: 'threads.thread', result: 'denied' },
   { ruling: 'deny', cause: 'tasks.run', result: 'asked' },
 ] as const)(
   'it answers $result to the assistant writing a skill from the conversation under your $ruling rule for $cause, once the starter rule that allows skills is retired',
@@ -328,7 +342,7 @@ test('it keeps the words of the rule that held a call, and the card it drew, out
     note: 'sentinel-note-8290',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   const written = await ctx.writeNote('sentinel-title-5512');
@@ -361,7 +375,7 @@ test('it keeps the words of the rule that held a call, and the card it drew, out
     note: 'sentinel-note-6121',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('sentinel-title-6122');
@@ -391,7 +405,7 @@ test('it shows the owner the rule that held a call and the card it drew', async 
     note: 'only in spring',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('Prune the hedges');
@@ -438,7 +452,7 @@ test.each([
       note: 'sentinel-note-7302',
       ruling: row.ruling,
       effects: ['notebook.write'],
-      cause: ['agent.thread'],
+      cause: ['threads.thread'],
     });
 
     const written = await ctx.writeNote('sentinel-title-7303');
@@ -467,7 +481,7 @@ test('it keeps the words of your ask rule and its card out of the data files onc
     note: 'sentinel-note-7402',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('sentinel-title-7403');
@@ -497,7 +511,7 @@ test('it shows you the rule and the card of a call you approved, with the answer
     note: 'only in spring',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('Prune the hedges');
@@ -550,13 +564,44 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
-test('it lets the assistant start a task, write a skill and retire a note in a new nixie without asking', async () => {
+test('it asks you before the assistant writes a task the rules it needs, under your rule that allows it', async () => {
+  const ctx = await setupTest();
+
+  const rule = await ctx.writeRule({
+    name: 'grant away',
+    ruling: 'allow',
+    effects: ['rules.grant-task'],
+  });
+
+  invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
+
+  const created = await ctx.createTask({
+    name: 'Tidy the garden notes',
+    brief: 'Forget the notes on old plantings.',
+    ongoing: true,
+    actions: ['notebook_forget'],
+  });
+
+  const granted = await ctx.actAsAssistant('rules.grant-task', { taskID: created.taskID });
+  const questions = await ctx.readQuestions('open');
+
+  expect({ rules: created.rules, granted: granted.kind, questions }).toStrictEqual({
+    rules: { changes: [expect.stringContaining('notebook.forget')], mayStillAsk: [], refused: [] },
+    granted: 'asked',
+    questions: expect.objectContaining({
+      kind: 'done',
+      value: [expect.objectContaining({ operation: 'rules.grant-task' })],
+    }),
+  });
+});
+
+test('it lets the assistant create a task, write a skill and retire a note in a new nixie without asking', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote('Garlic');
 
   invariant(note.kind === 'done', `the note write ended ${note.kind}`);
 
-  const started = await ctx.actAsAssistant('tasks.start', {
+  const created = await ctx.actAsAssistant('tasks.create', {
     name: 'Compare kettles',
     brief: 'Compare three kettles.',
   });
@@ -568,20 +613,19 @@ test('it lets the assistant start a task, write a skill and retire a note in a n
   const retired = await ctx.actAsAssistant('notebook.retire', { noteID: note.value.noteID });
   const questions = await ctx.readQuestions('open');
 
-  expect({ started, skill, retired, questions }).toStrictEqual({
-    started: {
+  expect({ created, skill, retired, questions }).toStrictEqual({
+    created: {
       kind: 'done',
       actionID: expect.any(String),
       value: {
-        kind: 'started',
+        kind: 'created',
         taskID: expect.any(String),
         isRepeat: false,
+        firstAtMs: null,
+        rules: null,
         tools: expect.any(Array),
       },
-      sources: [
-        { type: 'tasks.task', id: expect.any(String) },
-        { type: 'tasks.run', id: expect.any(String) },
-      ],
+      sources: expect.any(Array),
     },
     skill: {
       kind: 'done',
@@ -603,11 +647,11 @@ test('it lets the assistant start a task, write a skill and retire a note in a n
 // tests, with the impact the v2 operation declares.
 test.each<RulingRow>([
   {
-    operation: 'tasks.start',
+    operation: 'tasks.create',
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.start (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows tasks.create (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {
@@ -615,7 +659,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.message (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows tasks.message (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {
@@ -623,7 +667,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.send (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows tasks.send (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {
@@ -631,23 +675,31 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.stop (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows tasks.stop (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {
-    operation: 'tasks.schedule',
+    operation: 'tasks.end',
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.schedule (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows tasks.end (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {
-    operation: 'tasks.unschedule',
+    operation: 'time.skip',
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.unschedule (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    text: 'the rule allow-tasks allows time.skip (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'time.postpone',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows time.postpone (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
   },
   {

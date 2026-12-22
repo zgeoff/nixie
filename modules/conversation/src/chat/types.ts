@@ -1,0 +1,46 @@
+import type { IdleWake } from '@heynixie/agent';
+import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Message } from '@heynixie/threads';
+import type { ReadZone } from '@heynixie/timers';
+
+export interface CreateConversationOptions {
+  // The system prompt, read as each step begins.
+  readonly renderSystem: (wired: WiredRead) => Promise<string>;
+
+  // The user's configured name, such as your human.
+  readonly ownerName: string;
+
+  // The user's IANA zone now, which a window with a quiet time is in.
+  readonly readZone: ReadZone;
+
+  // The time that a wait an import sets counts from, so a window that already had its firing in the
+  // earlier system has none now, or null for any other wait. A running nixie leaves it out.
+  readonly readCarriedAfterMs?: () => number | null;
+
+  // Words a message that another feature sent, for the user's own view of the conversation. null when
+  // nothing is left to read.
+  readonly wordForUser: (wired: WiredRead, message: Message) => Promise<string | null>;
+
+  // The name of the device the user acts from, by the cause of their action, or null for none. Left
+  // out, no message shows one.
+  readonly readDeviceName?: (
+    wired: WiredRead,
+    cause: readonly SubjectRef[],
+  ) => Promise<string | null>;
+
+  // Wakes a conversation that sat idle, whose turn may then end with nothing said.
+  readonly idleWake?: IdleWake;
+}
+
+export interface ChatTables {
+  // The timer of each wait for a quiet conversation, which comes when its window may be quiet.
+  conversation_quiet: { wait_id: string; timer_key: string };
+}
+
+export interface ChatScope extends Scope {
+  readonly name: 'conversation';
+  readonly tables: ChatTables;
+  readonly subjects: 'conversation.window';
+}
+
+export type ChatKit = FeatureKit<ChatScope>;

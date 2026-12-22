@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONTEXT_IMPORTED_KIND, conversation } from '@heynixie/conversation';
+import { createTestConversation } from '@heynixie/conversation/test-utils';
 import type { JsonObject, Reference } from '@heynixie/events';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
@@ -14,6 +14,7 @@ import {
   createTestIDs,
   manualClock,
   stageImport,
+  waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { runImport } from '@heynixie/v1-import';
@@ -42,7 +43,18 @@ interface HistoryRecord {
 }
 
 async function setupTest() {
-  const store = await createTestStore(listOwnerSchemas([conversation().feature]));
+  const built = createTestConversation({
+    ownerID: 'owner-1',
+    assistantID: 'assistant-1',
+    replies: [{ text: 'Good morning.' }],
+  });
+
+  const features = built.features;
+  const services = built.services;
+
+  const store = await createTestStore(
+    listOwnerSchemas([...features, ...services.flatMap((service) => service.owner ?? [])]),
+  );
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
 
@@ -65,11 +77,11 @@ async function setupTest() {
 
   const kept = { ...store, close: () => Promise.resolve() };
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
-  const features = [conversation().feature];
 
   const plan = {
     features,
-    capabilities: buildTestCapabilities(features),
+    services,
+    capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
@@ -80,6 +92,7 @@ async function setupTest() {
   const staged = await stageImport(kept, {
     ...opening,
     features: plan.features,
+    services: plan.services,
     importedActors: [owner, assistant],
   });
 
@@ -111,6 +124,7 @@ async function setupTest() {
 
   return {
     owner,
+    requests: built.requests,
 
     // Imports a stopped synthetic v1 source through the general importer and the real kernel, with
     // this importer only, then starts the store and reads the conversation as its owner.
@@ -148,7 +162,11 @@ async function setupTest() {
       mkdirSync(join(folder, 'v2'));
       writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
-      const kernel = createKernelTestTarget({ features: [conversation().feature] });
+      const kernel = createKernelTestTarget({
+        build: (actors) =>
+          createTestConversation({ ownerID: actors.owner.id, assistantID: actors.assistant.id }),
+      });
+
       const targetPath = join(folder, 'v2', 'nixie.db');
 
       const outcome = await runImport(
@@ -179,15 +197,14 @@ async function setupTest() {
       });
 
       const importedOwner = started.host.actors.get('owner');
-      const importedAssistant = started.host.actors.get('assistant');
 
-      invariant(importedOwner !== undefined && importedAssistant !== undefined, 'both actors kept');
+      invariant(importedOwner !== undefined, 'the owner is kept');
 
       const read = await started.host
         .capability(importedOwner, ['conversation.read'])
         .actByName('conversation.read', { limit: 50 });
 
-      return { outcome, read, ownerID: importedOwner.id, assistantID: importedAssistant.id };
+      return { outcome, read, ownerID: importedOwner.id };
     },
 
     // Writes each record as the general importer writes v1 history, runs the conversation importer's
@@ -265,21 +282,25 @@ async function setupTest() {
       return {
         stop: () => host.stop(),
         readShortID: (messageID: string) =>
-          host.shortIDs.readShortID({ type: 'conversation.message', id: messageID }),
-        owner: host.capability(owner, ['conversation.read', 'conversation.forget']),
+          host.shortIDs.readShortID({ type: 'threads.message', id: messageID }),
+        owner: host.capability(owner, [
+          'conversation.read',
+          'conversation.forget',
+          'conversation.post',
+        ]),
         readPayloadStates: () =>
           store.withReadTransaction(async (tx) => {
             const events = await log.read(tx, { limit: 500 });
 
             return new Map(events.map((event) => [event.eventID, event.payload.kind] as const));
           }),
-        readContextCopies: () =>
+        readSessionCopies: () =>
           store.withReadTransaction(async (tx) => {
             const events = await log.read(tx, { limit: 500 });
 
-            const context = events.find((event) => event.kind === CONTEXT_IMPORTED_KIND);
+            const opened = events.find((event) => event.kind === 'threads.opened');
 
-            return context?.references.map((reference) => reference.target.id) ?? [];
+            return opened?.references.map((reference) => reference.target.id) ?? [];
           }),
       };
     },
@@ -358,7 +379,7 @@ test('it imports the turns of the v1 conversation in order, with their authors, 
       {
         messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b02',
         atMs: 1_700_000_100_000,
-        author: { kind: 'actor', actorID: 'assistant-1' },
+        author: { kind: 'sender', sender: 'assistant' },
         state: 'present',
         text: 'Yes, since noon.',
       },
@@ -583,7 +604,9 @@ test("it forgets an imported turn with its history record, and keeps the thread'
     forgotten: {
       kind: 'done',
       actionID: expect.any(String),
-      sources: [],
+
+      // the notice that tells the assistant which message went
+      sources: [{ type: 'threads.message', id: expect.any(String) }],
       value: { kind: 'forgotten', sources: [] },
     },
     states: ['present', 'erased', 'present', 'present', 'present'],
@@ -673,7 +696,7 @@ test("it forgets another feature's imported copy that names the turn, and keeps 
       references: [
         {
           role: 'copies',
-          target: { type: 'conversation.message', id: '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f01' },
+          target: { type: 'threads.message', id: '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f01' },
         },
       ],
       content: { kind: 'present', payload: { quote: 'sister lives in Leeds' } },
@@ -742,7 +765,7 @@ test('it reads a forgotten imported turn the same after a projection rebuild', a
   expect({ ...rebuilt, actionID: 'any' }).toStrictEqual({ ...live, actionID: 'any' });
 });
 
-test("it keeps the thread's context and another feature's copy of it when the owner forgets a turn", async () => {
+test("it keeps v1's records of the thread and another feature's copy of it when the owner forgets a turn", async () => {
   const ctx = await setupTest();
 
   await ctx.importV1([
@@ -774,9 +797,7 @@ test("it keeps the thread's context and another feature's copy of it when the ow
       actor: 'system',
       kind: 'memory.compacted',
       thread: 'loop',
-      references: [
-        { role: 'copies', target: { type: 'conversation.context', id: 'conversation' } },
-      ],
+      references: [{ role: 'copies', target: { type: 'threads.thread', id: 'conversation' } }],
       content: { kind: 'present', payload: { summary: 'The cat eats at six.' } },
     },
   ]);
@@ -792,15 +813,15 @@ test("it keeps the thread's context and another feature's copy of it when the ow
   expect({
     summary: states.get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01'),
     copy: states.get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b03'),
-    contextCopies: await host.readContextCopies(),
+    sessionCopies: await host.readSessionCopies(),
   }).toStrictEqual({
     summary: 'present',
     copy: 'present',
-    contextCopies: ['6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01'],
+    sessionCopies: ['6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01'],
   });
 });
 
-test('it shows no reply that v1 voided, and keeps that reply with the context when the owner forgets a turn', async () => {
+test('it shows no reply that v1 voided, and keeps that reply with the thread when the owner forgets a turn', async () => {
   const ctx = await setupTest();
 
   await ctx.importV1([
@@ -847,11 +868,11 @@ test('it shows no reply that v1 voided, and keeps that reply with the context wh
   expect({
     readIDs: read.value.map((message) => message.messageID),
     voided: states.get('7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'),
-    contextCopies: await host.readContextCopies(),
+    sessionCopies: await host.readSessionCopies(),
   }).toStrictEqual({
     readIDs: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01'],
     voided: 'present',
-    contextCopies: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'],
+    sessionCopies: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'],
   });
 });
 
@@ -893,7 +914,7 @@ test('it lets the owner read every imported turn after the first start, the forg
       },
       {
         messageID: '5a7c1e93-2b4d-4f68-9e0a-3c8d1b6f2e47',
-        author: { kind: 'actor', actorID: after.assistantID },
+        author: { kind: 'sender', sender: 'assistant' },
         state: 'present',
         text: 'SYNTH-reply',
       },
@@ -1025,5 +1046,55 @@ test('it gives a blank imported message no file, so the owner reads none of its 
         text: '',
       },
     ]),
+  });
+});
+
+test('it answers no imported message on the first start, and reads each one as history once you write', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importV1([
+    {
+      eventID: '8d2b0e9a-6c4f-4ab1-9ba9-9ef5da7c8d01',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'Sow the peas.' }, payload: {} } },
+    },
+    {
+      eventID: '8d2b0e9a-6c4f-4ab1-9ba9-9ef5da7c8d02',
+      atMs: 1_700_000_100_000,
+      actor: 'system',
+      kind: 'task_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: { fields: { body: 'The peas are in.' }, payload: { kind: 'note' } },
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+
+  await waitForQuiet();
+
+  const atStart = ctx.requests.length;
+
+  await host.owner.act('conversation.post', { text: 'And the beans?' });
+
+  await waitForQuiet();
+
+  const read = await host.owner.act('conversation.read', {});
+
+  invariant(read.kind === 'done', 'the owner reads the conversation');
+
+  expect({
+    atStart,
+    requests: ctx.requests.length,
+    texts: read.value.map((message) => (message.state === 'present' ? message.text : null)),
+  }).toStrictEqual({
+    atStart: 0,
+    requests: 1,
+    texts: ['Sow the peas.', 'The peas are in.', 'And the beans?', 'Good morning.'],
   });
 });

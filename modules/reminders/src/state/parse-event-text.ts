@@ -6,11 +6,7 @@ export type EventText =
   | { readonly kind: 'damaged'; readonly detail: string };
 
 // Reads one text field from an opened reminders event.
-export function parseEventText(
-  opened: PayloadOpened,
-  eventID: string,
-  field: 'text' | 'reason',
-): EventText {
+export function parseEventText(opened: PayloadOpened, eventID: string, field: 'text'): EventText {
   if (opened.kind === 'erased') {
     return { kind: 'erased' };
   }

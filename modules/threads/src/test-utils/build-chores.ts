@@ -150,7 +150,7 @@ export function buildChores(options: ChoresOptions) {
     const run = tx.newSubject('chores.run');
     const threadID = `${toThreadID(choreID)}/${run.id}`;
 
-    await kit.uses.work.open(tx.wired, { id: threadID, name: threadID, cause: [toChore(choreID)] });
+    await kit.uses.work.open(tx.wired, { id: threadID, cause: [toChore(choreID)] });
 
     await writeRunBegan(tx, choreID, threadID, run);
     await writeBrief(tx, choreID, threadID);
@@ -257,7 +257,6 @@ export function buildChores(options: ChoresOptions) {
           if (isOngoing) {
             await kit.uses.work.open(tx.wired, {
               id: toThreadID(chore.id),
-              name: toThreadID(chore.id),
               cause: [chore],
             });
 

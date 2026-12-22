@@ -21,15 +21,15 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 Find what each package may import under [Edges](#edges).
 
 A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
-helpers, which only tests and other test helpers may import. `./import` holds a package's part of
-the v1 import, which the import extensions in `migration/` call. `./extension` is a migration
-package's import extension, and `./guest-main` is the entry that runs inside a sandbox.
+helpers, which only tests and other test helpers may import. `./import` holds what the import
+extensions in `migration/` call to write a package's records. `./extension` is a migration package's
+import extension, and `./guest-main` is the entry that runs inside a sandbox.
 
 <!-- generated:packages -->
 
 | Package                     | Kind         | Holds                                                                                                                                            | Subpaths beside `.`            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `modules/agent`             | core         | the agent: the model loop that runs each thread, and the thread, context, delivery, model tool and harness contracts that features implement     | `./import`, `./test-utils`     |
+| `modules/agent`             | core         | the agent: the model loop that runs each thread, and the context, model tool and harness contracts that a distribution implements                | `./import`, `./test-utils`     |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
 | `modules/files`             | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                 | `./import`, `./test-utils`     |
 | `modules/kernel`            | core         | runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit                                            | `./import`, `./test-utils`     |
@@ -38,11 +38,11 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/secrets`           | core         | the secrets service: keeps each feature's secret values, hands out sealed secrets, renews sign-ins, and scrubs every known value                 |                                |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change                             |                                |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                               | `./test-utils`                 |
-| `modules/threads`           | core         | the threads service: threads that features deliver typed messages to, and the steps of whatever runs them                                        | `./test-utils`                 |
+| `modules/threads`           | core         | the threads service: threads that features deliver typed messages to, and the steps of whatever runs them                                        | `./import`, `./test-utils`     |
 | `modules/timers`            | core         | the timers service: times that call a feature back when they come due, once or on a schedule                                                     | `./test-utils`                 |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                                           | `./import`                     |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                                             | `./import`, `./test-utils`     |
-| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                                                |                                |
+| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                                                | `./import`, `./test-utils`     |
 | `modules/devices`           | feature      | enrolled devices and their sessions                                                                                                              |                                |
 | `modules/instructions`      | feature      | the user's persona and prompt overrides, and the prompts built from them                                                                         | `./import`                     |
 | `modules/log-export`        | feature      | the export of the whole event log to one file, with each text opened and every secret left out                                                   |                                |
@@ -52,7 +52,7 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                                       |                                |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                         |                                |
 | `modules/skills`            | feature      | the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers                                          | `./import`                     |
-| `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                                                   | `./test-utils`                 |
+| `modules/tasks`             | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do                     |                                |
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                            |                                |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./test-utils`                 |
 | `libs/sandbox`              | lib          | what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out                                               | `./test-utils`                 |

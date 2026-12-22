@@ -17,6 +17,7 @@ const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpo
 
 const RENEWAL_REASONS = [
   'forget',
+  'expiry',
   'import',
   'overflow',
 ] as const satisfies readonly RenewalReason[];
@@ -120,6 +121,8 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       sentAtMs: typeof open['sentAtMs'] === 'number' ? open['sentAtMs'] : base.atMs,
       ...(typeof open['shortID'] === 'string' ? { shortID: open['shortID'] } : {}),
       ...(typeof open['messageType'] === 'string' ? { messageType: open['messageType'] } : {}),
+      ...(typeof open['sinceTurnMs'] === 'number' ? { sinceTurnMs: open['sinceTurnMs'] } : {}),
+      ...(typeof open['sinceOwnerMs'] === 'number' ? { sinceOwnerMs: open['sinceOwnerMs'] } : {}),
       ...(typeof open['scopeID'] === 'string' ? { scopeID: open['scopeID'] } : {}),
       ...(open['marks'] === undefined ? {} : { marks: parseMarks(open['marks'], eventID) }),
     };
@@ -202,7 +205,6 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       isPrivate: open['private'] === true,
       isUntraced: open['untraced'] === true,
       endsTurn: open['endsTurn'] === true,
-      isUnstarted: open['unstarted'] === true,
       ...(typeof open['questionShortID'] === 'string'
         ? { questionShortID: open['questionShortID'] }
         : {}),
@@ -231,7 +233,6 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       outcome: pickLiteral(field('outcome'), TURN_OUTCOMES, eventID),
       silent: open['silent'] === true,
       omitted: open['omitted'] === true,
-      ...(typeof open['noticeID'] === 'string' ? { noticeID: open['noticeID'] } : {}),
     };
   }
 

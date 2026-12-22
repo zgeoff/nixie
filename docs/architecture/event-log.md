@@ -35,7 +35,7 @@ attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
 no projection. The log calls a projection's `forget` only for erased events of the kinds it lists.
-When a projection holds copies of other subjects' content, such as the model loop's transcript, list
+When a projection holds copies of other subjects' content, such as the agent's transcript, list
 `events.erased` among its kinds too, so it sees every erase, including one that reached none of its
 own events. `events.erased` is the one log kind a feature reads.
 
@@ -227,10 +227,10 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
-A record imported as erased stays erased. When the user forgets a note, a reminder or a message, its
-feature erases the imported records its own events copy, by their event IDs. An importer gives an
-imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it copies. The two
-references point opposite ways: a `copies` reference erases the copy when its source is erased, and
-a forget of an imported copy follows its `copied-from` references back to the records it came from.
-The types each call takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and
-the import types are in [`import-events.ts`](../../modules/events/src/import/import-events.ts).
+A record imported as erased stays erased. When the user forgets a note, a reminder or a message, the
+kernel also erases each imported record that the forgotten events were copied from. An importer
+gives an imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it
+copies. A `copies` reference erases the copy when its source is erased, but a forget of an imported
+copy follows its `copied-from` references back to the records it came from. The types each call
+takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and the import types are
+in [`import-events.ts`](../../modules/events/src/import/import-events.ts).

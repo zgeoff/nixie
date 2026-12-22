@@ -7,14 +7,11 @@ import { readCallInput } from './read-call-input.ts';
 import { runKeyedCall } from './run-keyed-call.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
-import { sendCallEnded, writeCallEnd } from './write-call-end.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Records the use's start, hands it to the tool surface, and records its result. Only a stop before
-// any of it ran records stopped and runs again; any other stop records nothing, since prepare may
-// have reached outside, so the next round ends it as unknown, as after a crash.
+// Records the use's start, hands it to the tool surface under its key, and records its result.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
-  if (call.name === SILENT_END_TOOL.name && run.thread.canEndSilently === true) {
+  if (call.name === SILENT_END_TOOL.name && run.thread.idleWake !== undefined) {
     return runSilentEnd(run, turnID, call);
   }
 
@@ -38,28 +35,7 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
-  const use = buildToolUse(run, call, input);
-
-  if (run.thread.step !== undefined) {
-    return runKeyedCall(run, run.thread.step, { turnID, call, use });
-  }
-
-  const outcome = await run.surface.use(use);
-
-  if (outcome.kind === 'stopped') {
-    if (outcome.hasBegun === false) {
-      await writeLoopEvent(run, LOOP_KINDS.callEnded, {
-        clear: { turnID, callID: call.id, outcome: 'stopped', unstarted: true },
-        payload: {},
-      });
-
-      sendCallEnded(run, turnID, call, 'stopped');
-    }
-
-    return 'recheck';
-  }
-
-  return writeCallEnd(run, turnID, call, { outcome, questionShortID: null });
+  return runKeyedCall(run, { turnID, call, use: buildToolUse(run, call, input) });
 }
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.

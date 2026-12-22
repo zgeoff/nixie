@@ -1,9 +1,7 @@
-import { ERASED_KIND } from '@heynixie/events';
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { RESULT_EXPIRY_ACTOR } from './constants.ts';
-import { readSubjectEvents } from './read-subject-events.ts';
 import type { ActDeps } from './types.ts';
 
 const STORED_RESULT = z.union([
@@ -57,33 +55,13 @@ export async function readActionResult(
   }
 
   if (read.kind === 'erased') {
-    const isExpired = await readIsExpired(deps, ktx, actionID, row.settled_event_id);
+    // The log keeps who erased each event, and the result expiry erases as an actor of its own.
+    const erasers = await deps.context.log.readErasers(ktx.tx, [row.settled_event_id]);
+
+    const isExpired = erasers.get(row.settled_event_id) === RESULT_EXPIRY_ACTOR.id;
 
     return { kind: 'failed', actionID, reason: isExpired ? EXPIRED_REASON : FORGOTTEN_REASON };
   }
 
   return { kind: 'failed', actionID, reason: `the record of this action is ${read.kind}` };
-}
-
-// The log keeps who erased each event, and the result expiry erases as an actor of its own.
-async function readIsExpired(
-  deps: ActDeps,
-  ktx: KernelReadTx | KernelWriteTx,
-  actionID: ActionID,
-  settledEventID: string,
-): Promise<boolean> {
-  const events = await readSubjectEvents(deps.context.log, ktx.tx, {
-    type: 'kernel.action',
-    id: actionID,
-  });
-
-  const erasure = events.find(
-    (event) =>
-      event.kind === ERASED_KIND &&
-      event.references.some(
-        (reference) => reference.role === 'erases' && reference.target.id === settledEventID,
-      ),
-  );
-
-  return erasure?.actorID === RESULT_EXPIRY_ACTOR.id;
 }

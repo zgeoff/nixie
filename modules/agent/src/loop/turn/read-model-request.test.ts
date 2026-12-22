@@ -1,16 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { CompiledQuery } from 'kysely';
-import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import { modelLoop } from '../model-loop.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
-import { buildScriptedProvider } from '../test-utils/build-scripted-provider.ts';
-import { buildScriptedSurface } from '../test-utils/build-scripted-surface.ts';
-import { createLeadingTestIDs } from '../test-utils/create-leading-test-ids.ts';
-import { createStubChat } from '../test-utils/create-stub-chat.ts';
-import type { LoopSettings } from '../types.ts';
+import { startGarden } from '../test-utils/start-garden.ts';
 import { buildModelRequest } from './build-model-request.ts';
 import { readRequestPayloads } from './read-model-request.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
@@ -19,49 +12,18 @@ type LoopKind = (typeof LOOP_KINDS)[keyof typeof LOOP_KINDS];
 
 type Seeder = Awaited<ReturnType<typeof setupTest>>['seed'];
 
-async function setupTest(settings: Partial<LoopSettings> = {}) {
-  const scripted = buildScriptedProvider();
-  const chat = createStubChat([{ threadID: 'chat' }]);
-
-  const loop = modelLoop({
-    provider: scripted.provider,
-    threads: chat.threads,
-    tools: buildScriptedSurface([]).tools,
-    system: 'You are a helpful assistant.',
-    timeZone: 'UTC',
-    ownerName: 'Robin',
-    settings,
-  });
-
-  const host = await startTestHost({
-    features: [chat.feature, loop.feature],
-    ids: createLeadingTestIDs(),
-  });
-
-  chat.bind({
-    capability: host.capability(),
-    read: (work) => host.read(chat.feature, work),
-    write: (work) => host.write(chat.feature, work),
-  });
+async function setupTest() {
+  const garden = await startGarden();
 
   const append = (
     kind: LoopKind,
     clear: JsonObject,
     payload: JsonObject = {},
     references: readonly { readonly role: string; readonly target: SubjectRef }[] = [],
-  ) =>
-    host.write(loop.feature, (tx) =>
-      tx.append({
-        kind,
-        subject: { type: AGENT_THREAD_TYPE, id: 'chat' },
-        clear,
-        payload,
-        references,
-      }),
-    );
+  ) => garden.appendRecord({ kind, clear, payload, references });
 
   const appendInput = async (turnID: string, messageID: string, text: string) => {
-    const source = { type: 'chat.message', id: messageID };
+    const source = { type: 'threads.message', id: messageID };
 
     await append(
       LOOP_KINDS.input,
@@ -107,15 +69,17 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
   };
 
   const seed = {
-    // Finished turns, each the owner's message and the answer to it. The texts of every turn have
-    // one length, so each takes the same share of the recent budget.
-    turns: async (first: number, last: number) => {
+    // Finished turns, each the owner's message and the answer to it, with a note of some length after
+    // each. The texts of every turn have one length, so each takes the same share of the recent budget.
+    turns: async (first: number, last: number, noteLength = 0) => {
+      const note = 'x'.repeat(noteLength);
+
       for (let turn = first; turn <= last; turn += 1) {
         const row = String(turn).padStart(3, '0');
         const turnID = `turn-${row}`;
 
-        await appendInput(turnID, `message-${row}`, `How deep does row ${row} go?`);
-        await appendAnswer(turnID, 'end', `Sow row ${row} two fingers deep.`);
+        await appendInput(turnID, `message-${row}`, `How deep does row ${row} go?${note}`);
+        await appendAnswer(turnID, 'end', `Sow row ${row} two fingers deep.${note}`);
         await append(LOOP_KINDS.turnEnded, { turnID, outcome: 'finished' });
       }
     },
@@ -172,23 +136,23 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
 
     // A finished turn whose message the owner forgot.
     forgottenTurn: async (turnID: string) => {
-      const messageID = await chat.say('chat', 'The spare key is under the pot.');
+      const messageID = await garden.say('The spare key is under the pot.', false);
 
       await appendInput(turnID, messageID, 'The spare key is under the pot.');
       await appendAnswer(turnID, 'end', 'Noted.');
       await append(LOOP_KINDS.turnEnded, { turnID, outcome: 'finished' });
 
-      await host.write(chat.feature, (tx) => tx.forget({ type: 'chat.message', id: messageID }));
+      await garden.forget(messageID);
     },
   };
 
   return {
     seed,
-    requests: scripted.requests,
-    script: scripted.push,
-    say: (text: string) => chat.say('chat', text),
-    runWork: () => host.runWorker('agent.thread-chat'),
-    recordStatements: () => host.store.recordStatements(),
+    requests: garden.requests,
+    script: garden.script,
+    say: garden.say,
+    settle: garden.settle,
+    recordStatements: garden.recordStatements,
 
     // Opening a payload reads its wrapped key, so each key asked for is one payload opened.
     countPayloadsOpened: (statements: readonly CompiledQuery[]) =>
@@ -198,11 +162,11 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
 
     // The thread's next request as the loop builds it, and as it is with every payload opened.
     readRequests: (recentTokens: number) =>
-      host.read(loop.feature, async (tx) => {
-        const records = await readThreadRecords(tx, 'chat');
+      garden.readAgent(async (tx) => {
+        const records = await readThreadRecords(tx, 'bed');
 
         const plan = {
-          threadID: 'chat',
+          threadID: 'bed',
           system: 'You are a helpful assistant.',
           tools: [],
           settings: { recentTokens },
@@ -232,14 +196,16 @@ test('it answers a message in as many statements after a long history as after a
 
   await short.seed.turns(1, 5);
   await long.seed.turns(1, 150);
-  await short.say('When do I water it?');
-  await long.say('When do I water it?');
+  await short.settle();
+  await long.settle();
 
   const shortStatements = short.recordStatements();
   const longStatements = long.recordStatements();
 
-  await short.runWork();
-  await long.runWork();
+  await short.say('When do I water it?');
+  await long.say('When do I water it?');
+  await short.settle();
+  await long.settle();
 
   expect(short.requests[0]?.messages).toHaveLength(11);
   expect(long.requests[0]?.messages).toHaveLength(301);
@@ -247,24 +213,26 @@ test('it answers a message in as many statements after a long history as after a
 });
 
 test('it opens as many payloads after a compaction however many records came before it', async () => {
-  const short = await setupTest({ recentTokens: 200 });
-  const long = await setupTest({ recentTokens: 200 });
+  const short = await setupTest();
+  const long = await setupTest();
 
   short.script({ text: 'Water it at dusk.' });
   long.script({ text: 'Water it at dusk.' });
 
-  await short.seed.turns(1, 40);
+  await short.seed.turns(1, 40, 2000);
   await short.seed.summary(null, 'Robin asked how deep each row goes.');
-  await long.seed.turns(1, 150);
+  await long.seed.turns(1, 150, 2000);
   await long.seed.summary(null, 'Robin asked how deep each row goes.');
-  await short.say('When do I water it?');
-  await long.say('When do I water it?');
+  await short.settle();
+  await long.settle();
 
   const shortStatements = short.recordStatements();
   const longStatements = long.recordStatements();
 
-  await short.runWork();
-  await long.runWork();
+  await short.say('When do I water it?');
+  await long.say('When do I water it?');
+  await short.settle();
+  await long.settle();
 
   expect(long.requests[0]?.messages).toHaveLength(short.requests[0]?.messages.length ?? 0);
   expect(long.countPayloadsOpened(longStatements)).toBe(short.countPayloadsOpened(shortStatements));

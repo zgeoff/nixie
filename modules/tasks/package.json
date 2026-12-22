@@ -2,11 +2,10 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
-  "description": "tasks and their scheduled jobs",
+  "description": "tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
@@ -15,13 +14,10 @@
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/settings": "workspace:*",
-    "@heynixie/timers": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@heynixie/events": "workspace:*"
   }
 }

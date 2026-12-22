@@ -103,6 +103,7 @@ export type {
   SubjectRef,
 } from './core-tier/types.ts';
 
+export { toBroughtReach } from './authoring/to-brought-reach.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';
 export type { PastHold, StoreHold } from './holds/types.ts';
 export type { ActionState, OwnAction } from './act/types.ts';

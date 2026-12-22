@@ -270,6 +270,56 @@
                       },
                       "required": ["kind", "threadID", "turnID", "outcome"],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "retry-wait"
+                        },
+                        "threadID": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "overflow",
+                            "invalid_request",
+                            "auth",
+                            "billing",
+                            "quota",
+                            "account",
+                            "model_not_found",
+                            "rate_limit",
+                            "overloaded",
+                            "server_error",
+                            "guest",
+                            "unknown"
+                          ]
+                        },
+                        "nextAtMs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["kind", "threadID", "reason", "nextAtMs"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "retry-wait-ended"
+                        },
+                        "threadID": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "threadID"],
+                      "additionalProperties": false
                     }
                   ]
                 }

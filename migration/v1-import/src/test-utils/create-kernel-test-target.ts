@@ -32,9 +32,15 @@ const ROLES = { owner: 'Owner', assistant: 'Assistant', host: 'Host' };
 type TestActors = Readonly<Record<keyof typeof ROLES, Actor>>;
 
 export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
-  // The features, or how to build them for the installation's actors, as a distribution does.
-  readonly features?: Features | ((actors: TestActors) => Features);
+  readonly features?: Features;
   readonly services?: readonly Service[];
+
+  // Builds the features and the services for the installation's actors, as a distribution does, in
+  // place of the two above.
+  readonly build?: (actors: TestActors) => {
+    readonly features: Features;
+    readonly services: readonly Service[];
+  };
   readonly policy?: Policy;
 }
 
@@ -45,11 +51,11 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
 ): KernelTestTarget<Features> {
   const clock = manualClock(1_900_000_000_000);
   const ids = createTestIDs();
-  const given = options.features ?? [];
 
   const plan = (actors: TestActors): HostPlan<Features | readonly []> => {
-    const features = typeof given === 'function' ? given(actors) : given;
-    const services = options.services ?? [];
+    const built = options.build?.(actors);
+    const features = built?.features ?? options.features ?? [];
+    const services = built?.services ?? options.services ?? [];
 
     return {
       features,

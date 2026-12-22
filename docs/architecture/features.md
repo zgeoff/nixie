@@ -26,8 +26,8 @@ A package imports only the layers its edges allow, as [the code layout](code-lay
 | Layer        | Kind         | Holds                                                                                                                                          |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit |
-| Core tier    | core         | storage, the event log, search, versions, settings and secrets, each a mechanism that names no feature                                         |
-| Agent layer  | core         | the model loop that runs each thread, and the contracts between a thread, the loop and the model's tools                                       |
+| Core tier    | core         | storage, the event log, threads, timers, files, sandboxes, search, versions, settings and secrets, each a mechanism that names no feature      |
+| Agent layer  | core         | the model loop that runs a feature's threads, and its contracts for context, the model's tools and harnesses                                   |
 | Feature      | feature      | one domain's operations, tables, projections and workers                                                                                       |
 | Adapter      | adapter      | one outside system behind a port that a feature or the core tier declares                                                                      |
 | Distribution | distribution | the features it installs, the wiring between them, its policy, its configuration, and what it serves to the model and to clients               |
@@ -62,9 +62,7 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   of several items of a versioned type, pass them all to the type's `readMany`. Call the type's
   `read` in a loop only when the loop stops early, so it opens no item past the one it stops at.
 - Read the actions of one of the feature's own operations, newest first, with
-  `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, the short ID of the
-  latest question it raised, its state and the input its record holds, with each secret field as its
-  digest and a forgotten input as erased. Another feature's operation throws.
+  `tx.readOwnActions(operation, { limit })`.
 - Read each hold on some work that was lifted since a time, such as a pause, with
   `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
@@ -72,10 +70,9 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
   on. A refused or failed result counts only what the action read. A forget of the subject also
   erases the results drawn from it. It leaves a result drawn only from the feature's own tables.
-- Expect a forget to cut off an action still running when the forget commits. When the action's
-  cause holds an erased subject, the kernel aborts the prepare's signal once. When the action read
-  one, the kernel keeps no result at commit. Either way the action ends failed, the cause records no
-  stop, and its next action runs. A forget never cuts off the action whose apply runs it.
+- Expect a forget to cut off each action still running when the forget commits, if the action read
+  an erased subject or its cause holds one. The action ends failed, the cause records no stop, and
+  its next action runs. A forget never cuts off the action whose apply runs it.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
@@ -89,8 +86,7 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 Start refuses a host whose features break a naming rule, and says which:
 
 - A feature name is lowercase letters and digits, starting with a letter, and none of the reserved
-  names `events`, `kernel`, `sqlite`, `storage` and `system`. `agent` is not reserved: the agent
-  layer declares a feature of that name.
+  names `events`, `kernel`, `sqlite`, `storage` and `system`.
 - An operation's name is `<feature>.<action>`, with the action in lowercase words joined by hyphens.
 - A subject's type is `<feature>.<subject>`, and an event kind is `<feature>.<event>`. The subject,
   the event and a worker's name are each lowercase words joined by hyphens.
@@ -214,8 +210,6 @@ To install the feature:
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
 
-The feature writes no tool, because the distribution makes `water_log` from `water.log`.
-
 ## Wiring between features
 
 Keep each feature free of every other feature, which the [boundary checks](code-layout.md#edges)
@@ -229,18 +223,22 @@ To bring outside input into a feature that has no operation for it, give the fea
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
 and records no action, so no capability and no model tool reaches it.
 
+To send a message to another feature's thread, such as a reminder into the conversation, list
+`threads.messages.use` from `@heynixie/threads` in the feature's `uses`. Call its `deliver` in the
+same transaction as the change the message tells of, so a crash keeps both or neither. To have a
+model run a feature's own threads, list `agent.modelThreads.use` from `@heynixie/agent`.
+
 To make a feature's records searchable, list `search.use({ declarations })` from `@heynixie/search`
 in the feature's `uses`, naming its event kinds and the text each gives for keywords and meaning.
 Search feeds the use's index and runs its encode worker in the feature's transactions, so the
-vectors are the feature's [derived attachments](event-log.md#derived-attachments) and a forget takes
-them. Keyword search works before the encoder loads. `modules/memory` searches by text and phrase.
+vectors are its [derived attachments](event-log.md#derived-attachments) and a forget takes them.
 
 ## Configuration
 
 Each value of configuration has one owner.
 
-- The distribution reads what the host needs to open and serve, such as `NIXIE_DATA_PATH`,
-  `NIXIE_ROOT_KEY_PATH` and `NIXIE_PORT`, from the environment once, before the store opens.
+- The distribution reads what the host needs to open and serve, such as `NIXIE_DATA_PATH`, from the
+  environment once, before the store opens.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.

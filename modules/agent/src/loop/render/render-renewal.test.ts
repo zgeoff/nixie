@@ -99,6 +99,12 @@ test.each([
     [{ from: 'owner', text: 7 }],
     'nixie cleared your transcript after something was forgotten, so your earlier tool calls and their results are gone. Check again before you rely on one.',
   ],
+  [
+    'expiry',
+    'no message',
+    [],
+    'nixie cleared your transcript after something in it expired, so your earlier tool calls and their results are gone. Check again before you rely on one.',
+  ],
   ['import', 'no message', [], 'nixie moved to a new version and kept this thread.'],
   [
     'overflow',

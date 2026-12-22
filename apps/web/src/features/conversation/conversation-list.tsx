@@ -19,6 +19,9 @@ export interface ConversationListProps {
   readonly turn: TurnPreview | null;
   readonly entries: readonly OutboxEntry[];
   readonly isWorking: boolean;
+
+  // the turn waits to try its model again, which a notice below says
+  readonly isWaiting: boolean;
   readonly onRetry: (clientMessageID: string) => void;
   readonly onDiscard: (clientMessageID: string) => void;
   readonly onForgotten: (messageID: string) => void;
@@ -62,7 +65,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
 
   const placed = new Set(props.endedTurns.map((turn) => turn.afterMessageID));
 
-  const activity = formatTurnActivity(props.turn);
+  const activity = props.isWaiting ? null : formatTurnActivity(props.turn);
 
   const notePlacements = props.notes.map((set) => ({
     set,

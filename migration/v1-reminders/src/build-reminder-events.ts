@@ -101,7 +101,7 @@ export function buildReminderEvents(
       } satisfies ImportRecord;
     })
     .with({ kind: 'delivered' }, (occurrence) => {
-      const payload: ReminderDeliveredPayload = { occurrenceID, receipt: null, attempt: 1 };
+      const payload: ReminderDeliveredPayload = { occurrenceID, receipt: null };
 
       return {
         eventID: identity.newID(),

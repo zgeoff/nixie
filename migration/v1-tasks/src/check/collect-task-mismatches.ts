@@ -1,0 +1,138 @@
+import type { Mismatch } from '@heynixie/v1-import/extension';
+import { isRecord } from '@zgeoff/std';
+import type { TaskWait } from '../schedule/pick-wait-input';
+
+// One v1 schedule the conversion carried over, with what its task must hold.
+export interface ConvertedTask {
+  readonly definitionID: string;
+
+  // What the task was given: its tools' operations, and a trigger that it needs leave to wait for.
+  readonly actions: readonly string[];
+  readonly isOngoing: boolean;
+  readonly context: { readonly persona: boolean; readonly memory: boolean };
+  readonly wait: TaskWait;
+
+  // The time v1 last handled the schedule, which a repeat counts from.
+  readonly afterMs: number;
+
+  // The v1 task ID the task keeps, or null when it has an ID of its own.
+  readonly v1TaskID: string | null;
+}
+
+// One task in the staged log, with what each of its events says.
+export interface StagedTask {
+  readonly taskID: string;
+  readonly clear: unknown;
+
+  // What it waits for, one for each time a wait was set.
+  readonly waits: readonly unknown[];
+
+  // The time its repeat counts from, or null for one that waits for something else.
+  readonly afterMs: number | null;
+}
+
+// Each converted schedule has exactly one task, holding its tools and what it waits for, and the
+// staged log holds no task that the conversion didn't make. The operation that wrote the name and the
+// brief checked them.
+export function collectTaskMismatches(
+  converted: ReadonlyMap<string, ConvertedTask>,
+  staged: readonly StagedTask[],
+): Mismatch[] {
+  const mismatches: Mismatch[] = [];
+
+  for (const task of staged) {
+    if (!converted.has(task.taskID)) {
+      mismatches.push({
+        what: `task ${task.taskID}`,
+        detail: 'the staged log holds a task that no v1 schedule converted to',
+      });
+    }
+  }
+
+  for (const [taskID, expected] of converted) {
+    const what = `v1 task schedule ${expected.definitionID}`;
+    const found = staged.filter((task) => task.taskID === taskID);
+    const [task] = found;
+
+    if (found.length !== 1 || task === undefined) {
+      mismatches.push({
+        what,
+        detail: `the staged log creates its task ${String(found.length)} times, where it should once`,
+      });
+
+      continue;
+    }
+
+    const detail = pickContentMismatch(expected, task);
+
+    if (detail !== null) {
+      mismatches.push({ what, detail });
+    }
+  }
+
+  return mismatches;
+}
+
+function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string | null {
+  const clear = isRecord(task.clear) ? task.clear : {};
+
+  if (!isSameList(collectActionNames(clear['actions']), expected.actions)) {
+    return "its task's tools differ from the v1 schedule's";
+  }
+
+  if (clear['isOngoing'] !== expected.isOngoing) {
+    return expected.isOngoing
+      ? 'its task starts afresh each time, where v1 kept its context'
+      : 'its task keeps its context, where v1 started afresh each time';
+  }
+
+  const context = isRecord(clear['context']) ? clear['context'] : {};
+
+  if (
+    context['persona'] !== expected.context.persona ||
+    context['memory'] !== expected.context.memory
+  ) {
+    return 'its task reads another persona or memory than v1 gave it';
+  }
+
+  const [wait] = task.waits;
+
+  if (task.waits.length !== 1 || !isWaitKept(expected.wait, wait)) {
+    return 'its task waits for something else than the converted v1 schedule';
+  }
+
+  if (expected.wait.on === 'time.repeats' && task.afterMs !== expected.afterMs) {
+    return 'its task counts its times from another one than v1 last handled the schedule at';
+  }
+
+  return expected.v1TaskID === null || task.taskID === expected.v1TaskID
+    ? null
+    : "its task doesn't keep the ID of the v1 task it ran as";
+}
+
+function isSameList(stored: readonly unknown[], expected: readonly string[]): boolean {
+  const names = stored.filter((name) => typeof name === 'string').toSorted();
+
+  return (
+    names.length === stored.length && JSON.stringify(names) === JSON.stringify(expected.toSorted())
+  );
+}
+
+function collectActionNames(actions: unknown): readonly unknown[] {
+  return Array.isArray(actions)
+    ? actions.map((action: unknown) => (isRecord(action) ? action['name'] : action))
+    : [];
+}
+
+// The operation may fill defaults, so each field the conversion gave must be kept.
+function isWaitKept(expected: TaskWait, stored: unknown): boolean {
+  return (
+    isRecord(stored) &&
+    stored['on'] === expected.on &&
+    isRecord(stored['match']) &&
+    Object.entries(expected.match).every(
+      ([key, value]) =>
+        isRecord(stored['match']) && JSON.stringify(stored['match'][key]) === JSON.stringify(value),
+    )
+  );
+}

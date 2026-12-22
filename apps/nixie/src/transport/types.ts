@@ -110,10 +110,16 @@ export interface TransportPorts {
   // Your capability, bound to this transport.
   readonly you: OperationCapability;
 
+  // The same, for what you do on one signed-in device, whose session each action names as its cause.
+  readonly youOn: (sessionID: string) => Pick<OperationCapability, 'actByName'>;
+
   // The actor your capability acts as, so a client can tell your own actions and messages apart.
   readonly actor: Actor;
   readonly sessions: SessionPort;
   readonly readHeadSeq: () => Promise<number>;
+
+  // The wait of the conversation's turn that tries its model again later, or null while none waits.
+  readonly readRetryWait: () => Promise<WirePreview | null>;
   readonly verifyPresence: VerifyPresence | null;
   readonly clock: Clock;
 

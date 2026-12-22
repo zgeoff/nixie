@@ -52,7 +52,7 @@ architecture docs above describe what is built now.
 - [0057: The distribution is the feature switch](decisions/0057-every-optional-feature-has-a-switch.md)
 - [0059: The standard distribution's rules are the consent](decisions/0059-the-rules-are-the-consent.md)
 - [0060: One model harness on the event log](decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
-- [0061: A job's yes is a rule change](decisions/0061-a-jobs-yes-is-a-rule-change.md)
+- [0061: A task's yes is a rule change](decisions/0061-a-jobs-yes-is-a-rule-change.md)
 - [0062: The kernel holds mechanism; consent is the distribution's choice](decisions/0062-the-kernel-holds-mechanism.md)
 - [0063: Rules are a feature, kept as versioned items](decisions/0063-rules-are-a-feature.md)
 - [0064: Capabilities, not roles, decide reach](decisions/0064-capabilities-decide-reach.md)

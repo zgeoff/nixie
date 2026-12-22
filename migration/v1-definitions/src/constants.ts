@@ -19,7 +19,7 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['reminder.cancel', 'reminders_cancel'],
   ['reminder.snooze', 'reminders_reschedule'],
   ['reminder.update', 'reminders_reschedule'],
-  ['task.start', 'tasks_start'],
+  ['task.start', 'tasks_create'],
   ['task.list', 'tasks_list'],
   ['tasks.list', 'tasks_list'],
   ['time.now', 'time_now'],

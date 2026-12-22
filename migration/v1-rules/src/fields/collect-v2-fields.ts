@@ -3,12 +3,15 @@ import type { ConversionContext } from '../types.ts';
 import { V1_TOOL_NAMES } from '../v1-tools/v1-tool-names.ts';
 import type { V1ToolNames } from '../v1-tools/v1-tool-names.ts';
 import { collectHeldToo } from './collect-held-too.ts';
-import { collectJobs } from './collect-jobs.ts';
+import { collectImportedTasks } from './collect-imported-tasks.ts';
+import { collectMergedTools } from './collect-merged-tools.ts';
 import { collectV2Checks } from './collect-v2-checks.ts';
+import { NOT_PORTED, RUN_TYPE } from './constants.ts';
 import { isGlobMatch } from './is-glob-match.ts';
 import { pickConditionalHold } from './pick-conditional-hold.ts';
+import { pickContexts } from './pick-contexts.ts';
 import { pickDestinations } from './pick-destinations.ts';
-import type { ActionScope, FieldsReading, FieldsRole } from './types.ts';
+import type { FieldsReading, FieldsRole } from './types.ts';
 
 export interface FieldsRead {
   readonly kind: 'fields';
@@ -19,7 +22,7 @@ export interface FieldsRead {
   // the operations the fields name, or null when they name none and so reach every operation
   readonly operations: readonly string[] | null;
 
-  // true when tools, jobs, checks or places still narrow the fields
+  // true when tools, tasks, checks or places still narrow the fields
   readonly isHeld: boolean;
 
   // true when a hold let a part of v1's match go, and so holds more than v1 did
@@ -33,8 +36,7 @@ export type FieldsResult =
   | { readonly kind: 'never'; readonly reason: string }
   | { readonly kind: 'unrepresentable'; readonly reason: string };
 
-const JOB_TYPE = 'tasks.job';
-const RUN_TYPE = 'tasks.run';
+const TASK_TYPE = 'tasks.task';
 
 const MATCH_FIELD_NAMES = [
   'tools',
@@ -46,8 +48,6 @@ const MATCH_FIELD_NAMES = [
   'sources',
   'vaultGroups',
 ] as const;
-
-const NOT_PORTED = 'which v2 has not ported yet';
 
 // Reads the match fields one v1 rule or except block holds as v2 match fields. A grant part v2
 // can't hold makes the whole grant unrepresentable, unless leaving it out only narrows; a hold part
@@ -125,22 +125,22 @@ export function collectV2Fields(
   attention.push(...contexts.attention);
 
   if (Array.isArray(v1['tasks'])) {
-    const jobs = collectJobs(v1['tasks'], role, context);
+    const tasks = collectImportedTasks(v1['tasks'], role, context);
 
-    if (jobs.kind === 'never') {
-      return jobs;
+    if (tasks.kind === 'never') {
+      return tasks;
     }
 
-    if (jobs.kind === 'every-job') {
+    if (tasks.kind === 'every-task') {
       fields['cause'] = [RUN_TYPE];
       isBroadened = true;
     } else {
-      fields['subjects'] = jobs.subjects.map((id) => ({ type: JOB_TYPE, id }));
+      fields['subjects'] = tasks.subjects.map((id) => ({ type: TASK_TYPE, id }));
       isHeld = true;
     }
 
-    notes.push(...jobs.notes);
-    attention.push(...jobs.attention);
+    notes.push(...tasks.notes);
+    attention.push(...tasks.attention);
   }
 
   if (Array.isArray(v1['checks'])) {
@@ -297,6 +297,24 @@ function collectTools(
 
     if (kept.length === 0) {
       continue;
+    }
+
+    const merged = collectMergedTools(tool, tools, reading);
+
+    if (merged.length > 0 && reading.role === 'grant') {
+      dropped.push(
+        `${tool}: v2 does it with ${kept.join(' and ')}, which also does what ${merged.join(' and ')} did`,
+      );
+
+      continue;
+    }
+
+    if (merged.length > 0) {
+      isBroadened = true;
+
+      attention.push(
+        `v2 does what ${[tool, ...merged].join(' and ')} did with ${kept.join(' and ')}, so the rule holds them all`,
+      );
     }
 
     const partial = reading.context.v1PartialEffects.get(tool.split('/')[0] ?? tool) ?? [];
@@ -549,70 +567,4 @@ function collectWidened(
       !named.includes(operation) &&
       pickEffects(operation, reading).every((effect) => effects.includes(effect)),
   );
-}
-
-type ContextsResult =
-  | {
-      readonly kind: 'contexts';
-      readonly cause: readonly string[] | null;
-      readonly isBroadened: boolean;
-      readonly attention: readonly string[];
-    }
-  | { readonly kind: 'unrepresentable'; readonly reason: string };
-
-// A task's context is a job run's cause. The conversation's alone needs an except block, which
-// the rule builder adds from the scope.
-function pickContexts(contexts: unknown, reading: FieldsReading): ContextsResult {
-  if (!Array.isArray(contexts)) {
-    return { kind: 'contexts', cause: null, isBroadened: false, attention: [] };
-  }
-
-  const others = contexts.filter((name) => name !== 'task' && name !== 'conversation').map(String);
-
-  if (reading.role === 'grant') {
-    return pickGrantContexts(others, reading.scope);
-  }
-
-  if (reading.scope === 'any' && others.length === 0) {
-    return { kind: 'contexts', cause: null, isBroadened: false, attention: [] };
-  }
-
-  const what =
-    others.length > 0
-      ? `the context ${others.join(', ')}`
-      : "a task's actions from the conversation's";
-
-  return {
-    kind: 'contexts',
-    cause: null,
-    isBroadened: true,
-    attention: [`v2 can't yet tell ${what} apart, so the rule holds its actions in every context`],
-  };
-}
-
-// A grant to a task's actions becomes one to a job run's: every run carries tasks.run, and a task
-// the owner started may not, so the grant only narrows. The conversation alone would need every
-// task's action to carry tasks.run.
-function pickGrantContexts(others: readonly string[], scope: ActionScope): ContextsResult {
-  if (others.length > 0) {
-    return {
-      kind: 'unrepresentable',
-      reason: `it names the context ${others.join(', ')}, ${NOT_PORTED}`,
-    };
-  }
-
-  if (scope === 'conversation') {
-    return {
-      kind: 'unrepresentable',
-      reason:
-        "it allows only the conversation's actions, and v2 can't yet tell those from every task's",
-    };
-  }
-
-  return {
-    kind: 'contexts',
-    cause: scope === 'task' ? [RUN_TYPE] : null,
-    isBroadened: false,
-    attention: [],
-  };
 }

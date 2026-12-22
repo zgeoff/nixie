@@ -49,33 +49,14 @@ export function parseReminderEvent(kind: string, payload: JsonObject): Parsed<Re
 
       return { kind: 'valid', input: { kind: named, payload: { occurrenceID, dueAtMs } } };
     })
-    .with('reminders.waiting', 'reminders.delivery-failed', (named) => {
-      const reason = payload['reason'];
-      const attempt = payload['attempt'];
-
-      if (typeof reason !== 'string') {
-        return invalid(kind, 'reason');
-      }
-
-      if (!isAttempt(attempt)) {
-        return invalid(kind, 'attempt');
-      }
-
-      return { kind: 'valid', input: { kind: named, payload: { occurrenceID, reason, attempt } } };
-    })
     .with('reminders.delivered', (named) => {
       const receipt = payload['receipt'];
-      const attempt = payload['attempt'];
 
       if (receipt !== null && typeof receipt !== 'string') {
         return invalid(kind, 'receipt');
       }
 
-      if (!isAttempt(attempt)) {
-        return invalid(kind, 'attempt');
-      }
-
-      return { kind: 'valid', input: { kind: named, payload: { occurrenceID, receipt, attempt } } };
+      return { kind: 'valid', input: { kind: named, payload: { occurrenceID, receipt } } };
     })
     .with('reminders.cancelled', (named) => ({
       kind: 'valid',
@@ -94,8 +75,4 @@ function isID(value: unknown): value is string {
 
 function isWholeMs(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function isAttempt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }

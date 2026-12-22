@@ -250,7 +250,7 @@ test('it makes a file only its owner reads, with nothing beside it', async () =>
   });
 });
 
-test('it writes a message you forgot before the export as a gap with none of its words', async () => {
+test('it writes a message you forgot once a turn read it as a gap with none of its words', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();
 
@@ -260,12 +260,28 @@ test('it writes a message you forgot before the export as a gap with none of its
 
   invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
+  // The turn has looked up what it remembers about the message.
+  await waitFor(async () => {
+    const activity = await nixie.you.act('kernel.activity', { newestFirst: true });
+
+    invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
+
+    expect(activity.value.records).toContainEqual(
+      expect.objectContaining({ operation: 'memory.context' }),
+    );
+  });
+
   await nixie.you.act('conversation.forget', { messageID: posted.value.messageID });
   await ctx.exportLog(nixie);
 
   expect(ctx.readBytes().includes('under the blue pot')).toBe(false);
 
-  expect(ctx.readRows().filter((row) => row['kind'] === 'conversation.posted')).toMatchObject([
+  const delivered = ctx.readRows().filter((row) => row['kind'] === 'threads.delivered');
+
+  // The message, then the line that tells the model you forgot it.
+  expect(delivered.map((row) => row['payload_status'])).toStrictEqual(['erased', 'present']);
+
+  expect(delivered.slice(0, 1)).toMatchObject([
     {
       payload: null,
       payload_status: 'erased',

@@ -70,8 +70,8 @@ export interface Refusal {
 }
 
 export interface ConversionContext {
-  // the v2 job imported from each v1 task, by the task's definition ID
-  readonly jobIDs: ReadonlyMap<string, string>;
+  // the v2 task imported from each v1 task, by the task's definition ID
+  readonly taskIDs: ReadonlyMap<string, string>;
 
   // every installed operation with the effects it declares, as the host reports them
   readonly effects: ReadonlyMap<string, readonly string[]>;

@@ -178,14 +178,17 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
     // starts the imported store and lists the skills each role sees.
     importOnKernel: async (importer: FeatureImporter) => {
       const kernel = createKernelTestTarget({
-        features: (installed) => [
-          skills({
-            assistantActorID: installed.assistant.id,
-            conversationThreadID: 'conversation',
-            renderOutsideText: (text) => text,
-          }).feature,
-          instructions().feature,
-        ],
+        build: (installed) => ({
+          features: [
+            skills({
+              assistantActorID: installed.assistant.id,
+              conversationThreadID: 'conversation',
+              renderOutsideText: (text) => text,
+            }).feature,
+            instructions().feature,
+          ],
+          services: [],
+        }),
       });
 
       const outcome = await runWholeImport(importer, kernel.target);

@@ -4,7 +4,7 @@ import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'import' | 'overflow';
+export type RenewalReason = 'forget' | 'expiry' | 'import' | 'overflow';
 
 // fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
 export type ClearReason = RenewalReason | 'fresh';
@@ -50,6 +50,10 @@ export type LoopRecord = RecordBase &
         // The short ID the model reads for the message, and v1's type for a delivered one.
         readonly shortID?: string;
         readonly messageType?: string;
+
+        // The gaps before the turn that this message starts.
+        readonly sinceTurnMs?: number;
+        readonly sinceOwnerMs?: number;
 
         // What the turn acts for, such as a task's run.
         readonly scopeID?: string;
@@ -122,9 +126,6 @@ export type LoopRecord = RecordBase &
         // The call ended the turn, as the silent end does.
         readonly endsTurn: boolean;
 
-        // A stopped call that the host stopped before any of it ran, so it may run again.
-        readonly isUnstarted: boolean;
-
         // The short ID of the question that the user was asked first, left out when none was.
         readonly questionShortID?: string;
       }
@@ -144,9 +145,6 @@ export type LoopRecord = RecordBase &
 
         // The turn leaves the model's transcript: it only woke, and ended silently with no word.
         readonly omitted: boolean;
-
-        // The message that told the user why the turn failed, left out when none did.
-        readonly noticeID?: string;
       }
     | {
         readonly kind: 'compacted';

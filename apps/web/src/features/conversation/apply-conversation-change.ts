@@ -1,5 +1,5 @@
 import type { WirePreview } from '@heynixie/contract';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import type {
   EndedCall,
   EndedTurn,
@@ -85,6 +85,7 @@ function applyPreview(
 
       return { ...state, turn: { ...turn, calls: endCall(turn.calls, ended) } };
     })
+    .with({ kind: P.union('retry-wait', 'retry-wait-ended') }, () => state)
     .with({ kind: 'turn-ended' }, (ended) => ({
       ...state,
       turn: null,

@@ -5,7 +5,7 @@ export function buildMockV1VersionRow(fields: Partial<V1VersionRow> = {}): V1Ver
   return {
     definition_hash: 'h1',
     definition_id: 'digest',
-    form: '{"name":"Digest","brief":"Sum up the mail."}',
+    form: '{"name":"Digest","brief":"Sum up the mail.","report":"wake"}',
     files: '{}',
     ...fields,
   };

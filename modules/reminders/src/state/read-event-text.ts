@@ -8,7 +8,7 @@ import type { EventText } from './parse-event-text.ts';
 export async function readEventText(
   tx: ReadTx<RemindersScope>,
   eventID: string,
-  field: 'text' | 'reason',
+  field: 'text',
 ): Promise<EventText> {
   const opened = await tx.readPayload(eventID);
 

@@ -1,9 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, Scope } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import type { ReadZone } from '@heynixie/timers';
 import { z } from 'zod';
 import { buildTimeReading } from '../build-time-reading.ts';
 import { isTimeZone } from '../is-time-zone.ts';
+import type { TimeScope } from '../types.ts';
 
 const timeNowOutputSchema = z.strictObject({
   utc: z.string(),
@@ -16,10 +17,10 @@ const timeNowOutputSchema = z.strictObject({
 const timeNowRefusalSchema = z.strictObject({ code: z.literal('unknown-zone'), zone: z.string() });
 
 // The time now, in UTC and in the user's zone, for a model that has no clock of its own.
-export function buildTimeNow<S extends Scope>(
+export function buildTimeNow(
   readZone: ReadZone,
 ): Operation<
-  S,
+  TimeScope,
   Record<string, never>,
   z.infer<typeof timeNowOutputSchema>,
   z.infer<typeof timeNowRefusalSchema>

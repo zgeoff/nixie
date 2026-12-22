@@ -60,6 +60,7 @@ export async function writeLateResult(
         key: isActed ? stepKey : null,
         operation: notice.operation,
         result: toPlain(result),
+        ...(notice.hasSend ? { hasSend: true } : {}),
         ...(later === undefined ? {} : { later: toPlain(later) }),
       },
       copies: [{ type: 'kernel.action', id: notice.actionID }, ...sources],

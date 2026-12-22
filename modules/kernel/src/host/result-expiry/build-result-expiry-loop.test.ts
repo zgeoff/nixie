@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
+import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { ActionID } from '../../types.ts';
@@ -94,6 +95,10 @@ async function setupTest() {
           payload: { text: 'the count said 3' },
         }),
       ),
+    readExpired: (eventIDs: readonly string[]) =>
+      testHost.read(shed, (tx) => tx.readExpired(eventIDs)),
+    forget: (subject: SubjectRef) =>
+      testHost.write(shed, (tx) => tx.forget({ type: 'shed.log', id: subject.id })),
     jam: () => {
       jam.isJammed = true;
     },
@@ -176,6 +181,24 @@ test('it erases what quotes an expired result', async () => {
   const quotes = await ctx.readKindPayloads('shed.log-written');
 
   expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+});
+
+test('it tells an event that quoted an expired result from one that was forgotten', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.count('north');
+  const expired = await ctx.quote(actionID);
+  const forgotten = await ctx.quote(actionID);
+  const kept = await ctx.quote('another action');
+
+  await ctx.forget(forgotten.subject);
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const read = await ctx.readExpired([expired.eventID, forgotten.eventID, kept.eventID]);
+
+  expect([...read]).toStrictEqual([expired.eventID]);
 });
 
 test('it erases the outcome of a send once its result expires', async () => {

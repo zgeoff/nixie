@@ -1,4 +1,4 @@
-import type { Thread } from '../../types.ts';
+import type { LoopThread } from './types.ts';
 
 const SCOPE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 
@@ -8,7 +8,7 @@ export interface TurnScope {
 
 // The scope a new turn records in the clear, which a forget keeps, so a scope that could hold
 // words fails the work.
-export function pickTurnScope(thread: Pick<Thread, 'threadID' | 'scopeID'>): TurnScope {
+export function pickTurnScope(thread: Pick<LoopThread, 'threadID' | 'scopeID'>): TurnScope {
   const scopeID = thread.scopeID;
 
   if (scopeID === undefined) {

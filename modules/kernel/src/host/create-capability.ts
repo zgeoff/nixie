@@ -114,7 +114,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       : Promise.resolve(null);
 
   const actByName = (name: string, input: unknown, options: ActOptions = {}) => {
-    if (findOffered(name) === undefined && !hasGone(name)) {
+    const offered = findOffered(name);
+
+    if (offered === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -141,7 +143,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       input,
       inspection: grant.inspection,
       presence,
-      once: options.once ?? null,
+
+      // The log keeps no page of a live view, and a repeat of one does no harm, so it runs again.
+      once: offered?.storesResult === false ? null : (options.once ?? null),
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
@@ -230,8 +234,10 @@ export function buildListing(entry: InstalledOperation): Listing {
   };
 }
 
+// Whether a repeat under the same key gives a result again: what the first became, or a new read of a
+// live view. A secret comes back only once.
 function isEntryResultKept(entry: InstalledOperation): boolean {
-  return entry.storesResult && (entry.operation.secret?.output?.length ?? 0) === 0;
+  return (entry.operation.secret?.output?.length ?? 0) === 0;
 }
 
 const FOLLOW_EVERY_MS = 250;

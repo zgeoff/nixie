@@ -23,4 +23,11 @@ export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
       reason: 'v2 can restore a retired memory, which writes memory, though no v1 tool could',
     },
   ],
+  [
+    'schedule',
+    {
+      operations: ['time.skip', 'time.postpone'],
+      reason: "v2 can skip or move a task's next time, though no v1 tool could",
+    },
+  ],
 ]);

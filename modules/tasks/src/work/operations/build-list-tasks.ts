@@ -1,0 +1,140 @@
+import { done, field } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import { z } from 'zod';
+import { READS_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { findEventText } from '../../state/find-event-text.ts';
+import { toSubjectID } from '../../to-subject-id.ts';
+import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { parseActions } from '../choice/parse-actions.ts';
+import { parseChoice } from '../choice/parse-choice.ts';
+import { pickGivenTools } from '../choice/pick-given-tools.ts';
+import { pickGoneActions } from '../choice/pick-gone-actions.ts';
+import { readTaskTools } from '../read-task-tools.ts';
+import { probeAtWork } from '../state/probe-at-work.ts';
+import { readOpenRuns } from '../state/read-open-runs.ts';
+import type { TaskParts } from '../types.ts';
+import { pickTaskStatus, taskStatus } from './pick-task-status.ts';
+import { renderTaskProblem } from './render-task-problem.ts';
+
+const listTasksInput = z.strictObject({
+  include: z
+    .enum(['open', 'all'], { error: 'set include to open or all, or leave it out' })
+    .exactOptional()
+    .describe('open (the default) for the tasks that have not ended, or all.'),
+});
+
+const taskView = z.object({
+  taskID: field.id('tasks.task'),
+  name: z.string().nullable(),
+  isOngoing: z.boolean(),
+  state: taskStatus,
+  tools: z.array(z.string()),
+
+  // The trigger that starts it, or null for none, and when that comes next, where nixie knows.
+  startsOn: z.string().nullable(),
+  nextAtMs: field.time().nullable(),
+
+  // What its last run reported, or why it ended itself.
+  report: z.string().nullable(),
+
+  // What keeps it from working, or null.
+  problem: z.string().nullable(),
+  createdAtMs: field.time(),
+  endedAtMs: field.time().nullable(),
+});
+
+const listTasksOutput = z.object({ tasks: z.array(taskView) });
+
+export function buildListTasks(
+  parts: TaskParts,
+): Operation<TasksScope, z.infer<typeof listTasksInput>, z.infer<typeof listTasksOutput>> {
+  return {
+    description:
+      'Lists tasks with their ID, name, state, tools, what starts them and their last report, which ' +
+      'for one that ended itself is the reason it gave, and with problem for one that something keeps from working. Use it before you create a task ' +
+      'that may already be there, or to read a report again. Set include to all for ended tasks ' +
+      'too.',
+    toolName: 'tasks_list',
+    input: listTasksInput,
+    content: [],
+    output: listTasksOutput,
+    impact: () => READS_TASKS,
+    describe: (input) => ({
+      sentence: input.include === 'all' ? 'List every task' : 'List the tasks that have not ended',
+      fields: [],
+      approvingChangesNothing: true,
+    }),
+    apply: async (tx, input) => {
+      const query = tx.db
+        .selectFrom('tasks_tasks')
+        .selectAll()
+        .orderBy('created_at_ms')
+        .orderBy('task_id');
+
+      const rows = await (
+        input.include === 'all' ? query : query.where('state', '=', 'open')
+      ).execute();
+
+      const views = [];
+
+      for (const row of rows) {
+        const view = await readTaskView(tx, parts, row);
+
+        views.push(view);
+      }
+
+      return done({ tasks: views });
+    },
+  };
+}
+
+async function readTaskView(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItemRow,
+): Promise<z.infer<typeof taskView>> {
+  const taskID = task.task_id;
+  const replyID = task.reply_event_id;
+  const endingID = task.state === 'ended' ? task.ending_event_id : null;
+
+  const payloads = await tx.readPayloads([
+    task.created_event_id,
+    ...(replyID === null ? [] : [replyID]),
+    ...(endingID === null ? [] : [endingID]),
+  ]);
+
+  const tools = readTaskTools(parts);
+  const gone = pickGoneActions(parseChoice(task.actions), tools);
+
+  const runs = await readOpenRuns(tx, taskID);
+  const isAtWork = await probeAtWork(tx, parts, runs);
+  const wait = await parts.waits.read(tx.wired, taskID);
+  const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
+
+  const meter = runs.find((run) => run.limit_meter !== null)?.limit_meter ?? null;
+  const reply = replyID === null ? null : findEventText(payloads.get(replyID), 'text');
+  const reason = endingID === null ? null : findEventText(payloads.get(endingID), 'reason');
+
+  return {
+    taskID: toSubjectID(taskID, TASK_SUBJECT_TYPE),
+    name: findEventText(payloads.get(task.created_event_id), 'name'),
+    isOngoing: task.is_ongoing === 1,
+    state: pickTaskStatus(task.state, {
+      isPaused: state.held?.scope === 'cause',
+      isAtLimit: meter !== null,
+      isRunning: isAtWork,
+    }),
+    tools: pickGivenTools(tools, parseActions(task.actions)).map((tool) => tool.name),
+    startsOn: wait?.on ?? null,
+    nextAtMs: wait?.nextAtMs ?? null,
+    report: endingID === null ? reply : reason,
+    problem: renderTaskProblem({
+      meter,
+      isInterrupted: runs.length > 0 && !isAtWork,
+      waitBreak: task.wait_break,
+      gone,
+    }),
+    createdAtMs: task.created_at_ms,
+    endedAtMs: task.ended_at_ms,
+  };
+}

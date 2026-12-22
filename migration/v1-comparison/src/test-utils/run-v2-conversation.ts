@@ -37,7 +37,8 @@ export async function runV2Conversation(): Promise<Transcript> {
     codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 
-  const you = testHost.nixie.you;
+  const you = await readOwnerOnLaptop(testHost.nixie);
+
   const steps: { readonly name: string; readonly firstRequest: number }[] = [];
 
   const startStep = (name: string) => {
@@ -275,7 +276,7 @@ export async function runV2Conversation(): Promise<Transcript> {
     {
       calls: [
         {
-          name: 'tasks_start',
+          name: 'tasks_create',
           input: { name: TASK_NAME, brief: 'Count the seed packets on the shelf.' },
         },
       ],
@@ -289,6 +290,9 @@ export async function runV2Conversation(): Promise<Transcript> {
   // come in the same order on every run.
   const counted = Promise.withResolvers<void>();
 
+  // The task ends only once the conversation has answered its message, or one turn reads both.
+  const reported = Promise.withResolvers<void>();
+
   addTaskReplies(
     {
       calls: [
@@ -299,7 +303,7 @@ export async function runV2Conversation(): Promise<Transcript> {
       ],
       gate: counted.promise,
     },
-    { text: 'Sent.' },
+    { text: 'Sent.', gate: reported.promise },
   );
 
   await post('How many seed packets are on the shelf?');
@@ -312,6 +316,8 @@ export async function runV2Conversation(): Promise<Transcript> {
   counted.resolve();
 
   await waitForReply('The shelf holds twelve packets.');
+
+  reported.resolve();
 
   // The task's answer ends it and reaches the conversation.
   await waitForReply('The count is done.');
@@ -345,4 +351,23 @@ export async function runV2Conversation(): Promise<Transcript> {
   await waitForReply('Tomorrow is dry.');
 
   return parseV2Recording({ steps, requests: testHost.scripted.requests });
+}
+
+type Nixie = Awaited<ReturnType<typeof startAssistantTestHost>>['nixie'];
+
+// The user writes from a device they signed in on, which each message names.
+async function readOwnerOnLaptop(nixie: Nixie): Promise<Nixie['you']> {
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no sign-in code was issued');
+
+  const enrolled = await nixie.sessions.enrol({
+    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
+    code: issued.value.code,
+    deviceName: 'laptop',
+  });
+
+  invariant(enrolled.kind === 'enrolled', 'the laptop did not sign in');
+
+  return nixie.youOn(enrolled.sessionID);
 }

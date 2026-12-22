@@ -24,21 +24,17 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
   // The interrupt of each feature whose threads a model runs.
   const interrupts: ((wired: WiredTx, threadID: string) => Promise<boolean>)[] = [];
 
-  const loop = buildLoopFeature(
-    active,
-    () => [],
-    async (wired, threadID) => {
-      for (const interrupt of interrupts) {
-        const isPassed = await interrupt(wired, threadID);
+  const loop = buildLoopFeature(active, async (wired, threadID) => {
+    for (const interrupt of interrupts) {
+      const isPassed = await interrupt(wired, threadID);
 
-        if (isPassed) {
-          return true;
-        }
+      if (isPassed) {
+        return true;
       }
+    }
 
-      return false;
-    },
-  );
+    return false;
+  });
 
   const knownTurns = new Map<string, KnownTurn>();
 
@@ -55,7 +51,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
     },
     access: 'feature-code',
     start: (uses, context) => {
-      const surface = options.buildSurface(context.shortIDs);
+      const surface = options.buildSurface(context);
 
       const processStart: ProcessStart = {
         atMs: context.clock.now(),
@@ -82,6 +78,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         const started = await read(async (wired) => ({
           system: await running.options.renderSystem(running.binding.enterRead(wired), threadID),
           sources: await options.readContext(wired, feature, threadID),
+          tools: await surface.readTools(wired, threadID),
         }));
 
         const reader: MessageReader = { threadID, findOperation: context.findOperation };
@@ -97,7 +94,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         };
 
         const runtime: LoopRuntime = {
-          modelFor: async () => {
+          readModel: async () => {
             const chosen = await read((wired) => options.readModel(wired, feature, threadID));
 
             return chosen === null
@@ -108,12 +105,12 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                   ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
                 };
           },
-          tools: surface.tools,
+          tools: started.tools,
           system: started.system,
           context: started.sources,
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
-          readContextAct: () => async (operation, input) => {
+          actForContext: async (operation, input) => {
             if (!contextOperations.includes(operation)) {
               return { kind: 'unreachable', operation };
             }
@@ -130,8 +127,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         };
 
         const thread = buildStepThread(step, running.options, {
-          system: started.system,
-          tools: surface.tools,
+          tools: started.tools,
           hiddenOperations: contextOperations,
           wordMessage: (message) => surface.wordMessage(message, reader),
           readShortID: context.shortIDs.readShortID,
@@ -150,8 +146,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
       const ports: AgentPorts = {
         runTurns,
-        eraseTranscript: loop.runtime.eraseTranscript,
+        eraseTranscript: loop.eraseTranscript,
         startFresh: loop.startFresh,
+        probeInterrupted: loop.probeInterrupted,
       };
 
       interrupts.length = 0;

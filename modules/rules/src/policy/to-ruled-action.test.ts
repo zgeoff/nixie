@@ -80,7 +80,7 @@ test('#toConditionInput gives a condition the cause types and the place IDs', ()
   const input = buildMockPolicyInput({
     cause: [
       { type: 'tasks.run', id: 'r1' },
-      { type: 'tasks.job', id: 'j1' },
+      { type: 'tasks.task', id: 'j1' },
     ],
     impact: {
       changesData: true,
@@ -95,7 +95,7 @@ test('#toConditionInput gives a condition the cause types and the place IDs', ()
   expect(toConditionInput(toRuledAction(input, 'UTC', read))).toStrictEqual({
     operation: 'notebook.write',
     effects: ['notebook.write'],
-    cause: ['tasks.run', 'tasks.job'],
+    cause: ['tasks.run', 'tasks.task'],
     actor: 'assistant',
     args: { title: 'groceries' },
     contentArgs: 'all',

@@ -11,7 +11,9 @@ export interface NixieCodeRunner {
 
 export interface CodeWiring {
   readonly runner: NixieCodeRunner | undefined;
-  readonly deliver: CodeOptions['deliver'];
+
+  // The thread that hears of each file the assistant sends.
+  readonly threadID: CodeOptions['threadID'];
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];
@@ -23,6 +25,6 @@ export function buildCodeFeature(wiring: CodeWiring) {
   return code({
     image: wiring.runner?.image ?? null,
     clock: wiring.clock,
-    deliver: wiring.deliver,
+    threadID: wiring.threadID,
   });
 }

@@ -2,16 +2,20 @@ import type { JsonObject, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextQuery,
   ContextSource,
-  Thread,
+  IdleWake,
+  RequestEnded,
+  RequestVerdict,
   ThreadMessage,
+  ToolHolder,
   ToolOutcome,
   ToolSurface,
   ToolSurfaceFor,
   ToolUse,
+  TurnEnded,
 } from '../../types.ts';
 import type { KeptAction } from '../render/render-task-state.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
+import type { LoopModel, LoopScope, LoopSettings, WriteUpdate } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
 
 export type Opened =
@@ -22,13 +26,15 @@ export type Opened =
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
 export interface LoopRuntime {
-  readonly modelFor: ModelFor;
+  // Read before each step of an open turn, outside any transaction. null leaves the turn waiting,
+  // such as until the user sets up a model for the thread.
+  readonly readModel: () => Promise<LoopModel | null>;
   readonly tools: ToolSurfaceFor;
   readonly system: string;
   readonly context: readonly ContextSource[];
 
   // How a context source acts for the thread, through a capability of its own.
-  readonly readContextAct: (thread: Thread) => ContextQuery['act'];
+  readonly actForContext: ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
   readonly timeZone: string;
@@ -57,8 +63,7 @@ export interface KeyedUse {
   readonly questionShortID: string | null;
 }
 
-// What a step of the threads service gives the loop. A thread without one is polled through its own
-// ports instead.
+// What a step of the threads service gives the loop.
 export interface ThreadStep {
   // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
   // turn: the next step does, and can be interrupted afresh.
@@ -90,8 +95,15 @@ export interface ThreadStep {
     toolName: string,
   ) => Promise<Omit<KeptAction, 'questionShortID'> | null>;
 
-  // What the thread's news is told from, or null for a thread that works for a run.
-  readonly start: ProcessStart | null;
+  // What the thread's news is told from.
+  readonly start: ProcessStart;
+
+  // The thread is there for good, so its model hears of restarts, of turns that were retried and of
+  // the time between its turns. A thread that works for a run hears only what held it.
+  readonly isLasting: boolean;
+
+  // A pause of all of nixie holds none of the thread's work.
+  readonly runsWhileHeld: boolean;
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;
@@ -101,7 +113,13 @@ export interface ThreadStep {
 export interface ProcessStart {
   readonly atMs: number;
   readonly version: string;
-  readonly outage: { readonly fromMs: number; readonly toMs: number } | null;
+  readonly outage: Outage | null;
+}
+
+// A stretch in which nixie was down or held.
+export interface Outage {
+  readonly fromMs: number;
+  readonly toMs: number;
 }
 
 export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;
@@ -121,8 +139,34 @@ export interface KnownTurn {
   retryAtMs: number | null;
 }
 
-export interface LoopThread extends Thread {
-  readonly step?: ThreadStep;
+// One thread as the loop reads and answers it, for one step.
+export interface LoopThread extends ToolHolder {
+  readonly step: ThreadStep;
+
+  // Wakes the thread once it has sat idle. The turn that a wake opens may end with nothing said.
+  readonly idleWake?: IdleWake;
+
+  // The run that the thread's turns work for, as a token. A turn opened under one ends as interrupted
+  // once the thread works for another, so it never acts for the next one.
+  readonly scopeID?: string;
+
+  // Says a reply on the thread, in the caller's transaction, and returns the ID of its message.
+  readonly say: (wired: WiredTx, reply: LoopReply) => Promise<string>;
+
+  // Runs in the transaction that records the turn's end, after any final reply.
+  readonly turnEnded?: (wired: WiredTx, end: TurnEnded) => Promise<void>;
+
+  // Runs in the transaction that records each request's end, before the loop sends another.
+  readonly requestEnded?: (wired: WiredTx, end: RequestEnded) => Promise<RequestVerdict>;
+}
+
+interface LoopReply {
+  // Stable per reply.
+  readonly key: string;
+  readonly text: string;
+
+  // true for the text that ends the turn, false for progress text beside a call.
+  readonly isFinal: boolean;
 }
 
 // The runtime as one step sees it: the thread's model, when it has one, and its context window in

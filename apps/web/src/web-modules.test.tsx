@@ -12,9 +12,9 @@ test('it lists every operation that erases your text, so its card says older bac
 
   const listed = new Set<string>(webModules.flatMap((module) => module.erasingOperations ?? []));
 
-  // the first name erases your text too, and the kernel's own forget belongs to no feature
-  const missing = ['tasks.forget-job', ...names.filter((name) => name.endsWith('.forget'))]
-    .filter((name) => name !== 'kernel.forget' && !listed.has(name))
+  // the kernel's own forget belongs to no feature
+  const missing = names
+    .filter((name) => name.endsWith('.forget') && name !== 'kernel.forget' && !listed.has(name))
     .map(
       (name) =>
         `add ${name} to erasingOperations in the web module of its feature, under apps/web/src/features/`,

@@ -1,7 +1,9 @@
+import type { PastHold } from '@heynixie/kernel';
 import type { NewsItem } from '../render/render-news.ts';
 import { renderRestart } from '../render/render-restart.ts';
 import { formatHold } from '../time/format-hold.ts';
-import type { ProcessStart, UnreadMessage } from './types.ts';
+import { collectHeldSpans } from './collect-held-spans.ts';
+import type { Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts';
 
 // What the thread's model was told the last time it was told anything.
 export interface ToldNews {
@@ -11,45 +13,65 @@ export interface ToldNews {
   readonly outageToMs: number | null;
 }
 
-export interface NewsFacts {
+export interface NewsFacts extends Pick<ThreadStep, 'isLasting' | 'runsWhileHeld'> {
   readonly told: ToldNews | null;
   readonly start: ProcessStart;
   readonly persona: string;
   readonly tools: readonly string[];
-  readonly messages: readonly UnreadMessage[];
 
-  // When the turn took each message it already holds, none for a new turn.
-  readonly takenAtMs: readonly number[];
+  // The messages that tell of something outside the thread.
+  readonly events: readonly UnreadMessage[];
+
+  // The holds on the thread's work that were lifted while something waited for it.
+  readonly holds: readonly PastHold[];
+
+  // When what the turn answers was due, the earliest first, or empty when nothing woke it.
+  readonly dueAtMs: readonly number[];
 
   // Each failed request a retry followed, with what the model may read of why.
   readonly retried: readonly { readonly atMs: number; readonly detail: string | null }[];
   readonly timeZone: string;
 }
 
-// What happened outside the conversation since the model last heard, oldest first, in v1's words.
-export function collectNews(facts: NewsFacts): readonly NewsItem[] {
-  const items = [...collectOutage(facts), ...collectRestart(facts), ...collectRetries(facts)];
+export interface CollectedNews {
+  readonly items: readonly NewsItem[];
 
-  return items.toSorted((left, right) => left.atMs - right.atMs);
+  // When the newest outage the model was told of ended, or null before any.
+  readonly outageToMs: number | null;
 }
 
-// An outage counts only when a message that wakes the thread was due before it ended, or when the
-// turn already held one.
-function collectOutage(facts: NewsFacts): readonly NewsItem[] {
+// What happened outside the conversation since the model last heard, oldest first, in v1's words.
+export function collectNews(facts: NewsFacts): CollectedNews {
+  const outage = pickOutage(facts);
+  const spans = collectHeldSpans({ ...facts, outage });
+
+  const items: NewsItem[] = [
+    ...spans.map((span) => ({
+      atMs: span.toMs,
+      text: formatHold(span.fromMs, span.toMs, facts.timeZone),
+      isLiveOnly: true,
+    })),
+    ...facts.events.flatMap((event) =>
+      event.text === null ? [] : [{ atMs: event.atMs, text: event.text, isLiveOnly: false }],
+    ),
+    ...(facts.isLasting ? [...collectRestart(facts), ...collectRetries(facts)] : []),
+  ];
+
+  return {
+    items: items.toSorted((left, right) => left.atMs - right.atMs),
+    outageToMs: outage?.toMs ?? facts.told?.outageToMs ?? null,
+  };
+}
+
+// An outage counts once, and only when something the turn answers was due before it ended.
+function pickOutage(facts: NewsFacts): Outage | null {
   const outage = facts.start.outage;
 
   if (outage === null || facts.told?.outageToMs === outage.toMs) {
-    return [];
+    return null;
   }
 
-  const dueAtMs = facts.messages.flatMap((message) =>
-    message.wakesAtMs === null ? [] : [message.wakesAtMs],
-  );
-
-  const isHeldUp = [...dueAtMs, ...facts.takenAtMs].some((atMs) => atMs < outage.toMs);
-  const text = formatHold(outage.fromMs, outage.toMs, facts.timeZone);
-
-  return isHeldUp ? [{ atMs: outage.toMs, text, isLiveOnly: true }] : [];
+  return facts.dueAtMs.some((atMs) => atMs < outage.toMs) ? outage : null;
 }
 
 function collectRestart(facts: NewsFacts): readonly NewsItem[] {

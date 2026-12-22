@@ -287,7 +287,7 @@ test.each([
     'the job tidy-notes',
     [
       { type: 'tasks.run', id: 'r2' },
-      { type: 'tasks.job', id: 'tidy-notes' },
+      { type: 'tasks.task', id: 'tidy-notes' },
     ],
     'allow',
   ],
@@ -295,7 +295,7 @@ test.each([
     'another job with the same operations',
     [
       { type: 'tasks.run', id: 'r3' },
-      { type: 'tasks.job', id: 'sort-mail' },
+      { type: 'tasks.task', id: 'sort-mail' },
     ],
     'ask',
   ],
@@ -312,7 +312,7 @@ test.each([
     name: 'ask-in-runs',
     ruling: 'ask',
     cause: ['tasks.run'],
-    except: [{ cause: ['tasks.run'], subjects: [{ type: 'tasks.job', id: 'tidy-notes' }] }],
+    except: [{ cause: ['tasks.run'], subjects: [{ type: 'tasks.task', id: 'tidy-notes' }] }],
   });
 
   expect(ctx.pick([allow, askInRuns], buildMockRuledAction({ cause }))).toMatchObject({ kind });

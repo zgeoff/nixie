@@ -42,17 +42,10 @@ test('it builds the same rows live and after a rebuild', async () => {
     1_800_000_000_000,
   );
 
-  await ctx.append(
-    'reminders.waiting',
-    'r-1',
-    { occurrenceID: 'o-1', reason: 'the owner is in a call', attempt: 1 },
-    1_800_000_060_000,
-  );
-
   const delivered = await ctx.append(
     'reminders.delivered',
     'r-1',
-    { occurrenceID: 'o-1', receipt: 'message o-1', attempt: 2 },
+    { occurrenceID: 'o-1', receipt: 'message o-1' },
     1_800_000_120_000,
   );
 
@@ -63,9 +56,6 @@ test('it builds the same rows live and after a rebuild', async () => {
     set_event_id: set.eventID,
     due_at_ms: 1_800_000_060_000,
     state: 'delivered' as const,
-    attempts: 2,
-    last_reason_event_id: null,
-    last_reason_seq: expect.any(Number),
     receipt_event_id: delivered.eventID,
     receipt_seq: delivered.seq,
     created_at_ms: 1_800_000_000_000,
@@ -96,7 +86,7 @@ test('it keeps a forgotten reminder gone, live and after a rebuild', async () =>
   await ctx.append(
     'reminders.delivered',
     'r-1',
-    { occurrenceID: 'o-1', receipt: 'message o-1', attempt: 1 },
+    { occurrenceID: 'o-1', receipt: 'message o-1' },
     1_800_000_060_000,
   );
 
@@ -105,46 +95,4 @@ test('it keeps a forgotten reminder gone, live and after a rebuild', async () =>
   const rows = await ctx.readLiveAndRebuilt();
 
   expect(rows).toStrictEqual({ live: [], rebuilt: [] });
-});
-
-test('it keeps the newer wait reason, live and after a rebuild, when an older wait event is erased', async () => {
-  const ctx = await setupTest();
-
-  await ctx.append(
-    'reminders.set',
-    'r-1',
-    {
-      reminderID: 'r-1',
-      occurrenceID: 'o-1',
-      ownerID: 'owner',
-      text: 'Water the ferns',
-      dueAtMs: 1_800_000_060_000,
-    },
-    1_800_000_000_000,
-  );
-
-  const older = await ctx.append(
-    'reminders.waiting',
-    'r-1',
-    { occurrenceID: 'o-1', reason: 'the owner is in a call', attempt: 1 },
-    1_800_000_060_000,
-  );
-
-  const newer = await ctx.append(
-    'reminders.waiting',
-    'r-1',
-    { occurrenceID: 'o-1', reason: 'the owner is driving', attempt: 2 },
-    1_800_000_120_000,
-  );
-
-  await ctx.erase({ eventID: older.eventID });
-
-  const rows = await ctx.readLiveAndRebuilt();
-
-  const reasons = {
-    live: rows.live.map((row) => row.last_reason_event_id),
-    rebuilt: rows.rebuilt.map((row) => row.last_reason_event_id),
-  };
-
-  expect(reasons).toStrictEqual({ live: [newer.eventID], rebuilt: [newer.eventID] });
 });

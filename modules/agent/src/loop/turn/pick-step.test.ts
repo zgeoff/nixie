@@ -21,12 +21,10 @@ function setupTest(hasContext = false) {
       headsUp: 0.7,
     },
     hasContext,
-    hasHeadsUp: true,
-    keepsRetrying: false,
+    isLasting: false,
     newMessageID: null,
     requestLimit: 3,
     scopeID: null,
-    isScopeStrict: false,
     nowMs: 1_000_000,
   };
 
@@ -79,11 +77,7 @@ function setupTest(hasContext = false) {
       contextTokens: 100,
       reply: null,
     }),
-    ended: (
-      callID: string,
-      outcome: 'done' | 'stopped' = 'done',
-      isUnstarted = false,
-    ): RecordSpec => ({
+    ended: (callID: string, outcome: 'done' | 'stopped' = 'done'): RecordSpec => ({
       kind: 'call-ended',
       turnID: 't-1',
       callID,
@@ -93,7 +87,6 @@ function setupTest(hasContext = false) {
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
-      isUnstarted,
     }),
     endedSilently: (callID: string): RecordSpec => ({
       kind: 'call-ended',
@@ -105,7 +98,6 @@ function setupTest(hasContext = false) {
       isPrivate: false,
       isUntraced: false,
       endsTurn: true,
-      isUnstarted: false,
     }),
     compacting: (requestID: string): RecordSpec => ({
       kind: 'request-started',
@@ -252,7 +244,7 @@ test('it never sends again a call whose intent has no result, and gives it an un
   expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-call', call: { id: 'c-1' } });
 });
 
-test('it ends a stopped call that does not say nothing of it ran as unknown, as an older log holds', () => {
+test('it ends a call that the host stopped as one that a crash cut', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -305,18 +297,18 @@ test('it ignores an interrupt of an earlier turn', () => {
   });
 });
 
-test('it fails the turn at once on a refused credential on a thread that keeps retrying', () => {
+test('it fails the turn at once on a refused credential on a thread that is there for good', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
 
-  expect(pickStep(records, { ...ctx.facts, keepsRetrying: true })).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'end-turn',
     turnID: 't-1',
     end: { outcome: 'failed', reason: { kind: 'model', error: 'auth' } },
   });
 });
 
-test('it retries a refused credential on a thread that does not keep retrying', () => {
+test('it retries a refused credential on a thread with a run', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
 
@@ -327,7 +319,7 @@ test('it retries a refused credential on a thread that does not keep retrying', 
   });
 });
 
-test('it counts the failed requests of a thread that does not keep retrying across the whole turn', () => {
+test('it counts the failed requests of a thread with a run across the whole turn', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -359,7 +351,7 @@ test.each([
     },
   },
 ])(
-  'it lets the first restart cut go free on a thread that does not keep retrying, and counts each later one, at $cuts cuts',
+  'it lets the first restart cut go free on a thread with a run, and counts each later one, at $cuts cuts',
   (row) => {
     const ctx = setupTest();
     const requestIDs = Array.from({ length: row.cuts }, (_, index) => `r-${index + 1}`);
@@ -374,10 +366,10 @@ test.each([
 );
 
 test.each([
-  { keepsRetrying: true, step: { kind: 'request', turnID: 't-1', cutBy: 'm-2' } },
-  { keepsRetrying: false, step: { kind: 'wait', untilMs: 1003 } },
+  { isLasting: true, step: { kind: 'request', turnID: 't-1', cutBy: 'm-2' } },
+  { isLasting: false, step: { kind: 'wait', untilMs: 1003 } },
 ])(
-  'it skips the retry wait for a waiting message only on a thread that keeps retrying, with keepsRetrying $keepsRetrying',
+  'it skips the retry wait for a waiting message only on a thread that is there for good, with isLasting $isLasting',
   (row) => {
     const ctx = setupTest();
     const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'rate_limit'));
@@ -385,7 +377,7 @@ test.each([
 
     const facts = {
       ...ctx.facts,
-      keepsRetrying: row.keepsRetrying,
+      isLasting: row.isLasting,
       newMessageID: 'm-2',
       nowMs: atMs + 1,
     };
@@ -401,7 +393,7 @@ test('it reads the context and rebuilds the transcript before a request that a m
   const joined = ctx.build(...failed, ctx.input());
   const forgotten = ctx.build(...failed, { kind: 'cleared', reason: 'forget' }, ctx.input());
   const read = ctx.build(...failed, ctx.input(), context);
-  const facts = { ...ctx.facts, keepsRetrying: true, newMessageID: 'm-2', nowMs: 10 };
+  const facts = { ...ctx.facts, isLasting: true, newMessageID: 'm-2', nowMs: 10 };
 
   expect([
     pickStep(joined, facts),
@@ -461,7 +453,7 @@ test('it fails the turn when a cut came between the rebuild and the refusal for 
       ctx.failed('r-3', 'overflow'),
     );
 
-  const facts = { ...ctx.facts, keepsRetrying: true, requestLimit: null };
+  const facts = { ...ctx.facts, isLasting: true, requestLimit: null };
   const cut = build(ctx.cut('r-2'));
   const failed = build(ctx.failed('r-2', 'rate_limit'));
 
@@ -570,7 +562,7 @@ test('it waits the first retry delay after a passing failure that follows a rebu
   );
 
   const atMs = records.at(-1)?.atMs ?? 0;
-  const facts = { ...ctx.facts, keepsRetrying: true, nowMs: atMs };
+  const facts = { ...ctx.facts, isLasting: true, nowMs: atMs };
 
   expect(pickStep(records, facts)).toStrictEqual({ kind: 'wait', untilMs: atMs + 1000 });
 });
@@ -657,35 +649,6 @@ test('it sends past the request limit on a thread with no request limit', () => 
   });
 });
 
-test('it sends again a call the host stopped before any of it ran', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.input(),
-    ctx.started(),
-    ctx.calls(),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1', name: 'notes.write' },
-    ctx.ended('c-1', 'stopped', true),
-  );
-
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'call', call: { id: 'c-1' } });
-});
-
-test('it ends as unknown a call the host stopped before it ran once it started again with no result', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.input(),
-    ctx.started(),
-    ctx.calls(),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1', name: 'notes.write' },
-    ctx.ended('c-1', 'stopped', true),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1', name: 'notes.write' },
-  );
-
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-call', call: { id: 'c-1' } });
-});
-
 test('it closes each unanswered call of the round before it ends an interrupted turn', () => {
   const ctx = setupTest();
 
@@ -705,18 +668,15 @@ test('it closes each unanswered call of the round before it ends an interrupted 
   const started = ctx.build(...round);
   const unsent = ctx.build(...round, ctx.ended('c-1'));
   const stopped = ctx.build(...round, ctx.ended('c-1', 'stopped'));
-  const unstarted = ctx.build(...round, ctx.ended('c-1', 'stopped', true));
 
   expect([
     pickStep(started, ctx.facts),
     pickStep(unsent, ctx.facts),
     pickStep(stopped, ctx.facts),
-    pickStep(unstarted, ctx.facts),
   ]).toMatchObject([
     { kind: 'end-call', call: { id: 'c-1' } },
     { kind: 'skip-call', call: { id: 'c-2' } },
     { kind: 'end-call', call: { id: 'c-1' } },
-    { kind: 'skip-call', call: { id: 'c-1' } },
   ]);
 });
 
@@ -788,18 +748,18 @@ test('it rebuilds again for a refusal for size when the transcript grew after th
 });
 
 test.each([
-  { error: 'server_error', keepsRetrying: true },
-  { error: 'server_error', keepsRetrying: false },
-  { error: 'unknown', keepsRetrying: true },
-  { error: 'unknown', keepsRetrying: false },
-  { error: 'invalid_request', keepsRetrying: true },
-  { error: 'invalid_request', keepsRetrying: false },
-  { error: 'overflow', keepsRetrying: true },
-  { error: 'overflow', keepsRetrying: false },
-  { error: 'guest', keepsRetrying: true },
-  { error: 'auth', keepsRetrying: true },
+  { error: 'server_error', isLasting: true },
+  { error: 'server_error', isLasting: false },
+  { error: 'unknown', isLasting: true },
+  { error: 'unknown', isLasting: false },
+  { error: 'invalid_request', isLasting: true },
+  { error: 'invalid_request', isLasting: false },
+  { error: 'overflow', isLasting: true },
+  { error: 'overflow', isLasting: false },
+  { error: 'guest', isLasting: true },
+  { error: 'auth', isLasting: true },
 ] as const)(
-  'it sends the turn at once after a compaction that failed with $error, with keepsRetrying $keepsRetrying, and compacts again in the next turn',
+  'it sends the turn at once after a compaction that failed with $error, with isLasting $isLasting, and compacts again in the next turn',
   (row) => {
     const ctx = setupTest();
 
@@ -823,7 +783,7 @@ test.each([
 
     const facts = {
       ...ctx.facts,
-      keepsRetrying: row.keepsRetrying,
+      isLasting: row.isLasting,
       nowMs: records.at(-1)?.atMs ?? 0,
       settings: { ...ctx.facts.settings, unansweredLimit: 1 },
     };
@@ -848,7 +808,7 @@ test('it compacts again after a cut compaction, and counts the cut among the una
 
   const cutOnce = ctx.build(...once);
   const cutTwice = ctx.build(...once, ctx.compacting('r-2'), ctx.cut('r-2', 'compaction'));
-  const facts = { ...ctx.facts, keepsRetrying: true };
+  const facts = { ...ctx.facts, isLasting: true };
 
   expect([pickStep(cutOnce, facts), pickStep(cutTwice, facts)]).toStrictEqual([
     { kind: 'compact', turnID: 't-1', contextTokens: 900 },
@@ -876,13 +836,13 @@ test('it waits out the retry delay before it sends again', () => {
 
 test.each([
   {
-    title: 'the same delay on a thread that does not keep retrying',
-    keepsRetrying: false,
+    title: 'the same delay on a thread with a run',
+    isLasting: false,
     waitMs: 1000,
   },
   {
-    title: 'a doubled delay, up to the longest wait, on a thread that keeps retrying',
-    keepsRetrying: true,
+    title: 'a doubled delay, up to the longest wait, on a thread that is there for good',
+    isLasting: true,
     waitMs: 1500,
   },
 ])('it waits $title after a second failure in a row', (row) => {
@@ -900,7 +860,7 @@ test.each([
 
   const facts = {
     ...ctx.facts,
-    keepsRetrying: row.keepsRetrying,
+    isLasting: row.isLasting,
     settings: { ...ctx.facts.settings, unansweredLimit: 3 },
   };
 
@@ -913,7 +873,7 @@ test.each([
   ]);
 });
 
-test('it retries a passing failure past the unanswered limit on a thread that keeps retrying', () => {
+test('it retries a passing failure past the unanswered limit on a thread that is there for good', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -926,16 +886,14 @@ test('it retries a passing failure past the unanswered limit on a thread that ke
     ctx.failed('r-3', 'rate_limit'),
   );
 
-  expect(
-    pickStep(records, { ...ctx.facts, keepsRetrying: true, requestLimit: null }),
-  ).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
   });
 });
 
-test('it fails the turn of a thread that keeps retrying once a restart or the sandbox cut the limit of requests in a row', () => {
+test('it fails the turn of a thread that is there for good once a restart or the sandbox cut the limit of requests in a row', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -946,16 +904,14 @@ test('it fails the turn of a thread that keeps retrying once a restart or the sa
     ctx.failed('r-2', 'guest'),
   );
 
-  expect(
-    pickStep(records, { ...ctx.facts, keepsRetrying: true, requestLimit: null }),
-  ).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
     kind: 'end-turn',
     turnID: 't-1',
     end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
   });
 });
 
-test('it counts cut requests anew after a passing failure on a thread that keeps retrying', () => {
+test('it counts cut requests anew after a passing failure on a thread that is there for good', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -968,9 +924,7 @@ test('it counts cut requests anew after a passing failure on a thread that keeps
     ctx.cut('r-3'),
   );
 
-  expect(
-    pickStep(records, { ...ctx.facts, keepsRetrying: true, requestLimit: null }),
-  ).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1105,7 +1059,7 @@ test('it sends a heads-up before the first request of a turn once the context pa
     ctx.input(),
   );
 
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'heads-up',
     turnID: 't-1',
     tokensLeft: 50,
@@ -1124,14 +1078,14 @@ test('it sends the request after the heads-up, and no second heads-up in a later
     ctx.input(),
   );
 
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
   });
 });
 
-test('it sends no heads-up on a thread that takes none, as v1 warned only the conversation', () => {
+test('it sends no heads-up on a thread with a run, as v1 warned only the conversation', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -1142,7 +1096,7 @@ test('it sends no heads-up on a thread that takes none, as v1 warned only the co
     ctx.input(),
   );
 
-  expect(pickStep(records, { ...ctx.facts, hasHeadsUp: false })).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: false })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1160,7 +1114,7 @@ test('it sends no heads-up below the heads-up share', () => {
     ctx.input(),
   );
 
-  expect(pickStep(records, ctx.facts)).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1321,7 +1275,7 @@ test.each([
   { newMessageID: 'm-2', step: { kind: 'wait', untilMs: 1505 } },
   { newMessageID: 'm-3', step: { kind: 'request', turnID: 't-1', cutBy: 'm-3' } },
 ])(
-  'it lets each new message cut a retry wait only once on a thread that keeps retrying, with $newMessageID waiting',
+  'it lets each new message cut a retry wait only once on a thread that is there for good, with $newMessageID waiting',
   (row) => {
     const ctx = setupTest();
 
@@ -1337,7 +1291,7 @@ test.each([
 
     const facts = {
       ...ctx.facts,
-      keepsRetrying: true,
+      isLasting: true,
       requestLimit: null,
       settings: { ...ctx.facts.settings, unansweredLimit: 3 },
       newMessageID: row.newMessageID,
@@ -1348,16 +1302,9 @@ test.each([
   },
 );
 
-test.each([
-  { title: 'ends', isScopeStrict: true, kind: 'end-turn' },
-  { title: 'goes on with', isScopeStrict: false, kind: 'request' },
-])(
-  'it $title a turn opened under no scope once the thread lists one, with a strict check $isScopeStrict',
-  (row) => {
-    const ctx = setupTest();
-    const facts = { ...ctx.facts, scopeID: 'run-1', isScopeStrict: row.isScopeStrict };
-    const records = ctx.build(ctx.input());
+test('it ends a turn opened under no scope once the thread works for a run', () => {
+  const ctx = setupTest();
+  const records = ctx.build(ctx.input());
 
-    expect(pickStep(records, facts).kind).toBe(row.kind);
-  },
-);
+  expect(pickStep(records, { ...ctx.facts, scopeID: 'run-1' }).kind).toBe('end-turn');
+});

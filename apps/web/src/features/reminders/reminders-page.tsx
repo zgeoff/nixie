@@ -79,8 +79,7 @@ function ReminderRow(props: ReminderRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: buildActKey('reminders.list') }),
   });
 
-  const isCancellable =
-    reminder.state === 'scheduled' || reminder.state === 'waiting' || reminder.state === 'failing';
+  const isCancellable = reminder.state === 'scheduled';
 
   return (
     <li aria-label={reminder.text} className={pageStyles.row}>

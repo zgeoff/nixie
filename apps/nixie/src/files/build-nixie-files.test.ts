@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { toThreadRef } from '@heynixie/agent';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
@@ -113,7 +112,7 @@ async function setupTest() {
     writeCodeFile: async (path: string, text: string) => {
       const ran = await nixie.host
         .capability(nixie.actors.assistant, ['code.run'], {
-          cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('code.run', { language: 'bash', program: `write ${path} ${text}` });
 
@@ -162,7 +161,7 @@ test('it posts a message with 4 pictures and 1 recording, and opens its recordin
       value: { name: 'robin.mp3', mediaType: 'audio/mpeg', bytes: buildMP3Bytes(3).length },
       sources: [
         { type: 'files.file', id: recording },
-        { type: 'conversation.message', id: expect.any(String) },
+        { type: 'threads.message', id: expect.any(String) },
       ],
     },
   });

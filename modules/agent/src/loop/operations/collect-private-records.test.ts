@@ -28,7 +28,6 @@ function setupTest() {
       seq,
       kind: 'call-ended',
       endsTurn: false,
-      isUnstarted: false,
       turnID: 't-1',
       callID,
       outcome: 'done',

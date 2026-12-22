@@ -909,8 +909,8 @@ test('it runs a task the model delegates, once you approve its start, in its own
           {
             type: 'tool_use',
             id: 'toolu_task',
-            name: 'tasks_start',
-            input: { name: 'Seeds', brief: 'Find which seeds want sowing this week.', tools: [] },
+            name: 'tasks_create',
+            input: { name: 'Seeds', brief: 'Find which seeds want sowing this week.', actions: [] },
           },
         ],
         stopReason: 'tool_use',
@@ -955,7 +955,7 @@ test('it runs a task the model delegates, once you approve its start, in its own
       : [];
   };
 
-  await ctx.askBefore(you, 'tasks.start');
+  await ctx.askBefore(you, 'tasks.create');
   await you.act('conversation.post', { text: 'What should I sow?' });
 
   await waitFor(async () => {
@@ -1006,11 +1006,11 @@ test('it runs a task the model delegates, once you approve its start, in its own
     started:
       activity.kind === 'done'
         ? activity.value.records
-            .filter((record) => record.operation === 'tasks.start')
+            .filter((record) => record.operation === 'tasks.create')
             .map((record) => record.result)
         : [],
   }).toStrictEqual({
-    operation: 'tasks.start',
+    operation: 'tasks.create',
     texts: [
       'What should I sow?',
       'I asked to start a task on it.',
@@ -1031,7 +1031,7 @@ test('it runs a task the model delegates, once you approve its start, in its own
 test('it runs a task the model scheduled, once you approve it, when nixie starts again after its time passed while stopped', async () => {
   const ctx = await setupTest();
 
-  // the job falls due an hour on, which the test skips while nixie is stopped
+  // the task falls due an hour on, which the test skips while nixie is stopped
   const atMs = ctx.clock.now() + 3_600_000;
 
   const reply = (body: string) => ({
@@ -1053,12 +1053,12 @@ test('it runs a task the model scheduled, once you approve it, when nixie starts
           {
             type: 'tool_use',
             id: 'toolu_schedule',
-            name: 'tasks_schedule',
+            name: 'tasks_create',
             input: {
               name: 'Watering',
               brief: 'Check whether the raised beds need water.',
-              tools: [],
-              at: new Date(atMs).toISOString(),
+              actions: [],
+              when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } },
             },
           },
         ],
@@ -1091,7 +1091,7 @@ test('it runs a task the model scheduled, once you approve it, when nixie starts
       : [];
   };
 
-  await ctx.askBefore(first.client(laptop.token), 'tasks.schedule');
+  await ctx.askBefore(first.client(laptop.token), 'tasks.create');
 
   await first.client(laptop.token).act('conversation.post', {
     text: 'Check the raised beds shortly.',
@@ -1657,8 +1657,8 @@ test("it streams the conversation's turns to a following client and none of a de
           {
             type: 'tool_use',
             id: 'toolu_task',
-            name: 'tasks_start',
-            input: { name: 'Seeds', brief: 'Find which seeds want sowing this week.', tools: [] },
+            name: 'tasks_create',
+            input: { name: 'Seeds', brief: 'Find which seeds want sowing this week.', actions: [] },
           },
         ],
         stopReason: 'tool_use',
@@ -1695,7 +1695,7 @@ test("it streams the conversation's turns to a following client and none of a de
 
   const you = served.client(laptop.token);
 
-  await ctx.askBefore(you, 'tasks.start');
+  await ctx.askBefore(you, 'tasks.create');
 
   const controller = new AbortController();
 
@@ -1769,7 +1769,7 @@ test("it streams the conversation's turns to a following client and none of a de
         kind: 'tool-use',
         threadID: 'conversation',
         turnID: expect.any(String),
-        name: 'tasks_start',
+        name: 'tasks_create',
       },
     ],
   });

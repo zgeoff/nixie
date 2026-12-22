@@ -18,11 +18,11 @@ function pickFieldIssue(field: string, value: string, maxCharacters: number): st
   const length = value.trim().length;
 
   if (length === 0) {
-    return `its ${field} is empty, and a v2 job needs one`;
+    return `its ${field} is empty, and a v2 task needs one`;
   }
 
   if (length > maxCharacters) {
-    return `its ${field} is ${String(length)} characters, over the ${String(maxCharacters)} a v2 job takes`;
+    return `its ${field} is ${String(length)} characters, over the ${String(maxCharacters)} a v2 task takes`;
   }
 
   return null;

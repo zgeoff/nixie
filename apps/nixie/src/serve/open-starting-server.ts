@@ -53,9 +53,11 @@ export function openStartingServer(serve: NixieServeSettings, io: ServerIO): Ope
     const attach = (nixie: NixieHost) => {
       const api = createHTTPTransport({
         you: nixie.you,
+        youOn: nixie.youOn,
         actor: nixie.actors.owner,
         sessions: nixie.sessions,
         readHeadSeq: () => nixie.host.readHeadSeq(),
+        readRetryWait: nixie.readRetryWait,
         verifyPresence: null,
         clock: io.clock,
         sessionRecheckMs: SESSION_RECHECK_MS,

@@ -1,7 +1,3 @@
-import { EVENTS_OWNER } from '@heynixie/events';
-import type { ReadTransaction } from '@heynixie/storage';
-import { pickMissedRuns } from '@heynixie/tasks';
-import type { CarriedJob, MissedRuns } from '@heynixie/tasks';
 import type {
   ConversionItem,
   ConversionReport,
@@ -15,30 +11,41 @@ import type {
   V1Source,
 } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import { collectJobMismatches } from './collect-job-mismatches';
-import type { ConvertedJob, StagedJob } from './collect-job-mismatches';
+import { collectTaskMismatches } from './check/collect-task-mismatches';
+import type { ConvertedTask } from './check/collect-task-mismatches';
+import { readStagedTasks } from './check/read-staged-tasks';
 import { collectTaskPlan } from './collect-task-plan';
 import type { PlanOptions } from './collect-task-plan';
 import { pickLimitChange } from './pick-limit-change';
 import type { SetMeter } from './pick-limit-change';
-import { pickScheduleInput } from './pick-schedule-input';
 import { pickTextRangeIssue } from './pick-text-range-issue';
 import { readV1TaskRunSection } from './read-v1-task-run-section';
 import { readV1TaskSource } from './read-v1-task-source';
-import type { Excluded, PlannedJob, TaskPlan, V1TaskSource } from './types';
+import { pickMissedTimes } from './schedule/pick-missed-times';
+import type { MissedTimes } from './schedule/pick-missed-times';
+import { pickWaitInput } from './schedule/pick-wait-input';
+import type { TaskWait } from './schedule/pick-wait-input';
+import type { Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+
+export interface CarriedTask {
+  readonly afterMs: number;
+
+  // null for a task that gets an ID of its own.
+  readonly taskID: string | null;
+}
 
 export interface V1TasksOptions extends PlanOptions {
-  // Called once in the conversion window with the v2 job ID of each converted v1 task schedule, by
-  // its v1 definition ID, so the rules importer can name the jobs. A schedule that did not convert
-  // has no entry.
-  readonly onJobs: (jobIDs: ReadonlyMap<string, string>) => void;
+  // Called once in the conversion window with the v2 task ID of each converted v1 task schedule, by its
+  // v1 definition ID, so the rules importer can name the tasks. A schedule that did not convert has
+  // no entry.
+  readonly onTasks: (taskIDs: ReadonlyMap<string, string>) => void;
 
-  // Called with the job the conversion schedules next, just before it acts, and with null just
-  // after. The conversion build's tasks feature reads it, so the job counts its slots from the time
-  // v1 last handled the schedule and its task keeps the ID of the newest v1 task it ran as.
-  readonly carryJob: (job: CarriedJob | null) => void;
+  // Called with what the task that the conversion creates next carries over, just before it acts, and
+  // with null just after. The conversion build reads it, so the task counts its times from the time v1
+  // last handled the schedule and keeps the ID of the newest v1 task it ran as.
+  readonly carryTask: (task: CarriedTask | null) => void;
 
-  // Now, to count the runs that fell due since v1 last handled each schedule.
+  // Now, to count the times that came due since v1 last handled each schedule.
   readonly readNowMs: () => number;
 
   // The config.yaml v1 last started with, or null when the import was given none. The conversion
@@ -56,11 +63,11 @@ const TASK_TABLES = [
   'runtime_task_definitions',
 ] as const;
 
-// Converts v1's armed task schedules into jobs through tasks.schedule, as whoever defined each one,
-// and refuses v1 tasks still at work. A job carries on from v1's watermark on its newest v1 task's ID,
+// Converts v1's armed task schedules into tasks through tasks.create, as whoever defined each one, and
+// refuses v1 tasks still at work. A task carries on from v1's watermark with its newest v1 task's ID,
 // and v1's runs of it stay in imported history.
 export function v1Tasks(options: V1TasksOptions): FeatureImporter {
-  const converted = new Map<string, ConvertedJob>();
+  const converted = new Map<string, ConvertedTask>();
 
   return {
     name: 'tasks',
@@ -92,7 +99,7 @@ function readPlan(
 
     return {
       data: null,
-      jobs: [],
+      tasks: [],
       refusals: [
         {
           code: 'source-damaged',
@@ -106,7 +113,7 @@ function readPlan(
   return { ...collectTaskPlan(data, options), data };
 }
 
-// The tasks importer writes no state of its own: its jobs come in through the conversion window.
+// The tasks importer writes no state of its own: its tasks come in through the conversion window.
 function readImportReport(source: V1Source, options: V1TasksOptions): ImportReport {
   const plan = readPlan(source, options);
 
@@ -116,7 +123,7 @@ function readImportReport(source: V1Source, options: V1TasksOptions): ImportRepo
     );
   }
 
-  const spent = plan.jobs.filter((job) => isSpentOneShot(job)).length;
+  const spent = plan.tasks.filter((task) => isSpentOneShot(task)).length;
 
   const excluded = [
     ...plan.excluded,
@@ -132,17 +139,17 @@ function readImportReport(source: V1Source, options: V1TasksOptions): ImportRepo
   ];
 
   return {
-    counts: { 'tasks.jobsPlanned': plan.jobs.length - spent },
+    counts: { 'tasks.planned': plan.tasks.length - spent },
     accounted: collectRunAccounts(excluded),
     excluded,
   };
 }
 
 // A one-time schedule whose time v1 already handled has nothing left to run.
-function isSpentOneShot(job: PlannedJob): boolean {
-  const at = isRecord(job.trigger) ? job.trigger['at'] : undefined;
+function isSpentOneShot(task: PlannedTask): boolean {
+  const at = isRecord(task.trigger) ? task.trigger['at'] : undefined;
 
-  return typeof at === 'string' && job.afterMs >= Date.parse(at);
+  return typeof at === 'string' && task.afterMs >= Date.parse(at);
 }
 
 // The run imports no row: each row of the tasks tables, and each task row of the trigger tables
@@ -170,14 +177,20 @@ function collectRunAccounts(excluded: readonly Excluded[]): Record<string, Table
 interface ConversionOutcome {
   readonly list: 'applied' | 'pending' | 'unrepresentable';
   readonly detail: string;
-  readonly jobID: string | null;
+  readonly taskID: string | null;
 }
+
+const DEFAULT_REPORT_ITEM: ConversionItem = {
+  what: 'when a v1 task reports',
+  detail:
+    "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+};
 
 async function runConversion(
   source: V1Source,
   session: ConversionSession,
   options: V1TasksOptions,
-  converted: Map<string, ConvertedJob>,
+  converted: Map<string, ConvertedTask>,
 ): Promise<ConversionReport> {
   const plan = readPlan(source, options);
 
@@ -189,83 +202,93 @@ async function runConversion(
 
   const counts = { applied: 0, pending: 0, unrepresentable: 0 };
 
-  const jobIDs = new Map<string, string>();
+  const taskIDs = new Map<string, string>();
   const keptTaskIDs = new Set<string>();
+  const names = new Set<string>();
 
-  const soleTaskIDs = collectSoleTaskIDs(plan.jobs);
+  let hasMovedReport = false;
+  const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
+  const userZone = options.ownerZone ?? 'UTC';
 
   for (const limit of await writeLimitChange(session, options.v1ConfigFile)) {
     lists[limit.list].push(limit.item);
   }
 
-  for (const job of plan.jobs.filter((planned) => !isSpentOneShot(planned))) {
-    const what = `v1 task schedule ${job.definitionID}`;
-    const picked = pickScheduleInput(job.trigger, readEpochOffsetMinutes(job, options.ownerZone));
+  for (const task of plan.tasks.filter((planned) => !isSpentOneShot(planned))) {
+    const what = `v1 task schedule ${task.definitionID}`;
 
-    if (picked.kind === 'unrepresentable') {
-      lists.unrepresentable.push({ what, detail: picked.reason });
+    const picked = pickWaitInput(task.trigger, {
+      userZone,
+      epochOffsetMinutes: readEpochOffsetMinutes(task, options.ownerZone),
+    });
+
+    const issue =
+      picked.kind === 'unrepresentable'
+        ? picked.reason
+        : (pickTextRangeIssue(task) ?? pickNameIssue(task, names));
+
+    if (picked.kind === 'unrepresentable' || issue !== null) {
+      lists.unrepresentable.push({ what, detail: issue ?? '' });
 
       counts.unrepresentable += 1;
       continue;
     }
 
-    const textIssue = pickTextRangeIssue(job);
+    const wait = picked.input;
 
-    if (textIssue !== null) {
-      lists.unrepresentable.push({ what, detail: textIssue });
+    const v1TaskID =
+      task.v1TaskID !== null && soleTaskIDs.has(task.v1TaskID) ? task.v1TaskID : null;
 
-      counts.unrepresentable += 1;
-      continue;
-    }
-
-    const taskID = job.taskID !== null && soleTaskIDs.has(job.taskID) ? job.taskID : null;
-
-    const result = await writeCarriedAct(session, options, job, {
-      carried: { afterMs: job.afterMs, taskID },
-      input: buildScheduleInput(job, picked.input),
+    const result = await writeCarriedAct(session, options, task, {
+      carried: { afterMs: task.afterMs, taskID: v1TaskID },
+      input: buildCreateInput(task, wait),
     });
 
     const outcome = pickConversionOutcome(result);
 
-    if (outcome.jobID !== null) {
-      jobIDs.set(job.definitionID, outcome.jobID);
+    if (outcome.list !== 'unrepresentable') {
+      names.add(task.name.trim());
 
-      if (taskID !== null) {
-        keptTaskIDs.add(taskID);
+      hasMovedReport ||= task.hasDefaultReport;
+    }
+
+    if (outcome.taskID !== null) {
+      taskIDs.set(task.definitionID, outcome.taskID);
+
+      if (v1TaskID !== null) {
+        keptTaskIDs.add(v1TaskID);
       }
 
-      converted.set(outcome.jobID, {
-        definitionID: job.definitionID,
-        tools: job.tools,
-        trigger: picked.input,
-        afterMs: job.afterMs,
-        taskID,
+      converted.set(outcome.taskID, {
+        definitionID: task.definitionID,
+        actions: collectActions(task, wait),
+        isOngoing: task.isOngoing,
+        context: task.context,
+        wait,
+        afterMs: task.afterMs,
+        v1TaskID,
       });
     }
 
-    const missed =
-      outcome.jobID === null
-        ? null
-        : pickMissedRuns({
-            jobID: outcome.jobID,
-            given: picked.input,
-            afterMs: job.afterMs,
-            nowMs: options.readNowMs(),
-            ownerZone: options.ownerZone ?? 'UTC',
-          });
+    const detail = formatOutcomeDetail(outcome, {
+      wait,
+      afterMs: task.afterMs,
+      nowMs: options.readNowMs(),
+      userZone,
+    });
 
-    const idleMinutes =
-      'schedule' in picked.input ? (picked.input.schedule.idleMinutes ?? null) : null;
-
-    const detail = formatOutcomeDetail(outcome, job.afterMs, missed, idleMinutes);
-
-    lists[outcome.list].push({ what, detail });
+    lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
 
     counts[outcome.list] += 1;
   }
 
-  options.onJobs(jobIDs);
-  lists.unrepresentable.push(...collectUnkeptTasks(plan.jobs, keptTaskIDs, soleTaskIDs));
+  options.onTasks(taskIDs);
+
+  if (hasMovedReport) {
+    lists.unrepresentable.push(DEFAULT_REPORT_ITEM);
+  }
+
+  lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {
     ...lists,
@@ -281,9 +304,9 @@ async function runConversion(
   };
 }
 
-// The v1 tasks that exactly one schedule ran as last, so one job can keep each one's ID.
-function collectSoleTaskIDs(jobs: readonly PlannedJob[]): Set<string> {
-  const taskIDs = jobs.flatMap((job) => (job.taskID === null ? [] : [job.taskID]));
+// The v1 tasks that exactly one schedule ran as last, so one task can keep each one's ID.
+function collectSoleTaskIDs(tasks: readonly PlannedTask[]): Set<string> {
+  const taskIDs = tasks.flatMap((task) => (task.v1TaskID === null ? [] : [task.v1TaskID]));
 
   return new Set(
     taskIDs.filter((taskID) => taskIDs.indexOf(taskID) === taskIDs.lastIndexOf(taskID)),
@@ -356,8 +379,8 @@ function collectLimitItems(result: ConversionResult, meters: readonly SetMeter[]
 }
 
 // The zone's offset at the start of 1970, in minutes, which a minute schedule's steps count from.
-function readEpochOffsetMinutes(job: PlannedJob, ownerZone: string | null): number {
-  const schedule = isRecord(job.trigger) ? job.trigger['schedule'] : undefined;
+function readEpochOffsetMinutes(task: PlannedTask, ownerZone: string | null): number {
+  const schedule = isRecord(task.trigger) ? task.trigger['schedule'] : undefined;
   const zone = isRecord(schedule) ? schedule['zone'] : undefined;
   const timeZone = zone === 'owner' ? ownerZone : zone;
 
@@ -380,166 +403,180 @@ function readEpochOffsetMinutes(job: PlannedJob, ownerZone: string | null): numb
   return match.groups?.['sign'] === '-' ? -minutes : minutes;
 }
 
+// v1 named no definition apart from another, and v2 refuses a name that an open task has. A second
+// create with the same brief would move the first task to the second's times.
+function pickNameIssue(task: PlannedTask, names: ReadonlySet<string>): string | null {
+  return names.has(task.name.trim())
+    ? 'another v1 schedule with the same name already became a task; create this one again under another name'
+    : null;
+}
+
 interface CarriedAct {
-  readonly carried: CarriedJob;
+  readonly carried: CarriedTask;
   readonly input: Record<string, unknown>;
 }
 
-// Carries the job over only for its own act, so no later act reads it.
+// Carries the task over only for its own act, so no later act reads it.
 async function writeCarriedAct(
   session: ConversionSession,
   options: V1TasksOptions,
-  job: PlannedJob,
+  task: PlannedTask,
   act: CarriedAct,
 ): Promise<ConversionResult> {
-  options.carryJob(act.carried);
+  options.carryTask(act.carried);
 
   try {
-    return await session.act(job.definedBy ?? 'owner', 'tasks.schedule', act.input);
+    return await session.act(task.definedBy ?? 'owner', 'tasks.create', act.input);
   } finally {
-    options.carryJob(null);
+    options.carryTask(null);
   }
 }
 
-function buildScheduleInput(job: PlannedJob, trigger: object): Record<string, unknown> {
-  const hasLimits = job.limits.turns !== undefined || job.limits.dollars !== undefined;
+function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unknown> {
+  const hasLimits = task.limits.turns !== undefined || task.limits.dollars !== undefined;
+  const hasWholeContext = task.context.persona && task.context.memory;
+
+  const context = {
+    ...(task.context.persona ? {} : { persona: false }),
+    ...(task.context.memory ? {} : { memory: false }),
+  };
 
   return {
-    name: job.name,
-    brief: job.brief,
+    name: task.name,
+    brief: task.brief,
 
-    // Always named, since a job given no tools list gets every task tool.
-    tools: job.tools,
-    ...trigger,
-    ...(hasLimits ? { limits: job.limits } : {}),
+    actions: collectActions(task, wait),
+    when: wait,
+    ...(task.isOngoing ? { ongoing: true } : {}),
+    ...(hasWholeContext ? {} : { context }),
+    ...(hasLimits ? { limits: task.limits } : {}),
   };
+}
+
+// Always named, since a task given no list gets every tool that a task may use. A named list says what
+// the task may wait for too, past the times that every task may.
+function collectActions(task: PlannedTask, wait: TaskWait): readonly string[] {
+  return wait.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
 }
 
 function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
   if (result.kind === 'done') {
     const value = result.value;
-    const jobID = isRecord(value) && typeof value['jobID'] === 'string' ? value['jobID'] : null;
+    const taskID = isRecord(value) && typeof value['taskID'] === 'string' ? value['taskID'] : null;
 
-    // tasks.schedule hands back the job an earlier schedule with the same name and brief made.
-    if (isRecord(value) && value['isRepeat'] === true) {
-      return {
-        list: 'unrepresentable',
-        detail: 'another v1 schedule with the same name and brief already converted to a job',
-        jobID: null,
-      };
-    }
-
-    return { list: 'applied', detail: 'scheduled as a job', jobID };
+    return { list: 'applied', detail: 'created as a task', taskID };
   }
 
   if (result.kind === 'asked') {
     return {
       list: 'pending',
       detail: `waits for the owner as question ${result.questionShortID}`,
-      jobID: null,
+      taskID: null,
     };
   }
 
-  return { list: 'unrepresentable', detail: `${result.kind}: ${result.detail}`, jobID: null };
+  return { list: 'unrepresentable', detail: `${result.kind}: ${result.detail}`, taskID: null };
 }
 
 const ISO_MINUTES = 16;
 
-type SkipReason = Extract<MissedRuns, { readonly kind: 'skip' }>['reason'];
+type SkipReason = Extract<MissedTimes, { readonly kind: 'skip' }>['reason'];
 
 const SKIP_SENTENCES: Readonly<Record<SkipReason, string>> = {
   'catch-up-off': "the schedule doesn't catch up",
-  'too-late': "the newest is more than half the schedule's interval late",
-  'window-closed': 'the hours of the newest ended before it could run',
+  'too-late': 'its hours are over',
 };
 
-// What happened to the schedule, and for a job, the runs that fell due since v1 last handled it.
-function formatOutcomeDetail(
-  outcome: ConversionOutcome,
-  afterMs: number,
-  missed: MissedRuns | null,
-  idleMinutes: number | null,
-): string {
-  const from = `${new Date(afterMs).toISOString().slice(0, ISO_MINUTES)}Z`;
+interface OutcomeFacts {
+  readonly wait: TaskWait;
+  readonly afterMs: number;
+  readonly nowMs: number;
+  readonly userZone: string;
+}
+
+// What happened to the schedule, and for a task, the times that came due since v1 last handled it.
+function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): string {
+  const from = `${new Date(facts.afterMs).toISOString().slice(0, ISO_MINUTES)}Z`;
 
   if (outcome.list === 'pending') {
-    return `${outcome.detail}; once approved, its job counts its slots from then, so no run that fell due since v1 last handled it at ${from} runs`;
+    return `${outcome.detail}; once approved, its task counts its times from then, so no run that fell due since v1 last handled it at ${from} runs`;
   }
 
-  if (missed === null) {
+  if (outcome.taskID === null) {
     return outcome.detail;
   }
 
   const counted = `${outcome.detail}, counting from ${from}, when v1 last handled it`;
 
-  if (missed.kind === 'none' || missed.kind === 'unscheduled') {
+  if (facts.wait.on === 'conversation.quiet') {
+    return `${counted}; it runs once the conversation has been quiet for ${String(facts.wait.match.quietMinutes)} minutes between ${facts.wait.match.from} and ${facts.wait.match.to}`;
+  }
+
+  const missed = pickMissedTimes({ ...facts, wait: facts.wait });
+
+  if (missed.kind === 'none') {
     return `${counted}; no run fell due since`;
   }
 
-  const fell = `${String(missed.dueSlots)} ${missed.dueSlots === 1 ? 'run' : 'runs'} fell due since`;
+  const fell = `${String(missed.dueCount)} ${missed.dueCount === 1 ? 'run' : 'runs'} fell due since`;
 
-  if (missed.kind === 'catch-up') {
-    const quiet =
-      idleMinutes === null
-        ? ''
-        : `, once the conversation has been quiet for ${String(idleMinutes)} minutes, unless its hours end first`;
-
-    return `${counted}; ${fell}, and the job runs once for the newest when nixie starts${quiet}`;
-  }
-
-  return `${counted}; ${fell}, and none runs, because ${SKIP_SENTENCES[missed.reason]}`;
+  return missed.kind === 'catch-up'
+    ? `${counted}; ${fell}, and the task runs once for the newest when nixie starts`
+    : `${counted}; ${fell}, and none runs, because ${SKIP_SENTENCES[missed.reason]}`;
 }
 
-// The newest v1 task of each schedule whose job doesn't keep its ID. Its files stay in the v1
-// task's own scope, which no job reaches, and are never merged into another task's.
+// What the task goes without, for a schedule that became one or may once the owner approves it.
+function formatDropped(outcome: ConversionOutcome, task: PlannedTask): string {
+  return outcome.list === 'unrepresentable' || task.dropped.length === 0
+    ? ''
+    : `. Its v1 definition set what v2 leaves out: ${task.dropped.join('; ')}`;
+}
+
+// The newest v1 task of each schedule whose task doesn't keep its ID. Its files stay in the v1 task's
+// own scope, which no task reaches, and are never merged into another task's.
 function collectUnkeptTasks(
-  jobs: readonly PlannedJob[],
+  tasks: readonly PlannedTask[],
   keptTaskIDs: ReadonlySet<string>,
   soleTaskIDs: ReadonlySet<string>,
 ): ConversionItem[] {
-  return jobs.flatMap((job) => {
-    if (job.taskID === null || keptTaskIDs.has(job.taskID)) {
+  return tasks.flatMap((task) => {
+    if (task.v1TaskID === null || keptTaskIDs.has(task.v1TaskID)) {
       return [];
     }
 
-    return [{ what: `v1 task ${job.taskID}`, detail: pickUnkeptReason(job, soleTaskIDs) }];
+    return [
+      {
+        what: `v1 task ${task.v1TaskID}`,
+        detail: pickUnkeptReason(task, task.v1TaskID, soleTaskIDs),
+      },
+    ];
   });
 }
 
-function pickUnkeptReason(job: PlannedJob, soleTaskIDs: ReadonlySet<string>): string {
-  const kept = `so any of its files stay under tasks/${String(job.taskID)} with no task to reach them, and its history stays in imported history`;
+function pickUnkeptReason(
+  task: PlannedTask,
+  v1TaskID: string,
+  soleTaskIDs: ReadonlySet<string>,
+): string {
+  const kept = `so any of its files stay under tasks/${v1TaskID} with no task to reach them, and its history stays in imported history`;
 
-  if (isSpentOneShot(job)) {
-    return `its one-time schedule ${job.definitionID} already ran and becomes no job, ${kept}`;
+  if (isSpentOneShot(task)) {
+    return `its one-time schedule ${task.definitionID} already ran and becomes no task, ${kept}`;
   }
 
-  if (job.taskID !== null && !soleTaskIDs.has(job.taskID)) {
-    return `more than one v1 schedule ran as it last, so no job takes its ID, ${kept}`;
+  if (!soleTaskIDs.has(v1TaskID)) {
+    return `more than one v1 schedule ran as it last, so no task takes its ID, ${kept}`;
   }
 
-  return `its schedule ${job.definitionID} didn't convert to a job, ${kept}`;
+  return `its schedule ${task.definitionID} didn't convert to a task, ${kept}`;
 }
 
-// Each converted schedule's job is in the staged log once, as converted, and no other job is.
+// Each converted schedule's task is in the staged log once, as converted, and no other task is.
 async function readMismatches(
   target: StagedStore,
-  converted: ReadonlyMap<string, ConvertedJob>,
+  converted: ReadonlyMap<string, ConvertedTask>,
 ): Promise<readonly Mismatch[]> {
-  const staged = await target.read((tx) => readStagedJobs(tx));
+  const staged = await target.read((tx, log) => readStagedTasks(tx, log));
 
-  return collectJobMismatches(converted, staged);
-}
-
-async function readStagedJobs(tx: ReadTransaction): Promise<StagedJob[]> {
-  const rows = await EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_log')
-    .where('kind', '=', 'tasks.scheduled')
-    .select(['subject_id', 'clear'])
-    .execute();
-
-  return rows.map((row) => {
-    const clear: unknown = JSON.parse(row.clear);
-
-    return { jobID: row.subject_id, clear };
-  });
+  return collectTaskMismatches(converted, staged);
 }
