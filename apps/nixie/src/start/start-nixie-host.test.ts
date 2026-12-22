@@ -14,9 +14,13 @@ import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { AddToNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = mkdtempSync(join(tmpdir(), 'nixie-host-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -49,7 +53,9 @@ function setupTest() {
     const started = await startNixieHost({ ...config, rootKeyPath }, deps);
 
     if (started.kind === 'started') {
-      onTestFinished(() => started.nixie.stop());
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
     }
 
     return started;
