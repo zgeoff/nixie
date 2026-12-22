@@ -168,7 +168,7 @@ test('it opens a sandbox of its own for the transcript that a fresh start opens'
   ]);
 });
 
-test('it moves to a sandbox of its own once a compaction opens another transcript in the same step', async () => {
+test('it gives up the sandbox of a transcript once a compaction opens another in the same step', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
 
   const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
@@ -187,6 +187,26 @@ test('it moves to a sandbox of its own once a compaction opens another transcrip
 
   expect(ctx.guests.log).toStrictEqual([
     'open bed 1',
+    'remove bed',
+    'close bed 1',
+    `open ${after} 2`,
+    `close ${after} 2`,
+  ]);
+});
+
+test('it gives up the sandbox of a transcript once a rebuild opens another in the same step', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overflow', detail: 'prompt is too long' } }, { text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const after = String(ctx.requests[1]?.cacheKey);
+
+  expect(ctx.guests.log).toStrictEqual([
+    'open bed 1',
+    'remove bed',
     'close bed 1',
     `open ${after} 2`,
     `close ${after} 2`,

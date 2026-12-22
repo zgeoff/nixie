@@ -14,9 +14,9 @@ import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
-import { findFreshStart } from './find-fresh-start.ts';
 import { findOpened } from './find-opened.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { pickCacheKey } from './pick-cache-key.ts';
 import { pickNewsItems } from './pick-news-items.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Definitions, Opened, OpenedPayloads } from './types.ts';
@@ -39,6 +39,7 @@ export function buildModelRequest(
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
   const findInput = makeCallInputFinder(records, payloads);
+  const cacheKey = pickCacheKey(records, plan.threadID);
 
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -48,7 +49,7 @@ export function buildModelRequest(
 
   if (opening?.kind === 'renewed') {
     return {
-      cacheKey: opening.eventID,
+      cacheKey,
       system: plan.system,
       tools: plan.tools,
       messages: buildRenewedMessages(records, payloads, openingIndex, plan),
@@ -60,7 +61,7 @@ export function buildModelRequest(
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
     return {
-      cacheKey: findFreshStart(records)?.eventID ?? plan.threadID,
+      cacheKey,
       system: plan.system,
       tools: plan.tools,
       messages: [
@@ -91,7 +92,7 @@ export function buildModelRequest(
     ...collectMessages(sent, payloads, findInput, plan),
   ];
 
-  return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
+  return { cacheKey, system: plan.system, tools: plan.tools, messages };
 }
 
 // Finds the input of an answer's call, by the answer's event and the call's ID.

@@ -71,9 +71,17 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
     const parts = isSummary ? buildCompacted(ended, summary) : buildNoSummary(ended);
 
+    if (isSummary) {
+      await run.runtime.guests.giveUp(tx.wired, request.cacheKey);
+    }
+
     await appendLoopEvent(tx, run.thread.threadID, kind, parts);
     await writeRequestVerdict(tx, run, ended);
   });
+
+  if (isSummary) {
+    await run.runtime.guests.close();
+  }
 
   return 'continue';
 }

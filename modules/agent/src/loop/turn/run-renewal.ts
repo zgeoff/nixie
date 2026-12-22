@@ -8,6 +8,7 @@ import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
+import { pickCacheKey } from './pick-cache-key.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
@@ -39,6 +40,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
+  const oldKey = pickCacheKey(run.records, run.thread.threadID);
+
   await run.ctx.write(async (tx) => {
     const current = await readCurrentWords(tx, recent);
 
@@ -49,6 +52,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     const news = await readCurrentNews(tx, replayed);
 
     const newsSources = news.flatMap((item) => (item.source === undefined ? [] : [item.source]));
+
+    await run.runtime.guests.giveUp(tx.wired, oldKey);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },
@@ -62,6 +67,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
       ]),
     });
   });
+
+  await run.runtime.guests.close();
 
   return 'continue';
 }
