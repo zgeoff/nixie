@@ -15,6 +15,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `apps/`      | what a person runs: the `nixie` distribution, which wires every feature, and the web  |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would        |
+| `preview/`   | the throwaway test build of one pull request, outside the workspace                   |
 | `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                      |
 
 ## Packages

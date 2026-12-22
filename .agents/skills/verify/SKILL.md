@@ -1,9 +1,9 @@
 ---
 name: verify
 description:
-  'Uses nixie the way its user would with `bun verify`, on a local test build with a scripted model,
-  and records a verdict of what you checked. Load it before you check a change in the running app,
-  drive a feature or put the verdicts in a PR.'
+  "Uses nixie the way its user would with `bun verify`, on a pull request's preview or a local test
+  build with a scripted model, and records a verdict of what you checked. Load it before you check a
+  change in the running app, drive a feature or put the verdicts in a PR."
 metadata:
   wringer-template: 'sha256:e167803bf7f2'
   wringer-command: bun verify
@@ -81,6 +81,12 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 - Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
+- When your task names `preview`, check the pull request's preview, which is read-write and runs the
+  real model. Push and open the pull request before you check it, then attach with the steps in
+  [the preview setup](references/preview-setup.md). To check a later fix, push it and run
+  `attach --restart`, because a preview holds your edits only once you push them. Where a map has
+  `up --restart` for a fresh start, run `action reset-data`, then `sign-in`, because the reset signs
+  the browser out.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
@@ -102,6 +108,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   runs too, so record your own for each feature you check.
 - The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
   takes at most 1,440 minutes. Only `up --restart` sets it back.
+- Run `proposals`, `task`, `model input`, `model received`, `conversation turn`, `db query`,
+  `action script-reply` and `action advance-clock` on `local` only, because a preview serves none of
+  them. On `preview`, wait for the real model's reply, and judge the page alone. Name each effect
+  you could not read beyond the page in `--not-reached` of `done`.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by

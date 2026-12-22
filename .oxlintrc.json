@@ -268,15 +268,16 @@
         "message": "only modules/events seals data; seal through the event log"
       }
     ],
-    // The image check is a CI script with its own entry point: it drives docker, the network and
-    // the real clock to prove a built image, so it calls them directly. Moving it out of the app
-    // or behind ports is a later decision. The program that the send's kill test starts is also
+    // The image check and the preview check are CI scripts with their own entry points: they drive
+    // docker, the network and the real clock to prove a built image, so they call them directly. Moving
+    // them out of the app or behind ports is a later decision. The program that the send's kill test starts is also
     // its own entry point: it starts a host for the test that kills it.
     "zgeoff/no-unported-call": [
       "error",
       {
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
+          "apps/nixie/src/image/run-preview-check.ts",
           "apps/nixie/src/test-utils/recover/run-send-program.ts"
         ]
       }
@@ -306,7 +307,8 @@
             "allow": [
               "apps/nixie/src/start/",
               "apps/nixie/src/run-nixie-command.ts",
-              "apps/nixie/src/image/run-image-check.ts"
+              "apps/nixie/src/image/run-image-check.ts",
+              "apps/nixie/src/image/run-preview-check.ts"
             ],
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [

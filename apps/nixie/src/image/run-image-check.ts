@@ -1,13 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ContractClient } from '@heynixie/contract';
-import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
-import { createORPCClient } from '@orpc/client';
+import { readErrorStatus } from '@heynixie/contract';
 import invariant from 'tiny-invariant';
+import { buildCheckClient } from './build-check-client.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
 import { RUNNING_PREFIX } from './constants.ts';
-import type { RunResult, ServedObservations } from './types.ts';
+import { enrolCheckDevice } from './enrol-check-device.ts';
+import { parseOperatorCode } from './parse-operator-code.ts';
+import type { CheckConnection, RunResult, ServedObservations } from './types.ts';
 
 // Each container runs as a deployment should: read-only root, a tmpfs for SQLite's temp files, no
 // network and no capabilities.
@@ -154,6 +155,7 @@ async function runUntilStopped(
 async function runServedCheck(image: string, args: readonly string[]): Promise<ServedObservations> {
   const port = readFreePort();
   const url = `http://127.0.0.1:${String(port)}`;
+  const connection: CheckConnection = { url, clientName: 'image-check', fetch };
 
   const onHostNetwork = [
     ...args.map((arg) => (arg === 'none' ? 'host' : arg)),
@@ -168,12 +170,17 @@ async function runServedCheck(image: string, args: readonly string[]): Promise<S
   const run = await runUntilStopped(image, onHostNetwork, async (container) => {
     page = await fetch(url).then((response) => response.text());
 
-    const token = await enrolDevice(url, readOperatorCode(container));
-    const listed = await buildClient(url, token).operations.list({});
+    const token = await enrolCheckDevice(connection, {
+      clientActionID: crypto.randomUUID(),
+      code: readOperatorCode(container),
+      deviceName: 'Image check',
+    });
+
+    const listed = await buildCheckClient(connection, token).operations.list({});
 
     operations = listed.operations.map((listing) => listing.operation);
 
-    const refused = await buildClient(url, `other-${token}`)
+    const refused = await buildCheckClient(connection, `other-${token}`)
       .operations.list({})
       .catch((error: unknown) => error);
 
@@ -195,38 +202,7 @@ function readFreePort(): number {
 
 // The operator's command, run in the container as a deployment's operator would.
 function readOperatorCode(container: string): string {
-  const printed = runDocker(['exec', container, 'nixie', 'enrol-code']).output;
-  const code = /^enrolment code (?<code>\S+),/u.exec(printed)?.groups?.['code'];
-
-  invariant(code !== undefined, `nixie enrol-code printed no code: ${printed}`);
-
-  return code;
-}
-
-async function enrolDevice(url: string, code: string): Promise<string> {
-  const enrolled = await buildClient(url, null).session.enrol({
-    clientActionID: crypto.randomUUID(),
-    code,
-    deviceName: 'Image check',
-    tokenDelivery: 'bearer',
-  });
-
-  invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
-
-  return enrolled.token;
-}
-
-function buildClient(url: string, token: string | null) {
-  return createORPCClient<ContractClient>(
-    buildRPCLink({
-      baseURL: url,
-      fetch: (input, init) => fetch(input, init),
-      headers: {
-        [clientHeaderName]: 'image-check',
-        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
-      },
-    }),
-  );
+  return parseOperatorCode(runDocker(['exec', container, 'nixie', 'enrol-code']).output);
 }
 
 if (import.meta.main) {

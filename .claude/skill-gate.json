@@ -52,6 +52,10 @@
     {
       "match": "verify/**",
       "skills": ["verify"]
+    },
+    {
+      "match": "preview/**",
+      "skills": ["verify"]
     }
   ]
 }

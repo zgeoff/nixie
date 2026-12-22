@@ -1,4 +1,5 @@
-import { RUNNING_PREFIX, SERVED_OPERATIONS } from './constants.ts';
+import { collectClientFailures } from './collect-client-failures.ts';
+import { RUNNING_PREFIX } from './constants.ts';
 import type { ImageObservations } from './types.ts';
 
 const DATA_PATH = '/data/nixie.db';
@@ -76,17 +77,7 @@ function collectServedFailures(seen: ImageObservations): string[] {
     );
   }
 
-  if (!served.page.includes('<div id="root">')) {
-    failures.push(
-      `${served.url} did not serve the web client's page: ${served.page.slice(0, 200)}`,
-    );
-  }
-
-  const missing = SERVED_OPERATIONS.filter((operation) => !served.operations.includes(operation));
-
-  if (missing.length > 0) {
-    failures.push(`a signed-in device did not list ${missing.join(', ')}`);
-  }
+  failures.push(...collectClientFailures(served));
 
   if (served.refusedStatus !== 401) {
     failures.push(`a wrong session token got ${String(served.refusedStatus)}, not 401`);

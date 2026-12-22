@@ -13,6 +13,13 @@ import { enrolCodeCommand } from './enrol-code-command.ts';
 import { controlRoutes } from './harness/control-routes.ts';
 import { modelInputCommand } from './model-input-command.ts';
 import { postControl } from './post-control.ts';
+import { checkPreviewCommit } from './preview/check-preview-commit.ts';
+import { createPreviewHost } from './preview/create-preview-host.ts';
+import { makeCachedRead } from './preview/make-cached-read.ts';
+import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
+import { readPullRequest } from './preview/read-pull-request.ts';
+import { readServedCommit } from './preview/read-served-commit.ts';
+import { runDataReset } from './preview/run-data-reset.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
@@ -27,6 +34,9 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
 export function createVerifyRegistry(): Wringer {
+  const pullRequest = makeCachedRead(readPullRequest);
+  const previewHost = createPreviewHost(process.env, pullRequest);
+
   return createWringer({ name: 'nixie-verify' })
     .use(browser({}))
     .use(http({}))
@@ -51,10 +61,24 @@ export function createVerifyRegistry(): Wringer {
         stream: () => ({}),
       },
     })
+    .target('preview', {
+      evidence: 'upload',
+      mode: 'attach',
+      access: 'read-write',
+      refusalHint,
+      host: previewHost,
+      endpoints: () => readPreviewEndpoints(pullRequest),
+      revision: () => readServedCommit(previewHost),
+      drivers: {
+        browser: () => ({}),
+        http: () => ({ healthPath: '/health/ready' }),
+      },
+    })
     .hook(
       'upload',
       createHostUploader({ urlEnv: 'CLOUD_FILES_URL', tokenEnv: 'CLOUD_FILES_TOKEN' }),
     )
+    .secret('NIXIE_PREVIEW_SSH', 'NIXIE_PREVIEW_IMP_EXEC')
     .action({
       name: 'script-reply',
       summary:
@@ -74,6 +98,21 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.advanceClock.input,
       data: controlRoutes.advanceClock.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
+    })
+    .action({
+      name: 'reset-data',
+      summary:
+        'Empty the preview: nixie restarts on an empty store. It signs the browser out, so run `sign-in` again',
+      effect: 'write',
+      targets: ['preview'],
+      input: z.strictObject({}),
+      data: z.strictObject({}),
+      timeoutMs: 180_000,
+      run: async (_input, ctx) => {
+        await runDataReset(ctx);
+
+        return {};
+      },
     })
     .command({
       path: ['conversation', 'turn'],
@@ -114,11 +153,14 @@ export function createVerifyRegistry(): Wringer {
     .command(modelInputCommand)
     .check({
       name: 'nixie',
-      targets: ['local'],
+      targets: ['local', 'preview'],
       input: z.strictObject({}),
       data: z.strictObject({ commit: z.string() }),
+
+      // the preview's container hashes each source file it holds
       timeoutMs: 60_000,
-      run: (_input, ctx) => checkHarness(ctx.drivers.http),
+      run: (_input, ctx) =>
+        ctx.target === 'preview' ? checkPreviewCommit(previewHost) : checkHarness(ctx.drivers.http),
     })
     .feature(...verifyFeatures)
     .build();
