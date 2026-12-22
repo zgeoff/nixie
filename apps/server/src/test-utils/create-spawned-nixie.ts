@@ -36,7 +36,7 @@ import {
   startScriptedModel,
   waitForCondition,
 } from '@heynixie/testing';
-import { pick, toExactOptional } from '@zgeoff/std';
+import { ignoreRejection, pick, toExactOptional } from '@zgeoff/std';
 import { z } from 'zod';
 import type { NixieOperationArgs } from '../part/build-nixie-operation-schemas';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
@@ -362,7 +362,8 @@ function startLogReader(dataDir: string, stack: AsyncDisposableStack): LogReader
     const inode = statSync(path, { throwIfNoEntry: false })?.ino ?? null;
 
     if (reader.db !== null && inode !== null && inode !== reader.inode) {
-      void reader.db.destroy();
+      ignoreRejection(reader.db.destroy(), 'nothing reads the old handle again');
+
       reader.db = null;
     }
 
@@ -423,9 +424,12 @@ function startSweepReads(
     start: (faultPoints = []) => {
       const nixie = crashHarness.start([...faultPoints, { point: 'test.swept' }]);
 
-      void readSweptState(nixie, reader, (state) => {
-        states.push(state);
-      });
+      ignoreRejection(
+        readSweptState(nixie, reader, (state) => {
+          states.push(state);
+        }),
+        'a failed read leaves nixie held at its sweep, which fails the test',
+      );
 
       return trackSpawnedNixieProcess(nixie, launch.files);
     },
@@ -460,11 +464,14 @@ function trackSpawnedNixieProcess(
 ): SpawnedNixieProcess {
   const state = { hasExited: false };
 
-  void (async () => {
-    await nixie.exited;
+  ignoreRejection(
+    (async () => {
+      await nixie.exited;
 
-    state.hasExited = true;
-  })();
+      state.hasExited = true;
+    })(),
+    'the exit of a process never rejects',
+  );
 
   const readOutput = () => `${nixie.readStdout()}${nixie.readStderr()}`;
 
@@ -487,9 +494,7 @@ function trackSpawnedNixieProcess(
 
   const ready = rejectOnStartRetry(waitForReady(waitForLogEvent), nixie, state);
 
-  // A test that never waits for ready, such as one that stops nixie before it gets there, leaves
-  // the rejection unobserved.
-  void Promise.allSettled([ready]);
+  ignoreRejection(ready, 'a test that stops nixie before it is ready never waits for ready');
 
   return {
     ...nixie,

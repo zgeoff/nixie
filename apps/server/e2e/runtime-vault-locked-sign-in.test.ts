@@ -7,6 +7,7 @@ import {
   startE2ENixie,
 } from '@heynixie/server/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
@@ -147,10 +148,13 @@ async function setupTest() {
     { when: isTurn, text: 'I am signed in.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Sign in to the library card in your browser.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Sign in to the library card in your browser.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   // The turn opens the browser before it asks to sign in, which took over 5 s on a busy CI runner.
   const item = await waitFor(

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { encodeFrame } from '../frame/encode-frame';
 import { makeFrameDecoder } from '../frame/make-frame-decoder';
 import { decodeComputerGuestFrame } from './decode-computer-guest-frame';
@@ -327,7 +328,11 @@ test('it passes a VNC frame to its handler while a request is running, and sends
     {
       onVNCFrame: (frame, send) => {
         received.push(frame);
-        void send({ kind: 'vnc-close', stream: frame.stream });
+
+        ignoreRejection(
+          send({ kind: 'vnc-close', stream: frame.stream }),
+          'a frame that is not sent leaves the test without the frame it waits for',
+        );
       },
     },
   );

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, runHostCommand, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -106,7 +107,10 @@ test("it shreds the conversation's transcript that a tool copied a text into, an
 
   await first.request('addLoopReplies', { replies: [readAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Read my newest text.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Read my newest text.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const readEnded = await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -116,7 +120,10 @@ test("it shreds the conversation's transcript that a tool copied a text into, an
 
   await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Forget that text.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Forget that text.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const forgetEnded = await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -143,7 +150,10 @@ test("it shreds the conversation's transcript that a tool copied a text into, an
 
   await second.request('addLoopReplies', { replies: [textAnswer] });
 
-  void second.request('sendMessage', { thread: 'conversation', text: 'What did my text say?' });
+  ignoreRejection(
+    second.request('sendMessage', { thread: 'conversation', text: 'What did my text say?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -298,7 +308,10 @@ test("it holds the turn's step in flight when the forget.message call of its own
 
   await first.request('addLoopReplies', { replies: [forgetAnswer, heldAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the shed code.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Forget the shed code.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const proposed = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'policy.action_proposed',
@@ -496,7 +509,10 @@ test('it holds a step whose tool round a forget cut between 2 calls, and the nex
   await first.request('arm', { point: 'erasure.turn_inputs_removed', times: 1 });
   await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the parcel text.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Forget the parcel text.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const forgetEnded = await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -509,7 +525,10 @@ test('it holds a step whose tool round a forget cut between 2 calls, and the nex
   await first.request('arm', { point: 'time.now.running', times: 2 });
   await first.request('addLoopReplies', { replies: [roundAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const firstClock = await first.waitForArrival('time.now.running');
 
@@ -697,7 +716,10 @@ test('it queues no action from a step that a forget cut while its queued call wa
   await first.request('arm', { point: 'erasure.turn_inputs_removed', times: 1 });
   await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the parcel text.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Forget the parcel text.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const forgetEnded = await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -710,7 +732,10 @@ test('it queues no action from a step that a forget cut while its queued call wa
   await first.request('arm', { point: 'queue.commit.before', times: 1 });
   await first.request('addLoopReplies', { replies: [sendAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the hedge notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the hedge notes.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const queuing = await first.waitForArrival('queue.commit.before');
 
@@ -819,7 +844,10 @@ test("it leaves only the session cleanup's unscoped invalidation on the conversa
 
   await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the kiln key.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Forget the kiln key.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const proposed = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'policy.action_proposed',
@@ -846,7 +874,10 @@ test("it leaves only the session cleanup's unscoped invalidation on the conversa
 
   await first.request('addLoopReplies', { replies: [textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Is the kiln on?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Is the kiln on?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.advanceUntilRecord(
     10_000,

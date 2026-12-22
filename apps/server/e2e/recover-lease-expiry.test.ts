@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectUnvoidedReplies, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -17,7 +18,11 @@ test('it lets runner B take an expired lease at the next generation, and commits
   await nixie.ready;
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const runnerA = await nixie.waitForArrival('claim.after', 'conversation');
 
@@ -81,7 +86,10 @@ test('it expires the lease of a killed nixie on restart, runs the task once, and
   await first.request('finishTask', { taskID: finishedID });
   await ctx.nixie.waitForRecord((record) => record.stepKey === `${finishedID}:2`);
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('claim.after', 'conversation');
   await first.kill();

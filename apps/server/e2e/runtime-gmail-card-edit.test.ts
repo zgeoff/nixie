@@ -8,6 +8,7 @@ import {
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
@@ -53,10 +54,13 @@ async function setupTest() {
       { when: isCallTurn, text: 'I asked first.' },
     );
 
-    void process.request('sendMessage', {
-      thread: 'conversation',
-      text: 'Email sam@example.org the plum notes.',
-    });
+    ignoreRejection(
+      process.request('sendMessage', {
+        thread: 'conversation',
+        text: 'Email sam@example.org the plum notes.',
+      }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const listed = await waitFor(async () => {
       const items = await api.client.approvals.listItems();
@@ -226,7 +230,7 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
     clientActionID: crypto.randomUUID(),
   });
 
-  void Promise.allSettled([answering]);
+  ignoreRejection(answering, 'the test kills nixie, which can end the request with no answer');
 
   await asked.process.waitForArrival('attempt.result.before');
   await asked.process.kill();

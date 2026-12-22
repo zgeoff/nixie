@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeLostLatch } from './make-lost-latch';
 
 function setupTest() {
@@ -21,7 +22,8 @@ function setupTest() {
 test('it holds while the mark is written', () => {
   const ctx = setupTest();
 
-  void ctx.latch.loseCount();
+  ignoreRejection(ctx.latch.loseCount(), 'the write stays open for the whole test');
+
   expect(ctx.latch.isHeld()).toBeTrue();
 });
 

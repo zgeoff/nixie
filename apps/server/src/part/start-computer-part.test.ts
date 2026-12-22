@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { WidgetSolution } from '@heynixie/connectors/computer';
 import { createOwnValueSet } from '@heynixie/credentials';
 import { buildStubSandboxes, setupTestRecorder } from '@heynixie/sandbox/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
@@ -72,14 +73,17 @@ test("it asks the CAPTCHA service through the server's fetch and waits on the se
 
   let answer: WidgetSolution | undefined;
 
-  void (async () => {
-    answer = await ctx.solver?.solveWidget({
-      family: 'turnstile',
-      siteKey: 'site-key-a',
-      pageURL: 'https://forms.example/signup',
-      waitMs: 60_000,
-    });
-  })();
+  ignoreRejection(
+    (async () => {
+      answer = await ctx.solver?.solveWidget({
+        family: 'turnstile',
+        siteKey: 'site-key-a',
+        pageURL: 'https://forms.example/signup',
+        waitMs: 60_000,
+      });
+    })(),
+    'a failed solve leaves no answer, which fails the test',
+  );
 
   await runClockUntil(ctx.clock, () => answer !== undefined, { maxMs: 60_000 });
 

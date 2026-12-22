@@ -1,4 +1,4 @@
-import { waitForSettled } from '@heynixie/async';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpExec } from '../types';
 
 export function createPendingExec(
@@ -13,10 +13,18 @@ export function createPendingExec(
   const started = waitForStarted(starting);
   const exit = waitForExit(starting);
 
-  void waitForSettled(started);
-  void waitForSettled(exit);
-  void startOutput(starting, 'stdout', stdout.writable);
-  void startOutput(starting, 'stderr', stderr.writable);
+  ignoreRejection(started, 'whoever waits for the start gets the failure');
+  ignoreRejection(exit, 'whoever waits for the exit gets the failure');
+
+  ignoreRejection(
+    startOutput(starting, 'stdout', stdout.writable),
+    'a failed output aborts its stream',
+  );
+
+  ignoreRejection(
+    startOutput(starting, 'stderr', stderr.writable),
+    'a failed output aborts its stream',
+  );
 
   return {
     started,
@@ -32,8 +40,15 @@ export function createPendingExec(
 
       await exec.closeStdin();
     },
-    sendSignal: (signal) => void sendSignalOnStart(starting, signal),
-    close: () => void stopOnStart(starting),
+    sendSignal: (signal) => {
+      ignoreRejection(
+        sendSignalOnStart(starting, signal),
+        'an exec that never starts takes no signal',
+      );
+    },
+    close: () => {
+      ignoreRejection(stopOnStart(starting), 'an exec that never starts has nothing to close');
+    },
     exit,
   };
 }

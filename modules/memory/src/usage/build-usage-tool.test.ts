@@ -4,6 +4,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
 import { buildMemoryTools } from '../memory/build-memory-tools';
@@ -99,10 +100,9 @@ async function setupTest() {
       testToolTextValues,
     );
 
-    void callToolWith(
-      { ...toolCallOptions, registry: interruptedRegistry },
-      'memory.recall',
-      input,
+    ignoreRejection(
+      callToolWith({ ...toolCallOptions, registry: interruptedRegistry }, 'memory.recall', input),
+      'the call never finishes, as if it were cut off',
     );
 
     await recalledOnce.promise;

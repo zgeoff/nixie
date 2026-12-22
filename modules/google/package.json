@@ -31,6 +31,7 @@
     "@heynixie/egress": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/mock-server": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:",
     "msw": "catalog:"
   }

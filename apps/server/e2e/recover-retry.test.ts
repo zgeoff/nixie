@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -30,7 +31,10 @@ test('it resumes the retry schedule across a restart and fails the action on the
     ),
   );
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('attempt.result.after');
   await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:2');
@@ -158,7 +162,11 @@ test('it marks a retry unknown when nixie dies after its attempt record, and nev
   );
 
   ctx.nixie.provider.addReplies({ kind: 'refused_retryable', reason: 'rate limited' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'action.retry_scheduled');
   await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:2');

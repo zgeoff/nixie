@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildStubPoolWork } from './build-stub-pool-work';
 
 test('it claims the queued work in order, then finds none', async () => {
@@ -26,7 +27,8 @@ test('it holds a run in flight until released', () => {
   const work = buildStubPoolWork([]);
 
   onTestFinished(work.releaseAll);
-  void work.run('a');
+  ignoreRejection(work.run('a'), 'the run stays in flight until the test releases it');
+
   expect([...work.running.keys()]).toStrictEqual(['a']);
 });
 

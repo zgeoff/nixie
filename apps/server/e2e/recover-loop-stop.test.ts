@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 
@@ -57,7 +58,10 @@ test('it stores nothing after a stop mid-request, stops the guest before the hel
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const sent = await nixie.waitForArrival('loop.request.sent');
   const guestsAtSend = await nixie.request('countLoopGuests', null);
@@ -172,7 +176,10 @@ test('it stores nothing after a stop while a tool runs, has no guest alive at th
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What time is it?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const running = await nixie.waitForArrival('time.now.running');
   const stopped = await nixie.request('controlTask', { taskID: 'conversation', control: 'stop' });

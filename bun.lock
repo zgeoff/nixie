@@ -482,6 +482,7 @@
       },
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
     },
     "guests/loop": {
@@ -617,6 +618,9 @@
       "dependencies": {
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/std": "catalog:",
       },
     },
     "modules/actions": {
@@ -956,6 +960,7 @@
         "@heynixie/egress": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/mock-server": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
         "msw": "catalog:",
       },

@@ -12,6 +12,7 @@ import {
 } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { createORPCClient } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 test('it backs up a running server and restores it into an empty data directory through the nixie executable, and the restarted server starts paused and takes no step until nixie resumes', async () => {
@@ -39,7 +40,11 @@ test('it backs up a running server and restores it into an empty data directory 
   await server.request('arm', { point: 'step.commit.before', workID: 'conversation' });
 
   nixie.model.addReplies({ text: 'Lime-reply-2VB6' });
-  void server.request('sendMessage', { thread: 'conversation', text: 'Lime-message-9HD4' });
+
+  ignoreRejection(
+    server.request('sendMessage', { thread: 'conversation', text: 'Lime-message-9HD4' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await server.waitForArrival('step.commit.before');
 

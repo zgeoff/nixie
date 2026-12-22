@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createTestClient, makeHasTool, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
@@ -90,10 +91,13 @@ test('it signs in to the page at once, with no card, and the password reaches no
     { when: ctx.isTurn, text: 'I am signed in.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Sign in to the library card in your browser.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Sign in to the library card in your browser.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const outcome = await nixie.waitForRecord(
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'account.sign_in',
@@ -190,10 +194,13 @@ test('it signs in to the page once you approve the card a rule asks for, and the
     { when: ctx.isTurn, text: 'I am signed in.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Sign in to the library card in your browser.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Sign in to the library card in your browser.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await waitFor(async () => {
     const items = await api.client.approvals.listItems();
@@ -282,10 +289,13 @@ test('it refuses a sign-in to an account no entry holds and writes no card', asy
     { when: ctx.isTurn, text: 'There is no such account.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Sign in to the library card in your browser.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Sign in to the library card in your browser.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await waitFor(() => {
     const refusals = nixie.model.requests.map((request) => JSON.stringify(request.body));

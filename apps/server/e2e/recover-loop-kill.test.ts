@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { serializeInput } from '@heynixie/models';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -46,7 +47,10 @@ test('it sends the same input again after a host kill between the first request 
   await first.request('arm', { point: 'loop.request.stored', times: 1 });
   await first.request('addLoopReplies', { replies: [textAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.request.stored');
   await first.kill();
@@ -360,7 +364,11 @@ test.each([
 
     await first.request('addLoopReplies', { replies: [roundAnswer, cutAnswer] });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
+
     const released = { count: 0 };
 
     while (released.count < row.arrival - 1) {
@@ -404,7 +412,10 @@ test.each([
       (record) => record.kind === 'model.session_invalidated' && record.thread === 'conversation',
     );
 
-    void second.request('sendMessage', { thread: 'conversation', text: 'What did you send?' });
+    ignoreRejection(
+      second.request('sendMessage', { thread: 'conversation', text: 'What did you send?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     await ctx.nixie.advanceUntilRecord(
       10_000,
@@ -608,7 +619,10 @@ test("it settles a queued send as its queue action after a host kill between the
   await first.request('arm', { point: 'queue.commit.after', times: 1 });
   await first.request('addLoopReplies', { replies: [roundAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('queue.commit.after');
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startSocketProxy } from '@heynixie/egress/address';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { startDesktop } from './start-desktop';
 
 async function setupTest() {
@@ -109,8 +110,10 @@ test('it lets a second guest reach its first frame over the files that the first
     1_000_000,
     {
       onReady: (asks) => {
-        // the input closes before any answer comes, which rejects the ask
-        void Promise.allSettled([asks.askScan('https://example.test/')]);
+        ignoreRejection(
+          asks.askScan('https://example.test/'),
+          'the input closes before any answer comes',
+        );
       },
     },
   );

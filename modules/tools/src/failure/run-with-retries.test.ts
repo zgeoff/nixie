@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -52,26 +53,40 @@ function setupTest(steps: readonly Step[], overrides: { maxAttempts?: number } =
     clock,
     finished,
     start: () => {
-      void (async () => {
-        const outcome = await runWithRetries(attempt, {
-          clock,
-          config: { maxAttempts: overrides.maxAttempts ?? 3, budgetMs: 15_000, detailChars: 1000 },
-          random: () => 0.5,
-        });
+      ignoreRejection(
+        (async () => {
+          const outcome = await runWithRetries(attempt, {
+            clock,
+            config: {
+              maxAttempts: overrides.maxAttempts ?? 3,
+              budgetMs: 15_000,
+              detailChars: 1000,
+            },
+            random: () => 0.5,
+          });
 
-        finished.push({ outcome, atMs: clock.now() - startedAtMs });
-      })();
+          finished.push({ outcome, atMs: clock.now() - startedAtMs });
+        })(),
+        'a failed call leaves no result, which fails the test',
+      );
     },
     run: async (): Promise<Finished[]> => {
-      void (async () => {
-        const outcome = await runWithRetries(attempt, {
-          clock,
-          config: { maxAttempts: overrides.maxAttempts ?? 3, budgetMs: 15_000, detailChars: 1000 },
-          random: () => 0.5,
-        });
+      ignoreRejection(
+        (async () => {
+          const outcome = await runWithRetries(attempt, {
+            clock,
+            config: {
+              maxAttempts: overrides.maxAttempts ?? 3,
+              budgetMs: 15_000,
+              detailChars: 1000,
+            },
+            random: () => 0.5,
+          });
 
-        finished.push({ outcome, atMs: clock.now() - startedAtMs });
-      })();
+          finished.push({ outcome, atMs: clock.now() - startedAtMs });
+        })(),
+        'a failed call leaves no result, which fails the test',
+      );
 
       await runClockUntil(clock, () => finished.length === 1, { maxMs: 60_000, stepMs: 500 });
 
@@ -293,22 +308,25 @@ test('#runWithRetries waits for an aborted attempt to settle before it returns',
   const finished: ToolOutcome[] = [];
   const signals: AbortSignal[] = [];
 
-  void (async () => {
-    const outcome = await runWithRetries(
-      (signal) => {
-        signals.push(signal);
+  ignoreRejection(
+    (async () => {
+      const outcome = await runWithRetries(
+        (signal) => {
+          signals.push(signal);
 
-        return open.promise;
-      },
-      {
-        clock,
-        config: { maxAttempts: 3, budgetMs: 15_000, detailChars: 1000 },
-        random: () => 0.5,
-      },
-    );
+          return open.promise;
+        },
+        {
+          clock,
+          config: { maxAttempts: 3, budgetMs: 15_000, detailChars: 1000 },
+          random: () => 0.5,
+        },
+      );
 
-    finished.push(outcome);
-  })();
+      finished.push(outcome);
+    })(),
+    'a failed call leaves no result, which fails the test',
+  );
 
   await waitFor(() => clock.countPending() === 1);
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie({ isLoopGuestScripted: true });
@@ -36,7 +37,10 @@ test('it sends the request a step error failed again only after its retry delay,
 
   await first.request('addLoopReplies', { replies: [{ kind: 'close' }] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const errored = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.step_errored' && record.thread === 'conversation',
@@ -130,7 +134,10 @@ test('it holds the conversation for you with its third request open after 3 host
 
   await first.request('addLoopReplies', { replies: [heldAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.request.sent');
   await first.kill();
@@ -217,7 +224,10 @@ test('it holds the conversation for you after its guest dies at 3 requests in a 
     replies: [{ kind: 'close' }, { kind: 'close' }, { kind: 'close' }],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.advanceUntilRecord(
     60_000,

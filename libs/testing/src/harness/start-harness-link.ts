@@ -1,4 +1,5 @@
 import { setImmediate } from 'node:timers/promises';
+import { ignoreRejection } from '@zgeoff/std';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
@@ -82,7 +83,10 @@ export function startHarnessLink(
       return;
     }
 
-    void runRequest(channel, operations, message);
+    ignoreRejection(
+      runRequest(channel, operations, message),
+      'a failed operation answers with its error, and a closed channel has no reader',
+    );
   });
 
   return {

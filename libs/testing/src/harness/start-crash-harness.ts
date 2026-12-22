@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { NixieProcess } from '../nixie/start-nixie-process';
 import { startNixieProcess } from '../nixie/start-nixie-process';
 import type { FaultPointArm } from '../types';
@@ -52,7 +53,10 @@ export function startCrashHarness(options: CrashHarnessOptions): CrashHarness {
         faultPoints,
       });
 
-      void updateTracked(processes, nixie);
+      ignoreRejection(
+        updateTracked(processes, nixie),
+        'a nixie that never got ready still leaves the list when it exits',
+      );
 
       return nixie;
     },

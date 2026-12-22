@@ -41,10 +41,15 @@ async function setupTest() {
       probeSecret: (name: string) => Promise.resolve(held.has(name)),
 
       // like the broker adapter: a secret with no value must already be held
-      addSecret: (secret: SecretSpec) =>
-        secret.value === null && !held.has(secret.name)
-          ? Promise.reject(new Error(`impd holds no secret ${secret.name}`))
-          : Promise.resolve(void added.push(secret)),
+      addSecret: (secret: SecretSpec) => {
+        if (secret.value === null && !held.has(secret.name)) {
+          return Promise.reject(new Error(`impd holds no secret ${secret.name}`));
+        }
+
+        added.push(secret);
+
+        return Promise.resolve();
+      },
     },
   };
 }

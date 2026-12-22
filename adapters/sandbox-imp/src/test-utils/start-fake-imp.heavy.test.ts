@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { memoryKillsArgv } from '../memory/memory-kills-argv';
 import { rebindSecret, seedSecret } from './seed-secret';
 import { startFakeImp } from './start-fake-imp';
@@ -44,7 +45,10 @@ test('it returns an exec handle during an idle sleep and starts the exec once th
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.imp.startIdleSleep('harbour', snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep('harbour', snapshot.promise),
+    'whatever needs the imp awake awaits the same sleep',
+  );
 
   const exec = await ctx.imp.port.openExec('harbour', ['true'], {
     env: {},
@@ -251,7 +255,11 @@ test('it holds a wake and an exec until an idle sleep ends, then wakes the imp o
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.imp.startIdleSleep('harbour', snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep('harbour', snapshot.promise),
+    'whatever needs the imp awake awaits the same sleep',
+  );
+
   const wake = ctx.imp.port.wakeImp('harbour');
 
   const exec = ctx.imp.port.openExec('harbour', ['true'], {
@@ -447,7 +455,10 @@ test('it holds the memory kills read until an idle sleep ends', async () => {
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.imp.startIdleSleep('harbour', snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep('harbour', snapshot.promise),
+    'whatever needs the imp awake awaits the same sleep',
+  );
 
   const exec = await ctx.imp.port.openExec('harbour', memoryKillsArgv, {
     env: {},

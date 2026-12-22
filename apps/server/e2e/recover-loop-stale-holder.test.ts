@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -62,7 +63,10 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const staleRequest = await nixie.waitForArrival('loop.request.sent');
 
@@ -188,7 +192,10 @@ test('it stores no result of a direct tool that a step was running when it lost 
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What time is it?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const staleTool = await nixie.waitForArrival('time.now.running');
 

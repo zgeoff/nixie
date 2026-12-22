@@ -10,6 +10,7 @@ import type {
   SpawnSpec,
 } from '@heynixie/sandbox';
 import { requireSandboxSpec, startExecStream } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 
 export type StubGuest = (
   stdin: ReadableStream<Uint8Array>,
@@ -292,7 +293,10 @@ function startGuest(guest: StubGuest, isStopIgnored: boolean): ProcessIO {
   const exit = Promise.withResolvers<ExecExit>();
   const process = { stdout: stdout.writable.getWriter(), exit };
 
-  void runGuest(guest, stdin.readable, process);
+  ignoreRejection(
+    runGuest(guest, stdin.readable, process),
+    'a guest that throws exits with code 1',
+  );
 
   return {
     stdout: stdout.readable,
@@ -302,7 +306,10 @@ function startGuest(guest: StubGuest, isStopIgnored: boolean): ProcessIO {
     exit: exit.promise,
     stop: () => {
       if (!isStopIgnored) {
-        void stopProcess(process, { code: null, signal: 'SIGTERM' });
+        ignoreRejection(
+          stopProcess(process, { code: null, signal: 'SIGTERM' }),
+          'an output that is closed already needs no close',
+        );
       }
     },
   };

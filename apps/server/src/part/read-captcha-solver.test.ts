@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { WidgetSolution } from '@heynixie/connectors/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildRecordingFetch } from '../test-utils/build-recording-fetch';
 import { readCaptchaSolver } from './read-captcha-solver';
@@ -46,14 +47,17 @@ test('it asks the service through the fetch it is given and waits on the clock i
   const ctx = setupTest();
   let answer: WidgetSolution | undefined;
 
-  void (async () => {
-    answer = await ctx.solver?.solveWidget({
-      family: 'turnstile',
-      siteKey: 'site-key-a',
-      pageURL: 'https://forms.example/signup',
-      waitMs: 60_000,
-    });
-  })();
+  ignoreRejection(
+    (async () => {
+      answer = await ctx.solver?.solveWidget({
+        family: 'turnstile',
+        siteKey: 'site-key-a',
+        pageURL: 'https://forms.example/signup',
+        waitMs: 60_000,
+      });
+    })(),
+    'a failed solve leaves no answer, which fails the test',
+  );
 
   await runClockUntil(ctx.clock, () => answer !== undefined, { maxMs: 60_000 });
 

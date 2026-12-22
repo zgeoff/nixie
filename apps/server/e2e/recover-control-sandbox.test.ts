@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import { isConversationTurn } from '../src/test-utils/is-conversation-turn';
 
 async function setupTest() {
@@ -90,7 +91,10 @@ test.each([
       })),
     );
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'When is high tide?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'When is high tide?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const created = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',
@@ -110,7 +114,10 @@ test.each([
     await ctx.nixie.harness.advance(0, { settle: true, settleTimeoutMs: 10_000 });
     await first.request('arm', { point: 'control.commit.before', kind: 'task', workID: taskID });
 
-    void first.request('controlTask', { taskID, control: row.control });
+    ignoreRejection(
+      first.request('controlTask', { taskID, control: row.control }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival('control.commit.before', taskID);
     await first.kill();
@@ -230,7 +237,10 @@ test.each([
       { text: 'Noted.', when: (body) => !isConversationTurn(body) },
     );
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'When is high tide?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'When is high tide?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const created = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',
@@ -261,7 +271,10 @@ test.each([
       when: (body) => !isConversationTurn(body),
     });
 
-    void first.request('sendMessage', { thread: taskID, text: 'Only the morning tide.' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: taskID, text: 'Only the morning tide.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     await waitForCondition(() =>
       ctx.nixie.model.requests
@@ -271,7 +284,10 @@ test.each([
 
     await first.request('arm', { point: 'control.commit.before', kind: 'task', workID: taskID });
 
-    void first.request('controlTask', { taskID, control: row.control });
+    ignoreRejection(
+      first.request('controlTask', { taskID, control: row.control }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival('control.commit.before', taskID);
     await first.kill();

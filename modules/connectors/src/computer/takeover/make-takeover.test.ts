@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { WatchConnection } from '../watch/types';
 import { makeTakeover } from './make-takeover';
@@ -263,7 +264,11 @@ test('it releases input and closes the stream before a slow hand-back completes'
     ...ctx.watch,
     closeAfterRelease: (finished) => {
       events.push('close');
-      void recordCompletion(finished);
+
+      ignoreRejection(
+        recordCompletion(finished),
+        'a failed hand back leaves its mark out of the events that the test reads',
+      );
     },
   });
 

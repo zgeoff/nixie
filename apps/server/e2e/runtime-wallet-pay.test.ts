@@ -10,6 +10,7 @@ import {
   startE2ENixie,
 } from '@heynixie/server/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
@@ -297,10 +298,13 @@ test('it pays with no ask when a rule allows it, and no part of the card reaches
 
   ctx.pay('checkout');
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const outcome = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
@@ -345,10 +349,13 @@ test('it refuses TOTAL_MISMATCH, with the total the page shows, when the page to
 
   ctx.pay('dearer');
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   // the refusal comes back to the model as the result of its call, before any action is queued;
   // the messages hold it, and the tool's description names the code too
@@ -382,10 +389,13 @@ test('it asks, though a rule allows the purchase, when the page shows no total, 
 
   ctx.pay('bare');
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const item = await waitFor(
     async () => {
@@ -443,10 +453,13 @@ test('it ends as an unconfirmed purchase, with nothing submitted, when the total
 
   ctx.pay('changing');
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const outcome = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
@@ -471,10 +484,13 @@ test('it asks for a passkey and pays on one approval of a purchase that a rule a
 
   ctx.pay('checkout');
 
-  void asked.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    asked.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const item = await waitFor(
     async () => {
@@ -531,10 +547,13 @@ test('it leaves a purchase that repeats to the rules, as it does a one-off purch
 
   ctx.pay('checkout', { repeats: 'monthly' });
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Subscribe to the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Subscribe to the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
@@ -564,10 +583,13 @@ test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays
 
   ctx.pay('checkout');
 
-  void allowed.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Buy the font licence with the club card.',
-  });
+  ignoreRejection(
+    allowed.process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Buy the font licence with the club card.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const item = await waitFor(
     async () => {

@@ -851,7 +851,11 @@ test('it grants a host-held credential under the name of its credential', async 
     { hostHeld: true },
     {
       probeSecret: () => Promise.resolve(false),
-      addSecret: (secret) => Promise.resolve(void added.push(secret)),
+      addSecret: (secret) => {
+        added.push(secret);
+
+        return Promise.resolve();
+      },
     },
     {
       profileID: 'opus',
@@ -914,7 +918,11 @@ test('it names a held credential by a keyed digest and records its reference and
     binding,
     {
       probeSecret: () => Promise.resolve(false),
-      addSecret: (secret) => Promise.resolve(void added.push(secret)),
+      addSecret: (secret) => {
+        added.push(secret);
+
+        return Promise.resolve();
+      },
     },
     request,
   );

@@ -8,6 +8,7 @@ import {
   setupSignedInBrowser,
   waitForPage,
 } from '@heynixie/web/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -393,7 +394,10 @@ test('it shows the card of a proposal made during the call on the carrying devic
   const ctx = await setupTest();
 
   // the memory write cites an event, which log.read can open
-  void ctx.server.request('sendMessage', { thread: 'conversation', text: 'I keep bees.' });
+  ignoreRejection(
+    ctx.server.request('sendMessage', { thread: 'conversation', text: 'I keep bees.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const cited = await ctx.nixie.waitForRecord((record) => record.kind === 'owner_message');
 

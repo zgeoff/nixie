@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -94,7 +95,10 @@ test("it keeps a search's loads, runs the search once and the loaded send once a
   await first.request('arm', { point: 'loop.result.stored', times: 1 });
   await first.request('addLoopReplies', { replies: [searchAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.result.stored');
   await first.kill();
@@ -228,7 +232,10 @@ test("it runs the search once and loads nothing after a host kill between the se
   await first.request('arm', { point: 'loop.result.before', times: 1 });
   await first.request('addLoopReplies', { replies: [searchAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.result.before');
   await first.kill();

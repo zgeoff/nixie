@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildKey } from '@heynixie/secret-scan/test-utils';
 import { makeHasTool, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 
 async function setupTest() {
@@ -100,7 +101,11 @@ test('it follows a page navigation and submits a form when both carry a site tok
   const ctx = await setupTest();
 
   ctx.addNavigateReplies('add', `${ctx.siteURL}start`);
-  void ctx.send('Continue to the booking page.');
+
+  ignoreRejection(
+    ctx.send('Continue to the booking page.'),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const last = await ctx.readLastRequest();
 
@@ -114,7 +119,11 @@ test('it reports a blocked form submission when a site sends a vault password', 
   await ctx.addVaultEntry();
 
   ctx.addNavigateReplies('add', `${ctx.siteURL}blocked`);
-  void ctx.send('Check the booking page.');
+
+  ignoreRejection(
+    ctx.send('Check the booking page.'),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const last = await ctx.readLastRequest();
 
@@ -126,7 +135,11 @@ test('it opens a page on a site after the site set a cart cookie that looks like
   const ctx = await setupTest();
 
   ctx.addNavigateReplies('add', `${ctx.siteURL}checkout`);
-  void ctx.send('Add the tea to the cart and go to the checkout.');
+
+  ignoreRejection(
+    ctx.send('Add the tea to the cart and go to the checkout.'),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const last = await ctx.readLastRequest();
 
@@ -145,7 +158,11 @@ test('it refuses to open a page whose address holds a key, after the site set a 
   const ctx = await setupTest();
 
   ctx.addNavigateReplies('add', `${ctx.siteURL}checkout?ref=ghp_${buildKey('alphanumeric', 36)}`);
-  void ctx.send('Add the tea to the cart and go to the checkout.');
+
+  ignoreRejection(
+    ctx.send('Add the tea to the cart and go to the checkout.'),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const last = await ctx.readLastRequest();
 
@@ -161,7 +178,11 @@ test('it refuses to open a page while a cookie for the site holds a vault passwo
   await ctx.addVaultEntry();
 
   ctx.addNavigateReplies('remember', `${ctx.siteURL}checkout`);
-  void ctx.send('Go to the checkout.');
+
+  ignoreRejection(
+    ctx.send('Go to the checkout.'),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const last = await ctx.readLastRequest();
 

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { createCounterStore } from './create-counter-store';
 
 async function setupTest() {
@@ -110,8 +111,15 @@ test('it settles once every add made so far has written', async () => {
   const ctx = await setupTest();
   const store = await createCounterStore(join(ctx.directory, 'counter.json'));
 
-  void store.add({ dollars: 0.25, tokens: 10 });
-  void store.add({ dollars: 0.5, tokens: 20 });
+  ignoreRejection(
+    store.add({ dollars: 0.25, tokens: 10 }),
+    'a failed add leaves the wrong count in the file',
+  );
+
+  ignoreRejection(
+    store.add({ dollars: 0.5, tokens: 20 }),
+    'a failed add leaves the wrong count in the file',
+  );
 
   await store.settle();
 

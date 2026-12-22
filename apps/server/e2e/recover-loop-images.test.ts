@@ -5,6 +5,7 @@ import { inputAddedFieldsSchema, modelRequestStartedCodec, serializeInput } from
 import { startE2ENixie } from '@heynixie/server/test-utils';
 import type { InputMessage } from '@heynixie/wire/loop';
 import { modelInputSchema } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -158,7 +159,10 @@ test.each([
     await ctx.nixie.waitForQueueCheck();
     await first.request('addLoopReplies', { replies: [ctx.replies.first] });
 
-    void first.request('sendMessage', ctx.messages.first);
+    ignoreRejection(
+      first.request('sendMessage', ctx.messages.first),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const firstEnd = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -166,7 +170,10 @@ test.each([
 
     await first.request('arm', { point: row.point, times: 1 });
 
-    void first.request('sendMessage', ctx.messages.second);
+    ignoreRejection(
+      first.request('sendMessage', ctx.messages.second),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival(row.point);
     await first.kill();
@@ -201,13 +208,19 @@ test.each([
     await ctx.control.waitForQueueCheck();
     await unkilled.request('addLoopReplies', { replies: [ctx.replies.first, ctx.replies.second] });
 
-    void unkilled.request('sendMessage', ctx.messages.first);
+    ignoreRejection(
+      unkilled.request('sendMessage', ctx.messages.first),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const controlFirstEnd = await ctx.control.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
     );
 
-    void unkilled.request('sendMessage', ctx.messages.second);
+    ignoreRejection(
+      unkilled.request('sendMessage', ctx.messages.second),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     // Keep the control clock at the send time until the step has built its input.
     await ctx.control.waitForRecord(
