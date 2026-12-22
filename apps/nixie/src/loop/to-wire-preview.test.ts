@@ -88,6 +88,15 @@ test.each([
     { kind: 'retry-wait', threadID: 'conversation', reason: 'overloaded', nextAtMs: 30_000 },
   ],
   [
+    {
+      kind: 'model-wait',
+      threadID: 'conversation',
+      turnID: 't-1',
+      waitsFor: { kind: 'sandbox-host' },
+    },
+    { kind: 'model-wait', threadID: 'conversation', waitsFor: { kind: 'sandbox-host' } },
+  ],
+  [
     { kind: 'retry-wait-ended', threadID: 'conversation', turnID: 't-1' },
     { kind: 'retry-wait-ended', threadID: 'conversation' },
   ],

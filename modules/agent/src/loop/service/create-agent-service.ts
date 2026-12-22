@@ -68,6 +68,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
       return held.reads.readRetry(threadID);
     },
+    readModelWait: (threadID) => knownTurns.get(threadID)?.waitsFor ?? null,
     access: 'feature-code',
     start: (uses, context) => {
       const surface = options.buildSurface(context);
@@ -126,8 +127,8 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           readModel: async () => {
             const chosen = await read((wired) => options.readModel(wired, feature, threadID));
 
-            return chosen === null
-              ? null
+            return chosen === null || 'waitsFor' in chosen
+              ? chosen
               : {
                   provider: options.harness(chosen.profile, chosen.send, guests.open),
                   contextWindow: chosen.contextWindow,

@@ -48,6 +48,11 @@ export function toWirePreview(update: LoopUpdate): WirePreview | null {
       reason: wait.reason,
       nextAtMs: wait.nextAtMs,
     }))
+    .with({ kind: 'model-wait' }, (wait) => ({
+      kind: 'model-wait',
+      threadID: wait.threadID,
+      waitsFor: wait.waitsFor,
+    }))
     .with({ kind: 'retry-wait-ended' }, (ended) => ({
       kind: 'retry-wait-ended',
       threadID: ended.threadID,

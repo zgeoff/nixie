@@ -255,10 +255,20 @@ async function startNixie(
         const threadID = CONVERSATION_THREAD_ID;
 
         const turnID = await agent.readOpenTurnID(threadID);
+
+        const opened = turnID === null ? [] : [{ kind: 'turn-started', threadID, turnID } as const];
+
+        // A turn whose model can't be reached tries nothing at its retry's time.
+        const waitsFor = turnID === null ? null : agent.readModelWait(threadID);
+
+        if (waitsFor !== null) {
+          return [...opened, { kind: 'model-wait', threadID, waitsFor }];
+        }
+
         const retry = await agent.readRetry(threadID);
 
         return [
-          ...(turnID === null ? [] : [{ kind: 'turn-started', threadID, turnID } as const]),
+          ...opened,
           ...(retry === null ? [] : [{ kind: 'retry-wait', threadID, ...retry } as const]),
         ];
       },

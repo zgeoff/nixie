@@ -48,6 +48,22 @@ test('it offers Retry while a turn waits for its model', () => {
   );
 });
 
+test('it says what a turn waits for, and offers no Retry, while the sandbox host is not ready', () => {
+  const rendered = render(
+    <TurnTroubleNotice
+      retryWait={{ waitsFor: { kind: 'sandbox-host' } }}
+      trouble={{ hasFailedTurn: false, failedSummaries: 0 }}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('alert')).toHaveTextContent(
+    'nixie can’t answer yet, because the sandbox host that it reaches the model through isn’t ready. nixie goes on by itself once the host is ready.',
+  );
+
+  expect(rendered.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+});
+
 test('it says so when the retry does not go through', async () => {
   const user = userEvent.setup();
 

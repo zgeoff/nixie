@@ -50,7 +50,22 @@ export type LoopUpdate =
       readonly threadID: string;
       readonly turnID: string;
     } & ModelRetry)
+
+  // The turn waits for what its model needs, and sends nothing until then.
+  | {
+      readonly kind: 'model-wait';
+      readonly threadID: string;
+      readonly turnID: string;
+      readonly waitsFor: ModelWait;
+    }
+
+  // Ends either wait.
   | { readonly kind: 'retry-wait-ended'; readonly threadID: string; readonly turnID: string };
+
+// What a turn needs before it can reach its model: a sandbox host that is ready.
+export interface ModelWait {
+  readonly kind: 'sandbox-host';
+}
 
 // Why a turn waits to try its model again, and when it does.
 export interface ModelRetry {

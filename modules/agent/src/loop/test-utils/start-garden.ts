@@ -37,6 +37,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   const model: GardenModel = {
     isSet: true,
+    waitsFor: null,
     contextWindow: options.contextWindow ?? 200_000,
     isCurrent: () => true,
   };
@@ -76,6 +77,10 @@ export async function startGarden(options: GardenOptions = {}) {
       ...(guests === undefined ? {} : { guest: guests.guest }),
       readModel: async () => {
         await hooks.choosing?.();
+
+        if (model.waitsFor !== null) {
+          return { waitsFor: model.waitsFor };
+        }
 
         const chosen = {
           profile: null,
@@ -338,6 +343,7 @@ export async function startGarden(options: GardenOptions = {}) {
     pause: () => testHost.capability().act('kernel.pause', {}),
     resume: () => testHost.capability().act('kernel.resume', {}),
     readRetry: () => parts.running.readRetry('bed'),
+    readModelWait: () => parts.running.readModelWait('bed'),
     readLog: () =>
       testHost.read(parts.feature, async (tx) => {
         const rows = await tx.db.selectFrom('garden_log').select('line').orderBy('seq').execute();

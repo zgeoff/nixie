@@ -1079,6 +1079,49 @@ test('#readRetry gives why a turn waits for its model and when it tries again, a
   });
 });
 
+test('#readModelWait gives what a turn waits for in place of its retry, and nothing once it goes on', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Hello.' });
+
+  const before = ctx.readModelWait();
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.model.waitsFor = { kind: 'sandbox-host' };
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const waiting = ctx.readModelWait();
+
+  ctx.model.waitsFor = null;
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const about = { threadID: 'bed', turnID: expect.any(String) };
+
+  expect({
+    waits: [before, waiting, ctx.readModelWait()],
+    updates: ctx.updates.filter((update) => update.kind.includes('wait')),
+  }).toStrictEqual({
+    waits: [null, { kind: 'sandbox-host' }, null],
+    updates: [
+      { kind: 'retry-wait', ...about, reason: 'overloaded', nextAtMs: 30_000 },
+      { kind: 'model-wait', ...about, waitsFor: { kind: 'sandbox-host' } },
+      { kind: 'retry-wait-ended', ...about },
+    ],
+  });
+});
+
 test('it reads context for a message that joins the turn, from the words of that message alone', async () => {
   const queries: string[] = [];
 

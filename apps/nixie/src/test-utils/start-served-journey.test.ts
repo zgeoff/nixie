@@ -573,6 +573,39 @@ test('it starts while the sandbox host is down, shows what keeps failing without
   await you.act('conversation.post', { text: 'Which bed did I plant?' });
   await down.waitThroughOutage();
 
+  // A page that opens partway through the outage.
+  const controller = new AbortController();
+
+  const stream = await you.follow({ previews: true }, { signal: controller.signal });
+
+  const previews: string[] = [];
+
+  const following = (async () => {
+    try {
+      for await (const event of stream) {
+        if (event.kind === 'preview') {
+          const preview = event.preview;
+          const waitsFor = preview.kind === 'model-wait' ? preview.waitsFor.kind : null;
+          const shown = waitsFor === null ? preview.kind : `waits for ${waitsFor}`;
+
+          previews.push(shown);
+        }
+      }
+    } catch {
+      // nixie stops before this test's own cleanup, which resets the stream
+    }
+  })();
+
+  onTestFinished(async () => {
+    controller.abort();
+
+    await following;
+  });
+
+  await waitFor(() => {
+    expect(previews).toContain('waits for sandbox-host');
+  });
+
   const failing = await readStatus();
   const whileDown = await readTexts();
   const requestsWhileDown = await ctx.readTurnRequests(you);
@@ -604,6 +637,7 @@ test('it starts while the sandbox host is down, shows what keeps failing without
     requestsWhileDown,
     answered,
     requests,
+    previews: previews.filter((kind) => kind !== 'text-delta'),
     printed: served.lines.filter((line) => line.startsWith('worker warning: ')),
   }).toStrictEqual({
     failing: expect.stringContaining("can't check [secret removed] yet"),
@@ -611,6 +645,7 @@ test('it starts while the sandbox host is down, shows what keeps failing without
     requestsWhileDown: [],
     answered: ['Which bed did I plant?', 'The leeks went in.'],
     requests: ['request-started'],
+    previews: ['turn-started', 'waits for sandbox-host', 'retry-wait-ended', 'turn-ended'],
     printed: ["worker warning: sandboxes.host: can't check [secret removed] yet"],
   });
 });

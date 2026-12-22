@@ -137,9 +137,13 @@ export function buildNixieAssistant(
     readModel: (wired, feature) => {
       const role = feature === TASKS_FEATURE ? 'task' : 'conversation';
 
-      return source === null || !source.readIsHostReady()
-        ? Promise.resolve(null)
-        : readRoleModel(source, wired, role);
+      if (source === null) {
+        return Promise.resolve(null);
+      }
+
+      return source.readIsHostReady()
+        ? readRoleModel(source, wired, role)
+        : Promise.resolve({ waitsFor: { kind: 'sandbox-host' } });
     },
     readContext,
     contextOperations,

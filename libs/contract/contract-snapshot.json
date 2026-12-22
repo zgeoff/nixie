@@ -313,6 +313,31 @@
                       "properties": {
                         "kind": {
                           "type": "string",
+                          "const": "model-wait"
+                        },
+                        "threadID": {
+                          "type": "string"
+                        },
+                        "waitsFor": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["sandbox-host"]
+                            }
+                          },
+                          "required": ["kind"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["kind", "threadID", "waitsFor"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
                           "const": "retry-wait-ended"
                         },
                         "threadID": {

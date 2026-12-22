@@ -1,8 +1,12 @@
 import { match } from 'ts-pattern';
-import type { RetryWait } from './types.ts';
+import type { ModelWait, RetryWait } from './types.ts';
 
-// Why the turn waits, with the time it tries again.
+// Why the turn waits, with the time it tries again when it has one.
 export function formatRetryWait(wait: RetryWait): string {
+  if ('waitsFor' in wait) {
+    return formatModelWait(wait.waitsFor);
+  }
+
   const cause = match(wait.reason)
     .with('overloaded', () => 'the model provider is overloaded')
     .with('rate_limit', () => 'the model provider takes no more requests for now')
@@ -23,4 +27,14 @@ export function formatRetryWait(wait: RetryWait): string {
   });
 
   return `nixie failed to answer: ${cause}. It tries again at ${time}, or when you send a message.`;
+}
+
+function formatModelWait(waitsFor: ModelWait['waitsFor']): string {
+  return match(waitsFor.kind)
+    .with(
+      'sandbox-host',
+      () =>
+        'nixie can’t answer yet, because the sandbox host that it reaches the model through isn’t ready. nixie goes on by itself once the host is ready.',
+    )
+    .exhaustive();
 }

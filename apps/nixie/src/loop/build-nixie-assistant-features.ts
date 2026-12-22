@@ -45,7 +45,7 @@ interface NixieModelSource {
   // The kind of sandbox the harness sends from, or null for a harness that opens none.
   readonly guest: PersistentKind | null;
 
-  // Whether the sandbox host can hold that sandbox. While it can't, each turn waits as with no model.
+  // Whether the sandbox host can hold that sandbox. While it can't, each turn waits for it.
   readonly readIsHostReady: () => boolean;
 }
 
