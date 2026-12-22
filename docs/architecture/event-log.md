@@ -78,7 +78,8 @@ erase still fails and changes nothing.
 
 The kernel calls `log.eraseQuotes` when it removes old results, to erase what quotes a subject.
 `log.eraseQuotes` skips each damaged event and returns its ID, because only a forget may destroy a
-damaged record.
+damaged record. It does the same for an event whose erase throws, such as one whose `clear` part a
+projection refuses. When the store fails, `log.eraseQuotes` throws.
 
 Erasing a subject also erases every event with a reference `{ role: 'copies', target: <subject> }`.
 When an event copies content from another subject, give it that reference, so erasing the source

@@ -1,4 +1,5 @@
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
+import { isStatementFailure } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { ERASED_KIND } from './constants.ts';
 import { createDerivedAttachments } from './derived/create-derived-attachments.ts';
@@ -333,7 +334,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
 
-      const damaged = new Set<string>();
+      const left = new Set<string>();
       const erasedSubjectTypes = new Set<string>();
 
       const pending = [subject];
@@ -345,11 +346,22 @@ export function openEventLog(options: EventLogOptions): EventLog {
           const isIntact = await probeIntact(tx, keyRing, eventID);
 
           if (!isIntact) {
-            damaged.add(eventID);
+            left.add(eventID);
             continue;
           }
 
-          const result = await log.erase(tx, { eventID }, by);
+          let result;
+
+          try {
+            result = await log.erase(tx, { eventID }, by);
+          } catch (error) {
+            if (isStatementFailure(error)) {
+              throw error;
+            }
+
+            left.add(eventID);
+            continue;
+          }
 
           erased.push(...result.erasedEventIDs);
 
@@ -377,7 +389,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return {
         erasedEventIDs: erased,
         erasedSubjectTypes: [...erasedSubjectTypes],
-        damagedEventIDs: [...damaged],
+        leftEventIDs: [...left],
       };
     },
 

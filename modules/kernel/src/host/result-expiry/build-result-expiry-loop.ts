@@ -1,3 +1,4 @@
+import { isStatementFailure } from '@heynixie/storage';
 import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR, RESULT_EXPIRY_LOOP } from '../../act/constants.ts';
 import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
@@ -13,7 +14,7 @@ const BATCH = 100;
 
 // Erases each result older than the distribution keeps it, with each send outcome that repeats it
 // and each event that quotes it. The action, who asked, its rulings and its summary stay. No hold
-// stops it. It leaves a damaged record alone and logs which, because only the user may destroy it.
+// stops it. It leaves and logs a record that is damaged, or whose erase throws while the store works.
 export function buildResultExpiryLoop(
   context: KernelContext,
   fence: WorkerFence,
@@ -25,7 +26,7 @@ export function buildResultExpiryLoop(
     work: async (atMs) => {
       let hasExpired = false;
 
-      // One damaged record can quote results that are due in several batches.
+      // One record that stays can quote results that are due in several batches.
       const reportedIDs = new Set<string>();
 
       try {
@@ -56,7 +57,7 @@ interface ExpiryBatch {
   readonly settledByMs: number;
   readonly atMs: number;
 
-  // the damaged records that an earlier batch of the round reported
+  // the records left in place that an earlier batch of the round reported
   readonly reportedIDs: ReadonlySet<string>;
 }
 
@@ -64,7 +65,7 @@ interface ExpiredBatch {
   // how many actions were due, each of which no longer holds a result
   readonly due: number;
 
-  // the damaged records this batch reported
+  // the records left in place that this batch reported
   readonly reportedIDs: ReadonlySet<string>;
 }
 
@@ -79,23 +80,23 @@ function writeExpiredResults(context: KernelContext, batch: ExpiryBatch): Promis
       .limit(BATCH)
       .execute();
 
-    const damagedIDs = new Set<string>();
+    const leftIDs = new Set<string>();
 
     for (const row of due) {
-      const skipped = await eraseResult(
+      const left = await eraseResult(
         context,
         ktx,
         { type: 'kernel.action', id: row.action_id },
         batch.atMs,
       );
 
-      for (const eventID of skipped) {
+      for (const eventID of left) {
         if (!batch.reportedIDs.has(eventID)) {
-          damagedIDs.add(eventID);
+          leftIDs.add(eventID);
         }
       }
 
-      // A damaged result counts too, so it holds up no later batch and is reported once.
+      // A result that stays counts too, so it holds up no later batch and is reported once.
       await ktx.db
         .updateTable('kernel_actions')
         .set({ holds_result: 0 })
@@ -104,20 +105,20 @@ function writeExpiredResults(context: KernelContext, batch: ExpiryBatch): Promis
     }
 
     // In the same commit, so a later batch that fails can't lose which records were left.
-    if (damagedIDs.size > 0) {
+    if (leftIDs.size > 0) {
       await ktx.append({
         kind: WORKER_FAILED,
         subject: { type: 'kernel.worker', id: ktx.newID() },
         clear: { worker: RESULT_EXPIRY_LOOP },
-        payload: { reason: buildDamagedReason([...damagedIDs]) },
+        payload: { reason: buildLeftReason([...leftIDs]) },
       });
     }
 
-    return { due: due.length, reportedIDs: damagedIDs };
+    return { due: due.length, reportedIDs: leftIDs };
   });
 }
 
-// Returns the damaged records it left as they were.
+// Returns the records it left as they were.
 async function eraseResult(
   context: KernelContext,
   ktx: KernelWriteTx,
@@ -140,19 +141,30 @@ async function eraseResult(
 
   const payloads = await log.readPayloads(ktx.tx, resultIDs);
 
-  const damagedIDs = resultIDs.filter((eventID) => payloads.get(eventID)?.kind === 'damaged');
+  const leftIDs: string[] = [];
 
   for (const eventID of resultIDs) {
-    if (!damagedIDs.includes(eventID)) {
+    if (payloads.get(eventID)?.kind === 'damaged') {
+      leftIDs.push(eventID);
+      continue;
+    }
+
+    try {
       await log.erase(ktx.tx, { eventID }, by);
+    } catch (error) {
+      if (isStatementFailure(error)) {
+        throw error;
+      }
+
+      leftIDs.push(eventID);
     }
   }
 
   const quoting = await log.eraseQuotes(ktx.tx, action, by);
 
-  return [...own.damagedIDs, ...copies.damagedIDs, ...damagedIDs, ...quoting.damagedEventIDs];
+  return [...own.damagedIDs, ...copies.damagedIDs, ...leftIDs, ...quoting.leftEventIDs];
 }
 
-function buildDamagedReason(eventIDs: readonly string[]): string {
-  return `these records are damaged, so the old results in them stay until a forget: ${eventIDs.join(', ')}`;
+function buildLeftReason(eventIDs: readonly string[]): string {
+  return `these records could not be erased, so the old results in them stay until a forget erases them: ${eventIDs.join(', ')}`;
 }

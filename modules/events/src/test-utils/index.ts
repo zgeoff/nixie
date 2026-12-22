@@ -1,4 +1,5 @@
 export { readSealedPayload } from './read-sealed-payload.ts';
+export { seedAlteredClear } from './seed-altered-clear.ts';
 export { seedDamagedAttachment } from './seed-damaged-attachment.ts';
 export { seedDamagedClear } from './seed-damaged-clear.ts';
 export { seedDamagedDerived } from './seed-damaged-derived.ts';

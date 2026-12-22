@@ -2348,7 +2348,7 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
     quoting: {
       erasedEventIDs: ['e-quote'],
       erasedSubjectTypes: ['notes.note'],
-      damagedEventIDs: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
+      leftEventIDs: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
     },
     left: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
   });

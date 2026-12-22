@@ -192,8 +192,8 @@ export interface EraseResult {
 }
 
 export interface EraseQuotesResult extends EraseResult {
-  // The quoting events left as they were, because their own records are damaged.
-  readonly damagedEventIDs: readonly string[];
+  // The quoting events left as they were, because they are damaged or their erase threw.
+  readonly leftEventIDs: readonly string[];
 }
 
 export type KeyRingCheck =
@@ -299,9 +299,9 @@ export interface EventLog {
   // The events not yet erased that quote the subject, in seq order.
   readQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 
-  // Erases each event that quotes the subject, and in turn each event that quotes the subject of an
-  // event erased this way once every event of that subject is erased. A subject with events left,
-  // such as a thread, still holds words of its own, so what quotes it stays. Skips a damaged event.
+  // Erases each event that quotes the subject, then each that quotes the subject of an event erased
+  // this way, once that subject has no event left with words of its own, as a thread has. Skips a
+  // damaged event, and one whose erase throws while the store works.
   eraseQuotes: (
     tx: WriteTransaction,
     subject: SubjectRef,
