@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { Conversation } from './conversation.tsx';
@@ -144,4 +146,85 @@ test('it shows the line of a fresh start below the old message once you press th
   ]);
 
   expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeDisabled();
+});
+
+test('it reads the transcript again after your fresh start while its first read is on its way', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
+    'conversation.start-fresh': { kind: 'started' },
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('agent.transcript');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    { nixie: stub.nixie },
+  );
+
+  await rendered.findByText('The beans are in the shed.');
+  await user.click(rendered.getByRole('button', { name: 'Start fresh' }));
+
+  await waitFor(() => {
+    expect(stub.calls.filter((call) => call.operation === 'agent.transcript')).toHaveLength(2);
+  });
+});
+
+test('it reads the transcript again after a fresh start on another device while a read is on its way', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('agent.transcript');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await rendered.findByText('The beans are in the shed.');
+
+  await waitFor(() => {
+    expect(streams.countOpen()).toBe(1);
+  });
+
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'agent.transcript').length;
+
+  const before = countReads();
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'agent.cleared',
+      subject: { type: 'agent.thread', id: 'conversation' },
+      clear: { reason: 'fresh' },
+    }),
+  });
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
 });

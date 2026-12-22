@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { use, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../../system/act/build-act-query.ts';
+import { readAgain } from '../../system/act/read-again.ts';
 import { runAct } from '../../system/act/run-act.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -72,7 +73,7 @@ export function Conversation(): ReactNode {
   const readFreshStart = async (): Promise<void> => {
     await Promise.all([
       conversation.onReadOn(),
-      queryClient.invalidateQueries({ queryKey: buildActKey('agent.transcript') }),
+      readAgain(queryClient, buildActKey('agent.transcript')),
     ]);
   };
 
