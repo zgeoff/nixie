@@ -186,6 +186,42 @@ test('it erases the outcome of a send once its result expires', async () => {
   expect(outcomes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
 });
 
+test('it clears the write-ahead log once, after the last batch', async () => {
+  const ctx = await setupTest();
+
+  for (let count = 0; count <= 100; count += 1) {
+    await ctx.count(`shelf ${count}`);
+  }
+
+  ctx.clock.advance(31_536_000_000);
+
+  const statements = ctx.store.recordStatements();
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const last = statements.findLastIndex((statement) => statement.sql.startsWith('delete'));
+
+  const checkpoints = statements.flatMap((statement, index) =>
+    statement.sql.includes('wal_checkpoint') ? [index > last] : [],
+  );
+
+  expect(checkpoints).toStrictEqual([true]);
+});
+
+test('it leaves the write-ahead log alone when no result is due', async () => {
+  const ctx = await setupTest();
+
+  await ctx.count('north');
+
+  const statements = ctx.store.recordStatements();
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const checkpoints = statements.filter((statement) => statement.sql.includes('wal_checkpoint'));
+
+  expect(checkpoints).toStrictEqual([]);
+});
+
 test('it still says a forgotten result was forgotten', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.count('north');
