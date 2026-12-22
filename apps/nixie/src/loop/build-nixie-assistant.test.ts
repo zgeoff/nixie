@@ -790,6 +790,48 @@ test('it names the ask rule in the held result of a memory write', async () => {
   );
 });
 
+test('it keeps a memory out of recall until you approve the held call, then tells the model once', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } }],
+      stop: 'calls',
+    },
+    { text: 'I asked you to approve the memory.' },
+    { text: 'Now I remember it.' },
+  ]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('Remember that I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const whileHeld = await ctx.recallSources('waters');
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const approved = await ctx.recallSources('waters');
+
+  const notices = ctx
+    .readUserTexts(2)
+    .filter((text) =>
+      text.includes(
+        'Your call to memory.remember that waited for the owner was approved, and it ran.',
+      ),
+    );
+
+  expect({
+    whileHeld,
+    approved: approved.map((item) => item.text),
+    notices: notices.length,
+  }).toStrictEqual({ whileHeld: [], approved: ['Waters before nine'], notices: 1 });
+});
+
 test('it asks you again when the conversation repeats a call you declined', async () => {
   const call = {
     name: 'memory_remember',
