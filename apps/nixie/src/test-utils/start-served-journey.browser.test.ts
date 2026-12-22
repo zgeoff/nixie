@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import {
   COPY_FILES,
@@ -38,6 +39,18 @@ async function setupTest() {
   return {
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
+
+    // A scripted model whose code runs on a fake runtime, so the test needs no Docker.
+    writeCodeModel: async (turns: readonly JourneyTurn[]): Promise<JourneyModel> => {
+      const model = await writeJourneyModel(folder, turns, { hasCode: true });
+
+      const fake = createFakeCodeRuntime(runFakeLines);
+
+      return {
+        ...model,
+        ports: { ...model.ports, openRuntime: () => Promise.resolve(fake.runtime) },
+      };
+    },
 
     // Copies the installed store and restores the copy beside it, with the same root key.
     restore: async (): Promise<InstalledStore> => {
@@ -249,4 +262,139 @@ test('it shows you, in Chrome on the served web client, the reply the model give
     titles: ['Sweet peas'],
     result: [expect.stringContaining('"kind":"written"')],
   });
+});
+
+test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.send('The spare key is under the blue pot.');
+  await page.waitForText('Noted.');
+  await page.clickButton('Forget');
+
+  const asked = await page.waitForText('Forget for good');
+
+  expect(asked).toInclude(
+    "Forget this message for good? Its text goes from everywhere nixie keeps it. Backups you've already made keep it until you delete them.",
+  );
+});
+
+test('it says that older backups keep the text when you ask to forget a note, before you confirm', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  await served.client(laptop.token).act('notebook.write', {
+    title: 'Spare key',
+    body: 'It is under the blue pot.',
+  });
+
+  await page.signIn();
+  await page.view.click('a[href="/notebook"]');
+  await page.view.click('a[href^="/notebook/"]');
+  await page.clickButton('Forget this note');
+
+  const asked = await page.waitForText('Forget for good');
+
+  expect(asked).toInclude(
+    "Forget this note for good at version 1? It goes with all its versions and links. Backups you've already made keep it until you delete them.",
+  );
+});
+
+test.each([
+  {
+    change: 'Forget',
+    confirm: 'Forget for good',
+    question:
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Backups you've already made keep it until you delete them. It applies to version 1.",
+  },
+  {
+    change: 'Retire',
+    confirm: 'Retire this item',
+    question:
+      'Retire this item? Recalls stop finding it, and you can restore it. It applies to version 1.',
+  },
+])('it says what $change does to a memory item, before you confirm', async (row) => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  await served.client(laptop.token).act('memory.remember', {
+    text: 'The spare key is under the blue pot.',
+    subject: 'owner',
+  });
+
+  await page.signIn();
+  await page.view.click('a[href="/memory"]');
+  await page.view.click('input[aria-label="Words"]');
+  await page.view.type('spare key');
+  await page.view.press('Enter');
+  await page.view.click('a[href*="item="]');
+  await page.clickButton(row.change);
+
+  const asked = await page.waitForText(row.confirm);
+
+  expect(asked).toInclude(row.question);
+});
+
+test('it says that older backups keep the text when it offers to forget the code run that sent a message you forgot', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'file_send',
+          input: {
+            file: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            caption: 'The sowing plan',
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the plan.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.send('Make me a sowing plan file.');
+  await page.waitForText('I sent you the plan.');
+  await page.view.click('li:has([aria-label="File plan.csv"]) > button');
+  await page.clickButton('Forget for good');
+
+  const offered = await page.waitForText('Forget the code run');
+
+  expect(offered).toInclude(
+    "A code run sent this message. Forget the run as well? Its output, its files and every message that sent one go for good. Backups you've already made keep it until you delete them.",
+  );
 });
