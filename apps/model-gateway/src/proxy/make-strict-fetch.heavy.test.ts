@@ -72,6 +72,81 @@ test.each([
   await expect(response.text()).rejects.toThrow();
 });
 
+test('it reads a raw deflate body whose first byte looks like a zlib header', async () => {
+  const ctx = setupTest();
+
+  const stored = new Uint8Array([8, 1, 0, 254, 255, 65, 1, 1, 0, 254, 255, 66]);
+
+  const url = ctx.serve(stored, 'deflate');
+
+  const response = await ctx.strictFetch(url, {});
+  const text = await response.text();
+
+  expect(text).toBe('AB');
+});
+
+test('it answers with the status before the first byte of a compressed body arrives', async () => {
+  const held = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+
+  const strictFetch = makeStrictFetch(() =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          pull: async (controller) => {
+            const chunk = await held.promise;
+
+            controller.enqueue(chunk);
+            controller.close();
+          },
+        }),
+        { status: 401, headers: { 'content-encoding': 'gzip' } },
+      ),
+    ),
+  );
+
+  const response = await strictFetch('http://127.0.0.1/', {});
+
+  held.resolve(new Uint8Array(gzipSync('expired')));
+
+  const text = await response.text();
+
+  expect([response.status, text]).toStrictEqual([401, 'expired']);
+});
+
+test.each([
+  { moment: 'before its first byte', sent: [] },
+  {
+    moment: 'after its first bytes',
+    sent: [new Uint8Array(gzipSync('data: kettle').subarray(0, 12))],
+  },
+])('it cancels the reply of the model API when the reader stops $moment', async (row) => {
+  const cancelled = Promise.withResolvers<unknown>();
+
+  const strictFetch = makeStrictFetch(() =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          start: (controller) => {
+            row.sent.forEach((chunk) => {
+              controller.enqueue(chunk);
+            });
+          },
+          cancel: cancelled.resolve,
+        }),
+        { headers: { 'content-encoding': 'gzip' } },
+      ),
+    ),
+  );
+
+  const response = await strictFetch('http://127.0.0.1/', {});
+
+  await response.body?.cancel('the reader left');
+
+  const reason = await cancelled.promise;
+
+  expect(reason).toBe('the reader left');
+});
+
 test('it reads an empty body that names an encoding as empty', async () => {
   const ctx = setupTest();
   const url = ctx.serve(new Uint8Array(), 'gzip');
