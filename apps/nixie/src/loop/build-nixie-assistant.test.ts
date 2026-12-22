@@ -917,11 +917,7 @@ test('it keeps a memory out of recall until you approve the held call, then tell
 
   const notices = ctx
     .readUserTexts(2)
-    .filter((text) =>
-      text.includes(
-        'Your call to memory.remember that waited for the owner was approved, and it ran.',
-      ),
-    );
+    .filter((text) => text.includes('"tool":"memory_remember","status":"done"}\nApproved by '));
 
   expect({
     whileHeld,
