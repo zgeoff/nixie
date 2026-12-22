@@ -2,11 +2,11 @@ import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
-import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type {
   Actor,
   Check,

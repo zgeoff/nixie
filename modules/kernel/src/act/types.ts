@@ -2,7 +2,6 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
-import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type {
   FeatureTxScope,
   ForgetRequest,
@@ -10,6 +9,7 @@ import type {
   KernelParts,
   OpenQuestions,
 } from '../kernel-parts.ts';
+import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
   ActionID,
   ActionResult,

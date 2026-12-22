@@ -5,6 +5,7 @@ import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildTestGarden } from '../kernel-ops/test-utils/build-test-garden.ts';
 import type { Host, LateNotice, OperationMap, WiredTx } from '../types.ts';
+import { buildTestService } from './build-test-service.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { startTestHost } from './start-test-host.ts';
 
@@ -249,6 +250,48 @@ test('#restart starts a new host over the same store, keeping what the old one w
   const beds = await ctx.readBeds(restarted);
 
   expect(beds).toStrictEqual([{ watered_at_ms: null }]);
+});
+
+test('#crash refuses a feature that is not defined again, and says to call defineFeature', async () => {
+  const ctx = await setupTest();
+
+  const crashing = ctx.crash();
+
+  expect(crashing).rejects.toThrow(
+    'the garden feature belongs to a host that crashed; call defineFeature again for the next host, as a new process would',
+  );
+});
+
+test('#crash refuses a service that is not built again', async () => {
+  const tower = buildTestService({ key: 'tower' });
+
+  const testHost = await startTestHost({ features: [], services: [tower.service] });
+
+  const crashing = testHost.crash();
+
+  expect(crashing).rejects.toThrow(
+    'the tower service belongs to a host that crashed; build it again',
+  );
+});
+
+test('#crash refuses a host that has crashed', async () => {
+  const testHost = await startTestHost({ features: [] });
+
+  await testHost.crash();
+
+  const crashing = testHost.crash();
+
+  expect(crashing).rejects.toThrow('this host has crashed');
+});
+
+test('#restart refuses a host that has crashed', async () => {
+  const testHost = await startTestHost({ features: [] });
+
+  await testHost.crash();
+
+  const restarting = testHost.restart();
+
+  expect(restarting).rejects.toThrow('this host has crashed');
 });
 
 test('#writeRestored holds all of nixie as a store restored from a copy', async () => {

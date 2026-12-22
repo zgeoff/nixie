@@ -1,10 +1,10 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
-import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { Actions, KernelReadTx, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question, Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { createOnceFlights } from './create-once-flights.ts';

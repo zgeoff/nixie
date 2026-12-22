@@ -1,8 +1,8 @@
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
-import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
-import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact, SendID } from '../types.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';

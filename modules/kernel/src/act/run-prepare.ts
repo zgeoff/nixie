@@ -1,7 +1,7 @@
 import type { SubjectRef } from '../core-tier/types.ts';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { Actor } from '../types.ts';
 import { describeError } from './describe-error.ts';
 import type { ActDeps } from './types.ts';

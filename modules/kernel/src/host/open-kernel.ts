@@ -21,6 +21,10 @@ import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildKernelReadTx, buildKernelWriteTx } from '../transactions/build-kernel-write-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
+import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
   Clock,
   Deferred,
@@ -32,11 +36,7 @@ import type {
 } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
-import { buildFeatureReadTx } from './build-feature-read-tx.ts';
-import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
-import { buildTxScope } from './build-tx-scope.ts';
 import { createInstalledOperations } from './create-installed-operations.ts';
-import type { WiredRegistry } from './create-wired-registry.ts';
 
 export interface KernelOpening {
   readonly store: Store;

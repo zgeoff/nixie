@@ -5,10 +5,9 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
+import { kitKey } from '../feature-kit/kit-key.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import { buildPortScope } from '../host/bind-kits.ts';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
@@ -16,6 +15,8 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import type {
   Actor,
   Capability,
@@ -38,6 +39,8 @@ import type {
   WriteTx,
 } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
+import { createCrashSwitch } from './create-crash-switch.ts';
+import { createStartWait } from './create-start-wait.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
 import { manualClock } from './manual-clock.ts';
@@ -118,6 +121,14 @@ export interface TestHost<Ops extends OperationMap> {
     services?: readonly Service[],
   ) => Promise<TestHost<Ops>>;
 
+  // Leaves at once what a kill leaves, then starts another host as restart does, on features and
+  // services built again. A feature may call it inside a write. Never await the crashed host: its
+  // calls stay unanswered.
+  readonly crash: (
+    features?: readonly Feature[],
+    services?: readonly Service[],
+  ) => Promise<TestHost<Ops>>;
+
   // Holds the store as a start does on a store restored from the copy, in the kernel's own write.
   readonly writeRestored: (copy: StoreCopy) => Promise<void>;
 
@@ -168,6 +179,7 @@ export async function startTestHost<
     ids: options.ids ?? createTestIDs(),
     notices: [],
     stops,
+    crashed: new Map(),
   });
 }
 
@@ -177,6 +189,9 @@ interface SharedParts {
   readonly ids: IDSource;
   readonly notices: LateNotice[];
   readonly stops: (() => Promise<void>)[];
+
+  // What each crashed host still holds, with the refusal a test meets when it reuses it.
+  readonly crashed: Map<object, string>;
 }
 
 const OWNER: TestActor = { id: 'owner', label: 'Owner' };
@@ -193,16 +208,20 @@ async function startOnStore<
   shared: SharedParts,
 ): Promise<TestHost<OperationsOf<Features, Services>>> {
   const actors = options.actors ?? [OWNER];
+
+  refuseCrashedParts(options, shared.crashed);
+
+  const crashSwitch = createCrashSwitch(shared.store, shared.clock);
   const store = shared.store;
 
   // A restart keeps the store open, as a process restart keeps the database file. From the moment a
   // restart begins, this host's handle refuses every write, as a dead process writes nothing more.
-  const handle = { restarted: false };
+  const handle: { ended: 'restarted' | 'crashed' | null } = { ended: null };
 
   const hostStore: Store = {
     ...store,
     withWriteTransaction: (work) =>
-      handle.restarted
+      handle.ended === 'restarted'
         ? Promise.reject(new Error('this host has restarted, so its store handle refuses writes'))
         : store.withWriteTransaction(work),
     close: () => Promise.resolve(),
@@ -230,7 +249,7 @@ async function startOnStore<
 
   const opening: Opening = {
     keyRing: openLocalKeyRing(TEST_ROOT_KEY),
-    clock: shared.clock,
+    clock: crashSwitch.clock,
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
   };
@@ -273,6 +292,10 @@ async function startOnStore<
 
   // A test that leaves work abandoned or a step failed fails here, past its own assertions.
   shared.stops.push(async () => {
+    if (handle.ended === 'crashed') {
+      return;
+    }
+
     const report = await host.stop();
 
     if (report.abandoned.length > 0 || report.errors.length > 0) {
@@ -280,7 +303,13 @@ async function startOnStore<
     }
   });
 
-  const deps = { env: opened.env, log: opened.context.log, ids: shared.ids, clock: shared.clock };
+  const deps = {
+    env: opened.env,
+    log: opened.context.log,
+    ids: shared.ids,
+    clock: crashSwitch.clock,
+  };
+
   const [actor = OWNER] = actors;
 
   const owners = (options.services ?? []).flatMap((service) =>
@@ -295,6 +324,27 @@ async function startOnStore<
       services: started.services,
     },
   );
+
+  const startNext = async (
+    nextStore: TestStore,
+    features?: readonly Feature[],
+    services?: readonly Service[],
+  ): Promise<TestHost<OperationsOf<Features, Services>>> => {
+    const next = await startOnStore(
+      {
+        ...options,
+        features: features ?? options.features,
+        ...(services === undefined ? {} : { services }),
+      },
+      'start',
+      { ...shared, store: nextStore },
+    );
+
+    return typeRestarted<
+      OperationsOf<Features, Services>,
+      OperationsOf<readonly Feature[], readonly Service[]>
+    >(next);
+  };
 
   const testHost: TestHost<OperationsOf<Features, Services>> = {
     host,
@@ -365,24 +415,37 @@ async function startOnStore<
       return ended?.nextAtMs ?? null;
     },
     restart: async (features, services) => {
-      handle.restarted = true;
+      if (handle.ended === 'crashed') {
+        throw new Error('this host has crashed; restart the host that crash() returned');
+      }
+
+      handle.ended = 'restarted';
 
       await host.stop();
 
-      const restarted = await startOnStore(
-        {
-          ...options,
-          features: features ?? options.features,
-          ...(services === undefined ? {} : { services }),
-        },
-        'start',
-        shared,
-      );
+      return startNext(store, features, services);
+    },
+    crash: (features, services) => {
+      if (handle.ended !== null) {
+        return Promise.reject(
+          new Error(`this host has ${handle.ended}; crash the host that started after it`),
+        );
+      }
 
-      return typeRestarted<
-        OperationsOf<Features, Services>,
-        OperationsOf<readonly Feature[], readonly Service[]>
-      >(restarted);
+      handle.ended = 'crashed';
+
+      const nextStore = crashSwitch.crash();
+
+      for (const [part, refusal] of collectParts(options)) {
+        shared.crashed.set(part, refusal);
+      }
+
+      const start = createStartWait(() => startNext(nextStore, features, services));
+
+      // A test may end before the next host is up; its stop then joins the list behind this wait.
+      shared.stops.push(start.waitForEnd);
+
+      return start.started;
     },
     writeRestored: (copy) =>
       opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
@@ -401,6 +464,51 @@ function typeRestarted<Ops extends OperationMap, From extends OperationMap>(
 
 function typeRestarted<From extends OperationMap>(restarted: TestHost<From>): TestHost<From> {
   return restarted;
+}
+
+type HostParts = Pick<TestHostOptions<readonly Feature[]>, 'features' | 'services'>;
+
+// A crash releases nothing, so whatever the crashed host held stays bound to it.
+function refuseCrashedParts(parts: HostParts, crashed: ReadonlyMap<object, string>): void {
+  for (const [part] of collectParts(parts)) {
+    const refusal = crashed.get(part);
+
+    if (refusal !== undefined) {
+      throw new Error(refusal);
+    }
+  }
+}
+
+// Each object that binds to one running host, with the refusal a test meets when it passes the
+// object to the host after a crash.
+function collectParts(parts: HostParts): (readonly [object, string])[] {
+  const services = parts.services ?? [];
+
+  const owners = services.flatMap((service) =>
+    service.owner === undefined ? [] : [service.owner],
+  );
+
+  const features = [...owners, ...parts.features];
+
+  return [
+    ...services.map(
+      (service) => [service, buildRefusal(`${service.key} service`, 'build it')] as const,
+    ),
+    ...features.map(
+      (feature) =>
+        [feature[kitKey], buildRefusal(`${feature.name} feature`, 'call defineFeature')] as const,
+    ),
+    ...features.flatMap((feature) =>
+      feature.uses.map(
+        (use) =>
+          [use, buildRefusal(`${feature.name} feature's ${use.service} use`, 'build it')] as const,
+      ),
+    ),
+  ];
+}
+
+function buildRefusal(part: string, remedy: string): string {
+  return `the ${part} belongs to a host that crashed; ${remedy} again for the next host, as a new process would`;
 }
 
 function keepText(text: string): string {

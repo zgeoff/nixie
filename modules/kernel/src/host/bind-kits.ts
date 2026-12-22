@@ -5,6 +5,11 @@ import type { Declined } from '../feature-kit/declined.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import { useKey } from '../feature-kit/use-key.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
+import { buildNarrowTx } from '../transactions/build-narrow-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
+import type { WiredFacts } from '../transactions/create-wired-registry.ts';
 import type {
   AnyScope,
   Clock,
@@ -16,11 +21,6 @@ import type {
   WiredRead,
   WriteTx,
 } from '../types.ts';
-import { buildFeatureReadTx } from './build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
-import { buildNarrowTx } from './build-narrow-tx.ts';
-import { buildTxScope } from './build-tx-scope.ts';
-import type { WiredFacts } from './create-wired-registry.ts';
 
 export interface KitBindingDeps {
   readonly env: ActionsEnv;
