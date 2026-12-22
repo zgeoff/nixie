@@ -11,7 +11,7 @@ test('it gives a page the modules, and the answers of the stand-in nixie', async
 
   const rendered = render(
     <QuestionCard
-      areNamesSettled
+      areNamesSettled={false}
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })}

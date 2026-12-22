@@ -74,23 +74,6 @@ test('it says a new drawing is due after a stale answer, while the list still ho
   ).toStrictEqual([{ question, outcome: null, isRedrawDue: true }]);
 });
 
-test('it leaves a question with no drawing answerable after a stale answer', () => {
-  const question = buildMockQuestion({ description: { kind: 'failed' } });
-
-  const answer = {
-    kind: 'stale',
-    current: { sentence: 'Water the bean bed', fields: [] },
-  } as const;
-
-  expect(
-    pickQuestionCards(
-      [question],
-      [question],
-      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
-    ),
-  ).toStrictEqual([{ question, outcome: null }]);
-});
-
 test('it leaves a question answerable while it is still open after an answer that ran nothing', () => {
   const question = buildMockQuestion();
   const answer = { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } } as const;

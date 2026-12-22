@@ -331,6 +331,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             ))}
           {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
+              disabled={answer.isPending}
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);

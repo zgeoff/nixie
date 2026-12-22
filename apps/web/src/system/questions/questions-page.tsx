@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -20,17 +20,24 @@ const page = css({
   padding: '4',
 });
 
+interface PageTrackedQuestion extends TrackedQuestion {
+  // when the page last read the list before this answer ended
+  readonly listReadAtMs: number;
+}
+
 const heading = css({ fontSize: 'xl', fontWeight: 'bold' });
 const muted = css({ color: 'textMuted' });
 
 export function QuestionsPage(): ReactNode {
   const nixie = useNixieClient();
-  const questions = useQuery(buildActQuery(nixie, 'kernel.questions', { state: 'open' }));
+  const queryClient = useQueryClient();
+  const query = buildActQuery(nixie, 'kernel.questions', { state: 'open' });
+  const questions = useQuery(query);
 
   // Each question this page showed keeps its card and its place, with how it ended, until the owner
   // leaves.
   const [seen, setSeen] = useState<readonly Question[]>([]);
-  const [tracked, setTracked] = useState<readonly TrackedQuestion[]>([]);
+  const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
   const cards = pickQuestionCards(questions.data ?? [], seen, tracked);
   const shown = cards.map((card) => card.question);
   const settledCount = useSettledCardCount(shown);
@@ -40,8 +47,15 @@ export function QuestionsPage(): ReactNode {
   }
 
   const onSettled = (question: Question, answer: PageAnswer): void => {
-    setTracked((current) => [...current, { question, answer }]);
+    const listReadAtMs = queryClient.getQueryState(query.queryKey)?.dataUpdatedAt ?? 0;
+
+    setTracked((current) => [...current, { question, answer, listReadAtMs }]);
   };
+
+  // Only a read after the answer says whether nixie drew the question again, or changed it back.
+  const isListOlderThanAnswer = (question: Question): boolean =>
+    tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs ===
+    questions.dataUpdatedAt;
 
   return (
     <main className={page}>
@@ -66,7 +80,7 @@ export function QuestionsPage(): ReactNode {
       {cards.map((card, index) => (
         <QuestionCard
           areNamesSettled={index < settledCount}
-          isRedrawDue={card.isRedrawDue === true}
+          isRedrawDue={card.isRedrawDue === true && isListOlderThanAnswer(card.question)}
           key={card.question.id}
           onSettled={onSettled}
           outcome={card.outcome}

@@ -57,9 +57,7 @@ export function pickQuestionCards(
         return { question, outcome: null };
       }
 
-      const version = pickVersion(drawn);
-
-      return version !== null && version === pickVersion(question)
+      return pickVersion(drawn) === pickVersion(question)
         ? { question, outcome: null, isRedrawDue: true }
         : { question: drawn, outcome: null };
     }

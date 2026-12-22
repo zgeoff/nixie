@@ -274,6 +274,45 @@ test('it keeps the buttons off after a stale answer until the card shows the new
   expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
 });
 
+test('it turns the buttons on again after a stale answer when nixie has changed the action back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Water every bed', fields: [] },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  const gate = ctx.stub.hold('kernel.questions');
+
+  await ctx.user.click(approve);
+  await rendered.findByRole('alert', { name: 'What changed' });
+
+  const isOffEarly = approve.hasAttribute('disabled');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  expect(isOffEarly).toBe(true);
+});
+
 test('it shows no buttons, takes no more words and names no ending when a question leaves the list before the reply to your answer', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('kernel.answer');
@@ -303,6 +342,9 @@ test('it shows no buttons, takes no more words and names no ending when a questi
   await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Bed' }), ' and peas');
   await ctx.user.click(approve);
+
+  // Would throw the words away while the answer that holds them is on its way.
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel edit' }));
 
   const added = buildMockQuestion({
     id: 'question-2',
