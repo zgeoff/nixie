@@ -20,6 +20,14 @@ interface RulingFact {
   readonly reason: StoredReason;
 }
 
+interface SendFact {
+  readonly sendID: SendID;
+  readonly state: SendState;
+
+  // What the send's outcome event says. An event from before the field says nothing, so it is false.
+  readonly mayHaveGone: boolean;
+}
+
 export interface ActionRecordFacts {
   readonly actionID: ActionID;
   readonly shortID: string;
@@ -37,7 +45,7 @@ export interface ActionRecordFacts {
 
   // The question whose rejection settled this action too, or null.
   readonly earlierShortID: string | null;
-  readonly sends: readonly { readonly sendID: SendID; readonly state: SendState }[];
+  readonly sends: readonly SendFact[];
 }
 
 // What nixie did and why. It holds no input and no result value, so a private result shows only its
@@ -64,6 +72,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
     sends: facts.sends.map((send) => ({
       sendID: send.sendID,
       outcome: pickSendOutcome(send.state),
+      ...(send.mayHaveGone ? { mayHaveGone: true } : {}),
       sources: [],
     })),
   };

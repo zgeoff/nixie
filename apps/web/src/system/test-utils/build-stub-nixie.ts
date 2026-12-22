@@ -1,4 +1,4 @@
-import type { OperationName, OutputOf } from '@heynixie/contract';
+import type { OperationName, OutputOf, WireActionResult } from '@heynixie/contract';
 import { buildNixieClient } from '@heynixie/contract';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
@@ -16,14 +16,20 @@ export interface StubNixie {
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
-// with its value. An operation with no value ends as unreachable, as it does for an actor that may
-// not reach it.
-export function buildStubNixie(values: {
-  readonly [Name in OperationName]?: OutputOf<Name>;
-}): StubNixie {
+// with its value, or with the whole result given for it. An operation with neither ends as
+// unreachable, as it does for an actor that may not reach it.
+export function buildStubNixie(
+  values: { readonly [Name in OperationName]?: OutputOf<Name> },
+  results: Readonly<Partial<Record<OperationName, WireActionResult>>> = {},
+): StubNixie {
   const calls: StubCall[] = [];
 
-  const answers = new Map<unknown, unknown>(Object.entries(values));
+  const answers = new Map<unknown, unknown>([
+    ...Object.entries(values).map(
+      ([name, value]) => [name, { kind: 'done', actionID: 'action-stub', value }] as const,
+    ),
+    ...Object.entries(results),
+  ]);
 
   const client = buildNixieClient({
     baseURL: 'http://127.0.0.1',
@@ -35,9 +41,7 @@ export function buildStubNixie(values: {
 
       calls.push({ operation, input: pickField(body, 'input') });
 
-      const result = answers.has(operation)
-        ? { kind: 'done', actionID: 'action-stub', value: answers.get(operation) }
-        : { kind: 'unreachable', operation };
+      const result = answers.get(operation) ?? { kind: 'unreachable', operation };
 
       return Response.json({ json: result });
     },

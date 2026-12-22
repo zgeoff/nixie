@@ -254,9 +254,13 @@ async function readQuestions(
 
       const question = buildQuestion(row, action, shown, raised);
 
-      // Nothing of a gone operation can run, so its card offers only what starts nothing.
+      // Nothing of a gone operation can run, and a send whose action nixie can't describe, such as a
+      // forgotten one, can't be sent again. Either card offers only what starts nothing.
+      const isUndescribedSend =
+        row.reason === 'unknown-send' && opened?.description.kind === 'failed';
+
       const choices =
-        opened?.isGone === true
+        opened?.isGone === true || isUndescribedSend
           ? question.choices.filter((spec) => !CHOICES_THAT_START.has(spec.choice))
           : question.choices;
 

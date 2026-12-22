@@ -46,12 +46,13 @@ const withdrawnBy = z.discriminatedUnion('kind', [
 
 const expirySource = z.enum(['operation', 'policy']);
 const abandonedBy = z.enum(['owner', 'forget', 'ruling', 'stop']);
+const mayHaveGone = z.literal(true).exactOptional();
 
 const outcome = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), sent: z.unknown(), confirmedBy: z.string().nullable() }),
   z.object({ kind: z.literal('failed'), reason: z.string() }),
   z.object({ kind: z.literal('unknown'), attempts: z.number() }),
-  z.object({ kind: z.literal('abandoned'), by: abandonedBy }),
+  z.object({ kind: z.literal('abandoned'), by: abandonedBy, mayHaveGone }),
 ]);
 
 const optionalReason = rulingReason.exactOptional();
@@ -238,6 +239,7 @@ const resultKind = z.enum([
 const recordSend = z.object({
   sendID,
   outcome: z.enum(['done', 'failed', 'unknown', 'abandoned', 'pending']),
+  mayHaveGone,
   sources: subjectRefs,
 });
 

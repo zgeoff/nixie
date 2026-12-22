@@ -1,16 +1,23 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { Actions, KernelReadTx, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import type {
+  Actions,
+  KernelReadTx,
+  KernelWriteTx,
+  PolicyCheck,
+  PolicyCheckRequest,
+} from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionID, ActionResult, Question, Ruling } from '../types.ts';
+import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
@@ -20,6 +27,7 @@ import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
 import type { ActDeps, ActRequest } from './types.ts';
 import { writeForget } from './write-forget.ts';
+import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
 
@@ -227,14 +235,19 @@ async function readKeptWords(
     : { kind: 'failed' };
 }
 
-// Asks the policy again for an action already recorded, such as before a send's next attempt. An
-// input since forgotten, a failed impact or a stop all deny, and every ruling is recorded.
+// Asks the policy again for an action already recorded, before a send's next attempt, and records
+// the ruling. An input since forgotten gives none. A stop, a policy that breaks and a failed impact
+// all throw, so the caller's transaction rolls back.
 async function checkPolicy(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<Ruling> {
+): Promise<PolicyCheck> {
   const ruling = await readCheckRuling(deps, ktx, request);
+
+  if (ruling.kind === 'unusable-input') {
+    return ruling;
+  }
 
   const position = await ktx.db
     .selectFrom('kernel_rulings')
@@ -259,19 +272,19 @@ async function readCheckRuling(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<Ruling> {
+): Promise<PolicyCheck> {
   const view = await readActionView(deps, ktx, request.actionID);
 
   const installed = view === null ? undefined : deps.context.operations.get(view.operation);
 
   if (view === null || installed === undefined || view.input.kind !== 'present') {
-    return buildDenial('the action or its input is gone');
+    return { kind: 'unusable-input', reason: 'the action or its input is gone' };
   }
 
   const parsed = parseActInput(installed.operation, view.input.value);
 
   if (parsed.kind === 'invalid') {
-    return buildDenial('the stored input no longer parses');
+    return { kind: 'unusable-input', reason: 'the stored input no longer parses' };
   }
 
   const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
@@ -289,16 +302,16 @@ async function readCheckRuling(
   });
 
   if (judged.kind === 'stopped') {
-    return buildDenial('the host stopped');
+    throw new ActionStoppedError();
   }
 
   if (judged.kind === 'failed') {
-    return buildDenial(judged.reason);
+    throw new PolicyFaultError(judged.reason);
+  }
+
+  if (judged.isFault) {
+    throw new PolicyFaultError(judged.ruling.reason.text);
   }
 
   return judged.ruling;
-}
-
-function buildDenial(text: string): Ruling {
-  return { kind: 'deny', reason: { text, credits: [] } };
 }

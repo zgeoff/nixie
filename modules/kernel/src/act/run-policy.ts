@@ -1,6 +1,7 @@
 import type { Clock, Policy, PolicyInput, Ruling, WiredRead } from '../types.ts';
 import { describeError } from './describe-error.ts';
 import { parseRuling } from './parse-ruling.ts';
+import type { PolicyFault } from './types.ts';
 
 export interface PolicyRun {
   readonly policy: Policy;
@@ -13,15 +14,17 @@ export interface PolicyRun {
 
 export const POLICY_STOPPED = { kind: 'stopped' } as const;
 
-// Asks the policy for a ruling. A throw, a late answer or anything but a ruling denies; a stop
-// answers at once.
-export async function runPolicy(run: PolicyRun): Promise<Ruling | typeof POLICY_STOPPED> {
-  const late: Ruling = {
-    kind: 'deny',
-    reason: { text: `the policy took longer than ${run.timeoutMs} ms`, credits: [] },
+// Asks the policy for a ruling. A throw, a late answer or anything but a ruling is a fault, which
+// the caller keeps apart from a deny; a stop answers at once.
+export async function runPolicy(
+  run: PolicyRun,
+): Promise<Ruling | PolicyFault | typeof POLICY_STOPPED> {
+  const late: PolicyFault = {
+    kind: 'fault',
+    reason: `the policy took longer than ${run.timeoutMs} ms`,
   };
 
-  const answered = Promise.withResolvers<Ruling | typeof POLICY_STOPPED>();
+  const answered = Promise.withResolvers<Ruling | PolicyFault | typeof POLICY_STOPPED>();
 
   const timer = new AbortController();
 
@@ -53,10 +56,7 @@ export async function runPolicy(run: PolicyRun): Promise<Ruling | typeof POLICY_
 
       answered.resolve(ruling);
     } catch (error) {
-      answered.resolve({
-        kind: 'deny',
-        reason: { text: `the policy failed: ${describeError(error)}`, credits: [] },
-      });
+      answered.resolve({ kind: 'fault', reason: `the policy failed: ${describeError(error)}` });
     }
   })();
 

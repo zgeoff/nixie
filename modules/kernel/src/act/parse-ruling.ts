@@ -1,11 +1,14 @@
 import type { Ruling, RulingReason } from '../types.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import type { PolicyFault } from './types.ts';
 
-// Only an explicit allow admits an action. Any other value denies, and an ask or a deny without a
-// usable reason still asks or denies.
-export function parseRuling(value: unknown): Ruling {
+const NO_RULING: PolicyFault = { kind: 'fault', reason: 'the policy gave no ruling' };
+
+// Only an explicit allow admits an action. An ask or a deny without a usable reason still asks or
+// denies, and any other value is a fault.
+export function parseRuling(value: unknown): Ruling | PolicyFault {
   if (typeof value !== 'object' || value === null || !('kind' in value)) {
-    return { kind: 'deny', reason: buildReason('the policy gave no ruling') };
+    return NO_RULING;
   }
 
   const reason = 'reason' in value ? parseReason(value.reason) : null;
@@ -34,11 +37,7 @@ export function parseRuling(value: unknown): Ruling {
     return { kind: 'deny', reason: reason ?? buildReason('the policy gave no reason') };
   }
 
-  return { kind: 'deny', reason: buildReason('the policy gave no ruling') };
-}
-
-function buildReason(text: string): RulingReason {
-  return { text, credits: [] };
+  return NO_RULING;
 }
 
 function parseReason(value: unknown): RulingReason | null {
@@ -77,4 +76,8 @@ function isCredit(value: unknown): value is RulingReason['credits'][number] {
     'id' in value.item &&
     typeof value.item.id === 'string'
   );
+}
+
+function buildReason(text: string): RulingReason {
+  return { text, credits: [] };
 }

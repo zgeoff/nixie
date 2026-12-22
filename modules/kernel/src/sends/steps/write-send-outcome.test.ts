@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 
 async function setupTest() {
@@ -74,6 +75,9 @@ async function setupTest() {
   const attemptStarted = Promise.withResolvers<undefined>();
   const answer = Promise.withResolvers<() => Promise<unknown>>();
 
+  // What the held note's record step does once the send has ended.
+  const ledger = { record: () => Promise.resolve() };
+
   // The attempt waits for the test's answer, so a test can forget while it is out.
   const hold = kit.operation({
     description: 'Posts a note to a test service that answers when the test says.',
@@ -102,7 +106,7 @@ async function setupTest() {
 
         return reply();
       },
-      record: () => Promise.resolve(),
+      record: () => ledger.record(),
     },
   });
 
@@ -127,6 +131,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    ledger,
     deliver: () => {
       delivered.resolve(undefined);
     },
@@ -164,6 +169,21 @@ async function setupTest() {
           payload: { result: { kind: 'sent' } },
         });
       }),
+    waitForRetry: () =>
+      waitFor(async () => {
+        const send = await testHost.store.withReadTransaction((tx) =>
+          KERNEL_OWNER.toTables(tx)
+            .selectFrom('kernel_sends')
+            .select(['state', 'refused_count'])
+            .executeTakeFirst(),
+        );
+
+        expect(send).toMatchObject({ state: 'queued', refused_count: 1 });
+      }),
+    forgetAction: (actionID: string) =>
+      testHost
+        .capability()
+        .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     forgetBoard: (boardID: string) =>
       testHost.write(post, (tx) => tx.forget({ type: 'post.board', id: boardID })),
     readOutcomePayloads: () => testHost.readKindPayloads('kernel.send-outcome'),
@@ -341,4 +361,22 @@ test('it records a send that lands after a forget erased its action, without the
       payload: { result: { kind: 'sent', actionID, outcome } },
     },
   });
+});
+
+test('it forgets an action whose send waits even when its feature cannot record that the send ended', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  ctx.answerAttempt(() =>
+    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+  );
+
+  await ctx.waitForRetry();
+
+  ctx.ledger.record = () => Promise.reject(new Error('the ledger is full'));
+
+  const forgotten = await ctx.forgetAction(actionID);
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { abandonedSends: 1 } });
 });

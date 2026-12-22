@@ -15,6 +15,7 @@ import type {
 } from '../../kernel-parts.ts';
 import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
 import { callerGraceMs } from '../constants.ts';
+import { hasOnlyRefusals } from '../has-only-refusals.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
@@ -61,8 +62,7 @@ export function writeOwnerConfirmedOutcome(
   });
 }
 
-// How a send ends. An owner's word stands even when record fails; any other outcome needs record
-// to keep the answer.
+// How a send ends. That a send happened, on the owner's word, stands even when record fails.
 interface Ending {
   readonly outcome: FinalOutcome<unknown>;
   readonly standsWithoutRecord: boolean;
@@ -82,10 +82,16 @@ async function writeOutcome(
     id: row.action_id,
   });
 
-  const kept = isForgotten ? pickForgottenOutcome(ending.outcome) : ending.outcome;
+  const outcome = pickMarkedOutcome(ending.outcome, row);
+  const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const recording = { kept, isForgotten, began: ending.began };
 
-  const ended = ending.standsWithoutRecord
+  // A send given up on has no answer to keep, so once its action is forgotten a record that fails
+  // stops neither the forget nor the user's answer.
+  const standsWithoutRecord =
+    ending.standsWithoutRecord || (isForgotten && outcome.kind === 'abandoned');
+
+  const ended = standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
 
@@ -102,11 +108,20 @@ async function writeOutcome(
       kind: kept.kind,
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
+      ...(kept.kind === 'abandoned' && kept.mayHaveGone === true ? { mayHaveGone: true } : {}),
     },
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
   await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
+}
+
+// Nothing went out for a send whose every attempt was refused. Any other one may have gone, and says
+// so when nixie gives it up.
+function pickMarkedOutcome(outcome: FinalOutcome<unknown>, row: SendRow): FinalOutcome<unknown> {
+  return outcome.kind === 'abandoned' && !hasOnlyRefusals(row)
+    ? { ...outcome, mayHaveGone: true }
+    : outcome;
 }
 
 // The reason a failed send gives once a forget has erased its action.
