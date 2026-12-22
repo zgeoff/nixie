@@ -1,10 +1,10 @@
 import type {
   ActionResult,
   AnyScope,
+  GrantOptions,
   SubjectRef,
   UntypedCapability,
   UseBinding,
-  UseLimit,
   WiredPort,
   WorkerContext,
   WriteTx,
@@ -29,15 +29,10 @@ export interface RunningStep {
   readonly interrupt: AbortController;
 }
 
-interface StepGrant {
-  readonly onlyUses: readonly UseLimit[];
-  readonly run: SubjectRef | null;
-}
-
 type MakeCapability = (
   reach: readonly string[],
   cause: readonly SubjectRef[],
-  options: StepGrant,
+  options: GrantOptions,
 ) => UntypedCapability;
 
 export interface StepDeps {

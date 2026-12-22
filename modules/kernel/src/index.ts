@@ -38,6 +38,7 @@ export type {
   Feature,
   FeatureKit,
   GrantCapability,
+  GrantOptions,
   Host,
   HostPlan,
   IDSource,
