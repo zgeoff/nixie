@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
+import { FailuresPage } from '../failures/failures-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { AppShell } from './app-shell.tsx';
@@ -30,6 +31,12 @@ const activityRoute = createRoute({
   component: ActivityPage,
 });
 
+const failuresRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/failures',
+  component: FailuresPage,
+});
+
 // With no module on the home page, the open questions are the home page.
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -48,6 +55,7 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
   const routeTree = rootRoute.addChildren([
     questionsRoute,
     activityRoute,
+    failuresRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
   ]);

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { FailureNotice } from '../failures/failure-notice.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
@@ -196,6 +197,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         </dialog>
       </header>
       <PauseBanner />
+      <FailureNotice />
       <RetryNotice />
       {signOut.isError ? (
         <p className={alert} role="alert">

@@ -1,5 +1,6 @@
+import { AsyncIteratorClass } from '@orpc/client';
 import type { LiveFollowInput } from '../live/run-live-connection.ts';
-import type { LiveEvent } from '../types.ts';
+import type { LiveEvent, NixieClient } from '../types.ts';
 
 interface LiveStream {
   readonly input: LiveFollowInput;
@@ -14,6 +15,9 @@ export interface LiveStreams {
     signal: AbortSignal,
   ) => Promise<AsyncIterable<LiveEvent>>;
 
+  // the same stream in the shape of the client's own follow, for a whole page
+  readonly clientFollow: NixieClient['client']['follow'];
+
   // every stream the client opened, oldest first
   readonly opened: LiveStream[];
   readonly countOpen: () => number;
@@ -27,24 +31,39 @@ export function buildLiveStreams(): LiveStreams {
   const opened: LiveStream[] = [];
   const refusals: Error[] = [];
 
+  const follow: LiveStreams['follow'] = (input, signal) => {
+    const refusal = refusals.shift();
+
+    if (refusal !== undefined) {
+      return Promise.reject(refusal);
+    }
+
+    const stream = openStream(input, signal);
+
+    opened.push(stream);
+
+    return Promise.resolve(stream.events);
+  };
+
   return {
     opened,
+    follow,
+    clientFollow: async (input, options) => {
+      const cursor = input.afterSeq === undefined ? {} : { afterSeq: input.afterSeq };
+      const signal = options?.signal ?? new AbortController().signal;
+
+      const events = await follow({ ...cursor, previews: true }, signal);
+
+      const iterator = events[Symbol.asyncIterator]();
+
+      return new AsyncIteratorClass(
+        () => iterator.next(),
+        () => Promise.resolve(),
+      );
+    },
     countOpen: () => opened.filter((stream) => stream.isOpen()).length,
     refuseNext: (error, times) => {
       refusals.push(...Array.from({ length: times }, () => error));
-    },
-    follow: (input, signal) => {
-      const refusal = refusals.shift();
-
-      if (refusal !== undefined) {
-        return Promise.reject(refusal);
-      }
-
-      const stream = openStream(input, signal);
-
-      opened.push(stream);
-
-      return Promise.resolve(stream.events);
     },
   };
 }

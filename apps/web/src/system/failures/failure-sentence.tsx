@@ -1,0 +1,36 @@
+import type { OutputOf } from '@heynixie/contract';
+import type { ReactNode } from 'react';
+import { ShownTime } from '../shell/shown-time.tsx';
+
+export interface FailureSentenceProps {
+  readonly entry: OutputOf<'kernel.status'>['failing'][number];
+}
+
+export function FailureSentence(props: FailureSentenceProps): ReactNode {
+  const entry = props.entry;
+  const since = <ShownTime atMs={entry.sinceMs} />;
+
+  if (entry.send !== undefined) {
+    return (
+      <p>
+        {entry.send.operation} is waiting to go out since {since}, because nixie could not check
+        your rules: {entry.reason}. nixie keeps trying.
+      </p>
+    );
+  }
+
+  if (entry.untilRestart === true) {
+    return (
+      <p>
+        {entry.worker} stopped at {since}: {entry.reason}. It misses anything newer until nixie
+        restarts.
+      </p>
+    );
+  }
+
+  return (
+    <p>
+      {entry.worker} keeps failing since {since}: {entry.reason}. nixie keeps trying.
+    </p>
+  );
+}
