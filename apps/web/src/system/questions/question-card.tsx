@@ -9,6 +9,7 @@ import { runRead } from '../act/run-read.ts';
 import { ActionContents } from '../activity/action-contents.tsx';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
+import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -165,6 +166,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const modules = useWebModules();
   const question = props.question;
   const names = useCardNames(question, props.areNamesSettled);
+  const isCatchingUp = useCatchingUp();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');
@@ -230,7 +232,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     }
   }, [isStale]);
 
-  const areChoicesOff = answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
+  const areChoicesOff =
+    isCatchingUp || answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
+
   const isApprovable = canApproveQuestion(question);
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const isApproved = isApproval(outcome);
@@ -361,7 +365,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             ))}
           {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
-              disabled={answer.isPending}
+              disabled={isCatchingUp || answer.isPending}
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);

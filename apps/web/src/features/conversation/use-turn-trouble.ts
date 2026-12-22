@@ -37,9 +37,9 @@ export function useTurnTrouble(): TurnTrouble {
           event.kind === 'opened' ||
           (event.kind === 'event' && shouldReadTrouble(event.event, latest.current));
 
-        if (isStale) {
-          void readAgain(queryClient, buildActKey('agent.transcript'));
-        }
+        return isStale
+          ? readAgain(queryClient, buildActKey('agent.transcript'))
+          : Promise.resolve();
       }),
     [feed, queryClient],
   );

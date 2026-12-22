@@ -87,3 +87,14 @@ test('it loses the answer of a held operation once the test rejects its gate', a
 
   await expect(held).rejects.toThrow('Failed to fetch');
 });
+
+test('it answers an operation at once again after the test releases it', async () => {
+  const stub = buildStubNixie({ 'kernel.actors': [] });
+
+  stub.hold('kernel.actors');
+  stub.release('kernel.actors');
+
+  const result = await stub.nixie.client.act('kernel.actors', {});
+
+  expect(result).toStrictEqual({ kind: 'done', actionID: 'action-stub', value: [] });
+});

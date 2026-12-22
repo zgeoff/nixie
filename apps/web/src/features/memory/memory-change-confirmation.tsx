@@ -8,6 +8,7 @@ import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { MemoryChange } from './types.ts';
@@ -40,6 +41,7 @@ export interface MemoryChangeConfirmationProps {
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp();
   const queryClient = useQueryClient();
   const reference = { item: props.itemID, version: props.version };
 
@@ -73,7 +75,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
         {questions[props.change]} It applies to version {props.version}.
       </span>
       <button
-        disabled={write.isPending}
+        disabled={isCatchingUp || write.isPending}
         onClick={() => {
           write.mutate(props.change);
         }}

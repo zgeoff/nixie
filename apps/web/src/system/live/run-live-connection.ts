@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client';
-import type { LiveEvent } from '../types.ts';
+import type { LiveEvent, PageView } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { pickReconnectDelay } from './pick-reconnect-delay.ts';
 
@@ -20,17 +20,23 @@ export interface LiveConnectionOptions {
   readonly signal: AbortSignal;
   readonly startTimer: StartTimer;
 
+  // the stream is open only while the page is on screen
+  readonly page: PageView;
+
+  // runs as the page leaves the screen, before the stream has ended
+  readonly onHidden: () => void;
+
   // runs on each `opened` event, a reconnect included
   readonly onOpened: () => void;
   readonly onEvent: (event: LiveEvent) => void;
 
-  // runs after each attempt, with the failures in a row so far
+  // runs after each attempt that the page did not end, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
 
   // runs once when the API refuses the session; the connection then stops for good
   readonly onRefused: () => void;
 
-  // calls back when a dead connection may hide behind a live one, such as when a phone wakes
+  // calls back when a dead connection may hide behind a live one
   readonly subscribeToWake: SubscribeToWake;
 }
 
@@ -42,23 +48,23 @@ interface StreamState {
 
 // Follows the stream until the signal aborts, and opens it again after a break from the last
 // event it delivered, so a reconnect misses no event and repeats none. Previews are never replayed.
+// Each request ends before the next one starts, so a page never holds two.
 export async function runLiveConnection(options: LiveConnectionOptions): Promise<void> {
   const state: StreamState = { afterSeq: undefined, failures: 0, isRefused: false };
+  const watch = startConnectionWatch(options);
 
   while (!options.signal.aborted && !state.isRefused) {
-    const wake = startWakeWatch(options.signal, options.subscribeToWake);
+    if (!watch.isShown()) {
+      await watch.waitForChange();
 
-    const connected = await readLiveStream(options, state, wake.signal);
-
-    if (state.isRefused) {
-      wake.stop();
-      options.onRefused();
-
-      return;
+      continue;
     }
 
-    if (wake.signal.aborted) {
-      wake.stop();
+    const attempt = watch.startAttempt();
+
+    const connected = await readLiveStream(options, state, attempt);
+
+    if (state.isRefused || attempt.aborted) {
       continue;
     }
 
@@ -66,34 +72,71 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 
     options.onAttempt(state.failures);
 
-    await waitForDelay(pickReconnectDelay(state.failures), options.startTimer, wake.signal);
+    await waitForDelay(pickReconnectDelay(state.failures), options.startTimer, attempt);
+  }
 
-    wake.stop();
+  watch.stop();
+
+  if (state.isRefused) {
+    options.onRefused();
   }
 }
 
-interface WakeWatch {
-  readonly signal: AbortSignal;
+interface ConnectionWatch {
+  readonly isShown: () => boolean;
+
+  // resolves on the next hide, show, wake or outer abort
+  readonly waitForChange: () => Promise<void>;
+
+  // aborts on the next hide, show, wake or outer abort, so the loop looks again at once
+  readonly startAttempt: () => AbortSignal;
   readonly stop: () => void;
 }
 
-// A wake or the outer abort ends the attempt, so the loop follows again at once.
-function startWakeWatch(outer: AbortSignal, subscribeToWake: SubscribeToWake): WakeWatch {
-  const controller = new AbortController();
+function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
+  const state = { isShown: options.page.isShown(), onChange: (): void => {} };
 
-  const stopOnAbort = (): void => {
-    controller.abort();
+  const handleChange = (): void => {
+    state.onChange();
   };
 
-  const stopWake = subscribeToWake(stopOnAbort);
+  const stopPage = options.page.subscribe((isShown) => {
+    if (isShown === state.isShown) {
+      return;
+    }
 
-  outer.addEventListener('abort', stopOnAbort, { once: true });
+    state.isShown = isShown;
+
+    if (!isShown) {
+      options.onHidden();
+    }
+
+    handleChange();
+  });
+
+  const stopWake = options.subscribeToWake(handleChange);
+
+  options.signal.addEventListener('abort', handleChange, { once: true });
 
   return {
-    signal: controller.signal,
-    stop: () => {
-      outer.removeEventListener('abort', stopOnAbort);
+    isShown: () => state.isShown,
+    waitForChange: () =>
+      new Promise((resolve) => {
+        state.onChange = resolve;
+      }),
+    startAttempt: () => {
+      const controller = new AbortController();
 
+      state.onChange = () => {
+        controller.abort();
+      };
+
+      return controller.signal;
+    },
+    stop: () => {
+      options.signal.removeEventListener('abort', handleChange);
+
+      stopPage();
       stopWake();
     },
   };

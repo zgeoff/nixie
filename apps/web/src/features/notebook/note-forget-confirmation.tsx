@@ -8,6 +8,7 @@ import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -23,6 +24,7 @@ export interface NoteForgetConfirmationProps {
 // Forgets the note at the version the owner reads, so nothing written since goes unseen.
 export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp();
   const queryClient = useQueryClient();
 
   const forget = useMutation({
@@ -50,7 +52,7 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
         links. {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
-        disabled={forget.isPending}
+        disabled={isCatchingUp || forget.isPending}
         onClick={() => {
           forget.mutate(props.version);
         }}

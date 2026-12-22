@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -459,4 +461,158 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
   page.resolve({ default: Conversation });
 
   await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+});
+
+test('it keeps its buttons off from a hide until it has read the new and the forgotten messages, trying again when a read fails', async () => {
+  const page = buildStubPage();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const message = buildMockMessage({ text: 'The key is under the blue pot.' });
+
+  const stub = buildStubNixie({
+    'conversation.read': [message],
+    'agent.transcript': [
+      buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+    ],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const buttons = ['Start fresh', 'Forget', 'Retry', 'Stop'];
+
+  const readOff = () =>
+    buttons.filter((name) => rendered.queryByRole('button', { name })?.hasAttribute('disabled'));
+
+  await rendered.findByText('The key is under the blue pot.');
+  await rendered.findByRole('button', { name: 'Retry' });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  await rendered.findByRole('button', { name: 'Stop' });
+
+  act(page.hide);
+
+  const offAtOnce = readOff();
+  const failing = stub.hold('conversation.read');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  failing.reject(new TypeError('Failed to fetch'));
+
+  // the wait before the next try is under way once the page has a timer for it
+  await rendered.findByText('The conversation did not load.', { exact: false });
+
+  const offAfterFailure = readOff();
+
+  stub.release('conversation.read');
+
+  stub.updateValue('conversation.read', [
+    {
+      messageID: message.messageID,
+      atMs: message.atMs,
+      author: message.author,
+      state: 'forgotten',
+    },
+  ]);
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(readOff()).toStrictEqual([]);
+  });
+
+  expect({ offAtOnce, offAfterFailure }).toStrictEqual({
+    offAtOnce: ['Start fresh', 'Forget', 'Retry', 'Stop'],
+    offAfterFailure: ['Start fresh', 'Forget', 'Retry'],
+  });
+
+  expect(rendered.queryByText('The key is under the blue pot.')).toBeNull();
+});
+
+test('it sends the messages written while it catches up once each, in order, after it has caught up', async () => {
+  const user = userEvent.setup();
+  const page = buildStubPage(false);
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+      },
+    },
+  );
+
+  const readPosts = () =>
+    stub.calls
+      .filter((call) => call.operation === 'conversation.post')
+      .map((call) => pickField(call.input, 'text'));
+
+  const box = await rendered.findByLabelText('Message');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  await user.type(box, 'Order the bulbs{Enter}');
+  await user.type(box, 'And the compost{Enter}');
+
+  const waiting = rendered.getAllByText('Sending…').length;
+  const before = readPosts();
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await waitFor(() => {
+    expect(rendered.getAllByText('Sent')).toHaveLength(2);
+  });
+
+  expect({ waiting, before, posts: readPosts() }).toStrictEqual({
+    waiting: 2,
+    before: [],
+    posts: ['Order the bulbs', 'And the compost'],
+  });
 });

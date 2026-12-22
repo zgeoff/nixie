@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { Message } from './types.ts';
 
@@ -52,6 +53,7 @@ const button = css({
 // bring the line fails, so a second press can't leave another line.
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp();
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
@@ -71,7 +73,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
       <p>
         <button
           className={button}
-          disabled={start.isPending || isLineMissing || isFresh || props.canStop}
+          disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.canStop}
           onClick={() => {
             setPressedBelowID(newest?.messageID);
 

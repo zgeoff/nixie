@@ -1,17 +1,8 @@
-// A phone that slept can hold a dead connection that no error reports, so a page that becomes
-// visible again, or a browser that comes back online, counts as a wake.
+// A browser that comes back online can hold a dead connection that no error reports.
 export function subscribeToBrowserWake(onWake: () => void): () => void {
-  const onChange = (): void => {
-    if (globalThis.document.visibilityState === 'visible') {
-      onWake();
-    }
-  };
-
-  globalThis.addEventListener('online', onChange);
-  globalThis.document.addEventListener('visibilitychange', onChange);
+  globalThis.addEventListener('online', onWake);
 
   return () => {
-    globalThis.removeEventListener('online', onChange);
-    globalThis.document.removeEventListener('visibilitychange', onChange);
+    globalThis.removeEventListener('online', onWake);
   };
 }

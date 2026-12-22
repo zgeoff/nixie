@@ -1,7 +1,8 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { buildActKey } from '../act/build-act-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
@@ -11,6 +12,7 @@ import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
 import type { OperationName } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { CatchUpContext } from './catch-up-context.ts';
 import { createLiveFeed } from './create-live-feed.ts';
 import { createReadBatcher } from './create-read-batcher.ts';
 import { LiveFeedContext } from './live-feed-context.ts';
@@ -66,11 +68,12 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
     return createLiveFeed({
       follow: (input, signal) => nixie.client.follow(input, { signal }),
       startTimer: nixie.startTimer,
+      page: nixie.page,
       onRefused: props.onRefused,
       subscribeToWake: subscribeToBrowserWake,
-      invalidate: (eventKind) => {
+      invalidate: async (eventKind) => {
         const reads = collectWatchedOperations(watches, eventKind).map((operation) => {
-          if (batchedOperations.has(operation)) {
+          if (eventKind !== null && batchedOperations.has(operation)) {
             batcher.schedule(operation);
 
             return Promise.resolve();
@@ -83,15 +86,39 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           return readAgain(queryClient, buildActKey(operation));
         });
 
-        void readNamesAfter(queryClient, reads, collectWatchedSubjectTypes(modules, eventKind));
+        await readNamesAfter(queryClient, reads, collectWatchedSubjectTypes(modules, eventKind));
       },
     });
   });
 
+  const [isCatchingUp, setCatchingUp] = useState(() => feed.isCatchingUp());
+
+  // The mark is drawn before the browser freezes the page, so the first frame that shows has it. It
+  // goes only after what the reads brought is drawn, so no button turns on over an old state.
+  useEffect(
+    () =>
+      feed.subscribeToCatchUp(() => {
+        if (feed.isCatchingUp()) {
+          flushSync(() => {
+            setCatchingUp(true);
+          });
+        } else {
+          notifyManager.schedule(() => {
+            setCatchingUp(feed.isCatchingUp());
+          });
+        }
+      }),
+    [feed],
+  );
+
   useEffect(() => feed.retain(), [feed]);
   useEffect(() => batcher.stop, [batcher]);
 
-  return <LiveFeedContext value={feed}>{props.children}</LiveFeedContext>;
+  return (
+    <LiveFeedContext value={feed}>
+      <CatchUpContext value={isCatchingUp}>{props.children}</CatchUpContext>
+    </LiveFeedContext>
+  );
 }
 
 // A batched read waits for a read in flight to end, so it never cancels one; the batch then tries

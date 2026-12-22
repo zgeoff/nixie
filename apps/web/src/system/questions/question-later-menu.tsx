@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildActQuery } from '../act/build-act-query.ts';
+import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { buildLaterTimes } from './build-later-times.ts';
 import { isLaterAllowed } from './is-later-allowed.ts';
@@ -27,12 +28,14 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
   const time = useQuery(buildActQuery(nixie, 'time.now', {}));
+  const isCatchingUp = useCatchingUp();
   const [isOpen, setOpen] = useState(false);
   const [custom, setCustom] = useState('');
 
   if (!isOpen) {
     return (
       <button
+        disabled={isCatchingUp}
         name="later"
         onClick={() => {
           setOpen(true);
@@ -93,6 +96,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
           Ask me then
         </button>
         <button
+          disabled={isCatchingUp}
           onClick={() => {
             setOpen(false);
           }}

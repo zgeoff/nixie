@@ -22,14 +22,20 @@ export interface LiveStreams {
   readonly opened: LiveStream[];
   readonly countOpen: () => number;
 
+  // the most streams that were open at one time
+  readonly countMostOpen: () => number;
+
   // the next follow calls answer with this error instead of a stream
   readonly refuseNext: (error: Error, times: number) => void;
 }
 
 // Stands in for the API's live stream: each follow opens a stream that the test pushes events into.
+// A stream stays open for a moment after its abort, as a request does.
 export function buildLiveStreams(): LiveStreams {
   const opened: LiveStream[] = [];
   const refusals: Error[] = [];
+  const most = { open: 0 };
+  const countOpen = () => opened.filter((stream) => stream.isOpen()).length;
 
   const follow: LiveStreams['follow'] = (input, signal) => {
     const refusal = refusals.shift();
@@ -41,6 +47,8 @@ export function buildLiveStreams(): LiveStreams {
     const stream = openStream(input, signal);
 
     opened.push(stream);
+
+    most.open = Math.max(most.open, countOpen());
 
     return Promise.resolve(stream.events);
   };
@@ -61,7 +69,8 @@ export function buildLiveStreams(): LiveStreams {
         () => Promise.resolve(),
       );
     },
-    countOpen: () => opened.filter((stream) => stream.isOpen()).length,
+    countOpen,
+    countMostOpen: () => most.open,
     refuseNext: (error, times) => {
       refusals.push(...Array.from({ length: times }, () => error));
     },
@@ -78,7 +87,13 @@ function openStream(input: LiveFollowInput, signal: AbortSignal) {
     state.wake();
   };
 
-  signal.addEventListener('abort', close, { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      setImmediate(close);
+    },
+    { once: true },
+  );
 
   const events = (async function* readEvents(): AsyncGenerator<LiveEvent> {
     try {

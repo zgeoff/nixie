@@ -54,7 +54,9 @@ export interface OutboxEntry {
   // the zone and the clock of the device as the message was sent, which a retry keeps
   readonly zone: string;
   readonly writtenAtMs: number;
-  readonly status: 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
+
+  // waiting: written while the page catches up, and not sent yet
+  readonly status: 'waiting' | 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
   readonly failures: number;
 
   // set once nixie took the message

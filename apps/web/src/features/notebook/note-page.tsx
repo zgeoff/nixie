@@ -7,6 +7,7 @@ import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { ReplyText } from '../../system/text/reply-text.tsx';
@@ -131,11 +132,13 @@ interface NoteForgetControlProps {
 function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
   // the version shown when the owner opened the confirmation, which the forget names
   const [openVersion, setOpenVersion] = useState<number | null>(null);
+  const isCatchingUp = useCatchingUp();
 
   if (openVersion === null) {
     return (
       <button
         className={pageStyles.button}
+        disabled={isCatchingUp}
         onClick={() => {
           setOpenVersion(props.note.version);
         }}

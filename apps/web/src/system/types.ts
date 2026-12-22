@@ -7,9 +7,19 @@ import type { StartTimer } from './utils/start-platform-timer.ts';
 
 export type { OperationName, WireEvent } from '@heynixie/contract';
 
+// Whether the page is on screen. It is not while its tab is in the background or its window is
+// minimized, nor once the user left it for another page and the browser keeps it for Back.
+export interface PageView {
+  readonly isShown: () => boolean;
+
+  // tells the listener on each change until the returned function runs, and may repeat a value
+  readonly subscribe: (onChange: (isShown: boolean) => void) => () => void;
+}
+
 export interface NixieClient {
   readonly client: ContractNixieClient;
   readonly now: () => number;
+  readonly page: PageView;
   readonly startTimer: StartTimer;
 }
 

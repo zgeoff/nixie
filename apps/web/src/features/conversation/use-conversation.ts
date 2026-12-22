@@ -14,6 +14,7 @@ import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
+import { pickRetryDelay } from './pick-retry-delay.ts';
 import { readMessagesSince } from './read-messages-since.ts';
 import type { EndedTurn, Message, TurnPreview } from './types.ts';
 
@@ -102,7 +103,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   // The view listens from its first render. An event that arrives while the first page reads, or in
   // an empty conversation, reads the newest page, so its message still shows.
   useEffect(() => {
-    const state = { isStopped: false };
+    const state = { isStopped: false, catchUps: 0, endWait: (): void => {} };
 
     const apply = (change: ConversationChange): void => {
       if (!state.isStopped) {
@@ -142,40 +143,82 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     };
 
     // A read that fails reads the newest page again, which holds any message it missed unless
-    // more than a page arrived while the stream was away.
-    const runSafely = async (read: () => Promise<void>): Promise<void> => {
+    // more than a page arrived while the stream was away. Answers whether the read itself went well.
+    const runSafely = async (read: () => Promise<void>): Promise<boolean> => {
       try {
         await read();
+
+        return true;
       } catch {
         await refetchPage.current();
+
+        return false;
       }
     };
 
+    const waitForRetry = (failures: number): Promise<void> =>
+      new Promise((resolve) => {
+        const stop = nixie.startTimer(resolve, pickRetryDelay(failures));
+
+        state.endWait = () => {
+          stop();
+          resolve();
+        };
+      });
+
+    // Tries until both reads go well, because the page stays marked as catching up until it knows
+    // each forgotten message. A later catch-up, or the end of the view, ends it.
     const runCatchUp = async (): Promise<void> => {
+      state.endWait();
+
+      state.catchUps += 1;
+
+      const catchUp = state.catchUps;
+      let failures = 0;
+
+      while (!state.isStopped && catchUp === state.catchUps) {
+        const hasMessages = await runSafely(catchUpMessages);
+        const hasForgotten = await runSafely(readForgotten);
+
+        if (hasMessages && hasForgotten) {
+          return;
+        }
+
+        failures += 1;
+
+        if (!state.isStopped && catchUp === state.catchUps) {
+          await waitForRetry(failures);
+        }
+      }
+    };
+
+    const readOn = async (): Promise<void> => {
       await runSafely(catchUpMessages);
-      await runSafely(readForgotten);
     };
 
     catchUpRef.current = runCatchUp;
-    readOnRef.current = () => runSafely(catchUpMessages);
+    readOnRef.current = readOn;
 
-    const unsubscribe = feed.subscribe((event) => {
+    const unsubscribe = feed.subscribe(async (event) => {
       if (event.kind === 'opened') {
         apply({ kind: 'opened' });
-        void runCatchUp();
+
+        await runCatchUp();
       } else if (event.kind === 'preview') {
         if (event.preview.threadID === conversationThreadID) {
           apply({ kind: 'preview', preview: event.preview });
         }
       } else if (isConversationMessage(event.event)) {
-        void runSafely(catchUpMessages);
+        await readOn();
       } else if (event.event.eventKind === erasedEventKind) {
-        void runSafely(readForgotten);
+        await runSafely(readForgotten);
       }
     });
 
     return () => {
       state.isStopped = true;
+
+      state.endWait();
 
       unsubscribe();
     };

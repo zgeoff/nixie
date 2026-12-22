@@ -20,6 +20,9 @@ export interface StubNixie {
   // Holds each answer of the operation until the test resolves the gate, or loses it, as an
   // unreachable nixie does, once the test rejects the gate.
   readonly hold: (name: OperationName) => PromiseWithResolvers<void>;
+
+  // Answers the operation at once from the next call on, as before a hold.
+  readonly release: (name: OperationName) => void;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
@@ -59,7 +62,12 @@ export function buildStubNixie(
   });
 
   return {
-    nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} },
+    nixie: {
+      client,
+      now: () => 1_800_000_000_000,
+      page: { isShown: () => true, subscribe: () => () => {} },
+      startTimer: () => () => {},
+    },
     calls,
     hold: (name) => {
       const gate = Promise.withResolvers<void>();
@@ -67,6 +75,9 @@ export function buildStubNixie(
       gates.set(name, gate.promise);
 
       return gate;
+    },
+    release: (name) => {
+      gates.delete(name);
     },
     updateValue: (name, value) => {
       answers.set(name, { kind: 'done', actionID: 'action-stub', value });

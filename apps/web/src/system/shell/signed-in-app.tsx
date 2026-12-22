@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { WebModulesContext } from '../modules/web-modules-context.ts';
@@ -40,8 +41,22 @@ export interface SignedInAppProps {
 // nixie keeps the session while the reads try again.
 export function SignedInApp(props: SignedInAppProps): ReactNode {
   const [app] = useState(() => {
+    const page = { isCleared: false };
+
+    // The one way out of the signed-in page. Several calls can be refused at once, and only the first
+    // clears it, so none can clear the page of a later enrolment.
+    const clearPage = (notice: string | null): void => {
+      if (page.isCleared) {
+        return;
+      }
+
+      page.isCleared = true;
+
+      props.onSignedOut(notice);
+    };
+
     const endSession = (): void => {
-      props.onSignedOut(describeCallError(new ORPCError('UNAUTHORIZED')));
+      clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
     };
 
     const onError = (error: Error): void => {
@@ -53,6 +68,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const nixie: NixieClient = {
       client: props.client,
       now: props.now,
+      page: browserPageView,
       startTimer: startPlatformTimer,
     };
 
@@ -73,7 +89,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
         }
       }
 
-      props.onSignedOut(null);
+      clearPage(null);
     };
 
     return { nixie, queryClient, router: buildRouter({ signOut }, props.modules), endSession };
