@@ -299,7 +299,7 @@ async function setupTest() {
     },
     giveAs: (actor: Actor, cause: readonly SubjectRef[], fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
-        current.parts.service.giveMarked(wired, {
+        current.parts.service.give(wired, {
           schema: given,
           value: { files: fileIDs },
           threadID: 'home',
@@ -309,7 +309,7 @@ async function setupTest() {
       ),
     give: (from: string, threadID: string, fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
-        current.parts.service.giveMarked(wired, {
+        current.parts.service.give(wired, {
           schema: given,
           value: { files: fileIDs },
           threadID,
@@ -317,9 +317,9 @@ async function setupTest() {
           from: { kind: 'thread', threadID: from },
         }),
       ),
-    giveMarked: (from: string, threadID: string, schema: z.ZodType, value: unknown) =>
+    giveValue: (from: string, threadID: string, schema: z.ZodType, value: unknown) =>
       running.host.host.writePorts((wired) =>
-        current.parts.service.giveMarked(wired, {
+        current.parts.service.give(wired, {
           schema,
           value,
           threadID,
@@ -525,7 +525,7 @@ test('it gives none of a message when the sender may not open one of its files',
   });
 });
 
-test('#giveMarked opens each file that the schema marks in the value to the thread', async () => {
+test('#give opens each file that the schema marks in the value to the thread', async () => {
   const ctx = await setupTest();
   const cover = await ctx.paint('home');
   const inside = await ctx.paint('home');
@@ -533,7 +533,7 @@ test('#giveMarked opens each file that the schema marks in the value to the thre
   const page = z.object({ label: z.string(), picture: field.file().exactOptional() });
   const schema = z.object({ cover: field.file(), pages: z.array(page) });
 
-  const refused = await ctx.giveMarked('home', 'task', schema, {
+  const refused = await ctx.giveValue('home', 'task', schema, {
     cover,
     pages: [{ label: 'seeds' }, { label: 'beds', picture: inside }],
   });
@@ -546,14 +546,14 @@ test('#giveMarked opens each file that the schema marks in the value to the thre
   });
 });
 
-test('#giveMarked gives none of a value when the sender may not open one of its files', async () => {
+test('#give gives none of a value when the sender may not open one of its files', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('home');
   const theirs = await ctx.paint('task');
 
   const schema = z.object({ pictures: z.array(field.file()) });
 
-  const refused = await ctx.giveMarked('home', 'other', schema, { pictures: [mine, theirs] });
+  const refused = await ctx.giveValue('home', 'other', schema, { pictures: [mine, theirs] });
   const info = await ctx.readInfo('other', mine);
 
   expect({ refused, info }).toStrictEqual({
@@ -562,13 +562,13 @@ test('#giveMarked gives none of a value when the sender may not open one of its 
   });
 });
 
-test('#giveMarked gives nothing for a value that leaves its file out, and takes an unmarked ID as words', async () => {
+test('#give gives nothing for a value that leaves its file out, and takes an unmarked ID as words', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint('home');
 
   const schema = z.object({ words: z.string(), picture: field.file().exactOptional() });
 
-  const refused = await ctx.giveMarked('home', 'task', schema, { words: picture });
+  const refused = await ctx.giveValue('home', 'task', schema, { words: picture });
   const info = await ctx.readInfo('task', picture);
 
   expect({ refused, info }).toStrictEqual({ refused: null, info: null });

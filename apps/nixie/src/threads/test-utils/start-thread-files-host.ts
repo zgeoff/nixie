@@ -40,7 +40,7 @@ export async function startThreadFilesHost() {
     operationsFor: () => ['shed.paint', 'post.came'],
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
-    giveFiles: filing.giveMarked,
+    giveFiles: filing.give,
   });
 
   const desk = buildDesk({ model: buildScript({}) });

@@ -221,7 +221,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isKindNamed: () => true,
       wakeLimit: { times: wakeLimit, tells: 'conversation' },
       isRecordSearchable: true,
-      giveFiles: filing.giveMarked,
+      giveFiles: filing.give,
     });
 
     const running = agent.create({

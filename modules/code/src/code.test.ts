@@ -46,7 +46,7 @@ async function setupTest() {
       operationsFor: () => ['code.run', 'code.send-file', 'shed.paint'],
       isKindNamed: () => true,
       wakeLimit: { times: 4, tells: 'conversation' },
-      giveFiles: service.giveMarked,
+      giveFiles: service.give,
     });
 
     const bench = buildBench({});

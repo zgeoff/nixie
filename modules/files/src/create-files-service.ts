@@ -48,9 +48,9 @@ import type {
   FilesScope,
   FilesTables,
   FilesWeb,
-  GiveMarkedFiles,
+  GiveFiles,
   GiveRefusal,
-  GiveRequest,
+  GivenFiles,
   ThreadFiles,
   UploadRule,
 } from './types.ts';
@@ -80,7 +80,7 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
 
   // For whatever delivers a message, which hands on the files that the message's schema marks, in the
   // same transaction.
-  readonly giveMarked: GiveMarkedFiles;
+  readonly give: GiveFiles;
 
   // For the agent and the tool surface, which read a thread's files.
   readonly readThreadFile: ThreadFiles;
@@ -344,7 +344,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     return known;
   };
 
-  const giveFiles = kit.port(async (tx, request: GiveRequest) => {
+  const giveFiles = kit.port(async (tx, request: GivenFiles) => {
     const refused = await writeGiven(tx, heldFiles, options, request);
 
     // Nothing was given, even when an earlier file of the same message was.
@@ -433,7 +433,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       },
       projections: [kit.projection(FILES_PROJECTION)],
     }),
-    giveMarked: (wired, request) => {
+    give: (wired, request) => {
       const found = collectFileFields(readMarkedSchema(request.schema), request.value);
 
       return found.length === 0

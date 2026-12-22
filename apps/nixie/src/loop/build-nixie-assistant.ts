@@ -69,7 +69,7 @@ export function buildNixieAssistant(
     isKindNamed: reach.isKindNamed,
     wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_FEATURE },
     isRecordSearchable: true,
-    giveFiles: parts.files.giveMarked,
+    giveFiles: parts.files.give,
   });
 
   const listTools = () =>

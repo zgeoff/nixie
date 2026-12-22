@@ -68,7 +68,7 @@ async function setupTest(image = TEST_IMAGE) {
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 1, tells: 'conversation' },
-        giveFiles: filing.giveMarked,
+        giveFiles: filing.give,
       }),
       filing,
       sandboxes.create({ runtime: docker.runtime, onFailure: () => {} }),

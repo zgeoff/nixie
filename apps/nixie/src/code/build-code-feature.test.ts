@@ -30,7 +30,7 @@ async function setupTest() {
         operationsFor: () => [],
         isKindNamed: () => true,
         wakeLimit: { times: 1, tells: 'conversation' },
-        giveFiles: filing.giveMarked,
+        giveFiles: filing.give,
       }),
       filing,
     ],
