@@ -86,6 +86,34 @@ test('#startFresh lets an open turn end in its own transcript first', async () =
   });
 });
 
+test('#startFresh brings nothing back from before an earlier fresh start while a turn is open', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Beans, noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }], gate: gate.promise },
+    { text: 'Dug.' },
+  );
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.startFresh();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    hasOld: ctx.readRequest(2).includes('shed'),
+    hasTurn: ctx.readRequest(2).includes('Dig the north bed.'),
+  }).toStrictEqual({ hasOld: false, hasTurn: true });
+});
+
 test('#startFresh keeps a late result that comes while a turn is open for the new transcript', async () => {
   const ctx = await setupTest({ asks: ['garden.dig'], hasPlanting: true });
 

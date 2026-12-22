@@ -2,7 +2,8 @@ import type { LoopRecord } from '../state/types.ts';
 import { collectOpenTurn } from './pick-step.ts';
 
 // The records since the thread last started afresh, the fresh start first, or all of them. A turn
-// that was open then ends in its own transcript, so the new one starts after its end.
+// that was open then ends in its own transcript, so the new one starts after its end, and until then
+// the current one is the one the turn began in.
 export function pickCurrentTranscript(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const index = records.findLastIndex(
     (record) => record.kind === 'cleared' && record.reason === 'fresh',
@@ -22,7 +23,9 @@ export function pickCurrentTranscript(records: readonly LoopRecord[]): readonly 
 
   const endIndex = after.findIndex((record) => record.kind === 'turn-ended');
 
-  return endIndex === -1 ? records : [start, ...after.slice(endIndex + 1)];
+  return endIndex === -1
+    ? [...pickCurrentTranscript(records.slice(0, index)), start, ...after]
+    : [start, ...after.slice(endIndex + 1)];
 }
 
 // Whether the thread started afresh while the turn was open, so what comes now is for the next
