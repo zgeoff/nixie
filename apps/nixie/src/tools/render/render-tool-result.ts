@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { FieldSlot, SchemaNode } from '../types.ts';
+import { renderConditionNotice } from './render-condition-notice.ts';
 import { renderFenced } from './render-fenced.ts';
 import { renderInputIssues } from './render-input-issues.ts';
 import { renderOutsideFields } from './render-outside-fields.ts';
@@ -47,7 +48,10 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     .with({ kind: 'asked' }, (asked) => ({ isError: false, text: renderAsked(asked) }))
     .with({ kind: 'denied' }, (denied) => ({
       isError: true,
-      text: `The owner's rules refuse this call: ${denied.reason.text}`,
+      text: withConditionNotice(
+        `The owner's rules refuse this call: ${denied.reason.text}`,
+        denied.reason.detail,
+      ),
     }))
     .with({ kind: 'rejected' }, () => ({
       isError: true,
@@ -131,9 +135,11 @@ function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>): string {
 
   const held = HELD_DETAIL.safeParse(asked.reason.detail);
 
-  return held.success
+  const text = held.success
     ? `${waiting} ${renderHeld(held.data.held)}`
     : `${waiting} Held because ${asked.reason.text}.`;
+
+  return withConditionNotice(text, asked.reason.detail);
 }
 
 // v1's sentence for each hold that v2 has too. A rule's name is the user's own, and an effect is a
@@ -157,6 +163,23 @@ function renderHeld(held: z.output<typeof HELD>): string {
       () => `Held because no allow rule matched. The call's effects are ${effects}.`,
     )
     .exhaustive();
+}
+
+const CONDITION_ERROR = z.object({
+  rule: z.string(),
+  ruling: z.enum(['allow', 'ask', 'deny']),
+  code: z.string(),
+  missing: z.string().exactOptional(),
+});
+
+const FAILED_DETAIL = z.object({ conditionErrors: z.array(CONDITION_ERROR) });
+
+// The notice takes a line of its own, because a refusal's text ends with no full stop.
+function withConditionNotice(text: string, detail: unknown): string {
+  const failed = FAILED_DETAIL.safeParse(detail);
+  const notice = failed.success ? renderConditionNotice(failed.data.conditionErrors) : null;
+
+  return notice === null ? text : `${text}\n${notice}`;
 }
 
 function renderSent(
