@@ -347,3 +347,27 @@ test('it turns the buttons on once a name has failed, and shows it by its type a
     card: expect.stringContaining('It came from garden.bed bed-1.'),
   });
 });
+
+test('it keeps the buttons off until it knows who asked', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('kernel.actors');
+
+  ctx.stub.updateValue('kernel.actors', [
+    { id: 'actor-assistant', role: 'assistant', label: 'the assistant' },
+  ]);
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  const isOffWhileLoading = approve.hasAttribute('disabled');
+
+  gate.resolve();
+
+  await rendered.findByText(/the assistant asked for this/u);
+
+  expect(approve).toBeEnabled();
+  expect(isOffWhileLoading).toBe(true);
+});

@@ -232,3 +232,59 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
 
   expect(isOffWhileLoading).toBe(true);
 });
+
+test('it keeps the buttons of a card off when a live event cancels the read behind a name', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
+  });
+
+  stub.hold('tasks.list');
+
+  const garden: WebModule = {
+    name: 'garden',
+    watches: [{ eventKindPrefix: 'garden.', operations: ['tasks.list'] }],
+    subjects: {
+      types: ['garden.bed'],
+      name: async (_subject, read) => {
+        const listed = await read('tasks.list', { include: 'all' });
+
+        return `one of ${listed.tasks.length} beds`;
+      },
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  const countReads = () => stub.calls.filter((call) => call.operation === 'tasks.list').length;
+  const before = countReads();
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'garden.watered' }),
+  });
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  expect(approve).toBeDisabled();
+});

@@ -14,7 +14,9 @@ export function useSettledCardCount(questions: readonly Question[]): number {
 
   const names = useSubjectNameReads([...subjects.values()]);
 
-  const pending = new Set([...subjects.keys()].filter((_, index) => !names[index]?.isSettled));
+  const pending = new Set(
+    [...subjects.keys()].filter((_, index) => names[index]?.isSettled !== true),
+  );
 
   if (!actors.isSettled) {
     return 0;

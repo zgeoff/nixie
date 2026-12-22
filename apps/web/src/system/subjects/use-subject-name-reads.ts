@@ -1,4 +1,4 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueries, useQueryClient } from '@tanstack/react-query';
 import { buildActQuery } from '../act/build-act-query.ts';
 import { hasFirstTryEnded } from '../act/has-first-try-ended.ts';
 import type { ReadAct, SubjectRef } from '../modules/types.ts';
@@ -23,13 +23,23 @@ export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly S
   const modules = useWebModules();
   const queryClient = useQueryClient();
 
-  // The name's own query tries again. A retry in here would hide its first failure.
-  const read: ReadAct = (name, input) =>
-    queryClient.query({
-      ...buildActQuery(nixie, name, input),
-      retry: false,
-      staleTime: Number.POSITIVE_INFINITY,
-    });
+  // The name's own query tries again. A retry in here would hide its first failure. A live event
+  // cancels a first read to start it over, which is no failure, so the name reads again at once.
+  const read: ReadAct = async (name, input) => {
+    try {
+      return await queryClient.query({
+        ...buildActQuery(nixie, name, input),
+        retry: false,
+        staleTime: Number.POSITIVE_INFINITY,
+      });
+    } catch (error) {
+      if (error instanceof CancelledError) {
+        return read(name, input);
+      }
+
+      throw error;
+    }
+  };
 
   const namers = subjects.map((subject) => pickSubjectNamer(modules, subject));
 
