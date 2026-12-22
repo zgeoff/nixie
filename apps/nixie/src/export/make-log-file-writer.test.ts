@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ExportFileResult } from '@heynixie/store-sqlite';
@@ -19,7 +19,10 @@ function setupTest(result: ExportFileResult) {
 
   const writtenPaths: string[] = [];
 
-  const writeLogFile = makeLogFileWriter(dataPath, (request) => {
+  // Not there until a test makes it.
+  const webDir = join(folder, 'web');
+
+  const writeLogFile = makeLogFileWriter({ dataPath, webDir }, (request) => {
     writtenPaths.push(request.path);
 
     return Promise.resolve(result);
@@ -27,6 +30,7 @@ function setupTest(result: ExportFileResult) {
 
   return {
     folder,
+    webDir,
     writtenPaths,
     write: (path: string) =>
       writeLogFile({
@@ -119,6 +123,48 @@ test('it refuses a kept name reached through a link to the folder', async () => 
   const answer = await ctx.write(join(linked, 'nixie.db-wal'));
 
   expect(answer).toMatchObject({ kind: 'refused', refusal: { reason: 'path-reserved' } });
+});
+
+test.each([
+  ['the web folder', 'web'],
+  ['a folder inside the web folder', 'web/assets'],
+  ['the web folder reached through a link', 'linked'],
+])('it refuses a file in %s, which nixie serves with no sign-in', async (_case, name) => {
+  const ctx = setupTest({ kind: 'written' });
+
+  mkdirSync(join(ctx.webDir, 'assets'), { recursive: true });
+  symlinkSync(ctx.webDir, join(ctx.folder, 'linked'));
+
+  const path = join(ctx.folder, name, 'log.db');
+
+  const answer = await ctx.write(path);
+
+  expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is in ${ctx.webDir}, which nixie serves with no sign-in; name a file outside it`,
+      },
+    },
+    writtenPaths: [],
+  });
+});
+
+test("it writes into a folder whose name only starts with the web folder's", async () => {
+  const ctx = setupTest({ kind: 'written' });
+
+  mkdirSync(ctx.webDir);
+  mkdirSync(join(ctx.folder, 'web-exports'));
+
+  const path = join(ctx.folder, 'web-exports', 'log.db');
+
+  const answer = await ctx.write(path);
+
+  expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
+    answer: { kind: 'written' },
+    writtenPaths: [path],
+  });
 });
 
 test('it says which path exists, and what a leftover partial file is', async () => {

@@ -1,18 +1,26 @@
 import { existsSync, realpathSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { ExportFile, ExportFileAnswer, ExportRefusal } from '@heynixie/log-export';
 import type { ExportFileRequest, ExportFileResult } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { readStoreNames } from '../backup/read-store-names.ts';
 
+export interface LogFilePlaces {
+  readonly dataPath: string;
+
+  // The folder of the web client's build, or null when nixie serves none.
+  readonly webDir: string | null;
+}
+
 // Makes the writer of the log's export for the store at dataPath, on the adapter's writer. It refuses
-// each path the adapter can't judge: a relative one, and a name nixie keeps beside the store.
+// each path the adapter can't judge: a relative one, a name nixie keeps beside the store, and one in
+// the web folder, whose files nixie serves with no sign-in.
 export function makeLogFileWriter(
-  dataPath: string,
+  places: LogFilePlaces,
   writeFile: (request: ExportFileRequest) => Promise<ExportFileResult>,
 ): (file: ExportFile) => Promise<ExportFileAnswer> {
   return async (file) => {
-    const refusal = readPathRefusal(file.path, dataPath);
+    const refusal = readPathRefusal(file.path, places);
 
     if (refusal !== null) {
       return { kind: 'refused', refusal };
@@ -38,7 +46,7 @@ export function makeLogFileWriter(
   };
 }
 
-function readPathRefusal(path: string, dataPath: string): ExportRefusal | null {
+function readPathRefusal(path: string, places: LogFilePlaces): ExportRefusal | null {
   if (resolve(path) !== path) {
     return {
       reason: 'not-absolute',
@@ -56,8 +64,16 @@ function readPathRefusal(path: string, dataPath: string): ExportRefusal | null {
   }
 
   const realPath = join(realpathSync(folder), basename(path));
+  const webDir = places.webDir;
 
-  if (isReservedPath(realPath, readStoreNames(dataPath))) {
+  if (webDir !== null && existsSync(webDir) && isInside(realPath, realpathSync(webDir))) {
+    return {
+      reason: 'path-reserved',
+      detail: `${path} is in ${webDir}, which nixie serves with no sign-in; name a file outside it`,
+    };
+  }
+
+  if (isReservedPath(realPath, readStoreNames(places.dataPath))) {
     return {
       reason: 'path-reserved',
       detail: `${path} is a name nixie keeps for itself; name another file`,
@@ -65,6 +81,10 @@ function readPathRefusal(path: string, dataPath: string): ExportRefusal | null {
   }
 
   return null;
+}
+
+function isInside(path: string, folder: string): boolean {
+  return path.startsWith(join(folder, sep));
 }
 
 // SQLite would read a file at the first three as its own part of the store. The store's writer lock is

@@ -285,7 +285,7 @@ async function setupTest() {
         runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
       };
 
-      const started = await openCopiedHost(store, opened.keyRing, config, deps);
+      const started = await openCopiedHost(store, opened.keyRing, { ...config, serve: null }, deps);
 
       if (started.kind === 'started') {
         stack.defer(async () => {

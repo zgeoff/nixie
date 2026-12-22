@@ -95,7 +95,7 @@ if (mode === 'hold') {
     runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
   };
 
-  const started = await openCopiedHost(store, opened.keyRing, config, deps);
+  const started = await openCopiedHost(store, opened.keyRing, { ...config, serve: null }, deps);
 
   process.stdout.write(`no kill during the upgrade: ${started.kind}\n`);
 } else if (mode === 'read') {

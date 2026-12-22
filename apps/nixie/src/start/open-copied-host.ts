@@ -3,8 +3,9 @@ import type { Store } from '@heynixie/storage';
 import { buildCopiedOpening } from './build-copied-opening.ts';
 import { openNixieHost } from './open-nixie-host.ts';
 import type { NixieHostDeps, NixiePlanOptions, OpenedHost } from './open-nixie-host.ts';
+import type { NixieSettings } from './pick-nixie-settings.ts';
 
-export interface CopiedHostConfig extends NixiePlanOptions {
+export interface CopiedHostConfig extends NixiePlanOptions, Pick<NixieSettings, 'serve'> {
   readonly dataPath: string;
 }
 
@@ -16,7 +17,12 @@ export function openCopiedHost(
   config: CopiedHostConfig,
   deps: NixieHostDeps,
 ): Promise<OpenedHost> {
-  const opening = buildCopiedOpening(store, keyRing, config.dataPath, deps);
+  const opening = buildCopiedOpening(
+    store,
+    keyRing,
+    { dataPath: config.dataPath, webDir: config.serve?.webDir ?? null },
+    deps,
+  );
 
   return openNixieHost(store, opening, config, deps);
 }

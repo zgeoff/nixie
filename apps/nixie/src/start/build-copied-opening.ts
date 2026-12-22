@@ -5,6 +5,7 @@ import { COPY_FILES, writeExportFile, writeStoreCopy } from '@heynixie/store-sql
 import { removeUpgradeKeys } from '../backup/remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
 import { makeLogFileWriter } from '../export/make-log-file-writer.ts';
+import type { LogFilePlaces } from '../export/make-log-file-writer.ts';
 import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 
 // What opens the installation in a start. An upgrade copies the store beside the data file first,
@@ -13,9 +14,11 @@ import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 export function buildCopiedOpening(
   store: Store,
   keyRing: KeyRing,
-  dataPath: string,
+  places: LogFilePlaces,
   deps: Pick<NixieHostDeps, 'clock' | 'ids'>,
 ): NixieOpening {
+  const dataPath = places.dataPath;
+
   return {
     keyRing,
     beforeUpgrade: () =>
@@ -36,7 +39,7 @@ export function buildCopiedOpening(
         store,
         log: openEventLog({ keyRing, ids: deps.ids, projections: [], inMemory: [] }),
       },
-      writeFile: makeLogFileWriter(dataPath, writeExportFile),
+      writeFile: makeLogFileWriter(places, writeExportFile),
     },
   };
 }
