@@ -113,13 +113,13 @@ test.each([
 test('it refuses at start a kind with public network on an impd without public egress', async () => {
   const ctx = await setupTest({ publicEgress: false });
 
-  expect(ctx.startHostWith('public')).rejects.toThrow(/needs the network access public/u);
+  await expect(ctx.startHostWith('public')).rejects.toThrow(/needs the network access public/u);
 });
 
 test('it refuses to start on an impd without the backup opt-out, naming the feature impd must offer', async () => {
   const ctx = await setupTest({ publicEgress: true, backupOptOut: false });
 
-  expect(ctx.startRuntime()).rejects.toThrow(
+  await expect(ctx.startRuntime()).rejects.toThrow(
     'impd does not offer features.backupOptOut, so it cannot leave a sandbox out of its backups and nixie holds no sandbox. Run nixie on an impd that offers features.backupOptOut.',
   );
 });
@@ -132,7 +132,10 @@ test('it refuses an answer from the host for a sandbox with public network, befo
     Promise.resolve(new Response('key')),
   );
 
-  expect(creating).rejects.toThrow('a sandbox with public network gets no answer from the host');
+  await expect(creating).rejects.toThrow(
+    'a sandbox with public network gets no answer from the host',
+  );
+
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 

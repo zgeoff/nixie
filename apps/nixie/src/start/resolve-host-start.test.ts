@@ -39,11 +39,11 @@ test('it keeps a refused start and joins the error of a search close that throws
   });
 });
 
-test("it rethrows a failed start's own error when the search close throws too", () => {
+test("it rethrows a failed start's own error when the search close throws too", async () => {
   const ctx = setupTest();
   const start = Promise.reject(new Error('the projection rebuild threw'));
 
-  expect(resolveHostStart(start, ctx.parts)).rejects.toThrowWithMessage(
+  await expect(resolveHostStart(start, ctx.parts)).rejects.toThrowWithMessage(
     Error,
     'the projection rebuild threw',
   );

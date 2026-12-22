@@ -13,10 +13,10 @@ test('it encodes words of one meaning alike, and other words apart', async () =>
   });
 });
 
-test('it fails a text that holds the failing word', () => {
+test('it fails a text that holds the failing word', async () => {
   const session = buildFakeEncoderSession({ meanings: {}, failingWord: 'unreadable' });
 
-  expect(session.encode(['an unreadable note'], 'document')).rejects.toThrow(
+  await expect(session.encode(['an unreadable note'], 'document')).rejects.toThrow(
     'the fake encoder could not read this text',
   );
 });

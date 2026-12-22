@@ -34,16 +34,16 @@ function setupTest() {
   return buildStoppableWaysOut(given);
 }
 
-test('it ends a request still waiting for its answer when it stops', () => {
+test('it ends a request still waiting for its answer when it stops', async () => {
   const ctx = setupTest();
   const sent = ctx.waysOut.fetch('https://shed.test/shed');
 
   ctx.stop();
 
-  expect(sent).rejects.toThrow('nixie stopped, so the request ended');
+  await expect(sent).rejects.toThrow('nixie stopped, so the request ended');
 });
 
-test('it ends a socket still opening when it stops', () => {
+test('it ends a socket still opening when it stops', async () => {
   const ctx = setupTest();
 
   const opening = ctx.waysOut.connect('wss://shed.test/talk', {
@@ -53,20 +53,20 @@ test('it ends a socket still opening when it stops', () => {
 
   ctx.stop();
 
-  expect(opening).rejects.toThrow('nixie stopped, so the request ended');
+  await expect(opening).rejects.toThrow('nixie stopped, so the request ended');
 });
 
-test('it refuses a request sent after it stopped', () => {
+test('it refuses a request sent after it stopped', async () => {
   const ctx = setupTest();
 
   ctx.stop();
 
-  expect(ctx.waysOut.fetch('https://shed.test/shed')).rejects.toThrow(
+  await expect(ctx.waysOut.fetch('https://shed.test/shed')).rejects.toThrow(
     'nixie stopped, so the request ended',
   );
 });
 
-test("it keeps the request's own signal, so the caller can still end it", () => {
+test("it keeps the request's own signal, so the caller can still end it", async () => {
   const ctx = setupTest();
 
   const caller = new AbortController();
@@ -75,5 +75,5 @@ test("it keeps the request's own signal, so the caller can still end it", () => 
 
   caller.abort(new Error('the caller gave up'));
 
-  expect(sent).rejects.toThrow('the caller gave up');
+  await expect(sent).rejects.toThrow('the caller gave up');
 });

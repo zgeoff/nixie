@@ -11,7 +11,7 @@ test('it returns every address of a host name', async () => {
 test('it rejects a host name that does not resolve', async () => {
   const rejected = resolveHostAddresses('nothing.invalid');
 
-  expect(rejected).rejects.toThrow();
+  await expect(rejected).rejects.toThrow();
 
   await settle(rejected);
 });
@@ -35,7 +35,7 @@ test('it rejects a host that has neither a lookup answer nor IPv6 records', asyn
     readIPv6Records: () => Promise.reject(notFound),
   });
 
-  expect(rejected).rejects.toThrow('not found');
+  await expect(rejected).rejects.toThrow('not found');
 
   await settle(rejected);
 });
@@ -48,7 +48,7 @@ test('it rejects a lookup failure that no missing address explains, without aski
     readIPv6Records: () => Promise.resolve(['2606:4700::1111']),
   });
 
-  expect(rejected).rejects.toThrow('timed out');
+  await expect(rejected).rejects.toThrow('timed out');
 
   await settle(rejected);
 });

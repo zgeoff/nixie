@@ -41,5 +41,5 @@ test('it runs the step the test gave, such as a destroy that fails', async () =>
     toolRoute: false,
   });
 
-  expect(sandbox.destroy()).rejects.toThrow('the runtime refused the destroy');
+  await expect(sandbox.destroy()).rejects.toThrow('the runtime refused the destroy');
 });

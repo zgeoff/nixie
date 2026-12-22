@@ -38,14 +38,14 @@ test('#createV1TestSource takes a head time later than the last record', () => {
   expect(opened.source.head).toStrictEqual({ recordedAtMs: 9000 });
 });
 
-test('#createV1TestSource reads every sealed value as missing', () => {
+test('#createV1TestSource reads every sealed value as missing', async () => {
   const opened = createV1TestSource({ records: [], extraSQL: [] });
 
   onTestFinished(() => {
     opened.close();
   });
 
-  expect(
+  await expect(
     opened.source.openSealed('key-1', new Uint8Array([1]), 'synthetic'),
   ).resolves.toStrictEqual({ kind: 'missing' });
 });

@@ -67,7 +67,7 @@ test('it fails an action once every short ID of its type is taken', async () => 
 
   await ctx.sweep();
 
-  expect(ctx.sweep()).rejects.toThrowWithMessage(
+  await expect(ctx.sweep()).rejects.toThrowWithMessage(
     Error,
     'no free short ID for kernel.action after 256 draws',
   );
@@ -106,7 +106,7 @@ test('it fails an append once erased subjects hold every short ID of its type', 
 
   await ctx.forgetRake(rake.subject.id);
 
-  expect(ctx.hangRake()).rejects.toThrowWithMessage(
+  await expect(ctx.hangRake()).rejects.toThrowWithMessage(
     Error,
     'no free short ID for shed.rake after 256 draws',
   );

@@ -27,7 +27,7 @@ test('#advance wakes a sleeper whose time has come and leaves a later one asleep
   expect({ nowMs: clock.now(), woken }).toStrictEqual({ nowMs: 1500, woken: ['soon'] });
 });
 
-test('#sleep resolves early on abort', () => {
+test('#sleep resolves early on abort', async () => {
   const clock = manualClock(0);
 
   const abort = new AbortController();
@@ -36,7 +36,7 @@ test('#sleep resolves early on abort', () => {
 
   abort.abort();
 
-  expect(sleeping).resolves.toBeUndefined();
+  await expect(sleeping).resolves.toBeUndefined();
 });
 
 test('#advance refuses a negative duration', () => {

@@ -32,5 +32,5 @@ test.each([
 ])('it refuses %s, so no read meets one', async (_name, writeText) => {
   const ctx = await setupTest();
 
-  expect(ctx.writeRaw(writeText)).rejects.toThrow(/cannot store TEXT value in BLOB column/u);
+  await expect(ctx.writeRaw(writeText)).rejects.toThrow(/cannot store TEXT value in BLOB column/u);
 });

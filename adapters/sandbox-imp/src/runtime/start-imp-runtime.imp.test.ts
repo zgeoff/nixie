@@ -357,7 +357,7 @@ test('it keeps a sandbox with public network from this machine and from impd whi
 test('it refuses at start a kind with public network and an answer', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.startBench('public')).rejects.toThrow(/has public network and an answer/u);
+  await expect(ctx.startBench('public')).rejects.toThrow(/has public network and an answer/u);
 });
 
 test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([

@@ -39,7 +39,7 @@ test('it scrubs the secret from the error of a service that refuses the connecti
 
   await Promise.allSettled([opened]);
 
-  expect(opened).rejects.toThrow('refused: Bearer [secret removed]');
+  await expect(opened).rejects.toThrow('refused: Bearer [secret removed]');
 });
 
 test('it scrubs the secret from each message, and from an error while it reads them', async () => {
@@ -83,7 +83,7 @@ test('it scrubs the secret from each message, and from an error while it reads t
     closes: 1,
   });
 
-  expect(second).rejects.toThrow('lost [secret removed]');
+  await expect(second).rejects.toThrow('lost [secret removed]');
 });
 
 test('it gives and sends nothing more once the secret is withdrawn', async () => {
@@ -109,7 +109,7 @@ test('it gives and sends nothing more once the secret is withdrawn', async () =>
 
   await Promise.allSettled([next]);
 
-  expect(next).rejects.toThrow('nixie may no longer use this secret');
+  await expect(next).rejects.toThrow('nixie may no longer use this secret');
 
   expect(() => {
     socket.send('hello');
@@ -124,7 +124,8 @@ test('it puts a secret that belongs in the address into the address', async () =
 
   await Promise.allSettled([opened]);
 
-  expect(opened).rejects.toThrow('closed');
+  await expect(opened).rejects.toThrow('closed');
+
   expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
 });
 
@@ -134,6 +135,7 @@ test('it opens a socket for a secret whose site is written as https', async () =
 
   await Promise.allSettled([opened]);
 
-  expect(opened).rejects.toThrow('closed');
+  await expect(opened).rejects.toThrow('closed');
+
   expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
 });

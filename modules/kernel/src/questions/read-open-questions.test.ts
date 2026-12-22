@@ -179,7 +179,7 @@ test('#readOpenQuestions leaves out a question once it expired', async () => {
 test("#readOpenQuestions refuses a subject that is neither the feature's own nor in its action's cause", async () => {
   const ctx = await setupTest();
 
-  expect(ctx.readForeign('tool-1')).rejects.toThrow(
+  await expect(ctx.readForeign('tool-1')).rejects.toThrow(
     "garden may read only the questions its own subjects or its action's cause caused, not shed.tool's",
   );
 });

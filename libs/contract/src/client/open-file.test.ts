@@ -78,11 +78,11 @@ test('it returns missing when the route holds no bytes for the file', async () =
 test.each([
   [401, 'UNAUTHORIZED'],
   [503, 'SERVICE_UNAVAILABLE'],
-])('it throws the oRPC error that HTTP %i names', (status, code) => {
+])('it throws the oRPC error that HTTP %i names', async (status, code) => {
   const ctx = setupTest(() => new Response(null, { status }));
   const opening = ctx.open('fle_3k9a');
 
-  expect(opening).rejects.toMatchObject({ code, data: { status } });
+  await expect(opening).rejects.toMatchObject({ code, data: { status } });
 });
 
 test('it sends the headers a callback works out, and those of a Headers object', async () => {

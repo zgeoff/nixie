@@ -110,7 +110,7 @@ test('it refuses to serve on a path that holds a file other than a socket', asyn
 
   await Bun.write(ctx.socketPath, 'a seed list');
 
-  expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
+  await expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
 });
 
 test('it refuses to serve on a socket that another broker still answers on', async () => {
@@ -118,7 +118,7 @@ test('it refuses to serve on a socket that another broker still answers on', asy
 
   await ctx.serveModelBroker();
 
-  expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
+  await expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
 });
 
 test('it serves again on the socket path that a killed broker left behind', async () => {

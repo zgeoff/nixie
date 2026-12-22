@@ -2811,7 +2811,7 @@ test('it refuses a wake whose key could hold words, and queues nothing', async (
 
   const refused = ctx.wake('buy rope for the tent', "It's 09:30.");
 
-  expect(refused).rejects.toThrow(/wake key/u);
+  await expect(refused).rejects.toThrow(/wake key/u);
 
   const records = await ctx.readRecords();
 

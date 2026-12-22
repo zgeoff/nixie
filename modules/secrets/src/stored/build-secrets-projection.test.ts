@@ -72,7 +72,7 @@ test('it refuses to read a damaged secret, so nothing is sent', async () => {
 
   await ctx.damage(eventID ?? '');
 
-  expect(ctx.readSecret(head.ref)).rejects.toThrow(/the stored secret is damaged/u);
+  await expect(ctx.readSecret(head.ref)).rejects.toThrow(/the stored secret is damaged/u);
 });
 
 test('it leaves no trace of an erased value in the store file once scrubbed', async () => {

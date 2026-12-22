@@ -1538,7 +1538,7 @@ test('it refuses to follow from a seq past the head of the log', async () => {
     return null;
   };
 
-  expect(readFirstEvent()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(readFirstEvent()).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it gives up on a socket that never answers, and says no nixie answers', async () => {

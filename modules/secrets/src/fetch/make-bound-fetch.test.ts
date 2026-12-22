@@ -310,7 +310,7 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
 
   await Promise.allSettled([sent]);
 
-  expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
+  await expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
 test('it scrubs the secret from an error the reply body fails with', async () => {
@@ -331,7 +331,7 @@ test('it scrubs the secret from an error the reply body fails with', async () =>
 
   await Promise.allSettled([sent]);
 
-  expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
+  await expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
 test('it scrubs the secret from an error an event stream fails with after the reply returned', async () => {
@@ -362,7 +362,7 @@ test('it scrubs the secret from an error an event stream fails with after the re
 
   await Promise.allSettled([reading]);
 
-  expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
+  await expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
 test('it scrubs the secret from the error a failed event stream gives a caller that cancels it', async () => {
@@ -386,7 +386,7 @@ test('it scrubs the secret from the error a failed event stream gives a caller t
 
   await Promise.allSettled([cancelling]);
 
-  expect(cancelling).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
+  await expect(cancelling).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
 test('it cancels the host stream when the caller cancels the reply', async () => {

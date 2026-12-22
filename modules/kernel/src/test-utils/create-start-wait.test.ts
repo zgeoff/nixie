@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { createStartWait } from './create-start-wait.ts';
 
-test('it fails the wait when a start under way fails', () => {
+test('it fails the wait when a start under way fails', async () => {
   const gate = Promise.withResolvers<string>();
   const wait = createStartWait(() => gate.promise);
   const waiting = wait.waitForEnd();
 
   gate.reject(new Error('the gate stayed shut'));
 
-  expect(waiting).rejects.toThrow('the gate stayed shut');
+  await expect(waiting).rejects.toThrow('the gate stayed shut');
 });
 
 test('it waits until a start under way ends', async () => {
@@ -37,5 +37,5 @@ test('it leaves a start that failed before the wait to the test', async () => {
 
   const waiting = wait.waitForEnd();
 
-  expect(waiting).resolves.toBeUndefined();
+  await expect(waiting).resolves.toBeUndefined();
 });

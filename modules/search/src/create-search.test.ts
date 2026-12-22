@@ -267,7 +267,7 @@ test('it never indexes an event whose transaction rolled back', async () => {
 
   await Promise.allSettled([write]);
 
-  expect(write).rejects.toThrow('the action failed after its append');
+  await expect(write).rejects.toThrow('the action failed after its append');
 
   expect(
     host.garden.readHits(ctx.buildRequest('beans', { kind: 'none', reason: 'no-encoder' })),
@@ -713,7 +713,7 @@ test('it keeps a subject waiting for vectors when the write that stored them rol
 
   await Promise.allSettled([work]);
 
-  expect(work).rejects.toThrow('the disk is full');
+  await expect(work).rejects.toThrow('the disk is full');
 
   const query = await host.garden.encodeQuery('heating');
 
@@ -1390,7 +1390,7 @@ test('it closes every keyword index it opened when a later one fails to open', (
   expect(opened).toStrictEqual({ opens: 3, closes: [1, 2] });
 });
 
-test('it still closes the other keyword indexes when a close after a failed open throws, and keeps the open error as the cause', () => {
+test('it still closes the other keyword indexes when a close after a failed open throws, and keeps the open error as the cause', async () => {
   const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
 
   const openKeywordIndex = () => {
@@ -1430,7 +1430,7 @@ test('it still closes the other keyword indexes when a close after a failed open
     }),
   );
 
-  expect(attempt).rejects.toMatchObject({
+  await expect(attempt).rejects.toMatchObject({
     name: 'AggregateError',
     message: expect.stringContaining('the keyword index would not open'),
     errors: [expect.objectContaining({ message: 'the keyword index would not close' })],

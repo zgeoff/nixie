@@ -208,7 +208,7 @@ test('#collect refuses a send intent whose schema changes it when it is read aga
     ),
   );
 
-  expect(collecting).rejects.toThrow(/must not transform/u);
+  await expect(collecting).rejects.toThrow(/must not transform/u);
 });
 
 test('#collect refuses a second send in one action', async () => {
@@ -230,7 +230,7 @@ test('#collect refuses a second send in one action', async () => {
     );
   });
 
-  expect(collecting).rejects.toThrow(/sent twice/u);
+  await expect(collecting).rejects.toThrow(/sent twice/u);
 });
 
 test('#discard lets a resumed action send once again after its apply threw', async () => {

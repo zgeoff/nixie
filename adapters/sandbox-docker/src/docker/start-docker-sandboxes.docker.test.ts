@@ -110,7 +110,7 @@ test('it refuses to copy out a guest path that climbs', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(false);
 
-  expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow(/must not climb/u);
+  await expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow(/must not climb/u);
 });
 
 test('it carries framed messages both ways on a spawn stream', async () => {

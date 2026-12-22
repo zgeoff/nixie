@@ -216,5 +216,5 @@ test('it takes a sleep of an imp that already sleeps as no error', async () => {
 
   await ctx.port.sleepImp(name);
 
-  expect(ctx.port.sleepImp(name)).resolves.toBeUndefined();
+  await expect(ctx.port.sleepImp(name)).resolves.toBeUndefined();
 });

@@ -35,12 +35,12 @@ test('it ends a stream when its signal aborts', async () => {
   expect(streams.countOpen()).toBe(0);
 });
 
-test('it answers the next follows with the refusal a test sets', () => {
+test('it answers the next follows with the refusal a test sets', async () => {
   const streams = buildLiveStreams();
 
   streams.refuseNext(new Error('no route to nixie'), 1);
 
-  expect(
+  await expect(
     streams.follow({ previews: true }, new AbortController().signal),
   ).rejects.toThrowWithMessage(Error, 'no route to nixie');
 });

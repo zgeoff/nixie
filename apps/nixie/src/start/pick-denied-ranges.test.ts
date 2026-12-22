@@ -142,21 +142,21 @@ test("it refuses the vault's renewal to an address on the deny list, on the netw
   });
 });
 
-test('it refuses a send to an address on the deny list before it connects', () => {
+test('it refuses a send to an address on the deny list before it connects', async () => {
   const ctx = setupTest();
   const network = ctx.openNetwork({ NIXIE_EGRESS_DENY: '93.184.216.0/24' });
   const sent = network.fetch('https://93.184.216.34/shed', { signal: AbortSignal.abort() });
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     AddressRefusedError,
     '93.184.216.34 resolves to 93.184.216.34, which is not a public address',
   );
 });
 
-test('it passes a public address off the deny list through the check, to a send called off before it connects', () => {
+test('it passes a public address off the deny list through the check, to a send called off before it connects', async () => {
   const ctx = setupTest();
   const network = ctx.openNetwork({ NIXIE_EGRESS_DENY: '93.184.216.0/24' });
   const sent = network.fetch('https://93.184.217.34/shed', { signal: AbortSignal.abort() });
 
-  expect(sent).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(sent).rejects.toMatchObject({ name: 'AbortError' });
 });

@@ -566,7 +566,7 @@ test('it refuses a feature clear field under the key the helpers keep for their 
     ctx.beds.write(tx, { name: 'herbs', plants: [] }, { clear: { versions: 'mine' } }),
   );
 
-  expect(writing).rejects.toThrowWithMessage(Error, /versions/u);
+  await expect(writing).rejects.toThrowWithMessage(Error, /versions/u);
 });
 
 test('it leaves no item behind when the transaction that wrote it fails', async () => {

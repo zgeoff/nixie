@@ -79,7 +79,7 @@ test.skipIf(modelDir === '')(
 
     expect(vectors.map((vector) => vector.length)).toStrictEqual([768]);
 
-    expect(encoder.encode(['Ana cannot digest lactose'], 'query')).rejects.toThrow(
+    await expect(encoder.encode(['Ana cannot digest lactose'], 'query')).rejects.toThrow(
       'the encoder is stopped',
     );
   },
@@ -90,5 +90,5 @@ test('it refuses a folder that holds no model, naming each missing file', async 
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  expect(startONNXEncoder(directory)).rejects.toThrow('onnx/model_quantized.onnx is missing');
+  await expect(startONNXEncoder(directory)).rejects.toThrow('onnx/model_quantized.onnx is missing');
 });

@@ -21,7 +21,7 @@ test('it encodes a PNG within the long edge again as a PNG of its own size', asy
     height: 30,
   });
 
-  expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
     width: 40,
     height: 30,
     format: 'png',
@@ -70,7 +70,7 @@ test('it turns a photo that says it was taken on its side upright', async () => 
 
   invariant(fitted.kind === 'picture', `the picture ended ${fitted.kind}`);
 
-  expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
     width: 20,
     height: 30,
     format: 'jpeg',
@@ -92,8 +92,8 @@ test('it drops the EXIF data of a photo, its location included', async () => {
   }).toStrictEqual({ hasNote: false, hasEXIF: false });
 });
 
-test('it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable', () => {
-  expect(
+test('it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable', async () => {
+  await expect(
     fitPicture(buildPNGHeader({ width: 100, height: 100 }), {
       longEdge: 1568,
       maxBytes: 5_000_000,
@@ -111,7 +111,7 @@ test('it returns a JPEG cut off halfway as a whole JPEG', async () => {
 
   invariant(fitted.kind === 'picture', `the picture ended ${fitted.kind}`);
 
-  expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
     width: 400,
     height: 300,
     format: 'jpeg',
@@ -132,7 +132,7 @@ test('it downscales a PNG past the long edge to fit it, as a PNG', async () => {
     height: 784,
   });
 
-  expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
     width: 1568,
     height: 784,
     format: 'png',
@@ -145,15 +145,15 @@ test('it downscales a JPEG past the long edge as a JPEG', async () => {
 
   invariant(fitted.kind === 'picture', `the picture ended ${fitted.kind}`);
 
-  expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(fitted.bytes).metadata()).resolves.toStrictEqual({
     width: 250,
     height: 500,
     format: 'jpeg',
   });
 });
 
-test('it returns bytes that are no picture as unreadable, with the reason', () => {
-  expect(
+test('it returns bytes that are no picture as unreadable, with the reason', async () => {
+  await expect(
     fitPicture(new TextEncoder().encode('<html>gone</html>'), {
       longEdge: 1568,
       maxBytes: 5_000_000,
@@ -161,8 +161,8 @@ test('it returns bytes that are no picture as unreadable, with the reason', () =
   ).resolves.toStrictEqual({ kind: 'unreadable', reason: 'ERR_IMAGE_UNKNOWN_FORMAT' });
 });
 
-test('it returns a picture whose header claims more than 25 million pixels as unreadable', () => {
-  expect(
+test('it returns a picture whose header claims more than 25 million pixels as unreadable', async () => {
+  await expect(
     fitPicture(buildPNGHeader({ width: 10_000, height: 8000 }), {
       longEdge: 1568,
       maxBytes: 5_000_000,
@@ -187,8 +187,8 @@ test('it returns a PNG still past the byte limit as a JPEG of the same size', as
   });
 });
 
-test('it refuses a picture still past the byte limit as a JPEG as too big', () => {
-  expect(
+test('it refuses a picture still past the byte limit as a JPEG as too big', async () => {
+  await expect(
     fitPicture(buildNoisePNG({ width: 200, height: 200 }), { longEdge: 1568, maxBytes: 20_000 }),
   ).resolves.toStrictEqual({ kind: 'too-big', maxBytes: 20_000 });
 });

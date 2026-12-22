@@ -434,7 +434,7 @@ test('it refuses to import under a key ring the staged store was not bound to', 
 
   const other = ctx.openOtherLog([]);
 
-  expect(
+  await expect(
     ctx.write((tx) =>
       importEvents(tx, other, [
         {

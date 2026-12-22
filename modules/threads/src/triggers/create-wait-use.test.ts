@@ -1821,7 +1821,7 @@ test('it marks a wait broken once its source has gone for a day, and mends it on
   });
 });
 
-test('it refuses to start when a trigger has the name of an operation', () => {
+test('it refuses to start when a trigger has the name of an operation', async () => {
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -1872,12 +1872,12 @@ test('it refuses to start when a trigger has the name of an operation', () => {
 
   const starting = startTestHost({ features: [bells], services: [service] });
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     'bells.ring names a trigger and an operation; rename one of them',
   );
 });
 
-test('it refuses to start when a trigger delivers a message type its feature never declares', () => {
+test('it refuses to start when a trigger delivers a message type its feature never declares', async () => {
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -1910,12 +1910,12 @@ test('it refuses to start when a trigger delivers a message type its feature nev
     services: [service],
   });
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     'bells offers bells.ring, whose message type no threads.messages.use() of bells declares',
   );
 });
 
-test('it refuses to start when a feature waits and runs no threads', () => {
+test('it refuses to start when a feature waits and runs no threads', async () => {
   interface BellsScope extends Scope {
     readonly name: 'bells';
     readonly tables: object;
@@ -1942,12 +1942,12 @@ test('it refuses to start when a feature waits and runs no threads', () => {
     services: [service],
   });
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     "bells waits for triggers and runs no threads; list a threads.runners.use() beside its waits, since a wait hears by its runner's kind of thread",
   );
 });
 
-test('it refuses to start when a feature lists two offers of triggers', () => {
+test('it refuses to start when a feature lists two offers of triggers', async () => {
   const rang = threads.messages.type({ value: z.object({}) });
 
   const offers = {
@@ -1984,10 +1984,10 @@ test('it refuses to start when a feature lists two offers of triggers', () => {
     services: [service],
   });
 
-  expect(starting).rejects.toThrow('bells lists two offers of triggers; list one');
+  await expect(starting).rejects.toThrow('bells lists two offers of triggers; list one');
 });
 
-test('it refuses to start when a feature lists two uses of waits', () => {
+test('it refuses to start when a feature lists two uses of waits', async () => {
   interface BellsScope extends Scope {
     readonly name: 'bells';
     readonly tables: object;
@@ -2017,5 +2017,5 @@ test('it refuses to start when a feature lists two uses of waits', () => {
     services: [service],
   });
 
-  expect(starting).rejects.toThrow('bells lists two uses of waits; list one');
+  await expect(starting).rejects.toThrow('bells lists two uses of waits; list one');
 });

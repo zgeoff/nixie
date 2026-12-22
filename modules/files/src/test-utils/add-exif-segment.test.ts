@@ -7,7 +7,7 @@ test('it adds an orientation that a reader of the JPEG follows', async () => {
 
   const turned = addEXIFSegment(jpeg, { orientation: 6, note: 'lat 51.5' });
 
-  expect(new Bun.Image(turned).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(turned).metadata()).resolves.toStrictEqual({
     width: 20,
     height: 30,
     format: 'jpeg',

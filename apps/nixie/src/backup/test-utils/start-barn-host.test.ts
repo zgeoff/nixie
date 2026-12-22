@@ -358,7 +358,7 @@ test('it keeps the keys of the upgrade copy apart from its data, and through a f
     }),
   });
 
-  expect(failed).rejects.toThrow('the disk is full');
+  await expect(failed).rejects.toThrow('the disk is full');
 
   const copy = ctx.readUpgradeCopy();
   const data = ctx.readDataFile(copy.name);

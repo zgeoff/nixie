@@ -29,7 +29,7 @@ test('it refuses a complete event over the cap that arrives in one chunk', async
 
   await Promise.allSettled([scrubbing]);
 
-  expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
+  await expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
 });
 
 test('it refuses the same event over the cap when it arrives in many chunks', async () => {
@@ -39,7 +39,7 @@ test('it refuses the same event over the cap when it arrives in many chunks', as
 
   await Promise.allSettled([scrubbing]);
 
-  expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
+  await expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
 });
 
 test('it passes an event of exactly the cap', async () => {

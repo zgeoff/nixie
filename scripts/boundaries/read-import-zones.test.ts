@@ -70,5 +70,5 @@ test.each([
 
   await Bun.write(join(ctx.root, '.oxlintrc.json'), JSON.stringify({ rules: row.rules }));
 
-  expect(ctx.readImportZones()).rejects.toThrow('must set zgeoff/import-zones to error');
+  await expect(ctx.readImportZones()).rejects.toThrow('must set zgeoff/import-zones to error');
 });

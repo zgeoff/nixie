@@ -465,7 +465,8 @@ test('it gives a stream as it comes, and nothing more of it after a disconnect, 
   invariant(chunk instanceof Uint8Array, 'the stream passed on a chunk');
 
   expect(new TextDecoder().decode(chunk)).toBe('data: first letter\n\n');
-  expect(reading).rejects.toThrow('nixie may no longer use this secret');
+
+  await expect(reading).rejects.toThrow('nixie may no longer use this secret');
 });
 
 test('it says it does not know when a disconnect cut a renewal', async () => {

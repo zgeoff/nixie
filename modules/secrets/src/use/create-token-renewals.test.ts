@@ -59,7 +59,10 @@ test.each([
 
   await Promise.allSettled([reading]);
 
-  expect(reading).rejects.toThrow('the account names a sign-in address that nixie may not use');
+  await expect(reading).rejects.toThrow(
+    'the account names a sign-in address that nixie may not use',
+  );
+
   expect(ctx.sent).toStrictEqual([]);
 });
 
@@ -72,7 +75,7 @@ test('it scrubs the tokens and the client secret from a failed renewal', async (
 
   await Promise.allSettled([reading]);
 
-  expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
+  await expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
 });
 
 test.each([
@@ -84,7 +87,7 @@ test.each([
 
   await Promise.allSettled([reading]);
 
-  expect(reading).rejects.toThrow('the account must be signed in again');
+  await expect(reading).rejects.toThrow('the account must be signed in again');
 });
 
 test('it reads a busy provider as no word on the account, whatever code it answers', async () => {
@@ -96,7 +99,7 @@ test('it reads a busy provider as no word on the account, whatever code it answe
 
   await Promise.allSettled([reading]);
 
-  expect(reading).rejects.toThrow('the account service did not renew the sign-in');
+  await expect(reading).rejects.toThrow('the account service did not renew the sign-in');
 });
 
 test('it gives up on a provider that holds the renewal for 30 seconds', async () => {
@@ -122,7 +125,7 @@ test('it gives up on a provider that holds the renewal for 30 seconds', async ()
 
   await settled;
 
-  expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
+  await expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
 });
 
 test('it renews a token 5 minutes before it ends, and not sooner', async () => {

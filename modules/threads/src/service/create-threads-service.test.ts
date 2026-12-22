@@ -57,11 +57,11 @@ function setupTest() {
   };
 }
 
-test('it starts with a row for each trigger that a feature offers, in a table typed by its triggers', () => {
+test('it starts with a row for each trigger that a feature offers, in a table typed by its triggers', async () => {
   const ctx = setupTest();
   const started = ctx.start([ctx.letters]);
 
-  expect(started).resolves.toMatchObject({ host: expect.any(Object) });
+  await expect(started).resolves.toMatchObject({ host: expect.any(Object) });
 });
 
 test('it offers no threads.read and uses no search unless the record is searchable', () => {
@@ -82,11 +82,11 @@ test('#TriggersOf names each trigger a feature offers by its full name', () => {
   expectTypeOf<keyof TriggersOf<'letters', LettersOffers>>().toEqualTypeOf<'letters.arrived'>();
 });
 
-test('it refuses to start with a row for the trigger of a feature that is not installed, by name', () => {
+test('it refuses to start with a row for the trigger of a feature that is not installed, by name', async () => {
   const ctx = setupTest();
   const started = ctx.start([]);
 
-  expect(started).rejects.toThrow(
+  await expect(started).rejects.toThrow(
     /it has a row for letters\.arrived, letters\.forget, which nothing installs/u,
   );
 });
