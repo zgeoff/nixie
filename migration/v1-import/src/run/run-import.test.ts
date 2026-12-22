@@ -1,22 +1,30 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import {
+  appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openLocalKeyRing } from '@heynixie/events';
+import { readInstallation } from '@heynixie/kernel/test-utils';
 import type { ConversionSession, StagedStore, V1Source } from '../extension/types.ts';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
 import { buildV1Record } from '../test-utils/build-v1-record.ts';
+import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
 import type { V1SourceOptions } from '../test-utils/create-v1-source.ts';
+import { openTargetStore } from '../test-utils/open-target-store.ts';
+import { waitForStopped } from '../test-utils/wait-for-stopped.ts';
 import { runImport } from './run-import.ts';
 
 async function setupTest(
@@ -44,17 +52,100 @@ async function setupTest(
   writeFileSync(keyFile, importKeyText, { mode: 0o600 });
   writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
+  const options = {
+    sourceDir: files.sourceDir,
+    keyFile,
+    fingerprintFile: files.fingerprintFile,
+    targetPath: join(targetDir, 'nixie.db'),
+    targetKeyFile,
+  };
+
+  // The temp folder of an import that runs in its own process.
+  const childTmp = join(folder, 'tmp');
+
+  mkdirSync(childTmp);
+
+  // Runs the import in its own process until it stops itself at the point, and kills it there.
+  const killAt = async (point: string) => {
+    const child = Bun.spawn(
+      ['bun', join(import.meta.dir, '../test-utils/run-import-child.ts'), JSON.stringify(options)],
+      {
+        env: { ...process.env, V1_IMPORT_STOP_AT: point, TMPDIR: childTmp },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    );
+
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+
+    await waitForStopped(child.pid);
+
+    child.kill('SIGKILL');
+
+    await child.exited;
+  };
+
+  const openLeft = async () => {
+    const opened = await openTargetStore(options.targetPath);
+
+    if (opened.kind !== 'opened') {
+      throw new Error(`the store the import left did not open: ${opened.detail}`);
+    }
+
+    onTestFinished(async () => {
+      await opened.store.close();
+    });
+
+    return opened.store;
+  };
+
+  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+
+  // Opens what a killed import left as nixie start would, reads its installation, and starts it,
+  // stopping a host that starts.
+  const startLeft = async () => {
+    const store = await openLeft();
+    const installation = await readInstallation(store);
+
+    const started = await createKernelTestTarget().startImported(
+      { ...store, close: () => Promise.resolve() },
+      keyRing,
+    );
+
+    if (started.kind === 'started') {
+      await started.host.stop();
+    }
+
+    return { state: installation?.state ?? null, start: started.kind };
+  };
+
+  // Creates an installation over what a killed import left, as a fresh install would.
+  const createLeft = async () => {
+    const store = await openLeft();
+
+    const created = await createKernelTestTarget().target.create(
+      { ...store, close: () => Promise.resolve() },
+      keyRing,
+      [],
+      () => Promise.reject(new Error('an import ran on a store that was not empty')),
+    );
+
+    const installation = await readInstallation(store);
+
+    return { state: installation?.state ?? null, create: created.kind };
+  };
+
   return {
     folder,
     sourceDir: files.sourceDir,
     targetDir,
-    options: {
-      sourceDir: files.sourceDir,
-      keyFile,
-      fingerprintFile: files.fingerprintFile,
-      targetPath: join(targetDir, 'nixie.db'),
-      targetKeyFile,
-    },
+    options,
+    childTmp,
+    killAt,
+    startLeft,
+    createLeft,
   };
 }
 
@@ -459,7 +550,18 @@ test('it leaves a folder that another process put beside the target after the ch
   expect(readdirSync(ctx.targetDir)).toStrictEqual(['nixie.db-lock']);
 });
 
-test('it refuses before activation when the source write-ahead log gains writes during the import', async () => {
+test.each([
+  {
+    change: 'write-ahead log gains writes',
+    file: 'nixie.db-wal',
+    bytes: new Uint8Array(4096).fill(1),
+  },
+  {
+    change: 'key database grows',
+    file: 'keys.db',
+    bytes: new TextEncoder().encode('SYNTHETIC-CHANGE'),
+  },
+])('it refuses before activation when the source $change during the import', async (row) => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
 
   const writing = {
@@ -468,7 +570,7 @@ test('it refuses before activation when the source write-ahead log gains writes 
     check: () => Promise.resolve([]),
     run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
     verify: () => {
-      writeFileSync(join(ctx.sourceDir, 'nixie.db-wal'), new Uint8Array(4096).fill(1));
+      appendFileSync(join(ctx.sourceDir, row.file), row.bytes);
 
       return Promise.resolve([]);
     },
@@ -1008,4 +1110,66 @@ test('it keeps an activated import and its file when closing the new store fails
     outcome: { kind: 'imported' },
     files: expect.arrayContaining(['nixie.db']),
   });
+});
+
+test('it leaves, when killed after creating the target, a file that a rerun refuses before any write', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  await ctx.killAt('created');
+
+  const rerun = await runImport(ctx.options, [], createTestTarget());
+
+  expect(existsSync(ctx.options.targetPath)).toBe(true);
+  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
+  expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
+  expect(statSync(ctx.options.targetPath).size).toBe(0);
+
+  expect(rerun).toMatchObject({
+    detail: expect.stringContaining('If the file is empty (0 bytes)'),
+  });
+});
+
+test.each(['writing', 'converting', 'staged', 'activated'])(
+  'it leaves, when killed at %s, a store that a rerun refuses and leaves alone',
+  async (point) => {
+    const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+    await ctx.killAt(point);
+
+    const sizeBytes = statSync(ctx.options.targetPath).size;
+
+    const rerun = await runImport(ctx.options, [], createTestTarget());
+
+    expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
+    expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
+    expect(statSync(ctx.options.targetPath).size).toBe(sizeBytes);
+  },
+);
+
+test.each([
+  ['writing', 'staged', 'refused'],
+  ['converting', 'staged', 'refused'],
+  ['staged', 'staged', 'refused'],
+  ['activated', 'active', 'started'],
+])(
+  'it leaves, when killed at %s, an installation %s that a start then %s',
+  async (point, state, start) => {
+    const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+    await ctx.killAt(point);
+
+    const left: unknown = await ctx.startLeft();
+
+    expect(left).toStrictEqual({ state, start });
+  },
+);
+
+test('it leaves, when killed before activation, a store a fresh install refuses', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  await ctx.killAt('staged');
+
+  const left = await ctx.createLeft();
+
+  expect(left).toStrictEqual({ state: 'staged', create: 'refused' });
 });
