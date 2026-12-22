@@ -1,7 +1,7 @@
 # 0019: nixie limits retries when a send has no recorded outcome
 
 - Date: 2026-11-22
-- Updated: 2026-12-20
+- Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
 
@@ -15,7 +15,8 @@ minutes later:
 - `landed` records the send as done.
 - `missing` means the service never got the attempt, so nixie attempts the send again with the same
   key.
-- `unknown` means nixie can't tell, so it asks you, with the choices retry, happened and drop. A
+- `unknown` means nixie can't tell, so it asks you, with the choices retry, happened and drop. Once
+  you forget the action, or nixie no longer has its operation, only happened and drop are left. A
   send that is safe to repeat, such as a read, is attempted again after the retry delay instead.
 
 After a restore, each send that waited in the copy counts as one whose attempt may have gone, so
@@ -25,9 +26,15 @@ nixie settles it by the steps above and never sends it as new.
 Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
 the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
 Otherwise an unknown outcome asks you at once. When you answer happened, nixie records the send as
-done with no reply, confirmed by you. Before each attempt, nixie asks the policy again, and a deny
-abandons the send. When the service answered but nixie can't record its answer, the outcome is
-unknown, as when no answer came.
+done with no reply, confirmed by you. When the service answered but nixie can't record its answer,
+the outcome is unknown, as when no answer came.
+
+Before each attempt, nixie asks the policy again, and only a deny from the policy abandons the send.
+When the policy or the action's impact throws, or the policy takes too long or gives no ruling, the
+send waits. nixie asks again after 30 seconds, then after 2, 8 and 30 minutes, and then every 30
+minutes for as long as the fault lasts. nixie records no ruling and counts no attempt for a fault,
+or when nixie stops in the middle of the check. When nixie abandons a send after an attempt that the
+service didn't plainly refuse, the outcome says that the send may have gone.
 
 When the service turns down all five attempts, nothing went out, so the send fails, as in v1, and
 whoever asked hears why. When one of five attempts may have gone out, nixie asks you. A safe repeat
