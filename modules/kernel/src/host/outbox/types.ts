@@ -15,9 +15,12 @@ export interface LateNotice {
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
 
-  // Whether the action sent, so a done result is the answer its send recorded, and not only the
-  // end of a call that waited for the owner.
-  readonly hasSend: boolean;
+  // The question about the action that closed last, and when the user approved the action. Left out
+  // when none has closed, and approvedAtMs when the user approved nothing.
+  readonly question?: {
+    readonly shortID: string;
+    readonly approvedAtMs?: number;
+  };
 
   // The user put the action's question off. isBack says the time came, and it waits for an answer
   // again.

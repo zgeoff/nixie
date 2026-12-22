@@ -96,6 +96,10 @@ async function setupTest() {
       return answered.kind === 'done' ? answered.value : answered;
     },
     readCard,
+
+    // When the user approved each action that its caller heard of late.
+    listApprovalTimes: () =>
+      running.host.notices.map((notice) => notice.question?.approvedAtMs ?? null),
     readSends: async () => {
       const page = await running.host.capability().act('kernel.activity', {});
 
@@ -238,7 +242,7 @@ test.each([
   expect(ctx.outside.watered).toStrictEqual([...row.expected]);
 });
 
-test('it holds an approval of held work, and runs it once when the hold is lifted', async () => {
+test('it holds an approval of held work, runs it once when the hold is lifted, and tells the caller when the user approved', async () => {
   const ctx = await setupTest();
 
   ctx.askAbout('pump.sow');
@@ -247,6 +251,10 @@ test('it holds an approval of held work, and runs it once when the hold is lifte
 
   await ctx.act('pump.sow', 'beans');
   await ctx.hold(ctx.job, 'limit');
+
+  ctx.clock.advance(1000);
+
+  const approvedAtMs = ctx.clock.now();
 
   const answer = await ctx.answer('approve');
 
@@ -267,7 +275,9 @@ test('it holds an approval of held work, and runs it once when the hold is lifte
 
   const card = await ctx.readCard();
 
-  expect({ answer, before, sown: ctx.outside.sown, card }).toStrictEqual({
+  const approvals = ctx.listApprovalTimes();
+
+  expect({ answer, before, sown: ctx.outside.sown, card, approvals }).toStrictEqual({
     answer: {
       kind: 'held',
       by: [{ subject: ctx.job, reason: 'pump.limit', sinceMs: expect.any(Number) }],
@@ -275,6 +285,7 @@ test('it holds an approval of held work, and runs it once when the hold is lifte
     before: [],
     sown: ['beans'],
     card: null,
+    approvals: [approvedAtMs],
   });
 });
 

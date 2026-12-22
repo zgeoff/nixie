@@ -450,7 +450,7 @@ test('it brings the conversation a result that waited for the user, with a file 
   await ctx.answer('approve');
 
   expect(ctx.readLastInput()).toMatch(
-    /^<system-message type="outcome"[^>]*>\nYour call to shed\.order settled:\n\{"picture":\{"file":"fle_/u,
+    /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
   );
 });
 
@@ -600,37 +600,44 @@ test('it takes the result of a tool out of the transcript a year on', async () =
   });
 });
 
-test('it takes a late result out of the transcript a year on, from a copy that a rebuild made too', async () => {
-  const ctx = await setupTest({ asks: ['yard.fetch'] });
+test.each([
+  { end: 'a year on', forgets: [], waitMs: 366 * 86_400_000, holds: ['yard.fetched'] },
+  { end: 'once what it shows is forgotten', forgets: ['ferns'], waitMs: 0, holds: [] },
+])(
+  'it takes a late result out of the transcript $end, from a copy that a rebuild made too',
+  async (row) => {
+    const ctx = await setupTest({ asks: ['yard.fetch'] });
 
-  ctx.columns.set('conversation', ['yard.fetch']);
+    ctx.columns.set('conversation', ['yard.fetch']);
 
-  ctx.script(
-    { calls: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
-    { text: 'Asked.' },
-    { text: 'Fetched.' },
-    { text: 'Noted.' },
-    { text: 'Still here.' },
-  );
+    ctx.script(
+      { calls: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
+      { text: 'Asked.' },
+      { text: 'Fetched.' },
+      { text: 'Noted.' },
+      { text: 'Still here.' },
+    );
 
-  const messageID = await ctx.post({ text: 'Fetch the page.' });
+    const messageID = await ctx.post({ text: 'Fetch the page.' });
 
-  await ctx.answer('approve');
-  await ctx.act('conversation.forget', { messageID });
-  await ctx.post({ text: 'Next.' });
+    await ctx.answer('approve');
+    await ctx.act('conversation.forget', { messageID });
+    await ctx.post({ text: 'Next.' });
 
-  const before = JSON.stringify(ctx.requests.at(-1)?.messages);
+    const before = JSON.stringify(ctx.requests.at(-1)?.messages);
 
-  await ctx.pass(366 * 86_400_000);
-  await ctx.post({ text: 'Hello again.' });
+    await Promise.all(row.forgets.map((page) => ctx.act('yard.forget', { page })));
+    await ctx.pass(row.waitMs);
+    await ctx.post({ text: 'Hello again.' });
 
-  const after = JSON.stringify(ctx.requests.at(-1)?.messages);
+    const after = JSON.stringify(ctx.requests.at(-1)?.messages);
 
-  const log = await ctx.readLogText();
+    const holds = await ctx.readKindsHolding('the page ferns');
 
-  expect({
-    before: before.includes('yard.fetch settled'),
-    after: after.includes('yard.fetch settled'),
-    log: log.includes('yard.fetch settled'),
-  }).toStrictEqual({ before: true, after: false, log: false });
-});
+    expect({
+      before: before.includes('the page ferns'),
+      after: after.includes('the page ferns'),
+      holds,
+    }).toStrictEqual({ before: true, after: false, holds: [...row.holds] });
+  },
+);

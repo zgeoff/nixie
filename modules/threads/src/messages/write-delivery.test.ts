@@ -89,7 +89,7 @@ test('it gives the files of a text as the feature that sends it, when it names n
     sent: { kind: 'accepted', messageID: expect.any(String), wakes: true },
     given: [
       {
-        schema: text.value,
+        schema: z.toJSONSchema(text.value),
         value,
         threadID: 'job',
         message: {

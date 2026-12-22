@@ -741,6 +741,65 @@ test.each([
   ]);
 });
 
+test('#readClosed names the question that the user approved, and when', async () => {
+  const ctx = await setupTest();
+
+  const asked = await ctx.seed.askedAction({
+    operation: 'reminders.set',
+    input: { text: 'water the ferns', dueAtMs: 9_000_000 },
+    cause: [],
+  });
+
+  const readClosed = () =>
+    ctx.kernel.read((ktx) => ctx.kernel.questions.readClosed(ktx, asked.actionID));
+
+  const open = await readClosed();
+  const version = await ctx.readVersion(asked.questionID);
+
+  ctx.kernel.clock.nowMs = 1_060_000;
+
+  await ctx.answer('owner', {
+    questionID: asked.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: version,
+  });
+
+  expect({ open, closed: await readClosed() }).toStrictEqual({
+    open: null,
+    closed: { shortID: asked.shortID, approvedAtMs: 1_060_000 },
+  });
+});
+
+test('#readClosed reads no approval in an answer that an unknown send happened', async () => {
+  const ctx = await setupTest();
+
+  const asked = await ctx.seed.askedAction({
+    operation: 'reminders.set',
+    input: { text: 'ping the plumber', dueAtMs: 9_000_000 },
+    cause: [],
+    reason: {
+      kind: 'unknown-send',
+      sendID: QUESTION_SCHEMAS.sendID.parse('send-1'),
+      attempts: 3,
+    },
+    choices: [{ choice: 'happened', label: 'It happened' }],
+  });
+
+  const version = await ctx.readVersion(asked.questionID);
+
+  await ctx.answer('owner', {
+    questionID: asked.questionID,
+    choice: 'happened',
+    seenDescriptionVersion: version,
+  });
+
+  const closed = await ctx.kernel.read((ktx) =>
+    ctx.kernel.questions.readClosed(ktx, asked.actionID),
+  );
+
+  expect(closed).toStrictEqual({ shortID: asked.shortID });
+});
+
 test.each(['approve', 'reject'] as const)(
   '#answer hands an attempt %s to sends without settling the action',
   async (choice) => {

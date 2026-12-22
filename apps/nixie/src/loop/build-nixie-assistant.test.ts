@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID, JsonObject, QuestionID } from '@heynixie/kernel';
@@ -645,31 +645,27 @@ test('it shows the model a skill fenced as outside text before the first call to
   });
 });
 
-test('it tells the model a call that waited for you ran once you approve it, and lets it reply', async () => {
+test('it shows the model what a code run that waited for you printed once you approve it, and lets it send the file', async () => {
+  const sendCalls: ScriptedCall[] = [];
+  const sendGate = Promise.withResolvers<void>();
+
   const ctx = await setupTest([
     {
       calls: [
         {
-          name: 'skills_write',
-          input: {
-            name: 'garden',
-            files: [
-              {
-                path: 'SKILL.md',
-                text: '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
-              },
-            ],
-          },
+          name: 'code_run',
+          input: { language: 'bash', program: 'echo 3 beds\nwrite out/beds.txt three' },
         },
       ],
       stop: 'calls',
     },
-    { text: 'I asked you to approve the skill.' },
-    { text: 'The garden skill is saved.' },
+    { text: 'I asked you to approve the count.' },
+    { calls: sendCalls, stop: 'calls', gate: sendGate.promise },
+    { text: 'The count is below.' },
   ]);
 
-  await ctx.writeAskRule('ask skills', 'skills.write');
-  await ctx.post('Save a skill for watering the garden.');
+  await ctx.writeAskRule('ask code', 'code.run');
+  await ctx.post('Count the beds.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -683,9 +679,27 @@ test('it tells the model a call that waited for you ran once you approve it, and
     expect(ctx.requests).toHaveLength(3);
   });
 
-  expect(JSON.stringify(ctx.requests[2]?.messages)).toMatch(
-    /<system-message type=\\"outcome\\"[^<]*>\\nYour call to skills\.write that waited for the owner was approved, and it ran\./u,
-  );
+  const heard = ctx.readLastUserText(2);
+  const fileID = ctx.readShortID(2, /"file":"(?<shortID>fle_\w+)"/u);
+
+  sendCalls.push({ name: 'file_send', input: { file: fileID, caption: 'The bed count' } });
+  sendGate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect({ heard, sent: ctx.requests[3]?.messages.at(-1) }).toStrictEqual({
+    heard: expect.stringMatching(
+      /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"code_run","status":"done"\}\nApproved by your human, [^\n]+, UTC\.\n\{[\s\S]*\n<tool-result source="untrusted" field="stdout" [^>]+>\n3 beds\n/u,
+    ),
+    sent: expect.objectContaining({
+      role: 'result',
+      name: 'file_send',
+      isError: false,
+      text: expect.stringContaining('"kind":"sent"'),
+    }),
+  });
 });
 
 test('it tells the conversation once that the owner rejected a held call, across a restart', async () => {
@@ -701,8 +715,7 @@ test('it tells the conversation once that the owner rejected a held call, across
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
-  const notice =
-    'Your call to skills.write that waited for the owner was rejected by the owner, so it did not run.';
+  const notice = /<system-message type="approval"[^>]*>\nDeclined `qst_\w+`\.\n/u;
 
   await ctx.answer(held, 'reject');
 
@@ -723,7 +736,7 @@ test('it tells the conversation once that the owner rejected a held call, across
     expect(ctx.requests).toHaveLength(3);
   });
 
-  const told = ctx.readUserTexts(2).filter((text) => text.includes(notice));
+  const told = ctx.readUserTexts(2).filter((text) => notice.test(text));
 
   expect(told).toHaveLength(1);
 });
@@ -757,11 +770,7 @@ test('it tells the conversation what the owner decided after a forget renews the
 
   expect({
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
-    notices: texts.filter((text) =>
-      text.includes(
-        'Your call to skills.write that waited for the owner was approved, and it ran.',
-      ),
-    ).length,
+    notices: texts.filter((text) => text.includes('An action settled: ')).length,
   }).toStrictEqual({ hasFerns: false, notices: 1 });
 });
 
@@ -805,9 +814,7 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   const pages = await ctx.readPagedTexts();
 
-  const heard = ctx
-    .readUserTexts(2)
-    .filter((text) => text.includes('was approved, and it ran.')).length;
+  const heard = ctx.readUserTexts(2).filter((text) => text.includes('An action settled: ')).length;
 
   expect({ pages, heard }).toStrictEqual({
     pages: [
@@ -910,11 +917,7 @@ test('it keeps a memory out of recall until you approve the held call, then tell
 
   const notices = ctx
     .readUserTexts(2)
-    .filter((text) =>
-      text.includes(
-        'Your call to memory.remember that waited for the owner was approved, and it ran.',
-      ),
-    );
+    .filter((text) => text.includes('"tool":"memory_remember","status":"done"}\nApproved by '));
 
   expect({
     whileHeld,

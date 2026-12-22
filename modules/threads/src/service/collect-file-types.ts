@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { hasFileMark } from '../messages/has-file-mark.ts';
-import type { AnyMessageType } from '../types.ts';
+import type { AnyMessageType, GivenFiles } from '../types.ts';
 
-// The stored names of the types whose schema marks a file.
-export function collectFileTypes(types: ReadonlyMap<string, AnyMessageType>): ReadonlySet<string> {
-  const marking = [...types].filter(([, type]) =>
-    hasFileMark(z.toJSONSchema(type.value, { unrepresentable: 'any' })),
+// The JSON Schema of each type that marks a file, by the type's stored name.
+export function collectFileTypes(
+  types: ReadonlyMap<string, AnyMessageType>,
+): ReadonlyMap<string, GivenFiles['schema']> {
+  const schemas = [...types].map(
+    ([name, type]) => [name, z.toJSONSchema(type.value, { unrepresentable: 'any' })] as const,
   );
 
-  return new Set(marking.map(([name]) => name));
+  return new Map(schemas.filter(([, schema]) => hasFileMark(schema)));
 }

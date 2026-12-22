@@ -47,7 +47,8 @@ export function buildSendFile(
     description:
       'Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a ' +
       'download. Use it to hand over a file that a tool saved in this conversation. Send one file ' +
-      'per call. It sends nothing outside nixie, and it refuses a forgotten file.',
+      "per call. In a task, also name the file's ID in your report, so the conversation can open " +
+      'the file too. It sends nothing outside nixie, and it refuses a forgotten file.',
     toolName: 'file_send',
     input: sendFileInput,
     output: sendFileOutput,

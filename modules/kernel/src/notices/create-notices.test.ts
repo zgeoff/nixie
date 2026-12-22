@@ -93,7 +93,6 @@ test('#deliverDue delivers the action result as it stands at delivery, once', as
         once: null,
         cause: [{ type: 'agent.thread', id: 'thread-1' }],
         result: { kind: 'rejected', actionID, byActorID: 'owner' },
-        hasSend: false,
       },
     ],
   });

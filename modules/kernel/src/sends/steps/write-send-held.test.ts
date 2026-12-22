@@ -365,7 +365,7 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
           outcome: { kind: 'abandoned', by: 'stop' },
           sources: [],
         },
-        hasSend: true,
+        question: { shortID: expect.stringMatching(/^qst_/u) },
       },
     ],
   });
@@ -515,7 +515,7 @@ test("it calls the mail off as a stop, and sends nothing more, when a newer mail
           outcome: { kind: 'abandoned', by: 'stop' },
           sources: [],
         },
-        hasSend: true,
+        question: { shortID: expect.stringMatching(/^qst_/u) },
       },
     ],
   });

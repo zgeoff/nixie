@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startThreadFilesHost } from './start-thread-files-host.ts';
 
@@ -99,6 +100,89 @@ test('it delivers nothing of a message with more pictures than one takes', async
     sent: { kind: 'too-many-files', fileID: finch },
     record: [],
   });
+});
+
+test('it brings a late result to the thread that started the one that ended, and opens each of its files that is still there', async () => {
+  const ctx = await setupTest();
+  const gone = await ctx.paint('job');
+  const kept = await ctx.paint('job');
+
+  await ctx.forgetFile(gone);
+  await ctx.approveLate([gone, kept], false);
+
+  const transcript = await ctx.readHomeTranscript();
+
+  const names = [await ctx.readName('home', gone), await ctx.readName('home', kept)];
+
+  expect({ transcript, names }).toStrictEqual({
+    transcript: [
+      `late of another thread: {"kind":"done","value":{"pictures":["${gone}","${kept}"]}}`,
+      'ok',
+    ],
+    names: [null, 'beans.png'],
+  });
+});
+
+test('it opens no file of a late result that the thread which acted could not open', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.upload('wren.png');
+
+  await ctx.approveLate([picture], false);
+
+  const transcript = await ctx.readHomeTranscript();
+  const name = await ctx.readName('home', picture);
+
+  expect({ transcript, name }).toStrictEqual({
+    transcript: [expect.stringContaining(picture), 'ok'],
+    name: null,
+  });
+});
+
+test('it keeps what a private late result returned out of the message, and opens none of its files', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('job');
+
+  await ctx.approveLate([picture], true);
+
+  const transcript = await ctx.readHomeTranscript();
+  const name = await ctx.readName('home', picture);
+
+  expect({ transcript, name }).toStrictEqual({
+    transcript: ['late of another thread: {"kind":"done","value":null}', 'ok'],
+    name: null,
+  });
+});
+
+test('it keeps why a private send failed out of the message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tellLate({
+    kind: 'sent',
+    actionID: toTagged('action-1'),
+    outcome: { kind: 'failed', reason: 'the post office at the harbour is shut' },
+    isPrivate: true,
+  });
+
+  const stored = await ctx.readStoredMessages();
+
+  expect(stored).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        type: 'threads.lateResult',
+        value: {
+          key: null,
+          operation: 'post.collect',
+          result: {
+            kind: 'sent',
+            actionID: 'action-1',
+            outcome: { kind: 'failed', reason: 'The reason is private.' },
+            isPrivate: true,
+          },
+        },
+      },
+    },
+  ]);
 });
 
 test('it takes the uploads of a refused message in the next one', async () => {

@@ -174,7 +174,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 
   const listedAfter = await second.client(laptop.token).act('notebook.list', { include: 'all' });
 
-  const notice = 'Your call to notebook.retire that waited for the owner was approved, and it ran.';
+  const notice = 'Approved by your human, ';
 
   expect({
     states: [listedBefore, listedAfter].map((listed) =>

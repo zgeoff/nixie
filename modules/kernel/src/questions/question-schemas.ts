@@ -83,7 +83,15 @@ export const QUESTION_SCHEMAS = {
     descriptionJSON: z.string().exactOptional(),
     reasonJSON: z.string().exactOptional(),
   }),
-  answeredClear: z.object({ choice: z.string(), byActorID: z.string(), presenceJSON: z.string() }),
+  answeredClear: z.object({
+    choice: z.string(),
+    byActorID: z.string(),
+    presenceJSON: z.string(),
+
+    // When the user gave the answer, for one that was held until its work went on. Left out for an
+    // answer that was recorded as the user gave it.
+    givenAtMs: z.number().exactOptional(),
+  }),
   expiredClear: z.object({ source: z.enum(['operation', 'policy']) }),
   withdrawnClear: z.object({ byJSON: z.string() }),
 };

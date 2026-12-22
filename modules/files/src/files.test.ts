@@ -115,7 +115,7 @@ async function setupTest() {
     actAs(assistant, [{ type: 'desk.thread', id: threadID }], operation, input);
 
   const givenFile = field.file();
-  const given = z.object({ files: z.array(givenFile) });
+  const given = z.toJSONSchema(z.object({ files: z.array(givenFile) }));
 
   return {
     outside,
@@ -318,10 +318,21 @@ async function setupTest() {
           from: { kind: 'thread', threadID: from },
         }),
       ),
+    givePartly: (from: string, threadID: string, fileIDs: readonly string[]) =>
+      running.host.host.writePorts((wired) =>
+        current.parts.service.give(wired, {
+          schema: given,
+          value: { files: fileIDs },
+          threadID,
+          message: { type: 'shed.sitting', id: `message-${threadID}` },
+          from: { kind: 'thread', threadID: from },
+          isPartial: true,
+        }),
+      ),
     giveValue: (from: string, threadID: string, schema: z.ZodType, value: unknown) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {
-          schema,
+          schema: z.toJSONSchema(schema),
           value,
           threadID,
           message: { type: 'shed.sitting', id: `message-${threadID}` },
@@ -571,6 +582,20 @@ test('#give gives none of a value when the sender may not open one of its files'
   expect({ refused, info }).toStrictEqual({
     refused: { kind: 'no-file', fileID: theirs },
     info: null,
+  });
+});
+
+test('#give gives the rest of a partial request when a file has gone or the sender may not open one', async () => {
+  const ctx = await setupTest();
+  const mine = await ctx.paint('home');
+  const theirs = await ctx.paint('task');
+  const refused = await ctx.givePartly('home', 'other', ['no-such-file', theirs, mine]);
+
+  const shown = [await ctx.readInfo('other', theirs), await ctx.readInfo('other', mine)];
+
+  expect({ refused, shown: shown.map((info) => info?.id ?? null) }).toStrictEqual({
+    refused: null,
+    shown: [null, mine],
   });
 });
 

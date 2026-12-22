@@ -21,6 +21,7 @@ import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
+import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
@@ -466,6 +467,9 @@ export interface Questions {
 
   // When and why the user put the action's open question off, or null.
   readonly readLater: (ktx: KernelReadTx, actionID: ActionID) => Promise<PutOff | null>;
+
+  // The action's question that closed last, with when the user approved the action, or null.
+  readonly readClosed: (ktx: KernelReadTx, actionID: ActionID) => Promise<ClosedQuestion | null>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
 

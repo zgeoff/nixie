@@ -116,12 +116,10 @@ async function resolveWords(
   reader: MessageReader,
 ): Promise<MessageWords> {
   if (lateResult.is(message) && message.value !== null) {
-    const late = await resolveLateWords(options, message.value, {
+    return resolveLateWords(options, message.value, {
       threadID: reader.threadID,
       listing: reader.findOperation(message.value.operation),
     });
-
-    return { ...late, messageType: 'outcome' };
   }
 
   if (unanswered.is(message)) {

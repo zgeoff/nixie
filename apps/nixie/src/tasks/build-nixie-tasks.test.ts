@@ -1047,6 +1047,97 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
   });
 });
 
+test('it lets the conversation open a file that a task sent and named in its report, and no file that the task only made', async () => {
+  const sendCalls: ScriptedCall[] = [];
+  const openCalls: ScriptedCall[] = [];
+  const report = { text: '' };
+  const sendGate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'write out/a-chosen.png steel\nwrite out/b-draft.png copper',
+          },
+        },
+      ],
+      stop: 'calls',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      calls: sendCalls,
+      stop: 'calls',
+      gate: sendGate.promise,
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      get text() {
+        return report.text;
+      },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      calls: openCalls,
+      stop: 'calls',
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+    {
+      text: 'The steel one is quietest.',
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
+
+  const ranText = await waitFor(() => {
+    const result = ctx.readTaskRequests()[1]?.messages.at(-1);
+
+    invariant(result?.role === 'result', 'the task saw its run');
+
+    return result.text;
+  });
+
+  const [chosen = '', draft = ''] = [...ranText.matchAll(/"file":"(?<file>\w+)"/gu)].map(
+    (found) => found.groups?.['file'] ?? '',
+  );
+
+  sendCalls.push({ name: 'file_send', input: { file: chosen } });
+
+  report.text = `The steel one is quietest. Its picture is ${chosen}.`;
+
+  openCalls.push(
+    ...[chosen, draft].map((file) => ({
+      name: 'code_run',
+      input: { language: 'bash', program: 'cat in.png', files: [{ path: 'in.png', file }] },
+    })),
+  );
+
+  sendGate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(2);
+  });
+
+  const [heard, answered] = ctx.readConversationRequests();
+
+  expect({
+    heard: heard?.messages.at(-1),
+    opened: answered?.messages.filter((message) => message.role === 'result'),
+  }).toStrictEqual({
+    heard: { role: 'user', text: expect.stringContaining(`Its picture is ${chosen}.`) },
+    opened: [
+      expect.objectContaining({ isError: false, text: expect.stringContaining('\nsteel\n') }),
+      expect.objectContaining({
+        isError: true,
+        text: expect.stringContaining('no file you can open has this ID'),
+      }),
+    ],
+  });
+});
+
 test("it starts no turn on a file the conversation's model sends, and shows you the file", async () => {
   const sendCalls: ScriptedCall[] = [];
   const sendGate = Promise.withResolvers<void>();
@@ -1186,8 +1277,12 @@ test("it keeps memory out of a task's turn under your rule for task runs, while 
 });
 
 test.each([
-  { choice: 'approve', heard: 'was approved, and it ran.', isAsked: true },
-  { choice: 'reject', heard: 'was rejected by the owner, so it did not run.', isAsked: false },
+  {
+    choice: 'approve',
+    heard: /An action settled: [^\n]*tasks_message[^\n]*\\nApproved by your human/gu,
+    isAsked: true,
+  },
+  { choice: 'reject', heard: /Declined `qst_\w+`\./gu, isAsked: false },
 ] as const)(
   'it keeps a task whose call waits for you, and tells only that task, once, after you $choice it',
   async (row) => {
@@ -1207,15 +1302,14 @@ test.each([
       expect(ended?.state).toBe('done');
     });
 
-    const notice = `Your call to tasks.send that waited for the owner ${row.heard}`;
     const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
     const conversation = JSON.stringify(ctx.readConversationRequests());
 
     const openQuestions = await ctx.readOpenQuestionCount();
 
     expect({
-      noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
-      isInConversation: conversation.includes('Your call to tasks.send'),
+      noticesPerRequest: task.map((messages) => messages.match(row.heard)?.length ?? 0),
+      isInConversation: conversation.match(row.heard) !== null,
       isAsked: ctx.readHeardTexts().some((text) => text.includes('Which budget?')),
       openQuestions,
     }).toStrictEqual({
@@ -1250,7 +1344,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     expect(ended?.state).toBe('done');
   });
 
-  const notice = 'Your call to tasks.send that waited for the owner was approved, and it ran.';
+  const notice = 'Approved by your human';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   expect({
@@ -1334,7 +1428,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
     expect(ended?.state).toBe('done');
   });
 
-  const notice = 'Your call to tasks.send expired before your human decided, so it did not run.';
+  const notice = '(tasks_message) lapsed.';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   const openQuestions = await ctx.readOpenQuestionCount();

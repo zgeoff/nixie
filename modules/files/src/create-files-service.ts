@@ -333,7 +333,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     },
   };
 
-  // By the schema of each operation's input and each message, which never change while nixie runs.
+  // By the schema of each operation's input, which never changes while nixie runs.
   const marked = new WeakMap<z.ZodType, unknown>();
 
   const readMarkedSchema = (schema: z.ZodType): unknown => {
@@ -434,7 +434,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       projections: [kit.projection(FILES_PROJECTION)],
     }),
     give: (wired, request) => {
-      const found = collectFileFields(readMarkedSchema(request.schema), request.value);
+      const found = collectFileFields(request.schema, request.value);
 
       return found.length === 0
         ? Promise.resolve(null)
@@ -443,6 +443,7 @@ export function createFilesService(options: FilesOptions): FilesService {
             threadID: request.threadID,
             message: request.message,
             from: request.from,
+            ...(request.isPartial === true ? { isPartial: true } : {}),
           });
     },
     readThreadFile,

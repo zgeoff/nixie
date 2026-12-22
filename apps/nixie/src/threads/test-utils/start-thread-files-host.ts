@@ -5,12 +5,13 @@ import {
   createShed,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
-import { defineFeature, field } from '@heynixie/kernel';
-import type { Actor, Scope, SubjectRef } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
+import type { ActionID, ActionResult, Actor, Scope, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { BrokenWait } from '@heynixie/threads';
 import { buildDesk, buildScript } from '@heynixie/threads/test-utils';
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -21,7 +22,7 @@ export interface ParcelItem {
 
 // The threads service with the real files service as its giveFiles. The desk runs the threads home
 // and job, the shed paints pictures, and the post delivers parcels, fires a trigger as one comes,
-// and waits for it.
+// and waits for it. A rule asks the user before the post hands over what it keeps.
 export async function startThreadFilesHost() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
@@ -48,9 +49,14 @@ export async function startThreadFilesHost() {
   const post = buildPost(broken);
 
   const testHost = await startTestHost({
-    features: [desk.feature, shed.feature, post.feature({ operations: {} })],
+    features: [desk.feature, shed.feature, post.feature],
     services: [filing, service],
     actors: [user, assistant],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.check.kind === 'new' && input.operation === 'post.collect' ? 'ask' : 'allow',
+        reason: { text: 'fine', credits: [] },
+      }),
     outbox: (wired, notice) => service.outbox(wired, notice),
   });
 
@@ -63,7 +69,7 @@ export async function startThreadFilesHost() {
 
   const act = (actor: Actor, cause: readonly SubjectRef[], operation: string, input: unknown) =>
     host
-      .capability(actor, ['shed.paint', 'files.upload', 'kernel.forget'], { cause })
+      .capability(actor, ['shed.paint', 'post.collect', 'files.upload', 'kernel.forget'], { cause })
       .actByName(operation, input);
 
   // Fires the post's trigger, in the post's own transaction.
@@ -76,6 +82,49 @@ export async function startThreadFilesHost() {
 
   return {
     broken,
+
+    // Asks in job to collect the pictures, ends job, and approves the question once it has ended.
+    approveLate: async (pictures: readonly string[], isPrivate: boolean) => {
+      const cause = [{ type: 'threads.thread', id: 'job' }] as const;
+
+      const asked = await act(assistant, cause, 'post.collect', { pictures, isPrivate });
+
+      invariant(asked.kind === 'asked', `the collection ended ${asked.kind}`);
+
+      await testHost.write(desk.feature, (tx) =>
+        desk.work.finish(tx.wired, 'job', { leave: 'ended' }),
+      );
+
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+      const [question] = listed.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      const answered = await testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+
+      invariant(answered.kind === 'done', `the approval ended ${answered.kind}`);
+
+      await testHost.runWorker('kernel.due');
+    },
+
+    // Tells job how an action of its own ended, as the kernel does.
+    tellLate: (result: ActionResult) =>
+      host.writePorts((wired) =>
+        service.outbox(wired, {
+          actionID: toTagged<ActionID>('action-1'),
+          operation: 'post.collect',
+          once: null,
+          cause: [{ type: 'threads.thread', id: 'job' }],
+          result,
+        }),
+      ),
 
     // Paints a picture in a thread, and returns its file ID.
     paint: async (threadID: string) => {
@@ -151,6 +200,13 @@ export async function startThreadFilesHost() {
           from: { thread: from },
         }),
       ),
+
+    // Runs the step of each thread that has news, and returns what home then holds.
+    readHomeTranscript: async () => {
+      await testHost.runWorker('threads.desk-1');
+
+      return testHost.read(desk.feature, (tx) => desk.readTranscript(tx, 'home'));
+    },
     readRecord: async (threadID: string) => {
       const page = await testHost.read(desk.feature, (tx) =>
         desk.work.readRecord(tx.wired, threadID, { limit: 10 }),
@@ -165,6 +221,9 @@ export async function startThreadFilesHost() {
 
       return info?.name ?? null;
     },
+
+    // Each message as the log keeps it, oldest first.
+    readStoredMessages: () => testHost.readKindPayloads('threads.delivered'),
 
     // How many times a file that was already saved was opened to another thread.
     readOpenedCount: async () => {
@@ -261,5 +320,23 @@ function buildPost(broken: BrokenWait[]) {
     },
   });
 
-  return post;
+  const impact = { changesData: true, undoable: true, destinations: [], widensAccess: false };
+  const collectInput = z.object({ pictures: z.array(z.string()), isPrivate: z.boolean() });
+  const collected = z.object({ pictures: z.array(field.file()) });
+
+  const feature = post.feature({
+    operations: {
+      'post.collect': post.operation({
+        description: 'Collects the kept pictures.',
+        input: collectInput,
+        output: collected,
+        impact: () => impact,
+        describe: () => ({ sentence: 'Collect the pictures', fields: [] }),
+        isPrivate: (input) => input.isPrivate,
+        apply: (_tx, input) => Promise.resolve(done({ pictures: input.pictures })),
+      }),
+    },
+  });
+
+  return { feature, uses: post.uses };
 }

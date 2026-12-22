@@ -1,6 +1,7 @@
-import type { JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
+import type { ActionResult, JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 import { writeDelivery } from './write-delivery.ts';
@@ -41,6 +42,7 @@ export async function writeLateResult(
   const result = notice.result;
   const outcome = result.kind === 'sent' ? `:${result.outcome.kind}` : '';
   const later = notice.later;
+  const question = notice.question;
 
   // Put off, back again and put off once more are each news of the same question.
   const turn =
@@ -48,7 +50,7 @@ export async function writeLateResult(
 
   const sources = 'sources' in result ? (result.sources ?? []) : [];
 
-  await writeDelivery(tx, facts, {
+  const delivered = await writeDelivery(tx, facts, {
     threadID,
     sender: THREADS_SERVICE,
     type: 'threads.lateResult',
@@ -59,14 +61,22 @@ export async function writeLateResult(
       value: {
         key: isActed ? stepKey : null,
         operation: notice.operation,
-        result: toPlain(result),
-        ...(notice.hasSend ? { hasSend: true } : {}),
+        result: toPlain(toSharedResult(result)),
+        ...(question === undefined ? {} : { question: toPlain(question) }),
         ...(later === undefined ? {} : { later: toPlain(later) }),
       },
       copies: [{ type: 'kernel.action', id: notice.actionID }, ...sources],
       wake: true,
     },
   });
+
+  if (delivered.kind === 'accepted' && actedID !== null && !isActed) {
+    await writeResultFiles(tx, facts, notice, {
+      from: actedID,
+      to: threadID,
+      messageID: delivered.messageID,
+    });
+  }
 
   return { kind: 'delivered' };
 }
@@ -90,4 +100,59 @@ async function readIsAwaited(tx: WriteTx<ThreadsScope>, notice: LateNotice): Pro
 
 function toPlain(value: unknown): JsonValue {
   return z.json().parse(structuredClone(value));
+}
+
+const PRIVATE_REASON = 'The reason is private.';
+
+// The result as the message keeps it, without what a private one returned or why it failed.
+function toSharedResult(result: ActionResult): ActionResult {
+  return match(result)
+    .returnType<ActionResult>()
+    .with({ kind: 'done', isPrivate: true }, (done) => ({ ...done, value: null }))
+    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'done' } }, (sent) => ({
+      ...sent,
+      outcome: { ...sent.outcome, sent: null },
+    }))
+    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, (sent) => ({
+      ...sent,
+      outcome: { ...sent.outcome, reason: PRIVATE_REASON },
+    }))
+    .otherwise(() => result);
+}
+
+interface ResultHandover {
+  // The thread that acted, which can open what its action made.
+  readonly from: string;
+  readonly to: string;
+  readonly messageID: string;
+}
+
+// Opens the files of a done result to the thread that hears it in place of the one that acted. A
+// file that has gone is left out, so the message arrives all the same.
+async function writeResultFiles(
+  tx: WriteTx<ThreadsScope>,
+  facts: DeliveryFacts,
+  notice: LateNotice,
+  handover: ResultHandover,
+): Promise<void> {
+  const result = notice.result;
+
+  if (result.kind !== 'done' || result.isPrivate === true) {
+    return;
+  }
+
+  const schema = facts.findOutputSchema(notice.operation);
+
+  if (schema === null) {
+    return;
+  }
+
+  await facts.giveFiles(tx.wired, {
+    schema,
+    value: result.value,
+    threadID: handover.to,
+    message: { type: MESSAGE_SUBJECT_TYPE, id: handover.messageID },
+    from: { kind: 'thread', threadID: handover.from },
+    isPartial: true,
+  });
 }
