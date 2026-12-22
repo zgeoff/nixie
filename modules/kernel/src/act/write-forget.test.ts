@@ -40,6 +40,8 @@ async function setupTest() {
     apply: (_tx, input) => Promise.resolve(done({ seeds: input.seeds })),
   });
 
+  const labelling = { applied: Promise.withResolvers<undefined>() };
+
   const label = kit.operation({
     description: 'Labels the bed a garden event names.',
     input: z.object({ eventID: z.string(), label: z.string() }),
@@ -52,7 +54,11 @@ async function setupTest() {
 
       return { sentence: `Label ${name} as ${input.label}.`, fields: [] };
     },
-    apply: (_tx, input) => Promise.resolve(done({ label: input.label })),
+    apply: (_tx, input) => {
+      labelling.applied.resolve(undefined);
+
+      return Promise.resolve(done({ label: input.label }));
+    },
   });
 
   const tending = {
@@ -174,7 +180,6 @@ async function setupTest() {
     },
   });
 
-  // Names the bed in its words, then forgets it.
   const clear = kit.operation({
     description: 'Clears a bed and forgets it.',
     input: z.object({ eventID: z.string(), bedID: z.string() }),
@@ -194,7 +199,6 @@ async function setupTest() {
     },
   });
 
-  // Ends with an error that quotes the name a garden event holds.
   const dig = kit.operation({
     description: 'Digs the bed a garden event names.',
     input: z.object({ eventID: z.string() }),
@@ -208,8 +212,59 @@ async function setupTest() {
     },
   });
 
+  const inspect = kit.operation({
+    description: 'Inspects the bed a garden event names.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Inspect a bed.', fields: [] }),
+    check: async (input, tx) => {
+      const read = await tx.readPayload(input.eventID);
+
+      throw new Error(`no path leads to ${JSON.stringify(read)}`);
+    },
+    apply: () => Promise.resolve(done(null)),
+  });
+
+  const fence = kit.operation({
+    description: 'Fences the bed a garden event names.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    impact: async (input, tx) => {
+      const read = await tx.readPayload(input.eventID);
+
+      throw new Error(`no fence fits ${JSON.stringify(read)}`);
+    },
+    describe: () => ({ sentence: 'Fence a bed.', fields: [] }),
+    apply: () => Promise.resolve(done(null)),
+  });
+
+  const mulch = kit.operation({
+    description: 'Mulches the bed a garden event names, or none.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({
+      sentence: 'Mulch a bed.',
+      fields: [{ label: 'Event', value: input.eventID, edit: { path: ['eventID'], kind: 'text' } }],
+    }),
+    check: async (input, tx) => {
+      if (input.eventID === 'none') {
+        return [];
+      }
+
+      const read = await tx.readPayload(input.eventID);
+
+      throw new Error(`no mulch suits ${JSON.stringify(read)}`);
+    },
+    apply: () => Promise.resolve(done(null)),
+  });
+
   const garden = kit.feature({
     operations: {
+      'garden.inspect': inspect,
+      'garden.fence': fence,
+      'garden.mulch': mulch,
       'garden.look': look,
       'garden.clear': clear,
       'garden.dig': dig,
@@ -239,7 +294,9 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [garden],
     policy: (_wired, input) => {
-      const held = ['garden.plant', 'garden.label', 'garden.prune'].includes(input.operation);
+      const held = ['garden.plant', 'garden.label', 'garden.mulch', 'garden.prune'].includes(
+        input.operation,
+      );
 
       if (held && input.check.kind === 'new') {
         return Promise.resolve({
@@ -363,6 +420,25 @@ async function setupTest() {
         questionID: question.id,
         choice: 'approve',
         seenDescriptionVersion: question.description.version,
+      });
+    },
+    labelApplied: labelling.applied.promise,
+    approveMulchOf: async (eventID: string) => {
+      await testHost.capability().act('garden.mulch', { eventID: 'none' });
+
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const question = listed.value.find((open) => open.operation === 'garden.mulch');
+
+      invariant(question?.description.kind === 'drawn', 'the mulch waits, with a description');
+
+      return testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+        edits: [{ path: ['eventID'], value: eventID }],
       });
     },
     readSummaries: async (operation: string) => {
@@ -1055,6 +1131,70 @@ test('#forget erases a failure the action drew from the subject', async () => {
   expect(payloads).toStrictEqual({
     started: { kind: 'erased', erasedAtMs: 0 },
     settled: { kind: 'erased', erasedAtMs: 0 },
+  });
+});
+
+test.each(['garden.inspect', 'garden.fence'] as const)(
+  '#forget erases the failure of %s, which read the subject before it could run',
+  async (operation) => {
+    const ctx = await setupTest();
+    const planted = await ctx.plantBed('north');
+    const failed = await ctx.capability().act(operation, { eventID: planted.eventID });
+
+    invariant(failed.kind === 'failed', `the call ended ${failed.kind}`);
+
+    await ctx.forget(planted.subject.id);
+
+    const payloads = await ctx.readActionPayloads(failed.actionID);
+
+    expect(payloads).toStrictEqual({
+      started: { kind: 'erased', erasedAtMs: 0 },
+      settled: { kind: 'erased', erasedAtMs: 0 },
+    });
+  },
+);
+
+test('#forget erases an answer whose edit failed a check that read the subject', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const answered = await ctx.approveMulchOf(planted.eventID);
+
+  invariant(
+    answered.kind === 'done' && answered.value.kind === 'not-run',
+    'the edited approval did not run',
+  );
+
+  await ctx.forget(planted.subject.id);
+
+  const settled = await ctx.readSettledPayload(answered);
+
+  expect(settled).toStrictEqual({ kind: 'erased', erasedAtMs: 0 });
+});
+
+test('#forget keeps no copy of an erased result in an answer that settles after it', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.askToLabel(planted.eventID);
+
+  const answering = ctx.approveLabel();
+
+  await ctx.labelApplied;
+
+  await ctx.forget(planted.subject.id);
+
+  const answered = await answering;
+  const settled = await ctx.readSettledPayload(answered);
+
+  expect(settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'A forget came during this action, so nixie kept nothing from it.',
+      },
+    },
   });
 });
 

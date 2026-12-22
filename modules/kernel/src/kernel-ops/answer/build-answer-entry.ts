@@ -1,3 +1,4 @@
+import { collectTouched } from '../../act/collect-sources.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
@@ -76,9 +77,14 @@ async function runAnswer(
         ];
   });
 
+  const reads: SubjectRef[] = [];
+
   const result = await kit
     .parts()
-    .questions.answer({ actor: action.actor, presence: action.presence }, answer);
+    .questions.answer({ actor: action.actor, presence: action.presence }, answer, reads);
 
-  return { applied: { kind: 'done', value: buildSharedAnswerResult(result) }, sources };
+  return {
+    applied: { kind: 'done', value: buildSharedAnswerResult(result) },
+    sources: collectTouched({ reads: [...sources, ...reads], writes: [] }),
+  };
 }

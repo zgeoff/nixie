@@ -57,7 +57,13 @@ export type Judgement =
       readonly atMs: number;
       readonly impact: Impact;
     }
-  | { readonly kind: 'failed'; readonly reason: string }
+  | {
+      readonly kind: 'failed';
+      readonly reason: string;
+
+      // what the impact read, which the reason can quote
+      readonly reads: readonly SubjectRef[];
+    }
   | typeof POLICY_STOPPED;
 
 // Works out the action's impact from the store as it stands in this transaction, then asks the
@@ -76,8 +82,11 @@ export async function judgeAction(
     return {
       kind: 'failed',
       reason: `the impact of ${installed.name} waited on something outside the database`,
+      reads: [],
     };
   }
+
+  const reads: SubjectRef[] = [];
 
   const ftx = buildFeatureReadTx(
     tx,
@@ -87,7 +96,7 @@ export async function judgeAction(
         feature: installed.feature,
         actorID: request.actor.id,
         nowMs: atMs,
-        reads: null,
+        reads,
         writes: null,
       },
     ),
@@ -112,6 +121,7 @@ export async function judgeAction(
     return {
       kind: 'failed',
       reason: `the impact of ${installed.name} failed: ${describeError(error)}`,
+      reads,
     };
   } finally {
     markWaitStage(marks, null);
@@ -125,6 +135,7 @@ export async function judgeAction(
     return {
       kind: 'failed',
       reason: `${installed.name} reaches a destination but declares no send`,
+      reads,
     };
   }
 
@@ -139,7 +150,7 @@ export async function judgeAction(
   const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
 
   if (effectIssue !== null) {
-    return { kind: 'failed', reason: effectIssue };
+    return { kind: 'failed', reason: effectIssue, reads };
   }
 
   // The work's own limits decide these, so no rule is asked.

@@ -2,7 +2,6 @@ import invariant from 'tiny-invariant';
 import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { collectTouched } from './collect-sources.ts';
 import { ACTION_SETTLED } from './constants.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import { scrubResult } from './scrub-result.ts';
@@ -64,7 +63,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     clear: {
       state: kept.result.kind,
       reads: reads.map((read) => ({ type: read.type, id: read.id })),
-      ...pickClearSources(kept.result, reads, settle.sources ?? []),
+      ...pickClearSources(kept.result, settle.sources ?? []),
       ...(isRoutine ? { routine: true } : {}),
     },
     payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
@@ -119,16 +118,13 @@ function pickPayload(
   return { result: plain.input };
 }
 
-// The sources stay readable once the payload is erased, so a forget can still follow them. A refusal
-// or a failure can quote anything the action read, so each read is a source.
+// The sources stay readable once the payload is erased, so a forget can still follow them.
 function pickClearSources(
   result: SettledResult,
-  reads: readonly SubjectRef[],
   extra: readonly SubjectRef[],
 ): { sources?: JsonValue } {
   const named = 'sources' in result && result.sources !== undefined ? result.sources : [];
-  const quoted = result.kind === 'refused' || result.kind === 'failed' ? reads : [];
-  const sources = collectTouched({ reads: [...named, ...quoted, ...extra], writes: [] });
+  const sources = [...named, ...extra];
 
   if (sources.length === 0) {
     return {};

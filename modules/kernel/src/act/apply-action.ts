@@ -156,7 +156,7 @@ export async function applyAction(
         );
 
         // Before a refusal, whose text may come from what the forget erased.
-        if (hasForgottenRead(reads, request.run.erased)) {
+        if (pickForgottenReads(reads, request.run.erased).length > 0) {
           throw new UnkeptApplyError({ kind: 'forgotten' });
         }
 
@@ -217,7 +217,6 @@ export async function applyAction(
     markWaitStage(request.marks, null);
   }
 
-  // An apply that erased what the words quote gets them drawn again, from what is left.
   const hasErasedWords = await readHasErased(deps, ktx, drawn?.reads ?? []);
 
   if (hasErasedWords) {
@@ -378,13 +377,16 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
   };
 }
 
-function hasForgottenRead(reads: readonly SubjectRef[], erased: readonly SubjectRef[]): boolean {
-  return reads.some((read) =>
+export function pickForgottenReads(
+  reads: readonly SubjectRef[],
+  erased: readonly SubjectRef[],
+): readonly SubjectRef[] {
+  return reads.filter((read) =>
     erased.some((subject) => subject.type === read.type && subject.id === read.id),
   );
 }
 
-async function readHasErased(
+export async function readHasErased(
   deps: ActDeps,
   ktx: KernelWriteTx,
   subjects: readonly SubjectRef[],

@@ -136,8 +136,7 @@ async function readErasedSubjects(
   return [...found.values()];
 }
 
-// The actions that name one of the subjects as a source, and those that name one of these actions,
-// such as an answer, which holds a copy of the result it approved.
+// An answer holds a copy of the result it approved, so what draws on a found action is found too.
 async function readSourcedActions(
   ktx: KernelWriteTx,
   subjects: readonly SubjectRef[],

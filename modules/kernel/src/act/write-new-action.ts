@@ -15,7 +15,7 @@ import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
-import { writeSettled } from './write-settled.ts';
+import { writeSettled, writeSettledAs } from './write-settled.ts';
 
 // The start an action under a key recorded before its prepare reached outside.
 export interface ClaimedStart {
@@ -167,7 +167,12 @@ async function writeAfterStart(
   const before = action.before;
 
   if (before.kind === 'failed') {
-    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: before.reason }, []);
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: before.reason },
+      before.reads,
+    );
   }
 
   if (before.kind === 'revoked') {
@@ -177,7 +182,13 @@ async function writeAfterStart(
   if (before.kind === 'refused') {
     const { reads, ...refused } = before;
 
-    return writeSettled(ktx, actionID, { ...refused, actionID }, reads);
+    return writeSettledAs(ktx, {
+      actionID,
+      result: { ...refused, actionID },
+      reads,
+      stored: { kind: 'whole' },
+      sources: reads,
+    });
   }
 
   await writeRuled(ktx, {
@@ -270,12 +281,10 @@ async function writeAtCommit(
   }
 
   if (judged.kind === 'failed') {
-    return writeSettled(
-      ktx,
-      actionID,
-      { kind: 'failed', actionID, reason: judged.reason },
-      prepared.reads,
-    );
+    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: judged.reason }, [
+      ...prepared.reads,
+      ...judged.reads,
+    ]);
   }
 
   await writeRuled(ktx, {

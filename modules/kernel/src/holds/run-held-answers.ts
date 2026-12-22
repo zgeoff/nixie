@@ -53,7 +53,7 @@ export async function runHeldAnswers(
       const given = ANSWER_HELD_PAYLOAD.parse(payload.payload);
 
       const result = await answerQuestion(
-        { context, parts },
+        { context, parts, reads: [] },
         { actor: given.actor, presence: given.presence },
         { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
         row.at_ms,

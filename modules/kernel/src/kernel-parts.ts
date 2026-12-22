@@ -309,7 +309,13 @@ export type ResumeResult =
   | ActionResult
   | { readonly kind: 'closed'; readonly result: AnswerResult }
   | { readonly kind: 'held'; readonly by: readonly Hold[] }
-  | { readonly kind: 'not-run'; readonly result: ActionResult };
+  | {
+      readonly kind: 'not-run';
+      readonly result: ActionResult;
+
+      // What the result can quote, when something was read to reach it.
+      readonly reads?: readonly SubjectRef[];
+    };
 
 type EditedCheck = Extract<
   ActionResult,
@@ -361,11 +367,13 @@ export interface Actions {
   readonly readRaised: (ktx: KernelReadTx, eventID: string) => Promise<Description | null>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
 
-  // Runs the operation's check on an input the user edited; null when the call can go on.
+  // Runs the operation's check on an input the user edited; null when the call can go on. Adds each
+  // subject that a refusal or a failure can quote to reads, when given.
   readonly checkEdited: (
     ktx: KernelReadTx,
     actionID: ActionID,
     input: unknown,
+    reads?: SubjectRef[],
   ) => Promise<EditedCheck | null>;
   readonly readResult: (
     ktx: KernelReadTx | KernelWriteTx,
@@ -437,7 +445,13 @@ export interface Questions {
     draft: QuestionDraft,
   ) => Promise<{ readonly questionID: QuestionID; readonly shortID: string }>;
   readonly claim: (ktx: KernelWriteTx, request: ClaimRequest) => Promise<Claim>;
-  readonly answer: (answerer: Answerer, answer: Answer) => Promise<AnswerResult>;
+
+  // Adds each subject that a result which did not run can quote to reads, when given.
+  readonly answer: (
+    answerer: Answerer,
+    answer: Answer,
+    reads?: SubjectRef[],
+  ) => Promise<AnswerResult>;
   readonly withdraw: (
     ktx: KernelWriteTx,
     by: WithdrawnBy,
