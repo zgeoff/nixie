@@ -61,6 +61,9 @@ function setupTest(hasWebDir = true) {
   return {
     server,
     read,
+    removePage: () => {
+      rmSync(join(webDir, 'index.html'));
+    },
     closeStore: () => {
       store.isReadable = false;
     },
@@ -162,6 +165,30 @@ test('it tells the browser not to keep the client page, so a new build shows at 
   const answer = await ctx.read('/conversation');
 
   expect(answer).toMatchObject({ cache: 'no-store' });
+});
+
+test('it answers a page with 500, and says how to fix it, when its web folder has no index.html', async () => {
+  const ctx = setupTest();
+
+  ctx.removePage();
+
+  const answer = await ctx.read('/');
+
+  expect(answer).toStrictEqual({
+    status: 500,
+    body: 'the folder in NIXIE_WEB_DIR has no index.html; set NIXIE_WEB_DIR to the build folder of the web client',
+    cache: 'no-store',
+  });
+});
+
+test('it answers a HEAD request for a page with 500 when its web folder has no index.html', async () => {
+  const ctx = setupTest();
+
+  ctx.removePage();
+
+  const response = await fetch(`${ctx.server.url}/`, { method: 'HEAD' });
+
+  expect(response.status).toBe(500);
 });
 
 test('it answers the API alone, and says how to serve the client, when it has no web folder', async () => {

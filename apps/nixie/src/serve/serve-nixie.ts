@@ -75,9 +75,19 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
   }
 
   // Every other path is a page of the client, which its router draws.
-  return new Response(Bun.file(join(webDir, 'index.html')), {
-    headers: { 'cache-control': 'no-store' },
-  });
+  const page = Bun.file(join(webDir, 'index.html'));
+
+  const isBuilt = await page.exists();
+
+  // Bun answers a missing file with an empty 404, which reads as a wrong address.
+  if (!isBuilt) {
+    return new Response(
+      'the folder in NIXIE_WEB_DIR has no index.html; set NIXIE_WEB_DIR to the build folder of the web client',
+      { status: 500, headers: { 'cache-control': 'no-store' } },
+    );
+  }
+
+  return new Response(page, { headers: { 'cache-control': 'no-store' } });
 }
 
 // A store read that takes longer than this answers unready, as v1's health check did.
