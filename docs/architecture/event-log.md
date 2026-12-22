@@ -160,6 +160,46 @@ the root key for that purpose, so nobody without the root key can test a guess a
 digest. Give each feature its own purpose. Encode a string without loss before the call, such as
 with UTF-16LE.
 
+## Exporting the log
+
+`nixie export --to <file>` writes the whole log to one new SQLite file, with each payload decrypted,
+so the user can read their log with any SQLite tool. The command asks the running nixie, which acts
+on it as `log.export`, an operation of [`modules/log-export`](../../modules/log-export/). Only the
+`host` actor holds the operation, so no model and no signed-in device can call it. The user's rules
+judge it like any other action. The base rule `allow-log-export` lets it run without asking, and the
+user can write a rule that denies it or asks first.
+
+The export reads up to the newest event when it starts, in pages, each in a transaction of its own,
+so other work goes on between pages. The file has one table, `events`, with a row for each event:
+
+| Column                                            | What it holds                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `seq`, `event_id`, `kind`, `actor_id`, `short_id` | The envelope fields of the same names                                                                   |
+| `at`, `erased_at`                                 | Times in ISO 8601, in UTC                                                                               |
+| `origin`                                          | `native`, or `imported` for imported history                                                            |
+| `subject_type`, `subject_id`                      | The event's subject                                                                                     |
+| `references`, `clear`                             | The references and the clear part, as JSON                                                              |
+| `attachments`                                     | The ID and the size of each attachment, as JSON, without its bytes                                      |
+| `payload`                                         | The payload as JSON, or null when `payload_status` is not `present`                                     |
+| `payload_status`                                  | `present`, `erased`, `withheld` or `damaged`                                                            |
+| `erased_by`                                       | `forget`, or `expiry` for a result nixie erased for its age; null when the log doesn't say which it was |
+
+A damaged event is one row, and the export goes on past it. When the envelope itself is damaged, the
+row holds only the fields nixie could still read.
+
+Secret values are event payloads too, so the export leaves them out:
+
+- The secrets package says which events can hold a secret, and their rows read `withheld`. It also
+  says so for each event kind of its own that it doesn't know to be harmless, so a new kind of
+  secret is withheld until someone lists it.
+- The row of a saved file leaves out the key that opens the file.
+- Each other text loses every secret value that nixie holds now, wherever the text quotes it.
+
+The writer builds the file under a `.partial` name that only its owner can read, then links it to
+its final name. The link never replaces a file, and a failed or stopped export removes the partial
+file. For the steps, and for what the file keeps after a forget, read
+[Export the log](../runbooks/export-the-log.md).
+
 ## Importing history
 
 To keep history from an earlier system, write a one-time offline importer on
