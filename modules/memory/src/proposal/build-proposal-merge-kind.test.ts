@@ -27,7 +27,10 @@ test("it renders a write from outside that merged into the conversation's pendin
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 12)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const first = await ctx.open();
 

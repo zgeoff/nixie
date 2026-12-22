@@ -16,7 +16,10 @@ async function setupTest() {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const dataDir = await mkdtemp(join(tmpdir(), 'nixie-outage-kind-'));
 

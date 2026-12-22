@@ -75,7 +75,10 @@ test('it retries a failed step once its backoff passed, and returns the turn the
   await conversation.sendForStep('How many sugars?');
 
   setSystemTime(new Date(Date.now() + 60_000));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const retry = await conversation.retryForStep();
 

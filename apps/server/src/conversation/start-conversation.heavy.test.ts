@@ -1037,7 +1037,10 @@ test('it delivers a message once when the turn that answers it forgets a note', 
   await notebook.waitForForgets();
 
   setSystemTime(new Date(Date.now() + 60_000));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await ctx.conversation.sendForStep('Thanks.');
 

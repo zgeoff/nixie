@@ -14,7 +14,10 @@ test('it renders a retried turn with its error, as the events block lists it', a
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 23, 3)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const [failure] = await writeRecords(ctx.tasks.context.log, [
     {
@@ -147,7 +150,10 @@ test('it lists each failure of a turn once its retry failed too', async () => {
 test('it lists the first failure of a turn when another turn failed within the hour before it', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
   setSystemTime(new Date(Date.UTC(2026, 2, 4, 8, 0)));
 
   const [earlier] = await writeRecords(ctx.tasks.context.log, [
@@ -187,7 +193,10 @@ test('it lists the first failure of a turn when another turn failed within the h
 test('it leaves out the first failure of a turn when the turn before it failed over an hour earlier', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
   setSystemTime(new Date(Date.UTC(2026, 2, 4, 8, 0)));
 
   const [earlier] = await writeRecords(ctx.tasks.context.log, [
@@ -223,7 +232,10 @@ test('it leaves out the first failure of a turn when the turn before it failed o
 test('it leaves out two first failures in one range that came hours apart, each of which its retry recovered', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
   setSystemTime(new Date(Date.UTC(2026, 2, 4, 8, 0)));
 
   const [summary] = await writeRecords(ctx.tasks.context.log, [

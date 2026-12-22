@@ -526,7 +526,10 @@ test('#runSeed withdraws a rule change a defer kept open past its first lapse ti
   });
 
   setSystemTime(new Date(Date.now() + 15 * dayMs));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const root = join(ctx.api.dataDir, 'definitions');
 
