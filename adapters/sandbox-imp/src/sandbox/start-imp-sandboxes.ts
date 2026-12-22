@@ -3,6 +3,7 @@ import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sa
 import { BACKUP_OPT_OUT_REFUSAL } from '../constants.ts';
 import { buildRouteRegistry } from '../routing/build-route-registry.ts';
 import type { ImpPort } from '../types.ts';
+import { addPinnedImage } from './add-pinned-image.ts';
 import { buildImpSandbox } from './build-imp-sandbox.ts';
 
 export interface ImpSandboxesPlan {
@@ -118,48 +119,6 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
       }
     },
   };
-}
-
-async function addPinnedImage(port: ImpPort, image: ImpSandboxImage): Promise<void> {
-  const digest = findPinnedDigest(image.ref);
-
-  if (digest === undefined) {
-    throw new Error(`the image ${image.name} is not pinned by digest: ${image.ref}`);
-  }
-
-  const images = await port.listImages();
-
-  const held = images.find((row) => row.name === image.name);
-
-  if (held === undefined) {
-    await createImpImage(port, { name: image.name, digest, ref: image.ref });
-
-    return;
-  }
-
-  if (held.digest !== digest && findPinnedDigest(held.ref) !== digest) {
-    throw new Error(
-      `impd holds the image ${image.name} at ${held.digest} from ${held.ref}, not ${digest}`,
-    );
-  }
-}
-
-function findPinnedDigest(ref: string): string | undefined {
-  return /@(?<digest>sha256:[\da-f]{64})$/u.exec(ref)?.groups?.['digest'];
-}
-
-// impd's refusal names neither the image nor the reference, so the host owner could not tell which
-// image to add.
-async function createImpImage(port: ImpPort, image: Parameters<ImpPort['addImage']>[0]) {
-  try {
-    await port.addImage(image);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-
-    throw new Error(`impd did not add the image ${image.name} from ${image.ref}: ${reason}`, {
-      cause: error,
-    });
-  }
 }
 
 // A sandbox's guest may hold the user's conversation or files, so impd must keep it off the network

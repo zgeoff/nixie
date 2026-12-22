@@ -7,6 +7,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 import type { TestImpdOptions } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
 import { startImpSandboxes } from '../sandbox/start-imp-sandboxes.ts';
 import { startFakeImp } from '../test-utils/start-fake-imp.ts';
 import type { ImpForward } from '../types.ts';
@@ -34,7 +35,8 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
     imp,
     specOf,
     readImpName,
-    startRuntime: () => startImpRuntime({ port: imp.port }),
+    startRuntime: (...images: readonly PinnedImage[]) =>
+      startImpRuntime({ port: imp.port, images }),
     readInputs: (procedure: string) =>
       imp.impd.calls.filter((call) => call.procedure === procedure).map((call) => call.input),
     readState: async (id: string) => {
@@ -67,7 +69,7 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
         },
       });
 
-      const runtime = await startImpRuntime({ port: imp.port });
+      const runtime = await startImpRuntime({ port: imp.port, images: [] });
 
       return startTestHost({
         features: [kit.feature({ operations: {} })],
@@ -276,6 +278,7 @@ test('it opens the forward again once a process starts after impd ended it on th
 
   // impd sleeps the imp between the route's open and the exec's arrival, and wakes it for the exec
   const runtime = await startImpRuntime({
+    images: [],
     port: {
       ...ctx.imp.port,
       openReverseForward: (name, guestPort, onAccept) => {
@@ -308,6 +311,113 @@ test('it opens the forward again once a process starts after impd ended it on th
   const answer = await ctx.readAnswer('desk-1');
 
   expect(answer).toBe('woken');
+});
+
+test('it adds each image under its name at the start, at the digest of its reference', async () => {
+  const ctx = await setupTest({});
+
+  await ctx.startRuntime(
+    { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
+    { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+  );
+
+  expect(ctx.imp.imageAdds).toStrictEqual([
+    {
+      name: 'nixie-guest',
+      digest: `sha256:${'a'.repeat(64)}`,
+      ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+    },
+    {
+      name: 'nixie-code',
+      digest: `sha256:${'c'.repeat(64)}`,
+      ref: `example.test/code@sha256:${'c'.repeat(64)}`,
+    },
+  ]);
+});
+
+test('it adds the image of a sandbox again before the create when impd dropped it since the start', async () => {
+  const ctx = await setupTest({});
+
+  const runtime = await ctx.startRuntime(
+    { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
+    { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+  );
+
+  ctx.imp.images.clear();
+
+  await runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code' }, null);
+
+  expect([...ctx.imp.images.keys()]).toStrictEqual(['nixie-code']);
+});
+
+test.each([
+  { title: 'at the same digest', digest: 'a', ref: 'example.test/guest', heldRef: 'a' },
+  {
+    title: 'built from another copy pinned at it',
+    digest: 'b',
+    ref: 'mirror.test/guest',
+    heldRef: 'a',
+  },
+])(
+  'it adds nothing, on an impd that would refuse it, when impd holds the image $title',
+  async (row) => {
+    const ctx = await setupTest({});
+
+    ctx.imp.refuseImageAdd = true;
+
+    ctx.imp.images.set('nixie-guest', {
+      name: 'nixie-guest',
+      digest: `sha256:${row.digest.repeat(64)}`,
+      ref: `${row.ref}@sha256:${row.heldRef.repeat(64)}`,
+    });
+
+    await ctx.startRuntime({
+      name: 'nixie-guest',
+      ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+    });
+
+    expect(ctx.imp.imageAdds).toStrictEqual([]);
+  },
+);
+
+test.each([
+  {
+    title: 'an image whose reference has no digest',
+    ref: 'example.test/guest:latest',
+    message: 'the image nixie-guest is not pinned by digest: example.test/guest:latest',
+  },
+  {
+    title: 'an image name that impd holds at another digest',
+    ref: `example.test/guest@sha256:${'b'.repeat(64)}`,
+    message: `not sha256:${'b'.repeat(64)}`,
+  },
+])('it refuses to start with $title', async (row) => {
+  const ctx = await setupTest({});
+
+  ctx.imp.images.set('nixie-guest', {
+    name: 'nixie-guest',
+    digest: `sha256:${'a'.repeat(64)}`,
+    ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+  });
+
+  await expect(ctx.startRuntime({ name: 'nixie-guest', ref: row.ref })).rejects.toThrow(
+    row.message,
+  );
+});
+
+test('it names the image and its reference when impd refuses to add it', async () => {
+  const ctx = await setupTest({});
+
+  ctx.imp.refuseImageAdd = true;
+
+  const starting = ctx.startRuntime({
+    name: 'nixie-guest',
+    ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
+  });
+
+  await expect(starting).rejects.toThrow(
+    `impd did not add the image nixie-guest from example.test/guest@sha256:${'a'.repeat(64)}`,
+  );
 });
 
 test('it leaves its imps alone when the old sandboxes remove the imps of an owner', async () => {

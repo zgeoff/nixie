@@ -111,7 +111,7 @@ function buildImpdPorts(settings: NixieModelSettings): ModelHostPorts {
     openRuntime: async () => {
       const token = await readTrimmed(settings.impdTokenPath);
 
-      return startImpRuntime({ port: buildImpPort({ url: settings.impdURL, token }) });
+      return startImpRuntime({ port: buildImpPort({ url: settings.impdURL, token }), images: [] });
     },
     readGuestScript: async () => {
       const bytes = await Bun.file(join(import.meta.dir, 'model-guest.js')).arrayBuffer();

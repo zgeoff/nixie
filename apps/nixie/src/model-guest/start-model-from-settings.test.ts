@@ -22,7 +22,7 @@ async function setupTest() {
   // the operator's impd, reached through the fake's port, which runs each exec on the host
   const ports: ModelHostPorts = {
     openSandboxes: (toolTarget) => Promise.resolve(openSandboxes(toolTarget)),
-    openRuntime: () => startImpRuntime({ port: imp.port }),
+    openRuntime: () => startImpRuntime({ port: imp.port, images: [] }),
     readGuestScript: () => Promise.resolve(new Uint8Array(8)),
   };
 

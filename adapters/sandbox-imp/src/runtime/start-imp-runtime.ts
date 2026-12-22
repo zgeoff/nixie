@@ -3,6 +3,8 @@ import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sa
 import { P, match } from 'ts-pattern';
 import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL } from '../constants.ts';
 import type { RouteRegistry } from '../routing/build-route-registry.ts';
+import { addPinnedImage } from '../sandbox/add-pinned-image.ts';
+import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
 import { buildImpSandbox } from '../sandbox/build-imp-sandbox.ts';
 import type { ImpPolicyMode, ImpPort } from '../types.ts';
 import { buildAnswerRegistry } from './build-answer-registry.ts';
@@ -12,6 +14,9 @@ import { toImpName } from './to-imp-name.ts';
 export interface ImpRuntimeOptions {
   // the calls to impd, as buildImpPort makes them
   readonly port: ImpPort;
+
+  // The images that the sandboxes run, each under the name that a sandbox kind gives.
+  readonly images: readonly PinnedImage[];
 }
 
 // impd's imps as a sandbox runtime. An answer reaches the guest through a reverse forward to a
@@ -23,6 +28,10 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
   // A sandbox's disk may hold the user's files, which must stay out of impd's backups.
   if (!features.hasBackupOptOut) {
     throw new Error(BACKUP_OPT_OUT_REFUSAL);
+  }
+
+  for (const image of options.images) {
+    await addPinnedImage(options.port, image);
   }
 
   const networks = pickNetworks(features);
@@ -42,6 +51,12 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
 
       const policy = pickImpPolicy(spec, answer !== null, networks);
       const name = toImpName(id);
+      const image = options.images.find((pinned) => pinned.name === spec.image);
+
+      // impd evicts an image that no imp uses, whoever added it.
+      if (image !== undefined) {
+        await addPinnedImage(options.port, image);
+      }
 
       await options.port.createImp({
         name,

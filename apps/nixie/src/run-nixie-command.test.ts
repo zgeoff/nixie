@@ -333,7 +333,7 @@ function setupTest() {
 
       const modelPorts: ModelHostPorts = {
         openSandboxes: (toolTarget) => Promise.resolve(openSandboxes(toolTarget)),
-        openRuntime: () => startImpRuntime({ port: imp.port }),
+        openRuntime: () => startImpRuntime({ port: imp.port, images: [] }),
         readGuestScript: () => Promise.resolve(new Uint8Array(8)),
       };
 
