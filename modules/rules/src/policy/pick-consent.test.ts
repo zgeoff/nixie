@@ -233,6 +233,106 @@ test('it gives the hold of no matching rule beside the rule that would allow the
       checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
       impact: { destinations: 'none' },
     },
+    alwaysWords: expect.any(String),
+  });
+});
+
+test('it words the offered rule with the label of the actor, and keeps the ID in the rule', () => {
+  const ctx = setupTest();
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({
+      actor: { id: '6f1c2d3e-0000-4000-8000-000000000001', label: 'the assistant' },
+      contentArgs: [],
+    }),
+    isTapped: false,
+    isAnswerTapped: false,
+    ruleRuling: () => ({ kind: 'ask', text: 'no rule allows notebook.write', credits: [] }),
+  });
+
+  expect(ruling.reason.detail).toMatchObject({
+    always: { actors: ['6f1c2d3e-0000-4000-8000-000000000001'] },
+    alwaysWords:
+      '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
+  });
+});
+
+test.each([
+  ['refuses', 'deny', { kind: 'deny' }],
+  ['asks about', 'ask', { kind: 'ask' }],
+] as const)(
+  'it carries each failed condition in the detail when it %s the action',
+  (_title, kind, expected) => {
+    const ctx = setupTest();
+    const rule = buildMockStoredRule({ name: 'notes', ruling: kind });
+
+    const conditionErrors = [
+      { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+    ] as const;
+
+    const ruling = ctx.pick({
+      input: buildMockPolicyInput(),
+      isTapped: false,
+      isAnswerTapped: false,
+      ruleRuling: () => ({
+        kind,
+        text: 'the rule notes decides',
+        credits: [rule],
+        conditionErrors,
+      }),
+    });
+
+    expect(ruling).toMatchObject({ ...expected, reason: { detail: { conditionErrors } } });
+  },
+);
+
+test('it still offers the rule when an allow rule matched but its condition failed', () => {
+  const ctx = setupTest();
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({ contentArgs: [] }),
+    isTapped: false,
+    isAnswerTapped: false,
+    ruleRuling: () => ({
+      kind: 'ask',
+      text: 'no rule allows notebook.write',
+      credits: [],
+      conditionErrors: [
+        { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+      ],
+    }),
+  });
+
+  expect(ruling.reason.detail).toContainKeys(['always', 'alwaysWords', 'conditionErrors']);
+});
+
+test('it carries a failed condition when a widening asks whatever the rules say', () => {
+  const ctx = setupTest();
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({
+      impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    }),
+    isTapped: false,
+    isAnswerTapped: false,
+    ruleRuling: () => ({
+      kind: 'ask',
+      text: 'no rule allows notebook.write',
+      credits: [],
+      conditionErrors: [
+        { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+      ],
+    }),
+  });
+
+  expect(ruling.reason).toStrictEqual({
+    text: 'it widens access, so it always asks',
+    credits: [],
+    detail: {
+      conditionErrors: [
+        { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+      ],
+    },
   });
 });
 

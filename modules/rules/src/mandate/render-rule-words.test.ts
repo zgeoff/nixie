@@ -61,6 +61,11 @@ test.each<[string, WordedRule, string]>([
     '**Ask** before any action when `subject` is `self` and `count` is above 3.',
   ],
   [
+    'a value that holds a backtick, fenced so that it reads as one value',
+    { ruling: 'allow', checks: [{ arg: 'title', op: 'eq', value: 'peas` or `beans' }] },
+    '**Allow** any action when `title` is `` peas` or `beans ``.',
+  ],
+  [
     'an end, a condition and an except block',
     {
       ruling: 'allow',

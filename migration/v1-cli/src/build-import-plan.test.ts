@@ -1138,6 +1138,7 @@ test('it asks before the assistant starts a task in an imported nixie, since an 
           actors: [ctx.readAssistantID()],
           impact: { destinations: 'none' },
         },
+        alwaysWords: expect.stringContaining('**Allow** `tasks.start`'),
         held: { by: 'no-rule', effects: ['tasks.start'] },
       },
     },

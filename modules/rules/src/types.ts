@@ -13,6 +13,18 @@ export type RulingKind = RuleBody['ruling'];
 // match: the rule applies; error: it might apply and can't be checked, so the action asks.
 export type RuleMatch = 'match' | 'miss' | 'error';
 
+// A rule whose fixed fields matched and whose condition failed.
+export interface ConditionError {
+  readonly rule: string;
+  readonly ruling: RulingKind;
+
+  // the condition library's code, or nixie's own, such as condition_too_costly
+  readonly code: string;
+
+  // the argument the condition reads and the call left out, when that is what failed
+  readonly missing?: string;
+}
+
 // One rule in force, as the policy reads it.
 export interface StoredRule {
   readonly item: SubjectRef;

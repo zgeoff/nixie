@@ -886,6 +886,8 @@ test('it offers with a question the always-allow rule that pins every argument b
       checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
       impact: { destinations: 'none' },
     },
+    alwaysWords:
+      '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
   });
 });
 
@@ -897,6 +899,35 @@ test('it offers no always-allow rule for an operation that marks no free text', 
 
   expect(asked.reason?.detail).toStrictEqual({
     held: { by: 'no-rule', effects: ['notebook.tag'] },
+  });
+});
+
+test('it tells the assistant which allow rule could not check its condition, and still offers a rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'spring notes',
+      ruling: 'allow',
+      effects: ['notebook.write'],
+      condition: "args.season == 'spring'",
+      note: 'Only spring notes.',
+    },
+  });
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries', body: 'eggs' });
+
+  invariant(asked.kind === 'asked', 'the only rule could not check its condition');
+
+  expect(asked.reason).toMatchObject({
+    credits: [],
+    detail: {
+      always: { name: 'always notebook.write' },
+      conditionErrors: [
+        { rule: 'spring notes', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+      ],
+    },
   });
 });
 
@@ -1551,6 +1582,7 @@ test.each([
               destinations: [{ kind: 'host', in: ['seeds.example'] }],
             },
           },
+          alwaysWords: expect.stringContaining(`it costs at most $${String(price)}`),
         },
       },
     });
@@ -1655,6 +1687,7 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
               destinations: [{ kind: 'host', in: ['seeds.example'] }],
             },
           },
+          alwaysWords: expect.stringContaining(`\`wallet.card\` \`${otherShortID}\``),
         },
       },
     },
@@ -1684,6 +1717,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
       uses: [{ type: 'wallet.card', in: [shortID] }],
       impact: { price: { atMost: 27 }, destinations: [{ kind: 'host', in: ['seeds.example'] }] },
     },
+    alwaysWords: `**Allow** \`wallet.pay\` when every place it reaches is host \`seeds.example\`, it costs at most $27, every thing it uses is \`wallet.card\` \`${shortID}\`, the actor is \`the assistant\`, \`page\` is \`${page}\` and \`card\` is \`${card}\`.`,
   });
 });
 
@@ -1705,6 +1739,8 @@ test('it offers a rule that names only the effect of an operation a feature brou
       actors: ['assistant'],
       impact: { destinations: 'none' },
     },
+    alwaysWords:
+      '**Allow** `stall.wave` when it reaches no place outside nixie and the actor is `the assistant`.',
   });
 });
 
