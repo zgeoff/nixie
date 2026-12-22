@@ -16,7 +16,6 @@ import type { RuledTask } from './grant/types.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
-import type { InstalledNames } from './match/collect-rule-issues.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
@@ -47,7 +46,7 @@ import type { ChangeInput } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
-import type { RuleBody, RuledAction, StoredRule } from './types.ts';
+import type { InstalledNames, RuleBody, RuledAction, StoredRule } from './types.ts';
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 

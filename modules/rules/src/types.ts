@@ -82,3 +82,13 @@ export interface RuledAction {
   readonly atMs: number;
   readonly zone: string;
 }
+
+// What is installed for a rule to name.
+export interface InstalledNames {
+  // null before the rules read the installed effects
+  readonly effects: ReadonlySet<string> | null;
+  readonly placeLists: ReadonlySet<string>;
+
+  // null when the distribution doesn't say which cause types there are
+  readonly causeTypes: ReadonlySet<string> | null;
+}

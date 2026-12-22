@@ -1,17 +1,7 @@
 import { checkCondition } from '../condition/check-condition.ts';
 import { PLACE_LIST_NAME } from '../constants.ts';
-import type { MatchFields, RuleBody } from '../types.ts';
+import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
-
-// What is installed for a rule to name.
-export interface InstalledNames {
-  // null before the rules read the installed effects
-  readonly effects: ReadonlySet<string> | null;
-  readonly placeLists: ReadonlySet<string>;
-
-  // null when the distribution doesn't say which cause types there are
-  readonly causeTypes: ReadonlySet<string> | null;
-}
 
 // What the client shows about a rule: each effect name no installed feature has, which matches no
 // action until one is installed, each cause type that nothing installed has, each list of places

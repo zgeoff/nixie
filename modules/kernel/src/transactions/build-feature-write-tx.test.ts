@@ -96,7 +96,7 @@ async function setupTest() {
     restartAndFingerprint: async (text: string) => {
       const restarted = await testHost.restart();
 
-      return restarted.write(garden, (tx) => Promise.resolve(tx.fingerprint(text)));
+      return restarted.read(garden, (tx) => Promise.resolve(tx.fingerprint(text)));
     },
     plantBed: () =>
       testHost.write(garden, async (tx) => {
@@ -138,7 +138,7 @@ async function setupTest() {
   };
 }
 
-test('#fingerprint gives the same text the same fingerprint after a restart', async () => {
+test('#fingerprint gives the same text the same fingerprint in a write, and in a read after a restart', async () => {
   const ctx = await setupTest();
   const before = await ctx.fingerprint('yarrow');
   const after = await ctx.restartAndFingerprint('yarrow');
