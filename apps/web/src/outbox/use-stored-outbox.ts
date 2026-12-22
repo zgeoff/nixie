@@ -66,12 +66,7 @@ export function useStoredOutbox(options: StoredOutboxOptions): void {
         'an image that was not written is written with the next change',
       );
 
-      ignoreRejection(
-        removeStaleOutboxImages(
-          () => new Set(readStoredMessages().map((record) => record.message.clientMessageId)),
-        ),
-        'the next change removes the images that stayed',
-      );
+      ignoreRejection(removeUnstoredImages(), 'a failed removal is reported to the browser');
     }
   }, [loaded, now, options.entries, options.forgottenClientMessageIDs]);
 }
@@ -246,4 +241,15 @@ async function writeStoredImages(
       }),
     ),
   );
+}
+
+// The images of a discarded message stay in the browser when this fails, and no page shows them.
+async function removeUnstoredImages(): Promise<void> {
+  try {
+    await removeStaleOutboxImages(
+      () => new Set(readStoredMessages().map((record) => record.message.clientMessageId)),
+    );
+  } catch (error) {
+    globalThis.reportError(error);
+  }
 }
