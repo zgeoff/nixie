@@ -14,7 +14,7 @@ export interface ImageViewerProps {
 const dialog = css({
   backgroundColor: 'transparent',
   borderWidth: '0',
-  insetBlockStart: 'appBar',
+  insetBlockStart: 'token(sizes.appBar)',
   margin: 'auto',
   maxHeight: 'calc(100dvh - token(sizes.appBar))',
   maxWidth: '100vw',
