@@ -149,6 +149,7 @@
       "devDependencies": {
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/threads": "workspace:*",
+        "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },

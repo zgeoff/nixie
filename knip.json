@@ -37,7 +37,10 @@
         "src/threads/test-utils/run-threads-child.ts",
         "src/loop/test-utils/run-call-child.ts",
         "src/loop/test-utils/kill-before-commit-preload.ts",
-        "src/test-utils/route-guest-fetch.ts"
+        "src/test-utils/route-guest-fetch.ts",
+        // rig.config.ts names the test build and its entry by path
+        "src/test-utils/recover/run-fault-nixie.ts",
+        "src/test-utils/recover/write-fault-build.ts"
       ]
     },
     // rig and chex load their configs by path, and rig loads the imp lane's start hook by path
