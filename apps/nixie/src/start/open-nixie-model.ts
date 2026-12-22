@@ -15,14 +15,12 @@ export interface NixieSandboxImages {
   readonly code: PinnedImage | null;
 }
 
-// Opens the one runtime that nixie's sandboxes run on, which holds each image under its name.
-export type OpenSandboxRuntime = (
-  settings: NixieModelSettings,
-  images: NixieSandboxImages,
-) => Promise<SandboxRuntime>;
-
 export interface NixieModelPorts {
-  readonly openRuntime: OpenSandboxRuntime;
+  // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name.
+  readonly openRuntime: (
+    settings: NixieModelSettings,
+    images: NixieSandboxImages,
+  ) => Promise<SandboxRuntime>;
 
   // Reads the bundled program that sends each model request from its sandbox.
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;

@@ -341,15 +341,25 @@ test('it adds the image of a sandbox again before the create when impd dropped i
   const ctx = await setupTest({});
 
   const runtime = await ctx.startRuntime(
-    { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
-    { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
+    { name: 'nixie-model-guest-aaaaaaaaaaaa', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
+    { name: 'nixie-code-cccccccccccc', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
   );
 
   ctx.imp.images.clear();
 
-  await runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code' }, null);
+  // names as long as nixie's own, which impd checks at a create
+  await runtime.create(
+    'thread-1',
+    { ...ctx.specOf('none'), image: 'nixie-model-guest-aaaaaaaaaaaa' },
+    null,
+  );
 
-  expect([...ctx.imp.images.keys()]).toStrictEqual(['nixie-code']);
+  await runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code-cccccccccccc' }, null);
+
+  expect([...ctx.imp.images.keys()]).toStrictEqual([
+    'nixie-model-guest-aaaaaaaaaaaa',
+    'nixie-code-cccccccccccc',
+  ]);
 });
 
 test.each([

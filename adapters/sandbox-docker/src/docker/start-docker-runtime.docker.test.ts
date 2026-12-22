@@ -359,6 +359,34 @@ test("it streams an answer that goes quiet for longer than the server's default 
   expect(answer).toBe('sow slowly');
 });
 
+test('it cuts the request of a guest whose sandbox dies', async () => {
+  const ctx = await setupTest();
+
+  const asked: AbortSignal[] = [];
+  const id = crypto.randomUUID();
+
+  const guest = await ctx.runtime.create(id, ctx.spec, (request) => {
+    asked.push(request.signal);
+
+    return new Promise(() => {});
+  });
+
+  await guest.spawn({
+    argv: ['bun', '-e', `await fetch('http://127.0.0.1:${String(GUEST_TOOL_PORT)}/')`],
+    maxMessageBytes: 64,
+  });
+
+  await waitFor(() => {
+    expect(asked).toHaveLength(1);
+  });
+
+  await Bun.spawn(['docker', 'kill', `nixie-sandboxes-${id}`], { stdout: 'ignore' }).exited;
+
+  await waitFor(() => {
+    expect(asked.map((signal) => signal.aborted)).toStrictEqual([true]);
+  });
+});
+
 test('it counts a memory kill when a guest process passes the memory limit', async () => {
   const ctx = await setupTest();
   const guest = await ctx.create(null);
