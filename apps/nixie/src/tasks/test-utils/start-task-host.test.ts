@@ -765,7 +765,9 @@ test.each([
 
     await row.wake(ctx, taskID);
 
-    expect({ before, inputs: ctx.readTaskInputs('Peas').slice(-3) }).toStrictEqual({
+    const inputs: unknown = ctx.readTaskInputs('Peas').slice(-3);
+
+    expect({ before, inputs }).toStrictEqual({
       before: 2,
       inputs: [
         expect.stringContaining(

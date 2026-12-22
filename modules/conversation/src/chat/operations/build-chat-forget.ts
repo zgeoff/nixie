@@ -6,7 +6,7 @@ import { forgetInput, forgetOutput } from '../../operations/forget-input.ts';
 import type { Forgotten } from '../../operations/forget-input.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
-import { pickMessageText } from './pick-message-text.ts';
+import { readMessageWords } from './read-message-words.ts';
 import type { ChatThread } from './types.ts';
 
 const GONE = 'gone, or already forgotten';
@@ -32,10 +32,9 @@ export function buildChatForget(
       return { text: 'could not be opened', isSpent: false };
     }
 
-    const own = pickMessageText(message);
-    const words = own === null ? await options.wordForUser(tx.wired, message) : own;
+    const words = await readMessageWords(tx.wired, message, options);
 
-    return { text: words ?? '', isSpent: false };
+    return { text: words, isSpent: false };
   };
 
   return kit.operation({

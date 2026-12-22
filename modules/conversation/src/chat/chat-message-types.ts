@@ -37,7 +37,7 @@ const forgotten = threads.messages.type({
   isForThread: true,
   pickShownAs: () => 'events',
   value: z.object({ messageID: field.id('threads.message'), ownerName: z.string() }),
-  formatWords: (shown) => `${shown.ownerName} forgot message ${shown.messageID}`,
+  formatWords: (shown) => `${shown.ownerName} forgot message ${String(shown.messageID)}`,
 });
 
 const wentQuiet = threads.messages.type({

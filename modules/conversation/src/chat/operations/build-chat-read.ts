@@ -10,6 +10,7 @@ import { findReadIssue, readInput } from '../../operations/read-input.ts';
 import type { ReadInput } from '../../operations/read-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import { pickMessageText } from './pick-message-text.ts';
+import { readMessageWords } from './read-message-words.ts';
 import type { ChatThread } from './types.ts';
 
 export function buildChatRead(
@@ -66,8 +67,9 @@ async function readShown(
   }
 
   const own = pickMessageText(message);
-  const worded = own === null ? await options.wordForUser(wired, message) : own;
-  const words = worded ?? '';
+
+  const words = await readMessageWords(wired, message, options);
+
   const fileIDs = own === null ? undefined : FILES.parse(message.value).fileIDs;
   const files = fileIDs === undefined ? {} : { files: fileIDs };
 
