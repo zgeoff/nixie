@@ -103,7 +103,16 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   // The view listens from its first render. An event that arrives while the first page reads, or in
   // an empty conversation, reads the newest page, so its message still shows.
   useEffect(() => {
-    const state = { isStopped: false, catchUps: 0, endWait: (): void => {} };
+    const state = {
+      isStopped: false,
+      isShown: nixie.page.isShown(),
+      catchUps: 0,
+      endWait: (): void => {},
+    };
+
+    // A page off screen reads nothing, and a read under way starts no other. Its stream opens again
+    // once it shows, which catches it up.
+    const isOnScreen = (): boolean => !state.isStopped && state.isShown;
 
     const apply = (change: ConversationChange): void => {
       if (!state.isStopped) {
@@ -111,15 +120,18 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       }
     };
 
-    const catchUpMessages = async (): Promise<void> => {
-      const read = await readMessagesSince(shown.current.newest, pageSize, (input) =>
-        runRead(nixie, 'conversation.read', input),
+    const catchUpMessages = async (isWanted: () => boolean): Promise<void> => {
+      const read = await readMessagesSince(
+        shown.current.newest,
+        pageSize,
+        (input) => runRead(nixie, 'conversation.read', input),
+        isWanted,
       );
 
       apply({ kind: 'read', messages: read, youID });
     };
 
-    const readForgotten = async (): Promise<void> => {
+    const readForgotten = async (isWanted: () => boolean): Promise<void> => {
       const oldestAtMs = shown.current.oldestAtMs;
 
       if (oldestAtMs === null) {
@@ -128,7 +140,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
       let before: string | null | undefined;
 
-      while (before !== null && !state.isStopped) {
+      while (before !== null && isWanted()) {
         const input =
           before === undefined
             ? ({ forgotten: true, newest: true, limit: pageSize } as const)
@@ -144,13 +156,22 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
     // A read that fails reads the newest page again, which holds any message it missed unless
     // more than a page arrived while the stream was away. Answers whether the read itself went well.
-    const runSafely = async (read: () => Promise<void>): Promise<boolean> => {
+    const runSafely = async (
+      read: (isWanted: () => boolean) => Promise<void>,
+      isWanted: () => boolean,
+    ): Promise<boolean> => {
+      if (!isWanted()) {
+        return false;
+      }
+
       try {
-        await read();
+        await read(isWanted);
 
         return true;
       } catch {
-        await refetchPage.current();
+        if (isWanted()) {
+          await refetchPage.current();
+        }
 
         return false;
       }
@@ -167,19 +188,19 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       });
 
     // Tries until both reads go well, because the page stays marked as catching up until it knows
-    // each forgotten message. A later catch-up, a hide or the end of the view
-    // ends it.
+    // each forgotten message. A later catch-up, a hide or the end of the view ends it.
     const runCatchUp = async (): Promise<void> => {
       state.endWait();
 
       state.catchUps += 1;
 
       const catchUp = state.catchUps;
+      const isCurrent = (): boolean => isOnScreen() && catchUp === state.catchUps;
       let failures = 0;
 
-      while (!state.isStopped && catchUp === state.catchUps) {
-        const hasMessages = await runSafely(catchUpMessages);
-        const hasForgotten = await runSafely(readForgotten);
+      while (isCurrent()) {
+        const hasMessages = await runSafely(catchUpMessages, isCurrent);
+        const hasForgotten = await runSafely(readForgotten, isCurrent);
 
         if (hasMessages && hasForgotten) {
           return;
@@ -187,21 +208,22 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
         failures += 1;
 
-        if (!state.isStopped && catchUp === state.catchUps) {
+        if (isCurrent()) {
           await waitForRetry(failures);
         }
       }
     };
 
     const readOn = async (): Promise<void> => {
-      await runSafely(catchUpMessages);
+      await runSafely(catchUpMessages, isOnScreen);
     };
 
     catchUpRef.current = runCatchUp;
     readOnRef.current = readOn;
 
-    // A page off screen reads nothing. Its stream opens again once it shows, which catches it up.
     const stopPage = nixie.page.subscribe((isShown) => {
+      state.isShown = isShown;
+
       if (!isShown) {
         state.catchUps += 1;
 
@@ -221,7 +243,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       } else if (isConversationMessage(event.event)) {
         await readOn();
       } else if (event.event.eventKind === erasedEventKind) {
-        await runSafely(readForgotten);
+        await runSafely(readForgotten, isOnScreen);
       }
     });
 
