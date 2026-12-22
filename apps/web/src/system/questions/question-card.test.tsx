@@ -5,7 +5,6 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { render } from '../test-utils/render.tsx';
 import { QuestionCard } from './question-card.tsx';
-import type { Question } from './types.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
@@ -17,34 +16,32 @@ function setupTest() {
     'rules.change': { rule: 'rule-1', version: 1 },
   });
 
-  return {
-    calls: stub.calls,
-    user: userEvent.setup(),
-    renderCard: (question: Question) =>
-      render(<QuestionCard onSettled={() => {}} outcome={null} question={question} />, {
-        nixie: stub.nixie,
-      }),
-  };
+  return { calls: stub.calls, nixie: stub.nixie, user: userEvent.setup() };
 }
 
 test('it folds the rule in words under the card, with a value as code and no ID', () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderCard(
-    buildMockQuestion({
-      reason: {
-        kind: 'ruling',
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
         reason: {
-          text: 'no rule allows garden.water',
-          credits: [],
-          detail: {
-            always: { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] },
-            alwaysWords: '**Allow** `garden.water` when the actor is `the assistant`.',
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] },
+              alwaysWords: '**Allow** `garden.water` when the actor is `the assistant`.',
+            },
           },
+          sendID: null,
         },
-        sendID: null,
-      },
-    }),
+      })}
+    />,
+    { nixie: ctx.nixie },
   );
 
   const offer = rendered.getByLabelText('Remember a permission');
@@ -62,18 +59,23 @@ test('it saves the rule as it came, beside the approval', async () => {
   const ctx = setupTest();
   const rule = { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] };
 
-  const rendered = ctx.renderCard(
-    buildMockQuestion({
-      reason: {
-        kind: 'ruling',
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
         reason: {
-          text: 'no rule allows garden.water',
-          credits: [],
-          detail: { always: rule, alwaysWords: '**Allow** `garden.water`.' },
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: { always: rule, alwaysWords: '**Allow** `garden.water`.' },
+          },
+          sendID: null,
         },
-        sendID: null,
-      },
-    }),
+      })}
+    />,
+    { nixie: ctx.nixie },
   );
 
   await ctx.user.click(rendered.getByText('Remember a permission'));
@@ -97,21 +99,26 @@ test('it saves the rule as it came, beside the approval', async () => {
 test("it saves no rule when you press the card's own approve", async () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderCard(
-    buildMockQuestion({
-      reason: {
-        kind: 'ruling',
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
         reason: {
-          text: 'no rule allows garden.water',
-          credits: [],
-          detail: {
-            always: { name: 'always garden.water', ruling: 'allow' },
-            alwaysWords: '**Allow** `garden.water`.',
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'always garden.water', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
           },
+          sendID: null,
         },
-        sendID: null,
-      },
-    }),
+      })}
+    />,
+    { nixie: ctx.nixie },
   );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
@@ -126,18 +133,23 @@ test("it saves no rule when you press the card's own approve", async () => {
 test('it offers nothing to remember when the rule comes with no words', () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderCard(
-    buildMockQuestion({
-      reason: {
-        kind: 'ruling',
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
         reason: {
-          text: 'no rule allows garden.water',
-          credits: [],
-          detail: { always: { name: 'always garden.water', ruling: 'allow' } },
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: { always: { name: 'always garden.water', ruling: 'allow' } },
+          },
+          sendID: null,
         },
-        sendID: null,
-      },
-    }),
+      })}
+    />,
+    { nixie: ctx.nixie },
   );
 
   expect(rendered.queryByLabelText('Remember a permission')).not.toBeInTheDocument();
@@ -146,22 +158,27 @@ test('it offers nothing to remember when the rule comes with no words', () => {
 test('it lists each condition that failed, with the rule and the error', () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderCard(
-    buildMockQuestion({
-      reason: {
-        kind: 'ruling',
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
         reason: {
-          text: 'no rule allows garden.water',
-          credits: [],
-          detail: {
-            conditionErrors: [
-              { rule: 'spring beds', ruling: 'allow', code: 'no_such_key', missing: 'season' },
-            ],
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              conditionErrors: [
+                { rule: 'spring beds', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+              ],
+            },
           },
+          sendID: null,
         },
-        sendID: null,
-      },
-    }),
+      })}
+    />,
+    { nixie: ctx.nixie },
   );
 
   expect(rendered.getByRole('list', { name: 'Conditions that failed' })).toHaveTextContent(
@@ -171,7 +188,11 @@ test('it lists each condition that failed, with the rule and the error', () => {
 
 test('it lists no failed conditions when none failed', () => {
   const ctx = setupTest();
-  const rendered = ctx.renderCard(buildMockQuestion());
+
+  const rendered = render(
+    <QuestionCard onSettled={() => {}} outcome={null} question={buildMockQuestion()} />,
+    { nixie: ctx.nixie },
+  );
 
   expect(rendered.queryByRole('list')).not.toBeInTheDocument();
 });
