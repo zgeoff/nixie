@@ -6,6 +6,7 @@ import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -86,6 +87,7 @@ const changeLabels = {
 function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   const item = props.item;
   const actors = useActors();
+  const isCatchingUp = useCatchingUp();
 
   // the change the owner opened, with the version shown then, so a read that lands while the
   // confirmation is open can't move the change onto a version the owner never saw
@@ -115,6 +117,7 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
           {changes.map((next) => (
             <button
               className={pageStyles.button}
+              disabled={isCatchingUp}
               key={next}
               onClick={() => {
                 setOpenedChange({ change: next, version: item.version });
