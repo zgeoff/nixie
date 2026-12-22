@@ -163,7 +163,7 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
           type: 'tool_use',
           id: 'toolu_run',
           name: 'code_run',
-          input: { language: 'bash', program: 'sleep 3; echo watered' },
+          input: { language: 'bash', program: 'sleep 30; echo watered' },
         },
       ],
       stopReason: 'tool_use',
@@ -181,7 +181,7 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
 
     invariant(running !== undefined, 'no code sandbox runs yet');
 
-    expect(Bun.spawnSync(['docker', 'top', running]).stdout.toString()).toContain('sleep 3');
+    expect(Bun.spawnSync(['docker', 'top', running]).stdout.toString()).toContain('sleep 30');
   });
 
   await first.stop();

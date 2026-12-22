@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { waitFor } from '@zgeoff/testing';
 import { TEST_IMAGE } from '../test-utils/constants.ts';
 import { setupTestSandboxes } from '../test-utils/setup-test-sandboxes.ts';
 
@@ -142,16 +143,13 @@ test('it stops a spawned process and every child in its group', async () => {
 
   const exit = await stream.stop();
 
-  const left = await ctx.runText(sandbox, [
-    'sh',
-    '-c',
-    `for i in $(seq 40); do ${ctx.findChildScript} || exit 0; sleep 0.05; done; echo running`,
-  ]);
+  expect({ code: exit.code, signal: exit.signal }).toStrictEqual({ code: null, signal: 'SIGTERM' });
 
-  expect({ code: exit.code, signal: exit.signal, sleeping: left.stdout }).toStrictEqual({
-    code: null,
-    signal: 'SIGTERM',
-    sleeping: '',
+  // findChildScript exits 1 once no process runs the child
+  await waitFor(async () => {
+    const found = await ctx.runText(sandbox, ['sh', '-c', ctx.findChildScript]);
+
+    expect(found.code).toBe(1);
   });
 });
 

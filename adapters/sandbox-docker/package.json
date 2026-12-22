@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/sandboxes": "workspace:*"
+    "@heynixie/sandboxes": "workspace:*",
+    "@zgeoff/testing": "catalog:"
   }
 }

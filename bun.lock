@@ -70,6 +70,7 @@
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/sandbox-imp": {
