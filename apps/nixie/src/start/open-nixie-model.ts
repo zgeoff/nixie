@@ -1,6 +1,7 @@
 import { createSandboxHarness, makeBrokerSend } from '@heynixie/model-provider';
 import type { SendRequest } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
+import type { SecretScrub } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -17,10 +18,11 @@ export interface NixieSandboxImages {
 
 export interface NixieModelPorts {
   // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name once
-  // its host answers.
+  // its host answers. It adds each secret it reads to the scrub.
   readonly openRuntime: (
     settings: NixieModelSettings,
     images: NixieSandboxImages,
+    scrub: Pick<SecretScrub, 'add'>,
   ) => Promise<NixieRuntime>;
 
   // Reads the bundled program that sends each model request from its sandbox.
@@ -28,6 +30,9 @@ export interface NixieModelPorts {
 
   // The platform's fetch, which the model's requests leave nixie through.
   readonly send: SendRequest;
+
+  // The scrub of the host that the model goes to.
+  readonly scrub: Pick<SecretScrub, 'add'>;
 }
 
 // The model as its settings name it. Each request goes out from a sandbox, and gets the provider's
@@ -43,7 +48,7 @@ export async function openNixieModel(
 
   // read first, so a build without it fails before nixie reaches the sandbox runtime
   const guestScript = await ports.readGuestScript();
-  const runtime = await ports.openRuntime(settings, images);
+  const runtime = await ports.openRuntime(settings, images, ports.scrub);
 
   // A test's clock can jump hours ahead, and a request to the provider still takes real time.
   const sending = createSandboxHarness({

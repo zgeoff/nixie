@@ -477,13 +477,13 @@ test('it starts while the sandbox host is down, shows what keeps failing, and an
     ...scripted,
     ports: {
       ...scripted.ports,
-      openRuntime: (settings, images) =>
+      openRuntime: (settings, images, scrub) =>
         Promise.resolve({
           reason: 'the host refused the connection',
           connect: async () => {
             host.tries += 1;
 
-            const runtime = await scripted.ports.openRuntime(settings, images);
+            const runtime = await scripted.ports.openRuntime(settings, images, scrub);
 
             if (host.isDown || 'connect' in runtime) {
               throw new Error('the host refused the connection');

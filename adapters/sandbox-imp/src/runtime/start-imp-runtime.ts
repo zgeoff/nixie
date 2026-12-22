@@ -17,6 +17,10 @@ export interface ImpRuntimeOptions {
   // The images that the sandboxes run, each under the name that a sandbox kind gives.
   readonly images: readonly PinnedImage[];
 
+  // The longest wait for impd to add an image, which it may pull. Left out, only impd's client limits
+  // it, which waits for hours.
+  readonly imageAddLimitMs?: number;
+
   // Ends the start, such as when nixie stops during it.
   readonly signal?: AbortSignal;
 }
@@ -25,7 +29,7 @@ export interface ImpRuntimeOptions {
 // server on this host's loopback. impd ends the forward whenever it sleeps the imp, idle ones on
 // its own, so each process in the guest opens it again first.
 export async function startImpRuntime(options: ImpRuntimeOptions): Promise<SandboxRuntime> {
-  const features = await options.port.readFeatures(startCallLimit(options.signal));
+  const features = await options.port.readFeatures(startLimit(START_CALL_LIMIT_MS, options.signal));
 
   // Without enforced egress, a guest that may hold the user's words reaches the network.
   if (!features.isEgressEnforced) {
@@ -41,8 +45,11 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
 
   for (const image of options.images) {
     await addPinnedImage(options.port, image, {
-      list: startCallLimit(options.signal),
-      add: options.signal,
+      list: startLimit(START_CALL_LIMIT_MS, options.signal),
+      add:
+        options.imageAddLimitMs === undefined
+          ? options.signal
+          : startLimit(options.imageAddLimitMs, options.signal),
     });
   }
 
@@ -118,8 +125,8 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
   };
 }
 
-function startCallLimit(signal: AbortSignal | undefined): AbortSignal {
-  const limit = AbortSignal.timeout(START_CALL_LIMIT_MS);
+function startLimit(limitMs: number, signal: AbortSignal | undefined): AbortSignal {
+  const limit = AbortSignal.timeout(limitMs);
 
   return signal === undefined ? limit : AbortSignal.any([limit, signal]);
 }

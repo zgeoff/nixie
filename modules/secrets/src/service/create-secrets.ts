@@ -16,7 +16,7 @@ import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { CardPart, HttpSend } from '../types.ts';
+import type { CardPart, HttpSend, SecretScrub } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
@@ -37,6 +37,10 @@ export interface SecretsOptions {
   // What a renewal and the last word to a provider leave through. The network adapter's, which
   // connects only to the address it checked.
   readonly send: HttpSend;
+
+  // Already holds the secrets that the distribution keeps outside the service. Left out, the service
+  // scrubs only its own.
+  readonly scrub?: SecretScrub;
 }
 
 export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
@@ -82,7 +86,7 @@ interface Running {
 // feature reaches only its own, because the service names the holder in each ref and makes each
 // sealed secret.
 export function createSecrets(options: SecretsOptions): SecretsService {
-  const scrub = createSecretScrub();
+  const scrub = options.scrub ?? createSecretScrub();
   const stored = secretsFor<ServiceTables>()({ owner: SECRETS_SERVICE, type: 'secret', scrub });
 
   const sealed = new WeakMap<SealedSecret, SealedFor>();

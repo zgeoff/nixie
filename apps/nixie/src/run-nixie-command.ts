@@ -1,6 +1,8 @@
 import { renameSync } from 'node:fs';
 import { createFolderStorage } from '@heynixie/files';
 import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
+import { createSecretScrub } from '@heynixie/secrets';
+import type { SecretScrub } from '@heynixie/secrets';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -293,7 +295,9 @@ async function runStart(
     return 1;
   }
 
-  const started = await openModel(io, settings);
+  const scrub = createSecretScrub();
+
+  const started = await openModel(io, settings, scrub);
 
   if (started.kind === 'failed') {
     await opened.store.close();
@@ -337,6 +341,7 @@ async function runStart(
     onUpdate: previews.writeUpdate,
     onWorkerFailure: printWorkerFailure,
     ...started.model,
+    scrub,
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
       ? {}
@@ -435,6 +440,7 @@ type Opened<T> =
 async function openModel(
   io: CommandIO,
   settings: NixieSettings,
+  scrub: SecretScrub,
 ): Promise<Opened<{ model: Awaited<ReturnType<typeof openNixieModel>> }>> {
   if (settings.model === null) {
     return { kind: 'open', model: {} };
@@ -445,11 +451,14 @@ async function openModel(
       openRuntime: io.openRuntime,
       readGuestScript: io.readGuestScript,
       send: io.fetch,
+      scrub,
     });
 
     return { kind: 'open', model };
   } catch (error) {
-    return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
+    const reason = error instanceof Error ? error.message : String(error);
+
+    return { kind: 'failed', error: scrub.scrubText(reason) };
   }
 }
 

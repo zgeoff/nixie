@@ -6,6 +6,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SendRequest } from '@heynixie/model-provider';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { createSecretScrub } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { readModelGuest } from '../../test-utils/read-model-guest.ts';
@@ -73,6 +74,7 @@ export async function startModelHost(plan: ModelHostPlan) {
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
       send: plan.send,
+      scrub: createSecretScrub(),
     },
   );
 

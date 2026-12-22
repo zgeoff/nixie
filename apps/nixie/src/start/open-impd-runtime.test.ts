@@ -1,8 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { createSecretScrub } from '@heynixie/secrets';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openImpdRuntime } from './open-impd-runtime.ts';
 
@@ -23,14 +25,40 @@ async function setupTest() {
 
   await writeFile(impdTokenPath, `${imp.token}\n`);
 
+  // Each time limit that a call starts, which ends when a test says so.
+  const limits: AbortController[] = [];
+
+  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const limit = new AbortController();
+
+    limits.push(limit);
+
+    return limit.signal;
+  });
+
+  onTestFinished(() => {
+    timeout.mockRestore();
+  });
+
   return {
+    endLimits: () => {
+      for (const limit of limits) {
+        limit.abort(new DOMException('it took too long', 'TimeoutError'));
+      }
+    },
+    countImageAdds: () =>
+      imp.impd.calls.filter((call) => call.procedure.replace('/', '.') === 'images.add').length,
     impd: imp.impd,
     token: imp.token,
     image,
     signal: new AbortController().signal,
     writeToken: (token: string) => writeFile(impdTokenPath, token),
     open: () =>
-      openImpdRuntime({ impdURL: imp.impd.url, impdTokenPath }, { model: image, code: null }),
+      openImpdRuntime(
+        { impdURL: imp.impd.url, impdTokenPath },
+        { model: image, code: null },
+        createSecretScrub(),
+      ),
   };
 }
 
@@ -60,6 +88,47 @@ test('it is a late runtime while impd is not serving, and connects once impd ser
     reason: 'Service Unavailable',
     early: 'Error: Service Unavailable',
     networks: ['none', 'public'],
+  });
+});
+
+test('it stops waiting for an image that impd never adds at the start, and waits for it once nixie runs', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.stall('images/add');
+
+  const opening = ctx.open();
+
+  await waitFor(() => {
+    expect(ctx.countImageAdds()).toBe(1);
+  });
+
+  ctx.endLimits();
+
+  const late = await opening;
+
+  invariant('connect' in late, 'impd had not added the image at the start');
+
+  const stop = new AbortController();
+
+  const connecting = Promise.allSettled([late.connect(stop.signal)]);
+
+  await waitFor(() => {
+    expect(ctx.countImageAdds()).toBe(2);
+  });
+
+  ctx.endLimits();
+  stop.abort(new Error('nixie stopped'));
+
+  const [connected] = await connecting;
+
+  expect({
+    reason: late.reason,
+    connected: connected.status === 'rejected' ? connected.reason : 'connected',
+  }).toStrictEqual({
+    reason: expect.stringContaining(
+      `impd did not add the image nixie-model-guest from ${ctx.image.ref}`,
+    ),
+    connected: expect.objectContaining({ message: expect.stringContaining('nixie stopped') }),
   });
 });
 
