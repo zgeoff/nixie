@@ -1,7 +1,7 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import type { FileStorage } from '@heynixie/files';
-import type { OperationsOf } from '@heynixie/kernel';
+import type { Feature, OperationsOf } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { Encoder } from '@heynixie/search';
@@ -12,12 +12,13 @@ import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-featu
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
+import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
-import type { Actors, BuildAddedFeatures } from './types.ts';
+import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
 // chooses another, and how a profile becomes a provider.
@@ -36,12 +37,6 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
   // need.
   readonly encoder: Encoder | null;
 
-  // Rows for the operations of a feature a test adds to the plan.
-  readonly addedRows?: Readonly<Record<string, readonly string[]>>;
-
-  // The features a test adds to the plan. Left out, the plan adds none.
-  readonly buildAddedFeatures?: BuildAddedFeatures;
-
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
 
@@ -50,9 +45,27 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
   readonly vaultSend: VaultSend | null;
 }
 
-type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
+export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
+
+export interface NixieTables {
+  // What each caller reaches now.
+  readonly capabilities: NixieCapabilities;
+
+  // The same with a code runner set, whose tasks column is every tool a job may be granted.
+  readonly grantable: NixieCapabilities;
+
+  // Each feature's operations as it declares them, which name their own tools.
+  readonly operations: Feature['operations'];
+}
 
 type NixieAssistant = ReturnType<typeof buildNixieAssistant>;
+
+// The distribution's own features, then any whose operations the host's types don't name.
+type PlanFeatures = readonly [
+  ...NixieFeatureParts['features'],
+  NixieAssistant['tasks'],
+  ...UntypedFeature[],
+];
 
 // Every operation the standard distribution installs, which the capabilities table has a row for.
 // It reads the features before the table and what the assistant wires after it, so the table's type
@@ -87,17 +100,33 @@ const NO_MODEL: NixieFeatureOptions = {
 // every migration a start applies.
 export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) {
   const options = given ?? NO_MODEL;
-  const searching = buildNixieSearch(options.encoder, options.ownerName);
   const parts = buildNixieFeatureParts(actors, options);
-  const added = options.addedRows === undefined ? {} : { addedRows: options.addedRows };
 
-  const capabilities = buildNixieCapabilities({
-    hasCode: options.codeRunner !== null,
-    features: parts.features,
-    ...added,
-  });
+  return assembleNixieFeatures(actors, parts, buildNixieTables(parts.features, options), options);
+}
 
-  const grantable = buildNixieCapabilities({ hasCode: true, features: parts.features, ...added });
+export function buildNixieTables(
+  features: readonly Feature[],
+  options: Pick<NixieFeatureOptions, 'codeRunner'>,
+): NixieTables {
+  return {
+    capabilities: buildNixieCapabilities({ hasCode: options.codeRunner !== null, features }),
+    grantable: buildNixieCapabilities({ hasCode: true, features }),
+    operations: Object.fromEntries(
+      features.flatMap((feature) => Object.entries(feature.operations)),
+    ),
+  };
+}
+
+// The rest of the plan's features and services, wired to the tables.
+export function assembleNixieFeatures(
+  actors: Actors,
+  parts: NixieFeatureParts,
+  tables: NixieTables,
+  options: NixieFeatureOptions,
+) {
+  const capabilities = tables.capabilities;
+  const searching = buildNixieSearch(options.encoder, options.ownerName);
 
   const assistantOptions = {
     ...options,
@@ -111,9 +140,15 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
   const assistant = buildNixieAssistant(
     actors,
     parts.assistant,
-    { forKind: capabilities.forKind, grantable: grantable.forKind('tasks') },
+    {
+      forKind: capabilities.forKind,
+      grantable: tables.grantable.forKind('tasks'),
+      operations: tables.operations,
+    },
     assistantOptions,
   );
+
+  const features: PlanFeatures = [...parts.features, assistant.tasks];
 
   return {
     ruling: parts.ruling,
@@ -121,11 +156,7 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     modelChoice: parts.modelChoice,
     assistant,
     capabilities,
-    features: [
-      ...parts.features,
-      assistant.tasks,
-      ...(options.buildAddedFeatures?.(parts.vault) ?? []),
-    ] as const,
+    features,
     files: parts.files,
     vault: parts.vault,
     search: searching,
@@ -140,7 +171,7 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
 }
 
 // The features that the capabilities table types against, built before it.
-function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
+export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
   const ruling = createRules({ maxMandateHours: MAX_MANDATE_HOURS });
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);

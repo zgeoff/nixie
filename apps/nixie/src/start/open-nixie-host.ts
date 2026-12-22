@@ -3,12 +3,13 @@ import type { FilesWeb } from '@heynixie/files';
 import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
+import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
-import type { Nixie, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
+import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
 import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
@@ -74,18 +75,45 @@ type ResolvedPlan =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Starts the standard distribution's host on a store that is open and locked. A refusal or a throw
-// closes the store, which frees its writer lock.
-export async function openNixieHost(
+// How a start opens the installation, makes the one way out of nixie, and builds the plan it runs.
+export interface NixieWiring {
+  readonly opening: NixieOpening;
+  readonly openNetwork: (deniedRanges: readonly string[]) => WaysOut;
+  readonly buildNixie: (actors: Actors, parts: NixieParts) => Nixie;
+}
+
+// Starts the standard distribution's host on a store that is open and locked.
+export function openNixieHost(
   store: Store,
   opening: NixieOpening,
+  options: NixiePlanOptions,
+  deps: NixieHostDeps,
+): Promise<OpenedHost> {
+  return openWiredHost(
+    store,
+    { opening, openNetwork: openPublicNetwork, buildNixie },
+    options,
+    deps,
+  );
+}
+
+// The network that reaches every public address outside the denied ranges.
+export function openPublicNetwork(deniedRanges: readonly string[]): WaysOut {
+  return openNetwork({ resolveHost: resolveHostAddresses, deniedRanges });
+}
+
+// Starts the host that the wiring describes. A refusal or a throw closes the store, which frees its
+// writer lock.
+export async function openWiredHost(
+  store: Store,
+  wiring: NixieWiring,
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): Promise<OpenedHost> {
   let resolved: ResolvedPlan;
 
   try {
-    resolved = await resolveNixiePlan(store, opening, options, deps);
+    resolved = await resolveNixiePlan(store, wiring, options, deps);
   } catch (error) {
     await store.close().catch(() => {});
 
@@ -107,12 +135,12 @@ export async function openNixieHost(
 // Opens the installation and builds the plan the host starts from, before anything owns the store.
 async function resolveNixiePlan(
   store: Store,
-  opening: NixieOpening,
+  wiring: NixieWiring,
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): Promise<ResolvedPlan> {
   const installation = await openInstallation(store, {
-    ...opening,
+    ...wiring.opening,
     clock: deps.clock,
     ids: deps.ids,
     roles: NIXIE_ROLES,
@@ -122,12 +150,9 @@ async function resolveNixiePlan(
     return installation;
   }
 
-  const network = buildStoppableWaysOut(
-    deps.network ??
-      openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: deps.deniedRanges ?? [] }),
-  );
+  const network = buildStoppableWaysOut(wiring.openNetwork(deps.deniedRanges ?? []));
 
-  const nixie = buildNixie(installation.actors, {
+  const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),

@@ -1,32 +1,30 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
-import type { OwnerSchema } from '@heynixie/storage';
+import type { OwnerSchema, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from './install-nixie-host.ts';
+import { openCopiedHost } from './open-copied-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
-import { startNixieHost, startNixieHostAt } from './start-nixie-host.ts';
+import { openNixieStore } from './open-nixie-store.ts';
+import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
 async function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = mkdtempSync(join(tmpdir(), 'nixie-heavy-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -62,7 +60,7 @@ async function setupTest() {
       stderr: 'inherit',
     });
 
-    onTestFinished(async () => {
+    stack.defer(async () => {
       child.kill('SIGKILL');
 
       await child.exited;
@@ -75,7 +73,9 @@ async function setupTest() {
     const started = await startNixieHost(config, deps);
 
     if (started.kind === 'started') {
-      onTestFinished(() => started.nixie.stop());
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
     }
 
     return started;
@@ -151,11 +151,8 @@ async function setupTest() {
 
       chmodSync(copy, 0o500);
 
-      // The temp folder's removal may run first, and it removes nothing under a locked folder.
-      onTestFinished(() => {
-        if (existsSync(copy)) {
-          chmodSync(copy, 0o700);
-        }
+      stack.defer(() => {
+        chmodSync(copy, 0o700);
       });
 
       const failures: { readonly worker: string; readonly reason: string }[] = [];
@@ -168,7 +165,10 @@ async function setupTest() {
       });
 
       invariant(started.kind === 'started', 'the host did not start');
-      onTestFinished(() => started.nixie.stop());
+
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
 
       const listed = await started.nixie.you.act('rules.list', {});
 
@@ -273,16 +273,24 @@ async function setupTest() {
         ],
       };
 
-      const started = await startNixieHostAt(config, deps, {
-        wrap: (inner) => ({
-          ...inner,
-          readMigrations: (owners) => inner.readMigrations([...owners, added]),
-          runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
-        }),
-      });
+      const opened = await openNixieStore(config, deps);
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      const inner = opened.store;
+
+      const store: Store = {
+        ...inner,
+        readMigrations: (owners) => inner.readMigrations([...owners, added]),
+        runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
+      };
+
+      const started = await openCopiedHost(store, opened.keyRing, config, deps);
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.nixie.stop());
+        stack.defer(async () => {
+          await started.nixie.stop();
+        });
       }
 
       return started;
@@ -305,7 +313,10 @@ async function setupTest() {
       const started = await startNixieHost({ ...config, dataPath: storePath }, deps);
 
       invariant(started.kind === 'started', 'the restored copy did not start');
-      onTestFinished(() => started.nixie.stop());
+
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
 
       const listed = await started.nixie.you.act('rules.list', {});
 

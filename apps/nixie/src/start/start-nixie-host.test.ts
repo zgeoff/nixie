@@ -10,12 +10,17 @@ import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
-import type { BuildAddedFeatures } from './types.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
+import type { AddToNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = mkdtempSync(join(tmpdir(), 'nixie-host-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -48,7 +53,9 @@ function setupTest() {
     const started = await startNixieHost({ ...config, rootKeyPath }, deps);
 
     if (started.kind === 'started') {
-      onTestFinished(() => started.nixie.stop());
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
     }
 
     return started;
@@ -70,8 +77,7 @@ function setupTest() {
     writeKey,
     install: () => installNixieHost(config, deps),
     start,
-    startAdding: (buildAddedFeatures: BuildAddedFeatures) =>
-      startNixieHost(config, { ...deps, buildAddedFeatures }),
+    startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
   };
 }

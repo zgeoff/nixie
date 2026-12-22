@@ -7,6 +7,7 @@ import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   const actors = buildMockActors();
@@ -15,20 +16,11 @@ function setupTest() {
   return {
     build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
     readTaskToolNames: () => built.assistant.taskTools.map((tool) => tool.name),
-    readTaskToolNamesWith: (addedRows: Readonly<Record<string, readonly string[]>>) =>
-      buildNixieFeatures(actors, {
-        zone: () => 'UTC',
-        ids: systemIDs,
-        ownerName: null,
-        model: null,
-        wakeAfterMs: null,
-        codeRunner: null,
-        clock: systemClock,
-        fileStorage: null,
-        vaultSend: null,
-        encoder: null,
-        addedRows,
-      }).assistant.taskToolNames,
+    readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
+      buildTestNixie(actors, { zone: 'UTC', ids: systemIDs, clock: systemClock }, () => ({
+        features: [],
+        rows,
+      })).built.assistant.taskToolNames,
     startHost: (withCodeRunner: boolean) => {
       const fake = createFakeCodeRuntime(runFakeLines);
 

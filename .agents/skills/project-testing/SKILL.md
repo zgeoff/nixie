@@ -4,9 +4,9 @@ description:
   "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
   test preload does to requests and temp folders; how to test a feature or core-tier code on a real
   SQLite store; when to crash, restart or really kill a host; how to test a web client screen; how
-  to start nixie from a copied installed store; how to wait on the model and on workers that wake on
-  a commit; and the boundary proofs. Load it beside testing before you design, write, run or review
-  a nixie test."
+  to start nixie from a copied installed store, and add a feature or a row to it; how to wait on the
+  model and on workers that wake on a commit; and the boundary proofs. Load it beside testing before
+  you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -17,6 +17,8 @@ metadata:
 
 - [The e2e lane](./references/e2e-lane.md): a test that kills nixie.
 - [Web screens](./references/web-screens.md): a screen test, or a new preload.
+- [Workers that wake on a commit](./references/workers-that-wake.md): read it before you test a
+  worker or what wakes it, or change what wakes one.
 
 ## Facts
 
@@ -132,6 +134,17 @@ metadata:
   assistant, call
   [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts),
   which starts on such a copy.
+- To add a feature to the nixie you start, pass `add` to
+  [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts). Return the
+  feature, and one row for each of its operations that names every caller the test needs, such as
+  `you` for the user's own client. The start refuses a feature whose operation has no row.
+- Call an added operation from the user's client with `actByName`, because `act` takes only the
+  distribution's own operations.
+- Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
+- Stop the host that `startTestNixie` returns in `onTestFinished`. `startTestNixie` registers no
+  cleanup, because a child process calls it too.
+- When a test needs something else in the start, add it to the file that holds `startTestNixie`.
+  Never add an option to the product's start that only tests pass.
 - Run the real install only in a test of the install, or in a test that needs 2 installs to differ.
   Copies made for the same install time share their root key, installation ID and actor IDs.
 - Wait for the model's requests with `waitFor` on the length of `scripted.requests` before you poll
@@ -139,35 +152,6 @@ metadata:
   waits for.
 - Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer
   commits when it lands, and that commit can start another turn.
-
-## Workers that wake on a commit
-
-- Find the workers that wake on a commit with `git grep wakesOn`. Expect such a worker to do its
-  work when another writer commits an event of a kind its `wakesOn` names, or an event on a subject
-  of a type it names. It sleeps through every other commit, and through its own commits, except
-  after a round that a hold on everything, such as a pause, kept from running: the next commit wakes
-  it then.
-- Expect every worker to do its work at the due time its last round returned, or after `everyMs`
-  when that comes first.
-- To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
-  loop. Call `runWorker`, and check the due time it returns.
-- To test that a commit wakes a worker, pass `workers: 'running'` to `startTestHost`, leave the
-  clock still after the commit, and await `waitForQuiet`. When you move the clock, the test passes
-  even if only the timer woke the worker.
-- To test that a worker sleeps through a commit, call `recordStatements` on the test host's `store`
-  before the commit, await `waitForQuiet` after it, and check that no recorded statement reads the
-  worker's table.
-- To test that a worker starts work when it comes due, pass `workers: 'running'`, `advance` the
-  clock to the due time, then await `waitForQuiet`.
-- On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
-  Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
-- When you change what wakes a worker, run each heavy, e2e, docker or browser test file that starts
-  nixie or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them
-  in this list, and count a file whose child starts the host:
-
-  ```bash
-  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/e2e/*.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
-  ```
 
 ## The boundary proofs
 

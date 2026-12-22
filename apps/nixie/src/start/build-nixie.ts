@@ -7,10 +7,10 @@ import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
-import type { NixieModelDeps } from './build-nixie-features.ts';
+import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
-import type { Actors, BuildAddedFeatures } from './types.ts';
+import type { Actors } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
@@ -44,24 +44,12 @@ export interface NixieHostDeps {
   // out, nobody hears of either.
   readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
 
-  // Rows of the capabilities table for the operations of a feature a test adds to the plan, each
-  // with its callers, such as the conversation.
-  readonly addedRows?: Readonly<Record<string, readonly string[]>>;
-
-  // The features a test adds to the plan, built on the plan's own vault. Left out, the plan adds
-  // none.
-  readonly buildAddedFeatures?: BuildAddedFeatures;
-
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
 
-  // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
-  // vault sends nothing, as install and a plan built only to be listed need.
-  readonly network?: WaysOut;
-
-  // The host's own addresses, then the deny list, which the network a start opens never reaches
-  // when no network is passed. Left out, it denies only what is not public.
+  // The host's own addresses, then the deny list, which the network a start opens never reaches.
+  // Left out, it denies only what is not public.
   readonly deniedRanges?: readonly string[];
 }
 
@@ -76,7 +64,11 @@ export interface NixiePlanOptions {
   readonly wakeAfterMs?: number;
 }
 
-export interface NixieParts extends NixiePlanOptions, NixieHostDeps {}
+export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
+  // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
+  // vault sends nothing, as install and a plan built only to be listed need.
+  readonly network?: WaysOut;
+}
 
 export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures['services']> {
   readonly built: NixieFeatures;
@@ -90,7 +82,11 @@ const POLICY_TIMEOUT_MS = 5000;
 // under the policy the rules build. Install, start and the one-time import each start a host from
 // it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
-  const built = buildNixieFeatures(actors, {
+  return assembleNixie(actors, buildNixieFeatures(actors, toFeatureOptions(parts)), parts);
+}
+
+export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
+  return {
     zone: () => parts.zone,
     ownerName: parts.ownerName ?? null,
     model: parts.model ?? null,
@@ -101,14 +97,17 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
     codeRunner: parts.code ?? null,
     clock: parts.clock,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-    ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
-    ...(parts.buildAddedFeatures === undefined
-      ? {}
-      : { buildAddedFeatures: parts.buildAddedFeatures }),
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
-  });
+  };
+}
 
+// The plan on features already built, under the policy the rules build over all of them.
+export function assembleNixie(
+  actors: Actors,
+  built: NixieFeatures,
+  parts: Pick<NixieParts, 'zone'>,
+): Nixie {
   const features = built.features;
   const services = built.services;
 
