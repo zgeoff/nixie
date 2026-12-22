@@ -155,7 +155,8 @@ metadata:
 
 - When you add or change an edge in [`.oxlintrc.json`](../../../.oxlintrc.json), add an import it
   refuses to [`import-edges.test.ts`](../../../import-edges.test.ts), and check that the test fails
-  with the edge loosened.- When you add or change a `nixie/*` lint rule, add the code it refuses to
+  with the edge loosened.
+- When you add or change a `nixie/*` lint rule, add the code it refuses to
   [`nixie-plugin.test.ts`](../../../scripts/oxlint/nixie-plugin.test.ts), which runs each rule in
   the test process.
 
