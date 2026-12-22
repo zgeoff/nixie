@@ -32,6 +32,8 @@ const taskView = z.object({
   // The trigger that starts it, or null for none, and when that comes next, where nixie knows.
   startsOn: z.string().nullable(),
   nextAtMs: field.time().nullable(),
+
+  // What its last run reported, or why it ended itself.
   report: z.string().nullable(),
 
   // What keeps it from working, or null.
@@ -47,8 +49,8 @@ export function buildListTasks(
 ): Operation<TasksScope, z.infer<typeof listTasksInput>, z.infer<typeof listTasksOutput>> {
   return {
     description:
-      'Lists tasks with their ID, name, state, tools, what starts them and their last report, and ' +
-      'with problem for one that something keeps from working. Use it before you create a task ' +
+      'Lists tasks with their ID, name, state, tools, what starts them and their last report, which ' +
+      'for one that ended itself is the reason it gave, and with problem for one that something keeps from working. Use it before you create a task ' +
       'that may already be there, or to read a report again. Set include to all for ended tasks ' +
       'too.',
     toolName: 'tasks_list',
@@ -92,10 +94,12 @@ async function readTaskView(
 ): Promise<z.infer<typeof taskView>> {
   const taskID = task.task_id;
   const replyID = task.reply_event_id;
+  const endingID = task.state === 'ended' ? task.ending_event_id : null;
 
   const payloads = await tx.readPayloads([
     task.created_event_id,
     ...(replyID === null ? [] : [replyID]),
+    ...(endingID === null ? [] : [endingID]),
   ]);
 
   const tools = readTaskTools(parts);
@@ -106,6 +110,8 @@ async function readTaskView(
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
   const meter = runs.find((run) => run.limit_meter !== null)?.limit_meter ?? null;
+  const reply = replyID === null ? null : findEventText(payloads.get(replyID), 'text');
+  const reason = endingID === null ? null : findEventText(payloads.get(endingID), 'reason');
 
   return {
     taskID: toSubjectID(taskID, TASK_SUBJECT_TYPE),
@@ -119,7 +125,7 @@ async function readTaskView(
     tools: pickGivenTools(tools, parseActions(task.actions)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     nextAtMs: wait?.nextAtMs ?? null,
-    report: replyID === null ? null : findEventText(payloads.get(replyID), 'text'),
+    report: endingID === null ? reply : reason,
     problem: renderTaskProblem({ meter, waitBreak: task.wait_break, gone }),
     createdAtMs: task.created_at_ms,
     endedAtMs: task.ended_at_ms,

@@ -244,7 +244,7 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
     results: [expect.objectContaining({ name: 'tasks_end', isError: false })],
     heard: expect.stringContaining('The task "Pea watch" ended itself: The peas are in.'),
     requests: 2,
-    task: expect.objectContaining({ state: 'ended', nextAtMs: null }),
+    task: expect.objectContaining({ state: 'ended', report: 'The peas are in.', nextAtMs: null }),
   });
 });
 
