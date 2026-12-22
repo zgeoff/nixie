@@ -68,24 +68,23 @@ async function runWatch(run: WatchRun): Promise<void> {
     }
 
     if (run.guest.isQuiet) {
-      const hasAnswered = await probeSandbox(run.readKills, run.clock);
+      const hasAnswered = await probeSandbox(run);
 
-      // A frame can come while the sandbox is asked.
-      if (!hasAnswered && run.guest.isQuiet) {
+      // A frame can come, or the request end, while the sandbox is asked.
+      if (!hasAnswered && run.guest.isQuiet && !run.ended.aborted) {
         run.lost.abort();
       }
     }
   }
 }
 
-async function probeSandbox(readKills: ReadKills, clock: Clock): Promise<boolean> {
+async function probeSandbox(run: WatchRun): Promise<boolean> {
   const limit = new AbortController();
 
+  const over = AbortSignal.any([limit.signal, run.ended]);
+
   try {
-    return await Promise.race([
-      probeKillRead(readKills, limit.signal),
-      waitForLimit(clock, limit.signal),
-    ]);
+    return await Promise.race([probeKillRead(run.readKills, over), waitForLimit(run.clock, over)]);
   } finally {
     limit.abort();
   }

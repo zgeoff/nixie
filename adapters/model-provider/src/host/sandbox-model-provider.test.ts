@@ -629,6 +629,49 @@ test('it waits on a guest that stays quiet for as long as its sandbox answers', 
   ]);
 });
 
+test('it stops asking whether the sandbox works once the request ends', async () => {
+  const ctx = setupTest([]);
+  const requestSeen = Promise.withResolvers<void>();
+  const asked: AbortSignal[] = [];
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve({
+      ...ctx.buildChannel({
+        onSend: () => {
+          requestSeen.resolve();
+
+          return Promise.resolve();
+        },
+      }),
+      memory: {
+        limitMiB: 512,
+        killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
+        readKills: (signal) => {
+          asked.push(signal);
+
+          return new Promise(() => {});
+        },
+      },
+    }),
+  );
+
+  await requestSeen.promise;
+  await runClockUntil(ctx.clock, () => asked.length === 1, { maxMs: 90_000 });
+
+  await ctx.writeGuestFrame({
+    request: 0,
+    kind: 'failed',
+    error: 'overloaded',
+    detail: 'the API is overloaded',
+  });
+
+  await reading.done;
+
+  await waitFor(() => {
+    expect(asked[0]?.aborted).toBe(true);
+  });
+});
+
 test('it names the memory limit when the kill count rose while the guest closed its channel', async () => {
   const ctx = setupTest([]);
 
