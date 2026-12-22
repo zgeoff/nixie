@@ -177,7 +177,7 @@ test('it refuses to hold an operation with secret input for an answer, and raise
   });
 });
 
-test('it answers a repeat under its key of an operation that keeps no result as failed', async () => {
+test('it reads again for a repeat under its key of an operation that keeps no result', async () => {
   const ctx = await setupTest();
 
   await ctx.listQuestionsOnce();
@@ -185,9 +185,10 @@ test('it answers a repeat under its key of an operation that keeps no result as 
   const repeat = await ctx.listQuestionsOnce();
 
   expect(repeat).toStrictEqual({
-    kind: 'failed',
+    kind: 'done',
     actionID: expect.any(String),
-    reason: 'nixie keeps no result of this action',
+    value: [],
+    sources: [],
   });
 });
 

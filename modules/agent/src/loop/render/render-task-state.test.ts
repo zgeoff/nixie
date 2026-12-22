@@ -92,13 +92,6 @@ test.each([
     result: {
       kind: 'failed',
       actionID: toTagged<ActionID>('action-1'),
-      reason: 'nixie keeps no result of this action',
-    },
-  },
-  {
-    result: {
-      kind: 'failed',
-      actionID: toTagged<ActionID>('action-1'),
       reason: 'the record of this action is missing',
     },
   },
