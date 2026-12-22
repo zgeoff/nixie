@@ -26,9 +26,10 @@ metadata:
 
 ## Departures
 
-- Give a test file the `.heavy` suffix when its tests need a process of their own to stop on a
-  signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by the
-  "Where each test runs" table in the `testing` skill.
+- Give a test file the `.heavy` suffix when its tests need a process of their own to be killed, stop
+  on a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by
+  the "Where each test runs" table in the `testing` skill. Put only a test that kills the real nixie
+  in `apps/nixie/e2e/`.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -59,8 +60,9 @@ metadata:
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
   job built. To run it, set `NIXIE_CODE_IMAGE` to a local build of
   [the code image](../../../guests/code/Dockerfile).
-- Leave the related unit tests to the pre-push hook, which runs them. When the hook reports that
-  `origin/main` is missing, run `git fetch origin main` and push again.
+- Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
+  run `bun run test:related` by hand first. When the hook reports that `origin/main` is missing, run
+  `git fetch origin main` and push again.
 - Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
   package lacks them.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
