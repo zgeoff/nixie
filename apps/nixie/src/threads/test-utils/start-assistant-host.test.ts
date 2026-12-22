@@ -455,10 +455,16 @@ test('it takes the result of a tool out of the transcript a year on', async () =
   await ctx.pass(366 * 86_400_000);
   await ctx.post({ text: 'Hello again.' });
 
-  const [after] = ctx.requests.at(-1)?.messages.filter((one) => one.role === 'result') ?? [];
+  const after = ctx.requests.at(-1)?.messages;
 
   expect({ before, after }).toStrictEqual({
     before: expect.objectContaining({ text: expect.stringContaining('2027-03-02') }),
-    after: undefined,
+    after: [
+      {
+        role: 'user',
+        text: expect.stringMatching(/(?<asked>What time is it\?)[\s\S]*It is six\./u),
+      },
+      { role: 'user', text: expect.stringContaining('Hello again.') },
+    ],
   });
 });

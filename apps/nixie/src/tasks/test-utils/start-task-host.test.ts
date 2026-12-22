@@ -49,6 +49,34 @@ test('it returns the same task for the same name and brief, and refuses the name
   });
 });
 
+test('it refuses a taken name before it asks you, and again once you say yes', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow beans.', when: ctx.daily });
+  await ctx.answer('approve');
+  await ctx.answer('approve');
+
+  const third = await ctx.attempt('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow leeks.',
+    when: ctx.daily,
+  });
+
+  expect({
+    tasks: await ctx.readTasks(),
+    third,
+    asked: await ctx.readQuestions(),
+  }).toStrictEqual({
+    tasks: [expect.objectContaining({ name: 'Sow' })],
+    third: expect.objectContaining({
+      kind: 'refused',
+      refusal: expect.objectContaining({ kind: 'name-taken' }),
+    }),
+    asked: [],
+  });
+});
+
 test.each([
   [{ actions: ['garden_fly'] }],
   [{ limits: { turns: 30 } }],
@@ -431,8 +459,13 @@ test('it runs a third task once you stop two whose model requests hang', async (
   await ctx.act('tasks.stop', { taskID: second });
 
   const task = await ctx.readTask(third);
+  const status = await ctx.act('kernel.status', {});
 
-  expect({ before, state: task.state }).toStrictEqual({ before: 0, state: 'done' });
+  expect({ before, state: task.state, status }).toStrictEqual({
+    before: 0,
+    state: 'done',
+    status: expect.objectContaining({ failing: [] }),
+  });
 });
 
 test('it brings the conversation a picture that came after the run ended, which the user can open', async () => {
