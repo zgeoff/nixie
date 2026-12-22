@@ -657,6 +657,22 @@ test('it backs up a running nixie through its host, which says how long it held 
   });
 });
 
+test('it lets no other user open the host socket, which hands out sign-in codes, even when new files are open to all', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const previousUmask = process.umask(0);
+
+  onTestFinished(() => {
+    process.umask(previousUmask);
+  });
+
+  await ctx.startRunning();
+
+  expect(statSync(ctx.socketPath).mode & 0o777).toBe(0o600);
+});
+
 test("it refuses a host backup into a relative folder, so the host's working folder never decides where it goes", async () => {
   const ctx = setupTest();
 
