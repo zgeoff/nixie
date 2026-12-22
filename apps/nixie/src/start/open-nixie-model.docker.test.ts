@@ -68,7 +68,7 @@ async function setupTest(
   };
 }
 
-test("it answers from a sandbox on the role's profile, and adds the provider's key only on the way out", async () => {
+test("it answers from a sandbox on the role's profile, in a new one once the model changes, and adds the provider's key only on the way out", async () => {
   const ctx = await setupTest([
     buildMessagesStream({
       blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
@@ -116,7 +116,7 @@ test("it answers from a sandbox on the role's profile, and adds the provider's k
       'And the onions?',
       'Plant the onions in April.',
     ],
-    guestsLeft: [[]],
+    guestsLeft: [[], []],
     requests: [
       {
         url: 'https://models.example.test/anthropic/v1/messages?beta=true',
