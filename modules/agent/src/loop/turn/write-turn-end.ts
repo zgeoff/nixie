@@ -55,10 +55,7 @@ async function readFailureText(
 ): Promise<string> {
   const memoryKill = reason.kind === 'unanswered' ? await readMemoryKill(run, turnID) : null;
 
-  return renderTurnFailure(reason, {
-    memoryKill,
-    contextWindow: run.runtime.settings.contextWindow,
-  });
+  return renderTurnFailure(reason, memoryKill);
 }
 
 const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-ended']);

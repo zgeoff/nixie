@@ -78,6 +78,9 @@ export type LoopRecord = RecordBase &
 
         // The message that cut the retry's wait short before this request, so it cuts no other.
         readonly cutBy?: string;
+
+        // The context window of the model it went to, left out by a version that didn't record it.
+        readonly contextWindow?: number;
       }
     | {
         readonly kind: 'message';

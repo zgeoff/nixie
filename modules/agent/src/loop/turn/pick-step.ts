@@ -7,7 +7,9 @@ import { findHeadsUp } from './find-heads-up.ts';
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
   | { readonly kind: 'unanswered'; readonly count: number }
-  | { readonly kind: 'overflow-after-rebuild' };
+
+  // contextWindow: the window of the model that refused the request, which may not be the thread's now.
+  | { readonly kind: 'overflow-after-rebuild'; readonly contextWindow: number };
 
 // silent: a call ended the turn with nothing sent.
 export type TurnEnd =
@@ -102,7 +104,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   // A stop closes every call the round left unanswered first: a provider refuses a transcript
   // with a call that has no result, and that would fail every later turn.
   const stop = findTurnStop(turnRecords, turnID, facts.scopeID);
-  const refusal = pickRefusalEnd(records, turnRecords, turnID);
+  const refusal = pickRefusalEnd(records, turnRecords, turnID, facts);
 
   // A refusal for size that also reaches the limit says why the turn failed, and the thread's own
   // notice says that it reached its limit.
@@ -243,10 +245,19 @@ function pickRefusalEnd(
   records: readonly LoopRecord[],
   turn: readonly LoopRecord[],
   turnID: string,
+  facts: StepFacts,
 ): Step | null {
-  return pickOverflow(turn) === 'final' && pickRenewalReason(records) === null
-    ? failTurn(turnID, { kind: 'overflow-after-rebuild' })
-    : null;
+  if (pickOverflow(turn) !== 'final' || pickRenewalReason(records) !== null) {
+    return null;
+  }
+
+  const refused = turn.findLast((record) => record.kind === 'request-started');
+  const contextWindow = refused?.kind === 'request-started' ? refused.contextWindow : undefined;
+
+  return failTurn(turnID, {
+    kind: 'overflow-after-rebuild',
+    contextWindow: contextWindow ?? facts.settings.contextWindow,
+  });
 }
 
 // rebuild: the model refused the newest request for its size. final: that request was also the first
@@ -378,7 +389,7 @@ function pickRequestStep(
     }
   }
 
-  const refusal = pickRefusalEnd(records, turn, turnID);
+  const refusal = pickRefusalEnd(records, turn, turnID, facts);
 
   if (refusal !== null) {
     return refusal;

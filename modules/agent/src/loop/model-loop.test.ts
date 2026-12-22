@@ -766,48 +766,46 @@ test.each([
   },
 );
 
-test('it waits for the thread to have a model again before it names the window of one', async () => {
-  const models = { isSet: true };
+test.each([
+  { title: 'gave the thread a model with a larger window', nextWindow: 1_000_000 },
+  { title: 'took the model from the thread', nextWindow: null },
+])(
+  'it names the window that the refused request had when the owner $title while it ran',
+  async (row) => {
+    const chosen: { window: number | null } = { window: 50_000 };
 
-  const ctx = await setupTest({
-    modelFor: (_thread, provider) => {
-      const model = models.isSet ? { provider, contextWindow: 50_000 } : null;
+    const ctx = await setupTest({
+      modelFor: (_thread, provider) => {
+        const window = chosen.window;
+        const model = window === null ? null : { provider, contextWindow: window };
 
-      return Promise.resolve(model);
-    },
-  });
-
-  ctx.script(
-    { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    {
-      fail: { error: 'overflow', detail: 'prompt is too long' },
-      when: () => {
-        models.isSet = false;
-
-        return true;
+        return Promise.resolve(model);
       },
-    },
-  );
+    });
 
-  await ctx.say('Hi.');
-  await ctx.runWork();
+    ctx.script(
+      { fail: { error: 'overflow', detail: 'prompt is too long' } },
+      {
+        fail: { error: 'overflow', detail: 'prompt is too long' },
+        when: () => {
+          chosen.window = row.nextWindow;
 
-  const waiting = await ctx.readLines();
+          return true;
+        },
+      },
+    );
 
-  models.isSet = true;
+    await ctx.say('Hi.');
+    await ctx.runWork();
 
-  await ctx.runWork();
+    const lines = await ctx.readLines();
 
-  const lines = await ctx.readLines();
-
-  expect([waiting, lines].map((read) => read.map((line) => line.text))).toStrictEqual([
-    ['Hi.'],
-    [
+    expect(lines.map((line) => line.text)).toStrictEqual([
       'Hi.',
       "The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.",
-    ],
-  ]);
-});
+    ]);
+  },
+);
 
 test.each<{ title: string; failure: ScriptedReply }>([
   { title: 'a server error', failure: { fail: { error: 'server_error', detail: 'down' } } },

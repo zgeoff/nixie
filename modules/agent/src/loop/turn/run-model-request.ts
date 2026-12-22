@@ -59,6 +59,7 @@ export async function runModelRequest(
         turnID,
         requestID: id,
         purpose: start.purpose,
+        contextWindow: model.contextWindow,
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
       },
       payload: {},

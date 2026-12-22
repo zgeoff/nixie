@@ -146,6 +146,9 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       requestID: field('requestID'),
       purpose: pickLiteral(field('purpose'), PURPOSES, eventID),
       ...(open['cutBy'] === undefined ? {} : { cutBy: field('cutBy') }),
+      ...(typeof open['contextWindow'] === 'number'
+        ? { contextWindow: open['contextWindow'] }
+        : {}),
     };
   }
 

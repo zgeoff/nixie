@@ -388,12 +388,12 @@ test('it rebuilds the transcript once for a request refused for its size, and fa
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
   ]);
 });
@@ -421,10 +421,35 @@ test('it fails the turn when a cut came between the rebuild and the refusal for 
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
     { kind: 'renew', turnID: 't-1', reason: 'overflow' },
   ]);
+});
+
+test('it fails the turn with the window of the model that refused the request, when the thread has another by then', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    {
+      kind: 'request-started',
+      turnID: 't-1',
+      requestID: 'r-2',
+      purpose: 'turn',
+      contextWindow: 500,
+    },
+    ctx.failed('r-2', 'overflow'),
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'end-turn',
+    turnID: 't-1',
+    end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 500 } },
+  });
 });
 
 test('it rebuilds for a forget first when a refusal for size waits too, then sends the request', () => {
@@ -672,7 +697,7 @@ test('it rebuilds once for a refusal for size that follows a summary written in 
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
   ]);
 });
@@ -1196,7 +1221,7 @@ test('it ends the turn for the second refusal for size when that request reached
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
     { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } },
     { kind: 'end-turn', turnID: 't-1', end: { outcome: 'interrupted' } },
