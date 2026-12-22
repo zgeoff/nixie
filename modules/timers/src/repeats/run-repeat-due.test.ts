@@ -348,11 +348,37 @@ test('it comes once after nixie was off for days, and counts what was missed', a
   });
 });
 
-test('it passes over a time that nixie is back for too late, and comes at the next', async () => {
+test('it comes once however late nixie is back', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.repeat();
+  await ctx.restart();
+  await ctx.runAt('2027-06-01T22:00Z');
+  await ctx.runAt('2027-06-02T07:00Z');
+
+  expect({ fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    fired: ['2027-06-01T07:00', '2027-06-02T07:00'],
+    missed: [0, 0],
+  });
+});
+
+test('it passes over a time that nixie is back for outside its hours', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ hours: { from: '08:00', until: '17:00' } });
   await ctx.runAt('2027-06-01T20:00Z');
+  await ctx.runAt('2027-06-02T07:00Z');
+
+  const fired = await ctx.readFired();
+
+  expect(fired).toStrictEqual(['2027-06-02T07:00']);
+});
+
+test('it passes over a late time when its schedule catches nothing up', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ catchUp: 'skip' });
+  await ctx.runAt('2027-06-01T08:00Z');
   await ctx.runAt('2027-06-02T07:00Z');
 
   const fired = await ctx.readFired();
@@ -411,6 +437,127 @@ test('it counts no local date that already fired in another zone as missed', asy
   await ctx.runAt('2027-06-02T13:00Z');
 
   expect(ctx.missed).toStrictEqual([0, 0]);
+});
+
+test('it keeps a skipped local date skipped through 2 changes of zone', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+  await ctx.skip();
+
+  ctx.user.zone = 'Europe/London';
+
+  await ctx.runAt('2027-06-01T01:00Z');
+
+  ctx.user.zone = 'America/New_York';
+
+  await ctx.runAt('2027-06-01T02:00Z');
+
+  const next = await ctx.readNext(1);
+
+  await ctx.runAt('2027-06-01T13:00Z');
+  await ctx.runAt('2027-06-02T13:00Z');
+
+  expect({ next, fired: await ctx.readFired() }).toStrictEqual({
+    next: ['2027-06-02T13:00'],
+    fired: ['2027-06-02T13:00'],
+  });
+});
+
+test('it keeps a time that a change of zone brings before the one that was skipped', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.user.zone = 'America/New_York';
+
+  await ctx.repeat({ repeat: { frequency: 'daily', at: ['09:00', '18:00'] } });
+  await ctx.skip();
+
+  ctx.user.zone = 'Asia/Tokyo';
+
+  await ctx.runAt('2027-06-01T00:30Z');
+
+  const next = await ctx.readNext(2);
+
+  expect(next).toStrictEqual(['2027-06-01T09:00', '2027-06-02T00:00']);
+});
+
+test('it fires a local date once when it was caught up before the zone changes', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.user.zone = 'UTC';
+
+  await ctx.repeat();
+  await ctx.runAt('2027-06-03T10:00Z');
+
+  ctx.user.zone = 'America/New_York';
+
+  await ctx.runAt('2027-06-03T11:00Z');
+  await ctx.runAt('2027-06-03T13:00Z');
+  await ctx.runAt('2027-06-04T13:00Z');
+
+  expect({ fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    fired: ['2027-06-03T09:00', '2027-06-04T13:00'],
+    missed: [2, 0],
+  });
+});
+
+test('it comes at the time the user moved it to, once, when the zone changes before then', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+  await ctx.postpone('2027-06-01T08:00Z');
+
+  ctx.user.zone = 'America/New_York';
+
+  await ctx.runAt('2027-06-01T07:30Z');
+
+  const next = await ctx.readNext(2);
+
+  await ctx.runAt('2027-06-01T08:00Z');
+  await ctx.runAt('2027-06-01T13:00Z');
+  await ctx.runAt('2027-06-02T13:00Z');
+
+  expect({ next, fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    next: ['2027-06-01T08:00', '2027-06-02T13:00'],
+    fired: ['2027-06-01T08:00', '2027-06-02T13:00'],
+    missed: [0, 0],
+  });
+});
+
+test('it comes once at a moved time that a change of zone puts after the next one', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.user.zone = 'America/New_York';
+
+  await ctx.repeat();
+  await ctx.postpone('2027-06-02T12:00Z');
+
+  ctx.user.zone = 'Asia/Tokyo';
+
+  const next = await ctx.readNext(2);
+
+  await ctx.runAt('2027-06-02T00:00Z');
+  await ctx.runAt('2027-06-02T12:00Z');
+  await ctx.runAt('2027-06-03T00:00Z');
+
+  expect({ next, fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    next: ['2027-06-02T12:00', '2027-06-03T00:00'],
+    fired: ['2027-06-02T12:00', '2027-06-03T00:00'],
+    missed: [1, 0],
+  });
+});
+
+test('it comes once for a moved time and the ones after it while nixie was off', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+  await ctx.postpone('2027-06-01T15:00Z');
+  await ctx.runAt('2027-06-03T08:00Z');
+
+  expect({ fired: await ctx.readFired(), missed: ctx.missed }).toStrictEqual({
+    fired: ['2027-06-03T07:00'],
+    missed: [2],
+  });
 });
 
 test('it tries the same time again when its feature fails, and goes on after it', async () => {

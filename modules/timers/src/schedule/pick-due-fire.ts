@@ -1,7 +1,8 @@
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
 import { getIntervalMs } from './get-interval-ms.ts';
 import { isWithinHours } from './is-within-hours.ts';
-import { pickNextFire, pickScheduleFire } from './pick-next-fire.ts';
+import { pickNextFire } from './pick-next-fire.ts';
+import { pickUnhandledFire } from './pick-unhandled-fire.ts';
 import { toNormalizedSchedule } from './to-normalized-schedule.ts';
 import type { NextFire, NormalizedSchedule, Timing } from './types.ts';
 
@@ -11,6 +12,12 @@ export interface DueFireFacts {
 
   // the newest slot that has fired or been skipped, or the time the timing was set
   readonly afterMs: number;
+
+  // the key of the newest slot handled, which no change of zone brings back
+  readonly handledKey?: string | null;
+
+  // set for a schedule that catches up however late, in place of within half its interval
+  readonly catchesUpAnyTime?: true;
 
   // the IANA zone: the caller has resolved owner
   readonly zone: string;
@@ -67,7 +74,12 @@ function walkDueSlots(facts: DueFireFacts, schedule: NormalizedSchedule): DueSlo
   const missed: number[] = [];
 
   for (;;) {
-    const slot = pickScheduleFire(facts.key, schedule, afterMs, facts.zone);
+    const slot = pickUnhandledFire(
+      facts.key,
+      schedule,
+      { afterMs, handledKey: facts.handledKey ?? null },
+      facts.zone,
+    );
 
     if (slot === null || slot.scheduledFor > facts.nowMs) {
       break;
@@ -111,7 +123,7 @@ function pickDecision(facts: DueFireFacts, schedule: NormalizedSchedule, walk: D
     return { kind: 'skip', reason: 'catch-up-off', ...walk };
   }
 
-  return lateMs <= getIntervalMs(schedule.repeat) / 2
+  return facts.catchesUpAnyTime === true || lateMs <= getIntervalMs(schedule.repeat) / 2
     ? { kind: 'fire', ...walk }
     : { kind: 'skip', reason: 'too-late', ...walk };
 }

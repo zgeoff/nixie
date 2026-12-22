@@ -48,6 +48,13 @@ export interface NormalizedSchedule {
   readonly catchUp: CatchUp;
 }
 
+// How far a repeat has come: the time its next slot lies after, and the key of the newest slot it
+// fired, skipped or passed over, or null before the first.
+export interface HandledSlots {
+  readonly afterMs: number;
+  readonly handledKey: string | null;
+}
+
 export interface NextFire {
   readonly scheduledFor: number;
 

@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { collectNextFires } from '../schedule/collect-next-fires.ts';
+import { pickUnhandledFire } from '../schedule/pick-unhandled-fire.ts';
+import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type { TimersScope } from '../types.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
@@ -27,12 +28,24 @@ export async function readRepeatNext(
   const content = await readRepeatContent(tx, repeat);
 
   const zone = content.schedule.zone === 'owner' ? await readZone(tx.wired) : content.schedule.zone;
+  const schedule = toNormalizedSchedule(content.schedule);
+  const times = [timer.dueAtMs];
 
-  const later = collectNextFires(
-    repeat.key,
-    { schedule: content.schedule },
-    { afterMs: repeat.slot_ms, zone, count: query.count - 1 },
-  );
+  // A zone may bring a time before a moved one, and the moved one stands for both.
+  while (times.length < query.count) {
+    const next = pickUnhandledFire(
+      repeat.key,
+      schedule,
+      { afterMs: times.at(-1) ?? timer.dueAtMs, handledKey: timer.key },
+      zone,
+    );
 
-  return [timer.dueAtMs, ...later.map((fire) => fire.scheduledFor)];
+    if (next === null) {
+      break;
+    }
+
+    times.push(next.scheduledFor);
+  }
+
+  return times;
 }

@@ -44,6 +44,7 @@ export async function writeRepeatPostponed(
     references: buildTimerReferences(timer.copies),
     clear: {
       afterMs: repeat.after_ms,
+      handledKey: repeat.handled_key,
       slotMs: repeat.slot_ms,
       timerKey: repeat.timer_key,
       zone: repeat.zone,

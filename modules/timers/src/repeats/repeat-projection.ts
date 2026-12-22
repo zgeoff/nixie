@@ -7,6 +7,7 @@ const setSchema = z.object({ topic: z.string(), afterMs: z.int() });
 
 const armedSchema = z.object({
   afterMs: z.int(),
+  handledKey: z.string().nullable(),
   slotMs: z.int().nullable(),
   timerKey: z.string().nullable(),
   zone: z.string().nullable(),
@@ -36,6 +37,7 @@ export const repeatProjection: Projection<TimersTables> = {
         .updateTable('timers_repeats')
         .set({
           after_ms: armed.afterMs,
+          handled_key: armed.handledKey,
           slot_ms: armed.slotMs,
           timer_key: armed.timerKey,
           zone: armed.zone,
@@ -55,6 +57,7 @@ export const repeatProjection: Projection<TimersTables> = {
       topic: set.topic,
       set_event_id: event.eventID,
       after_ms: set.afterMs,
+      handled_key: null,
       slot_ms: null,
       timer_key: null,
       is_postponed: 0 as const,

@@ -163,6 +163,10 @@ interface RepeatTable {
   // The newest time handled, or when the repeat was set.
   after_ms: number;
 
+  // The timer key of the newest time by the schedule that fired, was skipped or was passed over, or
+  // null before the first. It holds the local date and time, which stay handled in another zone.
+  handled_key: string | null;
+
   // The next time by the schedule, and the timer armed for it, or null when none is left.
   slot_ms: number | null;
   timer_key: string | null;

@@ -279,6 +279,26 @@ test('#time.repeats comes once for the times missed while nixie was off, and say
   ]);
 });
 
+test('#time.repeats comes once for a time missed by most of a day, and says it is late', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  ctx.waitTo('2027-06-01T22:00Z');
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T22:00Z');
+  await ctx.passTo('2027-06-01T22:05Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":true,"missed":0}`,
+  ]);
+});
+
 test('it fires a wait moved to another time at the new time alone', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
   const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });

@@ -39,6 +39,7 @@ export async function writeRepeatSet(
     schedule: draft.schedule,
     payload: draft.payload,
     afterMs,
+    handledKey: null,
     reason: 'set',
   });
 }

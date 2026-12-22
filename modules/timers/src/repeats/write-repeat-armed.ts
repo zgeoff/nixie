@@ -2,6 +2,7 @@ import type { JsonObject, WiredRead, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
 import { pickScheduleFire } from '../schedule/pick-next-fire.ts';
+import { pickUnhandledFire } from '../schedule/pick-unhandled-fire.ts';
 import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
 import { buildTimerReferences } from '../timers/build-timer-references.ts';
@@ -17,8 +18,9 @@ export interface Arming {
   readonly schedule: RepeatSchedule;
   readonly payload: JsonObject;
 
-  // The next time comes after this one.
+  // The next time comes after this one, and after the local date and time in this key.
   readonly afterMs: number;
+  readonly handledKey: string | null;
 
   // Why it arms, for activity.
   readonly reason: 'set' | 'fired' | 'passed' | 'skipped' | 'moved-zone';
@@ -38,7 +40,7 @@ export async function writeRepeatArmed(
   const followsUser = arming.schedule.zone === 'owner';
   const zone = followsUser ? await readZone(tx.wired) : arming.schedule.zone;
   const schedule = toNormalizedSchedule(arming.schedule);
-  let next = pickScheduleFire(repeat.key, schedule, arming.afterMs, zone);
+  let next = pickUnhandledFire(repeat.key, schedule, arming, zone);
 
   for (let tried = 0; next !== null; tried += 1) {
     invariant(tried < MAX_FIRED_TIMES, () => `${repeat.key} found only times already handled`);
@@ -73,6 +75,7 @@ export async function writeRepeatArmed(
     references: buildTimerReferences(copies),
     clear: {
       afterMs: arming.afterMs,
+      handledKey: arming.handledKey,
       slotMs: next?.scheduledFor ?? null,
       timerKey: next?.dedupeKey ?? null,
       zone: followsUser ? zone : null,

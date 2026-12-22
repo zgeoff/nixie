@@ -1,7 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { pickDueFire } from '../schedule/pick-due-fire.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type { HandlerOutcome, TimersScope } from '../types.ts';
+import { pickRepeatStep } from './pick-repeat-step.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
 import type { RepeatRow } from './read-repeat.ts';
 import { writeRepeatArmed } from './write-repeat-armed.ts';
@@ -26,8 +26,7 @@ export interface RepeatDue {
 
 const DONE: HandlerOutcome = { kind: 'returned', value: { kind: 'done' } };
 
-// Decides what the newest time that came due does: the times before it were missed, and one that is
-// too late for its schedule passes in silence. Then it arms the next.
+// Hands the newest time that came due to its feature, or lets it pass, then arms the next.
 export async function runRepeatDue(
   tx: WriteTx<TimersScope>,
   readZone: ReadZone,
@@ -39,37 +38,30 @@ export async function runRepeatDue(
 
   const zone = content.schedule.zone === 'owner' ? await readZone(tx.wired) : content.schedule.zone;
 
-  const step = pickDueFire({
-    key: repeat.key,
-    timing: { schedule: content.schedule },
-    afterMs: pickCountedFromMs(repeat),
+  const step = pickRepeatStep({
+    repeat,
+    schedule: content.schedule,
+    dueAtMs: due.dueAtMs,
     zone,
     nowMs: tx.nowMs,
   });
 
-  // The zone moved under the timer, so its time is no longer one of the schedule's.
   if (step.kind === 'none') {
     await writeRepeatArmed(tx, readZone, {
       repeat,
       ...content,
-      afterMs: repeat.after_ms,
+      afterMs: Math.min(repeat.after_ms, tx.nowMs),
+      handledKey: repeat.handled_key,
       reason: 'moved-zone',
     });
 
     return DONE;
   }
 
-  // A time the user moved comes however late, until the one after it is due.
-  const isPostponed = repeat.is_postponed === 1 && step.slot.scheduledFor === repeat.slot_ms;
-  const isFired = step.kind === 'fire' || isPostponed;
-
-  const outcome = isFired
-    ? await due.run({
-        key: repeat.key,
-        dueAtMs: isPostponed ? due.dueAtMs : step.slot.scheduledFor,
-        missed: step.missedCount,
-      })
-    : DONE;
+  const outcome =
+    step.kind === 'fire'
+      ? await due.run({ key: repeat.key, dueAtMs: step.dueAtMs, missed: step.missed })
+      : DONE;
 
   if (outcome.kind === 'threw' || outcome.value.kind === 'retry') {
     return outcome;
@@ -81,21 +73,13 @@ export async function runRepeatDue(
     await writeRepeatArmed(tx, readZone, {
       repeat,
       ...content,
-      afterMs: step.slot.scheduledFor,
-      reason: isFired ? 'fired' : 'passed',
+      afterMs: step.handled.scheduledFor,
+      handledKey: step.handled.dedupeKey,
+      reason: step.kind === 'fire' ? 'fired' : 'passed',
     });
   }
 
   return outcome;
-}
-
-// Arming passed over each time before the armed one, such as a local date that fired in another zone,
-// so none of them was missed. A time the user moved stays when the zone changes, and then the armed
-// time is one of the old zone's.
-function pickCountedFromMs(repeat: RepeatRow): number {
-  return repeat.slot_ms === null || repeat.is_postponed === 1
-    ? repeat.after_ms
-    : repeat.slot_ms - 1;
 }
 
 // Whether the repeat still holds the timer that came due. A feature that cancelled the repeat, set it
