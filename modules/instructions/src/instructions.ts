@@ -3,6 +3,7 @@ import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { normalizeInstructions } from './definitions/normalize-instructions.ts';
+import { buildPromptRegistry } from './prompt/build-prompt-registry.ts';
 import { collectOverrideIssues } from './prompt/collect-override-issues.ts';
 import { renderPrompt } from './prompt/render-prompt.ts';
 import { changeInputSchema, changeRefusalSchema, readOutputSchema } from './schema/constants.ts';
@@ -12,7 +13,12 @@ import type { PromptBody } from './schema/prompt-body-schema.ts';
 import { createCurrentBodies } from './state/create-current-bodies.ts';
 import { createPromptVersions } from './state/create-prompt-versions.ts';
 import type { InstructionsTables } from './state/create-prompt-versions.ts';
-import type { PromptContexts, PromptOverrides } from './types.ts';
+import type {
+  InstructionsOptions,
+  PromptContexts,
+  PromptOverrides,
+  PromptRegistry,
+} from './types.ts';
 
 interface InstructionsScope {
   readonly name: 'instructions';
@@ -35,7 +41,8 @@ const READ_IMPACT = {
 
 // The owner's persona and prompt overrides, each a versioned item that only the owner changes, and
 // the prompts rendered from them. One per host.
-export function instructions() {
+export function instructions(options: InstructionsOptions = {}) {
+  const registry = buildPromptRegistry(options);
   const prompts = createPromptVersions();
 
   const kit = defineFeature<InstructionsTables>()({
@@ -82,7 +89,7 @@ export function instructions() {
       input: changeInputSchema,
       output: z.strictObject({ version: z.int() }),
       refusal: changeRefusalSchema,
-      check: (input) => collectChangeIssues(input),
+      check: (input) => collectChangeIssues(registry, input),
       impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
       describe: (input) => describeChange(input),
       apply: async (tx, input) => {
@@ -159,12 +166,17 @@ export function instructions() {
     renderSession: (context: Omit<PromptContexts['session'], 'persona'>) => {
       const held = collectHeld();
 
-      return renderPrompt('session', { ...context, persona: held.persona }, held.overrides);
+      return renderPrompt(
+        registry,
+        'session',
+        { ...context, persona: held.persona },
+        held.overrides,
+      );
     },
     renderTask: (context: Omit<PromptContexts['task'], 'persona'>) => {
       const held = collectHeld();
 
-      return renderPrompt('task', { ...context, persona: held.persona }, held.overrides);
+      return renderPrompt(registry, 'task', { ...context, persona: held.persona }, held.overrides);
     },
     readOverrides: (): PromptOverrides => collectHeld().overrides,
   };
@@ -193,9 +205,15 @@ function toReadOutput(stored: readonly StoredPrompt[]): ReadOutput {
   };
 }
 
-function collectChangeIssues(input: ChangeInput): readonly InvalidInput[] {
+function collectChangeIssues(
+  registry: PromptRegistry,
+  input: ChangeInput,
+): readonly InvalidInput[] {
   return input.kind === 'override'
-    ? collectOverrideIssues(input.prompt, { parts: input.parts, template: input.template })
+    ? collectOverrideIssues(registry, input.prompt, {
+        parts: input.parts,
+        template: input.template,
+      })
     : [];
 }
 

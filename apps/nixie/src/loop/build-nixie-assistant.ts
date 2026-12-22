@@ -17,10 +17,10 @@ import type {
   NixieAssistantOptions,
   buildNixieAssistantFeatures,
 } from './build-nixie-assistant-features.ts';
+import { collectFeatureNames } from './collect-feature-names.ts';
 import { NOTICE_SENDER } from './constants.ts';
 import { makeBoundCapability } from './make-bound-capability.ts';
 import { makeNoticeOutbox } from './make-notice-outbox.ts';
-import { pickWiredPlaces } from './pick-wired-places.ts';
 import { readRoleModel } from './read-role-model.ts';
 
 // What the capabilities table gives the assistant, read as the assistant is built.
@@ -64,7 +64,7 @@ export function buildNixieAssistant(
     return held.capability;
   });
 
-  const places = pickWiredPlaces(conversationReach);
+  const features = collectFeatureNames(conversationReach);
 
   const regularOperations = {
     ...built.keeping.operations,
@@ -95,7 +95,7 @@ export function buildNixieAssistant(
     inbox,
     capability,
     { ...options, readFile: built.readMessageFile },
-    () => built.instructing.renderSession({ owner: { name: ownerName }, places }),
+    () => built.instructing.renderSession({ owner: { name: ownerName }, features }),
   );
 
   const source = options.model;

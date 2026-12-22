@@ -33,3 +33,20 @@ export interface EndedTurn {
   readonly calls: readonly EndedCall[];
   readonly afterMessageID: string | null;
 }
+
+export interface OutboxEntry {
+  readonly clientMessageID: string;
+  readonly text: string;
+
+  // the zone and the clock of the device as the message was sent, which a retry keeps
+  readonly zone: string;
+  readonly writtenAtMs: number;
+  readonly status: 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
+  readonly failures: number;
+
+  // set once nixie took the message
+  readonly messageID?: string;
+  readonly retryAt?: number;
+  readonly reason?: string;
+  readonly isHeld?: boolean;
+}

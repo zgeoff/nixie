@@ -16,7 +16,7 @@ import type { ReminderOptions, RemindersScope, RemindersTables } from './types.t
 // One-time reminders. Each occurrence sets a time on the timers service; deliver hands a due
 // occurrence to the receiver, in the timer's transaction. Each call builds its own kit, so every
 // host installs a fresh reminders feature.
-export function reminders(options: ReminderOptions) {
+export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
     subjects: { reminder: { shortIDPrefix: 'rem' } },

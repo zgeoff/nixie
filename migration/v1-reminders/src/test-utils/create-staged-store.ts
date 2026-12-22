@@ -4,7 +4,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { importEvents } from '@heynixie/events/import';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
-import { reminders } from '@heynixie/reminders';
+import { createReminders } from '@heynixie/reminders';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { timers } from '@heynixie/timers';
@@ -32,7 +32,7 @@ export async function createStagedStore() {
 
   invariant(timerOwner !== undefined, 'the timers service owns its tables');
 
-  const reminding = reminders({
+  const reminding = createReminders({
     deliver: () => Promise.resolve({ kind: 'accepted', receipt: 'unused' }),
     readZone: () => 'UTC',
     seesAll: () => true,

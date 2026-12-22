@@ -139,6 +139,10 @@ export interface Operations {
       readonly text: string;
       readonly key?: string;
       readonly files?: readonly string[];
+      readonly zone?: string;
+
+      // field: time
+      readonly writtenAtMs?: number;
     };
     readonly output: {
       readonly messageID: string;

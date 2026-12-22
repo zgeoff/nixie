@@ -19,6 +19,7 @@ async function setupTest() {
     store: testHost.store,
     owner: testHost.capability(),
     readEvents: () => readLogEvents(testHost.store),
+    readKindPayloads: testHost.readKindPayloads,
     restart: async (projectionVersion: string | null) => {
       const next = conversation();
 
@@ -157,6 +158,35 @@ test('it leaves no trace of forgotten text in the database', async () => {
     holdsKind: stored.includes('conversation.posted'),
     holdsText: stored.includes('sentinel-copper-teapot-5821'),
   }).toStrictEqual({ holdsKind: true, holdsText: false });
+});
+
+test('it erases the zone and the written time of a forgotten message with its words', async () => {
+  const ctx = await setupTest();
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'My door code is 4417',
+    zone: 'Sentinel/Copper_Teapot',
+    writtenAtMs: 1_799_999_123_457,
+  });
+
+  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(posted).messageID });
+
+  const messages = await ctx.readKindPayloads('conversation.posted');
+  const [postAction] = await ctx.readKindPayloads('kernel.action-started');
+
+  const stored = Buffer.from(ctx.store.readBytes()).toString('latin1');
+
+  expect({
+    messages,
+    postAction,
+    holdsZone: stored.includes('Sentinel/Copper_Teapot'),
+    holdsWrittenTime: stored.includes('1799999123457'),
+  }).toStrictEqual({
+    messages: [{ kind: 'erased', erasedAtMs: 1_800_000_000_000 }],
+    postAction: { kind: 'erased', erasedAtMs: 1_800_000_000_000 },
+    holdsZone: false,
+    holdsWrittenTime: false,
+  });
 });
 
 test('it reports a message forgotten twice as already forgotten', async () => {

@@ -20,7 +20,7 @@ import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type { TimerLine } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { tasks } from './tasks.ts';
+import { createTasks } from './create-tasks.ts';
 import { buildBenchFeature } from './test-utils/build-bench-feature.ts';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from './types.ts';
 
@@ -72,7 +72,7 @@ async function setupTest() {
   // One source for every boot, so each restart draws a boot ID of its own, as each process does.
   const ids = createTestIDs();
 
-  const buildParts = () => {
+  const createParts = () => {
     const bench = buildBenchFeature();
     const timing = buildTimerBench(() => live.testHost);
     const makeCapability = createDeferred<MakeCapability>();
@@ -80,7 +80,7 @@ async function setupTest() {
 
     runtime.resolve({ eraseTranscript: bench.eraseTranscript });
 
-    const delegating = tasks({
+    const delegating = createTasks({
       makeCapability,
       runtime,
       ids,
@@ -113,7 +113,7 @@ async function setupTest() {
     return { bench, makeCapability, delegating, timing };
   };
 
-  const firstParts = buildParts();
+  const firstParts = createParts();
 
   const firstHost = await startTestHost({
     features: [firstParts.delegating.feature, firstParts.bench.feature],
@@ -185,7 +185,7 @@ async function setupTest() {
 
   return {
     restart: async () => {
-      const parts = buildParts();
+      const parts = createParts();
 
       const next = await live.testHost.restart(
         [parts.delegating.feature, parts.bench.feature],
@@ -2859,7 +2859,7 @@ test('it refuses to build the tasks feature when a task tool is missing from the
   const bench = buildBenchFeature();
 
   expect(() =>
-    tasks({
+    createTasks({
       makeCapability: createDeferred<MakeCapability>(),
       runtime: createDeferred<TranscriptEraser>(),
       ids: createTestIDs(),

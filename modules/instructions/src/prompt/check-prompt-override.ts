@@ -1,4 +1,4 @@
-import type { PromptID, PromptOverride } from '../types.ts';
+import type { PromptID, PromptOverride, PromptRegistry } from '../types.ts';
 import { collectAcceptedPaths } from './collect-accepted-paths.ts';
 import { collectTemplatePaths } from './collect-template-paths.ts';
 import { RETIRED_NAMES } from './constants.ts';
@@ -9,11 +9,12 @@ export interface PromptOverrideProblem {
 }
 
 export function checkPromptOverride(
+  registry: PromptRegistry,
   id: PromptID,
   override: PromptOverride,
 ): readonly PromptOverrideProblem[] {
   const partProblems = Object.entries(override.parts).flatMap(([part, text]) => {
-    const accepted = collectAcceptedPaths(id, part);
+    const accepted = collectAcceptedPaths(registry, id, part);
 
     return collectUnknownPaths(text, accepted).map((path) => ({
       part,
@@ -21,7 +22,7 @@ export function checkPromptOverride(
     }));
   });
 
-  const accepted = collectAcceptedPaths(id, null);
+  const accepted = collectAcceptedPaths(registry, id, null);
 
   const templateProblems =
     override.template === null

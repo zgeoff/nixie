@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
+import { buildPromptRegistry } from './build-prompt-registry.ts';
 import { renderPrompt } from './render-prompt.ts';
 
 test('it renders the frame with the task name and the report rule, with no persona and no brief', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -20,6 +22,7 @@ test('it renders the frame with the task name and the report rule, with no perso
 test('it puts a persona before the frame', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: 'You are Pip.',
@@ -36,12 +39,14 @@ test('it renders the same prompt whatever the brief says, so every turn of a tas
 
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       { persona: '', owner, task: { name: 'Plan', brief: 'One brief.', restsBetweenRuns: false } },
       {},
     ),
   ).toBe(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -56,6 +61,7 @@ test('it renders the same prompt whatever the brief says, so every turn of a tas
 test('it resolves the brief path of an override to the brief, and keeps template slots in it as text', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -72,6 +78,7 @@ test('it resolves the brief path of an override to the brief, and keeps template
 test('it resolves the report target path of a v1 override to nothing, since a report always goes to the conversation', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -93,6 +100,7 @@ test('it resolves the report target path of a v1 override to nothing, since a re
 test('it ends with the rules for message elements and for text from outside nixie', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -109,6 +117,7 @@ test('it ends with the rules for message elements and for text from outside nixi
 test('it tells a task that rests between runs that its answer ends this run, and that a later message waits for the next', () => {
   expect(
     renderPrompt(
+      buildPromptRegistry({}),
       'task',
       {
         persona: '',
@@ -124,6 +133,7 @@ test('it tells a task that rests between runs that its answer ends this run, and
 
 test('it tells a one-off task nothing about runs, and that its answer ends the task', () => {
   const prompt = renderPrompt(
+    buildPromptRegistry({}),
     'task',
     {
       persona: '',

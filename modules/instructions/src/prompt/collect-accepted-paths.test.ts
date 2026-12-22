@@ -1,21 +1,33 @@
 import { expect, test } from 'bun:test';
+import { buildPromptRegistry } from './build-prompt-registry.ts';
 import { collectAcceptedPaths } from './collect-accepted-paths.ts';
 
 test("it accepts the prompt's own paths and no part in its first part", () => {
-  expect(collectAcceptedPaths('session', 'persona')).toStrictEqual(['persona', 'owner.name']);
+  expect(collectAcceptedPaths(buildPromptRegistry({}), 'session', 'persona')).toStrictEqual([
+    'persona',
+    'owner.name',
+  ]);
 });
 
 test('it accepts each earlier part in a later part', () => {
-  expect(collectAcceptedPaths('session', 'safety')).toStrictEqual([
+  expect(
+    collectAcceptedPaths(
+      buildPromptRegistry({
+        places: {
+          placementSeed: { text: 'Seeds.', features: ['seeds'] },
+          placementTool: { text: 'Tools.', features: ['shed'] },
+        },
+      }),
+      'session',
+      'safety',
+    ),
+  ).toStrictEqual([
     'persona',
     'owner.name',
     'parts.persona',
     'parts.conversation',
-    'parts.placementMemory',
-    'parts.placementReminder',
-    'parts.placementSkill',
-    'parts.placementNote',
-    'parts.placementTask',
+    'parts.placementSeed',
+    'parts.placementTool',
     'parts.placement',
     'parts.output',
     'parts.safetyDelivered',
@@ -23,7 +35,7 @@ test('it accepts each earlier part in a later part', () => {
 });
 
 test('it accepts every part in the template', () => {
-  expect(collectAcceptedPaths('task', null)).toStrictEqual([
+  expect(collectAcceptedPaths(buildPromptRegistry({}), 'task', null)).toStrictEqual([
     'persona',
     'owner.name',
     'task.name',
@@ -40,7 +52,7 @@ test('it accepts every part in the template', () => {
 });
 
 test('it fails on a part that the prompt does not have', () => {
-  expect(() => collectAcceptedPaths('task', 'tone')).toThrowWithMessage(
+  expect(() => collectAcceptedPaths(buildPromptRegistry({}), 'task', 'tone')).toThrowWithMessage(
     Error,
     'Invariant failed: the task prompt has no part tone',
   );

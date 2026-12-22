@@ -2,21 +2,30 @@ interface PromptOwner {
   readonly name: string;
 }
 
-// The features whose tools the model has, so the prompt tells it where to put things only for the
-// places it can reach.
-export interface WiredPlaces {
-  readonly memory: boolean;
-  readonly reminders: boolean;
-  readonly skills: boolean;
-  readonly notebook: boolean;
-  readonly tasks: boolean;
+// A part of the session prompt that the distribution words. It shows when the model can reach one of
+// its features.
+export interface FeaturePart {
+  readonly text: string;
+  readonly features: readonly string[];
+}
+
+export interface InstructionsOptions {
+  // Where the model puts things, each a part by its name, in the order the prompt lists them. Pass
+  // every place at each start, whatever the model reaches, because an override of a part that is
+  // missing here is refused. A place can't take the name of one of the prompt's own parts.
+  readonly places?: Readonly<Record<string, FeaturePart>>;
+
+  // The rule for messages that a feature delivers, which ends the safety part.
+  readonly safetyDelivered?: FeaturePart;
 }
 
 export interface PromptContexts {
   readonly session: {
     readonly persona: string;
     readonly owner: PromptOwner;
-    readonly places: WiredPlaces;
+
+    // The features whose tools the model has.
+    readonly features: readonly string[];
   };
   readonly task: {
     readonly persona: string;
@@ -32,6 +41,8 @@ export interface PromptContexts {
 }
 
 export type PromptID = keyof PromptContexts;
+
+export type PromptRegistry = { readonly [ID in PromptID]: PromptEntry<PromptContexts[ID]> };
 
 interface PromptPart<Context> {
   readonly text: string;

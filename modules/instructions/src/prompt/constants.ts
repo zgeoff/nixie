@@ -1,3 +1,6 @@
+import type { PromptID } from '../types.ts';
+
+export const PROMPT_IDS = ['session', 'task'] as const satisfies readonly PromptID[];
 export const TEMPLATE_PATH_PATTERN = /\{\{(?<path>.*?)\}\}/gu;
 
 // The v1 slots and parts that this release dropped, with how to fix an override that uses one.
