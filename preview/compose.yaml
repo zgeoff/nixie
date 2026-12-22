@@ -45,11 +45,11 @@ services:
       NIXIE_IMPD_TOKEN_PATH: /data/placeholder
       NIXIE_MODEL_IMAGE: preview@sha256:0000000000000000000000000000000000000000000000000000000000000000
       # On a host with a credential broker, the model calls go through the broker's proxy, which adds
-      # the credential on the way out. The proxy and its CA bundle come from the host's environment,
-      # so every compose command here builds the same container. A host without them leaves each
-      # variable empty, and Bun ignores an empty one.
+      # the credential on the way out. The proxy, the hosts that skip it and the CA bundle come from
+      # the host's environment, so every compose command here builds the same container. A host
+      # without them leaves each variable empty, and Bun ignores an empty one.
       HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: localhost,127.0.0.1,::1
+      NO_PROXY: ${NO_PROXY:-}
       SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
       NODE_EXTRA_CA_CERTS: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
     volumes:
