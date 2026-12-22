@@ -27,6 +27,7 @@ import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
 import { renderOutsideText } from '../tools/render/render-outside-text.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
 import { NOTICE_SENDER } from './constants.ts';
+import { SESSION_PARTS } from './session-parts.ts';
 
 // Where each request's model comes from: the role's effective profile in the models feature, and
 // a provider built for that profile.
@@ -99,7 +100,7 @@ export function buildNixieAssistantFeatures(
     giveFiles: options.files.give,
   });
 
-  const instructing = instructions();
+  const instructing = instructions(SESSION_PARTS);
 
   const reminding = reminders({
     deliver: inbox.deliverFrom('reminders'),

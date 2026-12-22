@@ -1,6 +1,6 @@
 import type { PromptID, PromptOverrides } from '../types.ts';
 import { collectTemplatePaths } from './collect-template-paths.ts';
-import { PROMPT_IDS } from './prompt-registry.ts';
+import { PROMPT_IDS } from './constants.ts';
 
 export interface PromptWithoutSafety {
   readonly id: PromptID;

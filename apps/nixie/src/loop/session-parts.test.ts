@@ -1,23 +1,11 @@
 import { expect, test } from 'bun:test';
 import { instructions } from '@heynixie/instructions';
-import { pickWiredPlaces } from './pick-wired-places.ts';
-
-test('it marks a place wired when the reach holds one of its operations', () => {
-  expect(pickWiredPlaces(['skills.read', 'time.now'])).toStrictEqual({
-    memory: false,
-    reminders: false,
-    skills: true,
-    notebook: false,
-    tasks: false,
-  });
-});
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { SESSION_PARTS } from './session-parts.ts';
 
 test('it renders the whole session prompt for memory alone', () => {
   expect(
-    instructions().renderSession({
-      owner: { name: 'Robin' },
-      places: pickWiredPlaces(['memory.recall']),
-    }),
+    instructions(SESSION_PARTS).renderSession({ owner: { name: 'Robin' }, features: ['memory'] }),
   ).toBe(
     `Where you put things:
 - Store a fact in memory: something about Robin, a deal between you, something that happened, or something about you. One fact per item.
@@ -30,12 +18,25 @@ A \`<system-message>\` element and an \`<owner-message>\` element come from nixi
   );
 });
 
-test('it leaves a place unwired when only a feature with a longer name shares its prefix', () => {
-  expect(pickWiredPlaces(['memory-extra.read', 'tasksets.list'])).toStrictEqual({
-    memory: false,
-    reminders: false,
-    skills: false,
-    notebook: false,
-    tasks: false,
+test('it keeps the name and the order of each part an override can name', async () => {
+  const testHost = await startTestHost({ features: [instructions(SESSION_PARTS).feature] });
+
+  const changed = await testHost.capability().act('instructions.change', {
+    kind: 'override',
+    prompt: 'session',
+    parts: { greeting: 'Hello.' },
+    template: null,
+    base: null,
+  });
+
+  expect(changed).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['parts', 'greeting'],
+        message:
+          'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementNote, placementTask, placement, output, safetyDelivered, safety',
+      },
+    ],
   });
 });

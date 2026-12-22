@@ -374,7 +374,7 @@ test("it converts the owner's persona, session override and listed skill through
 
   const rendered = ctx.instructing.renderSession({
     owner: { name: 'Robin' },
-    places: { memory: false, reminders: false, skills: false, notebook: false, tasks: false },
+    features: [],
   });
 
   expect({ report, listed, rendered }).toStrictEqual({

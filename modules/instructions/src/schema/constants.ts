@@ -1,6 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PROMPT_IDS } from '../prompt/prompt-registry.ts';
+import { PROMPT_IDS } from '../prompt/constants.ts';
 
 const baseSchema = z
   .int()

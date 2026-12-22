@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PROMPT_IDS } from '../prompt/prompt-registry.ts';
+import { PROMPT_IDS } from '../prompt/constants.ts';
 
 const personaBodySchema = z.strictObject({ kind: z.literal('persona'), text: z.string() });
 

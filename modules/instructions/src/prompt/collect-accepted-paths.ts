@@ -1,10 +1,13 @@
 import invariant from 'tiny-invariant';
-import type { PromptID } from '../types.ts';
-import { promptRegistry } from './prompt-registry.ts';
+import type { PromptID, PromptRegistry } from '../types.ts';
 
 // A part reads the prompt's paths and the parts before it; the template reads every part.
-export function collectAcceptedPaths(id: PromptID, part: string | null): readonly string[] {
-  const entry = promptRegistry[id];
+export function collectAcceptedPaths(
+  registry: PromptRegistry,
+  id: PromptID,
+  part: string | null,
+): readonly string[] {
+  const entry = registry[id];
   const partNames = Object.keys(entry.parts);
 
   if (part === null) {
