@@ -64,7 +64,7 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools, which v2 lacks. v2's file_send tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools, which v2 lacks. For good, v2's file_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
         "feature": "skills, images, the computer and mail, until their ports"
@@ -852,7 +852,7 @@
       ]
     },
     {
-      "what": "v1 and v2 name the memory tool and show its result differently in a late result. v1 numbers the message too, and gives the attempt",
+      "what": "v1 and v2 name the memory tool and show its result differently in a late result. For good, v2 also names who approved the action, and leaves out v1's message number, attempt and fence round the user's own data",
       "why": { "kind": "feature", "feature": "memory, until its port" },
       "parts": [
         {
