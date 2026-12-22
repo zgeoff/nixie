@@ -29,6 +29,11 @@ export async function runVerifyHarness(): Promise<void> {
     stopped.abort();
   });
 
+  // The wait comes last, so a slow Docker holds up nothing else that the stop does.
+  const removal = { wait: (): Promise<void> => Promise.resolve() };
+
+  stack.defer(() => removal.wait());
+
   const folder = await mkdtemp(join(tmpdir(), 'nixie-verify-'));
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
@@ -52,9 +57,11 @@ export async function runVerifyHarness(): Promise<void> {
 
   const nixie = await spawnNixie({ folder, modelURL: model.url, hasCode });
 
-  // The stop ends a removal that nixie had begun too, and only the store says which are its own.
+  // A stop in the middle of a code run ends nixie before it removes the container.
   if (hasCode) {
-    stack.defer(() => removeNixieContainers(nixie.dataPath));
+    stack.defer(() => {
+      removal.wait = removeNixieContainers(nixie.dataPath);
+    });
   }
 
   stack.defer(nixie.stop);
