@@ -22,12 +22,21 @@ export function buildResultExpiryLoop(
     name: RESULT_EXPIRY_LOOP,
     everyMs: EXPIRE_EVERY_MS,
     work: async (atMs) => {
-      for (let isDone = false; !isDone;) {
-        refuseFenced(fence);
+      let hasExpired = false;
 
-        const due = await fence.hold(() => writeExpiredResults(context, atMs - keptMs, atMs));
+      try {
+        for (let isDone = false; !isDone;) {
+          refuseFenced(fence);
 
-        isDone = due < BATCH;
+          const due = await fence.hold(() => writeExpiredResults(context, atMs - keptMs, atMs));
+
+          isDone = due < BATCH;
+          hasExpired ||= due > 0;
+        }
+      } finally {
+        if (hasExpired) {
+          await context.store.scrub();
+        }
       }
     },
   };

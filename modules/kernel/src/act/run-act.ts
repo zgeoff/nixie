@@ -317,7 +317,7 @@ async function writeCalledOff(
   if (action.claimed !== null) {
     await writeActionOrStop(deps, {
       ...action,
-      before: { kind: 'failed', reason: CALLED_OFF_REASON },
+      before: { kind: 'failed', reason: CALLED_OFF_REASON, reads: [] },
     });
   }
 
@@ -333,7 +333,7 @@ function isForgotten(deps: ActDeps, run: CauseRun): boolean {
 function writeForgotten(deps: ActDeps, action: Omit<NewAction, 'before'>): Promise<ActionResult> {
   return writeActionOrStop(deps, {
     ...action,
-    before: { kind: 'failed', reason: FORGOTTEN_REASON },
+    before: { kind: 'failed', reason: FORGOTTEN_REASON, reads: [] },
   });
 }
 

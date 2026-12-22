@@ -83,7 +83,7 @@ test.each([
 });
 
 test('it reads a failed judgement as not routine', () => {
-  const judged = { kind: 'failed', reason: 'no impact' } as const;
+  const judged = { kind: 'failed', reason: 'no impact', reads: [] } as const;
 
   expect(isRoutine({ inspection: true, once: null }, judged, false)).toBe(false);
 });

@@ -46,9 +46,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 
 - Write `description` for the model. It is the one place for when and how the model uses the
   operation, and the regular tool's description is this text, word for word.
-- Write `describe` for the user. It draws the account of one action that a question shows, and the
-  model never reads it. `describeRefusal` is the sentence a client shows for a refusal, which the
-  model never reads either.
+- Write `describe` for the user. It draws the account of one action that a question shows, and
+  `describeRefusal` is the sentence a client shows for a refusal. The model reads neither.
 - Declare `impact` truthfully, because the policy rules on it: whether the call changes data, can be
   undone, reaches an outside destination or widens access.
 - Give each input field a `describe()` in the zod schema. The regular tool's input schema carries it
@@ -69,8 +68,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
-  on. A forget of the subject also erases the results drawn from it.
-- Expect a forget to leave in place a result drawn only from the feature's own tables.
+  on. A refused or failed result counts only what the action read. A forget of the subject also
+  erases the results drawn from it. It leaves a result drawn only from the feature's own tables.
 - Expect a forget to cut off an action still running when the forget commits. When the action's
   cause holds an erased subject, the kernel aborts the prepare's signal once. When the action read
   one, the kernel keeps no result at commit. Either way the action ends failed, the cause records no
@@ -79,7 +78,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
-  approves something they didn't see. Set `basis` for a change that no field shows.
+  approves something they didn't see. Set `basis` for a change that no field shows. Return words for
+  an item that is gone, because activity keeps a new drawing if `apply` forgets one `describe` read.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild
   from the log gives the same rows.

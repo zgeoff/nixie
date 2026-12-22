@@ -376,7 +376,7 @@ async function writeApproved(
       ktx,
       request.actionID,
       { kind: 'failed', actionID: request.actionID, reason: judged.reason },
-      approved.prepared.reads,
+      [...approved.prepared.reads, ...judged.reads],
     );
   }
 

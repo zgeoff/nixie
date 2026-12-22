@@ -112,7 +112,7 @@ export async function applyAction(
 
   // Drawn before apply changes what the words name. A read inside nixie keeps no words, so a turn's
   // own reads add nothing to the log.
-  const drawn =
+  let drawn =
     request.impact.changesData || request.impact.destinations.length > 0
       ? await drawDescription(deps, ktx.tx, request.installed, request.value)
       : null;
@@ -215,6 +215,12 @@ export async function applyAction(
     );
   } finally {
     markWaitStage(request.marks, null);
+  }
+
+  const hasErasedWords = await readHasErased(deps, ktx, drawn?.reads ?? []);
+
+  if (hasErasedWords) {
+    drawn = await drawDescription(deps, ktx.tx, request.installed, request.value);
   }
 
   await keepWords(applied.privacy.isPrivate === true);
@@ -375,6 +381,22 @@ function hasForgottenRead(reads: readonly SubjectRef[], erased: readonly Subject
   return reads.some((read) =>
     erased.some((subject) => subject.type === read.type && subject.id === read.id),
   );
+}
+
+async function readHasErased(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  subjects: readonly SubjectRef[],
+): Promise<boolean> {
+  for (const subject of subjects) {
+    const isErased = await deps.context.log.readIsErased(ktx.tx, subject);
+
+    if (isErased) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function buildAppliedResult(

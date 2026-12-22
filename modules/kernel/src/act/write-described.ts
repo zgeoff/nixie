@@ -7,7 +7,8 @@ export interface DescribedAction {
   readonly actionID: ActionID;
   readonly installed: InstalledOperation;
 
-  // Drawn before the action ran, while what it names was still there to read.
+  // Drawn before the action ran, while what it names was still there to read, or again once the
+  // action erased some of that.
   readonly description: Question['description'];
   readonly reads: readonly SubjectRef[];
   readonly isPrivate: boolean;

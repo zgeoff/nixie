@@ -140,7 +140,7 @@ export function createActions(deps: ActDeps): KernelActions {
       }
 
       if (checked.kind === 'failed') {
-        return { ...checked, actionID };
+        return { kind: 'failed', actionID, reason: checked.reason };
       }
 
       return {

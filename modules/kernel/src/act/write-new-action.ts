@@ -167,7 +167,12 @@ async function writeAfterStart(
   const before = action.before;
 
   if (before.kind === 'failed') {
-    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: before.reason }, []);
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: before.reason },
+      before.reads,
+    );
   }
 
   if (before.kind === 'revoked') {
@@ -276,12 +281,10 @@ async function writeAtCommit(
   }
 
   if (judged.kind === 'failed') {
-    return writeSettled(
-      ktx,
-      actionID,
-      { kind: 'failed', actionID, reason: judged.reason },
-      prepared.reads,
-    );
+    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: judged.reason }, [
+      ...prepared.reads,
+      ...judged.reads,
+    ]);
   }
 
   await writeRuled(ktx, {

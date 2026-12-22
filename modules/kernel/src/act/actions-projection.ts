@@ -17,7 +17,7 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: '9',
+  version: '10',
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -163,9 +163,14 @@ async function writeActionEvent(
       .execute();
   }
 
-  const sources = clear.sources ?? [];
+  // A refusal or a failure can quote anything the action read.
+  const quoted = clear.state === 'refused' || clear.state === 'failed' ? clear.reads : [];
 
-  if (sources.length > 0) {
+  // An older refusal names its reads as sources too, and one insert of both can pass the store's
+  // limit on values.
+  const batches = [clear.sources ?? [], quoted].filter((batch) => batch.length > 0);
+
+  for (const sources of batches) {
     await db
       .insertInto('kernel_action_sources')
       .values(

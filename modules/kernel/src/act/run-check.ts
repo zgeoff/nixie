@@ -19,7 +19,13 @@ export type Checked =
       // what the check read, which a forget of any of them follows to the stored refusal
       readonly reads: readonly SubjectRef[];
     }
-  | { readonly kind: 'failed'; readonly reason: string };
+  | {
+      readonly kind: 'failed';
+      readonly reason: string;
+
+      // what the check read, which the reason can quote
+      readonly reads: readonly SubjectRef[];
+    };
 
 interface CheckRequest {
   readonly installed: InstalledOperation;
@@ -73,6 +79,7 @@ export async function runCheck(
       return {
         kind: 'failed',
         reason: `the ${inputCheck.service} service failed to check the input of ${installed.name}: ${describeError(error)}`,
+        reads,
       };
     }
   }
@@ -106,6 +113,7 @@ export async function runCheck(
     return {
       kind: 'failed',
       reason: `the check of ${installed.name} failed: ${describeError(error)}`,
+      reads,
     };
   }
 }
