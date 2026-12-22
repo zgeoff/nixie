@@ -41,6 +41,55 @@ test('it says older backups keep a note on the card that forgets it', () => {
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
 });
 
+test('it takes the words nixie erased off the card once you approve its forget', () => {
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{
+        kind: 'answered',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'done', actionID: 'action-1', value: null },
+        },
+        choice: 'approve',
+      }}
+      question={buildMockQuestion({
+        operation: 'notebook.forget',
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Forget the note Shed keys',
+            fields: [{ label: 'Note', value: 'Shed keys' }],
+            approveLabel: 'Forget note',
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+  );
+
+  expect(rendered.getByText('Forget note')).toBeInTheDocument();
+  expect(rendered.queryByText(/Shed keys/u)).toBeNull();
+});
+
+test('it says that a question came from the conversation by name', async () => {
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled={false}
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] })}
+    />,
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: webModules },
+  );
+
+  await expect(
+    rendered.findByText(/It came from the conversation\./u),
+  ).resolves.toBeInTheDocument();
+});
+
 test('it says nothing of backups on the card that retires a note', () => {
   const rendered = render(
     <QuestionCard

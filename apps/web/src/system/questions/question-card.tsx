@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { match } from 'ts-pattern';
+import { P, isMatching, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
 import { runRead } from '../act/run-read.ts';
@@ -10,6 +10,7 @@ import { ActionContents } from '../activity/action-contents.tsx';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
@@ -20,6 +21,7 @@ import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
+import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { QuestionField } from './question-field.tsx';
@@ -230,7 +232,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const areChoicesOff = answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
   const isApprovable = canApproveQuestion(question);
-  const description = question.description.kind === 'drawn' ? question.description.value : null;
+  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
+  const isApproved = isApproval(outcome);
+
+  // Once the forget is done, the words it drew on the card are words nixie erased.
+  const description =
+    drawn !== null && isErasing && isDone(outcome)
+      ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
+      : drawn;
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
@@ -242,7 +251,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <div>
         <p className={title}>{description?.sentence ?? question.operation}</p>
         <p className={meta}>
-          {formatQuestionReason(question.reason)}. {names.asker} at{' '}
+          {formatSentenceStart(formatQuestionReason(question.reason))}. {names.asker} at{' '}
           <time dateTime={new Date(question.raisedAtMs).toISOString()}>
             {formatTime(question.raisedAtMs)}
           </time>
@@ -294,8 +303,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               <dt>{field.label}</dt>
               <dd>
                 <QuestionField
-                  draft={pickFieldDraft(field, drafts, isEditing)}
-                  field={field}
+                  draft={
+                    outcome?.kind === 'answered' ? null : pickFieldDraft(field, drafts, isEditing)
+                  }
+                  field={
+                    outcome?.kind === 'answered'
+                      ? pickAnsweredField(field, drafts, isApproved)
+                      : field
+                  }
                   isReadOnly={props.outcome !== null || answer.isPending}
                   onDraft={(value) => {
                     setDrafts(new Map(drafts).set(field.label, value));
@@ -415,6 +430,27 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         </div>
       ) : null}
     </section>
+  );
+}
+
+// Whether this page's answer approved the words on the card. A question that was already closed took
+// none of them.
+function isApproval(outcome: CardOutcome | null): boolean {
+  return isMatching(
+    {
+      kind: 'answered',
+      choice: 'approve',
+      answer: { kind: P.union('answered', 'held', 'not-run') },
+    },
+    outcome,
+  );
+}
+
+function isDone(outcome: CardOutcome | null): boolean {
+  return (
+    outcome?.kind === 'answered' &&
+    (outcome.answer.kind === 'answered' || outcome.answer.kind === 'closed') &&
+    outcome.answer.result?.kind === 'done'
   );
 }
 

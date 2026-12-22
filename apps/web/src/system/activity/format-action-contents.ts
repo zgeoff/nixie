@@ -1,6 +1,7 @@
 import type { OutputOf } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
 import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 
 type ReadAction = OutputOf<'kernel.result'>;
 
@@ -109,9 +110,5 @@ function formatResult(result: ReadAction['result']): Contents {
 }
 
 function toFullSentence(reason: string): string {
-  const [first = ''] = reason;
-
-  return first === ''
-    ? 'No reason given.'
-    : `${first.toUpperCase()}${reason.slice(1).replace(/\.$/u, '')}.`;
+  return reason === '' ? 'No reason given.' : `${formatSentenceStart(reason.replace(/\.$/u, ''))}.`;
 }

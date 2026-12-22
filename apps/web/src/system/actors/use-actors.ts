@@ -12,6 +12,9 @@ export interface Actors {
 }
 
 export interface ReadActors extends Actors {
+  // whether the labels are here, so an actor with none is truly unknown
+  readonly isLoaded: boolean;
+
   // whether the labels have loaded or failed
   readonly isSettled: boolean;
 }
@@ -31,6 +34,7 @@ export function useActors(): ReadActors {
   return {
     youID: you.id,
     labels: new Map((actors.data ?? []).map((actor) => [actor.id, actor.label])),
+    isLoaded: actors.data !== undefined,
     isSettled: hasFirstTryEnded(actors),
   };
 }

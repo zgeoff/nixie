@@ -19,10 +19,11 @@ interface HeldNames {
 // as they are, because a later read can bring a longer name that moves the buttons.
 export function useCardNames(question: Question, areSettled: boolean): CardNames {
   const actors = useActors();
+  const labels = actors.isLoaded ? actors.labels : null;
   const credits = question.reason.kind === 'ruling' ? question.reason.reason.credits : [];
 
   const names = {
-    asker: formatAsker(question.actorID, actors.youID, actors.labels),
+    asker: formatAsker(question.actorID, actors.youID, labels),
     causes: useSubjectNames(question.cause),
     credits: useSubjectNames(credits.map((credit) => credit.item)),
   };
