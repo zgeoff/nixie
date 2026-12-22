@@ -9,7 +9,6 @@ export const attachKey: unique symbol = Symbol('nixie.agent.attach');
 export interface RunningThreads<S extends Scope> {
   readonly options: ModelThreadsOptions<S>;
   readonly binding: UseBinding<S>;
-  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
 }
 
 export interface AgentPorts {
@@ -22,7 +21,12 @@ export interface AgentPorts {
 }
 
 export interface Attachable {
-  readonly [attachKey]: { readonly attach: (ports: AgentPorts) => () => void };
+  readonly [attachKey]: {
+    readonly attach: (ports: AgentPorts) => () => void;
+
+    // Interrupts a thread of the feature, or returns false for any other.
+    readonly interrupt: (wired: WiredTx, threadID: string) => Promise<boolean>;
+  };
 }
 
 export function isAttachable(use: object): use is Attachable {

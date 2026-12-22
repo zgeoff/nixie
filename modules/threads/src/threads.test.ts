@@ -2476,6 +2476,32 @@ test('it leaves a waking message that an interrupted step did not take to the ne
   ]);
 });
 
+test('#interrupt answers false for a thread that another feature opened, and changes nothing', async () => {
+  const ctx = await setupTest();
+
+  const heard: boolean[] = [];
+
+  ctx.script.bench = async (step) => {
+    heard.push(step.interrupted.aborted);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    return { nextAtMs: ctx.clock.now() + 3_600_000 };
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'check back in an hour');
+  await ctx.runBench();
+
+  const isOwn = await ctx.interruptDesk('job');
+
+  await ctx.runBench();
+
+  expect({ isOwn, heard }).toStrictEqual({ isOwn: false, heard: [false] });
+});
+
 test('it looks again when an interrupted step asks to', async () => {
   const ctx = await setupTest();
 

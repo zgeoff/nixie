@@ -20,11 +20,7 @@ export function createModelThreadsUse<S extends Scope>(
     ...(options.onWoken === undefined ? {} : { onWoken: options.onWoken }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     runStep: (step) =>
-      attachment.getPorts().runTurns(step, {
-        options,
-        binding: attachment.getBinding(),
-        interrupt: running.interrupt,
-      }),
+      attachment.getPorts().runTurns(step, { options, binding: attachment.getBinding() }),
   });
 
   return {
@@ -42,6 +38,6 @@ export function createModelThreadsUse<S extends Scope>(
     service: AGENT_SERVICE,
     runsOn: running,
     [useKey]: { bind: attachment.bind },
-    [attachKey]: { attach: attachment.attach },
+    [attachKey]: { attach: attachment.attach, interrupt: running.interrupt },
   };
 }

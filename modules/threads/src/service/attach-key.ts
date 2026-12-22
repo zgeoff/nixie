@@ -32,7 +32,9 @@ export interface ThreadsPorts {
 
   // Returns the run that ended, which the runner's feature stops in the same transaction.
   readonly stop: (wired: WiredTx, finishing: Finishing) => Promise<SubjectRef | null>;
-  readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<void>;
+
+  // Returns false, and changes nothing, for a thread that the feature didn't open.
+  readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
   readonly readRecord: (wired: WiredRead, read: RecordRead) => Promise<readonly RecordedMessage[]>;

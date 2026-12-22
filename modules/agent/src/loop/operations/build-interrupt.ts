@@ -12,10 +12,11 @@ const INTERRUPTED = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('idle') }),
 ]);
 
-// Hands an interrupt to whoever steps the thread, or returns false when nobody here does.
+// Hands an interrupt to the feature whose thread it is, or returns false when no feature here
+// opened it.
 export type PassInterrupt = (wired: WiredTx, threadID: string) => Promise<boolean>;
 
-// Ends the thread's running turn, through whoever steps the thread when somebody here does.
+// Ends the thread's running turn, through the feature that opened the thread when one here did.
 export function buildInterrupt(
   kit: FeatureKit<LoopScope>,
   active: ReadonlyMap<string, AbortController>,

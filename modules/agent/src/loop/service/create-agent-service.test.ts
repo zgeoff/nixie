@@ -524,6 +524,22 @@ test('it ends a turn that waits to retry when the user interrupts through the op
   expect(log).toStrictEqual(['turn interrupted']);
 });
 
+test('it ends a turn that waits to retry at once when the user interrupts it after a restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.restart();
+  await ctx.interruptByName();
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted']);
+});
+
 test('it interrupts a turn that opened just after another was interrupted', async () => {
   const ctx = await setupTest();
 

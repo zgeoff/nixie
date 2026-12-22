@@ -21,18 +21,22 @@ import type { AgentOptions, AgentService, MessageReader } from './types.ts';
 export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
 
-  // Who steps each thread that has a turn open, as far as this process has stepped it.
-  const steppers = new Map<string, (wired: WiredTx, threadID: string) => Promise<void>>();
+  // The interrupt of each feature whose threads a model runs.
+  const interrupts: ((wired: WiredTx, threadID: string) => Promise<boolean>)[] = [];
 
   const loop = buildLoopFeature(
     active,
     () => [],
     async (wired, threadID) => {
-      const interrupt = steppers.get(threadID);
+      for (const interrupt of interrupts) {
+        const isPassed = await interrupt(wired, threadID);
 
-      await interrupt?.(wired, threadID);
+        if (isPassed) {
+          return true;
+        }
+      }
 
-      return interrupt !== undefined;
+      return false;
     },
   );
 
@@ -74,8 +78,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       const runTurns = async <S extends Scope>(step: Step<S>, running: RunningThreads<S>) => {
         const threadID = step.thread.id;
         const feature = running.binding.feature;
-
-        steppers.set(threadID, running.interrupt);
 
         const started = await read(async (wired) => ({
           system: await running.options.renderSystem(running.binding.enterRead(wired), threadID),
@@ -143,10 +145,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
         });
 
-        if (ended.nextAtMs === null) {
-          steppers.delete(threadID);
-        }
-
         return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
       };
 
@@ -156,10 +154,18 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         startFresh: loop.startFresh,
       };
 
+      interrupts.length = 0;
+
       const releases = uses.flatMap((installed) => {
         const use: object = installed.use;
 
-        return isAttachable(use) ? [use[attachKey].attach(ports)] : [];
+        if (!isAttachable(use)) {
+          return [];
+        }
+
+        interrupts.push(use[attachKey].interrupt);
+
+        return [use[attachKey].attach(ports)];
       });
 
       return {
