@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { makePreviewRelay } from '../loop/make-preview-relay.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
-import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openStartingServer } from './open-starting-server.ts';
 
@@ -21,7 +21,7 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const clock = buildJourneyClock(Date.now());
+  const clock = createFakeClock({ startMs: Date.UTC(2031, 2, 3) });
 
   const opened = openStartingServer(
     { port: 0 },
@@ -175,6 +175,9 @@ test('it adds nothing to the log while a page sits idle for 10 minutes of sessio
     ctx.clock.advance(30_000);
 
     await waitFor(() => {
+      // Wakes a stream that went to sleep only after the clock had moved past its next check.
+      ctx.clock.advance(0);
+
       expect(checks.answered).toBe(first + step);
     });
   }
