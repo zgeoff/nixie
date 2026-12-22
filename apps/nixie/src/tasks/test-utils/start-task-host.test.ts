@@ -1756,11 +1756,11 @@ test('it skips the time of an ongoing task that is at its limit', async () => {
 
   expect({
     state: task.state,
-    problem: task.problem,
+    saysMissed: task.problem?.includes('start time'),
     requests: ctx.countTaskRequests('Peas'),
   }).toStrictEqual({
     state: 'limited',
-    problem: expect.not.stringContaining('start time'),
+    saysMissed: false,
     requests: 1,
   });
 });
