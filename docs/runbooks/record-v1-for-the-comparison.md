@@ -26,6 +26,12 @@ checkout.
 
    Expect: `Wrote`, with the paths of `v1-transcript.txt` and `v1-requests.json`.
 
+   Then run the same command with `--check` after the path. On a busy machine v1 can log its events
+   in another order, so keep the recording only when a second run gives the same text. When the
+   check reports a difference, record again.
+
+   Expect: `v1 gives the recorded text.`
+
 4. Format `v1-requests.json`, because the formatter rejects the layout that the command writes:
 
    ```bash
@@ -70,7 +76,9 @@ Check that v1 still gives the recorded text at the commit it was recorded from:
    bun run comparison:record-v1 <v1_checkout> --check
    ```
 
-   Expect: `v1 gives the recorded text.`
+   Expect: `v1 gives the recorded text.` On a busy machine v1 can log its events in another order,
+   and the check then reports a difference. Run it again. A difference that every run reports is
+   real.
 
 4. Remove the worktree:
 
