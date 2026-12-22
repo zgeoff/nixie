@@ -6,6 +6,7 @@ import { testKernelContexts } from '../test-utils/test-kernel-contexts.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { ActionID } from '../types.ts';
 import { createFailureRecorder } from './create-failure-recorder.ts';
+import type { WorkFailure } from './types.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({ features: [] });
@@ -18,10 +19,15 @@ async function setupTest() {
   const secrets: string[] = [];
   const disk = { isFull: false };
 
+  // What the host's own output shows.
+  const warnings: WorkFailure[] = [];
+
   const recorder = createFailureRecorder({
     clock: testHost.clock,
     scrubText: (text) => secrets.reduce((cut, secret) => cut.replaceAll(secret, '[cut]'), text),
-    onFailure: () => {},
+    onFailure: (failure) => {
+      warnings.push(failure);
+    },
   });
 
   onTestFinished(() => recorder.stop());
@@ -31,6 +37,7 @@ async function setupTest() {
     recorder,
     secrets,
     disk,
+    warnings,
     start: () => {
       recorder.start((work) =>
         disk.isFull ? Promise.reject(new Error('the disk is full')) : context.write(work),
@@ -182,6 +189,16 @@ test('it never logs the reason of a send that stopped waiting before the reason 
 
   expect(events).toStrictEqual([
     {
+      kind: 'kernel.worker-failing',
+      clear: {
+        worker: 'kernel.sends',
+        sinceMs: 0,
+        actionID: 'action-1',
+        operation: 'courier.mail',
+      },
+      payload: { kind: 'present', payload: {} },
+    },
+    {
       kind: 'kernel.worker-recovered',
       clear: {
         worker: 'kernel.sends',
@@ -192,4 +209,41 @@ test('it never logs the reason of a send that stopped waiting before the reason 
       payload: { kind: 'present', payload: {} },
     },
   ]);
+});
+
+test('it logs that a worker showed, and why, when it recovered before the log could hold it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'the hoe broke' });
+
+  ctx.recorder.clearWorker('garden.weeder');
+  ctx.start();
+
+  await waitForQuiet();
+
+  const events = await ctx.readEvents();
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'kernel.worker-failing',
+      clear: { worker: 'garden.weeder', sinceMs: 0 },
+      payload: { kind: 'present', payload: { reason: 'the hoe broke' } },
+    },
+    {
+      kind: 'kernel.worker-recovered',
+      clear: { worker: 'garden.weeder', sinceMs: 0 },
+      payload: { kind: 'present', payload: {} },
+    },
+  ]);
+});
+
+test("it cuts a known secret from the warning in the host's own output", async () => {
+  const ctx = await setupTest();
+
+  ctx.secrets.push('turnip-7');
+
+  await ctx.recorder.recordFailure({ worker: 'garden.weeder', reason: 'no hoe for turnip-7' });
+
+  expect(ctx.warnings).toStrictEqual([{ worker: 'garden.weeder', reason: 'no hoe for [cut]' }]);
 });

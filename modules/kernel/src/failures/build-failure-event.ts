@@ -2,10 +2,14 @@ import type { FailingWorker } from '../types.ts';
 
 export type FailureChange = 'failing' | 'recovered';
 
-// The event of a failure that starts to show, or of a shown one that cleared. It names the work in
-// clear, for whoever reads the list again. The reason may quote what the work was on, so it is
-// sealed, and the reason of a send goes with its action when that is forgotten.
-export function buildFailureEvent(change: FailureChange, failure: FailingWorker) {
+// Names the work in clear, for whoever reads the list again, and seals the reason, which may quote
+// what the work was on. Without keepsReason it leaves the reason out, for a send that stopped
+// waiting before this was written and whose action may be forgotten by now.
+export function buildFailureEvent(
+  change: FailureChange,
+  failure: FailingWorker,
+  keepsReason: boolean,
+) {
   const send = failure.send;
 
   const clear = {
@@ -17,6 +21,10 @@ export function buildFailureEvent(change: FailureChange, failure: FailingWorker)
 
   if (change === 'recovered') {
     return { kind: 'kernel.worker-recovered', clear } as const;
+  }
+
+  if (!keepsReason) {
+    return { kind: 'kernel.worker-failing', clear } as const;
   }
 
   return {

@@ -36,6 +36,7 @@ export interface FailureRecorderOptions {
 }
 
 interface UnwrittenChange {
+  readonly key: string;
   readonly change: FailureChange;
   readonly failure: FailingWorker;
 }
@@ -51,9 +52,9 @@ const IDLE_MS = 60_000;
 export function createFailureRecorder(options: FailureRecorderOptions): FailureRecorder {
   const failures = new Map<string, FailingWorker>();
 
-  // The latest unwritten change of each failure. Whoever reads the event reads the whole list again,
-  // so a change that never got written needs no event once a later one replaced it.
-  const unwritten = new Map<string, UnwrittenChange>();
+  // The changes the log doesn't hold yet, oldest first.
+  const unwritten: UnwrittenChange[] = [];
+
   const logged = new Set<string>();
 
   const waker = createWaker();
@@ -73,7 +74,7 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
   });
 
   const queueChange = (key: string, change: FailureChange, failure: FailingWorker): void => {
-    unwritten.set(key, { change, failure });
+    unwritten.push({ key, change, failure });
     waker.wake();
   };
 
@@ -101,34 +102,33 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
     }
   };
 
-  // Reads the change inside the write, so one that a commit just before it replaced is never logged,
-  // such as the reason of a send whose action was forgotten.
-  const writeChange = async (write: KernelContext['write'], key: string): Promise<void> => {
-    const written = await write(async (ktx) => {
-      const next = unwritten.get(key);
+  // Checks inside the write whether a send still waits, because a commit just before it may have
+  // forgotten the send's action, and the log must then never get the reason.
+  const writeChange = async (
+    write: KernelContext['write'],
+    next: UnwrittenChange,
+  ): Promise<void> => {
+    await write(async (ktx) => {
+      const keepsReason = next.failure.send === undefined || failures.has(next.key);
 
-      if (next !== undefined) {
-        await ktx.append({
-          ...buildFailureEvent(next.change, toShown(next.failure)),
-          subject: { type: 'kernel.worker', id: ktx.newID() },
-        });
-      }
-
-      return next;
+      await ktx.append({
+        ...buildFailureEvent(next.change, toShown(next.failure), keepsReason),
+        subject: { type: 'kernel.worker', id: ktx.newID() },
+      });
     });
-
-    if (unwritten.get(key) === written) {
-      unwritten.delete(key);
-    }
   };
 
   // Returns whether every change is written.
   const writeChanges = async (write: KernelContext['write']): Promise<boolean> => {
     try {
-      while (unwritten.size > 0 && !stopping.signal.aborted) {
-        for (const key of unwritten.keys()) {
-          await writeChange(write, key);
-        }
+      let [next] = unwritten;
+
+      while (next !== undefined && !stopping.signal.aborted) {
+        await writeChange(write, next);
+
+        unwritten.shift();
+
+        [next] = unwritten;
       }
 
       return true;
@@ -180,7 +180,7 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
 
       await writeFirstFailure(failure);
 
-      options.onFailure({ worker: failure.worker, reason: failure.reason });
+      options.onFailure({ worker: failure.worker, reason: options.scrubText(failure.reason) });
     },
     recordStopped: (stopped) => {
       update(`index ${stopped.name}`, {
