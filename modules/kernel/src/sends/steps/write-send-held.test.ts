@@ -61,17 +61,17 @@ async function setupTest() {
     return listed.value;
   };
 
-  // Waits for the one open question, which an attempt raised.
-  const readNextAsk = () =>
-    waitFor(async () => {
-      const [question, ...others] = await readOpenQuestions();
+  // The one open question, which an attempt raised.
+  const readNextAsk = async () => {
+    await waitForQuiet();
 
-      expect(others).toStrictEqual([]);
+    const [question, ...others] = await readOpenQuestions();
 
-      invariant(question?.description.kind === 'drawn', 'an attempt asked a readable question');
+    invariant(others.length === 0, 'an attempt asked one question');
+    invariant(question?.description.kind === 'drawn', 'an attempt asked a readable question');
 
-      return { id: question.id, version: question.description.version, question };
-    });
+    return { id: question.id, version: question.description.version, question };
+  };
 
   return {
     ...testHost,
@@ -197,8 +197,6 @@ test.each(['restart', 'crash'] as const)(
     ctx.mailbox.deliver = ctx.askForCode;
 
     await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-
-    await waitForQuiet();
 
     const ask = await ctx.readNextAsk();
 

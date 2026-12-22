@@ -121,8 +121,8 @@ async function setupTest() {
 
   const owner = testHost.capability();
 
-  const readSend = () =>
-    testHost.store.withReadTransaction((tx) =>
+  const readSend = (host: Pick<typeof testHost, 'store'> = testHost) =>
+    host.store.withReadTransaction((tx) =>
       KERNEL_OWNER.toTables(tx).selectFrom('kernel_sends').selectAll().executeTakeFirstOrThrow(),
     );
 
@@ -422,6 +422,10 @@ test.each([
       const second = await ctx.crash([ctx.buildPost()]);
 
       await waitForQuiet();
+
+      const send = await ctx.readSend(second);
+
+      invariant(send.state === 'queued', `the restart left the send ${send.state}`);
 
       return second;
     }) satisfies HostSeed,
