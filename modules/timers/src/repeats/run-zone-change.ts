@@ -48,7 +48,10 @@ export async function runZoneChange(
       await writeRepeatArmed(tx, readZone, {
         repeat,
         ...(await readRepeatContent(tx, repeat)),
-        afterMs: repeat.after_ms,
+
+        // A skip counts from a time still ahead, and another zone may bring one before it.
+        afterMs: Math.min(repeat.after_ms, tx.nowMs),
+        handledKey: repeat.handled_key,
         reason: 'moved-zone',
       });
     }

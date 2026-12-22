@@ -75,7 +75,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         window_ms INTEGER NOT NULL,
         last_wake_at_ms INTEGER,
         gone_since_ms INTEGER,
-        broken TEXT CHECK (broken IN ('match', 'source-gone', 'refused')),
+        broken TEXT CHECK (broken IN ('match', 'source-gone', 'refused', 'missed')),
         is_forgotten INTEGER NOT NULL,
         UNIQUE (feature, key)
       ) STRICT`.execute(db);

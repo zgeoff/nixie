@@ -1,0 +1,913 @@
+import { expect, test } from 'bun:test';
+import type { Actor } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { threads } from '@heynixie/threads';
+import { buildChores } from '@heynixie/threads/test-utils';
+import type { ChoresOptions } from '@heynixie/threads/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
+import { z } from 'zod';
+import { createTime } from './create-time.ts';
+
+async function setupTest(startAt: string) {
+  const user: Actor = { id: 'user', label: 'User' };
+  const assistant: Actor = { id: 'assistant', label: 'Assistant' };
+  const place = { zone: 'UTC' };
+  const row = { names: ['chores.create', 'time.at', 'time.repeats'] };
+  const readZone = () => Promise.resolve(place.zone);
+
+  const script: {
+    workOn: ChoresOptions['workOn'];
+    onPicked?: NonNullable<ChoresOptions['onPicked']>;
+  } = { workOn: () => 'over' };
+
+  // Each start builds fresh features and services, as a restarted process would.
+  const createAll = () => {
+    const chores = buildChores({
+      workOn: (heard) => script.workOn(heard),
+      onPicked: (tx, fired) => script.onPicked?.(tx, fired) ?? Promise.resolve(),
+    });
+
+    const service = threads.create({
+      actorID: assistant.id,
+      userID: user.id,
+      operationsFor: (kind) => (kind === 'chores' ? row.names : []),
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'home' },
+    });
+
+    const bench = buildTimerBench(() => running.host, { readZone });
+
+    return {
+      chores,
+      bench,
+      features: [chores.feature, createTime({ readZone })],
+      services: [service, bench.service],
+    };
+  };
+
+  const current = { parts: createAll() };
+
+  const first = await startTestHost({
+    features: current.parts.features,
+    services: current.parts.services,
+    actors: [user, assistant],
+    startMs: Date.parse(startAt),
+  });
+
+  const running = { host: first };
+
+  const act = (operation: string, input: unknown) =>
+    running.host.capability().actByName(operation, input);
+
+  const readWait = (choreID: string) =>
+    running.host.read(current.parts.chores.feature, (tx) =>
+      current.parts.chores.waits.read(tx.wired, choreID),
+    );
+
+  return {
+    place,
+    row,
+    script,
+    act,
+    actAsAssistant: (operation: string, input: unknown) =>
+      running.host.host
+        .capability(assistant, ['time.skip', 'time.postpone'])
+        .actByName(operation, input),
+    create: async (on: 'time.at' | 'time.repeats', match: object): Promise<string> => {
+      const made = await act('chores.create', { brief: 'Water.', when: { on, match } });
+
+      if (made.kind !== 'done') {
+        throw new Error(`no chore was made: ${JSON.stringify(made)}`);
+      }
+
+      return z.object({ choreID: z.string() }).parse(made.value).choreID;
+    },
+    readWait,
+    readWaitID: async (choreID: string): Promise<string> => {
+      const wait = await readWait(choreID);
+
+      return wait?.waitID ?? 'no wait';
+    },
+    readChores: () =>
+      running.host.read(current.parts.chores.feature, (tx) => current.parts.chores.readChores(tx)),
+
+    // What each run heard after its brief.
+    readCame: async () => {
+      const heard = await running.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.chores.readHeard(tx),
+      );
+
+      return heard.flatMap((words) => words.slice(1));
+    },
+    countPending: async () => {
+      const lines = await current.parts.bench.readTimers();
+
+      return lines.filter((line) => line.state === 'pending').length;
+    },
+    runTimers: () => current.parts.bench.run(),
+
+    // Moves the clock to a moment, then the timers look, then the chores step until they rest.
+    passTo: async (at: string) => {
+      first.clock.advance(Date.parse(at) - first.clock.now());
+
+      await current.parts.bench.run();
+      await running.host.runWorker('threads.chores-1');
+    },
+
+    // As passTo, while nixie is off: nothing looks.
+    waitTo: (at: string) => {
+      first.clock.advance(Date.parse(at) - first.clock.now());
+    },
+    crash: async () => {
+      current.parts = createAll();
+
+      running.host = await running.host.crash(current.parts.features, current.parts.services);
+    },
+    restart: async () => {
+      current.parts = createAll();
+
+      running.host = await running.host.restart(current.parts.features, current.parts.services);
+    },
+  };
+}
+
+test('#time.at fires once at its time, ends the chore that waited, and leaves no wait and no timer', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  await ctx.passTo('2027-06-01T08:59Z');
+
+  const before = await ctx.readCame();
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const came = await ctx.readCame();
+  const chores = await ctx.readChores();
+  const wait = await ctx.readWait(choreID);
+  const pending = await ctx.countPending();
+
+  expect({ before, came, chores, wait, pending }).toStrictEqual({
+    before: [],
+    came: ['time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}'],
+    chores: [{ choreID, state: 'ended', runs: 1, running: 0 }],
+    wait: null,
+    pending: 0,
+  });
+});
+
+test('#time.at fires once after a restart before its time', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T09:05Z');
+
+  const came = await ctx.readCame();
+  const wait = await ctx.readWait(choreID);
+
+  expect({ came, wait }).toStrictEqual({
+    came: ['time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}'],
+    wait: null,
+  });
+});
+
+test('#time.at fires once after a restart past its time, and says it came late', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  ctx.waitTo('2027-06-04T12:00Z');
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-04T12:00Z');
+  await ctx.passTo('2027-06-04T12:05Z');
+
+  const came = await ctx.readCame();
+  const wait = await ctx.readWait(choreID);
+
+  expect({ came, wait }).toStrictEqual({
+    came: ['time.came {"dueAtMs":1811840400000,"isLate":true,"missed":0}'],
+    wait: null,
+  });
+});
+
+test('#time.repeats fires at the same local time across a change of the clocks', async () => {
+  const ctx = await setupTest('2027-03-26T12:00Z');
+
+  ctx.place.zone = 'Europe/Berlin';
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  await ctx.passTo('2027-03-27T08:00Z');
+  await ctx.passTo('2027-03-28T07:00Z');
+  await ctx.passTo('2027-03-29T07:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-03-27T08:00Z'))},"isLate":false,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-03-28T07:00Z'))},"isLate":false,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-03-29T07:00Z'))},"isLate":false,"missed":0}`,
+  ]);
+});
+
+test("#time.repeats follows the user's zone when it changes", async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.place.zone = 'Europe/Berlin';
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  await ctx.passTo('2027-06-01T07:00Z');
+
+  ctx.place.zone = 'America/New_York';
+
+  await ctx.passTo('2027-06-02T07:00Z');
+  await ctx.passTo('2027-06-02T13:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T07:00Z'))},"isLate":false,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-02T13:00Z'))},"isLate":false,"missed":0}`,
+  ]);
+});
+
+test('#time.repeats skips a time that comes while a run works', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00', '10:00', '11:00'] } },
+  });
+
+  ctx.script.workOn = () => 'goes-on';
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-01T10:00Z');
+
+  const chores = await ctx.readChores();
+  const pending = await ctx.countPending();
+
+  expect({ runs: chores.map((chore) => chore.runs), pending }).toStrictEqual({
+    runs: [1],
+    pending: 1,
+  });
+});
+
+test('#time.repeats comes once for the times missed while nixie was off, and says so', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  ctx.waitTo('2027-06-03T11:00Z');
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-03T11:00Z');
+  await ctx.passTo('2027-06-03T12:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-03T09:00Z'))},"isLate":true,"missed":2}`,
+  ]);
+});
+
+test('#time.repeats comes once for a time missed by most of a day, and says it is late', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  ctx.waitTo('2027-06-01T22:00Z');
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T22:00Z');
+  await ctx.passTo('2027-06-01T22:05Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":true,"missed":0}`,
+  ]);
+});
+
+test('it fires a wait moved to another time at the new time alone', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'time.at', match: { at: Date.parse('2027-06-01T15:00Z') } },
+  });
+
+  const pending = await ctx.countPending();
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  const atOldTime = await ctx.readCame();
+
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ pending, atOldTime, came }).toStrictEqual({
+    pending: 1,
+    atOldTime: [],
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T15:00Z'))},"isLate":false,"missed":0}`,
+    ],
+  });
+});
+
+test('it fires a wait moved to another time after it had fired, at the new time alone', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['15:00'] } } },
+    },
+  });
+
+  await ctx.passTo('2027-06-01T15:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const came = await ctx.readCame();
+  const pending = await ctx.countPending();
+
+  expect({ came, pending }).toStrictEqual({
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":false,"missed":0}`,
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T15:00Z'))},"isLate":false,"missed":0}`,
+    ],
+    pending: 1,
+  });
+});
+
+test('it fires a schedule moved to a zone where the time that fired today is still to come', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'Europe/Berlin' },
+  });
+
+  await ctx.passTo('2027-06-01T07:00Z');
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: {
+        schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'America/New_York' },
+      },
+    },
+  });
+
+  await ctx.passTo('2027-06-01T13:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T07:00Z'))},"isLate":false,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T13:00Z'))},"isLate":false,"missed":0}`,
+  ]);
+});
+
+test('it fires a wait at the later time it is set to after it missed its one time', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  const names = ctx.row.names;
+
+  ctx.row.names = ['chores.create'];
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  ctx.row.names = names;
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'time.at', match: { at: Date.parse('2027-06-01T15:00Z') } },
+  });
+
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual(['time.came {"dueAtMs":1811862000000,"isLate":false,"missed":0}']);
+});
+
+test('it marks only the wait whose one time came while the table left the trigger out', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const missedID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+  const laterID = await ctx.create('time.at', { at: Date.parse('2027-06-01T15:00Z') });
+
+  const names = ctx.row.names;
+
+  ctx.row.names = ['chores.create'];
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  ctx.row.names = names;
+
+  const missed = await ctx.readWait(missedID);
+  const later = await ctx.readWait(laterID);
+
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ missed: missed?.broken, later: later?.broken, came }).toStrictEqual({
+    missed: 'missed',
+    later: null,
+    came: ['time.came {"dueAtMs":1811862000000,"isLate":false,"missed":0}'],
+  });
+});
+
+test('it fires a wait changed from a schedule to one time at that time alone', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'time.at', match: { at: Date.parse('2027-06-01T15:00Z') } },
+  });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+  const pending = await ctx.countPending();
+
+  expect({ came, pending }).toStrictEqual({
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T15:00Z'))},"isLate":false,"missed":0}`,
+    ],
+    pending: 0,
+  });
+});
+
+test.each([
+  ['time.at', { at: Date.parse('2027-06-01T09:00Z') }],
+  ['time.repeats', { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } }],
+] as const)('it leaves no timer for a stopped wait for %s', async (on, match) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create(on, match);
+
+  await ctx.act('chores.stop', { choreID });
+
+  const pending = await ctx.countPending();
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ pending, came }).toStrictEqual({ pending: 0, came: [] });
+});
+
+test('it leaves no timer for a stopped wait whose match was forgotten', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  await ctx.act('chores.forget', { choreID });
+  await ctx.act('chores.stop', { choreID });
+
+  const pending = await ctx.countPending();
+
+  expect(pending).toBe(0);
+});
+
+test('it fires once when nixie is cut off between the timer and the commit of its firing', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  const crashed = Promise.withResolvers<undefined>();
+
+  // The timer came due and the chore picked its thread, and none of it has committed.
+  ctx.script.onPicked = async () => {
+    delete ctx.script.onPicked;
+
+    await ctx.crash();
+
+    crashed.resolve(undefined);
+  };
+
+  ctx.waitTo('2027-06-01T09:00Z');
+  void ctx.runTimers();
+
+  await crashed.promise;
+
+  const atCut = await ctx.readChores();
+
+  await ctx.passTo('2027-06-01T09:01Z');
+  await ctx.passTo('2027-06-01T09:30Z');
+
+  const chores = await ctx.readChores();
+  const came = await ctx.readCame();
+
+  expect({ atCut, chores, came }).toStrictEqual({
+    atCut: [{ choreID, state: 'open', runs: 0, running: 0 }],
+    chores: [{ choreID, state: 'ended', runs: 1, running: 0 }],
+    came: ['time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}'],
+  });
+});
+
+test('#time.repeats fires once a day when nixie is cut off before the commit of a firing', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const crashed = Promise.withResolvers<undefined>();
+
+  ctx.script.onPicked = async () => {
+    delete ctx.script.onPicked;
+
+    await ctx.crash();
+
+    crashed.resolve(undefined);
+  };
+
+  ctx.waitTo('2027-06-01T09:00Z');
+  void ctx.runTimers();
+
+  await crashed.promise;
+
+  const atCut = await ctx.readCame();
+
+  await ctx.passTo('2027-06-01T09:01Z');
+  await ctx.passTo('2027-06-01T09:30Z');
+
+  const sameDay = await ctx.readCame();
+
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const nextDay = await ctx.readCame();
+
+  expect({ atCut, sameDay, nextDay }).toStrictEqual({
+    atCut: [],
+    sameDay: ['time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}'],
+    nextDay: [
+      'time.came {"dueAtMs":1811840400000,"isLate":false,"missed":0}',
+      'time.came {"dueAtMs":1811926800000,"isLate":false,"missed":0}',
+    ],
+  });
+});
+
+test('it fires once when nixie is cut off after the commit of a firing and before its run', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  ctx.waitTo('2027-06-01T09:00Z');
+
+  await ctx.runTimers();
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T09:30Z');
+
+  const chores = await ctx.readChores();
+
+  expect(chores).toStrictEqual([{ choreID, state: 'ended', runs: 1, running: 0 }]);
+});
+
+test.each([
+  [
+    'a time in the past',
+    'time.at',
+    { at: Date.parse('2027-05-31T09:00Z') },
+    'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
+  ],
+  [
+    'a time that is now',
+    'time.at',
+    { at: Date.parse('2027-06-01T00:00Z') },
+    'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
+  ],
+  [
+    'a schedule with less than 5 minutes between two times',
+    'time.repeats',
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
+    'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+  ],
+  [
+    'a schedule that never comes',
+    'time.repeats',
+    {
+      schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
+    },
+    'This schedule has no fire in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
+  ],
+] as const)(
+  'it refuses to check %s, with what to change, and keeps nothing',
+  async (_name, on, match, message) => {
+    const ctx = await setupTest('2027-06-01T00:00Z');
+
+    ctx.place.zone = 'Europe/Berlin';
+
+    const refused = await ctx.act('chores.create', { brief: 'Water.', when: { on, match } });
+    const chores = await ctx.readChores();
+    const pending = await ctx.countPending();
+
+    expect({ refused, chores, pending }).toStrictEqual({
+      refused: { kind: 'invalid', issues: [{ path: ['when', 'match'], message }] },
+      chores: [],
+      pending: 0,
+    });
+  },
+);
+
+test.each([
+  [
+    'a time in the past',
+    'time.at',
+    { at: Date.parse('2027-05-31T09:00Z') },
+    'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
+  ],
+  [
+    'a time that is now',
+    'time.at',
+    { at: Date.parse('2027-06-01T00:00Z') },
+    'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
+  ],
+  [
+    'a schedule with less than 5 minutes between two times',
+    'time.repeats',
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
+    'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+  ],
+  [
+    'a schedule that never comes',
+    'time.repeats',
+    {
+      schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
+    },
+    'This schedule has no fire in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
+  ],
+] as const)(
+  'it refuses to set %s, with what to change, and keeps the wait as it was',
+  async (_name, on, match, reason) => {
+    const ctx = await setupTest('2027-06-01T00:00Z');
+
+    ctx.place.zone = 'Europe/Berlin';
+
+    const choreID = await ctx.create('time.repeats', {
+      schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+    });
+
+    const before = await ctx.readWait(choreID);
+    const refused = await ctx.act('chores.change', { choreID, when: { on, match } });
+    const after = await ctx.readWait(choreID);
+    const pending = await ctx.countPending();
+
+    expect({ refused, after, pending }).toStrictEqual({
+      refused: { kind: 'refused', actionID: expect.any(String), refusal: { reason } },
+      after: before,
+      pending: 1,
+    });
+  },
+);
+
+test('it refuses a schedule it cannot read, in the words of the timers', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const refused = await ctx.act('chores.create', {
+    brief: 'Water.',
+    when: { on: 'time.repeats', match: { schedule: { repeat: { frequency: 'fortnightly' } } } },
+  });
+
+  expect(refused).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['when', 'match'],
+        message:
+          "time.repeats can't match that: schedule set repeat.frequency to one of minutely, hourly, daily, weekly, monthly, yearly.",
+      },
+    ],
+  });
+});
+
+test('#time.skip drops the next time alone, and returns it with the next 3', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const skipped = await ctx.act('time.skip', { waitID });
+
+  await ctx.restart();
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const came = await ctx.readCame();
+  const wait = await ctx.readWait(choreID);
+
+  expect({ skipped, came, match: wait?.match }).toStrictEqual({
+    skipped: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        skippedAtMs: Date.parse('2027-06-01T09:00Z'),
+        nextAtMs: [
+          Date.parse('2027-06-02T09:00Z'),
+          Date.parse('2027-06-03T09:00Z'),
+          Date.parse('2027-06-04T09:00Z'),
+        ],
+      },
+    },
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
+    ],
+    match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+});
+
+test('#time.postpone moves the next time alone, and returns the next 3', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  const postponed = await ctx.act('time.postpone', {
+    waitID,
+    untilMs: Date.parse('2027-06-01T15:00Z'),
+  });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-01T15:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ postponed, came }).toStrictEqual({
+    postponed: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        nextAtMs: [
+          Date.parse('2027-06-01T15:00Z'),
+          Date.parse('2027-06-02T09:00Z'),
+          Date.parse('2027-06-03T09:00Z'),
+        ],
+      },
+    },
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T15:00Z'))},"isLate":false,"missed":0}`,
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
+    ],
+  });
+});
+
+test.each([
+  ['2027-05-31T09:00Z', 'past', 'That time has already passed. Pick a time in the future.'],
+  [
+    '2027-06-01T07:00Z',
+    'not-later',
+    'The next time is 2027-06-01T09:00:00+02:00, and postponing holds it until a later time. Pick a time after it.',
+  ],
+  [
+    '2027-06-02T07:00Z',
+    'too-far',
+    'The time after the next is 2027-06-02T09:00:00+02:00, and the next one must come before it. Pick an earlier time, or use time_skip to drop the next time.',
+  ],
+])(
+  '#time.postpone refuses to move the next time to %s, as %s, and leaves it',
+  async (until, kind, sentence) => {
+    const ctx = await setupTest('2027-06-01T00:00Z');
+
+    ctx.place.zone = 'Europe/Berlin';
+
+    const choreID = await ctx.create('time.repeats', {
+      schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+    });
+
+    const waitID = await ctx.readWaitID(choreID);
+    const refused = await ctx.act('time.postpone', { waitID, untilMs: Date.parse(until) });
+
+    await ctx.passTo('2027-06-01T07:00Z');
+
+    const came = await ctx.readCame();
+
+    expect({ refused, came }).toStrictEqual({
+      refused: {
+        kind: 'refused',
+        actionID: expect.any(String),
+        refusal: { kind, sentence },
+        sentence,
+      },
+      came: [
+        `time.came {"dueAtMs":${String(Date.parse('2027-06-01T07:00Z'))},"isLate":false,"missed":0}`,
+      ],
+    });
+  },
+);
+
+test.each([
+  ['time.skip', {}],
+  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+])('it refuses %s on a wait for one time, and says what to do instead', async (operation, more) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+  const waitID = await ctx.readWaitID(choreID);
+  const refused = await ctx.act(operation, { waitID, ...more });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'not-repeating',
+      sentence:
+        'That waits for one time. Set it to wait for another time to move it, or stop it to drop it.',
+    },
+  });
+});
+
+test.each([
+  ['time.skip', {}],
+  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+])('it refuses %s to whoever may not stop the wait, and moves nothing', async (operation, more) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const refused = await ctx.actAsAssistant(operation, { waitID, ...more });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ refused, came }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'unknown-wait',
+        sentence: 'No wait for a time that you may change has that ID.',
+      },
+      sentence: 'No wait for a time that you may change has that ID.',
+    },
+    came: [
+      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":false,"missed":0}`,
+    ],
+  });
+});
+
+test.each([
+  ['time.skip', {}],
+  ['time.postpone', { untilMs: Date.parse('2027-06-01T15:00Z') }],
+])('it refuses %s on a wait that has stopped', async (operation, more) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  await ctx.act('chores.stop', { choreID });
+
+  const refused = await ctx.act(operation, { waitID, ...more });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-wait' } });
+});
+
+test('#time.now answers in the zone the user is in now', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.place.zone = 'Europe/Berlin';
+
+  const now = await ctx.act('time.now', {});
+
+  expect(now).toMatchObject({ kind: 'done', value: { local: '2027-06-01T02:00:00+02:00' } });
+});

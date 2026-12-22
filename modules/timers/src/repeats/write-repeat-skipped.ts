@@ -25,6 +25,7 @@ export async function writeRepeatSkipped(
     repeat,
     ...(await readRepeatContent(tx, repeat)),
     afterMs: slotMs,
+    handledKey: timerKey,
     reason: 'skipped',
   });
 

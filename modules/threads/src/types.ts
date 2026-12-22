@@ -3,6 +3,7 @@ import type {
   ActionResult,
   AnyScope,
   JsonValue,
+  ReadTx,
   Scope,
   SubjectRef,
   UntypedCapability,
@@ -352,16 +353,37 @@ export interface Wait {
   readonly match: JsonValue;
 }
 
+// A wait that ended, as the feature that offers its trigger sees it. match is undefined once what the
+// wait asked for was forgotten.
+export interface StoppedWait extends Omit<Wait, 'match'> {
+  readonly match: JsonValue | undefined;
+}
+
+// What a new wait asks for, by the trigger's name without the feature's, as the offer's match reads
+// it.
+export type AskedWait<Offers extends TriggerMap> = {
+  readonly [Name in keyof Offers & string]: {
+    readonly name: Name;
+    readonly match: MatchOf<Offers[Name]>;
+  };
+}[keyof Offers & string];
+
 export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // By name, without the feature's.
   readonly offers: Offers;
+
+  // Why nobody can wait for this now, in a sentence that says what to change, or null, such as for a
+  // time that has passed. Asked for a match that fits the trigger's shape, before anything is kept.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
+  checkWait?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<string | null>;
 
   // Somebody waits from now on, or asks for something else under the same wait. Runs in the
   // setter's commit, as the feature, such as to set a timer for the wait.
   readonly onWaitSet?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
 
-  // Nobody waits under the wait any more. Runs in the stopper's commit, as the feature.
-  readonly onWaitStopped?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
+  // Nobody waits under the wait any more, or it heard its last firing. Runs in the stopper's commit,
+  // as the feature.
+  readonly onWaitStopped?: (tx: WriteTx<S>, wait: StoppedWait) => Promise<void>;
 }
 
 export interface Firing<Match = unknown, V = unknown> {
@@ -371,6 +393,11 @@ export interface Firing<Match = unknown, V = unknown> {
   // Whether a wait asks for this, from what it asks, as the offer's match reads it.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every trigger's firing as one type and hands each only a match its own offer's schema read
   isMatch(match: Match, waitID: string): boolean;
+
+  // Whether nothing more can come for the wait, such as when it asked for one time. The wait stops
+  // in the same commit, unless its waiter set it again. One that couldn't hear this, or whose thread
+  // refused it, stays and is marked broken. Left out, more may come.
+  readonly isLast?: (waitID: string) => boolean;
 
   // What each thread that hears it is told. A wait hears one key once.
   readonly message: {
@@ -395,6 +422,11 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
     name: Name,
     firing: Firing<MatchOf<Offers[Name]>, MessageOf<Offers[Name]>>,
   ) => Promise<void>;
+
+  // Whether whoever acts may stop a wait for one of this feature's triggers, as its waiter says. An
+  // operation that changes what a wait hears, such as one that skips a time, asks this first. false
+  // for a wait that nixie doesn't know, or one for another feature's trigger.
+  readonly mayStop: (wired: WiredRead, waitID: string, by: ActionOrigin) => Promise<boolean>;
 }
 
 // The waiter's own key, as it set the wait, with what the trigger is worth while its run works.
@@ -402,11 +434,16 @@ export interface Fired {
   readonly key: string;
   readonly waitID: string;
   readonly whileRunning: Trigger['whileRunning'];
+
+  // Nothing more can come for the wait, which stops once onFired returns, so the waiter may end what
+  // it kept the wait for.
+  readonly isLast: boolean;
 }
 
 // Why a wait can't fire: what it asks for no longer fits the trigger, the feature that offers it has
-// gone for longer than sourceGoneMs, or a thread refused what it fired.
-export type WaitBreak = 'match' | 'source-gone' | 'refused';
+// gone for longer than sourceGoneMs, a thread refused what it fired, or its last firing came while
+// the waiter might not hear the trigger.
+export type WaitBreak = 'match' | 'source-gone' | 'refused' | 'missed';
 
 export interface BrokenWait {
   readonly key: string;
@@ -421,6 +458,14 @@ export interface WaitUseOptions<S extends Scope> {
 
   // A wait can no longer fire, told once for each time it breaks.
   readonly onWaitBroken?: (tx: WriteTx<S>, broken: BrokenWait) => Promise<void>;
+
+  // Whether whoever acts may stop the wait, by the same rule as the waiter's own operation that
+  // stops it. Left out, only the user may.
+  readonly mayStop?: (
+    tx: ReadTx<S>,
+    wait: Pick<Fired, 'key' | 'waitID'>,
+    by: ActionOrigin,
+  ) => Promise<boolean>;
 }
 
 export interface NewWait {
@@ -482,154 +527,4 @@ export interface Waits {
   readonly read: (wired: WiredRead, key: string) => Promise<WaitView | null>;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Tables.
-
-export interface ThreadsTables {
-  threads_threads: {
-    thread_id: string;
-    feature: string;
-    kind: string;
-
-    // JSON: the thread's own cause.
-    cause: string;
-    started_by: string | null;
-
-    // JSON: the operations of the starter's column that the starter was not given, which this
-    // thread never gets.
-    withheld: string;
-
-    // JSON: the starter's onlyUses, which hold this thread too.
-    inherited_uses: string;
-    state: ThreadState;
-
-    // The run, while one lasts.
-    run_type: string | null;
-    run_id: string | null;
-
-    // JSON: the operations the run was narrowed to, or null for the whole column.
-    operations: string | null;
-
-    // JSON: the run's own onlyUses.
-    only_uses: string;
-
-    // Changes whenever the thread finishes or a run begins, so a step can tell that its thread still
-    // stands as it began.
-    epoch: number;
-
-    // 1 from the first message a step takes, or a late result a step holds, until the step ends,
-    // so a crash in between runs it again.
-    is_stepping: 0 | 1;
-
-    // 1 from an interrupt until a step hears it, so a restart still ends the turn.
-    is_interrupted: 0 | 1;
-    next_at_ms: number | null;
-
-    // How many wakes in a row between threads led to the thread's step now running, or else to its
-    // last step. A step fixes it as it begins, and nothing it takes later changes it.
-    wakes_in_row: number;
-
-    // The message the count came from, kept after the step ends, so a stretch of wakes past the
-    // limit is told of once. Null until a message wakes the thread.
-    wakes_in_row_from: string | null;
-
-    // The type of the message that woke the step now running, or null when nothing did.
-    woken_by: string | null;
-  };
-  threads_messages: {
-    message_id: string;
-    event_id: string;
-    seq: number;
-    thread_id: string;
-    type: string;
-    sender: string;
-
-    // A digest of the sender's key, which may hold words.
-    sender_key: string;
-
-    // self: what the thread itself said.
-    from_kind: Sender['kind'] | 'self';
-    from_id: string;
-
-    // The action that sent it, for a message from an actor.
-    from_action_id: string | null;
-    wakes: 0 | 1;
-
-    // The earliest time it may start a step; 0 for at once.
-    wakes_at_ms: number;
-    asks: 0 | 1;
-    answers: string | null;
-
-    // 1 once another thread answered it, or ended without answering.
-    is_answered: 0 | 1;
-
-    // How many wakes in a row between threads led to it: one more than its sending thread's, and 0
-    // from anyone else.
-    wakes_in_row: number;
-
-    // held: a late result whose step never kept that it waits. The step runs again and learns the
-    // result by repeating the call, so the thread isn't told a second time.
-    // shown: only for the user's view, so no step reads it.
-    state: 'held' | 'unread' | 'taken' | 'dropped' | 'shown';
-
-    // The action a late result tells of, so a step that hears it another way drops the message.
-    action_id: string | null;
-    at_ms: number;
-
-    // JSON: the subjects it copies.
-    copies: string;
-    is_forgotten: 0 | 1;
-  };
-
-  // The actions whose step kept that the answer is still to come.
-  threads_awaited: { action_id: string };
-
-  // The waits that stand. What one asks for stays in its event's payload, since it may hold words.
-  threads_waits: {
-    wait_id: string;
-    event_id: string;
-
-    // The log position of that event, which tells a forget whether a later set replaced it.
-    set_seq: number;
-
-    // The waiter, and its own key.
-    feature: string;
-    key: string;
-    trigger_name: string;
-
-    // The grant it hears by: the waiter's kind of thread, the narrowing, and the ceiling of the
-    // thread that set it, as names, so each firing checks them against the table as it is then.
-    kind: string;
-
-    // JSON: the narrowing, or null for none.
-    operations: string | null;
-    ceiling_kind: string | null;
-
-    // JSON: what the ceiling thread's column holds and it was not given.
-    ceiling_withheld: string;
-
-    // JSON: the cause it was set in.
-    cause: string;
-    since_ms: number;
-    until_ms: number | null;
-    window_ms: number;
-    last_wake_at_ms: number | null;
-
-    // Since when nothing offers its trigger, or null while something does.
-    gone_since_ms: number | null;
-    broken: WaitBreak | null;
-    is_forgotten: 0 | 1;
-  };
-
-  // A digest of each message key a wait heard, since a key may hold words.
-  threads_heard: { wait_id: string; key_digest: string };
-
-  // Each wait that ended, so a later forget of its set leaves it gone.
-  threads_waits_ended: { wait_id: string };
-}
-
-export interface ThreadsScope {
-  readonly name: 'threads';
-  readonly tables: ThreadsTables;
-  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.wait';
-}
+export type { ThreadsScope, ThreadsTables } from './schema/types.ts';

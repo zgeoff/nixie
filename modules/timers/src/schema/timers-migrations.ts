@@ -35,4 +35,10 @@ export const TIMERS_MIGRATIONS: readonly Migration[] = [
         copies_id TEXT) STRICT`.execute(db);
     },
   },
+  {
+    name: 'add-repeat-handled-key',
+    up: async (db) => {
+      await sql`ALTER TABLE timers_repeats ADD COLUMN handled_key TEXT`.execute(db);
+    },
+  },
 ];

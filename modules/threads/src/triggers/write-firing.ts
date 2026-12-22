@@ -5,12 +5,15 @@ import { SUBJECT_LIST } from '../state/thread-schemas.ts';
 import type { Firing, ThreadsScope, WaitBreak } from '../types.ts';
 import type { Offer, Waiter } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
+import { pickLastingBreak } from './pick-lasting-break.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { readWaitMatch } from './read-wait-match.ts';
+import { readWaitRow } from './read-wait-row.ts';
 import { toWaitGrant } from './to-wait-grant.ts';
 import type { Heard, TriggerDeps, WaitRow } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
 import { writeWaitMended } from './write-wait-mended.ts';
+import { writeWaitStopped } from './write-wait-stopped.ts';
 
 export interface FiringRequest {
   // The feature that offers the trigger, which the service knows from the use.
@@ -45,10 +48,16 @@ export async function writeFiring(
 
   for (const hearing of pickHearings(listeners, tx.nowMs)) {
     const row = hearing.wait;
+    const isLast = firing.isLast?.(row.wait_id) ?? false;
 
     const heard = await deps.hear(tx.wired, {
       waiter: row.waiter,
-      fired: { key: row.key, waitID: row.wait_id, whileRunning: offer.trigger.whileRunning },
+      fired: {
+        key: row.key,
+        waitID: row.wait_id,
+        whileRunning: offer.trigger.whileRunning,
+        isLast,
+      },
       sender: offer.feature,
       type: offer.type,
       delivery: {
@@ -78,6 +87,8 @@ export async function writeFiring(
 
     if (heard.kind === 'refused') {
       await writeBreakTold(tx, deps, row, 'refused');
+    } else if (isLast) {
+      await writeLastHeard(tx, deps, row);
     }
   }
 }
@@ -132,6 +143,8 @@ async function readListeners(
     ).includes(offer.on);
 
     if (waiter === undefined || !isAllowed) {
+      await writeLastMissed(tx, deps, listening, row);
+
       continue;
     }
 
@@ -167,6 +180,38 @@ async function readListeners(
   }
 
   return listeners;
+}
+
+// Marks a wait that may not hear its last firing now. Its source has nothing more to send, so the
+// wait would never fire, though the table may allow its trigger again.
+async function writeLastMissed(
+  tx: WriteTx<ThreadsScope>,
+  deps: TriggerDeps,
+  listening: Listening,
+  row: WaitRow,
+): Promise<void> {
+  const firing = listening.firing;
+
+  if (firing.isLast?.(row.wait_id) !== true) {
+    return;
+  }
+
+  const isListening = await probeListening(tx, row, listening.keyDigest);
+
+  const stored = isListening ? await readWaitMatch(tx, row) : undefined;
+
+  if (stored === undefined) {
+    return;
+  }
+
+  const match = listening.offer.trigger.match.safeParse(stored);
+
+  if (match.success && firing.isMatch(match.data, row.wait_id)) {
+    // Its trigger is offered and its match fits, so a mark for either no longer holds.
+    const broken = pickLastingBreak(row.broken);
+
+    await writeBreakTold(tx, deps, { ...row, broken }, 'missed');
+  }
 }
 
 // Whether the wait still listens for the key: it never heard it, and its cause runs.
@@ -223,4 +268,17 @@ function pickHeardWake(
   }
 
   return heard.delivered.wakes ? wakeAtMs : null;
+}
+
+// Stops a wait that heard its last firing, unless its waiter stopped it or set it again as it heard.
+async function writeLastHeard(
+  tx: WriteTx<ThreadsScope>,
+  deps: TriggerDeps,
+  heard: WaitRow,
+): Promise<void> {
+  const row = await readWaitRow(tx, heard.feature, heard.key);
+
+  if (row?.event_id === heard.event_id) {
+    await writeWaitStopped(tx, deps, row);
+  }
 }
