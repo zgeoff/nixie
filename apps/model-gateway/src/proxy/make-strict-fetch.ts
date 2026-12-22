@@ -23,10 +23,48 @@ export function makeStrictFetch(send: SendRequest): SendRequest {
       return response;
     }
 
-    return new Response(response.body.pipeThrough(new DecompressionStream(format)), {
+    const decoded = await decodeBody(response.body, format);
+
+    return new Response(decoded, {
       status: response.status,
       statusText: response.statusText,
       headers: [...response.headers],
     });
   };
+}
+
+async function decodeBody(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  format: Bun.CompressionFormat,
+): Promise<ReadableStream<Uint8Array<ArrayBuffer>> | null> {
+  const reader = body.getReader();
+
+  const first = await reader.read();
+
+  // an empty body can still name an encoding
+  if (first.done) {
+    return null;
+  }
+
+  const sent = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start: (controller) => {
+      controller.enqueue(first.value);
+    },
+    pull: async (controller) => {
+      const next = await reader.read();
+
+      if (next.done) {
+        controller.close();
+      } else {
+        controller.enqueue(next.value);
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+
+  // servers send `deflate` with the zlib header, whose first byte ends in 8, and without it
+  const isRaw = format === 'deflate' && ((first.value[0] ?? 0) & 0x0f) !== 8;
+  const sentFormat = isRaw ? 'deflate-raw' : format;
+
+  return sent.pipeThrough(new DecompressionStream(sentFormat));
 }
