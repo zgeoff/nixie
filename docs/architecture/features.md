@@ -9,8 +9,8 @@ Put the facts of a domain in its feature: its input and output, its impact, the 
 describes one action, and the guidance the model reads. In the distribution, choose which features
 run, wire each port a feature declares, and settle every consent question. Give each operation of a
 new feature a row in the distribution's capabilities table that names who may call it, as
-[step 4](#a-feature-from-start-to-end) says. The web client then picks up each operation whose row
-names `you`, and the model each one whose row names `conversation` or `tasks`, and neither changes.
+[step 4](#a-feature-from-start-to-end) says. The model then gets each operation whose row names
+`conversation` or `tasks`. A row naming `you` lets the web client call one, and you add its screen.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and another feature or an adapter
