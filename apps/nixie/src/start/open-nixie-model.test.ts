@@ -5,6 +5,7 @@ import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
+import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
 
 // Each text is the model's next answer, and null is one that never comes.
@@ -45,6 +46,8 @@ async function setupTest(texts: readonly (string | null)[]) {
 
   const host = await startModelHost({ runtime, send: api.send });
 
+  const encoder = new TextEncoder();
+
   return {
     ...host,
     requests: api.requests,
@@ -52,6 +55,36 @@ async function setupTest(texts: readonly (string | null)[]) {
     woken,
     wakes,
     probeHeld: processes.probeHeld,
+
+    // Starts nixie on the same runtime, whose guest script takes the request and gives this answer.
+    startWithScript: (text: string, store?: InstalledStore) => {
+      const frame = {
+        request: 0,
+        kind: 'answer',
+        stop: 'end',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
+        },
+      };
+
+      // Each frame is its length in 4 bytes, then its text.
+      const script = `
+        await Bun.stdin.stream().getReader().read();
+        const frame = Buffer.from(${JSON.stringify(JSON.stringify(frame))});
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(frame.length);
+        process.stdout.write(Buffer.concat([length, frame]));
+      `;
+
+      return startModelHost({
+        runtime,
+        send: api.send,
+        readGuestScript: () => Promise.resolve(encoder.encode(script)),
+        ...(store === undefined ? {} : { store }),
+      });
+    },
 
     // Waits until the conversation shows this many messages.
     waitForTexts: (count: number) =>
@@ -147,6 +180,38 @@ test('it ends a wake that never answers when you interrupt the turn, and answers
   const texts = await ctx.waitForTexts(5);
 
   expect(texts.at(-1)).toBe('Plant the onions in April.');
+});
+
+test('it runs the new guest script in a kept sandbox after a restart with another one', async () => {
+  const ctx = await setupTest([]);
+  const before = await ctx.startWithScript('The old script answers.');
+
+  await before.post('Who answers?');
+
+  await waitFor(async () => {
+    const texts = await before.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await before.stop();
+
+  const after = await ctx.startWithScript('The new script answers.', before.store);
+
+  await after.post('And now?');
+
+  const texts = await waitFor(async () => {
+    const read = await after.readTexts();
+
+    expect(read).toHaveLength(4);
+
+    return read;
+  });
+
+  expect({ texts, made: ctx.made.length }).toStrictEqual({
+    texts: ['Who answers?', 'The old script answers.', 'And now?', 'The new script answers.'],
+    made: 1,
+  });
 });
 
 test('it leaves no sandbox for a task that ends', async () => {

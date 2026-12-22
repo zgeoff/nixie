@@ -9,6 +9,7 @@ import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { readModelGuest } from '../../test-utils/read-model-guest.ts';
+import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
@@ -16,6 +17,8 @@ import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 export interface ModelHostPlan {
+  // The store of a host that stopped, for a restart. Left out, a new one.
+  readonly store?: InstalledStore;
   readonly runtime: SandboxRuntime;
 
   // What stands in for the provider, past the host's own key.
@@ -25,8 +28,8 @@ export interface ModelHostPlan {
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
 }
 
-// Starts nixie on a store of its own with the model that its settings name, whose requests go out
-// from sandboxes of the given runtime. It stops when the test ends.
+// Starts nixie with the model that its settings name, whose requests go out from sandboxes of the
+// given runtime. It stops when the test ends, or before.
 export async function startModelHost(plan: ModelHostPlan) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
 
@@ -36,7 +39,7 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
-  const store = await writeInstalledStore(folder);
+  const store = await (plan.store ?? writeInstalledStore(folder));
 
   const clock = buildJourneyClock(Date.now());
   const keyPath = join(folder, 'model.key');
@@ -87,13 +90,21 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
 
-  stack.defer(async () => {
-    await started.nixie.stop();
-  });
+  const stopped: { done: Promise<unknown> | null } = { done: null };
+
+  const stop = async (): Promise<void> => {
+    stopped.done ??= started.nixie.stop();
+
+    await stopped.done;
+  };
+
+  stack.defer(stop);
 
   const you = started.nixie.you;
 
   return {
+    store,
+    stop,
     you,
     clock,
     readRetryWait: started.nixie.readRetryWait,
