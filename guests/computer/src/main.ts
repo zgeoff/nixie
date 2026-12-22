@@ -2,6 +2,7 @@ import { chmod, chown, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { makeAddressCheck, resolveHostAddresses, startSocketProxy } from '@heynixie/egress/address';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { buildDesktopProcesses } from './desktop/build-desktop-processes';
 import { buildDiskEntries } from './desktop/build-disk-entries';
@@ -202,7 +203,7 @@ async function restoreFilesFolder(folder: string): Promise<void> {
 }
 
 function handleStop(): void {
-  void stopTerminal();
+  ignoreRejection(stopTerminal(), 'a failed kill is dropped inside, and the exit always follows');
 }
 
 async function stopTerminal(): Promise<void> {
