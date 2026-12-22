@@ -137,10 +137,13 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
   const ended = await rendered.findByRole('status');
 
   expect({
+    // this DOM lays nothing out, as in a tab that was never drawn, so no height is known to keep
+    height: rendered.getByRole('region').style.height,
     words: ended.textContent,
     link: within(ended).getByRole('link').getAttribute('href'),
     buttons: rendered.queryAllByRole('button'),
   }).toStrictEqual({
+    height: '',
     words:
       'This no longer waits: it was answered elsewhere, withdrawn, or it expired. Activity shows which.',
     link: '/activity',

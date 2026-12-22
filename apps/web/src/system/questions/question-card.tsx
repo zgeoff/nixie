@@ -206,7 +206,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const outcome = props.outcome?.kind === 'gone' && answer.isPending ? null : props.outcome;
   const cardRef = useCardSeen(question.id, outcome === null);
 
-  useHeldHeight(cardRef, outcome === null);
+  // A reply can add lines above the buttons, so the card keeps its height from the press on.
+  useHeldHeight(cardRef, outcome !== null || !answer.isIdle);
 
   const isStale = answer.data?.kind === 'stale';
   const areChoicesOff = answer.isPending || !props.areNamesSettled;

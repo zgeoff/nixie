@@ -130,6 +130,22 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         };
       })()`);
     },
+
+    // Answers each request that names the operation with this value, and never sends it to nixie.
+    replaceReplies: async (operation: string, value: unknown) => {
+      const reply = JSON.stringify({ json: { kind: 'done', actionID: 'action-page', value } });
+
+      await addScript(`(() => {
+        const send = globalThis.fetch;
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
+          const body = request.method === 'GET' ? '' : await request.clone().text();
+          return body.includes(${JSON.stringify(operation)})
+            ? new Response(${JSON.stringify(reply)}, { headers: { 'content-type': 'application/json' } })
+            : send(request);
+        };
+      })()`);
+    },
     releaseReplies: async () => {
       await view.evaluate('globalThis.releaseHeldReplies()');
     },

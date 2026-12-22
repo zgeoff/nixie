@@ -1,10 +1,10 @@
 import type { RefObject } from 'react';
 import { useLayoutEffect, useRef } from 'react';
 
-// Keeps a card as tall as it last was while open once its buttons go, so the cards below it stay
-// where the user is about to press.
-export function useHeldHeight(cardRef: RefObject<HTMLElement | null>, isOpen: boolean): void {
-  const openHeight = useRef(0);
+// Keeps a card as tall as it last was while free to grow, so the cards below it stay where the user
+// is about to press. A longer text, such as the reason an action failed, scrolls inside the card.
+export function useHeldHeight(cardRef: RefObject<HTMLElement | null>, isHeld: boolean): void {
+  const freeHeight = useRef(0);
 
   useLayoutEffect(() => {
     const card = cardRef.current;
@@ -13,16 +13,23 @@ export function useHeldHeight(cardRef: RefObject<HTMLElement | null>, isOpen: bo
       return () => {};
     }
 
-    if (!isOpen) {
-      card.style.minHeight = `${openHeight.current}px`;
+    // The browser measures nothing in a tab it has not drawn yet, and a height of 0 would hide it all.
+    if (isHeld && freeHeight.current === 0) {
+      return () => {};
+    }
+
+    if (isHeld) {
+      card.style.height = `${freeHeight.current}px`;
+      card.style.overflowY = 'auto';
 
       return () => {
-        card.style.minHeight = '';
+        card.style.height = '';
+        card.style.overflowY = '';
       };
     }
 
     const observer = new ResizeObserver(() => {
-      openHeight.current = card.getBoundingClientRect().height;
+      freeHeight.current = card.getBoundingClientRect().height;
     });
 
     observer.observe(card);
@@ -30,5 +37,5 @@ export function useHeldHeight(cardRef: RefObject<HTMLElement | null>, isOpen: bo
     return () => {
       observer.disconnect();
     };
-  }, [cardRef, isOpen]);
+  }, [cardRef, isHeld]);
 }
