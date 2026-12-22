@@ -55,6 +55,10 @@ async function setupTest() {
             requests.push({ key: context.key, text: intent.text });
             replies.push(reply);
 
+            context.signal.addEventListener('abort', () => {
+              reply.reject(new Error('cut off'));
+            });
+
             const status = await reply.promise;
 
             if (status !== 200) {
