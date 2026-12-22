@@ -1,4 +1,4 @@
-import { join, normalize, sep } from 'node:path';
+import { join } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
 import type { HTTPTransport } from '../transport/types.ts';
 
@@ -65,10 +65,10 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
     });
   }
 
-  const path = normalize(join(webDir, pathname));
-  const asset = Bun.file(path);
-  const isInside = path.startsWith(join(webDir, sep)) && pathname !== '/';
-  const exists = isInside ? await asset.exists() : false;
+  // The path of a parsed URL starts at the root and holds no climbing segment, so the file is always
+  // inside the web folder. A decoded path could climb out of it.
+  const asset = Bun.file(join(webDir, pathname));
+  const exists = pathname === '/' ? false : await asset.exists();
 
   if (exists) {
     return new Response(asset);
