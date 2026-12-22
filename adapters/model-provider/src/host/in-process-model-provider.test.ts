@@ -93,7 +93,7 @@ test('it turns an error the guest throws into one failed event', async () => {
     events.push(event);
   }
 
-  expect(events).toMatchObject([
+  expect(events).toStrictEqual([
     {
       kind: 'failed',
       error: 'unknown',

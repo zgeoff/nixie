@@ -297,18 +297,42 @@ test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
     model: 'claude-opus-5-6',
   });
 
-  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+  const bodies = ctx.scripted.requests.map((request): unknown => JSON.parse(request.body));
 
-  expect({ last: events.at(-1), body }).toMatchObject({
-    last: { kind: 'answer', message: { content: [{ type: 'text', text: 'Kale.' }] } },
-    body: {
-      model: 'claude-opus-5-6',
-      thinking: { type: 'adaptive' },
-      messages: [
-        { role: 'user' },
-        { role: 'system', content: [], output_config: { effort: 'medium' } },
-      ],
-    },
+  expect({ events, bodies }).toStrictEqual({
+    events: [
+      { kind: 'text-delta', text: 'Kale.' },
+      {
+        kind: 'answer',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Kale.' }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-opus-5-6' },
+        },
+        stop: 'end',
+        usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
+      },
+    ],
+    bodies: [
+      {
+        model: 'claude-opus-5-6',
+        max_tokens: expect.any(Number),
+        stream: true,
+        thinking: expect.objectContaining({ type: 'adaptive' }),
+        output_config: expect.any(Object),
+        system: expect.arrayContaining([
+          expect.objectContaining({ text: 'You help with the garden.' }),
+        ]),
+        tools: expect.arrayContaining([expect.objectContaining({ name: 'notes_write' })]),
+        messages: [
+          {
+            role: 'user',
+            content: [expect.objectContaining({ text: 'What should I plant in March?' })],
+          },
+          { role: 'system', content: [], output_config: { effort: 'medium' } },
+        ],
+      },
+    ],
   });
 });
 
