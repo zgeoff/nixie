@@ -27,6 +27,7 @@ const outcomeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('abandoned'),
     by: z.enum(['owner', 'forget', 'ruling', 'stop']),
+    mayHaveGone: z.literal(true).optional(),
   }),
 ]);
 

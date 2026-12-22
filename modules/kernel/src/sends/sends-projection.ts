@@ -45,6 +45,7 @@ export const sendClearSchemas = {
     kind: z.enum(['done', 'failed', 'abandoned']),
     by: z.enum(['owner', 'forget', 'ruling', 'stop']).nullable(),
     confirmedBy: z.string().nullable(),
+    mayHaveGone: z.literal(true).exactOptional(),
   }),
 } satisfies { readonly [Kind in SendEventKind]: z.ZodType<SendClears[Kind]> };
 

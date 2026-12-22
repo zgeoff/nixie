@@ -693,6 +693,10 @@
                       "by": {
                         "type": "string",
                         "enum": ["owner", "forget", "ruling", "stop"]
+                      },
+                      "mayHaveGone": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": ["kind", "by"],
@@ -1263,6 +1267,10 @@
                         "by": {
                           "type": "string",
                           "enum": ["owner", "forget", "ruling", "stop"]
+                        },
+                        "mayHaveGone": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": ["kind", "by"],

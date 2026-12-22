@@ -534,6 +534,7 @@ export interface Operations {
         readonly sends: readonly {
           readonly sendID: string;
           readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
+          readonly mayHaveGone?: true;
           readonly sources: readonly {
             readonly type: string;
             readonly id: string;
@@ -697,6 +698,7 @@ export interface Operations {
                   | {
                       readonly kind: 'abandoned';
                       readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                      readonly mayHaveGone?: true;
                     };
                 readonly sources?: readonly {
                   readonly type: string;
@@ -860,6 +862,7 @@ export interface Operations {
                   | {
                       readonly kind: 'abandoned';
                       readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                      readonly mayHaveGone?: true;
                     };
                 readonly sources?: readonly {
                   readonly type: string;
@@ -1143,6 +1146,7 @@ export interface Operations {
                   | {
                       readonly kind: 'abandoned';
                       readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                      readonly mayHaveGone?: true;
                     };
                 readonly sources?: readonly {
                   readonly type: string;
@@ -1543,6 +1547,7 @@ export interface Operations {
               | {
                   readonly kind: 'abandoned';
                   readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                  readonly mayHaveGone?: true;
                 };
             readonly sources?: readonly {
               readonly type: string;

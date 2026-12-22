@@ -15,6 +15,7 @@ import type {
 } from '../../kernel-parts.ts';
 import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
 import { callerGraceMs } from '../constants.ts';
+import { hasOnlyRefusals } from '../has-only-refusals.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
@@ -82,7 +83,8 @@ async function writeOutcome(
     id: row.action_id,
   });
 
-  const kept = isForgotten ? pickForgottenOutcome(ending.outcome) : ending.outcome;
+  const outcome = pickMarkedOutcome(ending.outcome, row);
+  const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const recording = { kept, isForgotten, began: ending.began };
 
   const ended = ending.standsWithoutRecord
@@ -102,11 +104,20 @@ async function writeOutcome(
       kind: kept.kind,
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
+      ...(kept.kind === 'abandoned' && kept.mayHaveGone === true ? { mayHaveGone: true } : {}),
     },
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
   await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
+}
+
+// Nothing went out for a send whose every attempt was refused. Any other one may have gone, and says
+// so when nixie gives it up.
+function pickMarkedOutcome(outcome: FinalOutcome<unknown>, row: SendRow): FinalOutcome<unknown> {
+  return outcome.kind === 'abandoned' && !hasOnlyRefusals(row)
+    ? { ...outcome, mayHaveGone: true }
+    : outcome;
 }
 
 // The reason a failed send gives once a forget has erased its action.

@@ -311,6 +311,9 @@ export interface ActionRecord {
   readonly sends: readonly {
     readonly sendID: SendID;
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
+
+    // For an abandoned send: an attempt may have reached the service.
+    readonly mayHaveGone?: true;
     readonly sources: readonly SubjectRef[];
   }[];
 }

@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
+import { hasOnlyRefusals } from '../../sends/has-only-refusals.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
@@ -317,7 +318,7 @@ function readReadRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
 function readSendRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
   return ktx.db
     .selectFrom('kernel_sends')
-    .select(['action_id', 'send_id', 'state'])
+    .select(['action_id', 'send_id', 'state', 'attempts', 'refused_count'])
     .where('action_id', 'in', actionIDs)
     .orderBy('action_id')
     .orderBy('send_id')
@@ -358,7 +359,11 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
     reads: reads.map((read) => ({ type: read.subject_type, id: read.subject_id })),
     sources: settled.sources ?? null,
     earlierShortID: settled.earlierShortID ?? null,
-    sends: sends.map((send) => ({ sendID: toTagged<SendID>(send.send_id), state: send.state })),
+    sends: sends.map((send) => ({
+      sendID: toTagged<SendID>(send.send_id),
+      state: send.state,
+      hasOnlyRefusals: hasOnlyRefusals(send),
+    })),
   };
 }
 

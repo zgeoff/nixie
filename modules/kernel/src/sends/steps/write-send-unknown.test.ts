@@ -1,0 +1,160 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
+import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { buildTestCourier } from '../test-utils/build-test-courier.ts';
+import type { Mailbox } from '../test-utils/build-test-courier.ts';
+
+async function setupTest() {
+  const mailbox: Mailbox = {
+    deliver: () => Promise.reject(new Error('socket hang up')),
+    look: () => Promise.resolve({ kind: 'unknown' }),
+    file: () => Promise.resolve(),
+    requests: [],
+    looks: [],
+  };
+
+  const testHost = await startTestHost({ features: [buildTestCourier(mailbox)] });
+
+  const you = testHost.capability();
+
+  const readQuestions = async () => {
+    const listed = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', listed.kind);
+
+    return listed.value;
+  };
+
+  return {
+    ...testHost,
+    you,
+    readQuestions,
+    readSendState: async () => {
+      const send = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx).selectFrom('kernel_sends').select('state').executeTakeFirst(),
+      );
+
+      return send?.state;
+    },
+
+    // Mails a letter whose answer never comes, and waits for the question about it.
+    loseMail: async () => {
+      const mailed = await you.act('courier.mail', { to: 'fern@example.test' });
+
+      invariant(mailed.kind === 'sending', mailed.kind);
+
+      await waitFor(async () => {
+        testHost.clock.advance(300_000);
+
+        const open = await readQuestions();
+
+        expect(open).toHaveLength(1);
+      });
+
+      return mailed.actionID;
+    },
+  };
+}
+
+test('it offers only the answers that settle a send with an unknown result once its action is forgotten', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.loseMail();
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const questions = await ctx.readQuestions();
+
+  expect(questions.map((question) => question.choices.map((choice) => choice.label))).toStrictEqual(
+    [['It happened', 'Drop it']],
+  );
+});
+
+test.each([
+  ['happened', 'done'],
+  ['drop', 'abandoned'],
+] as const)(
+  'it settles a send with an unknown result, whose action is forgotten, on the answer %s',
+  async (choice, state) => {
+    const ctx = await setupTest();
+    const actionID = await ctx.loseMail();
+
+    await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+    const [question] = await ctx.readQuestions();
+
+    invariant(question !== undefined, 'a question is open');
+
+    await ctx.you.act('kernel.answer', {
+      questionID: question.id,
+      choice,
+      seenDescriptionVersion: null,
+    });
+
+    expect({
+      state: await ctx.readSendState(),
+      open: await ctx.readQuestions(),
+    }).toStrictEqual({ state, open: [] });
+  },
+);
+
+test.each([
+  ['happened', 'done'],
+  ['drop', 'abandoned'],
+] as const)(
+  'it settles a send with an unknown result, whose operation has gone, on the answer %s',
+  async (choice, state) => {
+    const ctx = await setupTest();
+
+    await ctx.loseMail();
+
+    const bare = await ctx.restart([]);
+
+    const you = bare.host.capability({ id: 'owner', label: 'Owner' }, [
+      'kernel.answer',
+      'kernel.questions',
+    ]);
+
+    const listed = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', listed.kind);
+
+    const [question] = listed.value;
+
+    invariant(question?.description.kind === 'drawn', 'the question shows the words it kept');
+
+    await you.act('kernel.answer', {
+      questionID: question.id,
+      choice,
+      seenDescriptionVersion: question.description.version,
+    });
+
+    const settled = await ctx.readSendState();
+
+    expect(settled).toBe(state);
+  },
+);
+
+test('it says that a send you drop may have gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.loseMail();
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question !== undefined, 'a question is open');
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'drop',
+    seenDescriptionVersion: null,
+  });
+
+  expect(answered).toMatchObject({
+    value: {
+      kind: 'answered',
+      result: { outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true } },
+    },
+  });
+});
