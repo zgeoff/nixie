@@ -36,6 +36,7 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
   return {
     imp,
     specOf,
+    answerKey: () => Promise.resolve(new Response('key')),
     readImpName,
     startRuntime: (...images: readonly PinnedImage[]) =>
       startImpRuntime({ port: imp.port, images }),
@@ -248,6 +249,75 @@ test('it closes the guest’s port when it destroys the sandbox', async () => {
   const after = await ctx.imp.readForwardedBody(impName, GUEST_TOOL_PORT);
 
   expect({ before, after }).toStrictEqual({ before: name, after: null });
+});
+
+test('it leaves no forward and no server of a sandbox destroyed while impd still holds its forward up', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+
+  const opened = Promise.withResolvers<{
+    readonly forward: ImpForward;
+    readonly connect: Parameters<typeof ctx.imp.port.openReverseForward>[2];
+  }>();
+
+  const runtime = await startImpRuntime({
+    images: [],
+    port: {
+      ...ctx.imp.port,
+      openReverseForward: (name, guestPort, connect) => {
+        const forward = ctx.imp.port.openReverseForward(name, guestPort, connect);
+
+        opened.resolve({ forward, connect });
+
+        // impd never says that it listens, so only the forward's end settles the wait for it
+        const listening = async () => {
+          await forward.ended;
+
+          throw new Error('the forward stopped');
+        };
+
+        return { ...forward, listening: listening() };
+      },
+    },
+  });
+
+  const creating = Promise.allSettled([
+    runtime.create('desk-1', ctx.specOf('none'), ctx.answerKey),
+  ]);
+
+  const impd = await opened.promise;
+
+  await runtime.destroy('desk-1');
+
+  const end = await impd.forward.ended;
+  const [created] = await creating;
+
+  const reached = Promise.withResolvers<'answered' | 'refused'>();
+
+  // a connection that impd hands over late
+  impd.connect((handlers) => {
+    void handlers.onData(new TextEncoder().encode('GET / HTTP/1.1\r\nHost: guest\r\n\r\n'));
+
+    return {
+      send: () => {
+        reached.resolve('answered');
+
+        return true;
+      },
+      waitForRoom: () => Promise.resolve(),
+      sendEof: () => {},
+      close: () => {
+        reached.resolve('refused');
+      },
+    };
+  });
+
+  const server = await reached.promise;
+
+  expect({ created: created.status, forward: end.kind, server }).toStrictEqual({
+    created: 'rejected',
+    forward: 'stopped',
+    server: 'refused',
+  });
 });
 
 test('it opens the forward again before the guest’s next process once impd ended it', async () => {
