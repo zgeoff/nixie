@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 function setupTest() {
   const requests: { key: string | null; body: unknown }[] = [];
+  const unexpected: string[] = [];
 
   // Never answers the first request, so nixie can only die waiting for it, and takes every later one.
   const answerRequest = async (request: Request): Promise<Response> => {
@@ -19,7 +20,18 @@ function setupTest() {
       : new Response(null, { status: 200 });
   };
 
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
+  const refuseRequest = (request: Request): Response => {
+    unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
+
+    return new Response(null, { status: 404 });
+  };
+
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    routes: { '/notes': { POST: answerRequest } },
+    fetch: refuseRequest,
+  });
 
   onTestFinished(async () => {
     await server.stop(true);
@@ -34,6 +46,7 @@ function setupTest() {
 
   return {
     requests,
+    unexpected,
     startSending: () => start(command),
     runSending: async () => {
       const ended = await run(command, { timeoutMs: 8000 });
@@ -52,6 +65,7 @@ test('it sends again under the same key, and keeps one result, after a kill betw
 
   await waitFor(
     () => {
+      expect(ctx.unexpected).toStrictEqual([]);
       expect(ctx.requests, first.output()).toHaveLength(1);
     },
     { timeoutMs: 8000 },
@@ -82,4 +96,6 @@ test('it sends again under the same key, and keeps one result, after a kill betw
     { key, body: { text: 'north' } },
     { key, body: { text: 'north' } },
   ]);
+
+  expect(ctx.unexpected).toStrictEqual([]);
 });
