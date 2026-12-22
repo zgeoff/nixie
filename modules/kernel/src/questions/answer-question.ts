@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
+import type { JsonObject } from '../core-tier/types.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
   Answerer,
@@ -27,9 +27,6 @@ import type { WriterClaim } from './types.ts';
 export interface AnswerArea {
   readonly context: KernelContext;
   readonly parts: KernelParts;
-
-  // Collects each subject that a result which did not run can quote.
-  readonly reads: SubjectRef[];
 }
 
 // An approval of a held action goes to the action path, which prepares outside any transaction and
@@ -94,9 +91,7 @@ export async function answerQuestion(
 
   // The user edited the call, so its check runs again. The question stays open for another try.
   const checked = isEdited
-    ? await area.context.read((ktx) =>
-        area.parts().actions.checkEdited(ktx, actionID, input.value, area.reads),
-      )
+    ? await area.context.read((ktx) => area.parts().actions.checkEdited(ktx, actionID, input.value))
     : null;
 
   if (checked !== null) {
@@ -132,9 +127,7 @@ export async function answerQuestion(
   }
 
   if (resumed.kind === 'not-run') {
-    area.reads.push(...(resumed.reads ?? []));
-
-    return { kind: 'not-run', result: resumed.result };
+    return resumed;
   }
 
   return { kind: 'answered', result: resumed };

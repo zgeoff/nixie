@@ -156,7 +156,7 @@ export async function applyAction(
         );
 
         // Before a refusal, whose text may come from what the forget erased.
-        if (pickForgottenReads(reads, request.run.erased).length > 0) {
+        if (hasForgottenRead(reads, request.run.erased)) {
           throw new UnkeptApplyError({ kind: 'forgotten' });
         }
 
@@ -377,16 +377,13 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
   };
 }
 
-export function pickForgottenReads(
-  reads: readonly SubjectRef[],
-  erased: readonly SubjectRef[],
-): readonly SubjectRef[] {
-  return reads.filter((read) =>
+function hasForgottenRead(reads: readonly SubjectRef[], erased: readonly SubjectRef[]): boolean {
+  return reads.some((read) =>
     erased.some((subject) => subject.type === read.type && subject.id === read.id),
   );
 }
 
-export async function readHasErased(
+async function readHasErased(
   deps: ActDeps,
   ktx: KernelWriteTx,
   subjects: readonly SubjectRef[],

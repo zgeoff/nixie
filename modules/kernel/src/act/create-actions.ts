@@ -114,7 +114,7 @@ export function createActions(deps: ActDeps): KernelActions {
         },
       };
     },
-    checkEdited: async (ktx, actionID, input, reads) => {
+    checkEdited: async (ktx, actionID, input) => {
       const view = await readActionView(deps, ktx, actionID);
 
       const installed = view === null ? undefined : deps.context.operations.get(view.operation);
@@ -138,8 +138,6 @@ export function createActions(deps: ActDeps): KernelActions {
       if (checked === null || checked.kind === 'invalid') {
         return checked;
       }
-
-      reads?.push(...checked.reads);
 
       if (checked.kind === 'failed') {
         return { kind: 'failed', actionID, reason: checked.reason };

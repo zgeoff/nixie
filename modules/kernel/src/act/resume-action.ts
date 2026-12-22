@@ -194,7 +194,6 @@ async function runApproval(
     return {
       kind: 'not-run',
       result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
-      reads: judged.reads,
     };
   }
 

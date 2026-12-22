@@ -289,7 +289,6 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
     cause: action.request.cause,
     presence: action.request.presence,
     signal: action.signal,
-    run: action.run,
   });
 }
 
