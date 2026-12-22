@@ -52,7 +52,7 @@ const vaultCardAddSchema = z
     }),
     group: groupFieldSchema,
   })
-  .refine((fields) => !hasRemovedCardField(fields), { message: removedCardFieldMessage });
+  .refine((fields) => !hasRemovedCardField(fields), { error: removedCardFieldMessage });
 
 // The fields of vault.add
 export const vaultAddFieldsSchema = z.discriminatedUnion('kind', [
@@ -67,7 +67,7 @@ export const vaultUpdateFieldsSchema = z
     secret: z.object({ password: passwordSchema }).optional(),
   })
   .refine((fields) => fields.group !== undefined || fields.secret !== undefined, {
-    message: 'an update changes the group, the secret or both',
+    error: 'an update changes the group, the secret or both',
   });
 
 // What a passkey tap binds to. The client sends the request it is about to make, and the server

@@ -20,7 +20,7 @@ export const computerConfigSchema = z.strictObject({
   // the locale the browser's pages show, such as en-AU; unset keeps Chromium's own
   locale: z
     .string()
-    .refine(isLocale, { message: 'expected a language tag, such as en-AU' })
+    .refine(isLocale, { error: 'expected a language tag, such as en-AU' })
     .optional(),
 });
 

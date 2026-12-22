@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const secretsSchema = z.strictObject({
   deployment_key: z.base64().refine((value) => Buffer.from(value, 'base64').byteLength === 32, {
-    message: 'the deployment key is base64 of 32 bytes',
+    error: 'the deployment key is base64 of 32 bytes',
   }),
   impd_token: z.string().min(1).optional(),
 

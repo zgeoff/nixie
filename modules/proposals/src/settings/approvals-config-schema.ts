@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const timeOfDaySchema = z
   .string()
-  .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u, { message: 'expected a time of day as HH:MM' });
+  .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u, { error: 'expected a time of day as HH:MM' });
 
 export const quietHoursSchema = z.strictObject({
   start: timeOfDaySchema.describe('When quiet hours begin, as HH:MM in your time zone.'),

@@ -27,7 +27,7 @@ export const backupReceiptSchema = z
           receipt.prune === 'passed' &&
           receipt.check === 'passed',
     {
-      message:
+      error:
         'a published receipt names both snapshots, a passed prune and check and no failure, and a failed one names its failure',
       path: ['status'],
     },

@@ -9,7 +9,7 @@ export const compactionConfigSchema = z
     recent_tokens: z.int().min(0).default(20_000),
   })
   .refine((config) => config.heads_up === undefined || config.heads_up < config.threshold, {
-    message: 'heads_up must sit under threshold',
+    error: 'heads_up must sit under threshold',
     path: ['heads_up'],
   })
   .transform((config): CompactionSettings => ({

@@ -67,7 +67,7 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
       actionHash: z.string().min(1).optional(),
       actionID: z.string().min(1).max(200).optional(),
     })
-    .refine(isLockedAnswerComplete, { message: 'The op needs its own fields' }),
+    .refine(isLockedAnswerComplete, { error: 'The op needs its own fields' }),
   z.object({ kind: z.literal('register') }),
   z.object({ kind: z.literal('revoke'), passkeyID: z.string().min(1).max(200) }),
 ]);

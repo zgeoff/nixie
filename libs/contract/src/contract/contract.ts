@@ -230,7 +230,7 @@ export const contract = {
               .min(1)
               .max(11)
               .refine((states) => new Set(states).size === states.length, {
-                message: 'Each state may appear once',
+                error: 'Each state may appear once',
               })
               .optional(),
           })
