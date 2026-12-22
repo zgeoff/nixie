@@ -17,6 +17,7 @@ import type {
   NixieAssistantOptions,
   buildNixieAssistantFeatures,
 } from './build-nixie-assistant-features.ts';
+import { collectFeatureNames } from './collect-feature-names.ts';
 import { NOTICE_SENDER } from './constants.ts';
 import { makeBoundCapability } from './make-bound-capability.ts';
 import { makeNoticeOutbox } from './make-notice-outbox.ts';
@@ -63,7 +64,7 @@ export function buildNixieAssistant(
     return held.capability;
   });
 
-  const features = conversationReach.map((name) => name.slice(0, name.indexOf('.')));
+  const features = collectFeatureNames(conversationReach);
 
   const regularOperations = {
     ...built.keeping.operations,
