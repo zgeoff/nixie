@@ -3,10 +3,18 @@ import { instructions } from '@heynixie/instructions';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { SESSION_PARTS } from './session-parts.ts';
 
-test('it renders the whole session prompt for memory alone', () => {
-  expect(
-    instructions(SESSION_PARTS).renderSession({ owner: { name: 'Robin' }, features: ['memory'] }),
-  ).toBe(
+async function setupTest() {
+  const instructing = instructions(SESSION_PARTS);
+
+  const testHost = await startTestHost({ features: [instructing.feature] });
+
+  return { instructing, owner: testHost.capability() };
+}
+
+test('it renders the whole session prompt for memory alone', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.instructing.renderSession({ owner: { name: 'Robin' }, features: ['memory'] })).toBe(
     `Where you put things:
 - Store a fact in memory: something about Robin, a deal between you, something that happened, or something about you. One fact per item.
 
@@ -19,9 +27,9 @@ A \`<system-message>\` element and an \`<owner-message>\` element come from nixi
 });
 
 test('it keeps the name and the order of each part an override can name', async () => {
-  const testHost = await startTestHost({ features: [instructions(SESSION_PARTS).feature] });
+  const ctx = await setupTest();
 
-  const changed = await testHost.capability().act('instructions.change', {
+  const changed = await ctx.owner.act('instructions.change', {
     kind: 'override',
     prompt: 'session',
     parts: { greeting: 'Hello.' },

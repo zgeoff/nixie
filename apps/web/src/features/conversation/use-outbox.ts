@@ -9,7 +9,7 @@ export interface OutboxEntry {
   readonly clientMessageID: string;
   readonly text: string;
 
-  // where the device was and what its clock said when the owner sent the message
+  // the zone and the clock of the device as the message was sent, which a retry keeps
   readonly zone: string;
   readonly writtenAtMs: number;
   readonly status: 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
