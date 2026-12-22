@@ -166,5 +166,5 @@ async function eraseResult(
 }
 
 function buildLeftReason(eventIDs: readonly string[]): string {
-  return `these records could not be erased, so the old results in them stay until a forget erases them: ${eventIDs.join(', ')}`;
+  return `these records could not be erased, so the old results in them stay: ${eventIDs.join(', ')}`;
 }

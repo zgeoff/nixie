@@ -290,7 +290,7 @@ test.each([
         {
           kind: 'present',
           payload: {
-            reason: `these records could not be erased, so the old results in them stay until a forget erases them: ${quote.eventID}`,
+            reason: `these records could not be erased, so the old results in them stay: ${quote.eventID}`,
           },
         },
       ],
@@ -354,7 +354,7 @@ test.each([
         {
           kind: 'present',
           payload: {
-            reason: `these records could not be erased, so the old results in them stay until a forget erases them: ${damagedID}`,
+            reason: `these records could not be erased, so the old results in them stay: ${damagedID}`,
           },
         },
       ],
