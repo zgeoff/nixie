@@ -302,13 +302,21 @@ async function setupTest() {
     'garden.read-journal': { kind: 'ask', reason: { text: 'the journal is private', credits: [] } },
   };
 
-  const policy: Policy = (_wired, input) =>
-    Promise.resolve(
+  // Whether nobody can rule on an attempt of a send now.
+  const rules = { isBroken: false };
+
+  const policy: Policy = (_wired, input) => {
+    if (rules.isBroken && input.check.kind === 'attempt') {
+      return Promise.reject(new Error('the rules table was busy'));
+    }
+
+    return Promise.resolve(
       (input.check.kind === 'new' ? rulings[input.operation] : undefined) ?? {
         kind: 'allow',
         reason: { text: 'garden work', credits: [] },
       },
     );
+  };
 
   const testHost = await startTestHost({ features: [garden], policy });
 
@@ -403,6 +411,43 @@ async function setupTest() {
       invariant(listing !== undefined);
 
       return resolveToolOutcome(listing, notice.result, outcomeOptions, { threadID: null });
+    },
+    rules,
+
+    // Looks a plant up without waiting for the answer, and returns the action's short ID.
+    startLookUp: async () => {
+      const started = await testHost
+        .capability(['garden.look-up'])
+        .act('garden.look-up', { name: 'Basil' }, { waitForOutcomeMs: 0 });
+
+      invariant(started.kind === 'sending', `the look-up ended ${started.kind}`);
+
+      const shortID = await testHost.host.shortIDs.readShortID({
+        type: 'kernel.action',
+        id: started.actionID,
+      });
+
+      return z.string().parse(shortID);
+    },
+
+    // The status as the model reads it, once something in it keeps failing.
+    readFailingStatus: async () => {
+      const capability = testHost.capability(['kernel.status']);
+      const [listing] = capability.list();
+
+      invariant(listing !== undefined);
+
+      const status = await waitFor(async () => {
+        testHost.clock.advance(30_000);
+
+        const read = await capability.act('kernel.status', {});
+
+        invariant(read.kind === 'done' && read.value.failing.length > 0, 'nothing keeps failing');
+
+        return read;
+      });
+
+      return resolveToolOutcome(listing, status, outcomeOptions, { threadID: null });
     },
     writePlant: async () => {
       const result = await testHost.capability(['garden.plant']).act('garden.plant', {
@@ -997,4 +1042,27 @@ test('it shows the model what came back from outside, fenced, with the ID of wha
   ]).toStrictEqual(['done', false, true]);
 
   expect(outcome.text).toMatch(/source="untrusted"[^<]*>[^<]*Basil likes sun/u);
+});
+
+test('it shows the model a send that waits for the rules by the short ID of its action, with the reason fenced', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.isBroken = true;
+
+  const shortID = await ctx.startLookUp();
+  const status = await ctx.readFailingStatus();
+
+  expect({
+    namesAction: status.text.includes(
+      `"send":{"actionID":"${shortID}","operation":"garden.look-up"}`,
+    ),
+    since: /"sinceMs":"(?<since>[^"]+)"/u.exec(status.text)?.groups?.['since'],
+    isFenced: status.text.includes(
+      '">\nthe policy failed: the rules table was busy\n</tool-result',
+    ),
+  }).toStrictEqual({
+    namesAction: true,
+    since: expect.stringMatching(/^1970-01-01T10:0\S+\+10:00 /u),
+    isFenced: true,
+  });
 });
