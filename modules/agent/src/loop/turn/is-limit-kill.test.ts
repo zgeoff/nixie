@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isMemoryKill } from './is-memory-kill.ts';
+import { isLimitKill } from './is-limit-kill.ts';
 
 test.each([
   {
@@ -18,5 +18,5 @@ test.each([
     is: false,
   },
 ])('it says $is for $title', (row) => {
-  expect(isMemoryKill(row.detail)).toBe(row.is);
+  expect(isLimitKill(row.detail)).toBe(row.is);
 });

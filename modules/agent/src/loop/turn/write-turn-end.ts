@@ -1,7 +1,7 @@
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { isMemoryKill } from './is-memory-kill.ts';
+import { isLimitKill } from './is-limit-kill.ts';
 import { isOmittedTurn } from './is-omitted-turn.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { isFailedCompaction } from './pick-step.ts';
@@ -53,15 +53,15 @@ async function readFailureText(
   turnID: string,
   reason: FailureReason,
 ): Promise<string> {
-  const memoryKill = reason.kind === 'unanswered' ? await readMemoryKill(run, turnID) : null;
+  const outOfMemory = reason.kind === 'unanswered' ? await readLimitKill(run, turnID) : null;
 
-  return renderTurnFailure(reason, memoryKill);
+  return renderTurnFailure(reason, outOfMemory);
 }
 
 const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-ended']);
 
 // The turn's last failed request in nixie's own words when the memory limit of its sandbox killed it.
-async function readMemoryKill(run: StepRun, turnID: string): Promise<string | null> {
+async function readLimitKill(run: StepRun, turnID: string): Promise<string | null> {
   const last = run.records.findLast(
     (record) =>
       record.kind === 'request-ended' && record.turnID === turnID && !isFailedCompaction(record),
@@ -76,5 +76,5 @@ async function readMemoryKill(run: StepRun, turnID: string): Promise<string | nu
   const opened = payloads.get(last.eventID);
   const detail = opened?.kind === 'present' ? opened.payload['detail'] : undefined;
 
-  return typeof detail === 'string' && isMemoryKill(detail) ? detail : null;
+  return typeof detail === 'string' && isLimitKill(detail) ? detail : null;
 }

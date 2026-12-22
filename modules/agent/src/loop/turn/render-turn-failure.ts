@@ -1,9 +1,9 @@
 import { match } from 'ts-pattern';
 import type { FailureReason } from './pick-step.ts';
 
-// What the owner reads in the conversation when a turn fails, with how to get past it. memoryKill says
+// What the owner reads in the conversation when a turn fails, with how to get past it. outOfMemory says
 // that a memory kill ended the turn's last request, or is null when none did.
-export function renderTurnFailure(reason: FailureReason, memoryKill: string | null): string {
+export function renderTurnFailure(reason: FailureReason, outOfMemory: string | null): string {
   return match(reason)
     .returnType<string>()
     .with(
@@ -14,7 +14,7 @@ export function renderTurnFailure(reason: FailureReason, memoryKill: string | nu
     .with(
       { kind: 'unanswered' },
       (unanswered) =>
-        `nixie could not answer: ${memoryKill ?? `the model did not answer ${unanswered.count} requests in a row`}. Write again to retry.`,
+        `nixie could not answer: ${outOfMemory ?? `the model did not answer ${unanswered.count} requests in a row`}. Write again to retry.`,
     )
     .with({ kind: 'model' }, (model) => renderModelFailure(model.error))
     .exhaustive();
