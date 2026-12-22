@@ -424,7 +424,7 @@ test('it holds a new task at your default limit', async () => {
   });
 });
 
-test('it holds a run with a dollar limit at an answer that has no price', async () => {
+test('it holds a run with a dollar limit at an answer that has no price, says so, and goes on once you set a price and raise the limit', async () => {
   const ctx = await startTaskHost();
 
   const gate = Promise.withResolvers<void>();
@@ -449,11 +449,33 @@ test('it holds a run with a dollar limit at an answer that has no price', async 
 
   await ctx.settle();
 
-  const task = await ctx.readTask(taskID);
+  const held = await ctx.readTask(taskID);
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
+  const heard = ctx.readConversationInput();
+  const requests = ctx.countTaskRequests('Sow');
+
+  ctx.prices.dollarsEach = 0.1;
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('tasks.raise-limits', { taskID, dollars: 2 });
+
+  const after = await ctx.readTask(taskID);
+
+  expect({ held, heard, requests, after: after.state }).toStrictEqual({
+    held: expect.objectContaining({
+      state: 'limited',
+      problem:
+        "It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on.",
+    }),
+    heard: expect.stringContaining(
+      'The task "Sow" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
+    ),
     requests: 1,
+    after: 'done',
   });
 });
 

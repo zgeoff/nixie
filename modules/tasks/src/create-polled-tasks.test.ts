@@ -2241,7 +2241,7 @@ test("it tells the main thread a run paused because a request couldn't be priced
   const messages = await ctx.readMessages();
 
   expect(messages.map((message) => message.text)).toStrictEqual([
-    'The task "Kettles" paused: a request couldn\'t be priced, because the model\'s prices changed while it ran or no stored prices cover the model. It keeps its work, and goes on only when the owner raises its limits.',
+    'The task "Kettles" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
   ]);
 });
 
