@@ -27,6 +27,64 @@ export async function resolveToolOutcome(
   options: ToolSurfaceOptions,
   reader: OutcomeReader,
 ): Promise<ToolOutcome> {
+  const outcome = {
+    kind: result.kind,
+    sources: pickSources(result),
+    isPrivate: isPrivateResult(result),
+    ...('actionID' in result ? { actionID: result.actionID } : {}),
+  };
+
+  try {
+    const shown = await resolveShownOutcome(listing, result, options, reader);
+
+    return { ...outcome, ...shown };
+  } catch (error) {
+    options.report?.({
+      source: listing.operation,
+      error: error instanceof Error ? error.name : typeof error,
+    });
+
+    return {
+      ...outcome,
+      text: `nixie could not show the result of this call, which ended as "${result.kind}". Do not make it again only to see it.`,
+      isError: true,
+    };
+  }
+}
+
+// An output's words come from the action's sources. A refusal names no sources, so its words are
+// untraced; every other result copies no subject's words.
+function pickSources(result: ActionResult): ToolOutcome['sources'] {
+  return match(result)
+    .returnType<ToolOutcome['sources']>()
+    .with(
+      { kind: 'done' },
+      { kind: 'sending' },
+      { kind: 'sent' },
+      (valued) => valued.sources ?? 'untraced',
+    )
+    .with({ kind: 'refused' }, () => 'untraced')
+    .otherwise(() => []);
+}
+
+function isPrivateResult(result: ActionResult): boolean {
+  return match(result)
+    .returnType<boolean>()
+    .with(
+      { kind: 'done' },
+      { kind: 'sending' },
+      { kind: 'sent' },
+      (valued) => valued.isPrivate === true,
+    )
+    .otherwise(() => false);
+}
+
+async function resolveShownOutcome(
+  listing: Listing,
+  result: ActionResult,
+  options: ToolSurfaceOptions,
+  reader: OutcomeReader,
+): Promise<Pick<ToolOutcome, 'text' | 'isError' | 'marks'>> {
   const zone = options.zone();
 
   const resolved = await resolveShownResult(listing, result, options.shortIDs, zone);
@@ -62,14 +120,7 @@ export async function resolveToolOutcome(
 
   const marks = collectMarks(listing.operation, result, options);
 
-  return {
-    ...rendered,
-    kind: result.kind,
-    sources: pickSources(result),
-    isPrivate: isPrivateResult(result),
-    ...(marks.length === 0 ? {} : { marks }),
-    ...('actionID' in result ? { actionID: result.actionID } : {}),
-  };
+  return { ...rendered, ...(marks.length === 0 ? {} : { marks }) };
 }
 
 function resolveShownResult(
@@ -114,31 +165,4 @@ function collectMarks(
     .returnType<readonly string[]>()
     .with({ kind: 'done' }, (done) => collect(operation, done.value))
     .otherwise(() => []);
-}
-
-// An output's words come from the action's sources. A refusal names no sources, so its words are
-// untraced; every other result copies no subject's words.
-function pickSources(result: ActionResult): ToolOutcome['sources'] {
-  return match(result)
-    .returnType<ToolOutcome['sources']>()
-    .with(
-      { kind: 'done' },
-      { kind: 'sending' },
-      { kind: 'sent' },
-      (valued) => valued.sources ?? 'untraced',
-    )
-    .with({ kind: 'refused' }, () => 'untraced')
-    .otherwise(() => []);
-}
-
-function isPrivateResult(result: ActionResult): boolean {
-  return match(result)
-    .returnType<boolean>()
-    .with(
-      { kind: 'done' },
-      { kind: 'sending' },
-      { kind: 'sent' },
-      (valued) => valued.isPrivate === true,
-    )
-    .otherwise(() => false);
 }

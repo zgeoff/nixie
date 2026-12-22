@@ -64,6 +64,48 @@ test('it shows a file the thread may open by its short ID, type and size, with i
   );
 });
 
+test('it says that it could not show a result it can not word, with what the result came from', async () => {
+  const sources = [{ type: 'garden.bed', id: 'bed-1' }];
+  const output = z.object({ atMs: field.time() });
+
+  const outcome = await resolveToolOutcome(
+    {
+      operation: 'garden.dig',
+      toolName: 'garden_dig',
+      description: 'Digs a bed.',
+      input: z.toJSONSchema(z.object({})),
+      output: z.toJSONSchema(output),
+      refusal: z.toJSONSchema(z.never()),
+      effects: [],
+      content: null,
+      keepsResult: true,
+    },
+    {
+      kind: 'done',
+      actionID: toTagged<ActionID>('action-1'),
+      value: { atMs: 1e17 },
+      sources,
+      isPrivate: true,
+    },
+    {
+      gate: null,
+      shortIDs: { readShortID: () => Promise.resolve(null), resolve: () => Promise.resolve(null) },
+      zone: () => 'Australia/Sydney',
+      collectResultMarks: null,
+    },
+    { threadID: 'thread-1' },
+  );
+
+  expect(outcome).toStrictEqual({
+    kind: 'done',
+    text: 'nixie could not show the result of this call, which ended as "done". Do not make it again only to see it.',
+    isError: true,
+    sources,
+    isPrivate: true,
+    actionID: 'action-1',
+  });
+});
+
 test('it shows only the short ID of a file the thread may not open', async () => {
   const ctx = setupTest();
 

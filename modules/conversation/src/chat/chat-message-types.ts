@@ -44,7 +44,7 @@ const forgotten = threads.messages.type({
 // sentence.
 const retried = threads.messages.type({
   isForThread: true,
-  pickShownAs: () => 'events',
+  pickShownAs: () => 'retry',
   value: z.object({ ownerName: z.string() }),
   formatWords: (shown) => `${shown.ownerName} asked you to try again`,
 });

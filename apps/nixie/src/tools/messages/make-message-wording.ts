@@ -14,6 +14,8 @@ import { resolveLimitedSummary } from './resolve-limited-summary.ts';
 import { resolveTypedWords } from './resolve-typed-words.ts';
 import type { MessageWordingOptions, MessageWords } from './types.ts';
 
+const UNWORDED_TEXT = 'nixie could not show this message.';
+
 // Words each message of a thread as its model reads it: IDs as short IDs, times in the zone, text from
 // outside fenced, and a line for each file. Only the user's own words, and those a feature sends in
 // their place, such as a task's brief, read as the user's.
@@ -39,43 +41,59 @@ export function makeMessageWording(options: MessageWordingOptions) {
       };
     }
 
-    const from = pickAuthor(message);
-
     if (message.value === null) {
-      return { ...base, from, text: null };
+      return { ...base, from: message.from.kind === 'user' ? 'owner' : 'sender', text: null };
     }
 
-    if (from === 'owner') {
-      const words = await resolveTypedWords(options, message, reader.threadID);
+    try {
+      const said = await resolveSaid(options, message, reader);
 
-      return { ...base, from, text: words.text, ...pickDevice(message.value) };
+      return { ...base, ...said };
+    } catch (error) {
+      options.surface.report?.({
+        source: `message ${message.id}`,
+        error: error instanceof Error ? error.name : typeof error,
+      });
+
+      return { ...base, from: 'sender', text: UNWORDED_TEXT, messageType: 'message' };
     }
+  };
+}
 
-    const words = await resolveWords(options, message, reader);
-    const summary = await resolveLimitedSummary(options, message);
+async function resolveSaid(
+  options: MessageWordingOptions,
+  message: Message,
+  reader: MessageReader,
+): Promise<Pick<ThreadMessage, 'from'> & MessageWords> {
+  if (isOwnersWords(message)) {
+    const typed = await resolveTypedWords(options, message, reader.threadID);
 
-    return {
-      ...base,
-      from,
-      ...words,
-      ...(summary === null ? {} : { text: `${summary}\n\n${words.text ?? ''}` }),
-    };
+    return { from: 'owner', text: typed.text, ...pickDevice(message.value) };
+  }
+
+  const words = await resolveWords(options, message, reader);
+  const summary = await resolveLimitedSummary(options, message);
+
+  return {
+    from: 'sender',
+    ...words,
+    ...(summary === null ? {} : { text: `${summary}\n\n${words.text ?? ''}` }),
   };
 }
 
 const OWNER_ELEMENT = 'owner';
 
-function pickAuthor(message: Message): 'owner' | 'sender' {
-  if (message.from.kind === 'user') {
-    return 'owner';
+// Whether these are words the user typed, or words a feature sends in their place. A press of the
+// user's, such as Retry, is nixie's to tell.
+function isOwnersWords(message: Message): boolean {
+  if (message.from.kind === 'user' && text.is(message)) {
+    return true;
   }
 
-  const isInOwnersPlace =
-    message.from.kind === 'feature' &&
-    message.value !== null &&
-    findMessageType(message)?.pickShownAs(message.value) === OWNER_ELEMENT;
-
-  return isInOwnersPlace ? 'owner' : 'sender';
+  return (
+    (message.from.kind === 'user' || message.from.kind === 'feature') &&
+    findMessageType(message)?.pickShownAs(message.value) === OWNER_ELEMENT
+  );
 }
 
 function pickDevice(value: unknown): Pick<ThreadMessage, 'session' | 'zone' | 'writtenAtMs'> {

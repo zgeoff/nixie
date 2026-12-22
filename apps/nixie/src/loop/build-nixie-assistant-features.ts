@@ -140,6 +140,9 @@ export function buildNixieAssistantFeatures(
     zone: options.zone,
     collectResultMarks: skilling.collectResultMarks,
     readFile: (threadID, fileID, wired) => threadFiles.readInfo(threadID, fileID, wired),
+    report: (failure) => {
+      console.warn('words', failure);
+    },
   };
 
   const wording = { surface: surfaceOptions, ownerName, nowMs: () => options.clock.now() };

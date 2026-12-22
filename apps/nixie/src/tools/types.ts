@@ -18,6 +18,16 @@ export interface ToolSurfaceOptions {
   // What a thread may wait for now, by the thread's ID, which fills each trigger field of its tools.
   // Without it, or with nothing to wait for, a trigger field takes any trigger by name.
   readonly triggers?: (threadID: string) => readonly TriggerListing[];
+
+  // Hears of each message or result that could not be put in words. Its reader then reads that nixie
+  // could not show it, so one bad value never keeps a thread from going on.
+  readonly report?: (failure: UnwordedFailure) => void;
+}
+
+// Which message or operation it was, and the class of the error, whose own text may quote words.
+export interface UnwordedFailure {
+  readonly source: string;
+  readonly error: string;
 }
 
 // A trigger as a thread that may wait for it sees it: when it fires, and the JSON Schema of what a
