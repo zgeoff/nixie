@@ -128,7 +128,10 @@ values registered with the server and the secrets of the vault, including the lo
 running call holds open. A fresh fetch and a re-read of a stored page therefore give the same text.
 One builder makes the forms of each value: as written, percent-encoded, base64 at each alignment,
 and escaped for HTML and for JSON. A card code matches only where no digit sits beside it. A card
-number or code that a tool returns as a JSON number is cut too. A mask names what it hid, such as
+number or code that a tool returns as a JSON number is cut too. The scrub leaves a card code in the
+bytes of a picture that nixie encoded, because compressed bytes hold its 3 or 4 digits by chance,
+and a cut there leaves a picture that never decodes. It still cuts the code from a file that nixie
+stores as it came, whose metadata can hold it as text. A mask names what it hid, such as
 `[vault password removed: A3]`, with the entry's short ID.
 
 Two kinds of result are scrubbed earlier as well, because they leave the recorder's reach before it

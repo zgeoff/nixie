@@ -1,5 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import { budgetProjections } from '@heynixie/budgets';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import type { DecisionPoint, RuleEntry } from '@heynixie/policy/rules';
 import { buildAllowingDecisionPoint, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -22,6 +23,9 @@ export interface TestImagesOptions {
   readonly rules?: readonly RuleEntry[];
 
   readonly drawTimeoutMs?: number;
+
+  // the values the recorder cuts from each result; none by default
+  readonly guardedValues?: readonly GuardedValue[];
 
   // a log that another package's test already started, in place of a new one
   readonly log?: Log;
@@ -96,6 +100,8 @@ export async function startTestImages(options: TestImagesOptions) {
     },
   };
 
+  const guardedValues = options.guardedValues;
+
   const toolOptions = {
     registry,
     decide,
@@ -104,6 +110,9 @@ export async function startTestImages(options: TestImagesOptions) {
     queue: buildStubActionQueue().queue,
     queuedWaitMs: 1000,
     budgets,
+    ...(guardedValues === undefined
+      ? {}
+      : { guarded: { readValues: () => Promise.resolve(guardedValues), minChars: 8 } }),
   };
 
   return {

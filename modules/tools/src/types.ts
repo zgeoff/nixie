@@ -120,6 +120,11 @@ export interface DirectResult extends TypedResult {
   // the result's payload or its erasable text.
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
 
+  // Set only when nixie decoded each attachment and encoded it as a PNG itself. The scrub then
+  // leaves a card code's digits in the bytes, which hold no readable text from outside: a colour
+  // profile stays, but compressed. A tool that stores bytes as it got them never sets it.
+  readonly areAttachmentsReencoded?: true;
+
   // Runs inside the write transaction of the result record, with that record's sequence, so what it
   // writes commits or rolls back with the record. A ToolResultRefusedError it throws rolls the
   // record back and writes an error result in its place.

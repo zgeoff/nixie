@@ -12,6 +12,7 @@ export interface GuardedValue {
 // A form to cut, with the marker that replaces it
 export interface MarkedForm {
   readonly form: ValueForm;
+  readonly kind: GuardedKind;
   readonly marker: string;
 }
 
@@ -46,6 +47,7 @@ export function buildGuardedForms(
     .flatMap((guarded) =>
       buildValueForms(guarded.value, guarded.kind).map((form) => ({
         form,
+        kind: guarded.kind,
         marker: guarded.marker,
       })),
     );

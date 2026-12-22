@@ -44,6 +44,9 @@ export interface Settled {
   // sealed under the result record's key, in order
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
 
+  // nixie encoded each attachment as a picture itself
+  readonly areAttachmentsReencoded?: true;
+
   // runs in the transaction that writes the result record
   readonly writeBeside?: (tx: WriteTransaction, resultSequence: number) => Promise<void>;
 

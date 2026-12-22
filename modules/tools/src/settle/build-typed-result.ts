@@ -39,6 +39,9 @@ export function buildTypedResult(
     ...(typed.endsTurn === undefined ? {} : { endsTurn: true as const }),
     ...(typed.refusalCode === undefined ? {} : { refusalCode: typed.refusalCode }),
     ...(typed.attachments === undefined ? {} : { attachments: typed.attachments }),
+    ...(typed.areAttachmentsReencoded === undefined
+      ? {}
+      : { areAttachmentsReencoded: true as const }),
     ...(typed.writeBeside === undefined ? {} : { writeBeside: typed.writeBeside }),
   };
 }

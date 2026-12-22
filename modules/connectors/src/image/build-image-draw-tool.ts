@@ -329,6 +329,7 @@ async function writeDraw(
     },
     images,
     attachments: [png.bytes],
+    areAttachmentsReencoded: true,
     hidden: {
       costUSD: sources.priceMicros / 1_000_000,
       model: sources.picked.profile.model,
