@@ -64,7 +64,13 @@ test('it queues a send, due when its intent was committed', async () => {
   const queued = await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-queued',
     atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: 400, approvedAtMs: 700 },
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: 400,
+      approvedAtMs: 700,
+      retry: { kind: 'with-key', windowMs: 60_000 },
+    },
     payload: { intent: { bed: 'north' } },
   });
 
@@ -91,6 +97,7 @@ test('it queues a send, due when its intent was committed', async () => {
     outcome_event_id: null,
     given_event_id: null,
     uses: null,
+    retry: '{"kind":"with-key","windowMs":60000}',
   });
 });
 

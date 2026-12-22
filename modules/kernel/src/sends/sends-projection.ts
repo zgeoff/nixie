@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { JsonObject, ProjectedEvent, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import { RETRY_RULE } from './parse-retry-rule.ts';
 import type { SendClears, SendEventKind, SendRow } from './types.ts';
 
 const timeMs = z.int();
@@ -15,6 +16,7 @@ export const sendClearSchemas = {
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
     uses: z.array(subject).exactOptional(),
+    retry: RETRY_RULE.exactOptional(),
   }),
   'kernel.send-restored': z.object({ takenAtMs: timeMs }),
   'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
@@ -56,7 +58,7 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
 // Reads only clear fields, which an erase keeps, so a forget leaves every row as it was.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: '1',
+  version: '2',
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
@@ -100,6 +102,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           outcome_event_id: null,
           given_event_id: null,
           uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
+          retry: queued.retry === undefined ? null : JSON.stringify(queued.retry),
         })
         .execute();
     })

@@ -1,4 +1,5 @@
 import { toTagged } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
 import { PolicyFaultError } from '../../act/policy-fault-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
@@ -11,10 +12,12 @@ import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from
 import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
 import { pickFaultRetryAt } from '../decide/pick-fault-retry-at.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
+import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
+import { writeSendUnknown } from '../steps/write-send-unknown.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
@@ -185,9 +188,26 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     );
   };
 
+  // The end of its attempt could not be recorded and nothing runs it now, so whether it went is
+  // unknown, as for an attempt that a crash cut.
+  const runRecovery = (row: SendRow): Promise<void> =>
+    deps.context.write(async (ktx) => {
+      const current = await readSendRow(ktx, row.send_id);
+
+      if (current?.state === 'attempting' && current.attempts === row.attempts) {
+        await writeSendUnknown(ktx, deps, current);
+      }
+    });
+
+  const runStep = (row: SendRow): Promise<void> =>
+    match(row.state)
+      .with('unknown', () => runProbe(row))
+      .with('attempting', () => runRecovery(row))
+      .otherwise(() => runAttempt(row));
+
   const runOne = async (row: SendRow): Promise<void> => {
     try {
-      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row));
+      await runStep(row);
 
       backoffUntilMs.delete(row.send_id);
       policyFaults.delete(row.send_id);
@@ -217,7 +237,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     }
   };
 
-  // Starts each due send not already running, and returns when the next one falls due.
+  // Starts each due send not already running, and each attempt that ended with nothing recorded, and
+  // returns when the next one falls due.
   const runWork = async (): Promise<number | null> => {
     const sends = await deps.context.read(async (ktx) => {
       const due = await ktx.db
@@ -226,6 +247,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         .where('state', 'in', ['queued', 'unknown'])
         .where('next_attempt_at_ms', 'is not', null)
         .orderBy('next_attempt_at_ms')
+        .execute();
+
+      const attempting = await ktx.db
+        .selectFrom('kernel_sends')
+        .selectAll()
+        .where('state', '=', 'attempting')
         .execute();
 
       const facts = await readHoldFacts(ktx);
@@ -240,11 +267,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         }
       }
 
-      return { due, free };
+      // A hold keeps a send from going, never the record of one that may have gone.
+      return { open: [...due, ...attempting], free: [...free, ...attempting] };
     });
 
     const endedIDs = collectEndedWaits(backoffUntilMs.keys(), {
-      open: new Set(sends.due.map((row) => row.send_id)),
+      open: new Set(sends.open.map((row) => row.send_id)),
       running: new Set(running.keys()),
     });
 

@@ -174,18 +174,53 @@ test("it shows you the service's question with the fields it asks you to fill in
   });
 });
 
-test("it scrubs the service's question before you see it", async () => {
+test("it scrubs the service's question before the log keeps it", async () => {
   const ctx = await setupTest();
 
   ctx.mailbox.deliver = () =>
-    Promise.reject(new NeedsUserError('mail.test asks you to confirm hose-key-77'));
+    Promise.reject(
+      new NeedsUserError('mail.test asks you to confirm hose-key-77', {
+        fields: [
+          { label: 'Code for hose-key-77', edit: { path: ['code'], kind: 'text' } },
+          { label: 'Hint', value: 'It starts with hose-key-77' },
+          { label: 'Page', html: '<p>hose-key-77</p>' },
+          {
+            label: 'Reply',
+            edit: {
+              path: ['reply'],
+              kind: 'schema',
+              schema: { type: 'string', description: 'Quote hose-key-77' },
+            },
+          },
+        ],
+      }),
+    );
 
   await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
-  const ask = await ctx.readNextAsk();
+  await waitForQuiet();
 
-  expect(ask.question.description).toMatchObject({
-    value: { sentence: 'mail.test asks you to confirm [cut]' },
+  const [raised] = await ctx.readKindPayloads('kernel.question-raised');
+
+  invariant(raised?.kind === 'present', 'the log keeps the question');
+
+  const description: unknown = JSON.parse(String(raised.payload['descriptionJSON']));
+
+  expect(description).toStrictEqual({
+    sentence: 'mail.test asks you to confirm [cut]',
+    fields: [
+      { label: 'Code for [cut]', edit: { path: ['code'], kind: 'text' } },
+      { label: 'Hint', value: 'It starts with [cut]' },
+      { label: 'Page', html: '<p>[cut]</p>' },
+      {
+        label: 'Reply',
+        edit: {
+          path: ['reply'],
+          kind: 'schema',
+          schema: { type: 'string', description: 'Quote [cut]' },
+        },
+      },
+    ],
   });
 });
 

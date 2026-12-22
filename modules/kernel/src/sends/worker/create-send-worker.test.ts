@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
@@ -19,8 +20,9 @@ async function setupTest() {
   // attempt, or asks before each new post.
   const policy = { isBroken: false, asksBeforeNew: false };
 
-  // Each call defines the feature again, as a new process does.
-  const buildPost = () => {
+  // Each call defines the feature again, as a new process does. A rule given here takes the place of
+  // the one post.never-retried and post.repeatable each have.
+  const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
       subjects: { record: { shortIDPrefix: 'rec' } },
@@ -91,8 +93,8 @@ async function setupTest() {
       projections: [records],
       operations: {
         'post.with-key': buildDeliver({ kind: 'with-key', windowMs: 60_000 }),
-        'post.repeatable': buildDeliver({ kind: 'repeatable' }),
-        'post.never-retried': buildDeliver({ kind: 'never' }),
+        'post.repeatable': buildDeliver(changedRule ?? { kind: 'repeatable' }),
+        'post.never-retried': buildDeliver(changedRule ?? { kind: 'never' }),
 
         // The service has every post that nixie asks it about.
         'post.probed': buildDeliver({ kind: 'never' }, () =>
@@ -152,6 +154,19 @@ async function setupTest() {
     },
     readSend,
 
+    // The database refuses every change to a send under way, until the jam is cleared.
+    jamSends: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_sends before update on kernel_sends when old.state = 'attempting'
+          begin select raise(abort, 'the letterbox is stuck'); end
+        `.execute(KERNEL_OWNER.toTables(tx));
+      }),
+    clearJam: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`drop trigger jam_sends`.execute(KERNEL_OWNER.toTables(tx));
+      }),
+
     // Waits until the send's committed row holds these values.
     sendReaches: (values: Record<string, unknown>) =>
       waitFor(async () => {
@@ -159,8 +174,8 @@ async function setupTest() {
 
         expect(send).toMatchObject(values);
       }),
-    readOpenQuestions: () =>
-      testHost.store.withReadTransaction((tx) =>
+    readOpenQuestions: (host: Pick<typeof testHost, 'store'> = testHost) =>
+      host.store.withReadTransaction((tx) =>
         KERNEL_OWNER.toTables(tx)
           .selectFrom('kernel_questions')
           .select(['reason', 'send_id', 'state'])
@@ -559,3 +574,99 @@ test.each([
     });
   },
 );
+
+test.each([
+  {
+    title: 'asks the owner, and sends nothing more,',
+    operation: 'post.never-retried',
+    requests: 1,
+    outcome: { kind: 'unknown', attempts: 1 },
+  },
+  {
+    title: 'sends again',
+    operation: 'post.repeatable',
+    requests: 2,
+    outcome: { kind: 'done', sent: null, confirmedBy: null },
+  },
+] as const)(
+  'it $title with no restart once the store takes writes again, when it could not record the end of $operation',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const acting = ctx.owner.act(row.operation, { text: 'north' }, { waitForOutcomeMs: 600_000 });
+
+    await waitForQuiet();
+
+    await ctx.jamSends();
+
+    ctx.reply(200);
+
+    await waitForQuiet();
+
+    await ctx.clearJam();
+
+    // Past the wait after work that failed, then past the delay before a send goes again.
+    ctx.clock.advance(30_000);
+
+    await waitForQuiet();
+
+    ctx.clock.advance(30_000);
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    const result = await acting;
+
+    expect({
+      outcome: result.kind === 'sent' ? result.outcome : result,
+      requests: ctx.requests.length,
+    }).toStrictEqual({ outcome: row.outcome, requests: row.requests });
+  },
+);
+
+test('it asks the owner about a send queued as never to repeat, though its operation may now repeat', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('post.never-retried', { text: 'north' });
+
+  await waitForQuiet();
+
+  const second = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
+
+  second.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  const questions = await ctx.readOpenQuestions(second);
+
+  expect({
+    questions: questions.map((question) => question.reason),
+    requests: ctx.requests.length,
+  }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+});
+
+test('it asks the owner, and sends nothing more, when an operation that could repeat no longer may as its send waits to go again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('post.repeatable', { text: 'north' });
+
+  await waitForQuiet();
+
+  ctx.reply(500);
+
+  await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
+
+  const second = await ctx.crash([ctx.buildPost({ kind: 'never' })]);
+
+  second.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  const questions = await ctx.readOpenQuestions(second);
+
+  expect({
+    questions: questions.map((question) => question.reason),
+    requests: ctx.requests.length,
+  }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+});
