@@ -25,7 +25,8 @@ import { useTurnTrouble } from './use-turn-trouble.ts';
 const layout = css({
   display: 'flex',
   flexDirection: 'column',
-  height: 'calc(100dvh - token(sizes.appBar))',
+  inset: '0',
+  position: 'absolute',
 });
 
 const composerBar = css({

@@ -27,6 +27,7 @@ const row = css({
 
 const button = css({
   borderColor: 'borderStrong',
+  borderRadius: 'md',
   borderWidth: '1px',
   paddingBlock: '1',
   paddingInline: '3',
