@@ -23,7 +23,7 @@ export function readModelToolResult(body: string, toolUseID: string): string | n
   const parsed = requestBody.parse(JSON.parse(body));
 
   for (const message of parsed.messages) {
-    if (typeof message.content === 'string') {
+    if (message.role !== 'user' || typeof message.content === 'string') {
       continue;
     }
 

@@ -37,3 +37,16 @@ test('it returns null when the request carries no result for the given ID', () =
 
   expect(readModelToolResult(body, 'toolu_read')).toBeNull();
 });
+
+test("it returns null when the result comes in a message that isn't the user's, which a provider refuses", () => {
+  const body = JSON.stringify({
+    messages: [
+      {
+        role: 'assistant',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_read', content: 'Beans' }],
+      },
+    ],
+  });
+
+  expect(readModelToolResult(body, 'toolu_read')).toBeNull();
+});
