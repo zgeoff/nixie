@@ -137,8 +137,8 @@ metadata:
 - Call an added operation from the user's client with `actByName`, because `act` takes only the
   distribution's own operations.
 - Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
-- Stop the host that `startTestNixie` returns in `onTestFinished`. `startTestNixie` registers no
-  cleanup, because a child process calls it too.
+- Stop the host that `startTestNixie` returns in `onTestFinished`, because `startTestNixie`
+  registers no cleanup.
 - When a test needs something else in the start, add it to the file that holds `startTestNixie`.
   Never add an option to the product's start that only tests pass.
 - Run the real install only in a test of the install, or in a test that needs 2 installs to differ.
