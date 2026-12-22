@@ -1,0 +1,33 @@
+import { expect, test } from 'bun:test';
+import { QuestionCard } from '../questions/question-card.tsx';
+import { buildMockQuestion } from './build-mock-question.ts';
+import { buildStubNixie } from './build-stub-nixie.ts';
+import { render } from './render.tsx';
+
+test('it gives a page the modules, and the answers of the stand-in nixie', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [{ id: 'actor-assistant', role: 'assistant', label: 'the gardener' }],
+  });
+
+  const rendered = render(
+    <QuestionCard
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'garden',
+          subjects: { types: ['garden.bed'], name: () => Promise.resolve('the tomato bed') },
+        },
+      ],
+    },
+  );
+
+  const asker = await rendered.findByText(/the gardener/u);
+  const cause = await rendered.findByText(/It came from the tomato bed/u);
+
+  expect(asker).toBe(cause);
+});

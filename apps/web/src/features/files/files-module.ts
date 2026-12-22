@@ -7,6 +7,7 @@ import { SentFile } from './sent-file.tsx';
 export const filesModule: WebModule = {
   name: 'files',
   watches: [{ eventKindPrefix: 'events.erased', operations: ['files.open'] }],
+  erasingOperations: ['code.forget'],
   FileView: SentFile,
   SourceOffer: CodeRunOffers,
 };

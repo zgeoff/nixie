@@ -17,6 +17,7 @@ export const notebookModule: WebModule = {
       operations: ['notebook.list', 'notebook.find', 'notebook.read', 'notebook.versions'],
     },
   ],
+  erasingOperations: ['notebook.forget'],
 };
 
 function buildNotebookRoutes(root: AnyRoute): readonly AnyRoute[] {

@@ -18,6 +18,7 @@ export const memoryModule: WebModule = {
     }),
   ],
   watches: [{ eventKindPrefix: 'memory.', operations: ['memory.notices', 'memory.recall'] }],
+  erasingOperations: ['memory.forget'],
   useTimelineNotes: useMemoryNotices,
 };
 

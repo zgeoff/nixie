@@ -9,13 +9,16 @@ import { runRead } from '../act/run-read.ts';
 import { formatAsker } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
 import { collectEdits } from './collect-edits.ts';
-import type { RuleOffer } from './find-rule-offer.ts';
+import { collectFailedConditions } from './collect-failed-conditions.ts';
+import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
@@ -23,6 +26,7 @@ import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
+import { RuleSentence } from './rule-sentence.tsx';
 import type { Question } from './types.ts';
 import { useCardSeen } from './use-card-seen.ts';
 
@@ -36,7 +40,7 @@ export interface QuestionCardProps {
 
 interface CardAnswer extends GivenAnswer {
   // the rule to save once the approval stands
-  readonly rule?: RuleOffer;
+  readonly rule?: OfferedRule;
 }
 
 const card = css({
@@ -124,6 +128,22 @@ const controls = css({
   },
 });
 
+const disclosure = css({
+  borderTopWidth: '1px',
+  flexBasis: '100%',
+  marginTop: '1',
+  minWidth: '0',
+  '& > summary': { cursor: 'pointer', fontWeight: 'medium', minHeight: '11', paddingTop: '3' },
+});
+
+const permission = css({
+  alignItems: 'flex-start',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2',
+  marginTop: '3',
+});
+
 const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
 
 // One question as a card. Its words come from the operation that drew the description, the rule
@@ -132,6 +152,7 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
+  const modules = useWebModules();
   const actors = useActors();
   const question = props.question;
   const version = question.description.kind === 'drawn' ? question.description.version : null;
@@ -148,6 +169,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
   const edits = collectEdits(fields, drafts);
   const offer = findRuleOffer(question, edits);
+  const failedConditions = collectFailedConditions(question);
+
+  const isErasing = modules.some(
+    (module) => module.erasingOperations?.some((name) => name === question.operation) === true,
+  );
 
   const answer = useMutation({
     mutationFn: async (given: CardAnswer) => {
@@ -223,6 +249,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         {creditNames.length === 0 ? null : (
           <p className={meta}>Asked because of {creditNames.join(', ')}.</p>
         )}
+        {failedConditions.length === 0 ? null : (
+          <ul aria-label="Conditions that failed" className={meta}>
+            {failedConditions.map((failed, index) => (
+              <li key={index}>
+                The condition of the rule <code>{failed.rule}</code> failed with the error{' '}
+                <code>{failed.code}</code>.
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       {description === null || description.fields.length === 0 ? null : (
         <dl className={fieldList}>
@@ -242,6 +278,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ))}
         </dl>
       )}
+      {props.outcome === null && isErasing && isApprovable ? (
+        <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
+      ) : null}
       {props.outcome === null && (isChanged || isStale) ? (
         <div aria-label="What changed" className={changed} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
@@ -281,18 +320,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   choice.label}
               </button>
             ))}
-          {offer === null ? null : (
-            <button
-              disabled={answer.isPending || !isApprovable}
-              name="always-allow"
-              onClick={() => {
-                answer.mutate({ choice: 'approve', rule: offer });
-              }}
-              type="button"
-            >
-              Approve and always allow
-            </button>
-          )}
           {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
               name="edit"
@@ -339,6 +366,27 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               />
             </label>
           ) : null}
+          {offer === null ? null : (
+            <details aria-label="Remember a permission" className={disclosure}>
+              <summary>Remember a permission</summary>
+              <p>Saving a permission also approves this request.</p>
+              <div className={permission}>
+                <p>
+                  <RuleSentence sentence={offer.words} />
+                </p>
+                <button
+                  disabled={answer.isPending || !isApprovable}
+                  name="always-allow"
+                  onClick={() => {
+                    answer.mutate({ choice: 'approve', rule: offer.rule });
+                  }}
+                  type="button"
+                >
+                  Always allow
+                </button>
+              </div>
+            </details>
+          )}
         </div>
       ) : null}
     </section>

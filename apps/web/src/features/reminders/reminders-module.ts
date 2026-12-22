@@ -10,4 +10,5 @@ export const remindersModule: WebModule = {
     createRoute({ getParentRoute: () => root, path: '/reminders', component: RemindersPage }),
   ],
   watches: [{ eventKindPrefix: 'reminders.', operations: ['reminders.list'] }],
+  erasingOperations: ['reminders.forget'],
 };
