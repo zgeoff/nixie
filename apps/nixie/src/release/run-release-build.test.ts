@@ -26,6 +26,9 @@ test('it keeps the message of each failed invariant in the nixie command', async
 
   const text = await Bun.file(join(outdir, 'main.js')).text();
 
-  // tiny-invariant throws the bare prefix when isProduction is true
-  expect(text.includes('var isProduction = false;\nvar prefix = "Invariant failed";')).toBeTrue();
+  // tiny-invariant throws the bare prefix when isProduction is true, even with the message bundled
+  expect({
+    throwsMessages: text.includes('var isProduction = false;\nvar prefix = "Invariant failed";'),
+    holdsMessage: text.includes('"an act with no key came back diverged"'),
+  }).toStrictEqual({ throwsMessages: true, holdsMessage: true });
 });
