@@ -174,9 +174,45 @@ async function setupTest() {
     },
   });
 
+  // Names the bed in its words, then forgets it.
+  const clear = kit.operation({
+    description: 'Clears a bed and forgets it.',
+    input: z.object({ eventID: z.string(), bedID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    describe: async (input, tx) => {
+      const read = await tx.readPayload(input.eventID);
+
+      const name = read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
+
+      return { sentence: 'Clear a bed.', fields: [{ label: 'Bed', value: name }] };
+    },
+    apply: async (tx, input) => {
+      await tx.forget({ type: 'garden.bed', id: input.bedID });
+
+      return done(null);
+    },
+  });
+
+  // Ends with an error that quotes the name a garden event holds.
+  const dig = kit.operation({
+    description: 'Digs the bed a garden event names.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Dig a bed.', fields: [] }),
+    apply: async (tx, input) => {
+      const read = await tx.readPayload(input.eventID);
+
+      throw new Error(`no spade fits ${JSON.stringify(read)}`);
+    },
+  });
+
   const garden = kit.feature({
     operations: {
       'garden.look': look,
+      'garden.clear': clear,
+      'garden.dig': dig,
       'garden.plant': plant,
       'garden.label': label,
       'garden.tend': tend,
@@ -313,6 +349,30 @@ async function setupTest() {
         choice: 'approve',
         seenDescriptionVersion: question.description.version,
       });
+    },
+    approveLabel: async () => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const question = listed.value.find((open) => open.operation === 'garden.label');
+
+      invariant(question?.description.kind === 'drawn', 'the label waits, with a description');
+
+      return testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+    readSummaries: async (operation: string) => {
+      const page = await testHost.capability().act('kernel.activity', {});
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records
+        .filter((record) => record.operation === operation)
+        .map((record) => record.summary);
     },
     openGate: () => {
       tending.gate.resolve(undefined);
@@ -929,5 +989,116 @@ test('#forget leaves the action that runs it to finish its own apply', async () 
     actionID: expect.any(String),
     value: { erasedEvents: 1 },
     sources: [],
+  });
+});
+
+test('#forget draws the words of the action that runs it again, without what it erased', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx
+    .capability()
+    .act('garden.clear', { eventID: planted.eventID, bedID: planted.subject.id });
+
+  const summaries = await ctx.readSummaries('garden.clear');
+
+  expect(summaries).toStrictEqual([
+    { sentence: 'Clear a bed.', fields: [{ label: 'Bed', value: 'erased' }] },
+  ]);
+});
+
+test('#forget keeps the words of the action that runs it when they name another subject', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const south = await ctx.plantBed('south');
+
+  await ctx.capability().act('garden.clear', { eventID: south.eventID, bedID: north.subject.id });
+
+  const summaries = await ctx.readSummaries('garden.clear');
+
+  expect(summaries).toStrictEqual([
+    { sentence: 'Clear a bed.', fields: [{ label: 'Bed', value: 'south' }] },
+  ]);
+});
+
+test('#forget erases a refusal the action drew from the subject', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  ctx.openGate();
+
+  const refused = await ctx.capability().act('garden.weed', { eventID: planted.eventID });
+
+  invariant(refused.kind === 'refused', `the weeding ended ${refused.kind}`);
+
+  await ctx.forget(planted.subject.id);
+
+  const payloads = await ctx.readActionPayloads(refused.actionID);
+
+  expect(payloads).toStrictEqual({
+    started: { kind: 'erased', erasedAtMs: 0 },
+    settled: { kind: 'erased', erasedAtMs: 0 },
+  });
+});
+
+test('#forget erases a failure the action drew from the subject', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const failed = await ctx.capability().act('garden.dig', { eventID: planted.eventID });
+
+  invariant(failed.kind === 'failed', `the dig ended ${failed.kind}`);
+
+  await ctx.forget(planted.subject.id);
+
+  const payloads = await ctx.readActionPayloads(failed.actionID);
+
+  expect(payloads).toStrictEqual({
+    started: { kind: 'erased', erasedAtMs: 0 },
+    settled: { kind: 'erased', erasedAtMs: 0 },
+  });
+});
+
+test('#forget erases the copy of an erased result that the answer which approved it holds', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.askToLabel(planted.eventID);
+
+  const answered = await ctx.approveLabel();
+
+  await ctx.forget(planted.subject.id);
+
+  const settled = await ctx.readSettledPayload(answered);
+
+  expect(settled).toStrictEqual({ kind: 'erased', erasedAtMs: 0 });
+});
+
+test('#forget keeps the result of an action that an erased one caused and that never read it', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const looked = await ctx.capability().act('garden.look', { eventID: planted.eventID });
+
+  invariant(looked.kind === 'done', `the look ended ${looked.kind}`);
+
+  ctx.openGate();
+
+  const tended = await ctx
+    .afterAction(looked.actionID)
+    .act('garden.tend', { eventID: null, until: 'gate' });
+
+  await ctx.forget(planted.subject.id);
+
+  const settled = await ctx.readSettledPayload(tended);
+
+  expect(settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: { tended: true },
+        sources: [],
+      },
+    },
   });
 });

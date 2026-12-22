@@ -69,7 +69,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
-  on. A forget of the subject also erases the results drawn from it.
+  on. A refused or failed result counts only what the action read. A forget of the subject also
+  erases the results drawn from it, and the copy that an answer holds of one.
 - Expect a forget to leave in place a result drawn only from the feature's own tables.
 - Expect a forget to cut off an action still running when the forget commits. When the action's
   cause holds an erased subject, the kernel aborts the prepare's signal once. When the action read
@@ -80,6 +81,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
   approves something they didn't see. Set `basis` for a change that no field shows.
+- Return words from `describe` for an item that is gone. When `apply` forgets what `describe` read,
+  the kernel draws it again, and activity keeps the second drawing.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild
   from the log gives the same rows.

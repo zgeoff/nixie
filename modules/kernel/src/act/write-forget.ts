@@ -6,7 +6,7 @@ import type { ActDeps } from './types.ts';
 
 // Erases the subject's events, each event an erased event was copied from, and each event that
 // copies a subject once all its events are erased; then the records, questions and queued sends of
-// actions that drew on a wholly erased subject. The store is scrubbed after commit.
+// actions that drew on a wholly erased subject or an erased action. A scrub follows the commit.
 export async function writeForget(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -136,13 +136,17 @@ async function readErasedSubjects(
   return [...found.values()];
 }
 
+// The actions that name one of the subjects as a source, and those that name one of these actions,
+// such as an answer, which holds a copy of the result it approved.
 async function readSourcedActions(
   ktx: KernelWriteTx,
   subjects: readonly SubjectRef[],
 ): Promise<readonly ActionID[]> {
   const actionIDs = new Set<ActionID>();
 
-  for (const subject of subjects) {
+  const pending = [...subjects];
+
+  for (let subject = pending.shift(); subject !== undefined; subject = pending.shift()) {
     const rows = await ktx.db
       .selectFrom('kernel_action_sources')
       .select('action_id')
@@ -151,7 +155,12 @@ async function readSourcedActions(
       .execute();
 
     for (const row of rows) {
-      actionIDs.add(toTagged<ActionID>(row.action_id));
+      const actionID = toTagged<ActionID>(row.action_id);
+
+      if (!actionIDs.has(actionID)) {
+        actionIDs.add(actionID);
+        pending.push({ type: 'kernel.action', id: actionID });
+      }
     }
   }
 

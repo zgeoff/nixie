@@ -15,7 +15,7 @@ import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
-import { writeSettled, writeSettledAs } from './write-settled.ts';
+import { writeSettled } from './write-settled.ts';
 
 // The start an action under a key recorded before its prepare reached outside.
 export interface ClaimedStart {
@@ -177,13 +177,7 @@ async function writeAfterStart(
   if (before.kind === 'refused') {
     const { reads, ...refused } = before;
 
-    return writeSettledAs(ktx, {
-      actionID,
-      result: { ...refused, actionID },
-      reads,
-      stored: { kind: 'whole' },
-      sources: reads,
-    });
+    return writeSettled(ktx, actionID, { ...refused, actionID }, reads);
   }
 
   await writeRuled(ktx, {
