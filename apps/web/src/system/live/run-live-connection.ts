@@ -34,6 +34,10 @@ export interface LiveConnectionOptions {
   // runs after each attempt that the page did not end, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
 
+  // runs when a stream has not opened by its limit, and keeps waiting for it: a proxy can hold back
+  // the answer of a stream it buffers, and never fail it
+  readonly onSilent: () => void;
+
   // runs once when the API refuses the session; the connection then stops for good
   readonly onRefused: () => void;
 
@@ -143,6 +147,8 @@ function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
   };
 }
 
+export const streamOpenLimitMs = 10_000;
+
 async function readLiveStream(
   options: LiveConnectionOptions,
   state: StreamState,
@@ -155,6 +161,12 @@ async function readLiveStream(
 
   const reading = { isConnected: false };
 
+  const stopLimit = options.startTimer(() => {
+    if (!signal.aborted) {
+      options.onSilent();
+    }
+  }, streamOpenLimitMs);
+
   try {
     const events = await options.follow(input, signal);
 
@@ -165,6 +177,8 @@ async function readLiveStream(
 
       if (event.kind === 'opened') {
         reading.isConnected = true;
+
+        stopLimit();
 
         // resume after the head the stream opened at, so a break before the first event loses none
         state.afterSeq ??= event.headSeq;
@@ -185,6 +199,8 @@ async function readLiveStream(
     if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
       state.afterSeq = undefined;
     }
+  } finally {
+    stopLimit();
   }
 
   return reading.isConnected;

@@ -220,6 +220,9 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
           setAvailable(false);
         }
       },
+      onSilent: () => {
+        setAvailable(false);
+      },
       onRefused: options.onRefused,
       subscribeToWake: options.subscribeToWake,
     });

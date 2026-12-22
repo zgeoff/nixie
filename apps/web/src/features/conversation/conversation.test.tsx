@@ -788,11 +788,17 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
   const pendingBefore = timer.countPending();
 
   streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+
+  // the open stream has ended the wait for it
+  await waitFor(() => {
+    expect(timer.countPending()).toBeLessThan(pendingBefore);
+  });
+
   failing.reject(new TypeError('Failed to fetch'));
 
   // the wait before the next try has begun
   await waitFor(() => {
-    expect(timer.countPending()).toBeGreaterThan(pendingBefore);
+    expect(timer.countPending()).toBe(pendingBefore);
   });
 
   const isOffAfterFailure = rendered

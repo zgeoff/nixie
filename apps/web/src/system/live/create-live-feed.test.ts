@@ -7,6 +7,7 @@ import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { LiveEvent } from '../types.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
+import { streamOpenLimitMs } from './run-live-connection.ts';
 
 function setupTest(isShownFirst = true) {
   const timer = buildStubTimer();
@@ -271,6 +272,41 @@ test('it reports live updates unavailable after 3 failed attempts, and reads eve
   ctx.timer.advance(liveFallbackMs);
 
   expect(ctx.invalidate.mock.calls).toStrictEqual([[null]]);
+});
+
+test('it catches the page up through the reads when a stream neither opens nor fails, and trusts the stream once it opens', async () => {
+  const ctx = setupTest(false);
+
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
+
+  ctx.timer.advance(streamOpenLimitMs - 1);
+
+  const before = { isAvailable: ctx.feed.isAvailable(), late: ctx.feed.collectLateOperations() };
+
+  ctx.timer.advance(1);
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  const isAvailableWhileSilent = ctx.feed.isAvailable();
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.feed.isAvailable()).toBeTrue();
+  });
+
+  expect({ before, isAvailableWhileSilent, open: ctx.streams.countOpen() }).toStrictEqual({
+    before: { isAvailable: true, late: 'all' },
+    isAvailableWhileSilent: false,
+    open: 1,
+  });
 });
 
 test('it stops the 60 s reads once a stream opens again', async () => {
