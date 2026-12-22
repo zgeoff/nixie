@@ -38,9 +38,13 @@ import { systemIDs } from './start/system-ids.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
 function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -81,7 +85,7 @@ function setupTest() {
       return exit;
     };
 
-    onTestFinished(async () => {
+    stack.defer(async () => {
       await stopStarted();
     });
 
@@ -129,7 +133,7 @@ function setupTest() {
 
       invariant(lock.kind === 'held', `the writer lock was not taken: ${lock.kind}`);
 
-      onTestFinished(() => {
+      stack.defer(() => {
         lock.release();
       });
     },
@@ -139,6 +143,10 @@ function setupTest() {
     leaveHostSocket: () => {
       const openedPath = join(folder, 'opened.sock');
       const listener = Bun.listen({ unix: openedPath, socket: { data: () => void 0 } });
+
+      stack.defer(() => {
+        listener.stop(true);
+      });
 
       renameSync(openedPath, `${dataPath}.host.sock`);
 
@@ -163,6 +171,10 @@ function setupTest() {
 
       invariant(started.kind === 'started', 'the host did not start');
 
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
+
       const files = ['', '-wal', '-shm'].map((suffix) => ({
         path: `${dataPath}${suffix}`,
         bytes: readFileSync(`${dataPath}${suffix}`),
@@ -179,7 +191,7 @@ function setupTest() {
     holdRead: () => {
       const reader = openBusyReader(dataPath);
 
-      onTestFinished(() => {
+      stack.defer(() => {
         reader.release();
       });
     },
@@ -356,7 +368,10 @@ function setupTest() {
       );
 
       invariant(started.kind === 'started', 'the host did not start');
-      onTestFinished(() => started.nixie.stop());
+
+      stack.defer(async () => {
+        await started.nixie.stop();
+      });
 
       return started.nixie;
     },
@@ -1670,7 +1685,17 @@ test('it signs a browser in with the code nixie enrol-code prints, lists your op
 
   const exit = await served.stop();
 
-  expect({ names, exit, isSocketLeft: existsSync(ctx.socketPath) }).toStrictEqual({
+  expect({
+    printed: ctx.lines.filter((line) => line.startsWith('enrolment code ')),
+    names,
+    exit,
+    isSocketLeft: existsSync(ctx.socketPath),
+  }).toStrictEqual({
+    printed: [
+      expect.stringMatching(
+        /^enrolment code \S+, works once until \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u,
+      ),
+    ],
     names: expect.toIncludeAllMembers(['rules.list', 'rules.change', 'rules.test', 'devices.list']),
     exit: 0,
     isSocketLeft: false,
