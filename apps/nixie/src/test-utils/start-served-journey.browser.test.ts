@@ -299,7 +299,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   );
 });
 
-test('it says that older backups keep the text when you ask to forget a note, before you confirm', async () => {
+test('it keeps the forget button of a note in place when the history loads', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -312,15 +312,179 @@ test('it says that older backups keep the text when you ask to forget a note, be
   });
 
   await page.signIn();
+  await page.waitForText('Pause nixie');
+  await page.holdReplies('notebook.versions');
+  await page.watchButton('Forget this note');
   await page.view.click('a[href="/notebook"]');
   await page.view.click('a[href^="/notebook/"]');
-  await page.clickButton('Forget this note');
+  await page.waitForText('Forget this note');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForSelector('section[aria-label="History"] li');
 
-  const asked = await page.waitForText('Forget for good');
+  const tops = await page.readButtonTops();
 
-  expect(asked).toInclude(
-    "Forget this note for good at version 1? It goes with all its versions and links. Backups you've already made keep it until you delete them.",
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it keeps the buttons of a page in place when the banner above them loads', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.holdReplies('kernel.status');
+  await page.watchButton('Search');
+  await page.view.navigate(`${served.webURL}/memory`);
+  await page.waitForSelector('button[aria-label="Menu"]');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForText('Pause nixie');
+  await page.waitForSelector('form[role="search"] button');
+
+  const tops = await page.readButtonTops();
+
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it brings why an approval was refused into view, on a card taller than a phone', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk, and never at noon. '.repeat(80) },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.webURL}/approvals`);
+  await page.waitForSelector('button[name=approve]:enabled');
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
+
+  await page.view.evaluate(
+    "document.querySelector('button[name=approve]').scrollIntoView({ block: 'center' })",
   );
+
+  await page.view.click('button[name=approve]');
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
+
+  const shown: unknown = await page.view.evaluate(`(() => {
+    const notice = document.querySelector('[aria-label="What changed"]').getBoundingClientRect();
+    const card = document.querySelector('main section').getBoundingClientRect();
+    return {
+      isCardTallerThanScreen: card.height > innerHeight,
+      isNoticeInView: notice.top >= 0 && notice.bottom <= innerHeight,
+    };
+  })()`);
+
+  expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+});
+
+test.each([
+  {
+    name: 'ends with a reason taller than its buttons',
+    reply: {
+      kind: 'answered',
+      result: {
+        kind: 'failed',
+        actionID: 'action-1',
+        reason: 'the shed door is stuck and the can is in the shed, '.repeat(30),
+      },
+    },
+    shown: 'Approved, but it failed when it ran',
+  },
+  {
+    name: 'is refused as stale and still waits',
+    reply: { kind: 'stale', current: { sentence: 'Write a note', fields: [] } },
+    shown: 'This changed after you opened it.',
+  },
+])('it keeps the second question in place when the first $name', async (row) => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: ['Tomatoes', 'Beans'].map((title) => ({
+        type: 'tool_use',
+        id: `toolu_${title}`,
+        name: 'notebook_write',
+        input: { title, body: 'Water at dusk.' },
+      })),
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+  await page.signIn();
+  await page.view.navigate(`${served.webURL}/approvals`);
+  await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
+  await page.replaceReplies('kernel.answer', row.reply);
+
+  const readTop = (): Promise<unknown> =>
+    page.view.evaluate(
+      "document.querySelector('section:nth-of-type(2) button[name=approve]').getBoundingClientRect().top",
+    );
+
+  const before = await readTop();
+
+  await page.view.click('section:nth-of-type(1) button[name=approve]');
+  await page.waitForText(row.shown);
+  await page.waitForPaint();
+
+  const isTaller: unknown = await page.view.evaluate(
+    "(() => { const card = document.querySelector('section:nth-of-type(1)'); return card.scrollHeight > card.clientHeight; })()",
+  );
+
+  const after = await readTop();
+
+  expect(before).toBeNumber();
+  expect({ isTaller, after }).toStrictEqual({ isTaller: true, after: before });
 });
 
 test.each([

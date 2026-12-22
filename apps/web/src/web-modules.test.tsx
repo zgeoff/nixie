@@ -26,6 +26,7 @@ test('it lists every operation that erases your text, so its card says older bac
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.forget' })}
@@ -39,6 +40,7 @@ test('it says older backups keep a note on the card that forgets it', () => {
 test('it says nothing of backups on the card that retires a note', () => {
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.retire' })}
@@ -52,6 +54,7 @@ test('it says nothing of backups on the card that retires a note', () => {
 test('it says nothing of backups when approving a forget changes nothing', () => {
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({

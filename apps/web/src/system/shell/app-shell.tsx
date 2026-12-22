@@ -10,6 +10,7 @@ import { RetryNotice } from '../session/retry-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 import { pickNavEntries } from './pick-nav-entries.ts';
 import { ThemePicker } from './theme-picker.tsx';
+import { useFirstStatus } from './use-first-status.ts';
 
 const bar = css({
   alignItems: 'center',
@@ -113,6 +114,7 @@ export function AppShell(props: AppShellProps): ReactNode {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const signOut = useMutation({ mutationFn: props.signOut });
+  const isStatusSettled = useFirstStatus();
 
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
@@ -205,7 +207,7 @@ export function AppShell(props: AppShellProps): ReactNode {
           {describeCallError(signOut.error)}
         </p>
       ) : null}
-      {props.children}
+      {isStatusSettled ? props.children : null}
     </>
   );
 }

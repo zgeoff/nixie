@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -9,6 +9,7 @@ import type { PageAnswer, TrackedQuestion } from './pick-question-cards.ts';
 import { pickQuestionCards } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 import type { Question } from './types.ts';
+import { useSettledCardCount } from './use-settled-card-count.ts';
 
 const page = css({
   display: 'flex',
@@ -19,25 +20,54 @@ const page = css({
   padding: '4',
 });
 
+interface PageTrackedQuestion extends TrackedQuestion {
+  // when the page last read the list before this answer ended
+  readonly listReadAtMs: number;
+}
+
 const heading = css({ fontSize: 'xl', fontWeight: 'bold' });
 const muted = css({ color: 'textMuted' });
 
 export function QuestionsPage(): ReactNode {
   const nixie = useNixieClient();
-  const questions = useQuery(buildActQuery(nixie, 'kernel.questions', { state: 'open' }));
+  const queryClient = useQueryClient();
+  const query = buildActQuery(nixie, 'kernel.questions', { state: 'open' });
+  const questions = useQuery(query);
 
-  // A question this page answered keeps its card, with how it ended, until the owner leaves.
-  const [tracked, setTracked] = useState<readonly TrackedQuestion[]>([]);
-  const cards = pickQuestionCards(questions.data ?? [], tracked);
+  // The list of an earlier visit can hold a question that ended since, or its old words, so the page
+  // waits for a read of its own.
+  const readCount = queryClient.getQueryState(query.queryKey)?.dataUpdateCount ?? 0;
+  const [openedReadCount] = useState(readCount);
+  const isRead = questions.isFetchedAfterMount && readCount > openedReadCount;
+
+  // Each question this page showed keeps its card and its place, with how it ended, until the owner
+  // leaves.
+  const [seen, setSeen] = useState<readonly Question[]>([]);
+  const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
+  const open = isRead ? (questions.data ?? []) : [];
+  const cards = pickQuestionCards(open, seen, tracked);
+  const shown = cards.map((card) => card.question);
+  const settledCount = useSettledCardCount(shown);
+
+  if (shown.some((question, index) => question !== seen[index])) {
+    setSeen(shown);
+  }
 
   const onSettled = (question: Question, answer: PageAnswer): void => {
-    setTracked((current) => [...current, { question, answer }]);
+    const listReadAtMs = queryClient.getQueryState(query.queryKey)?.dataUpdatedAt ?? 0;
+
+    setTracked((current) => [...current, { question, answer, listReadAtMs }]);
   };
+
+  // Only a read after the answer says whether nixie drew the question again, or changed it back.
+  const isListOlderThanAnswer = (question: Question): boolean =>
+    tracked.findLast((entry) => entry.question.id === question.id)?.listReadAtMs ===
+    questions.dataUpdatedAt;
 
   return (
     <main className={page}>
       <h1 className={heading}>Approvals</h1>
-      {questions.isPending ? <p className={muted}>Loading what waits for you…</p> : null}
+      {!isRead && !questions.isError ? <p className={muted}>Loading what waits for you…</p> : null}
       {questions.isError ? (
         <p role="alert">
           What waits for you did not load. {describeCallError(questions.error)}{' '}
@@ -51,11 +81,13 @@ export function QuestionsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {questions.isSuccess && cards.length === 0 ? (
+      {isRead && questions.isSuccess && cards.length === 0 ? (
         <p className={muted}>Nothing waits for your approval.</p>
       ) : null}
-      {cards.map((card) => (
+      {cards.map((card, index) => (
         <QuestionCard
+          areNamesSettled={index < settledCount}
+          isRedrawDue={card.isRedrawDue === true && isListOlderThanAnswer(card.question)}
           key={card.question.id}
           onSettled={onSettled}
           outcome={card.outcome}

@@ -10,6 +10,9 @@ export interface QuestionFieldProps {
 
   // the words being written in place of the field's own, or null while it isn't edited
   readonly draft: string | null;
+
+  // whether the answer went or the question closed, so nixie would take no more words
+  readonly isReadOnly: boolean;
   readonly onDraft: (value: string) => void;
 }
 
@@ -55,6 +58,7 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
           onChange={(event) => {
             props.onDraft(event.target.value);
           }}
+          readOnly={props.isReadOnly}
           value={props.draft}
         />
       ),
@@ -66,6 +70,7 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         onChange={(event) => {
           props.onDraft(event.target.value);
         }}
+        readOnly={props.isReadOnly}
         value={props.draft ?? ''}
       />
     ))

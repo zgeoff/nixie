@@ -50,9 +50,23 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     await view.press('Enter');
   };
 
+  // Runs the script in the page open now and at the start of each page opened after it.
+  const addScript = async (script: string): Promise<void> => {
+    await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: script });
+    await view.evaluate(script);
+  };
+
+  // Resolves once the page has drawn what it holds now.
+  const waitForPaint = async (): Promise<void> => {
+    await view.evaluate(
+      'new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(null); }); }); })',
+    );
+  };
+
   return {
     view,
     waitForText,
+    waitForPaint,
     waitForSelector,
     enrol,
 
@@ -99,6 +113,62 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       );
 
       await view.click('[data-clicked-by-test]');
+    },
+
+    // Holds each reply that names the operation in its request, until releaseReplies lets them go.
+    holdReplies: async (operation: string) => {
+      await addScript(`(() => {
+        const send = globalThis.fetch;
+        const gate = Promise.withResolvers();
+        globalThis.releaseHeldReplies = gate.resolve;
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
+          const body = request.method === 'GET' ? '' : await request.clone().text();
+          const reply = await send(request);
+          if (body.includes(${JSON.stringify(operation)})) await gate.promise;
+          return reply;
+        };
+      })()`);
+    },
+
+    // Answers each request that names the operation with this value, and never sends it to nixie.
+    replaceReplies: async (operation: string, value: unknown) => {
+      const reply = JSON.stringify({ json: { kind: 'done', actionID: 'action-page', value } });
+
+      await addScript(`(() => {
+        const send = globalThis.fetch;
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
+          const body = request.method === 'GET' ? '' : await request.clone().text();
+          return body.includes(${JSON.stringify(operation)})
+            ? new Response(${JSON.stringify(reply)}, { headers: { 'content-type': 'application/json' } })
+            : send(request);
+        };
+      })()`);
+    },
+    releaseReplies: async () => {
+      await view.evaluate('globalThis.releaseHeldReplies()');
+    },
+
+    // Notes on each frame where the button with this label sits, for readButtonTops.
+    watchButton: async (label: string) => {
+      await addScript(`(() => {
+        globalThis.watchedButtonTops = [];
+        const look = () => {
+          const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)});
+          const top = button?.getBoundingClientRect().top;
+          if (top !== undefined && top !== globalThis.watchedButtonTops.at(-1)) globalThis.watchedButtonTops.push(top);
+          requestAnimationFrame(look);
+        };
+        look();
+      })()`);
+    },
+
+    // Each place the watched button has had on this page, in order; one place when it never moved.
+    readButtonTops: async (): Promise<unknown> => {
+      await waitForPaint();
+
+      return view.evaluate('globalThis.watchedButtonTops');
     },
     setOffline: async (isOffline: boolean) => {
       await view.cdp('Network.emulateNetworkConditions', {
