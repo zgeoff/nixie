@@ -38,7 +38,7 @@ the user, goes in the distribution's configuration and never in the kernel or a 
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason. The standard distribution's
 starter rules let reads and undoable changes inside nixie run. By name, they allow tasks, skills,
 linking and retiring a note, cancelling a reminder, signing a device in, and the codes a host
-command issues. Any other action of the assistant asks, because no rule allows it, such as
+command issues. Any action but the user's own that no rule allows asks, such as the assistant
 forgetting a note. So declare `impact` truthfully.
 
 ## Operations
