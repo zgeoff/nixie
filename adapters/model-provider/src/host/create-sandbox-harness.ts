@@ -81,7 +81,7 @@ async function* streamListed(
 
   const over = new AbortController();
 
-  requests.set(requestID, { ...route, over: over.signal });
+  requests.set(requestID, { ...route, over: over.signal, isSent: false });
 
   try {
     yield* stream(requestID);

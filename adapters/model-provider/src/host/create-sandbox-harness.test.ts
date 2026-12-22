@@ -177,7 +177,7 @@ test('it sends two requests at once in one sandbox each to its own provider, wit
   });
 });
 
-test('it refuses a guest that asks under an ID that is unknown, has ended or belongs to another sandbox', async () => {
+test('it refuses a guest that asks under an ID that is unknown, has ended or belongs to another sandbox, and one that asks twice', async () => {
   const ctx = setupTest();
   const way = ctx.createProvider('north', [{ kind: 'stream', events: [], isHeldOpen: true }]);
 
@@ -211,6 +211,7 @@ test('it refuses a guest that asks under an ID that is unknown, has ended or bel
   const unknown = await askWith('conversation', open.replace(/^\/[^/]+/u, '/another-id'));
   const elsewhere = await askWith('task-roses', open);
   const keyless = await askWith(null, open);
+  const again = await askWith('conversation', open);
 
   stop.abort();
 
@@ -218,10 +219,11 @@ test('it refuses a guest that asks under an ID that is unknown, has ended or bel
 
   const ended = await askWith('conversation', open);
 
-  expect({ unknown, elsewhere, keyless, ended, sent: way.requests.length }).toStrictEqual({
+  expect({ unknown, elsewhere, keyless, again, ended, sent: way.requests.length }).toStrictEqual({
     unknown: 404,
     elsewhere: 404,
     keyless: 404,
+    again: 409,
     ended: 404,
     sent: 1,
   });
@@ -229,10 +231,10 @@ test('it refuses a guest that asks under an ID that is unknown, has ended or bel
 
 test("it sends the provider no host or hop-by-hop header of the guest's, and gives the guest no framing header of the provider's", async () => {
   const ctx = setupTest();
-  const held = Promise.withResolvers<Response>();
   const forwarded: string[][] = [];
-
-  const stop = new AbortController();
+  const asked = Promise.withResolvers<string>();
+  const guest = ctx.createGuest('conversation');
+  const over = Promise.withResolvers<void>();
 
   const reading = ctx.readEvents(
     {
@@ -240,26 +242,47 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
       send: (_url, init) => {
         forwarded.push([...new Headers(init.headers).keys()]);
 
-        return forwarded.length === 1
-          ? held.promise
-          : Promise.resolve(
-              new Response('{}', {
-                headers: { 'content-encoding': 'gzip', 'transfer-encoding': 'chunked', etag: 'a' },
-              }),
-            );
+        return Promise.resolve(
+          new Response('{}', {
+            headers: { 'content-encoding': 'gzip', 'transfer-encoding': 'chunked', etag: 'a' },
+          }),
+        );
       },
     },
-    () => Promise.resolve(ctx.createGuest('conversation')),
-    stop.signal,
+    () =>
+      Promise.resolve({
+        ...guest,
+
+        // takes the request and sends nothing, so the test can send it with headers of its own
+        spawn: async (command) => {
+          const stream = await guest.spawn(command);
+
+          return {
+            ...stream,
+            messages: new ReadableStream({
+              start: async (controller) => {
+                await over.promise;
+
+                controller.close();
+              },
+            }),
+            send: (message) => {
+              asked.resolve(new TextDecoder().decode(message));
+
+              return Promise.resolve();
+            },
+          };
+        },
+      }),
   );
 
-  await waitFor(() => {
-    expect(forwarded).toHaveLength(1);
-  });
+  const frame = await asked.promise;
+
+  const requestID = /[0-9a-f]{8}-[0-9a-f-]{27}/u.exec(frame)?.[0];
 
   const response = await ctx.answerGuest(
     'conversation',
-    new Request(`http://127.0.0.1:8901${String(ctx.asked[0])}`, {
+    new Request(`http://127.0.0.1:8901/${String(requestID)}/v1/messages`, {
       method: 'POST',
       headers: {
         host: '127.0.0.1:8901',
@@ -271,12 +294,12 @@ test("it sends the provider no host or hop-by-hop header of the guest's, and giv
     }),
   );
 
-  held.resolve(Response.json({ error: { message: 'down' } }, { status: 400 }));
+  over.resolve();
 
   await reading;
 
-  expect({ forwarded: forwarded[1], relayed: [...response.headers.keys()] }).toStrictEqual({
-    forwarded: ['anthropic-version'],
+  expect({ forwarded, relayed: [...response.headers.keys()] }).toStrictEqual({
+    forwarded: [['anthropic-version']],
     relayed: ['etag'],
   });
 });

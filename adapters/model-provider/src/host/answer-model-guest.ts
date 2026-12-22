@@ -11,11 +11,14 @@ export interface OpenRequest {
 
   // Aborts once the request ended.
   readonly over: AbortSignal;
+
+  // Whether its guest has sent it.
+  isSent: boolean;
 }
 
-// Sends what a guest asks for as /<request ID>/<path> to that path of the request's own provider. An
-// ID that is unknown, has ended or runs in another sandbox reaches nothing, so a guest that parsed a
-// hostile answer can use no other request's credential.
+// Sends what a guest asks for as /<request ID>/<path> to that path of the request's own provider,
+// once. A guest that parsed a hostile answer can use no other request's credential, because an ID that
+// ended or runs in another sandbox reaches nothing, and can't spend the user's money on more sends.
 export async function answerModelGuest(
   requests: ReadonlyMap<string, OpenRequest>,
   key: string | null,
@@ -29,6 +32,12 @@ export async function answerModelGuest(
   if (open === undefined || open.key !== key) {
     return new Response('no model request of this sandbox has this address', { status: 404 });
   }
+
+  if (open.isSent) {
+    return new Response('this model request has already gone out', { status: 409 });
+  }
+
+  open.isSent = true;
 
   const path = url.pathname.slice(requestID.length + 1);
   const signal = AbortSignal.any([request.signal, open.over]);
