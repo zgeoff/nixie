@@ -3,7 +3,14 @@ import { isOneOf, isRecord } from '@zgeoff/std';
 import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallOutcome } from '../types.ts';
-import type { CallRef, LoopRecord, LoopTables, RenewalReason, RequestPurpose } from './types.ts';
+import type {
+  CallRef,
+  ClearReason,
+  LoopRecord,
+  LoopTables,
+  RenewalReason,
+  RequestPurpose,
+} from './types.ts';
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
@@ -13,6 +20,8 @@ const RENEWAL_REASONS = [
   'import',
   'overflow',
 ] as const satisfies readonly RenewalReason[];
+
+const CLEAR_REASONS = [...RENEWAL_REASONS, 'fresh'] as const satisfies readonly ClearReason[];
 
 const TURN_OUTCOMES = [
   'finished',
@@ -219,6 +228,7 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       outcome: pickLiteral(field('outcome'), TURN_OUTCOMES, eventID),
       silent: open['silent'] === true,
       omitted: open['omitted'] === true,
+      ...(typeof open['noticeID'] === 'string' ? { noticeID: open['noticeID'] } : {}),
     };
   }
 
@@ -238,7 +248,7 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
     return {
       ...base,
       kind: 'cleared',
-      reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
+      reason: pickLiteral(field('reason'), CLEAR_REASONS, eventID),
     };
   }
 
@@ -260,6 +270,23 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
 
   if (kind === LOOP_KINDS.interrupt) {
     return { ...base, kind: 'interrupt', turnID: field('turnID') };
+  }
+
+  if (kind === LOOP_KINDS.news) {
+    const outageToMs = open['outageToMs'];
+
+    return {
+      ...base,
+      kind: 'news',
+      turnID: field('turnID'),
+      version: field('version'),
+      persona: field('persona'),
+      outageToMs: typeof outageToMs === 'number' ? outageToMs : null,
+    };
+  }
+
+  if (kind === LOOP_KINDS.taskState) {
+    return { ...base, kind: 'task-state', turnID: field('turnID') };
   }
 
   throw new TypeError(`loop record ${eventID} has the unknown kind ${kind}`);

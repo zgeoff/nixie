@@ -1,11 +1,11 @@
-import type { Thread, ToolOutcome, ToolSpec, ToolSurfaceFor, ToolUse } from '../../types.ts';
+import type { ToolHolder, ToolOutcome, ToolSpec, ToolSurfaceFor, ToolUse } from '../../types.ts';
 
 // What a scripted tool answers a use with: a fixed outcome, or one built from the use.
 export type ScriptedTool = ToolSpec & {
   readonly answer: (use: ToolUse) => ToolOutcome | Promise<ToolOutcome>;
 
   // Offers the tool only to the threads this accepts; every thread when left out.
-  readonly offers?: (thread: Thread) => boolean;
+  readonly offers?: (thread: ToolHolder) => boolean;
 };
 
 export interface ScriptedSurface {

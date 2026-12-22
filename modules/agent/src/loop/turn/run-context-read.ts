@@ -1,17 +1,19 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { StepOverError } from '@heynixie/threads';
 import type { ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { collectGivenSources } from './collect-given-sources.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
+import { findFreshStart } from './find-fresh-start.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Asks each context reader once for each batch of messages the turn reads. A reader that fails leaves a block that says so, so the
-// model never takes a missing memory for an empty one.
+// Asks each context reader once for each batch of messages the turn reads. A reader that fails
+// leaves a block that says so, so the model never takes a missing memory for an empty one.
 export async function runContextRead(run: StepRun, turnID: string): Promise<Moved> {
   const text = await run.ctx.read((tx) => readUnmatchedText(tx, run.records));
 
@@ -22,7 +24,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
   const query: ContextQuery = {
     threadID: run.thread.threadID,
     text,
-    epoch: opening === undefined ? 'start' : opening.eventID,
+    epoch: (opening ?? findFreshStart(run.records))?.eventID ?? 'start',
     ...collectGivenSources(run.records),
     contextWindow: run.runtime.model?.contextWindow ?? 0,
     act: run.runtime.readContextAct(run.thread),
@@ -84,6 +86,10 @@ async function readBlocks(
 
     return issue === null ? blocks : buildFailedBlocks(issue);
   } catch (error) {
+    if (error instanceof StepOverError) {
+      throw error;
+    }
+
     const detail = error instanceof Error ? error.message : String(error);
 
     return buildFailedBlocks(detail);

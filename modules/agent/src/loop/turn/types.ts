@@ -1,11 +1,15 @@
-import type { JsonObject, WorkerContext } from '@heynixie/kernel';
+import type { JsonObject, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextQuery,
   ContextSource,
   Thread,
+  ThreadMessage,
+  ToolOutcome,
   ToolSurface,
   ToolSurfaceFor,
+  ToolUse,
 } from '../../types.ts';
+import type { KeptAction } from '../render/render-task-state.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
 
@@ -35,6 +39,76 @@ export interface LoopRuntime {
 
 export type WorkContext = WorkerContext<LoopScope>;
 
+// A message no step has taken yet.
+export interface UnreadMessage extends ThreadMessage {
+  // The earliest time it may start a step, or null when it starts none.
+  readonly wakesAtMs: number | null;
+}
+
+// What one tool use under a key came to.
+export interface KeyedUse {
+  readonly outcome: ToolOutcome;
+
+  // A crash cut the action, so nobody knows whether it ran.
+  readonly isCut: boolean;
+}
+
+// What a step of the threads service gives the loop. A thread without one is polled through its own
+// ports instead.
+export interface ThreadStep {
+  // Whether the message was unread as the step began. The step has to take each such one.
+  readonly wasUnread: (messageID: string) => boolean;
+
+  // The user ended the turn that this step ran.
+  readonly isInterrupted: () => boolean;
+  readonly readUnread: () => Promise<readonly UnreadMessage[]>;
+  readonly readPast: (
+    afterMessageID: string | null,
+    limit: number,
+  ) => Promise<readonly ThreadMessage[]>;
+
+  // Marks messages as read, in the caller's transaction.
+  readonly take: (wired: WiredTx, messages: readonly UnreadMessage[]) => Promise<void>;
+
+  // Runs a tool use under a key, which acts once: a repeat returns what the first try became.
+  readonly runKeyed: (key: string, use: ToolUse) => Promise<KeyedUse>;
+
+  // What a use under the key became, or null when none began. It never acts.
+  readonly readKeyed: (key: string, use: ToolUse) => Promise<KeyedUse | null>;
+
+  // What the action under the key stands at now, by the tool's name, or null when none began.
+  readonly readKept: (key: string, toolName: string) => Promise<KeptAction | null>;
+
+  // What the thread's news is told from, or null for a thread that works for a run.
+  readonly start: ProcessStart | null;
+
+  // By thread, kept for as long as the process runs.
+  readonly knownTurns: Map<string, KnownTurn>;
+}
+
+// The start of the process that runs the thread, for what it tells the model of itself.
+export interface ProcessStart {
+  readonly atMs: number;
+  readonly version: string;
+  readonly outage: { readonly fromMs: number; readonly toMs: number } | null;
+}
+
+// What this process knows of a thread's open turn, which no record holds.
+export interface KnownTurn {
+  readonly turnID: string;
+
+  // A restart cut the turn, and the model has yet to read where its actions stand.
+  isCut: boolean;
+
+  // When the turn tries its model again, 0 for a wait that began before a restart, or null while it
+  // doesn't wait.
+  retryAtMs: number | null;
+}
+
+export interface LoopThread extends Thread {
+  readonly step?: ThreadStep;
+}
+
 // The runtime as one step sees it: the thread's model, when it has one, and its context window in
 // the settings.
 export interface StepRuntime extends LoopRuntime {
@@ -47,9 +121,14 @@ export interface StepRuntime extends LoopRuntime {
 export interface StepRun {
   readonly ctx: WorkContext;
   readonly runtime: StepRuntime;
-  readonly thread: Thread;
+  readonly thread: LoopThread;
   readonly surface: ToolSurface;
+
+  // The thread's current transcript, which starts at its newest fresh start.
   readonly records: readonly LoopRecord[];
+
+  // Every record of the thread.
+  readonly allRecords: readonly LoopRecord[];
 }
 
 // continue: run the next step now. wait: end the work until a commit or the thread's next due time.

@@ -33,7 +33,15 @@ export type Step =
       readonly startedAtMs: number;
     }
   | { readonly kind: 'wait'; readonly untilMs: number }
-  | { readonly kind: 'end-call'; readonly turnID: string; readonly call: CallRef }
+
+  // A start was recorded and no result. stop says why the turn ends before its next request, and is
+  // left out while it goes on.
+  | {
+      readonly kind: 'end-call';
+      readonly turnID: string;
+      readonly call: CallRef;
+      readonly stop?: TurnStop;
+    }
   | {
       readonly kind: 'skip-call';
       readonly turnID: string;
@@ -73,6 +81,10 @@ export interface StepFacts {
 
   // The scope the thread lists now; a turn opened under another one stops.
   readonly scopeID: string | null;
+
+  // Whether a turn opened under no scope stops once the thread lists one, so a run's work never joins
+  // a turn that isn't its own.
+  readonly isScopeStrict: boolean;
   readonly nowMs: number;
 }
 
@@ -104,7 +116,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   // A stop closes every call the round left unanswered first: a provider refuses a transcript
   // with a call that has no result, and that would fail every later turn.
-  const stop = findTurnStop(turnRecords, turnID, facts.scopeID);
+  const stop = findTurnStop(turnRecords, turnID, facts);
   const refusal = pickRefusalEnd(records, turnRecords, turnID, facts);
 
   // A refusal for size that also reaches the limit says why the turn failed, and the thread's own
@@ -112,8 +124,12 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   if (stop === 'interrupt' || (stop === 'limit' && refusal === null)) {
     const outcome = stop === 'interrupt' ? 'interrupted' : 'limit';
 
-    return round?.kind === 'call'
-      ? { kind: 'skip-call', turnID, call: round.call, reason: stop }
+    if (round?.kind === 'call') {
+      return { kind: 'skip-call', turnID, call: round.call, reason: stop };
+    }
+
+    return round?.kind === 'end-call'
+      ? { ...round, stop }
       : (round ?? { kind: 'end-turn', turnID, end: { outcome } });
   }
 
@@ -124,7 +140,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   return pickRequestStep(records, turnRecords, turnID, facts);
 }
 
-interface OpenTurn {
+export interface OpenTurn {
   readonly turnID: string;
   readonly records: readonly LoopRecord[];
 }
@@ -221,12 +237,13 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
 function findTurnStop(
   records: readonly LoopRecord[],
   turnID: string,
-  scopeID: string | null,
+  facts: StepFacts,
 ): TurnStop | null {
   const opening = records.find((record) => record.kind === 'input');
+  const openedScopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
 
   const isOtherScope =
-    opening?.kind === 'input' && opening.scopeID !== undefined && opening.scopeID !== scopeID;
+    openedScopeID !== facts.scopeID && (openedScopeID !== null || facts.isScopeStrict);
 
   if (
     isOtherScope ||
@@ -302,10 +319,16 @@ function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null
   const opening = records[index];
   const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
   const window = records.slice(windowStart);
-  const cleared = window.findLast((record) => record.kind === 'cleared');
 
-  if (cleared?.kind === 'cleared') {
-    return cleared.reason;
+  // A fresh start opens a transcript that reads no old message, so it asks for no rebuild.
+  const cleared = window.flatMap((record) =>
+    record.kind === 'cleared' && record.reason !== 'fresh' ? [record.reason] : [],
+  );
+
+  const reason = cleared.at(-1);
+
+  if (reason !== undefined) {
+    return reason;
   }
 
   const isErased = window.some(

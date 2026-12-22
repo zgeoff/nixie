@@ -1,14 +1,18 @@
 import type { JsonObject } from '@heynixie/kernel';
-import type { ThreadMessage } from '../../types.ts';
+import type { ThreadMessage, ThreadRead } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
+import { collectReplayedNews } from './collect-replayed-news.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
+import { pickNewsItems } from './pick-news-items.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
+import { collectOpenTurn } from './pick-step.ts';
 import type { Moved, StepRun } from './types.ts';
 
 // Opens a new transcript with the thread's recent messages as the thread holds them now, so a
@@ -17,21 +21,25 @@ import type { Moved, StepRun } from './types.ts';
 export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<Moved> {
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
-  const messages = end === null ? [] : await readThreadMessages(run, anchor, end);
+  const read = end === null ? [] : await readThreadMessages(run, anchor, end);
 
-  if (messages === null) {
+  if (read === null) {
     return 'recheck';
   }
 
+  const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
+  const messages = read.filter((message) => !earlier.has(message.messageID));
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
   const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
+
+  const news = await readReplayedNews(run, recent[0]?.messageID);
 
   await run.ctx.write(async (tx) => {
     const items = recent.map((message) => toHistoryItem(message, () => tx.newID()));
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },
-      payload: { messages: items },
+      payload: { messages: items, ...(news.length === 0 ? {} : { news }) },
       references: sources.map((target) => ({ role: 'copies', target })),
     });
   });
@@ -55,7 +63,7 @@ async function readThreadMessages(
   while (!isDone) {
     const pageAfter = after;
 
-    const page = await run.ctx.write((tx) => run.thread.read(tx.wired, pageAfter, PAGE_LIMIT));
+    const page = await readThreadPage(run, pageAfter);
 
     if (page.kind === 'unavailable') {
       return null;
@@ -74,6 +82,29 @@ async function readThreadMessages(
   }
 
   return messages;
+}
+
+async function readThreadPage(run: StepRun, afterMessageID: string | null): Promise<ThreadRead> {
+  const step = run.thread.step;
+
+  return step === undefined
+    ? run.ctx.write((tx) => run.thread.read(tx.wired, afterMessageID, PAGE_LIMIT))
+    : { kind: 'messages', messages: await step.readPast(afterMessageID, PAGE_LIMIT) };
+}
+
+async function readReplayedNews(
+  run: StepRun,
+  oldestMessageID: string | undefined,
+): Promise<JsonObject[]> {
+  const openTurnID = collectOpenTurn(run.records)?.turnID ?? null;
+  const told = collectReplayedNews(run.records, oldestMessageID, openTurnID);
+
+  const opened = await run.ctx.read((tx) => tx.readPayloads(told.map((record) => record.eventID)));
+
+  return told
+    .flatMap((record) => pickNewsItems(opened.get(record.eventID), 'items'))
+    .filter((item) => !item.isLiveOnly)
+    .map((item) => ({ atMs: item.atMs, text: item.text }));
 }
 
 // A delivered message gets its block ID now, from the host's ID source, so every request that

@@ -1,7 +1,7 @@
 import type { LoopRecord } from '../state/types.ts';
 
 // The records in the order the model reads them. A context is recorded after the messages it was
-// read for, and the model reads it before them, so the user's own words come last.
+// read for, and the model reads it before them and their news, so the user's own words come last.
 export function collectSentOrder(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const ordered: LoopRecord[] = [];
 
@@ -12,7 +12,8 @@ export function collectSentOrder(records: readonly LoopRecord[]): readonly LoopR
     }
 
     const lastOther = ordered.findLastIndex(
-      (other) => other.kind !== 'input' || other.turnID !== record.turnID,
+      (other) =>
+        (other.kind !== 'input' && other.kind !== 'news') || other.turnID !== record.turnID,
     );
 
     ordered.splice(lastOther + 1, 0, record);

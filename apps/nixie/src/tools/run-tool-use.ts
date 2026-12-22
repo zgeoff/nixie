@@ -1,5 +1,5 @@
-import type { GateDecision, ToolOutcome, ToolUse } from '@heynixie/agent';
-import type { ActionResult, Listing, UntypedCapability } from '@heynixie/kernel';
+import type { GateDecision, ToolHolder, ToolOutcome, ToolUse } from '@heynixie/agent';
+import type { ActionResult, Listing } from '@heynixie/kernel';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';
 import { fillTriggerFields } from './schema/fill-trigger-fields.ts';
 import { resolveToolInput } from './translate/resolve-tool-input.ts';
@@ -9,7 +9,7 @@ import type { ToolSurfaceOptions, TriggerListing } from './types.ts';
 // short IDs and times to exact values, the action, and back to short IDs and times in the zone.
 export async function runToolUse(
   options: ToolSurfaceOptions,
-  capability: UntypedCapability,
+  capability: ToolHolder['capability'],
   use: ToolUse,
 ): Promise<ToolOutcome> {
   const found = capability.list().find((candidate) => candidate.toolName === use.name);

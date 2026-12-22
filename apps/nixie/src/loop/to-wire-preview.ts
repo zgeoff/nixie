@@ -11,7 +11,7 @@ export function toWirePreview(update: LoopUpdate): WirePreview | null {
   }
 
   return match(update)
-    .returnType<WirePreview>()
+    .returnType<WirePreview | null>()
     .with({ kind: 'turn-started' }, (started) => ({
       kind: 'turn-started',
       threadID: started.threadID,
@@ -42,5 +42,6 @@ export function toWirePreview(update: LoopUpdate): WirePreview | null {
       turnID: ended.turnID,
       outcome: ended.outcome,
     }))
+    .with({ kind: 'retry-wait' }, { kind: 'retry-wait-ended' }, () => null)
     .exhaustive();
 }

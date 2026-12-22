@@ -1,13 +1,13 @@
-import type { JsonObject, ReadTx } from '@heynixie/kernel';
-import type { ToolOutcome } from '../../types.ts';
+import type { ReadTx } from '@heynixie/kernel';
 import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
-import { collectSeenResults } from './collect-seen-results.ts';
-import { pickMarkIssue } from './pick-mark-issue.ts';
+import { buildToolUse } from './build-tool-use.ts';
+import { getUseKey } from './get-use-key.ts';
+import { readCallInput } from './read-call-input.ts';
 import { sendUpdate } from './send-update.ts';
-import { isJsonObject } from './to-json-object.ts';
 import type { Moved, StepRun } from './types.ts';
+import { sendCallEnded, writeCallEnd, writeKeyedEnd } from './write-call-end.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
 // Records the use's start, hands it to the tool surface, and records its result. Only a stop before
@@ -38,14 +38,15 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
-  const outcome = await run.surface.use({
-    threadID,
-    toolUseID: call.id,
-    name: call.name,
-    input,
-    ...collectSeenResults(run.records),
-    signal: run.ctx.signal,
-  });
+  const use = buildToolUse(run, call, input);
+
+  if (run.thread.step !== undefined) {
+    const used = await run.thread.step.runKeyed(getUseKey(run.records, call.id), use);
+
+    return writeKeyedEnd(run, turnID, call, used);
+  }
+
+  const outcome = await run.surface.use(use);
 
   if (outcome.kind === 'stopped') {
     if (outcome.hasBegun === false) {
@@ -54,29 +55,13 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
         payload: {},
       });
 
-      sendUpdate(run.runtime, {
-        kind: 'call-ended',
-        threadID,
-        turnID,
-        name: call.name,
-        outcome: 'stopped',
-      });
+      sendCallEnded(run, turnID, call, 'stopped');
     }
 
     return 'recheck';
   }
 
-  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
-
-  sendUpdate(run.runtime, {
-    kind: 'call-ended',
-    threadID,
-    turnID,
-    name: call.name,
-    outcome: outcome.kind,
-  });
-
-  return 'continue';
+  return writeCallEnd(run, turnID, call, outcome);
 }
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.
@@ -112,50 +97,4 @@ async function readHasOwnerInput(
   return [...opened.values()].some(
     (payload) => payload.kind === 'present' && payload.payload['from'] === 'owner',
   );
-}
-
-async function readCallInput(
-  tx: ReadTx<LoopScope>,
-  records: readonly LoopRecord[],
-  callID: string,
-): Promise<JsonObject | null> {
-  const record = records.findLast(
-    (candidate) => candidate.kind === 'call-input' && candidate.callID === callID,
-  );
-
-  if (record === undefined || record.erased) {
-    return null;
-  }
-
-  const opened = await tx.readPayload(record.eventID);
-
-  const input = opened.kind === 'present' ? opened.payload['input'] : undefined;
-
-  return isJsonObject(input) ? input : null;
-}
-
-// The result copies its sources, so forgetting one erases it and the next request renews. Its
-// marks sit in the clear, so a mark that could hold words fails the work, and the call ends unknown.
-function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
-  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
-  const marks = outcome.marks ?? [];
-  const issue = pickMarkIssue(marks);
-
-  if (issue !== null) {
-    throw new TypeError(`the tool result of call ${callID} has a bad mark: ${issue}`);
-  }
-
-  return {
-    clear: {
-      turnID,
-      callID,
-      outcome: outcome.kind,
-      sources: sources.map((source) => ({ type: source.type, id: source.id })),
-      ...(marks.length > 0 ? { marks: [...marks] } : {}),
-      ...(outcome.isPrivate ? { private: true } : {}),
-      ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
-    },
-    payload: { text: outcome.text, isError: outcome.isError },
-    references: sources.map((target) => ({ role: 'copies', target })),
-  };
 }

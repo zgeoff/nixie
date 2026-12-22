@@ -4,6 +4,7 @@ import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
+import { renderNews } from '../render/render-news.ts';
 import { renderRenewal } from '../render/render-renewal.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord } from '../state/types.ts';
@@ -12,6 +13,9 @@ import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
+import { findFreshStart } from './find-fresh-start.ts';
+import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { pickNewsItems } from './pick-news-items.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
 
@@ -55,20 +59,17 @@ export function buildModelRequest(
   if (compacted === undefined || compacted.kind !== 'compacted') {
     messages.push(...collectMessages(records, payloads, findInput, plan));
 
-    return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
+    const cacheKey = findFreshStart(records)?.eventID ?? plan.threadID;
+
+    return { cacheKey, system: plan.system, tools: plan.tools, messages };
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
 
-  // The compacting turn's own messages and context stay word for word; its answers and results
-  // are in the summary.
   const current = before.filter(
-    (record) =>
-      turnID !== null &&
-      pickTurnID(record) === turnID &&
-      (record.kind === 'input' || record.kind === 'context' || record.kind === 'heads-up'),
+    (record) => turnID !== null && pickTurnID(record) === turnID && isKeptInCompaction(record),
   );
 
   if (summary !== null) {
@@ -148,10 +149,12 @@ function buildRenewedMessages(
       : renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
 
   const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
+  const replayed = opening === undefined ? null : renderReplayedNews(opening, payloads, plan);
 
   return [
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
+    ...(replayed === null ? [] : [{ role: 'user' as const, text: replayed }]),
     ...collectMessages(
       [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
       payloads,
@@ -205,6 +208,18 @@ function renderRenewalMessage(
   return body === null ? null : frameRecord(opening, 'recent-turns', body, plan.timeZone);
 }
 
+// The news of the turns whose messages the renewal carries, told again.
+function renderReplayedNews(
+  opening: LoopRecord,
+  payloads: OpenedPayloads,
+  plan: RequestPlan,
+): string | null {
+  const items = pickNewsItems(payloads.get(opening.eventID), 'news');
+  const body = renderNews(items, 'replay', plan.timeZone);
+
+  return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
+}
+
 function collectMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
@@ -220,6 +235,25 @@ function collectMessages(
 
     if (record.kind === 'input') {
       messages.push({ role: 'user', text: renderInput(record, opened, plan) });
+    }
+
+    if (record.kind === 'news') {
+      const text = renderNews(pickNewsItems(opened, 'items'), 'live', plan.timeZone);
+
+      if (text !== null) {
+        messages.push({ role: 'user', text: frameRecord(record, 'events', text, plan.timeZone) });
+      }
+    }
+
+    if (record.kind === 'task-state') {
+      const text = pickText(opened, 'text');
+
+      if (text !== null) {
+        messages.push({
+          role: 'user',
+          text: frameRecord(record, 'task-state', text, plan.timeZone),
+        });
+      }
     }
 
     if (record.kind === 'heads-up') {

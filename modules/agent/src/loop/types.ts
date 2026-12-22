@@ -2,6 +2,7 @@ import type { Feature, Operation, SubjectRef, WiredRead } from '@heynixie/kernel
 import type {
   AgentRuntime,
   ContextSource,
+  FailureKind,
   ModelProvider,
   Thread,
   ThreadPool,
@@ -9,7 +10,7 @@ import type {
   ToolSurfaceFor,
   TurnOutcome,
 } from '../types.ts';
-import type { LoopTables, RenewalReason } from './state/types.ts';
+import type { ClearReason, LoopTables, RenewalReason } from './state/types.ts';
 
 export interface LoopScope {
   readonly name: 'agent';
@@ -49,7 +50,21 @@ export type LoopUpdate =
       readonly threadID: string;
       readonly turnID: string;
       readonly outcome: TurnOutcome;
-    };
+    }
+
+  // The turn waits to try its model again. Only a thread of the agent service tells of it.
+  | ({
+      readonly kind: 'retry-wait';
+      readonly threadID: string;
+      readonly turnID: string;
+    } & ModelRetry)
+  | { readonly kind: 'retry-wait-ended'; readonly threadID: string; readonly turnID: string };
+
+// Why a turn waits to try its model again, and when it does.
+export interface ModelRetry {
+  readonly reason: FailureKind;
+  readonly nextAtMs: number;
+}
 
 export type WriteUpdate = (update: LoopUpdate) => void;
 
@@ -165,9 +180,10 @@ export interface CursorClear {
   readonly messageID: string;
 }
 
-// Marks a thread for renewal: the next request opens with its recent messages read again.
+// Marks a thread for renewal, so its next request opens with its recent messages read again, or for a
+// fresh start, which opens with none.
 export interface ClearedClear {
-  readonly reason: RenewalReason;
+  readonly reason: ClearReason;
 }
 
 export interface CompactedClear {

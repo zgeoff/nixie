@@ -26,6 +26,7 @@ function setupTest(hasContext = false) {
     newMessageID: null,
     requestLimit: 3,
     scopeID: null,
+    isScopeStrict: false,
     nowMs: 1_000_000,
   };
 

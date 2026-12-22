@@ -1,4 +1,5 @@
 import type { JsonObject } from '@heynixie/kernel';
+import { StepOverError } from '@heynixie/threads';
 import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef } from '../state/types.ts';
@@ -86,6 +87,11 @@ export async function writeAnswer(
   try {
     await kept;
   } catch (error) {
+    // The thread's step is over, so nothing more of it is kept, the request's end included.
+    if (error instanceof StepOverError) {
+      throw error;
+    }
+
     await writeUnkeptAnswer(run, { turnID, answer, error });
 
     throw error;

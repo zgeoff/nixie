@@ -5,11 +5,10 @@ import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { findCursor } from './find-cursor.ts';
-import { pickMarkIssue } from './pick-mark-issue.ts';
-import { pickMessageTags } from './pick-message-tags.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
+import { writeInputs } from './write-inputs.ts';
 
 const PAGE_LIMIT = 100;
 
@@ -56,8 +55,8 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
 }
 
 // No message to answer: a queued wake opens the turn.
-async function writeWakeTurn(run: StepRun): Promise<Moved> {
-  const wakes = collectPendingWakes(run.records);
+export async function writeWakeTurn(run: StepRun): Promise<Moved> {
+  const wakes = collectPendingWakes(run.allRecords);
 
   if (wakes.length === 0) {
     return 'wait';
@@ -94,39 +93,13 @@ async function writeMessageTurn(
 ): Promise<string> {
   const turnID = tx.newID();
 
-  for (const message of inputs) {
-    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
-      clear: {
-        turnID,
-        messageID: message.messageID,
-        source: { type: message.source.type, id: message.source.id },
-        sentAtMs: message.atMs,
-        ...pickMessageTags(message),
-        ...pickMessageMarks(message),
-        ...pickTurnScope(run.thread),
-      },
-      payload: {
-        text: message.text ?? '',
-        from: message.from,
-        ...(message.sender === undefined ? {} : { sender: message.sender }),
-      },
-      references: [{ role: 'copies', target: message.source }],
-    });
-  }
+  await writeInputs(tx, run.thread, turnID, inputs);
 
   if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
     await writeCursor(tx, run, last.messageID);
   }
 
   return turnID;
-}
-
-// A malformed mark is dropped, never stored: the loop stores marks in the clear, and a gate treats a
-// missing mark as unseen.
-function pickMessageMarks(message: ThreadMessage): { marks?: string[] } {
-  const marks = (message.marks ?? []).filter((mark) => pickMarkIssue([mark]) === null);
-
-  return marks.length === 0 ? {} : { marks };
 }
 
 async function writeCursor(tx: WriteTx<LoopScope>, run: StepRun, messageID: string): Promise<void> {

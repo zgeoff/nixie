@@ -107,12 +107,14 @@ export interface IdleWake {
   readonly renderText: (nowMs: number) => string;
 }
 
-export interface Thread {
+// A thread as its tools see it: they act through this capability, whose cause holds the thread's
+// reference.
+export interface ToolHolder {
   readonly threadID: string;
+  readonly capability: Pick<UntypedCapability, 'actByName' | 'cause' | 'list' | 'onlyUses'>;
+}
 
-  // The thread acts through this capability; its cause holds the thread's reference.
-  readonly capability: UntypedCapability;
-
+export interface Thread extends ToolHolder {
   // Messages after the one named, oldest first, at most limit of them. A read port, so polling the
   // thread writes nothing to the action log.
   readonly read: WiredReadPort<[afterMessageID: string | null, limit: number], ThreadRead>;
@@ -330,7 +332,7 @@ export interface ToolSurface {
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 }
 
-export type ToolSurfaceFor = (thread: Thread) => ToolSurface;
+export type ToolSurfaceFor = (holder: ToolHolder) => ToolSurface;
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.
 

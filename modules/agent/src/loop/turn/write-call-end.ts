@@ -1,0 +1,98 @@
+import type { ToolOutcome } from '../../types.ts';
+import { CUT_ACTION_TEXT, LOOP_KINDS } from '../constants.ts';
+import type { CallRef } from '../state/types.ts';
+import type { CallOutcome } from '../types.ts';
+import { pickMarkIssue } from './pick-mark-issue.ts';
+import { sendUpdate } from './send-update.ts';
+import type { KeyedUse, Moved, StepRun } from './types.ts';
+import { writeLoopEvent } from './write-loop-event.ts';
+
+// Keeps a call's result.
+export async function writeCallEnd(
+  run: StepRun,
+  turnID: string,
+  call: CallRef,
+  outcome: ToolOutcome,
+): Promise<Moved> {
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
+
+  sendCallEnded(run, turnID, call, outcome.kind);
+
+  return 'continue';
+}
+
+// The result copies its sources, so forgetting one erases it and the next request renews. Its
+// marks sit in the clear, so a mark that could hold words fails the work, and the call ends unknown.
+function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
+  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
+  const marks = outcome.marks ?? [];
+  const issue = pickMarkIssue(marks);
+
+  if (issue !== null) {
+    throw new TypeError(`the tool result of call ${callID} has a bad mark: ${issue}`);
+  }
+
+  return {
+    clear: {
+      turnID,
+      callID,
+      outcome: outcome.kind,
+      sources: sources.map((source) => ({ type: source.type, id: source.id })),
+      ...(marks.length > 0 ? { marks: [...marks] } : {}),
+      ...(outcome.isPrivate ? { private: true } : {}),
+      ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
+    },
+    payload: { text: outcome.text, isError: outcome.isError },
+    references: sources.map((target) => ({ role: 'copies', target })),
+  };
+}
+
+// Keeps what a use under a key came to. One that a crash cut reads as unknown.
+export function writeKeyedEnd(
+  run: StepRun,
+  turnID: string,
+  call: CallRef,
+  used: KeyedUse,
+): Promise<Moved> {
+  return used.isCut
+    ? writeCallText(run, turnID, call, { outcome: 'unknown', text: CUT_ACTION_TEXT })
+    : writeCallEnd(run, turnID, call, used.outcome);
+}
+
+interface CallText {
+  readonly outcome: 'interrupted' | 'unknown';
+  readonly text: string;
+}
+
+// Ends a call with words of the loop's own, since it has no result.
+export async function writeCallText(
+  run: StepRun,
+  turnID: string,
+  call: CallRef,
+  ended: CallText,
+): Promise<Moved> {
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, {
+    clear: { turnID, callID: call.id, outcome: ended.outcome },
+    payload: { text: ended.text, isError: true },
+  });
+
+  sendCallEnded(run, turnID, call, ended.outcome);
+
+  return 'continue';
+}
+
+// Tells whoever follows the thread that a call ended.
+export function sendCallEnded(
+  run: StepRun,
+  turnID: string,
+  call: CallRef,
+  outcome: CallOutcome,
+): void {
+  sendUpdate(run.runtime, {
+    kind: 'call-ended',
+    threadID: run.thread.threadID,
+    turnID,
+    name: call.name,
+    outcome,
+  });
+}

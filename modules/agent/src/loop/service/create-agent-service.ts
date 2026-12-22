@@ -1,0 +1,181 @@
+import type { Scope, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { Step } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
+import { AGENT_SERVICE } from '../../constants.ts';
+import { buildLoopFeature } from '../build-loop-feature.ts';
+import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
+import { readThreadRecords } from '../state/read-thread-records.ts';
+import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
+import { pickRetry } from '../turn/pick-retry.ts';
+import { runThreadWork } from '../turn/run-thread-work.ts';
+import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
+import { writeInterrupt } from '../turn/write-interrupt.ts';
+import { attachKey, isAttachable } from './attach-key.ts';
+import type { AgentPorts, RunningThreads } from './attach-key.ts';
+import { buildStepThread } from './build-step-thread.ts';
+import { runUntilHeard } from './run-until-heard.ts';
+import type { AgentOptions, AgentService, MessageReader } from './types.ts';
+
+// The agent as a service: it owns the transcript and agent.thread, and runs no worker of its own. A
+// feature's runner, which the threads service steps, calls it for each step.
+export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
+  const active = new Map<string, AbortController>();
+
+  // Who steps each thread that has a turn open, as far as this process has stepped it.
+  const steppers = new Map<string, (wired: WiredTx, threadID: string) => Promise<void>>();
+
+  const loop = buildLoopFeature(
+    active,
+    () => [],
+    async (wired, threadID) => {
+      const interrupt = steppers.get(threadID);
+
+      await interrupt?.(wired, threadID);
+
+      return interrupt !== undefined;
+    },
+  );
+
+  const knownTurns = new Map<string, KnownTurn>();
+
+  const held: { readRetry: AgentService['readRetry'] | null } = { readRetry: null };
+  const contextOperations = options.contextOperations ?? [];
+
+  return {
+    key: AGENT_SERVICE,
+    owner: loop.feature,
+    readRetry: (threadID) => {
+      invariant(held.readRetry !== null, 'the agent has not started');
+
+      return held.readRetry(threadID);
+    },
+    access: 'feature-code',
+    start: (uses, context) => {
+      const surface = options.buildSurface(context.shortIDs);
+
+      const processStart: ProcessStart = {
+        atMs: context.clock.now(),
+        version: options.appVersion,
+        outage: options.outage,
+      };
+
+      held.readRetry = (threadID) =>
+        context.read((tx) =>
+          loop.readPort(tx.wired, async (ltx) => {
+            const records = await readThreadRecords(ltx, threadID);
+
+            return pickRetry(pickCurrentTranscript(records), ltx.nowMs);
+          }),
+        );
+
+      const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
+        context.read((tx) => work(tx.wired));
+
+      const runTurns = async <S extends Scope>(step: Step<S>, running: RunningThreads<S>) => {
+        const threadID = step.thread.id;
+        const feature = running.binding.feature;
+
+        steppers.set(threadID, running.interrupt);
+
+        const started = await read(async (wired) => ({
+          system: await running.options.renderSystem(running.binding.enterRead(wired), threadID),
+          sources: await options.readContext(wired, feature, threadID),
+        }));
+
+        const unread = await step.unread();
+
+        const reader: MessageReader = { threadID, findOperation: context.findOperation };
+
+        const ctx: WorkContext = {
+          act: () => Promise.reject(new Error('a step acts only under a key')),
+          read: (work) => context.read((tx) => loop.readPort(tx.wired, work)),
+          write: (work) => step.commit((tx) => loop.runPort(tx.wired, work)),
+          signal: step.stopped,
+          get atMs() {
+            return context.clock.now();
+          },
+        };
+
+        const runtime: LoopRuntime = {
+          modelFor: async () => {
+            const chosen = await read((wired) => options.readModel(wired, feature, threadID));
+
+            return chosen === null
+              ? null
+              : {
+                  provider: options.harness(chosen.profile, chosen.send),
+                  contextWindow: chosen.contextWindow,
+                  ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
+                };
+          },
+          tools: surface.tools,
+          system: started.system,
+          context: started.sources,
+
+          // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
+          readContextAct: () => async (operation, input) => {
+            if (!contextOperations.includes(operation)) {
+              return { kind: 'unreachable', operation };
+            }
+
+            const readID = await step.commit((tx) => Promise.resolve(tx.newID()));
+
+            return step.act(`context/${readID}`, operation, input);
+          },
+          onUpdate: options.onUpdate ?? (() => {}),
+          settings: DEFAULT_LOOP_SETTINGS,
+          timeZone: options.zone,
+          ownerName: options.ownerName,
+          active,
+        };
+
+        const thread = buildStepThread(step, running.options, {
+          system: started.system,
+          tools: surface.tools,
+          hiddenOperations: contextOperations,
+          wordMessage: (message) => surface.wordMessage(message, reader),
+          readShortID: context.shortIDs.readShortID,
+          start: processStart,
+          knownTurns,
+          unreadIDs: new Set(unread.map((message) => message.id)),
+        });
+
+        const ended = await runUntilHeard({
+          interrupted: step.interrupted,
+          runWork: () => runThreadWork(ctx, runtime, thread),
+          writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
+        });
+
+        if (ended.nextAtMs === null) {
+          steppers.delete(threadID);
+
+          return;
+        }
+
+        return { nextAtMs: ended.nextAtMs };
+      };
+
+      const ports: AgentPorts = {
+        runTurns,
+        eraseTranscript: loop.runtime.eraseTranscript,
+        startFresh: loop.startFresh,
+      };
+
+      const releases = uses.flatMap((installed) => {
+        const use: object = installed.use;
+
+        return isAttachable(use) ? [use[attachKey].attach(ports)] : [];
+      });
+
+      return {
+        stop: () => {
+          for (const release of releases) {
+            release();
+          }
+
+          return Promise.resolve([]);
+        },
+      };
+    },
+  };
+}
