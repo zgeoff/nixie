@@ -74,6 +74,13 @@ const waitBroken = threads.messages.type({
     `The task "${shown.name}" can no longer start on its own: ${shown.reason}. Set it again, or end it.`,
 });
 
+const startMissed = threads.messages.type({
+  pickShownAs,
+  value: z.object({ name: z.string() }),
+  formatWords: (shown) =>
+    `The task "${shown.name}" missed its only start time while it was held, so send it a message or set a new time to start it.`,
+});
+
 // The messages tasks sends, by the name each is delivered under.
 export const TASK_MESSAGE_TYPES = {
   brief,
@@ -85,6 +92,7 @@ export const TASK_MESSAGE_TYPES = {
   said,
   ended,
   waitBroken,
+  startMissed,
 } as const;
 
 // The element that a model reads each in, as the messages of a task.

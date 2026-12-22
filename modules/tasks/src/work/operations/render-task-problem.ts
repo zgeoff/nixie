@@ -1,6 +1,5 @@
-import type { WaitBreak } from '@heynixie/threads';
 import { match } from 'ts-pattern';
-import type { RunMeter } from '../../types.ts';
+import type { RunMeter, TaskWaitBreak } from '../../types.ts';
 import { renderGoneAction } from '../choice/render-gone-action.ts';
 import { renderWaitBreak } from '../triggers/render-wait-break.ts';
 import type { TaskAction } from '../types.ts';
@@ -11,7 +10,7 @@ export interface TaskProblemFacts {
 
   // Its run was interrupted, and waits for a message.
   readonly isInterrupted: boolean;
-  readonly waitBreak: WaitBreak | null;
+  readonly waitBreak: TaskWaitBreak | null;
 
   // What it was given that has gone.
   readonly gone: readonly TaskAction[];
@@ -22,11 +21,7 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   const problems = [
     ...(facts.meter === null ? [] : [renderMeter(facts.meter)]),
     ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
-    ...(facts.waitBreak === null
-      ? []
-      : [
-          `It can no longer start on its own: ${renderWaitBreak(facts.waitBreak)}. Set it again, or end it.`,
-        ]),
+    ...(facts.waitBreak === null ? [] : [renderNoStart(facts.waitBreak)]),
     ...facts.gone.map((action) => `${renderGoneAction(action)}.`),
   ];
 
@@ -55,4 +50,10 @@ function renderMeter(meter: RunMeter): string {
       () => 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
     )
     .exhaustive();
+}
+
+function renderNoStart(waitBreak: TaskWaitBreak): string {
+  return waitBreak === 'held'
+    ? 'Its only start time went by while it was held. Send it a message or set a new time to start it.'
+    : `It can no longer start on its own: ${renderWaitBreak(waitBreak)}. Set it again, or end it.`;
 }

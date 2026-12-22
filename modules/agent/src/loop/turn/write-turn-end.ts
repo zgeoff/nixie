@@ -85,12 +85,16 @@ async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | nul
   return typeof detail === 'string' ? detail : null;
 }
 
-// The detail of the turn's newest request that failed. A request that a restart cut has none.
+// The detail of the newest request that failed since the turn's last answer, because the answer ended
+// any row of failures before it. A request that a restart cut has none.
 async function readLastError(run: StepRun, turnID: string): Promise<string | null> {
+  const answer = run.records.findLast((record) => record.kind === 'message');
+
   const last = run.records.findLast(
     (record) =>
       record.kind === 'request-ended' &&
       record.turnID === turnID &&
+      record.seq > (answer?.seq ?? 0) &&
       record.error !== null &&
       !isFailedCompaction(record),
   );

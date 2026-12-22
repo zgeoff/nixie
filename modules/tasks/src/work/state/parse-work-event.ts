@@ -10,7 +10,7 @@ const context = z.object({ persona: flag, memory: flag });
 const source = z.enum(['nixie', 'server', 'trigger']);
 const actions = z.array(z.object({ name: text, source }));
 const skipReason = z.enum(['held', 'running']);
-const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed']);
+const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed', 'held']);
 const meter = z.enum(['turns', 'dollars', 'unpriced', 'no-price']);
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
 const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
@@ -47,6 +47,7 @@ const workEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(TASK_KINDS.skipped), clear: skipped }),
   z.object({ kind: z.literal(TASK_KINDS.waitBroken), clear: waitBroken }),
   z.object({ kind: z.literal(TASK_KINDS.waitSet), clear: nothing }),
+  z.object({ kind: z.literal(TASK_KINDS.woken), clear: nothing }),
   z.object({ kind: z.literal(TASK_KINDS.metered), clear: metered }),
   z.object({ kind: z.literal(TASK_KINDS.limitReached), clear: limitReached }),
   z.object({ kind: z.literal(TASK_KINDS.limitsRaised), clear: limitsRaised }),

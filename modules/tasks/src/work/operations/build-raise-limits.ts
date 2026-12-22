@@ -8,6 +8,7 @@ import { pickReachedMeter } from '../../limits/pick-reached-meter.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TasksScope } from '../../types.ts';
 import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
+import { writeTaskWoken } from '../messages/write-task-woken.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
@@ -116,6 +117,8 @@ export function buildRaiseLimits(
         copies: [],
         wake: true,
       });
+
+      await writeTaskWoken(tx, task);
 
       await tx.release(subject, LIMIT_HOLD_REASON);
 

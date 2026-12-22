@@ -11,6 +11,7 @@ import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskParts } from '../types.ts';
 import { renderHeldNote } from './render-held-note.ts';
+import { writeTaskWoken } from './write-task-woken.ts';
 
 export interface TaskMessage {
   // The task that sends it, or null for the conversation or the user.
@@ -45,7 +46,7 @@ export async function writeTaskMessage(
 
   const delivery = {
     key: tx.action.id,
-    copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.taskID)].flat(),
+    copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.task?.task_id)].flat(),
     wake: message.wake,
     from: threadID === undefined ? { action: tx.action } : { thread: threadID },
   };
@@ -65,6 +66,10 @@ export async function writeTaskMessage(
     const reason = delivered.kind === 'ended' ? 'ended' : 'not-found';
 
     return refuseMessage(reason);
+  }
+
+  if (receiver.task !== undefined && delivered.wakes) {
+    await writeTaskWoken(tx, receiver.task);
   }
 
   const isHeld = message.wake && !delivered.wakes;
@@ -107,7 +112,7 @@ type Receiver =
       readonly kind: 'thread';
       readonly threadID: string;
       readonly name: string;
-      readonly taskID?: string;
+      readonly task?: TaskItemRow;
     }
   | { readonly kind: 'none'; readonly reason: 'not-found' | 'ended' | 'resting' };
 
@@ -125,14 +130,14 @@ async function readReceiver(tx: ApplyTx<TasksScope, never>, to: string): Promise
   const name = `"${await readTaskName(tx, task)}"`;
 
   if (task.is_ongoing === 1) {
-    return { kind: 'thread', threadID: toTaskThreadID(to, null), name, taskID: to };
+    return { kind: 'thread', threadID: toTaskThreadID(to, null), name, task };
   }
 
   const [run] = await readOpenRuns(tx, to);
 
   return run === undefined
     ? { kind: 'none', reason: 'resting' }
-    : { kind: 'thread', threadID: run.thread_id, name, taskID: to };
+    : { kind: 'thread', threadID: run.thread_id, name, task };
 }
 
 function toTaskRef(taskID: string | undefined): readonly SubjectRef[] {

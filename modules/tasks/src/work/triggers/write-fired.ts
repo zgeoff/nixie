@@ -11,6 +11,7 @@ import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
 import { pickSkip } from './pick-skip.ts';
+import { writeStartMissed } from './write-start-missed.ts';
 
 // Picks the thread that hears what a task waited for. A one-off opens a new one for each firing, unless
 // a run of it still works, which hears it then. An ongoing task has its own. A task that the user paused, or that is at its limit, lets the firing
@@ -56,6 +57,10 @@ export async function writeFired(
   // Its only time went by, so nothing is left to start it.
   if (fired.isLast && task.is_ongoing === 0 && runs.length === 0) {
     await writeTaskEnded(tx, parts, taskID, 'skipped');
+  }
+
+  if (fired.isLast && task.is_ongoing === 1 && reason === 'held') {
+    await writeStartMissed(tx, parts, task);
   }
 
   return null;

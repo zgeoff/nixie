@@ -490,6 +490,46 @@ test.each<{
   );
 });
 
+test('it tells the feature of no error before the last answer when restarts cut each request after it', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  await ctx.plant('prices');
+
+  const cut: ScriptedReply = { text: 'Never sent.', gate: new Promise(() => {}) };
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the queue was full' } },
+    { calls: [{ name: 'notes_write', input: { text: 'price list' } }] },
+    cut,
+    cut,
+    cut,
+    cut,
+  );
+
+  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.settle();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.settle();
+  await ctx.restart();
+  await ctx.restart();
+  await ctx.restart();
+  await ctx.restart();
+
+  expect(ctx.turnEnds.map((end) => ({ outcome: end.outcome, failure: end.failure }))).toStrictEqual(
+    [
+      {
+        outcome: 'failed',
+        failure: {
+          text: 'nixie could not answer: the model did not answer 3 requests in a row.',
+          lastError: null,
+        },
+      },
+    ],
+  );
+});
+
 test('it hands the feature what a failed request used and which model it went to', async () => {
   const ctx = await setupTest();
 

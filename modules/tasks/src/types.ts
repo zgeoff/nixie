@@ -78,10 +78,13 @@ export interface TaskItemRow {
   state: 'open' | TaskEndState;
   ended_at_ms: number | null;
 
-  // Why its wait can't fire, or null for one that can.
-  wait_break: WaitBreak | null;
+  // Why nothing starts it, or null.
+  wait_break: TaskWaitBreak | null;
   reply_event_id: string | null;
 }
+
+// Why a task's wait can't start it any more. held: its only start time came while it was held.
+export type TaskWaitBreak = WaitBreak | 'held';
 
 export interface TaskRunRow {
   run_id: string;
