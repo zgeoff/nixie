@@ -23,11 +23,11 @@ export interface LiveProviderProps {
   readonly onRefused: () => void;
 }
 
-// The system views' own reads: open questions change with each question event, the pause with each
-// hold or release, what keeps failing as an entry comes or goes, an opened action when one is
-// edited, ends or is erased, and activity with any event, since every action writes one.
+// The system views' own reads. A held approval that nixie drops asks its question again, and every
+// action writes an event, so activity changes with any.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
+  { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },

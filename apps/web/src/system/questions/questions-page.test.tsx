@@ -264,6 +264,60 @@ test('it changes nothing on a card nixie redraws until a press on it is refused 
   ]);
 });
 
+test('it asks again on the open page when nixie drops the approval it held of a card that changed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+  ctx.stub.updateValue('kernel.answer', { kind: 'held', by: [] });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  await ctx.user.click(approve);
+  await rendered.findByRole('status');
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water every bed', fields: [] },
+        version: 'version-2',
+      },
+    }),
+  ]);
+
+  ctx.pushEvent('kernel.held-answer-dropped');
+
+  await rendered.findByText('Water every bed');
+
+  const changed = rendered.getByRole('alert', { name: 'What changed' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(2);
+  });
+
+  expect(changed).toHaveTextContent(
+    'This changed after you opened it. Check it before you answer.',
+  );
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-2' },
+  ]);
+});
+
 test('it keeps the buttons off after a stale answer until the card shows the new version', async () => {
   const ctx = setupTest();
 

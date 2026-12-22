@@ -32,8 +32,8 @@ export interface QuestionCardView {
 }
 
 // Every question this page showed, in the order it first showed them, then each new one. A card
-// changes nothing while the user is about to press it: it takes a new drawing only once nixie
-// refuses the one it shows as stale, and it stays when its question leaves the list.
+// takes a new drawing only once nixie refuses the one it shows as stale or no longer holds its
+// approval, so nothing changes under a press. It stays when its question leaves the list.
 export function pickQuestionCards(
   open: readonly Question[],
   seen: readonly Question[],
@@ -49,6 +49,10 @@ export function pickQuestionCards(
     const entry = answered.get(question.id);
     const answer = entry?.answer;
     const drawn = waiting.get(question.id);
+
+    if (drawn !== undefined && isApprovalOutdated(drawn, entry)) {
+      return { question: pickAskedAgain(drawn, question, entry), outcome: null };
+    }
 
     if (entry !== undefined && answer?.kind === 'answered' && !isRetryable(answer.answer)) {
       // A held approval leaves its question open until nixie acts on it.
@@ -71,6 +75,31 @@ export function pickQuestionCards(
   });
 }
 
+// Whether nixie held this page's approval of a drawing that has changed since. The approval no
+// longer fits, so nixie never acts on it and asks again.
+function isApprovalOutdated(
+  drawn: Question,
+  entry: TrackedQuestion | undefined,
+): entry is TrackedQuestion {
+  return (
+    entry?.answer.kind === 'answered' &&
+    entry.answer.answer.kind === 'held' &&
+    pickVersion(entry.question) !== pickVersion(drawn)
+  );
+}
+
+function pickVersion(question: Question): string | null {
+  return question.description.kind === 'drawn' ? question.description.version : null;
+}
+
+// The new drawing in place of the approved one, then the card as the user sees it, so a later
+// drawing never lands under a press. The same drawing takes the time to answer that starts again.
+function pickAskedAgain(drawn: Question, shown: Question, entry: TrackedQuestion): Question {
+  const version = pickVersion(shown);
+
+  return version === pickVersion(entry.question) || version === pickVersion(drawn) ? drawn : shown;
+}
+
 // A stale answer, one nixie refused and one that ran nothing leave the question open for another
 // answer, unless nixie stopped it after it may have begun.
 function isRetryable(answer: AnswerResult): boolean {
@@ -89,8 +118,4 @@ function isRefused(shown: Question, entry: TrackedQuestion | undefined): boolean
     entry.answer.answer.kind === 'stale' &&
     pickVersion(entry.question) === pickVersion(shown)
   );
-}
-
-function pickVersion(question: Question): string | null {
-  return question.description.kind === 'drawn' ? question.description.version : null;
 }
