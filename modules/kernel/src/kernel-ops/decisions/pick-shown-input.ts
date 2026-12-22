@@ -18,8 +18,8 @@ export interface InputFacts {
   readonly mayBePrivate: boolean;
 }
 
-// What a reader sees of an action's input, the same for everyone, whoever asked. An input that is gone holds no words, so it reads as
-// forgotten before anything asks whether it was private.
+// What a reader sees of an action's input, the same whoever asked. An input that is gone holds no
+// words, so it reads as forgotten before anything asks whether it was private.
 export function pickShownInput(facts: InputFacts): ShownInput {
   if (facts.input.kind === 'erased') {
     return { kind: 'forgotten' };

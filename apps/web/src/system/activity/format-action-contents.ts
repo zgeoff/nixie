@@ -14,15 +14,21 @@ export type Contents =
   | { readonly kind: 'sentence'; readonly text: string }
   | { readonly kind: 'parts'; readonly parts: readonly ContentsPart[] };
 
+const MAY_BE_PRIVATE = 'This may hold words that the assistant marked private.';
+
 // What an action was given and what came back, each as its text or as the reason it can't be shown.
 export function formatActionContents(read: ReadAction): {
   readonly input: Contents;
   readonly result: Contents;
 } {
-  return { input: formatInput(read.input), result: formatResult(read.result) };
+  return {
+    input: formatInput(read.input),
+    result:
+      read.input.kind === 'private' && canQuoteInput(read.result)
+        ? toSentence(MAY_BE_PRIVATE)
+        : formatResult(read.result),
+  };
 }
-
-const MAY_BE_PRIVATE = 'This may hold words that the assistant marked private.';
 
 function formatInput(input: ReadAction['input']): Contents {
   return match(input)
@@ -65,6 +71,14 @@ function formatWhole(value: unknown): string {
 
 function toSentence(text: string): Contents {
   return { kind: 'sentence', text };
+}
+
+// Whether the ending gives a reason in the operation's own words, which may quote what it was given.
+function canQuoteInput(result: ReadAction['result']): boolean {
+  return match(result)
+    .with({ kind: P.union('failed', 'refused', 'invalid') }, () => true)
+    .with({ kind: 'sent', outcome: { kind: 'failed' } }, () => true)
+    .otherwise(() => false);
 }
 
 // A result that is gone reads as failed, with the reason it is gone, so that reason stands alone and

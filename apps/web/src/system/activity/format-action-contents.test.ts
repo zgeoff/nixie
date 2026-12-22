@@ -77,6 +77,33 @@ test('it keeps a private result closed', () => {
   });
 });
 
+test.each([
+  { name: 'failed', result: { kind: 'failed', actionID: 'action-1', reason: 'no room for Diary' } },
+  {
+    name: 'refused',
+    result: { kind: 'refused', actionID: 'action-1', refusal: {}, sentence: 'Diary is locked.' },
+  },
+] as const)('it keeps the reason of a private action that nixie $name closed', (row) => {
+  const contents = formatActionContents({ result: row.result, input: { kind: 'private' } });
+
+  expect(contents.result).toStrictEqual({
+    kind: 'sentence',
+    text: 'This may hold words that the assistant marked private.',
+  });
+});
+
+test('it says how a private action ended when the ending quotes nothing', () => {
+  const contents = formatActionContents({
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-1' },
+    input: { kind: 'private' },
+  });
+
+  expect(contents.result).toStrictEqual({
+    kind: 'sentence',
+    text: 'You rejected it, so nothing ran.',
+  });
+});
+
 test('it gives the reason a result is missing in the words of the result', () => {
   const ctx = setupTest();
 
