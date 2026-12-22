@@ -134,7 +134,7 @@ async function startSessionGuest(holder: Holder, sessionID: string): Promise<Gue
 
 function openSessionSandbox(holder: Holder, sessionID: string): SessionSandbox {
   const held: SessionSandbox = {
-    sandbox: createSessionSandbox(holder.plan),
+    sandbox: createSessionSandbox(holder, sessionID),
     running: 0,
     cancelIdle: null,
   };
@@ -148,16 +148,47 @@ function openSessionSandbox(holder: Holder, sessionID: string): SessionSandbox {
 // restarted host removes the ones its crash left and no other host's.
 export const MODEL_GUEST_OWNER = 'model-guest';
 
-async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> {
-  const sandbox = await plan.sandboxes.create({
+// The longest a request waits for its session's sandbox, as long as the sandboxes service waits.
+const CREATE_WAIT_MS = 120_000;
+
+// Rejects at the limit, so a removal that waits for the sandbox never waits on a stuck runtime.
+async function createSessionSandbox(holder: Holder, sessionID: string): Promise<Sandbox> {
+  const plan = holder.plan;
+
+  const creating = plan.sandboxes.create({
     image: plan.image,
     owner: MODEL_GUEST_OWNER,
     limits: LIMITS,
     toolRoute: true,
   });
 
+  const waited = new AbortController();
+
   try {
-    await sandbox.copyIn([{ path: GUEST_PATH, content: plan.guestScript }]);
+    const ready = await Promise.race([
+      writeGuestScript(creating, plan.guestScript),
+      plan.clock.sleep(CREATE_WAIT_MS, waited.signal).then(() => null),
+    ]);
+
+    if (ready !== null) {
+      return ready;
+    }
+  } finally {
+    waited.abort();
+  }
+
+  void removeLateSandbox(holder, sessionID, creating);
+  throw new Error(`the model sandbox was not ready within ${String(CREATE_WAIT_MS)} ms`);
+}
+
+async function writeGuestScript(
+  creating: Promise<Sandbox>,
+  guestScript: Uint8Array<ArrayBuffer>,
+): Promise<Sandbox> {
+  const sandbox = await creating;
+
+  try {
+    await sandbox.copyIn([{ path: GUEST_PATH, content: guestScript }]);
   } catch (error) {
     await sandbox.destroy();
 
@@ -165,6 +196,32 @@ async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> 
   }
 
   return sandbox;
+}
+
+// Destroys a sandbox that no request waits for any more, if it ever arrives. A stop waits for the
+// destroy and never for the arrival, and the host's next start removes one that arrives after it.
+async function removeLateSandbox(
+  holder: Holder,
+  sessionID: string,
+  creating: Promise<Sandbox>,
+): Promise<void> {
+  const [created] = await Promise.allSettled([creating]);
+
+  if (created.status === 'rejected') {
+    return;
+  }
+
+  const removal = created.value.destroy();
+
+  holder.removals.add(removal);
+
+  try {
+    await removal;
+  } catch (error) {
+    holder.plan.onFailure({ sessionID, action: 'destroy', error });
+  } finally {
+    holder.removals.delete(removal);
+  }
 }
 
 // A stop ends the guest's process group within the runtime's grace, so a stop that outlasts this has
