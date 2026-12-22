@@ -57,7 +57,6 @@ export async function writeOpening(
     buildTranscriptOpened(loop, {
       reason: reason.reason,
       summary: opening.record.summarySequence,
-      surroundingsVersion: opening.record.status['surroundings'],
       sent,
       messages: opening.messages,
       sources: opening.sources,

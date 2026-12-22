@@ -45,13 +45,6 @@ export interface LoopTurnInput {
 // an inbox message as the input renders it, or the preamble alone
 type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
-export interface OpeningRead {
-  readonly surroundingsVersion: number | undefined;
-
-  // the images of the inputs that a rebuild carried onto the transcript
-  readonly carriedImages?: ImageTally;
-}
-
 // The preamble blocks join the first message, as in the older step. The read takes messages up to
 // the image limit and always the first. A message whose images alone pass the limit keeps its
 // markers and a notice, and sends none of its images.
@@ -59,10 +52,10 @@ export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
   start: SessionStart | null,
-  opening: OpeningRead,
+
+  // the images of the inputs that a rebuild carried onto the transcript
+  carriedImages: ImageTally | undefined,
 ): Promise<LoopTurnInput> {
-  const surroundingsVersion = opening.surroundingsVersion;
-  const carriedImages = opening.carriedImages;
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
@@ -82,7 +75,6 @@ export async function readLoopTurnInput(
     ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
-    surroundingsVersion: surroundingsVersion ?? 0,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 

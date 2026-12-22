@@ -3,8 +3,6 @@ import { inputMessageSchema, toolDeclarationSchema } from '@heynixie/wire/loop';
 import { z } from 'zod';
 import { modelFieldsShape } from '../session/model-fields-shape';
 
-const versionSchema = z.int().nonnegative();
-
 // The start of a transcript. Each image in its messages is an attachment of the record, in the
 // order of the image blocks.
 export const modelTranscriptOpenedCodec = defineRecordCodec(
@@ -15,7 +13,6 @@ export const modelTranscriptOpenedCodec = defineRecordCodec(
 
     // the sequence of the summary record the transcript opens with
     summary: z.int().nonnegative().nullable(),
-    surroundingsVersion: z.exactOptional(versionSchema),
 
     // a random UUID that the host makes for this transcript
     cacheKey: z.uuid(),

@@ -9,7 +9,6 @@ import type { TaskMessageView } from '../task/render-task-message';
 import type { GapReader, ImageTally, MessageTimeOptions, TurnGaps } from '../types';
 import { isPastImageBudget } from '../utils/is-past-image-budget';
 import { mergeImageTallies } from '../utils/merge-image-tallies';
-import { isInOpeningStatus } from './is-in-opening-status';
 import { isSilentRecord } from './is-silent-record';
 import { isToldWaitNotice } from './is-told-wait-notice';
 import { readActionResult } from './read-action-result';
@@ -44,7 +43,6 @@ export interface InboxRead {
 
   // the wait notices that a turn's opening told, which the read takes with no text
   readonly toldWaitNotices?: ReadonlySet<number>;
-  readonly surroundingsVersion?: number;
 }
 
 const noneTold: ReadonlySet<number> = new Set();
@@ -80,11 +78,7 @@ export async function readInboxMessages(
   for (const group of groups) {
     const [record] = group;
 
-    if (
-      isInOpeningStatus(record, read.surroundingsVersion) ||
-      isSilentRecord(record) ||
-      isToldWaitNotice(record, read.toldWaitNotices ?? noneTold)
-    ) {
+    if (isSilentRecord(record) || isToldWaitNotice(record, read.toldWaitNotices ?? noneTold)) {
       taken.push(record);
       silent.push(record);
       continue;

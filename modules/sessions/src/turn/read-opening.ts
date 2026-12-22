@@ -2,7 +2,6 @@ import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { StepInput, TaskBrief } from '@heynixie/tasks/task';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
-import { buildSurroundingsStatus } from '../session/build-surroundings-status';
 import type { BriefPlace } from '../session/pick-brief-place';
 import type { SessionOpening } from '../session/read-session-opening';
 import { readSessionOpening } from '../session/read-session-opening';
@@ -82,10 +81,7 @@ export async function readOpening(
     messaging: turn.run.messaging,
     inbox: turn.input.inbox,
     model: turn.run.profile.profile.model,
-    status:
-      turn.run.frame.kind === 'conversation'
-        ? [...turn.run.status, buildSurroundingsStatus(turn)]
-        : turn.run.status,
+    status: turn.run.status,
     ...(turn.run.readTurnNote === undefined ? {} : { readTurnNote: turn.run.readTurnNote }),
     ...(options.summary === undefined ? {} : { summary: options.summary }),
   });

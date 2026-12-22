@@ -93,7 +93,6 @@ test('it serves the API with the settings the test gives', async () => {
     readOnlyTokenHashes: [],
     isBackupEnabled: false,
     taskDirectory: [],
-    agentName: 'Aster',
   });
 
   expect(ctx.context.settings).toStrictEqual({
@@ -105,7 +104,6 @@ test('it serves the API with the settings the test gives', async () => {
     readOnlyTokenHashes: [],
     isBackupEnabled: false,
     taskDirectory: [],
-    agentName: 'Aster',
   });
 });
 

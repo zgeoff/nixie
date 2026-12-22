@@ -14,62 +14,6 @@ async function setupTest() {
   return { ...journey, api };
 }
 
-test('it shares company changes between clients and keeps the latest choice on reload', async () => {
-  const ctx = await setupTest();
-
-  const issued = await ctx.api.client.sessions.issueCode({
-    clientActionID: crypto.randomUUID(),
-    scope: 'full',
-  });
-
-  const enrolled = await ctx.api.signedOut.sessions.enrol({
-    clientActionID: crypto.randomUUID(),
-    code: issued.code,
-    deviceName: 'Kitchen',
-    tokenDelivery: 'bearer',
-  });
-
-  invariant(enrolled.token !== undefined);
-
-  const other = await createTestClient(ctx.server, { token: enrolled.token });
-
-  ctx.nixie.model.addReplies(
-    { text: 'The guests are here.' },
-    { text: 'Thanks for letting me know.' },
-  );
-
-  await waitForPage(ctx.view, "document.querySelector('input[role=switch]')?.checked === false");
-
-  await ctx.view.click('input[role=switch]');
-
-  await waitForPage(ctx.view, "document.body.innerText.includes('The guests are here.')");
-
-  const on = await other.client.surroundings.read();
-
-  expect(on).toStrictEqual({
-    hasCompany: true,
-    version: 1,
-    agentName: expect.any(String),
-  });
-
-  await other.client.surroundings.set({ hasCompany: false, version: 1 });
-
-  await waitForPage(ctx.view, "document.body.innerText.includes('Thanks for letting me know.')");
-  await waitForPage(ctx.view, "document.querySelector('input[role=switch]')?.checked === false");
-
-  await ctx.view.navigate(ctx.appURL);
-
-  await waitForPage(ctx.view, "document.querySelector('input[role=switch]')?.checked === false");
-
-  const off = await ctx.api.client.surroundings.read();
-
-  expect(off).toStrictEqual({
-    hasCompany: false,
-    version: 2,
-    agentName: expect.any(String),
-  });
-});
-
 test('it shows the reply to a message sent from the page, and stops the spinner', async () => {
   const ctx = await setupTest();
 

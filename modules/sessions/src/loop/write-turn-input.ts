@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { modelInputAddedCodec, modelTranscriptOpenedCodec } from '@heynixie/models';
+import { modelInputAddedCodec } from '@heynixie/models';
 import { isClockOnly } from '../inbox/is-clock-only';
 import type { ImageTally, SessionStart } from '../types';
 import { collectNamedInbox } from './build-loop-result';
@@ -17,9 +17,8 @@ import { writeStepRecords } from './write-step-records';
 export async function writeTurnInput(loop: LoopStep, start: SessionStart | null): Promise<void> {
   const run = loop.step.run;
   const turn = collectTurnRecords(loop.records);
-  const transcript = collectTranscript(loop.records);
 
-  const turnInputs = transcript.filter(
+  const turnInputs = collectTranscript(loop.records).filter(
     (record) => isInboxInput(record) && turn.some((entry) => entry.sequence === record.sequence),
   );
 
@@ -30,21 +29,11 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
     return;
   }
 
-  const [opening] = transcript;
-
-  const surroundingsVersion =
-    opening?.kind === modelTranscriptOpenedCodec.kind
-      ? modelTranscriptOpenedCodec.decode(opening.payload).surroundingsVersion
-      : undefined;
-
   // A rebuilt transcript already holds the images of the inputs it carried, so the read leaves a
   // message that would push them past the limit for the next step, and no image of the request goes.
   const carriedImages = start?.kind === 'rebuild' ? tallyImages(turnInputs) : undefined;
 
-  const rendered = await readLoopTurnInput(loop.step, unread, start, {
-    surroundingsVersion,
-    ...(carriedImages === undefined ? {} : { carriedImages }),
-  });
+  const rendered = await readLoopTurnInput(loop.step, unread, start, carriedImages);
 
   const read = new Set(rendered.read);
 

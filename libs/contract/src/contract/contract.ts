@@ -60,7 +60,6 @@ import { vaultContract } from './vault-contract';
 import { viewContract } from './view-contract';
 import { walletContract } from './wallet-contract';
 
-const surroundingsSchema = z.object({ hasCompany: z.boolean(), version: sequenceSchema });
 const clientActionIDSchema = z.uuid();
 const sessionScopeSchema = z.enum(['full', 'device']);
 
@@ -142,10 +141,6 @@ const nixieReadSchema = z.object({
 });
 
 export const contract = {
-  surroundings: {
-    read: signedIn.output(surroundingsSchema.extend({ agentName: z.string() })),
-    set: signedIn.input(surroundingsSchema).output(surroundingsSchema),
-  },
   conversation: {
     read: signedIn
       .errors({ THREAD_NOT_FOUND: { message: 'No thread has this ID' } })
