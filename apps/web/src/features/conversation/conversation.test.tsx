@@ -497,7 +497,9 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   const buttons = ['Start fresh', 'Forget', 'Retry', 'Stop'];
 
   const readOff = () =>
-    buttons.filter((name) => rendered.queryByRole('button', { name })?.hasAttribute('disabled'));
+    buttons.filter(
+      (name) => rendered.queryByRole('button', { name })?.hasAttribute('disabled') === true,
+    );
 
   await rendered.findByText('The key is under the blue pot.');
   await rendered.findByRole('button', { name: 'Retry' });
