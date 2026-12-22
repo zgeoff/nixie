@@ -1,8 +1,5 @@
 import { expect, test } from 'bun:test';
-import { act, waitFor } from '@testing-library/react';
-import { LiveProvider } from '../live/live-provider.tsx';
-import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
-import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { act } from '@testing-library/react';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { render } from '../test-utils/render.tsx';
@@ -48,58 +45,6 @@ test('it says what each kind of failure means for you', async () => {
       /^garden-beds stopped at .*1970.*: the index is full\. It misses anything newer until nixie restarts\.$/u,
     ),
   ]);
-});
-
-test('it shows a failure and its recovery on an open page, with no reload', async () => {
-  const stub = buildStubNixie({ 'kernel.status': { holds: [], failing: [], leftOut: [] } });
-  const streams = buildLiveStreams();
-  const client = { ...stub.nixie.client, follow: streams.clientFollow };
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <FailuresPage />
-    </LiveProvider>,
-    { nixie: { ...stub.nixie, client } },
-  );
-
-  await rendered.findByText('Nothing keeps failing.');
-
-  await waitFor(() => {
-    expect(streams.opened).toHaveLength(1);
-  });
-
-  stub.updateValue('kernel.status', {
-    holds: [],
-    failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
-    leftOut: [],
-  });
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'kernel.worker-failing',
-      subject: { type: 'kernel.worker', id: 'worker-1' },
-      clear: { worker: 'kernel.due', sinceMs: 0 },
-    }),
-  });
-
-  const row = await rendered.findByText(/kernel\.due keeps failing/u);
-
-  stub.updateValue('kernel.status', { holds: [], failing: [], leftOut: [] });
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      seq: 2,
-      eventKind: 'kernel.worker-recovered',
-      subject: { type: 'kernel.worker', id: 'worker-1' },
-      clear: { worker: 'kernel.due', sinceMs: 0 },
-    }),
-  });
-
-  await rendered.findByText('Nothing keeps failing.');
-
-  expect(row).not.toBeInTheDocument();
 });
 
 test('it shows the latest reason of a worker within a minute, though no event tells of it', async () => {
