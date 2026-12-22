@@ -84,6 +84,33 @@ test('it refuses an image that impd refuses, at the start and when impd serves o
   ).toStrictEqual([reason, reason]);
 });
 
+test.each([
+  {
+    title: 'egress enforcement',
+    lacks: { egress: { isEnforced: false }, features: { backupOptOut: true } },
+    reason: 'impd does not report egress.isEnforced as true',
+  },
+  {
+    title: 'the backup opt-out',
+    lacks: { egress: { isEnforced: true }, features: { backupOptOut: false } },
+    reason: 'impd does not offer features.backupOptOut',
+  },
+])('it refuses an impd that serves only later and lacks $title', async (row) => {
+  const ctx = await setupTest();
+  const info = await ctx.impd.client.system.info();
+
+  ctx.impd.fail('system/info', { status: 503, body: {} });
+
+  const late = await ctx.open();
+
+  invariant('connect' in late, 'impd was not serving at the start');
+
+  ctx.impd.clearFaults();
+  ctx.impd.fail('system/info', { status: 200, body: { json: { ...info, ...row.lacks } } });
+
+  await expect(late.connect(ctx.signal)).rejects.toThrow(row.reason);
+});
+
 test('it refuses a token that impd refuses, and reads the file again at the next try', async () => {
   const ctx = await setupTest();
 
