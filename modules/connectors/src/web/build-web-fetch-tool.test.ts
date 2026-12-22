@@ -2936,7 +2936,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
     height: 784,
   });
 
-  expect(new Bun.Image(image.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(image.bytes).metadata()).resolves.toStrictEqual({
     width: 1568,
     height: 784,
     format: 'png',

@@ -87,7 +87,7 @@ test('it refuses to start when statfs reports a network filesystem', async () =>
 
   const names = await readdir(ctx.dataDir);
 
-  expect(start).rejects.toThrowWithMessage(
+  await expect(start).rejects.toThrowWithMessage(
     Error,
     `data directory ${ctx.dataDir} is on a network filesystem (nfs), and nixie needs a local one`,
   );
@@ -283,7 +283,7 @@ test('it refuses to start on a data directory whose restore stopped before it fi
 
   const names = await readdir(ctx.dataDir);
 
-  expect(start).rejects.toThrowWithMessage(
+  await expect(start).rejects.toThrowWithMessage(
     Error,
     `a restore of the data directory ${ctx.dataDir} stopped before it finished, so its databases may come from two backups; run nixie restore again`,
   );
@@ -315,7 +315,7 @@ test('it refuses a caller that does not install the restore on a data directory 
 
   const names = await readdir(ctx.dataDir);
 
-  expect(start).rejects.toThrowWithMessage(
+  await expect(start).rejects.toThrowWithMessage(
     Error,
     `the data directory ${ctx.dataDir} holds a finished restore that only the server's start installs, so this process does not start on it`,
   );
@@ -351,7 +351,7 @@ test('it refuses the caller that installs the restore on a restore that stopped 
 
   await start.catch(() => {});
 
-  expect(start).rejects.toThrowWithMessage(
+  await expect(start).rejects.toThrowWithMessage(
     Error,
     `a restore of the data directory ${ctx.dataDir} stopped before it finished, so its databases may come from two backups; run nixie restore again`,
   );
@@ -388,7 +388,7 @@ test('it releases the lock when it cannot read whether a restore stopped', async
     lock.release();
   });
 
-  expect(start).rejects.toThrowWithMessage(Error, 'EACCES: permission denied, stat');
+  await expect(start).rejects.toThrowWithMessage(Error, 'EACCES: permission denied, stat');
 });
 
 test('it opens the key store as keys.db beside nixie.db, with secure delete on', async () => {

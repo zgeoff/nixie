@@ -88,7 +88,8 @@ test('it refuses a path that exists and leaves the file as it was', async () => 
   const text = await Bun.file(ctx.path).text();
   const names = await readdir(ctx.directory);
 
-  expect(write).rejects.toBeInstanceOf(ExportPathExistsError);
+  await expect(write).rejects.toBeInstanceOf(ExportPathExistsError);
+
   expect(text).toBe('precious');
   expect(names).toStrictEqual(['out.db']);
 });
@@ -102,7 +103,8 @@ test('it removes the partial file when the rows fail', async () => {
 
   const names = await readdir(ctx.directory);
 
-  expect(write).rejects.toThrow('read failed');
+  await expect(write).rejects.toThrow('read failed');
+
   expect(names).toStrictEqual([]);
 });
 
@@ -154,7 +156,7 @@ test('it refuses a link at the path and leaves its target alone', async () => {
 
   await Promise.allSettled([write]);
 
-  expect(write).rejects.toBeInstanceOf(ExportPathExistsError);
+  await expect(write).rejects.toBeInstanceOf(ExportPathExistsError);
 
   const text = await Bun.file(target).text();
 
@@ -173,7 +175,8 @@ test('it removes the file and fails when the directory refuses a sync', async ()
 
   const names = await readdir(ctx.directory);
 
-  expect(write).rejects.toBe(failure);
+  await expect(write).rejects.toBe(failure);
+
   expect(syncDirectory).toHaveBeenCalledWith(ctx.directory);
   expect(names).toStrictEqual([]);
 });

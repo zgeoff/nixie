@@ -268,7 +268,7 @@ test('it rejects a cursor that no page returned', async () => {
 
   await page.catch(() => {});
 
-  expect(page).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
+  await expect(page).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
 });
 
 test('it marks an item whose current version a purge kept as a bridge, apart from an edit', async () => {

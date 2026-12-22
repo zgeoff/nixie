@@ -101,7 +101,10 @@ test('it refuses a record of a kind outside the inbox', async () => {
 
   await write.catch(() => {});
 
-  expect(write).rejects.toThrowWithMessage(Error, 'a turn_finished record is not an inbox record');
+  await expect(write).rejects.toThrowWithMessage(
+    Error,
+    'a turn_finished record is not an inbox record',
+  );
 });
 
 test('it refuses a record for a task that does not exist', async () => {
@@ -113,7 +116,7 @@ test('it refuses a record for a task that does not exist', async () => {
 
   await write.catch(() => {});
 
-  expect(write).rejects.toThrowWithMessage(Error, 'no task has the ID task-404');
+  await expect(write).rejects.toThrowWithMessage(Error, 'no task has the ID task-404');
 });
 
 test('it refuses a record for a task that is done', async () => {
@@ -129,7 +132,10 @@ test('it refuses a record for a task that is done', async () => {
 
   await write.catch(() => {});
 
-  expect(write).rejects.toThrowWithMessage(Error, 'task conversation is done and takes no input');
+  await expect(write).rejects.toThrowWithMessage(
+    Error,
+    'task conversation is done and takes no input',
+  );
 });
 
 test('it refuses a record for a task that is closed', async () => {
@@ -144,7 +150,10 @@ test('it refuses a record for a task that is closed', async () => {
 
   await write.catch(() => {});
 
-  expect(write).rejects.toThrowWithMessage(Error, `task ${taskID} is closed and takes no input`);
+  await expect(write).rejects.toThrowWithMessage(
+    Error,
+    `task ${taskID} is closed and takes no input`,
+  );
 });
 
 test('it reaches inbox.write.after once the message commits', async () => {

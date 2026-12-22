@@ -101,7 +101,7 @@ test('#files.read answers FILE_FORGOTTEN for an image whose record a forget remo
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: 'FILE_FORGOTTEN' });
+  await expect(refused).rejects.toMatchObject({ code: 'FILE_FORGOTTEN' });
 });
 
 test('#files.read serves a file of another thread to the owner', async () => {
@@ -154,7 +154,7 @@ test('#files.read answers FILE_NOT_FOUND for an unknown ID', async () => {
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FILE_NOT_FOUND',
   });
 });
@@ -172,7 +172,7 @@ test('#files.read answers FILE_NOT_FOUND for a file ID where the server holds no
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FILE_NOT_FOUND',
   });
 });
@@ -214,7 +214,7 @@ test('#files.read answers FILE_FORGOTTEN after a forget of the run record', asyn
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FILE_FORGOTTEN',
   });
 });
@@ -227,7 +227,7 @@ test('#files.read refuses a call with no session', async () => {
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
   });
 });

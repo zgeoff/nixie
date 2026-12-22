@@ -48,7 +48,7 @@ test.each(['read', 'counts'] as const)(
 
     await Promise.allSettled([answer]);
 
-    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
+    await expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
   },
 );
 
@@ -59,7 +59,7 @@ test('it answers FEATURE_OFF to spend.raise when the config has no spendStop sec
 
   await Promise.allSettled([raised]);
 
-  expect(raised).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
+  await expect(raised).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });
 
 test('it answers the owner while the log holds a standing route hold of the conversation, when the config has no spendStop section', async () => {

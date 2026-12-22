@@ -38,5 +38,5 @@ test('it throws for a folder that holds no model', async () => {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  expect(checkEncoder(directory, ctx.io)).rejects.toThrow();
+  await expect(checkEncoder(directory, ctx.io)).rejects.toThrow();
 });

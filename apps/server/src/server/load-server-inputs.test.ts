@@ -107,7 +107,7 @@ test('it refuses a manifest that lacks the image a part needs, before any image 
     }),
   );
 
-  expect(
+  await expect(
     loadServerInputs({
       configPath: files.configPath,
       manifestPath: files.manifestPath,

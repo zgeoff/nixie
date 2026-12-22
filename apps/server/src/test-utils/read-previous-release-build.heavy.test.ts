@@ -137,7 +137,7 @@ test('it leaves no worktree and caches nothing when the build fails', async () =
 
   await ctx.tagFailingRelease();
 
-  expect(readPreviousReleaseBuild(ctx.location)).rejects.toThrow();
+  await expect(readPreviousReleaseBuild(ctx.location)).rejects.toThrow();
 
   const worktreeCount = await ctx.countWorktrees();
   const cached = await ctx.readCachedBuilds();

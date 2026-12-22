@@ -239,7 +239,7 @@ test('#notebook.readNote refuses an unknown note', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({
+  await expect(read).rejects.toMatchObject({
     code: 'UNKNOWN_NOTE',
     cause: { response: { status: 404 } },
   });
@@ -338,7 +338,8 @@ test('#notebook.openPrivate refuses a note that is not private, and writes nothi
     kinds: ['notebook.private_opened'],
   });
 
-  expect(opened).rejects.toMatchObject({ code: 'NOT_PRIVATE' });
+  await expect(opened).rejects.toMatchObject({ code: 'NOT_PRIVATE' });
+
   expect(records).toHaveLength(0);
 });
 
@@ -365,7 +366,7 @@ test('#notebook.openPrivate refuses a client action ID that another change used'
 
   await reused.catch(() => {});
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#notebook.readCheck does not report a note that only a private note links as an orphan when showPrivate is off', async () => {
@@ -442,7 +443,8 @@ test('#notebook.forget forgets the note, runs the session cleanup with its ID an
 
   expect(forgotten).toStrictEqual({ forgottenAt: expect.any(Date), backup: { state: 'pending' } });
   expect(ctx.cleanupSessions).toHaveBeenCalledWith({ noteID: expect.any(String) });
-  expect(read).rejects.toMatchObject({ code: 'UNKNOWN_NOTE' });
+
+  await expect(read).rejects.toMatchObject({ code: 'UNKNOWN_NOTE' });
 });
 
 test('#notebook.forget answers a retry with the first forget, and forgets once', async () => {
@@ -493,7 +495,8 @@ test('#notebook.forget refuses a stale version, and leaves the note readable', a
 
   const read = await ctx.client.notebook.readNote({ note: written.shortID });
 
-  expect(forgotten).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(read).toMatchObject({ version: 2 });
 });
 
@@ -508,7 +511,7 @@ test('#notebook.forget refuses an unknown note', async () => {
 
   await forgotten.catch(() => {});
 
-  expect(forgotten).rejects.toMatchObject({ code: 'UNKNOWN_NOTE' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'UNKNOWN_NOTE' });
 });
 
 test('#notebook.listNotes refuses a call from a device with no session', async () => {
@@ -519,7 +522,7 @@ test('#notebook.listNotes refuses a call from a device with no session', async (
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#conversation.previewForget lists the active notes that link to the record, and leaves a private title out', async () => {

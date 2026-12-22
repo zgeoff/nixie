@@ -250,7 +250,8 @@ test('#memory.editMoment refuses an edit to a version the moment moved past, and
     '6e1f3a92-4c7d-4b0a-9e58-3d2c1b0a9f87',
   );
 
-  expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(action).toBeNull();
 });
 
@@ -294,7 +295,7 @@ test('#memory.editMoment refuses edges off the thread', async () => {
 
   await edited.catch(() => {});
 
-  expect(edited).rejects.toMatchObject({ code: 'BAD_SPAN' });
+  await expect(edited).rejects.toMatchObject({ code: 'BAD_SPAN' });
 });
 
 test('#memory.editMoment refuses to remove a reflection the moment does not hold', async () => {
@@ -331,7 +332,7 @@ test('#memory.editMoment refuses to remove a reflection the moment does not hold
 
   await edited.catch(() => {});
 
-  expect(edited).rejects.toMatchObject({ code: 'REFLECTION_NOT_FOUND' });
+  await expect(edited).rejects.toMatchObject({ code: 'REFLECTION_NOT_FOUND' });
 });
 
 test.each([
@@ -376,7 +377,8 @@ test.each([
     kinds: ['moment_edited'],
   });
 
-  expect(edited).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(edited).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -425,7 +427,8 @@ test('#memory.editMoment refuses a caller whose session another device revoked, 
     kinds: ['moment_edited'],
   });
 
-  expect(edited).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(edited).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -536,7 +539,8 @@ test.each([
     kinds: ['moment_linked'],
   });
 
-  expect(linked).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(linked).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -627,7 +631,7 @@ test('#memory.linkMoment refuses an item that does not exist', async () => {
 
   await linked.catch(() => {});
 
-  expect(linked).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
+  await expect(linked).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
 test('#memory.linkMoment refuses an item already linked', async () => {
@@ -677,7 +681,7 @@ test('#memory.linkMoment refuses an item already linked', async () => {
 
   await linked.catch(() => {});
 
-  expect(linked).rejects.toMatchObject({ code: 'ALREADY_LINKED' });
+  await expect(linked).rejects.toMatchObject({ code: 'ALREADY_LINKED' });
 });
 
 test('#memory.linkMoment refuses to remove a link that does not exist', async () => {
@@ -720,5 +724,5 @@ test('#memory.linkMoment refuses to remove a link that does not exist', async ()
 
   await linked.catch(() => {});
 
-  expect(linked).rejects.toMatchObject({ code: 'NOT_LINKED' });
+  await expect(linked).rejects.toMatchObject({ code: 'NOT_LINKED' });
 });

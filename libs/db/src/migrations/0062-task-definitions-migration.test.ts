@@ -47,7 +47,7 @@ test('it refuses a second task for one definition', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
 test('it allows many tasks with no definition', async () => {

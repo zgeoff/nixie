@@ -54,5 +54,5 @@ test('it rejects when the page has no enabled button with the label', async () =
 
   await Promise.allSettled([clicked]);
 
-  expect(clicked).rejects.toThrow('data-click-target');
+  await expect(clicked).rejects.toThrow('data-click-target');
 });

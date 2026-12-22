@@ -17,10 +17,10 @@ test("it resolves a site's name to the loopback address", async () => {
   expect(addresses).toStrictEqual(['127.0.0.1']);
 });
 
-test('it refuses to resolve a host that is not a name of the site', () => {
+test('it refuses to resolve a host that is not a name of the site', async () => {
   const checks = buildTestCredentialChecks({ names: ['lantern.test'], ca: 'fake-ca' }, null);
 
-  expect(checks.resolveHost('kagi.test')).rejects.toThrowWithMessage(
+  await expect(checks.resolveHost('kagi.test')).rejects.toThrowWithMessage(
     Error,
     /kagi\.test is not a name of the test site/u,
   );

@@ -89,7 +89,8 @@ test('it reads a database that the caller opens read-only, and refuses a write t
   await insert.catch(() => {});
 
   expect(rows.rows).toStrictEqual([{ title: 'kept' }]);
-  expect(insert).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_READONLY' });
+
+  await expect(insert).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_READONLY' });
 });
 
 test('it refuses a missing database that the caller opens read-only, and creates no file', async () => {
@@ -109,7 +110,8 @@ test('it refuses a missing database that the caller opens read-only, and creates
 
   const created = await Bun.file(missing).exists();
 
-  expect(select).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
+  await expect(select).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
+
   expect(created).toBeFalse();
 });
 
@@ -150,7 +152,7 @@ test('it rejects a failed statement with the SQLite result code', async () => {
 
   await insert.catch(() => {});
 
-  expect(insert).rejects.toMatchObject({
+  await expect(insert).rejects.toMatchObject({
     name: 'DatabaseError',
     code: 'SQLITE_CONSTRAINT_UNIQUE',
   });
@@ -253,7 +255,7 @@ test('it refuses a parameter that bun:sqlite cannot bind', async () => {
 
   const notes = await sql`select id from notes`.execute(ctx.db);
 
-  expect(insert).rejects.toThrowWithMessage(
+  await expect(insert).rejects.toThrowWithMessage(
     TypeError,
     'bun:sqlite cannot bind a parameter of type Date',
   );
@@ -271,7 +273,7 @@ test('it refuses a transaction with an isolation level', async () => {
 
   await transaction.catch(() => {});
 
-  expect(transaction).rejects.toThrowWithMessage(
+  await expect(transaction).rejects.toThrowWithMessage(
     Error,
     'SQLite transactions take no isolation level or access mode',
   );
@@ -296,7 +298,7 @@ test('it fails the rest of a transaction that SQLite rolled back on its own, and
 
   const notes = await sql`select id from notes`.execute(ctx.db);
 
-  expect(transaction).rejects.toThrowWithMessage(
+  await expect(transaction).rejects.toThrowWithMessage(
     Error,
     'SQLite rolled the transaction back after an earlier error',
   );
@@ -330,7 +332,7 @@ test('it rejects the next query of a transaction that was open when the database
 
   await transaction.catch(() => {});
 
-  expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
+  await expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
 });
 
 test('it rejects a query that waited on the worker while the database closed', async () => {
@@ -359,7 +361,7 @@ test('it rejects a query that waited on the worker while the database closed', a
 
   await transaction.catch(() => {});
 
-  expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
+  await expect(transaction).rejects.toThrowWithMessage(Error, 'the SQLite worker has stopped');
 });
 
 test('it runs every statement of a block of SQL without parameters', async () => {

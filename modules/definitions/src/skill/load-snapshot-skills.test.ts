@@ -164,7 +164,7 @@ test('it refuses a stored skill whose files hold a value that is not text', asyn
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ issues: [{ path: ['SKILL.md'] }] });
+  await expect(read).rejects.toMatchObject({ issues: [{ path: ['SKILL.md'] }] });
 });
 
 test('it refuses a stored skill whose frontmatter lacks a field', async () => {
@@ -196,5 +196,5 @@ test('it refuses a stored skill whose frontmatter lacks a field', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ issues: [{ path: ['description'] }] });
+  await expect(read).rejects.toMatchObject({ issues: [{ path: ['description'] }] });
 });

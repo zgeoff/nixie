@@ -77,7 +77,7 @@ test('it removes the old key at the next start when a stop cut the removal short
 
   await Promise.allSettled([updated]);
 
-  expect(updated).rejects.toThrow('the key store refuses the delete');
+  await expect(updated).rejects.toThrow('the key store refuses the delete');
 
   const stranded = await ctx.readKeyIDs();
 

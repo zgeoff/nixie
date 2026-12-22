@@ -55,7 +55,7 @@ test('#nixie.resume is refused while the stop stands', async () => {
 
   await Promise.allSettled([resume]);
 
-  expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
+  await expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
 });
 
 test('#tasks.resume is refused while the stop stands', async () => {
@@ -67,5 +67,5 @@ test('#tasks.resume is refused while the stop stands', async () => {
 
   await Promise.allSettled([resume]);
 
-  expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
+  await expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
 });

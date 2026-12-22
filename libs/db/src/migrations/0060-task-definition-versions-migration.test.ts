@@ -42,5 +42,5 @@ test('it refuses a second version with the same hash', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
 });

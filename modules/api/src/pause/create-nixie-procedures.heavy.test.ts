@@ -53,7 +53,7 @@ test('#nixie.read refuses a caller with no session', async () => {
 
   await Promise.allSettled([read]);
 
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#nixie.pause pauses nixie for the owner, and writes the session as the actor', async () => {
@@ -143,7 +143,7 @@ test('#nixie.resume refuses a client action ID that a pause used', async () => {
 
   await Promise.allSettled([reused]);
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#nixie.pause refuses a client action ID that another session used', async () => {
@@ -159,7 +159,7 @@ test('#nixie.pause refuses a client action ID that another session used', async 
 
   await Promise.allSettled([reused]);
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#nixie.pause refuses a session that was revoked after it signed in, and writes nothing', async () => {
@@ -176,7 +176,7 @@ test('#nixie.pause refuses a session that was revoked after it signed in, and wr
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   const records = await ctx.readNixieRecords();
 

@@ -34,24 +34,24 @@ test('it writes each sent message as one frame', async () => {
   expect(stub.written).toStrictEqual([encodeFrame(encoder.encode('hi'))]);
 });
 
-test('it resolves the exit with the stderr the process wrote', () => {
+test('it resolves the exit with the stderr the process wrote', async () => {
   const stub = buildStubProcessIO({ stdout: [], stderr: [new TextEncoder().encode('warn')] });
   const stream = startExecStream(stub.io, 16);
 
   stub.end({ code: 0, signal: null });
 
-  expect(stream.exit).resolves.toStrictEqual({
+  await expect(stream.exit).resolves.toStrictEqual({
     code: 0,
     signal: null,
     stderr: { bytes: new TextEncoder().encode('warn'), totalBytes: 4, isCut: false },
   });
 });
 
-test('it rejects the messages on a frame past the caller limit', () => {
+test('it rejects the messages on a frame past the caller limit', async () => {
   const stub = buildStubProcessIO({ stdout: [encodeFrame(new Uint8Array(17))], stderr: [] });
   const stream = startExecStream(stub.io, 16);
 
-  expect(Array.fromAsync(stream.messages)).rejects.toThrow(new FrameTooLargeError(17, 16));
+  await expect(Array.fromAsync(stream.messages)).rejects.toThrow(new FrameTooLargeError(17, 16));
 });
 
 test('it stops the process on a frame past the caller limit', async () => {
@@ -61,7 +61,8 @@ test('it stops the process on a frame past the caller limit', async () => {
   await Array.fromAsync(stream.messages).catch(() => null);
 
   expect(stub.signals).toStrictEqual(['SIGTERM']);
-  expect(stream.exit).resolves.toMatchObject({ code: null, signal: 'SIGTERM' });
+
+  await expect(stream.exit).resolves.toMatchObject({ code: null, signal: 'SIGTERM' });
 });
 
 test('it resolves the exit with the last megabyte of stderr when the process wrote more', async () => {

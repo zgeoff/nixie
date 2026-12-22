@@ -265,7 +265,7 @@ test('it refuses a call on a thread where no step runs', async () => {
 
   const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
-  expect(
+  await expect(
     queue.queue.enqueue({
       call: { callID: 'call-1', tool: 'test.send', input: { to: 'team' }, toolUseID: null },
       run: {
@@ -310,7 +310,7 @@ test('it forgets the step once it ends, so a later call queues nothing', async (
 
   await step(stepInput);
 
-  expect(
+  await expect(
     queue.queue.enqueue({
       call: { callID: 'call-1', tool: 'test.send', input: { to: 'team' }, toolUseID: null },
       run: {
@@ -374,7 +374,7 @@ test('it refuses a call from a step whose claim a takeover replaced, and queues 
     return { next: 'wait', records: [], acknowledged: [] };
   });
 
-  expect(step(takeover)).rejects.toThrow(
+  await expect(step(takeover)).rejects.toThrow(
     `the call comes from no step that holds ${stepInput.taskID}'s claim, so it queues nothing`,
   );
 
@@ -422,7 +422,7 @@ test('it refuses a call that carries no step run ID, and queues nothing', async 
     return { next: 'wait', records: [], acknowledged: [] };
   });
 
-  expect(step(stepInput)).rejects.toThrow(
+  await expect(step(stepInput)).rejects.toThrow(
     `the call comes from no step that holds ${stepInput.taskID}'s claim, so it queues nothing`,
   );
 

@@ -93,7 +93,7 @@ test('it rejects a restore of an active item', async () => {
 
   await restore.catch(() => {});
 
-  expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test("it commits the caller's own write in the restore's transaction", async () => {
@@ -200,7 +200,7 @@ test('it rejects a restore of an active item whose end time is still to come', a
     provenance: buildMockProvenance(),
   });
 
-  expect(
+  await expect(
     memory.store.restore({ target: item, provenance: buildMockProvenance() }),
   ).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });

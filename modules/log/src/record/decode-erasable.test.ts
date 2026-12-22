@@ -30,7 +30,7 @@ test('it refuses fields sealed under another key ID', async () => {
 
   await decode.catch(() => {});
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it refuses sealed fields with a changed byte', async () => {
@@ -43,5 +43,5 @@ test('it refuses sealed fields with a changed byte', async () => {
 
   await decode.catch(() => {});
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });

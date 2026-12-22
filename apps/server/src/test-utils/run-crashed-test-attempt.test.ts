@@ -107,5 +107,5 @@ test('it throws the failure of an attempt that finds no queued action', async ()
 
   await attempt.catch(() => {});
 
-  expect(attempt).rejects.toThrowWithMessage(Error, 'no queued action was claimable');
+  await expect(attempt).rejects.toThrowWithMessage(Error, 'no queued action was claimable');
 });

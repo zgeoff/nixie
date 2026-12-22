@@ -177,7 +177,7 @@ test('it rejects a forget bound to a version the item has moved past', async () 
 
   await forget.catch(() => {});
 
-  expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
 test('it rejects a second forget of a forgotten item', async () => {
@@ -200,7 +200,7 @@ test('it rejects a second forget of a forgotten item', async () => {
 
   await forget.catch(() => {});
 
-  expect(forget).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(forget).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it drops the forgotten item from the vector index, so the next match takes its place', async () => {

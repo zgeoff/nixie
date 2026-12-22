@@ -172,7 +172,7 @@ test('it refuses a destroy start for a destroyed moment, and leaves the rows as 
 
   const after = await readMomentRows(ctx.db);
 
-  expect(restart).rejects.toThrow(
+  await expect(restart).rejects.toThrow(
     'a moment_destroyed record moves a destroyed moment to destroying',
   );
 

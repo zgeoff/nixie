@@ -257,7 +257,7 @@ test.each([
 
     const adapter = ctx.buildAdapter({ port: buildUnenforcedEgressPort(ctx.imp.port) });
 
-    expect(adapter.create(buildMockSandboxSpec({ ...shape, grants: [] }))).rejects.toThrow(
+    await expect(adapter.create(buildMockSandboxSpec({ ...shape, grants: [] }))).rejects.toThrow(
       new SandboxSpecRefusedError('closed egress on an impd that does not enforce it'),
     );
 
@@ -272,7 +272,7 @@ test('it refuses a worker spec with wider egress than none', async () => {
     publicEgress: { hostAddresses: ['203.0.113.7/24'], egressDeny: ['198.51.100.0/24'] },
   });
 
-  expect(
+  await expect(
     adapter.create(
       buildMockSandboxSpec({ kind: 'worker', egress: { kind: 'public' }, grants: [] }),
     ),
@@ -289,7 +289,7 @@ test('it refuses a sandbox on an impd that would back it up', async () => {
 
   const adapter = ctx.buildAdapter({ port: buildImpPort({ url: impd.url, token: TEST_TOKEN }) });
 
-  expect(adapter.create(buildMockSandboxSpec({ grants: [] }))).rejects.toThrow(
+  await expect(adapter.create(buildMockSandboxSpec({ grants: [] }))).rejects.toThrow(
     new SandboxSpecRefusedError('a sandbox on an impd that would back it up'),
   );
 
@@ -413,7 +413,7 @@ test('it refuses public egress on an impd that does not enforce it', async () =>
     port: buildUnenforcedEgressPort(ctx.imp.port),
   });
 
-  expect(
+  await expect(
     adapter.create(buildMockSandboxSpec({ kind: 'fetch', egress: { kind: 'public' }, grants: [] })),
   ).rejects.toThrow(
     new SandboxSpecRefusedError('public egress on an impd that does not enforce it'),
@@ -423,7 +423,7 @@ test('it refuses public egress on an impd that does not enforce it', async () =>
 test('it refuses public egress without the deployment host addresses', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.adapter.create(
       buildMockSandboxSpec({ kind: 'fetch', egress: { kind: 'public' }, grants: [] }),
     ),
@@ -439,7 +439,7 @@ test('it refuses a grant whose secret covers another host beside its own', async
 
   const grant = buildMockGrantSpec({ secret: 'model-wide', host: 'api.anthropic.com' });
 
-  expect(
+  await expect(
     ctx.adapter.create(buildMockSandboxSpec({ kind: 'conversation', grants: [grant] })),
   ).rejects.toThrow(
     new SandboxSpecRefusedError(
@@ -453,7 +453,7 @@ test('it refuses a grant whose secret impd does not hold', async () => {
 
   const grant = buildMockGrantSpec({ secret: 'missing', host: 'api.anthropic.com' });
 
-  expect(
+  await expect(
     ctx.adapter.create(buildMockSandboxSpec({ kind: 'conversation', grants: [grant] })),
   ).rejects.toThrow(
     new SandboxSpecRefusedError(
@@ -471,7 +471,7 @@ test('it records a failed create as destroyed and removes the imp', async () => 
     message: 'Not enough RAM budget, even after sleeping idle imps',
   });
 
-  expect(
+  await expect(
     ctx.adapter.create(buildMockSandboxSpec({ owner: 'conversation:step-7' })),
   ).rejects.toThrow('RAM_BUDGET_EXCEEDED');
 
@@ -679,7 +679,7 @@ test('it reads the memory kills of an imp whose grant a rebind revoked', async (
 
   await rebindSecret(ctx.impd, grant.secret, [grant.host]);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 2 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 2 });
 });
 
 test('it runs the file commands of a granted imp with no grant placeholders in their env', async () => {
@@ -709,7 +709,7 @@ test('it refuses to copy out a guest path that climbs', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow(
+  await expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow(
     'a guest path must be absolute and must not climb: /tmp/../etc/passwd',
   );
 });
@@ -729,14 +729,14 @@ test('it refuses the home of a guest command with no HOME', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.resolveHome({})).rejects.toThrow('the guest command sets no HOME');
+  await expect(sandbox.resolveHome({})).rejects.toThrow('the guest command sets no HOME');
 });
 
 test('it refuses a HOME that is not an absolute guest path', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.resolveHome({ HOME: 'home/nixie' })).rejects.toThrow(
+  await expect(sandbox.resolveHome({ HOME: 'home/nixie' })).rejects.toThrow(
     'a guest path must be absolute and must not climb: home/nixie',
   );
 });
@@ -786,7 +786,7 @@ test('it refuses a listing that passes the output cap, rather than return part o
     ],
   });
 
-  expect(sandbox.readFilePaths(join(ctx.directory, 'work'))).rejects.toThrow(
+  await expect(sandbox.readFilePaths(join(ctx.directory, 'work'))).rejects.toThrow(
     `listing ${join(ctx.directory, 'work')} failed: the list passes 1048576 bytes`,
   );
 });
@@ -850,7 +850,7 @@ test('it refuses to list a guest path that climbs', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.readFilePaths('/tmp/../etc')).rejects.toThrow(
+  await expect(sandbox.readFilePaths('/tmp/../etc')).rejects.toThrow(
     'a guest path must be absolute and must not climb: /tmp/../etc',
   );
 });
@@ -887,7 +887,7 @@ test('it rejects the exit of a session that impd loses after a stop', async () =
 
   const stream = await sandbox.spawn({ argv: ['sleep', '60'], maxMessageBytes: 64 });
 
-  expect(stream.stop()).rejects.toThrow('CONNECTION_CLOSED');
+  await expect(stream.stop()).rejects.toThrow('CONNECTION_CLOSED');
 });
 
 test('it fails only the guest connection to a tool endpoint that is down', async () => {
@@ -936,7 +936,7 @@ test('it refuses to copy out a guest file past 64 MiB', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.copyOut(['/dev/zero'])).rejects.toThrow(
+  await expect(sandbox.copyOut(['/dev/zero'])).rejects.toThrow(
     'copy out of /dev/zero failed: the file passes 67108864 bytes',
   );
 });
@@ -1043,7 +1043,7 @@ test('it counts a held secret that its token may not grant as missing', async ()
 test('it refuses a name it cannot add, and says which name', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.adapter.addSecret({
       name: 'model-missing',
       value: null,
@@ -1204,7 +1204,7 @@ test('it names the image and its reference when impd refuses the add', async () 
 
   ctx.imp.refuseImageAdd = true;
 
-  expect(
+  await expect(
     ctx.adapter.addImage({
       name: 'nixie-fetch-aaaaaaaaaaaa',
       ref: `ghcr.io/example/nixie-fetch@sha256:${'a'.repeat(64)}`,
@@ -1223,7 +1223,7 @@ test('it refuses an image whose name impd holds at another digest', async () => 
     ref: `ghcr.io/example/nixie-fetch@sha256:${'b'.repeat(64)}`,
   });
 
-  expect(
+  await expect(
     ctx.adapter.addImage({
       name: 'nixie-fetch-aaaaaaaaaaaa',
       ref: `ghcr.io/example/nixie-fetch@sha256:${'a'.repeat(64)}`,
@@ -1239,7 +1239,7 @@ test('it refuses an image impd built from a reference pinned at another digest',
     ref: `ghcr.io/example/nixie-fetch@sha256:${'b'.repeat(64)}`,
   });
 
-  expect(
+  await expect(
     ctx.adapter.addImage({
       name: 'nixie-fetch-aaaaaaaaaaaa',
       ref: `ghcr.io/example/nixie-fetch@sha256:${'a'.repeat(64)}`,
@@ -1258,7 +1258,7 @@ test('it refuses an image impd built from a reference with no digest', async () 
     ref: 'ghcr.io/example/nixie-fetch:0.1.0',
   });
 
-  expect(
+  await expect(
     ctx.adapter.addImage({
       name: 'nixie-fetch-aaaaaaaaaaaa',
       ref: `ghcr.io/example/nixie-fetch@sha256:${'a'.repeat(64)}`,
@@ -1272,7 +1272,7 @@ test('it refuses an image impd built from a reference with no digest', async () 
 test('it refuses an image reference with no digest', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.adapter.addImage({ name: 'nixie-fetch', ref: 'ghcr.io/example/nixie-fetch:0.1.0' }),
   ).rejects.toThrowWithMessage(Error, /is not pinned by digest/u);
 });

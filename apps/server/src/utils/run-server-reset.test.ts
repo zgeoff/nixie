@@ -221,7 +221,7 @@ test('it removes nothing from the database or the key store when a sandbox destr
 
   const read = await readRecords(ctx.context.log, { afterSequence: 0 });
 
-  expect(reset).rejects.toThrowWithMessage(Error, /nixie-stuck/u);
+  await expect(reset).rejects.toThrowWithMessage(Error, /nixie-stuck/u);
 
   expect(read.map((entry) => [entry.record.sequence, entry.record.kind])).toStrictEqual([
     [1, 'definitions_seeded'],
@@ -257,7 +257,7 @@ test('it refuses a reset before any definitions are in force, and stops no work'
 
   await Promise.allSettled([reset]);
 
-  expect(reset).rejects.toThrowWithMessage(
+  await expect(reset).rejects.toThrowWithMessage(
     Error,
     'no definitions are in force yet, so the reset has nothing to start from',
   );

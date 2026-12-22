@@ -32,7 +32,7 @@ test('it runs the step again after each failure until it succeeds, logging each 
 
   clock.advance(2000);
 
-  expect(running).resolves.toBe('added');
+  await expect(running).resolves.toBe('added');
 
   expect(lines).toStrictEqual([
     {
@@ -68,10 +68,10 @@ test('it ends the wait between attempts once the signal aborts', async () => {
 
   stopping.abort(new Error('nixie is stopping'));
 
-  expect(result).rejects.toThrow('nixie is stopping');
+  await expect(result).rejects.toThrow('nixie is stopping');
 });
 
-test('it stops retrying once the signal aborts', () => {
+test('it stops retrying once the signal aborts', async () => {
   const stopping = new AbortController();
 
   const result = runWithRetry(
@@ -89,5 +89,5 @@ test('it stops retrying once the signal aborts', () => {
     },
   );
 
-  expect(result).rejects.toThrow('nixie is stopping');
+  await expect(result).rejects.toThrow('nixie is stopping');
 });

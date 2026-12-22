@@ -88,7 +88,7 @@ test('#read refuses an item that does not exist with NOT_FOUND', async () => {
 
   await shown.catch(() => {});
 
-  expect(shown).rejects.toMatchObject({
+  await expect(shown).rejects.toMatchObject({
     code: 'NOT_FOUND',
     message: 'no memory item has that ID',
   });
@@ -114,7 +114,8 @@ test('#edit refuses a version the item has moved past with STALE_VERSION, and ad
 
   const history = await ctx.memory.store.readHistory(item.itemID);
 
-  expect(edited).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(edited).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(history?.versions).toHaveLength(2);
 });
 
@@ -150,7 +151,7 @@ test('#edit refuses an owner note of 2,001 characters with TEXT_TOO_LONG, and ad
 
   const history = await ctx.memory.store.readHistory(item.itemID);
 
-  expect(edited).rejects.toMatchObject({
+  await expect(edited).rejects.toMatchObject({
     code: 'TEXT_TOO_LONG',
     message: 'data/text is 2,001 characters, 1 over the 2,000 limit',
   });
@@ -166,7 +167,7 @@ test('#edit refuses text over 6,000 characters as a bad request', async () => {
 
   await edited.catch(() => {});
 
-  expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
 test('#edit refuses blank text as a bad request', async () => {
@@ -177,7 +178,7 @@ test('#edit refuses blank text as a bad request', async () => {
 
   await edited.catch(() => {});
 
-  expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(edited).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
 test('#retire answers with the version the retirement added', async () => {
@@ -207,7 +208,7 @@ test('#restore refuses an item that is not retired with WRONG_STATE', async () =
 
   await restored.catch(() => {});
 
-  expect(restored).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(restored).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test('#forget answers with the item and its key backups as pending', async () => {
@@ -261,7 +262,7 @@ test('#forgetAll refuses with MEMORY_NOT_STARTED before the memory store starts'
 
   await forgotten.catch(() => {});
 
-  expect(forgotten).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
 
 test('#pin answers with the pin it set', async () => {
@@ -291,7 +292,7 @@ test('#pin refuses an item that does not exist with NOT_FOUND', async () => {
 
   await pinned.catch(() => {});
 
-  expect(pinned).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(pinned).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('#pin pins a shared item', async () => {

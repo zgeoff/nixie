@@ -16,5 +16,5 @@ test('it rejects with the error of a request that fails', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ name: 'ConstraintError' });
+  await expect(second).rejects.toMatchObject({ name: 'ConstraintError' });
 });

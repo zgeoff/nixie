@@ -42,7 +42,7 @@ test('it exits 1 and names the file when a download differs from its SHA-256, as
     `onnx/model_quantized.onnx_data has SHA-256 ${createHash('sha256').update('weights someone swapped').digest('hex')}, not the ${pinned} the repo records\n`,
   );
 
-  expect(readdir(ctx.outDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(readdir(ctx.outDir)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it exits 0 and lists each file it wrote when every SHA-256 matches', async () => {

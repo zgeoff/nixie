@@ -77,7 +77,7 @@ test('#memory.listNotices refuses a caller with no session', async () => {
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.undo undoes the version the notice showed, as your own change', async () => {
@@ -144,7 +144,8 @@ test('#memory.undo refuses an earlier version that a purge removed with VERSION_
 
   const history = await ctx.memory.readHistory(written.itemID);
 
-  expect(undo).rejects.toMatchObject({ code: 'VERSION_REMOVED' });
+  await expect(undo).rejects.toMatchObject({ code: 'VERSION_REMOVED' });
+
   expect(history?.versions).toHaveLength(2);
 });
 
@@ -185,7 +186,8 @@ test('#memory.undo refuses an item that changed after the notice, and writes not
     .where('procedure', '=', 'memory.undo')
     .execute();
 
-  expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(history?.versions).toMatchObject([{ change: 'created' }, { change: 'edited' }]);
   expect(actions).toStrictEqual([]);
 });
@@ -222,7 +224,8 @@ test('#memory.undo refuses a caller with no session, and writes nothing', async 
     .where('procedure', '=', 'memory.undo')
     .execute();
 
-  expect(undo).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(undo).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(after).toStrictEqual(before);
   expect(actions).toStrictEqual([]);
 });
@@ -259,7 +262,8 @@ test('#memory.keep refuses a caller with no session, and writes nothing', async 
     .where('procedure', '=', 'memory.keep')
     .execute();
 
-  expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(after).toStrictEqual(before);
   expect(actions).toStrictEqual([]);
 });
@@ -365,7 +369,8 @@ test('#memory.keep refuses an item that changed after the notice', async () => {
     .where('procedure', '=', 'memory.keep')
     .execute();
 
-  expect(keep).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(keep).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(actions).toStrictEqual([]);
 });
 

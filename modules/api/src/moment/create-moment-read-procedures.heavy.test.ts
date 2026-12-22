@@ -279,7 +279,7 @@ test('#memory.listMoments refuses a caller with no session', async () => {
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.listMoments answers a signed-in caller with MEMORY_NOT_STARTED before the store starts', async () => {
@@ -292,7 +292,7 @@ test('#memory.listMoments answers a signed-in caller with MEMORY_NOT_STARTED bef
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
+  await expect(listed).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
 
 test('#memory.readMoment shows the dated note, each labelled reflection, the links and who wrote the title', async () => {
@@ -415,7 +415,7 @@ test('#memory.readMoment refuses a destroyed moment', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
+  await expect(read).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });
 
 test("#memory.readMomentSpan reads the span's records in order, with a forgotten message as a gap", async () => {
@@ -631,7 +631,7 @@ test.each([
 
     await read.catch(() => {});
 
-    expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   },
 );
 
@@ -669,7 +669,7 @@ test.each([
 
     await span.catch(() => {});
 
-    expect(span).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(span).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   },
 );
 
@@ -683,5 +683,5 @@ test('#memory.readMomentSpan refuses a moment that does not exist', async () => 
 
   await span.catch(() => {});
 
-  expect(span).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
+  await expect(span).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });

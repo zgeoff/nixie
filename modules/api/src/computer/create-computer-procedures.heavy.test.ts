@@ -129,7 +129,7 @@ test('#computer.watch refuses an action ID that another session used', async () 
 
   await Promise.allSettled([reused]);
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#computer.watch refuses a call with no session', async () => {
@@ -139,7 +139,7 @@ test('#computer.watch refuses a call with no session', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#computer.watch refuses a read-only token before any procedure runs', async () => {
@@ -190,7 +190,7 @@ test('#computer.watch refuses a revoked session', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#computer.watch says the computer is unavailable before it starts', async () => {
@@ -202,7 +202,7 @@ test('#computer.watch says the computer is unavailable before it starts', async 
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
+  await expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
 });
 
 test('#computer.takeOver takes over for the calling session and returns when it started', async () => {
@@ -242,7 +242,7 @@ test.each([
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: row.code });
+  await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
 test('#computer.takeOver gives a retry of the same action the answer of the first try', async () => {
@@ -296,7 +296,8 @@ test('#computer.takeOver answers a retry of a refused action with the same refus
 
   await Promise.allSettled([retry]);
 
-  expect(retry).rejects.toMatchObject({ code: 'BUSY_TOO_LONG' });
+  await expect(retry).rejects.toMatchObject({ code: 'BUSY_TOO_LONG' });
+
   expect(calls.count).toBe(1);
 });
 
@@ -317,7 +318,7 @@ test('#computer.takeOver refuses an action ID that another session used', async 
 
   await Promise.allSettled([reused]);
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#computer.takeOver refuses a revoked session before it takes anything', async () => {
@@ -347,7 +348,8 @@ test('#computer.takeOver refuses a revoked session before it takes anything', as
   await Promise.allSettled([refused]);
 
   expect(started).toStrictEqual([]);
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#computer.takeOver refuses a read-only token before any procedure runs', async () => {
@@ -390,7 +392,7 @@ test('#computer.takeOver says the computer is unavailable before it starts', asy
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
+  await expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
 });
 
 test('#computer.handBack ends the hold of the calling session and returns how long it lasted', async () => {
@@ -424,7 +426,7 @@ test('#computer.handBack answers NOT_TAKEN_OVER when this session does not hold 
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'NOT_TAKEN_OVER' });
+  await expect(refused).rejects.toMatchObject({ code: 'NOT_TAKEN_OVER' });
 });
 
 test('#computer.handBack gives a retry of the same action the answer of the first try', async () => {
@@ -520,7 +522,8 @@ test('#computer.handBack answers a retry of a refused action with the same refus
 
   await Promise.allSettled([retry]);
 
-  expect(retry).rejects.toMatchObject({ code: 'NOT_TAKEN_OVER' });
+  await expect(retry).rejects.toMatchObject({ code: 'NOT_TAKEN_OVER' });
+
   expect(calls.count).toBe(1);
 });
 
@@ -573,7 +576,7 @@ test('#computer.readHandover refuses a caller with no session', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#computer.handBack says the computer is unavailable before it starts', async () => {
@@ -583,7 +586,7 @@ test('#computer.handBack says the computer is unavailable before it starts', asy
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
+  await expect(refused).rejects.toMatchObject({ code: 'COMPUTER_UNAVAILABLE' });
 });
 
 test.each(['watch', 'takeOver', 'handBack'] as const)(
@@ -597,7 +600,7 @@ test.each(['watch', 'takeOver', 'handBack'] as const)(
 
     await Promise.allSettled([answer]);
 
-    expect(answer).rejects.toMatchObject({
+    await expect(answer).rejects.toMatchObject({
       code: 'FEATURE_OFF',
       data: { feature: 'computer' },
     });
@@ -613,7 +616,7 @@ test('it answers FEATURE_OFF to computer.readHandover when the computer is off',
 
   await Promise.allSettled([answer]);
 
-  expect(answer).rejects.toMatchObject({
+  await expect(answer).rejects.toMatchObject({
     code: 'FEATURE_OFF',
     data: { feature: 'computer' },
   });

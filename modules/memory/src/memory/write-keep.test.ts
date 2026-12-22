@@ -64,7 +64,8 @@ test("it refuses a keep of a version the item moved past, and rolls back the cal
     kinds: ['owner_message'],
   });
 
-  expect(keep).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(keep).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(written).toStrictEqual([]);
 });
 
@@ -78,7 +79,7 @@ test('it refuses a keep of an item that does not exist', async () => {
 
   await keep.catch(() => {});
 
-  expect(keep).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(keep).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it keeps a retired item retired', async () => {

@@ -100,7 +100,7 @@ test.each<ErasureFaultPoint>([
 
     await Promise.allSettled([failed]);
 
-    expect(failed).rejects.toThrow();
+    await expect(failed).rejects.toThrow();
 
     await ctx.restartRunner().finishOpen();
 
@@ -130,7 +130,7 @@ test('it hides an image from the gallery and the image reader once its forget ha
 
   await Promise.allSettled([failed]);
 
-  expect(failed).rejects.toThrow();
+  await expect(failed).rejects.toThrow();
 
   const page = await ctx.client.images.list({});
   const entry = await readImageEntry(ctx.context.log, image);

@@ -58,7 +58,9 @@ test('it refuses a top-level atc_token entry, which a connector credential holds
 
   await writeFile(ctx.path, `deployment_key: ${ctx.deploymentKey}\natc_token: atcs_token-value\n`);
 
-  expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(/atc_token/u);
+  await expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
+    /atc_token/u,
+  );
 });
 
 test('it adds a connector credential of the gateway token to the own values', async () => {
@@ -148,7 +150,7 @@ test('it refuses an empty setting, and never names the value', async () => {
     `deployment_key: ${ctx.deploymentKey}\nimpd_token: impd-token\nsettings:\n  owner_name: ''\n`,
   );
 
-  expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
+  await expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
     `nixie refuses the secrets in ${ctx.path}:\nsettings.owner_name:`,
   );
 });
@@ -160,7 +162,7 @@ test('it refuses a deployment key that is not 32 bytes, and never names the valu
 
   await writeFile(ctx.path, `deployment_key: ${key}\nimpd_token: impd-token\n`);
 
-  expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
+  await expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
     `nixie refuses the secrets in ${ctx.path}:\ndeployment_key: the deployment key is base64 of 32 bytes`,
   );
 });
@@ -173,7 +175,7 @@ test('it refuses an unknown key', async () => {
     `deployment_key: ${ctx.deploymentKey}\nimpd_token: impd-token\nimp_token: x\n`,
   );
 
-  expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
+  await expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrow(
     'Unrecognized key: "imp_token"',
   );
 });
@@ -181,7 +183,7 @@ test('it refuses an unknown key', async () => {
 test('it names the file and the exit code, never the decryptor output, when sops fails', async () => {
   const ctx = await setupTest();
 
-  expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrowWithMessage(
+  await expect(loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv })).rejects.toThrowWithMessage(
     Error,
     `sops could not decrypt ${ctx.path} and exited with code 1`,
   );

@@ -271,7 +271,7 @@ test('it refuses a text over the limit of its subject with the limit in the mess
     buildMockToolContext(),
   );
 
-  expect(facts).resolves.toMatchObject({
+  await expect(facts).resolves.toMatchObject({
     status: 'error',
     message: expect.stringContaining('2,000'),
   });

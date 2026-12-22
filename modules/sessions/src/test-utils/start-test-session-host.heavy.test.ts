@@ -92,8 +92,8 @@ test('it stops a deferred part while the log is still open', async () => {
 test('it removes the data directory when the test finishes', async () => {
   const host = await startTestSessionHost();
 
-  onTestFinished(() => {
-    expect(stat(host.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  onTestFinished(async () => {
+    await expect(stat(host.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   expect(host.socketDir).toStartWith(host.dataDir);

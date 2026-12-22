@@ -35,7 +35,10 @@ test('it fails for an item that holds no short ID', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toThrowWithMessage(Error, `memory item ${item.itemID} holds no short ID`);
+  await expect(read).rejects.toThrowWithMessage(
+    Error,
+    `memory item ${item.itemID} holds no short ID`,
+  );
 });
 
 test('it fails for an item ID that names no item', async () => {
@@ -45,5 +48,5 @@ test('it fails for an item ID that names no item', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toThrow();
+  await expect(read).rejects.toThrow();
 });

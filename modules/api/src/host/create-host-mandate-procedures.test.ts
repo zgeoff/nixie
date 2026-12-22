@@ -70,5 +70,5 @@ test('#end refuses an ID that no mandate has', async () => {
 
   await Promise.allSettled([ended]);
 
-  expect(ended).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ended).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

@@ -87,5 +87,5 @@ test('it reads no memory kill count from a stub sandbox', async () => {
 
   const sandbox = await ctx.stub.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'unsupported' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'unsupported' });
 });

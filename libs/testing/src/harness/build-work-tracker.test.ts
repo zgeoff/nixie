@@ -23,7 +23,7 @@ test('it reports unsettled while a work runs, and settled once it ends', async (
   });
 });
 
-test('it reports settled once a work that throws ends', () => {
+test('it reports settled once a work that throws ends', async () => {
   const tracker = buildWorkTracker();
 
   const work = tracker.runWork(async () => {
@@ -32,7 +32,8 @@ test('it reports settled once a work that throws ends', () => {
     throw new Error('the claim failed');
   });
 
-  expect(work).rejects.toThrow('the claim failed');
+  await expect(work).rejects.toThrow('the claim failed');
+
   expect(tracker.isSettled()).toBeTrue();
 });
 

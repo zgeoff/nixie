@@ -218,7 +218,7 @@ test('#memory.listItems refuses a cursor that no page returned', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
+  await expect(read).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
 });
 
 test('#memory.listItems refuses a caller with no session', async () => {
@@ -228,7 +228,7 @@ test('#memory.listItems refuses a caller with no session', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.findItems finds an active item by a word in its text', async () => {
@@ -381,7 +381,7 @@ test('#memory.readItem refuses an item that does not exist', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
+  await expect(read).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
 test('#memory.findItems refuses a search before the memory store starts', async () => {
@@ -392,5 +392,5 @@ test('#memory.findItems refuses a search before the memory store starts', async 
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
+  await expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });

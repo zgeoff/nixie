@@ -65,7 +65,10 @@ test('it shows only the region of an owner photo, enlarged to the long edge', as
     mediaType: 'image/png',
   });
 
-  expect(new Bun.Image(shown.bytes).metadata()).resolves.toMatchObject({ width: 100, height: 200 });
+  await expect(new Bun.Image(shown.bytes).metadata()).resolves.toMatchObject({
+    width: 100,
+    height: 200,
+  });
 });
 
 test('it says that an image cannot be cropped when its bytes are no picture', async () => {

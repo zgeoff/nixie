@@ -385,7 +385,7 @@ test('it aborts the request of Kagi when the call is aborted', async () => {
   expect(settled).toStrictEqual({ kind: 'failed', failure: { code: 'no_answer' } });
 });
 
-test('it throws a refusal of the fetcher, so the call fails with an error and no reply', () => {
+test('it throws a refusal of the fetcher, so the call fails with an error and no reply', async () => {
   const refusal = new CredentialRefusalError('the request sets the cookie header');
 
   const refuse = () => Promise.reject(refusal);
@@ -395,7 +395,7 @@ test('it throws a refusal of the fetcher, so the call fails with an error and no
     apiURL: kagiAPIURL,
   });
 
-  expect(
+  await expect(
     provider.readHits({ query: 'tide times', limit: 10, sites: [], freshness: null }),
   ).rejects.toBe(refusal);
 });

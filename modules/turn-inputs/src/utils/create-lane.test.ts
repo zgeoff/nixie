@@ -34,6 +34,6 @@ test('it runs the next task after a task fails', async () => {
 
   await Promise.allSettled([failed]);
 
-  expect(failed).rejects.toThrow('a fault');
-  expect(next).resolves.toBe('ran');
+  await expect(failed).rejects.toThrow('a fault');
+  await expect(next).resolves.toBe('ran');
 });

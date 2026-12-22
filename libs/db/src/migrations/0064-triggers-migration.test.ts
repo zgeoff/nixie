@@ -44,7 +44,7 @@ test('it refuses a second write of one trigger key', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
 });
 
 test('it keeps the rows when it runs again', async () => {

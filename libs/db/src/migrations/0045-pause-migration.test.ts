@@ -43,7 +43,7 @@ test('it refuses a pause row with an id other than 1', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
 test('it refuses a restore pause with no recovery ID', async () => {
@@ -54,7 +54,7 @@ test('it refuses a restore pause with no recovery ID', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
 test('it refuses an owner pause with a recovery ID', async () => {
@@ -65,7 +65,7 @@ test('it refuses an owner pause with a recovery ID', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
 test('it accepts a restore pause with a recovery ID', async () => {

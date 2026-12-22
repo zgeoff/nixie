@@ -54,7 +54,8 @@ test('it sends nothing when the send check refuses', async () => {
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toThrow('the credential was removed');
+  await expect(sending).rejects.toThrow('the credential was removed');
+
   expect(ctx.sends).toStrictEqual([]);
 });
 
@@ -109,7 +110,8 @@ test('it refuses another host that resolves to a private address', async () => {
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toThrow('not a public address');
+  await expect(sending).rejects.toThrow('not a public address');
+
   expect(reached).toStrictEqual([]);
 });
 
@@ -132,7 +134,7 @@ test('it refuses the paired host when it resolves outside the range', async () =
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toThrow('not a public address');
+  await expect(sending).rejects.toThrow('not a public address');
 });
 
 test('it removes the value from each event of a stream as the event arrives', async () => {

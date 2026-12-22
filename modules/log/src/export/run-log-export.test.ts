@@ -236,5 +236,5 @@ test('it refuses a path that exists', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'EXPORT_PATH_EXISTS' });
+  await expect(second).rejects.toMatchObject({ code: 'EXPORT_PATH_EXISTS' });
 });

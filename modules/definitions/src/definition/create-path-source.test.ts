@@ -177,7 +177,7 @@ test('it fails the snapshot at a symlink that leads outside the root', async () 
   await mkdir(join(ctx.root, 'rules'));
   await symlink(join(ctx.directory, 'secret.md'), join(ctx.root, 'rules', 'escape.md'));
 
-  expect(createPathSource({ directory: ctx.root }).snapshot()).rejects.toMatchObject({
+  await expect(createPathSource({ directory: ctx.root }).snapshot()).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'a symlink leads outside the definitions root: rules/escape.md',
     paths: ['rules/escape.md'],
@@ -189,7 +189,7 @@ test('it fails the snapshot at a symlink whose target does not exist', async () 
 
   await symlink(join(ctx.root, 'missing.md'), join(ctx.root, 'persona.md'));
 
-  expect(createPathSource({ directory: ctx.root }).snapshot()).rejects.toMatchObject({
+  await expect(createPathSource({ directory: ctx.root }).snapshot()).rejects.toMatchObject({
     name: 'SnapshotError',
     paths: ['persona.md'],
   });
@@ -221,7 +221,7 @@ test('it fails the snapshot with every file past the per-file limit', async () =
     limits: { maxFileBytes: 10, maxTotalBytes: 1000 },
   });
 
-  expect(source.snapshot()).rejects.toMatchObject({
+  await expect(source.snapshot()).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'files past the 10-byte limit: rules/a.md, rules/c.md',
     paths: ['rules/a.md', 'rules/c.md'],
@@ -241,7 +241,7 @@ test('it fails the snapshot with the files past the total limit', async () => {
     limits: { maxFileBytes: 10, maxTotalBytes: 15 },
   });
 
-  expect(source.snapshot()).rejects.toMatchObject({
+  await expect(source.snapshot()).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'files past the 15-byte total limit: rules/b.md, rules/c.md',
     paths: ['rules/b.md', 'rules/c.md'],

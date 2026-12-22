@@ -39,7 +39,7 @@ test('#mcp.readNotices refuses a caller with no session', async () => {
 
   const read = buildTestClient(ctx.url, 'no-such-token').mcp.readNotices({ limit: 10 });
 
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#mcp.listServers lists a signed-in server with its tools', async () => {
@@ -67,5 +67,5 @@ test('#mcp.listServers refuses a caller with no session', async () => {
 
   const read = buildTestClient(ctx.url, 'no-such-token').mcp.listServers();
 
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

@@ -26,5 +26,5 @@ test('it refuses a rule export state outside opened and closed', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });

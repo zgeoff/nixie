@@ -102,7 +102,7 @@ test('it rejects a wait for a log event once nixie exits without it', async () =
 
   await server.waitForExit();
 
-  expect(server.waitForLogEvent('no-such-event')).rejects.toThrow(
+  await expect(server.waitForLogEvent('no-such-event')).rejects.toThrow(
     /^nixie exited without the log event no-such-event:\n/u,
   );
 });
@@ -213,7 +213,7 @@ test("it rejects the wait for ready with the retry's message once nixie retries 
 
   const nixie = await startSpawnedNixie({ entry });
 
-  expect(nixie.harness.start().ready).rejects.toThrow(
+  await expect(nixie.harness.start().ready).rejects.toThrow(
     'nixie retried its start step sandbox_runner: the sandbox host runs version 2, and the client takes 3',
   );
 });
@@ -237,7 +237,7 @@ test("it rejects the wait for a release's ready with the retry's message once it
 
   const nixie = await startSpawnedNixie();
 
-  expect(nixie.harness.startRelease(entry).ready).rejects.toThrow(
+  await expect(nixie.harness.startRelease(entry).ready).rejects.toThrow(
     'nixie retried its start step add_images: impd did not add the image nixie-loop-0123456789ab',
   );
 });

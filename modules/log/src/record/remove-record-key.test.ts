@@ -125,6 +125,7 @@ test('it refuses to remove a key under a stale writer epoch and keeps the key', 
 
   const left = await sql`select key_id from record_keys`.execute(ctx.writer.keys);
 
-  expect(remove).rejects.toMatchObject({ name: 'StaleWriterError' });
+  await expect(remove).rejects.toMatchObject({ name: 'StaleWriterError' });
+
   expect(left.rows).toStrictEqual(stored);
 });

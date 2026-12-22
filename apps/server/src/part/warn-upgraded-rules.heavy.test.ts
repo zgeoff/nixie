@@ -192,7 +192,7 @@ test('it lists a proposal again at the next start when the first start stopped b
 
   await first.catch(() => {});
 
-  expect(first).rejects.toBe(stopped);
+  await expect(first).rejects.toBe(stopped);
 
   await ctx.warn();
 

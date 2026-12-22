@@ -27,8 +27,8 @@ test('it returns the first matching record once a later read holds one', async (
   });
 });
 
-test('it throws once the timeout passes with no matching record', () => {
-  expect(
+test('it throws once the timeout passes with no matching record', async () => {
+  await expect(
     waitForMatch(
       () =>
         Promise.resolve([
@@ -40,8 +40,8 @@ test('it throws once the timeout passes with no matching record', () => {
   ).rejects.toThrowWithMessage(Error, 'condition not met within 20 ms');
 });
 
-test('it rejects with the error of a read that fails', () => {
-  expect(
+test('it rejects with the error of a read that fails', async () => {
+  await expect(
     waitForMatch(
       () => Promise.reject(new Error('the log is gone')),
       () => true,

@@ -138,7 +138,7 @@ test('it answers a pending wait with the outcome written for its action', async 
 
   stub.writeOutcome(actionID, { outcome: 'done', result: { delivered: true } });
 
-  expect(wait).resolves.toStrictEqual({ outcome: 'done', result: { delivered: true } });
+  await expect(wait).resolves.toStrictEqual({ outcome: 'done', result: { delivered: true } });
 });
 
 test('it answers a wait that starts after the action settled with its outcome', async () => {
@@ -188,7 +188,7 @@ test('it ends a pending wait with null once the waits drain', async () => {
 
   stub.drainWaits();
 
-  expect(wait).resolves.toBeNull();
+  await expect(wait).resolves.toBeNull();
 });
 
 test('it records each wait with the timeout it was given', async () => {
@@ -216,10 +216,10 @@ test('it records each wait with the timeout it was given', async () => {
   expect(stub.waits).toStrictEqual([{ actionID, timeoutMs: 250 }]);
 });
 
-test('it rejects a wait for an action it never queued', () => {
+test('it rejects a wait for an action it never queued', async () => {
   const stub = buildStubActionQueue();
 
-  expect(stub.queue.waitForOutcome('action-404', 10_000)).rejects.toThrowWithMessage(
+  await expect(stub.queue.waitForOutcome('action-404', 10_000)).rejects.toThrowWithMessage(
     Error,
     'the action queue holds no action action-404',
   );
@@ -247,15 +247,15 @@ test('it rejects a pending wait once stopped', async () => {
 
   stub.stop();
 
-  expect(wait).rejects.toThrowWithMessage(Error, 'the action queue stopped');
+  await expect(wait).rejects.toThrowWithMessage(Error, 'the action queue stopped');
 });
 
-test('it rejects an action queued once stopped', () => {
+test('it rejects an action queued once stopped', async () => {
   const stub = buildStubActionQueue();
 
   stub.stop();
 
-  expect(
+  await expect(
     stub.queue.enqueue({
       call: { callID: 'call-1', tool: 'test.send', input: { to: 'a' }, toolUseID: null },
       run: {

@@ -33,5 +33,5 @@ test('it rejects once the database is closed', async () => {
 
   await ctx.writer.stop();
 
-  expect(checkDatabase(ctx.writer.db)).rejects.toThrow();
+  await expect(checkDatabase(ctx.writer.db)).rejects.toThrow();
 });

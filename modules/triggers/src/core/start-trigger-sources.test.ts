@@ -127,7 +127,8 @@ test('it aborts and stops the sources already started when a later source fails 
 
   await Promise.allSettled([promise]);
 
-  expect(promise).rejects.toBe(startError);
+  await expect(promise).rejects.toBe(startError);
+
   expect(ctx.started.map((context) => context.signal.aborted)).toStrictEqual([true, true]);
   expect(ctx.stops).toStrictEqual(['schedule']);
 });
@@ -146,6 +147,7 @@ test('it stops every source and rejects when one stop rejects', async () => {
 
   await Promise.allSettled([promise]);
 
-  expect(promise).rejects.toMatchObject({ errors: [stopError] });
+  await expect(promise).rejects.toMatchObject({ errors: [stopError] });
+
   expect(ctx.stops).toStrictEqual(['schedule', 'poll']);
 });

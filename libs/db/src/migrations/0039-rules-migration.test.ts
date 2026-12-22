@@ -34,5 +34,5 @@ test('it keeps one runtime change in force per rule', async () => {
 
   await second.catch(() => {});
 
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });

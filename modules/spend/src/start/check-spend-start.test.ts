@@ -32,14 +32,14 @@ test('it refuses to start with a model credential and reads nothing', async () =
   const ctx = setupTest();
   const started = checkSpendStart({ ...ctx.options, credentialCount: 2 });
 
-  expect(started).rejects.toThrow(/model_credentials/u);
+  await expect(started).rejects.toThrow(/model_credentials/u);
 
   await started.catch(() => {});
 
   expect(ctx.gateway.readStatus.mock.calls).toStrictEqual([]);
 });
 
-test('it refuses to start when the gateway zone differs from the default zone', () => {
+test('it refuses to start when the gateway zone differs from the default zone', async () => {
   const ctx = setupTest();
 
   ctx.gateway.readStatus.mockResolvedValue({
@@ -47,7 +47,7 @@ test('it refuses to start when the gateway zone differs from the default zone', 
     value: buildMockGatewayStatus({ zone: 'Europe/London' }),
   });
 
-  expect(checkSpendStart(ctx.options)).rejects.toThrow(/Europe\/London/u);
+  await expect(checkSpendStart(ctx.options)).rejects.toThrow(/Europe\/London/u);
 });
 
 test('it starts when the gateway gave no answer, and logs it', async () => {

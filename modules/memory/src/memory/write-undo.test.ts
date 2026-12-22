@@ -154,7 +154,7 @@ test('it rejects an undo that brings back text too long for the 2,000-token pinn
 
   await undo.catch(() => {});
 
-  expect(undo).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(undo).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it takes the source of the text it brings back', async () => {
@@ -218,7 +218,8 @@ test('it rejects an undo of an edit after a later edit', async () => {
 
   const recalled = await ctx.memory.store.recall({ itemIDs: [item.itemID] });
 
-  expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(recalled.items).toMatchObject([{ version: 3, text: 'Lives on Pine Road' }]);
 });
 
@@ -253,7 +254,8 @@ test("it rolls back the caller's own write when the undo is stale", async () => 
     kinds: ['owner_message'],
   });
 
-  expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(undo).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(written).toStrictEqual([]);
 });
 

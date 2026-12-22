@@ -58,7 +58,8 @@ test('it writes no message when the caller rolls its transaction back', async ()
 
   const records = await readRecords(ctx.context.log, { afterSequence: 0 });
 
-  expect(write).rejects.toThrowWithMessage(Error, 'the caller failed after the write');
+  await expect(write).rejects.toThrowWithMessage(Error, 'the caller failed after the write');
+
   expect(records.map((read) => read.record.kind)).toStrictEqual(['task.created']);
 });
 
@@ -77,5 +78,8 @@ test('it refuses a record of a kind outside the inbox', async () => {
 
   await write.catch(() => {});
 
-  expect(write).rejects.toThrowWithMessage(Error, 'a turn_finished record is not an inbox record');
+  await expect(write).rejects.toThrowWithMessage(
+    Error,
+    'a turn_finished record is not an inbox record',
+  );
 });

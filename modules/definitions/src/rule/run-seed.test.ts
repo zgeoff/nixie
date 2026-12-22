@@ -724,7 +724,8 @@ test('it rolls the whole seed back when its record fails to write', async () => 
 
   const records = await readRecords(ctx.log, { afterSequence: 0 });
 
-  expect(seed).rejects.toThrowWithMessage(Error, 'the fold failed');
+  await expect(seed).rejects.toThrowWithMessage(Error, 'the fold failed');
+
   expect(rows.rows).toStrictEqual([{ personas: 0, snapshots: 0, seeds: 0 }]);
   expect(records).toStrictEqual([]);
 });

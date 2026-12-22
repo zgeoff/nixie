@@ -85,7 +85,7 @@ test('it rejects with the status and the reason when the server refuses the requ
 
   await labelled.catch(() => {});
 
-  expect(labelled).rejects.toThrowWithMessage(
+  await expect(labelled).rejects.toThrowWithMessage(
     Error,
     'nixie answered the session label request with 404: no device session that is still signed in has that ID',
   );
@@ -98,5 +98,5 @@ test('it rejects when no server listens on the socket', async () => {
 
   await reset.catch(() => {});
 
-  expect(reset).rejects.toThrow();
+  await expect(reset).rejects.toThrow();
 });

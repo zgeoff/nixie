@@ -50,5 +50,5 @@ test('it rejects a record with no key', async () => {
 
   await removal.catch(() => {});
 
-  expect(removal).rejects.toThrow('has no key');
+  await expect(removal).rejects.toThrow('has no key');
 });

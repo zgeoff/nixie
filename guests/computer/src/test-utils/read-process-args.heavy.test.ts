@@ -29,8 +29,8 @@ test('it keeps an argument with spaces in it as one argument', async () => {
   expect(args).toStrictEqual(['sh', '-c', 'sleep 30; true', 'unused marker with spaces']);
 });
 
-test('it throws when no running process holds the text', () => {
-  expect(readProcessArgs(['NO-PROCESS-HOLDS-THIS-TEXT'])).rejects.toThrow(
+test('it throws when no running process holds the text', async () => {
+  await expect(readProcessArgs(['NO-PROCESS-HOLDS-THIS-TEXT'])).rejects.toThrow(
     /no running process has NO-PROCESS-HOLDS-THIS-TEXT/u,
   );
 });

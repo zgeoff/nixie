@@ -24,7 +24,7 @@ test('#resolve refuses while the server holds no definitions context', async () 
 
   await Promise.allSettled([resolved]);
 
-  expect(resolved).rejects.toMatchObject({ code: 'DEFINITIONS_NOT_STARTED' });
+  await expect(resolved).rejects.toMatchObject({ code: 'DEFINITIONS_NOT_STARTED' });
 });
 
 test('#resolve refuses a definition that has no conflict', async () => {
@@ -38,5 +38,5 @@ test('#resolve refuses a definition that has no conflict', async () => {
 
   await Promise.allSettled([resolved]);
 
-  expect(resolved).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(resolved).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

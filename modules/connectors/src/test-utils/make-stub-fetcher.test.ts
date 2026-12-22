@@ -37,14 +37,13 @@ test('it answers one request frame with the reply it picks', async () => {
   ]);
 });
 
-test('it rejects when stdin closes before a request', () => {
+test('it rejects when stdin closes before a request', async () => {
   const ctx = setupTest();
   const answer = mock(() => ({ kind: 'refused' as const, reason: 'no', isGated: false }));
 
-  expect(makeStubFetcher(answer)(new Blob([]).stream(), ctx.writer)).rejects.toThrowWithMessage(
-    Error,
-    'stdin closed before a frame',
-  );
+  await expect(
+    makeStubFetcher(answer)(new Blob([]).stream(), ctx.writer),
+  ).rejects.toThrowWithMessage(Error, 'stdin closed before a frame');
 
   expect(answer).not.toHaveBeenCalled();
 });

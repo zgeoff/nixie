@@ -43,7 +43,7 @@ test('it removes the directory when the fetch throws', async () => {
     throw new Error('the fetch failed');
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the fetch failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the fetch failed');
 
   const left = await readdir(ctx.root);
 

@@ -75,7 +75,7 @@ test('it rebuilds the vector index from the active items after it starts', async
 test('it reports the semantic index as never ready with no encoder', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.memory.store.waitForSemanticIndex()).resolves.toBeFalse();
+  await expect(ctx.memory.store.waitForSemanticIndex()).resolves.toBeFalse();
 });
 
 test('it reports a failed rebuild and keeps search on keywords', async () => {

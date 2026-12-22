@@ -41,5 +41,5 @@ test('it refuses an answer that is neither approved nor declined', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });

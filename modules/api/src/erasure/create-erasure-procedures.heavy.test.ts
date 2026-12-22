@@ -54,7 +54,7 @@ test('#erasure.readStuck refuses until the erasure runner starts', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'ERASURE_NOT_STARTED' });
+  await expect(read).rejects.toMatchObject({ code: 'ERASURE_NOT_STARTED' });
 });
 
 test('#erasure.retryStuck refuses a caller with no session', async () => {
@@ -66,5 +66,5 @@ test('#erasure.retryStuck refuses a caller with no session', async () => {
 
   await retry.catch(() => {});
 
-  expect(retry).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(retry).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

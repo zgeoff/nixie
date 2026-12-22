@@ -62,5 +62,5 @@ test('it refuses while another connection holds a read on the key store', async 
   await sql`begin`.execute(reader);
   await sql`select count(*) from record_keys`.execute(reader);
 
-  expect(writeKeyStoreCheckpoint(ctx.log, null)).rejects.toBeInstanceOf(KeyStoreBusyError);
+  await expect(writeKeyStoreCheckpoint(ctx.log, null)).rejects.toBeInstanceOf(KeyStoreBusyError);
 });

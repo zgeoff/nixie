@@ -642,7 +642,7 @@ test('it stores the sent mail and its reply rule before the source reads a reply
 
   barrier.release(new Error('the host dropped the connection'));
 
-  expect(running).rejects.toThrow('the host dropped the connection');
+  await expect(running).rejects.toThrow('the host dropped the connection');
 
   const wakes = await waitFor(async () => {
     const records = await readRecords(ctx.tasks.log, {

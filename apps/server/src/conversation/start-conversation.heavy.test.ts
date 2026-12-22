@@ -1201,7 +1201,7 @@ test('it refuses, naming the shared secret, a profile with no credential in the 
     sandboxes: ctx.adapter,
   });
 
-  expect(granted).rejects.toThrow(
+  await expect(granted).rejects.toThrow(
     'impd holds no secret nixie-model-dff366a9c212bbaa9b0, and nixie holds no credential to add it under that name',
   );
 });

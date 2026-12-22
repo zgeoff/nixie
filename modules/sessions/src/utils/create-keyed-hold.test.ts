@@ -52,7 +52,7 @@ test('#read makes the value again after a make that failed', async () => {
 
   ctx.state.isFailing = true;
 
-  expect(ctx.hold.read()).rejects.toThrow('make failed');
+  await expect(ctx.hold.read()).rejects.toThrow('make failed');
 
   ctx.state.isFailing = false;
 

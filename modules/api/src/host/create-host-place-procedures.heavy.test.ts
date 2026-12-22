@@ -42,5 +42,5 @@ test('#unmark refuses an ID that no place at known holds', async () => {
 
   await Promise.allSettled([unmarked]);
 
-  expect(unmarked).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(unmarked).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

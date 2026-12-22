@@ -460,7 +460,10 @@ test('#passkeys.revoke refuses a revoke that carries no assertion for it, even i
     }),
   });
 
-  expect(revocation).rejects.toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
+  await expect(revocation).rejects.toMatchObject({
+    code: 'PASSKEY_FAILED',
+    data: { reason: 'binding' },
+  });
 });
 
 test('#checkPasskey refuses an assertion issued for another action even in an open window', async () => {
@@ -477,7 +480,10 @@ test('#checkPasskey refuses an assertion issued for another action even in an op
     passkey: await ctx.assertFor({ kind: 'unknown_outcome', actionID: first, choice: 'retry' }),
   });
 
-  expect(retry).rejects.toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
+  await expect(retry).rejects.toMatchObject({
+    code: 'PASSKEY_FAILED',
+    data: { reason: 'binding' },
+  });
 });
 
 test('#checkPasskey returns the refusal of the check beside the assertion, and leaves the passkey as it was', async () => {

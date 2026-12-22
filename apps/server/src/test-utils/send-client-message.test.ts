@@ -66,7 +66,7 @@ test('it rejects once the clock it is given reaches the timeout before the reply
 
   ctx.guest.addReplies({ text: 'Hello back.' });
 
-  expect(
+  await expect(
     sendClientMessage(api.client, { text: 'Hello.' }, 'Another reply.', {
       timeoutMs: 0,
       now: clock.now,

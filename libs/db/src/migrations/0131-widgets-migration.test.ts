@@ -61,7 +61,8 @@ test('it rolls back the widget tables and region reset together if clearing layo
     ctx.db,
   );
 
-  expect(run).rejects.toThrow('reset failed');
+  await expect(run).rejects.toThrow('reset failed');
+
   expect(regions.rows).toStrictEqual([{ region: 'next' }]);
 
   expect(layouts.rows).toStrictEqual([

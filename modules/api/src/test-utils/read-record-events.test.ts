@@ -40,8 +40,8 @@ test('it reads the record events and skips the others', async () => {
   expect(records.map((event) => event.record.sequence)).toStrictEqual([4]);
 });
 
-test('it fails when the stream ends before the count', () => {
+test('it fails when the stream ends before the count', async () => {
   const ctx = setupTest();
 
-  expect(readRecordEvents(ctx.stream, 2)).rejects.toThrow('ended after 1 of 2');
+  await expect(readRecordEvents(ctx.stream, 2)).rejects.toThrow('ended after 1 of 2');
 });

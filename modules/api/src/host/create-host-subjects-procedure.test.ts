@@ -33,8 +33,8 @@ test('it counts the items and proposals of each subject', async () => {
   });
 });
 
-test('it refuses a count before the memory store starts', () => {
+test('it refuses a count before the memory store starts', async () => {
   const client = createRouterClient({ subjects: createHostSubjectsProcedure(() => null) });
 
-  expect(client.subjects()).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
+  await expect(client.subjects()).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });

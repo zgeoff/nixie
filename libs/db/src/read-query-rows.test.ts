@@ -60,5 +60,5 @@ test('it refuses a row that does not fit the row schema', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ issues: [{ path: [0, 'title'] }] });
+  await expect(read).rejects.toMatchObject({ issues: [{ path: [0, 'title'] }] });
 });

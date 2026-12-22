@@ -262,7 +262,7 @@ test('it joins the open erasure of an item that is already forgetting, and start
     kinds: ['erasure.started', 'erasure.finished'],
   });
 
-  expect(second).resolves.toBeUndefined();
+  await expect(second).resolves.toBeUndefined();
 
   expect(records.map((entry) => entry.record.kind)).toStrictEqual([
     'erasure.started',

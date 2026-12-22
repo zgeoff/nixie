@@ -41,5 +41,5 @@ test('it refuses a charge of no money', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
+  await expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
 });

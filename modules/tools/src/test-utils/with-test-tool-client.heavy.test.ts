@@ -65,10 +65,10 @@ test('it runs the callback with a client connected to the run endpoint and retur
   expect(result).toStrictEqual(['notes_read']);
 });
 
-test('it rejects a target that is not a Unix socket and never runs the callback', () => {
+test('it rejects a target that is not a Unix socket and never runs the callback', async () => {
   const run = mock(() => Promise.resolve(null));
 
-  expect(
+  await expect(
     withTestToolClient({ target: { host: '127.0.0.1', port: 8901 }, token: 'token' }, run),
   ).rejects.toThrow('the test endpoint listens on a Unix socket');
 

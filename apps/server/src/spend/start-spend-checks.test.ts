@@ -57,7 +57,7 @@ test('it calls no gateway when the config sets no spendStop', async () => {
   expect([result, log.mock.calls]).toStrictEqual(['off', []]);
 });
 
-test('it refuses to start with a model credential in the secrets file', () => {
+test('it refuses to start with a model credential in the secrets file', async () => {
   const gateway = buildStubModelMeter();
 
   const started = startSpendChecks({
@@ -73,10 +73,10 @@ test('it refuses to start with a model credential in the secrets file', () => {
     log: () => {},
   });
 
-  expect(started).rejects.toThrow(/model_credentials/u);
+  await expect(started).rejects.toThrow(/model_credentials/u);
 });
 
-test('it refuses to start when a profile base URL has a path', () => {
+test('it refuses to start when a profile base URL has a path', async () => {
   const gateway = buildStubModelMeter();
   const models = buildMockModelsConfig();
   const [id, profile] = Object.entries(models.profiles)[0] ?? [];
@@ -105,7 +105,7 @@ test('it refuses to start when a profile base URL has a path', () => {
     log: () => {},
   });
 
-  expect(started).rejects.toThrow(new RegExp(`fix ${id}`, 'u'));
+  await expect(started).rejects.toThrow(new RegExp(`fix ${id}`, 'u'));
 });
 
 test('it says the gateway answered when it answers', async () => {
@@ -167,5 +167,5 @@ test('it refuses to start when the gateway counts its periods in another zone', 
 
   const started = checkSpendStart({ ...ctx.options, defaultZone: 'Australia/Sydney' });
 
-  expect(started).rejects.toThrow(/Europe\/London.*Australia\/Sydney/u);
+  await expect(started).rejects.toThrow(/Europe\/London.*Australia\/Sydney/u);
 });

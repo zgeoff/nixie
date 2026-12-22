@@ -40,8 +40,8 @@ test('it waits for the queue task to acknowledge the outcome of the latest start
   expect(readCount).toBe(4);
 });
 
-test('it rejects when no queue check follows the latest start', () => {
-  expect(
+test('it rejects when no queue check follows the latest start', async () => {
+  await expect(
     waitForQueueCheck(
       () =>
         Promise.resolve([

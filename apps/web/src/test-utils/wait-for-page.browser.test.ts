@@ -22,7 +22,7 @@ test('it resolves once the expression turns true in the page', async () => {
 
   await Promise.allSettled([waited]);
 
-  expect(waited).resolves.toBeUndefined();
+  await expect(waited).resolves.toBeUndefined();
 });
 
 test('it rejects with the expression when the page never makes it true', async () => {
@@ -32,7 +32,7 @@ test('it rejects with the expression when the page never makes it true', async (
 
   await Promise.allSettled([waited]);
 
-  expect(waited).rejects.toThrow("document.title === 'kettle boiled'");
+  await expect(waited).rejects.toThrow("document.title === 'kettle boiled'");
 });
 
 test('it names the text the page showed when it never makes the expression true', async () => {
@@ -44,7 +44,7 @@ test('it names the text the page showed when it never makes the expression true'
 
   await Promise.allSettled([waited]);
 
-  expect(waited).rejects.toThrow('The page showed: the kettle is cold');
+  await expect(waited).rejects.toThrow('The page showed: the kettle is cold');
 });
 
 test('it gives up after 5 s when the caller passes no timeout', async () => {
@@ -54,7 +54,7 @@ test('it gives up after 5 s when the caller passes no timeout', async () => {
 
   await Promise.allSettled([waited]);
 
-  expect(waited).rejects.toThrow(
+  await expect(waited).rejects.toThrow(
     "the page never made this true within 5000 ms: document.title === 'kettle boiled'",
   );
 });
@@ -68,7 +68,7 @@ test('it keeps waiting while the expression gives a truthy value other than true
 
   await Promise.allSettled([waited]);
 
-  expect(waited).rejects.toThrow('document.title');
+  await expect(waited).rejects.toThrow('document.title');
 });
 
 test('it keeps waiting while the page has no body, as between two documents', async () => {
@@ -82,7 +82,7 @@ test('it keeps waiting while the page has no body, as between two documents', as
 
   await Promise.allSettled([waited]);
 
-  expect(waited).resolves.toBeUndefined();
+  await expect(waited).resolves.toBeUndefined();
 });
 
 test('it names the last error the expression threw when the page never makes it true', async () => {
@@ -94,7 +94,7 @@ test('it names the last error the expression threw when the page never makes it 
 
   await Promise.allSettled([waited]);
 
-  expect(waited).rejects.toMatchObject({
+  await expect(waited).rejects.toMatchObject({
     cause: expect.objectContaining({ message: expect.stringContaining('innerText') }),
   });
 });

@@ -91,7 +91,8 @@ test('it refuses the whole set when an item was restored after the preview, and 
   const after = await readRecords(ctx.memory.log, { afterSequence: 0 });
   const recalled = await ctx.memory.store.recall({ itemIDs: [first.itemID], includeRetired: true });
 
-  expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(after).toStrictEqual(before);
   expect(recalled.items).toMatchObject([{ itemID: first.itemID, text: 'Owns a red canoe' }]);
   expect(ctx.cleanupSessions).not.toHaveBeenCalled();
@@ -139,7 +140,8 @@ test('it refuses an active item, and deletes nothing', async () => {
 
   const recalled = await ctx.memory.store.recall({ itemIDs: [item.itemID] });
 
-  expect(forget).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(forget).rejects.toMatchObject({ code: 'WRONG_STATE' });
+
   expect(recalled.items).toMatchObject([{ itemID: item.itemID, text: 'Owns a red canoe' }]);
 });
 
@@ -183,7 +185,7 @@ test('it refuses a restore of a reserved item while the deletion runs', async ()
 
   await forget;
 
-  expect(restore).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(restore).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it resumes a run that a crash stopped between two key deletions, and forgets each item once', async () => {
@@ -402,7 +404,8 @@ test('it begins the targets that a stop between two starts left unbegun on the r
     kinds: ['erasure.started', 'erasure.finished'],
   });
 
-  expect(stopped).rejects.toMatchObject({ message: 'crashed at erasure.begun' });
+  await expect(stopped).rejects.toMatchObject({ message: 'crashed at erasure.begun' });
+
   expect(hookCallsAtStop).toBe(0);
   expect(writeInTransaction).toHaveBeenCalledTimes(1);
 
@@ -450,7 +453,8 @@ test('it begins the unbegun targets on the retry when a restart finished the fir
 
   const status = await restarted.store.view.readForgetStatus([first.itemID, second.itemID]);
 
-  expect(stopped).rejects.toMatchObject({ message: 'crashed at erasure.begun' });
+  await expect(stopped).rejects.toMatchObject({ message: 'crashed at erasure.begun' });
+
   expect(statusAtRestart).toMatchObject({ deleted: [first.itemID], pending: [] });
   expect(status).toMatchObject({ deleted: [first.itemID, second.itemID], pending: [] });
 });
@@ -479,6 +483,7 @@ test('it starts no item when the caller check refuses', async () => {
 
   const status = await ctx.memory.store.view.readForgetStatus([item.itemID]);
 
-  expect(forget).rejects.toMatchObject({ message: 'the action was used' });
+  await expect(forget).rejects.toMatchObject({ message: 'the action was used' });
+
   expect(status).toStrictEqual({ deleted: [], pending: [], forgottenSequence: null });
 });

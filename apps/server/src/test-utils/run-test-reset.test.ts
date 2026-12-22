@@ -90,10 +90,11 @@ test('it lets a reset that outlasts its test end before the cleanup stops nixie'
 
   await nixie.waitForLogEvent('reset.started');
 
-  onTestFinished(() => {
+  onTestFinished(async () => {
     expect(Bun.peek.status(reset)).toBe('pending');
     expect(nixie.readLogEvents()).toPartiallyContain({ event: 'reset.finished' });
-    expect(stat(nixie.directory)).rejects.toThrow();
+
+    await expect(stat(nixie.directory)).rejects.toThrow();
   });
 });
 

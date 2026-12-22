@@ -285,7 +285,7 @@ test('it leaves every record in place, shredded, when the wipe fails after the k
 
   const read = await readRecords(ctx.log, { afterSequence: 0 });
 
-  expect(reset).rejects.toThrowWithMessage(Error, 'the read failed');
+  await expect(reset).rejects.toThrowWithMessage(Error, 'the read failed');
 
   expect(read.map((entry) => [entry.record.sequence, entry.record.erasable])).toStrictEqual([
     [1, { status: 'shredded' }],
@@ -361,7 +361,8 @@ test('it removes nothing when another process took the writer role', async () =>
   const keys = await sql`select key_id from record_keys`.execute(ctx.writer.keys);
   const records = await sql`select sequence from records`.execute(ctx.writer.db);
 
-  expect(reset).rejects.toMatchObject({ name: 'StaleWriterError' });
+  await expect(reset).rejects.toMatchObject({ name: 'StaleWriterError' });
+
   expect(keys.rows).toBeArrayOfSize(1);
   expect(records.rows).toStrictEqual([{ sequence: 1 }]);
 });

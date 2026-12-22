@@ -139,7 +139,7 @@ test('it rejects the read of a frame that fails its schema', async () => {
 
   await guest.send({ type: 'abort', request: 7 });
 
-  expect(frames.next()).rejects.toThrow('the guest sent a frame that fails its schema');
+  await expect(frames.next()).rejects.toThrow('the guest sent a frame that fails its schema');
 });
 
 test('it ends the frames when the guest process exits', async () => {

@@ -74,5 +74,5 @@ test('it fails when the config sets no spendStop', async () => {
 
   await Promise.allSettled([run]);
 
-  expect(run).rejects.toThrow();
+  await expect(run).rejects.toThrow();
 });

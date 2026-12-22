@@ -31,7 +31,7 @@ test('it rejects a line whose field has the wrong type, naming the line and the 
 
   await writeFile(path, '{"caseID":"t4","relevant":["M1"]}\n{"caseID":"t9","relevant":"M2"}\n');
 
-  expect(readJSONLines(path, z.object({ caseID: z.string(), relevant: z.array(z.string()) }))).rejects.toThrow(
+  await expect(readJSONLines(path, z.object({ caseID: z.string(), relevant: z.array(z.string()) }))).rejects.toThrow(
     `${path}:2 does not match its schema at relevant`,
   );
 });
@@ -42,5 +42,5 @@ test('it rejects a line that is not JSON', async () => {
 
   await writeFile(path, '{"caseID":"t4"\n');
 
-  expect(readJSONLines(path, z.object({ caseID: z.string() }))).rejects.toThrow(`${path}:1 does not match its schema at (line)`);
+  await expect(readJSONLines(path, z.object({ caseID: z.string() }))).rejects.toThrow(`${path}:1 does not match its schema at (line)`);
 });

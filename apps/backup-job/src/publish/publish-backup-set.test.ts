@@ -574,7 +574,8 @@ test('it throws and writes no receipt when the key snapshot of a withdrawn set c
     join(getBackupSetDir(ctx.config.stagingDir, 1), 'receipt.json'),
   ).exists();
 
-  expect(pass).rejects.toThrow();
+  await expect(pass).rejects.toThrow();
+
   expect(hasReceipt).toBeFalse();
 });
 

@@ -147,7 +147,7 @@ test('it gives each data directory files of its own that a change to the other l
 test('it fails when the writer cannot open the folder it migrates', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     writeMigratedData(ctx.dataDir, {
       ...ctx.io,
       startWriter: (options) => startWriter({ ...options, dataDir: join(options.dataDir, 'gone') }),

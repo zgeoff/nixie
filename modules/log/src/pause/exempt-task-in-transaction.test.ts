@@ -24,7 +24,7 @@ test('it throws when nixie is not paused', async () => {
 
   await Promise.allSettled([exempt]);
 
-  expect(exempt).rejects.toThrowWithMessage(Error, /nixie is not paused/u);
+  await expect(exempt).rejects.toThrowWithMessage(Error, /nixie is not paused/u);
 });
 
 test('it exempts a task while nixie is paused', async () => {

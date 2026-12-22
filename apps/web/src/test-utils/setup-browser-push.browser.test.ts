@@ -107,7 +107,7 @@ test('it fails a tap on a link that no notice on screen holds', async () => {
     { timeout: 8000 },
   );
 
-  expect(ctx.push.tapNotice(`${ctx.appURL}/call?ring=cq4t7w`)).rejects.toThrow(
+  await expect(ctx.push.tapNotice(`${ctx.appURL}/call?ring=cq4t7w`)).rejects.toThrow(
     'no notice on screen links to',
   );
 });

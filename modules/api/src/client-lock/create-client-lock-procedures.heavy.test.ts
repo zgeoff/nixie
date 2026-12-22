@@ -76,7 +76,7 @@ test('it refuses a stale activity update after a fresh unlock', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
+  await expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
 });
 
 test('it refuses a locked passkey assertion on another session with the same generation', async () => {
@@ -94,7 +94,7 @@ test('it refuses a locked passkey assertion on another session with the same gen
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'PASSKEY_FAILED',
   });
 });
@@ -140,7 +140,7 @@ test('it refuses an unlock after a newer manual lock', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'LOCK_CHANGED',
   });
 });
@@ -171,7 +171,7 @@ test('it refuses activity at expiry after a passive read and an earlier keyboard
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
+  await expect(refused).rejects.toMatchObject({ code: 'LOCK_CHANGED' });
 
   const state = await ctx.sessions.lockState();
 
@@ -186,7 +186,7 @@ test('it refuses a passkey confirmation for a different idle duration', async ()
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'PASSKEY_FAILED' });
+  await expect(refused).rejects.toMatchObject({ code: 'PASSKEY_FAILED' });
 });
 
 test('it lets a locked client sign out and refuses a pending unlock', async () => {
@@ -200,7 +200,7 @@ test('it lets a locked client sign out and refuses a pending unlock', async () =
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
   });
 });

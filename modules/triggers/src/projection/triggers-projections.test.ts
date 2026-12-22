@@ -165,7 +165,7 @@ test('it fails the transaction that writes a dedupe key twice', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
 });
 
 test('it stores the cursor of a source', async () => {

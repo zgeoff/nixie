@@ -89,7 +89,7 @@ test('it covers two tabs and Device view, keeps the server locked on reload and 
 
   await Promise.allSettled([listing]);
 
-  expect(listing).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listing).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   await second.navigate(`${ctx.appURL}/device`);
 
@@ -103,5 +103,5 @@ test('it covers two tabs and Device view, keeps the server locked on reload and 
 
   await Promise.allSettled([after]);
 
-  expect(after).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(after).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

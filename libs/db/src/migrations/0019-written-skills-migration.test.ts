@@ -68,5 +68,5 @@ test('it refuses a second version in force of one skill that nixie wrote', async
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toThrowWithMessage(Error, /UNIQUE constraint failed/u);
+  await expect(insert).rejects.toThrowWithMessage(Error, /UNIQUE constraint failed/u);
 });

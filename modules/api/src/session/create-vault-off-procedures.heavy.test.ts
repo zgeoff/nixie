@@ -18,7 +18,7 @@ test('#list answers FEATURE_OFF when no vault feature is mounted', async () => {
 
   await Promise.allSettled([listed]);
 
-  expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('#groups.add answers FEATURE_OFF when no vault feature is mounted', async () => {
@@ -28,7 +28,7 @@ test('#groups.add answers FEATURE_OFF when no vault feature is mounted', async (
 
   await Promise.allSettled([added]);
 
-  expect(added).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(added).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('#reveal answers FEATURE_OFF when no vault feature is mounted', async () => {
@@ -38,7 +38,7 @@ test('#reveal answers FEATURE_OFF when no vault feature is mounted', async () =>
 
   await Promise.allSettled([revealed]);
 
-  expect(revealed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(revealed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('it answers FEATURE_OFF to a passkey challenge for a vault change while the vault is off', async () => {
@@ -50,7 +50,10 @@ test('it answers FEATURE_OFF to a passkey challenge for a vault change while the
 
   await Promise.allSettled([challenge]);
 
-  expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(challenge).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'vault' },
+  });
 });
 
 test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault is off', async () => {
@@ -62,7 +65,10 @@ test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault
 
   await Promise.allSettled([challenge]);
 
-  expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(challenge).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'vault' },
+  });
 });
 
 test.each(['set_up', 'recovery_code'] as const)(
@@ -74,7 +80,10 @@ test.each(['set_up', 'recovery_code'] as const)(
 
     await Promise.allSettled([challenge]);
 
-    expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+    await expect(challenge).rejects.toMatchObject({
+      code: 'FEATURE_OFF',
+      data: { feature: 'vault' },
+    });
   },
 );
 
@@ -104,7 +113,7 @@ test.each([
 
     await Promise.allSettled([answer]);
 
-    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+    await expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
   },
 );
 
@@ -116,5 +125,5 @@ test('it refuses vault.list from a caller with no session when no vault feature 
 
   await Promise.allSettled([answer]);
 
-  expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

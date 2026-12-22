@@ -29,7 +29,8 @@ test('it boots with a voice file that is not text and a voice credential that is
   await Promise.allSettled([refused]);
 
   expect(skipped).toMatchObject({ path: 'voice/lines.yaml' });
-  expect(refused).rejects.toMatchObject({ code: 'SPEECH_UNAVAILABLE' });
+
+  await expect(refused).rejects.toMatchObject({ code: 'SPEECH_UNAVAILABLE' });
 });
 
 test('it answers a call start with VOICE_PRICE_MISSING naming the file, once a speech layer is wired and the price is missing', async () => {
@@ -52,7 +53,7 @@ test('it answers a call start with VOICE_PRICE_MISSING naming the file, once a s
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'VOICE_PRICE_MISSING',
     message: 'voice/voice.yaml in the definitions has no price_per_minute',
   });
@@ -236,7 +237,7 @@ test('it wires the Grok Voice adapter when the voice credential is set, so a sta
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'VOICE_PRICE_MISSING' });
+  await expect(refused).rejects.toMatchObject({ code: 'VOICE_PRICE_MISSING' });
 });
 
 test('it leaves the proposal of the call thread pending and queues no action when the user says yes on a call', async () => {

@@ -48,7 +48,7 @@ test('it removes the keys it made when the write throws, and leaves no mark', as
 
   await Promise.allSettled([added]);
 
-  expect(added).rejects.toThrow('the check failed');
+  await expect(added).rejects.toThrow('the check failed');
 
   const keys = await ctx.countKeys();
   const marks = await ctx.countMarks();

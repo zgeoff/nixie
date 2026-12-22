@@ -192,5 +192,5 @@ test('it throws for a forget when a capture key could not be shredded', async ()
   await ctx.openStep();
   await ctx.startKeyStoreReader();
 
-  expect(ctx.turnInputs.closeCaptures({ cause: 'forget' })).rejects.toThrow();
+  await expect(ctx.turnInputs.closeCaptures({ cause: 'forget' })).rejects.toThrow();
 });

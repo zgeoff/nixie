@@ -85,7 +85,7 @@ test('it grants the credential name when the sandbox host holds both names', asy
 test('it fails naming the credential name when the sandbox host holds neither name', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
       store: ctx.credentials.store,
       sandboxes: ctx.sandboxes,
@@ -212,7 +212,8 @@ test('it refuses a stored credential that holds no key, and grants nothing to th
     { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
   );
 
-  expect(granting).rejects.toThrow(/holds no key yet/u);
+  await expect(granting).rejects.toThrow(/holds no key yet/u);
+
   expect(ctx.added).toStrictEqual([]);
 });
 

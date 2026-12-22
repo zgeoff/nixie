@@ -73,7 +73,7 @@ test('it throws when no tag is merged into HEAD', async () => {
 
   await ctx.commit('first');
 
-  expect(readPreviousReleaseTag(ctx.directory)).rejects.toThrow(/no v\* tag/u);
+  await expect(readPreviousReleaseTag(ctx.directory)).rejects.toThrow(/no v\* tag/u);
 });
 
 test('it throws when the only tag is on HEAD', async () => {
@@ -82,5 +82,5 @@ test('it throws when the only tag is on HEAD', async () => {
   await ctx.commit('first');
   await ctx.git('tag', 'v1.0.0');
 
-  expect(readPreviousReleaseTag(ctx.directory)).rejects.toThrow(/no v\* tag/u);
+  await expect(readPreviousReleaseTag(ctx.directory)).rejects.toThrow(/no v\* tag/u);
 });

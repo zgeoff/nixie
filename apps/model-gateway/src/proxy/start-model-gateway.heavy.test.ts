@@ -349,7 +349,7 @@ test('it refuses to start from a config with a limit that spans providers', asyn
     ].join('\n'),
   );
 
-  expect(
+  await expect(
     startModelGateway({
       now: ctx.now,
       authFetch: fetch,
@@ -738,7 +738,7 @@ test('it refuses to start when its capture spool is not a folder it can write', 
     waitForDrainDeadline: () => Promise.resolve(),
   });
 
-  expect(starting).rejects.toThrow();
+  await expect(starting).rejects.toThrow();
 });
 
 test('it holds a route with no limit of its own by its provider alone, and refuses every route of that provider at its limit', async () => {
@@ -1248,7 +1248,7 @@ test('it refuses to start when the control token file holds no token', async () 
     ].join('\n'),
   );
 
-  expect(
+  await expect(
     startModelGateway({
       now: ctx.now,
       authFetch: fetch,
@@ -1404,7 +1404,7 @@ test.each(['/chatgpt-logins', '/alpha/chatgpt-logins', '/alpha/codex-plan/chatgp
 test('it fails to start on a route key file that holds no key', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.startPlan({ routeKey: '\n' })).rejects.toThrow(/holds no key/u);
+  await expect(ctx.startPlan({ routeKey: '\n' })).rejects.toThrow(/holds no key/u);
 });
 
 test('it forwards each request through the sendUpstream it is given, and stamps its capture with the now it is given', async () => {

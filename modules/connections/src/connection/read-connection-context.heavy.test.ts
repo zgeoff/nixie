@@ -44,7 +44,7 @@ test.each([
   const origin = row.path === '/oauth2/v1/tokeninfo' ? ctx.provider.apiOrigin : ctx.provider.origin;
   const sending = ctx.context?.fetch(`${origin}${row.path}`);
 
-  expect(sending).rejects.toThrow(
+  await expect(sending).rejects.toThrow(
     /(?:is an OAuth endpoint|is not an origin this credential may reach)/u,
   );
 });
@@ -56,7 +56,7 @@ test('it refuses the authorize host to the fetcher', async () => {
     `${ctx.provider.origin.replace('auth.test', 'accounts.test')}/o`,
   );
 
-  expect(sending).rejects.toThrow(
+  await expect(sending).rejects.toThrow(
     /(?:is an OAuth endpoint|is not an origin this credential may reach)/u,
   );
 });

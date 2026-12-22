@@ -17,5 +17,5 @@ test('it derives a key that opens what a key from another salt sealed never', as
   const second = await deriveWrapKey(new Uint8Array(32).fill(7), 'YW5vdGhlci1zYWx0', 'copy');
   const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, first, new Uint8Array(8));
 
-  expect(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, second, sealed)).rejects.toThrow();
+  await expect(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, second, sealed)).rejects.toThrow();
 });

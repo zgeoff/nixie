@@ -29,7 +29,7 @@ test('it rejects ready with the stderr of a nixie that exits first', async () =>
 
   onTestFinished(() => nixie.kill());
 
-  expect(nixie.ready).rejects.toThrow('nixie exited with code 3: the stub refused to start');
+  await expect(nixie.ready).rejects.toThrow('nixie exited with code 3: the stub refused to start');
 
   const exit = await nixie.exited;
 
@@ -47,7 +47,7 @@ test('it waits for stderr to close before it names why nixie exited', async () =
 
   onTestFinished(() => nixie.kill());
 
-  expect(nixie.ready).rejects.toThrow(
+  await expect(nixie.ready).rejects.toThrow(
     'nixie exited with code 3: the stub refused to start\nthe last words\n',
   );
 
@@ -190,5 +190,5 @@ test('it rejects a request that a kill cut short', async () => {
   await nixie.waitForArrival('stub.point');
   await nixie.kill();
 
-  expect(held).rejects.toThrow('nixie exited with signal SIGKILL');
+  await expect(held).rejects.toThrow('nixie exited with signal SIGKILL');
 });

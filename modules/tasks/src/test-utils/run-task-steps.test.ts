@@ -133,7 +133,7 @@ test('it throws when the tasks still have work after the most steps', async () =
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrow('the tasks ran 4 steps and still had work');
+  await expect(run).rejects.toThrow('the tasks ran 4 steps and still had work');
 });
 
 test('it throws on a task it has no step for', async () => {
@@ -150,5 +150,5 @@ test('it throws on a task it has no step for', async () => {
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrow(`the run has no step for the task ${taskID}`);
+  await expect(run).rejects.toThrow(`the run has no step for the task ${taskID}`);
 });

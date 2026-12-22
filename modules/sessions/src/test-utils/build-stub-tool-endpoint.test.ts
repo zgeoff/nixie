@@ -60,6 +60,7 @@ test('it rejects the first starts it is told to fail, then starts the run', asyn
 
   const started = await stub.endpoint.startRun(run);
 
-  expect(failed).rejects.toThrow('the tool socket could not bind');
+  await expect(failed).rejects.toThrow('the tool socket could not bind');
+
   expect(started).toMatchObject({ runID: 'k3vq8m2xpa' });
 });

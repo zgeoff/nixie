@@ -120,7 +120,7 @@ test('it reports the usage seen so far and fails the stream when the upstream br
 
   controller.error(new Error('the upstream dropped the connection'));
 
-  expect(reader.read()).rejects.toThrow('the upstream dropped the connection');
+  await expect(reader.read()).rejects.toThrow('the upstream dropped the connection');
 
   expect(onEnd).toHaveBeenCalledExactlyOnceWith(
     {

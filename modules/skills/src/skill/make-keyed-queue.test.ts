@@ -15,8 +15,9 @@ test('it starts the next work on a key only once the work before it settles', as
   gate.resolve('first');
 
   expect(callsWhileHeld).toBe(0);
-  expect(first).resolves.toBe('first');
-  expect(queued).resolves.toBe('second');
+
+  await expect(first).resolves.toBe('first');
+  await expect(queued).resolves.toBe('second');
 });
 
 test('it runs works on different keys at once', async () => {
@@ -29,7 +30,8 @@ test('it runs works on different keys at once', async () => {
   gate.resolve('first');
 
   expect(other).toBe('other');
-  expect(held).resolves.toBe('first');
+
+  await expect(held).resolves.toBe('first');
 });
 
 test('it starts the next work on a key after the work before it rejects', async () => {
@@ -41,6 +43,7 @@ test('it starts the next work on a key after the work before it rejects', async 
 
   const next = await queue('tide-tables', () => Promise.resolve('next'));
 
-  expect(failed).rejects.toThrowWithMessage(Error, 'the write failed');
+  await expect(failed).rejects.toThrowWithMessage(Error, 'the write failed');
+
   expect(next).toBe('next');
 });

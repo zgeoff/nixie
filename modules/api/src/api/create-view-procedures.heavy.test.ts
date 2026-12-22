@@ -503,7 +503,7 @@ test.each([
 ])('it refuses a caller with no session on $procedure', async (row) => {
   const ctx = await setupTest();
 
-  expect(row.call(ctx.stranger)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(row.call(ctx.stranger)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('it keeps the skip reasons of the contract equal to those the tasks module records', () => {

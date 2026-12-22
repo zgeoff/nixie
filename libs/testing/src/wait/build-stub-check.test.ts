@@ -23,10 +23,10 @@ test('it answers every call after a swap with the new answer', async () => {
   expect(second).toStrictEqual({ isReady: false, reason: 'the data volume is 95% full' });
 });
 
-test('it rejects a call when the answer it holds rejects', () => {
+test('it rejects a call when the answer it holds rejects', async () => {
   const stub = buildStubCheck(() => Promise.reject(new TypeError('impd refused the call')));
 
-  expect(stub.check()).rejects.toThrow(TypeError);
+  await expect(stub.check()).rejects.toThrow(TypeError);
 });
 
 test('it records each call', async () => {

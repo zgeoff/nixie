@@ -98,7 +98,7 @@ test('it refuses a read at a revision the base moved past', async () => {
 
   await writeFile(join(ctx.directory, 'persona.md'), '# Persona\n');
 
-  expect(ctx.repo.readFile('nixie.yaml', revision)).rejects.toThrow(
+  await expect(ctx.repo.readFile('nixie.yaml', revision)).rejects.toThrow(
     `the stub holds only the newest base revision, not ${revision}`,
   );
 });

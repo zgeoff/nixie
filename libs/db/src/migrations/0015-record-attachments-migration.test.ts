@@ -54,7 +54,7 @@ test('it refuses an update of an attachment', async () => {
 
   await Promise.allSettled([update]);
 
-  expect(update).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
+  await expect(update).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
 });
 
 test('it refuses a delete of an attachment', async () => {
@@ -73,5 +73,5 @@ test('it refuses a delete of an attachment', async () => {
 
   await Promise.allSettled([remove]);
 
-  expect(remove).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
+  await expect(remove).rejects.toThrowWithMessage(Error, 'record attachments are append-only');
 });

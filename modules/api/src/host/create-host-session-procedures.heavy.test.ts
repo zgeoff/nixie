@@ -73,7 +73,7 @@ test('#label refuses a session that is not signed in with SESSION_NOT_FOUND', as
 
   await labelled.catch(() => {});
 
-  expect(labelled).rejects.toMatchObject({
+  await expect(labelled).rejects.toMatchObject({
     code: 'SESSION_NOT_FOUND',
     message: 'no device session that is still signed in has that ID',
   });
@@ -87,7 +87,7 @@ test('#label refuses a label of only spaces with LABEL_INVALID', async () => {
 
   await labelled.catch(() => {});
 
-  expect(labelled).rejects.toMatchObject({
+  await expect(labelled).rejects.toMatchObject({
     code: 'LABEL_INVALID',
     message: 'a label holds 1 to 100 characters besides spaces',
   });
@@ -100,5 +100,5 @@ test('#label refuses a request with no session ID as a bad request', async () =>
 
   await labelled.catch(() => {});
 
-  expect(labelled).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(labelled).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });

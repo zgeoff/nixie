@@ -310,7 +310,7 @@ test('#connections.registerClient refuses an action ID that another input used',
 
   await reused.catch(() => {});
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test.each([
@@ -333,7 +333,7 @@ test.each([
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: row.code });
+  await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
 test('#connections.removeClient answers a retry of a removal with the first result', async () => {
@@ -399,7 +399,7 @@ test('#connections.removeClient refuses a client that a connection or a consent 
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: 'CLIENT_IN_USE' });
+  await expect(refused).rejects.toMatchObject({ code: 'CLIENT_IN_USE' });
 });
 
 test('#connections.startConsent answers the consent URL of the device session that asked', async () => {
@@ -496,7 +496,7 @@ test.each([
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: row.code });
+  await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
 test('#connections.finishConsent answers the connection and what is missing', async () => {
@@ -539,7 +539,7 @@ test.each([
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: row.code });
+  await expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
 test('#connections.finishConsent carries the error code of Google in a failed exchange', async () => {
@@ -553,7 +553,7 @@ test('#connections.finishConsent carries the error code of Google in a failed ex
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'TOKEN_EXCHANGE_FAILED',
     data: { providerError: 'invalid_grant' },
   });
@@ -621,7 +621,7 @@ test('#connections.forget refuses a connection that is unknown', async () => {
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
 });
 
 test('#connections.readForgetStatus answers the state of each forget it names', async () => {
@@ -648,7 +648,7 @@ test('#connections.list refuses until the connections start', async () => {
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'CONNECTIONS_NOT_STARTED' });
+  await expect(listed).rejects.toMatchObject({ code: 'CONNECTIONS_NOT_STARTED' });
 });
 
 test('#connections.list refuses a caller with no session', async () => {
@@ -660,7 +660,7 @@ test('#connections.list refuses a caller with no session', async () => {
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#connections.registerClient refuses a caller with no session before it reads the port', async () => {
@@ -678,7 +678,7 @@ test('#connections.registerClient refuses a caller with no session before it rea
 
   await refused.catch(() => {});
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test.each(['list', 'readSetup'] as const)(
@@ -699,7 +699,7 @@ test.each(['list', 'readSetup'] as const)(
 
     await Promise.allSettled([answer]);
 
-    expect(answer).rejects.toMatchObject({
+    await expect(answer).rejects.toMatchObject({
       code: 'FEATURE_OFF',
       data: { feature: 'google' },
     });
@@ -739,7 +739,8 @@ test.each(['readSetup', 'registerClient', 'startConsent'] as const)(
 
     await Promise.allSettled([answer]);
 
-    expect(answer).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(answer).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
     expect(ctx.calls).toStrictEqual([]);
   },
 );

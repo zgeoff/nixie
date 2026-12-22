@@ -68,5 +68,5 @@ test('it throws when no task is claimable', async () => {
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the conversation had no work to claim');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the conversation had no work to claim');
 });

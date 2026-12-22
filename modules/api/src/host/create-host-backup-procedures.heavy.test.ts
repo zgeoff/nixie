@@ -67,7 +67,7 @@ test('#stage refuses with the sequence of the set that waits for the backup job'
 
   await Promise.allSettled([stage]);
 
-  expect(stage).rejects.toMatchObject({
+  await expect(stage).rejects.toMatchObject({
     code: 'BACKUP_SET_WAITING',
     message:
       'backup set 1 is staged and the backup job has not shipped it yet, so nixie stages no other set; run the backup job, then try again',
@@ -83,7 +83,7 @@ test('#stage refuses when backups are off', async () => {
 
   await Promise.allSettled([stage]);
 
-  expect(stage).rejects.toMatchObject({
+  await expect(stage).rejects.toMatchObject({
     code: 'BACKUPS_OFF',
     message: "backups are off in nixie's configuration, so nixie stages no set",
   });
@@ -96,7 +96,7 @@ test('#stage refuses before the backups part has started', async () => {
 
   await Promise.allSettled([stage]);
 
-  expect(stage).rejects.toMatchObject({
+  await expect(stage).rejects.toMatchObject({
     code: 'BACKUPS_NOT_STARTED',
     message: 'nixie has not started its backups yet; try again in a moment',
   });
@@ -114,7 +114,7 @@ test('#stage refuses while nixie is paused after a restore', async () => {
 
   await Promise.allSettled([stage]);
 
-  expect(stage).rejects.toMatchObject({
+  await expect(stage).rejects.toMatchObject({
     code: 'RESTORE_PAUSED',
     message:
       'nixie is paused after a restore and stages no backup set until you read `nixie recovery` and run `nixie resume`',

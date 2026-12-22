@@ -91,7 +91,8 @@ test('it copies the completed database from temporary storage and removes the wo
   expect(ctx.write).not.toHaveBeenCalled();
   expect(contents).toBe('pear');
   expect(dirname(working)).toBe(tmpdir());
-  expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
+
+  await expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it removes the temporary database when the build fails', async () => {
@@ -107,9 +108,11 @@ test('it removes the temporary database when the build fails', async () => {
     throw new Error('migration failed');
   });
 
-  expect(failed).rejects.toThrow('migration failed');
+  await expect(failed).rejects.toThrow('migration failed');
+
   expect(dirname(working)).toBe(tmpdir());
-  expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
+
+  await expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
 
   const retried = await ctx.readDatabase(ctx.write);
   const partial = await Bun.file(join(retried, 'orchard.db')).exists();

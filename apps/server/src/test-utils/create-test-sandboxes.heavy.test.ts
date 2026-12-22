@@ -67,5 +67,5 @@ test('it gets a retired sandbox as retired', async () => {
 test('it gets no sandbox for an ID the double never made', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.sandboxes.read('not-a-sandbox')).resolves.toBeNull();
+  await expect(ctx.sandboxes.read('not-a-sandbox')).resolves.toBeNull();
 });

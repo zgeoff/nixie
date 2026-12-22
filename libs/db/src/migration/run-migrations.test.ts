@@ -110,7 +110,8 @@ test('it rolls back a failed migration together with its schema version', async 
   const tables =
     await sql`select name from sqlite_schema where type = 'table' order by name`.execute(ctx.db);
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the migration failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the migration failed');
+
   expect(stored.rows).toStrictEqual([{ version: 1 }]);
   expect(tables.rows).toStrictEqual([{ name: 'notes' }, { name: 'schema_version' }]);
 });
@@ -147,7 +148,7 @@ test('it rolls back a migration that writes the schema version itself', async ()
   const tables =
     await sql`select name from sqlite_schema where type = 'table' order by name`.execute(ctx.db);
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     'schema_version moved during migration create tags and set the version',
   );
@@ -290,7 +291,7 @@ test('it refuses a schema newer than the build reads, and names the copy to rest
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     `database schema 3 needs a build that writes schema 3 or later, and this build writes schema 2: restore ${join(ctx.directory, 'nixie-schema-2.db')}, the copy taken before an upgrade`,
   );
@@ -313,7 +314,7 @@ test('it tells a refused build to restore a backup when no older copy exists', a
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     `database schema 3 needs a build that writes schema 3 or later, and this build writes schema 1: no copy of schema 1 or older sits in ${ctx.directory}, so restore a backup`,
   );
@@ -369,7 +370,8 @@ test('it runs the writer check first in every transaction and applies nothing wh
 
   const tables = await sql`select name from sqlite_schema where type = 'table'`.execute(ctx.db);
 
-  expect(run).rejects.toThrowWithMessage(Error, 'stale writer');
+  await expect(run).rejects.toThrowWithMessage(Error, 'stale writer');
+
   expect(tables.rows).toStrictEqual([]);
 });
 
@@ -450,7 +452,7 @@ test('it fails a migration that leaves a foreign key violation', async () => {
 
   const stored = await sql`select version from schema_version`.execute(ctx.db);
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     'migration create a step without its task leaves 1 foreign key violations',
   );
@@ -505,7 +507,7 @@ test('it refuses a schema older than the pause migration while a pause holds the
 
   await Promise.allSettled([run]);
 
-  expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
+  await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
 
 test('it refuses the release before the spending stop tables while a spending pause holds the gate closed', async () => {
@@ -528,7 +530,7 @@ test('it refuses the release before the spending stop tables while a spending pa
 
   await Promise.allSettled([run]);
 
-  expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
+  await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
 
 test('it keeps a closed gate closed when a migration runs, and reopens to the migration value', async () => {
@@ -680,7 +682,7 @@ test.each([[96], [98], [100], [102], [103], [105]])(
 
     await Promise.allSettled([run]);
 
-    expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
+    await expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
   },
 );
 

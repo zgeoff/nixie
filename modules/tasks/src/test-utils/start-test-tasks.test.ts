@@ -27,8 +27,8 @@ test('it starts a writer whose log folds the tasks projections, on a test clock'
 test('it removes the data directory when the test finishes', async () => {
   const ctx = await startTestTasks();
 
-  onTestFinished(() => {
-    expect(stat(ctx.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  onTestFinished(async () => {
+    await expect(stat(ctx.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   expect(ctx.dataDir).toBeString();

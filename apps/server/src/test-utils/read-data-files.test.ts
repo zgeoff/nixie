@@ -44,7 +44,7 @@ test('it fails on a read error other than a missing file', async () => {
 
   await writeFile(join(ctx.directory, 'nixie.db'), 'Fennel-page-3RX8');
 
-  expect(
+  await expect(
     readDataFiles(ctx.directory, () =>
       Promise.reject(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })),
     ),

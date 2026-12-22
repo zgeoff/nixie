@@ -324,7 +324,7 @@ test('it closes the speech session when the charge transaction throws', async ()
 
   await Promise.allSettled([connecting]);
 
-  expect(connecting).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
+  await expect(connecting).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
 
   expect({
     methods: ctx.speech.calls.map((entry) => entry.method),

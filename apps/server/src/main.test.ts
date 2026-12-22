@@ -785,7 +785,7 @@ test('it refuses a token revoked before a reset as a stranger', async () => {
 
   const run = await reset.stop();
 
-  expect(call).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(call).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   expect(run.records).toIncludeAllPartialMembers([
     {
@@ -812,7 +812,7 @@ test('it refuses an enrolment code issued before a reset', async () => {
 
   await Promise.allSettled([enrol]);
 
-  expect(enrol).rejects.toMatchObject({ code: 'ENROLMENT_CODE_INVALID' });
+  await expect(enrol).rejects.toMatchObject({ code: 'ENROLMENT_CODE_INVALID' });
 });
 
 test('it destroys every sandbox in a reset', async () => {

@@ -89,7 +89,7 @@ test('it refuses a memory tool call before the store is set', async () => {
 
   invariant(remember);
 
-  expect(
+  await expect(
     remember.run(
       {
         callID: 'call-1',

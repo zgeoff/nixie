@@ -22,7 +22,7 @@ test('it rejects a sealed text copied under another version', async () => {
 
   const decode = decodeVersionText(ctx.key, { itemID: 'item-a', version: 2 }, sealed);
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it rejects a sealed text copied under another item', async () => {
@@ -36,7 +36,7 @@ test('it rejects a sealed text copied under another item', async () => {
 
   const decode = decodeVersionText(ctx.key, { itemID: 'item-b', version: 1 }, sealed);
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it rejects a sealed text under another key', async () => {
@@ -55,5 +55,5 @@ test('it rejects a sealed text under another key', async () => {
 
   const decode = decodeVersionText(other, { itemID: 'item-a', version: 1 }, sealed);
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });

@@ -63,7 +63,7 @@ test('it refuses a revoked session', async () => {
     'x-nixie-client': 'web',
   });
 
-  expect(client.sessions.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(client.sessions.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('it sets a host-only session cookie on a cookie enrolment', async () => {
@@ -100,7 +100,7 @@ test('it refuses an enrolment code that another enrolment used', async () => {
     code: 'k7p-2xq',
   });
 
-  expect(
+  await expect(
     client.sessions.enrol({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       code: 'k7p-2xq',
@@ -152,7 +152,7 @@ test('it refuses a client message ID reused for a different message', async () =
     thread: 'conversation',
   });
 
-  expect(
+  await expect(
     client.conversation.send({
       clientMessageId: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       spans: [{ end: 7, source: 'typed', start: 0 }],
@@ -180,7 +180,7 @@ test('it refuses a forget whose client action ID forgot another record', async (
     thread: 'conversation',
   });
 
-  expect(
+  await expect(
     client.conversation.forget({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       sequence: second.sequence,
@@ -276,11 +276,11 @@ test('it reads the text of each named memory version, and one it lacks as missin
   });
 });
 
-test('it refuses memory versions to a caller with no session', () => {
+test('it refuses memory versions to a caller with no session', async () => {
   const ctx = setupTest();
   const client = ctx.buildClient({ 'x-nixie-client': 'web' });
 
-  expect(
+  await expect(
     client.memory.readVersions({ versions: [{ itemID: 'item-a', version: 1 }] }),
   ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

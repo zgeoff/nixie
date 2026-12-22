@@ -247,7 +247,7 @@ test('it finishes the images of a record before the record after a crash, when e
 
   await Promise.allSettled([failed]);
 
-  expect(failed).rejects.toThrow('crash at erasure.cleaned');
+  await expect(failed).rejects.toThrow('crash at erasure.cleaned');
 
   const openAtCrash = await ctx.readOpenCount();
 
@@ -722,7 +722,7 @@ test('it writes nothing when the before hook throws', async () => {
 
   const begun = note.begin({ id: 'a' }, { by: 'user' });
 
-  expect(begun).rejects.toThrow('the work will not stop');
+  await expect(begun).rejects.toThrow('the work will not stop');
 
   await Promise.allSettled([begun]);
 

@@ -174,7 +174,7 @@ test('it refuses a card entry with WALLET_OFF where there is no wallet section',
 
   await Promise.allSettled([added]);
 
-  expect(added).rejects.toMatchObject({ code: 'WALLET_OFF' });
+  await expect(added).rejects.toMatchObject({ code: 'WALLET_OFF' });
 });
 
 test('it shows what a rule and an approval spent, and the purchase nixie could not confirm, on the wallet page', async () => {
@@ -236,7 +236,7 @@ test('it refuses to mark a purchase that is not unconfirmed as never charged', a
 
   await Promise.allSettled([marked]);
 
-  expect(marked).rejects.toMatchObject({ code: 'NOT_UNCONFIRMED' });
+  await expect(marked).rejects.toMatchObject({ code: 'NOT_UNCONFIRMED' });
 });
 
 test('it answers the wallet procedures with FEATURE_OFF while the wallet is off', async () => {
@@ -248,5 +248,8 @@ test('it answers the wallet procedures with FEATURE_OFF while the wallet is off'
 
   await Promise.allSettled([spending]);
 
-  expect(spending).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'wallet' } });
+  await expect(spending).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'wallet' },
+  });
 });

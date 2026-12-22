@@ -114,7 +114,7 @@ test('it rejects a retirement of a retired item', async () => {
 
   await retire.catch(() => {});
 
-  expect(retire).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(retire).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test("it commits the caller's own write in the retirement's transaction", async () => {
@@ -175,6 +175,7 @@ test("it rolls back the caller's own write when the retirement is stale", async 
     kinds: ['owner_message'],
   });
 
-  expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(checked).toStrictEqual([]);
 });

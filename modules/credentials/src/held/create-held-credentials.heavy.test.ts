@@ -161,8 +161,11 @@ test('it blocks every handle made before a removal', async () => {
 
   await ctx.store.remove(connection.tokenRef);
 
-  expect(send(`${ctx.provider.apiOrigin}/data`)).rejects.toBeInstanceOf(CredentialRemovedError);
-  expect(ctx.store.refresh(connection.token)).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(send(`${ctx.provider.apiOrigin}/data`)).rejects.toBeInstanceOf(
+    CredentialRemovedError,
+  );
+
+  await expect(ctx.store.refresh(connection.token)).rejects.toBeInstanceOf(CredentialRemovedError);
 });
 
 test.each([
@@ -187,7 +190,7 @@ test.each([
 
   await ctx.store.remove(connection.tokenRef);
 
-  expect(row.run(ctx, connection.token)).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(row.run(ctx, connection.token)).rejects.toBeInstanceOf(CredentialRemovedError);
 });
 
 test('it keeps a handle made before a removal out of the refresh of the reconnected credential', async () => {
@@ -227,7 +230,7 @@ test('it keeps a handle made before a removal out of the refresh of the reconnec
 
   const olderAgain = ctx.store.refresh(connection.token);
 
-  expect(olderAgain).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(olderAgain).rejects.toBeInstanceOf(CredentialRemovedError);
 
   gate.resolve();
 
@@ -242,7 +245,7 @@ test('it lets an adapter tell a removed handle from a failure of the service', a
 
   await ctx.store.remove(connection.tokenRef);
 
-  expect(ctx.store.refresh(connection.token)).rejects.toBeInstanceOf(CredentialRefusalError);
+  await expect(ctx.store.refresh(connection.token)).rejects.toBeInstanceOf(CredentialRefusalError);
 });
 
 test('it sends the code, the client secret and the verifier in the exchange body, never in a header', async () => {
@@ -479,7 +482,9 @@ test('it refuses a request on a credential that needs consent', async () => {
 
   const send = ctx.store.fetcher(connection.token, [ctx.provider.apiOrigin]);
 
-  expect(send(`${ctx.provider.apiOrigin}/data`)).rejects.toBeInstanceOf(CredentialRefusalError);
+  await expect(send(`${ctx.provider.apiOrigin}/data`)).rejects.toBeInstanceOf(
+    CredentialRefusalError,
+  );
 });
 
 test('it writes credential.refresh_started naming the new key before the refresh sends', async () => {
@@ -696,7 +701,7 @@ test('it checks the issuer of an ID token before it reads the claims', async () 
 
   const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
-  expect(ctx.exchangeCode(client)).rejects.toMatchObject({
+  await expect(ctx.exchangeCode(client)).rejects.toMatchObject({
     name: 'TokenRequestError',
     code: 'id_token_issuer',
   });
@@ -741,7 +746,7 @@ test.each([
 
   await Promise.allSettled([failure]);
 
-  expect(failure).rejects.toMatchObject({ name: 'TokenRequestError', code: row.code });
+  await expect(failure).rejects.toMatchObject({ name: 'TokenRequestError', code: row.code });
 
   const saved = await ctx.backend.readToken(tokenID);
 
@@ -871,7 +876,7 @@ test('it refuses a spec whose provider endpoint is outside its origins', async (
     origins: [],
   });
 
-  expect(register).rejects.toThrow(/not an origin of the credential/u);
+  await expect(register).rejects.toThrow(/not an origin of the credential/u);
 });
 
 test('it stops a request whose credential was removed while its host lookup waited', async () => {
@@ -896,7 +901,8 @@ test('it stops a request whose credential was removed while its host lookup wait
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+
   expect(ctx.provider.requests).toHaveLength(requestsBefore);
 });
 
@@ -926,7 +932,8 @@ test('it sends no refresh when the credential was removed while the rejected res
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+
   expect(ctx.countRefreshRequests()).toBe(0);
 });
 
@@ -954,7 +961,7 @@ test('it refuses the answer to a request whose credential was removed while the 
 
   gate.resolve();
 
-  expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
 });
 
 test('it aborts a request in flight when its credential is removed', async () => {
@@ -1061,7 +1068,7 @@ test('it leaves the status of a reconnected credential alone when an older handl
 
   await Promise.allSettled([sending]);
 
-  expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+  await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
 
   const status = await ctx.store.readStatus(newer);
 
@@ -1241,7 +1248,7 @@ test('it marks the credential needs_consent, and revokes the new tokens, when a 
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({
+  await expect(second).rejects.toMatchObject({
     name: 'TokenRequestError',
     code: 'account_changed',
   });
@@ -1371,7 +1378,7 @@ test.each([
 
     gate.resolve();
 
-    expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
+    await expect(sending).rejects.toBeInstanceOf(CredentialRemovedError);
   },
 );
 
@@ -1509,7 +1516,7 @@ test('it revokes the tokens of an exchange whose save failed before it kept them
 
   await Promise.allSettled([exchanging]);
 
-  expect(exchanging).rejects.toThrow('the key store is unavailable');
+  await expect(exchanging).rejects.toThrow('the key store is unavailable');
 
   const revoked = ctx.provider.requests.filter((request) => request.path === '/revoke');
 
@@ -1591,7 +1598,7 @@ test('it keeps nothing and revokes the access token when an exchange returns no 
   const exchange = ctx.exchangeCode(client, tokenID);
   const revoke = () => ctx.provider.requests.find((request) => request.path === '/revoke');
 
-  expect(exchange).rejects.toMatchObject({ code: 'no_refresh_token' });
+  await expect(exchange).rejects.toMatchObject({ code: 'no_refresh_token' });
 
   await Promise.allSettled([exchange]);
 
@@ -1655,7 +1662,7 @@ test.each([
   const before = ctx.provider.requests.length;
   const send = ctx.store.fetcher(connection.token, [ctx.provider[row.host]]);
 
-  expect(send(`${ctx.provider[row.host]}${row.path}`)).rejects.toBeInstanceOf(
+  await expect(send(`${ctx.provider[row.host]}${row.path}`)).rejects.toBeInstanceOf(
     CredentialRefusalError,
   );
 
@@ -1683,7 +1690,7 @@ test('it refuses a request of a connection to the host of the revoke URL', async
 
   const send = ctx.store.fetcher(binding, [revokeOrigin]);
 
-  expect(send(`${revokeOrigin}/data`)).rejects.toBeInstanceOf(CredentialRefusalError);
+  await expect(send(`${revokeOrigin}/data`)).rejects.toBeInstanceOf(CredentialRefusalError);
 });
 
 test('it refuses a request of a connection to the host of the authorize URL', async () => {
@@ -1705,7 +1712,7 @@ test('it refuses a request of a connection to the host of the authorize URL', as
 
   const send = ctx.store.fetcher(binding, [authorizeOrigin]);
 
-  expect(send(`${authorizeOrigin}/data`)).rejects.toBeInstanceOf(CredentialRefusalError);
+  await expect(send(`${authorizeOrigin}/data`)).rejects.toBeInstanceOf(CredentialRefusalError);
 });
 
 test('it lets a connection request any other path of its origin', async () => {
@@ -1754,7 +1761,7 @@ test('it exchanges a code at a token endpoint on the host that a pairing names',
     },
   });
 
-  expect(ctx.exchangeCode(client)).resolves.toBeDefined();
+  await expect(ctx.exchangeCode(client)).resolves.toBeDefined();
 });
 
 test('it refuses a code exchange at a private host that no pairing names', async () => {
@@ -1775,7 +1782,7 @@ test('it refuses a code exchange at a private host that no pairing names', async
 
   await Promise.allSettled([exchanging]);
 
-  expect(exchanging).rejects.toBeDefined();
+  await expect(exchanging).rejects.toBeDefined();
 });
 
 test('it forgets a credential and deletes the key that sealed its token, with no token read by the caller', async () => {

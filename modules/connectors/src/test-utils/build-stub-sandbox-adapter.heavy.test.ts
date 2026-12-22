@@ -112,10 +112,9 @@ test('it refuses a spawn in a destroyed sandbox', async () => {
 
   await sandbox.destroy();
 
-  expect(sandbox.spawn({ argv: ['fetcher'], maxMessageBytes: 100 })).rejects.toThrowWithMessage(
-    Error,
-    `sandbox ${sandbox.id} is destroyed`,
-  );
+  await expect(
+    sandbox.spawn({ argv: ['fetcher'], maxMessageBytes: 100 }),
+  ).rejects.toThrowWithMessage(Error, `sandbox ${sandbox.id} is destroyed`);
 
   expect(adapter.destroyed).toStrictEqual([sandbox.id]);
 });
@@ -165,10 +164,10 @@ test('it counts the most sandboxes that were live at one time', async () => {
   expect(adapter.countMostLive()).toBe(2);
 });
 
-test('it refuses a spec a real adapter refuses', () => {
+test('it refuses a spec a real adapter refuses', async () => {
   const adapter = buildStubSandboxAdapter(() => Promise.resolve(0));
 
-  expect(
+  await expect(
     adapter.create({
       kind: 'fetch',
       image: 'fetch',
@@ -183,12 +182,12 @@ test('it refuses a spec a real adapter refuses', () => {
   expect(adapter.created).toStrictEqual([]);
 });
 
-test('it refuses a create with the message its failure names, and records no sandbox', () => {
+test('it refuses a create with the message its failure names, and records no sandbox', async () => {
   const adapter = buildStubSandboxAdapter(() => Promise.resolve(0), {
     createFailures: [{ kind: 'reject', message: 'impd is down' }],
   });
 
-  expect(
+  await expect(
     adapter.create({
       kind: 'fetch',
       image: 'fetch',
@@ -491,7 +490,10 @@ test('it rejects the next file listing after failNextFileList', async () => {
 
   adapter.failNextFileList('impd is down');
 
-  expect(sandbox.readFilePaths('/home/stub')).rejects.toThrowWithMessage(Error, /impd is down/u);
+  await expect(sandbox.readFilePaths('/home/stub')).rejects.toThrowWithMessage(
+    Error,
+    /impd is down/u,
+  );
 });
 
 test('it lists the files again on the call after a failed listing', async () => {

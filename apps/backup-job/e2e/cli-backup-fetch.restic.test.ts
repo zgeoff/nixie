@@ -329,7 +329,9 @@ test.skipIf(isResticMissing)(
 
     expect(fetch.exitCode).not.toBe(0);
     expect(hasMarker).toBeTrue();
-    expect(restore).rejects.toThrow();
+
+    await expect(restore).rejects.toThrow();
+
     expect(liveLog).toBe('the live log');
     expect(liveKeys).toBe('the live keys');
     expect(hasRestoreMarker).toBeFalse();

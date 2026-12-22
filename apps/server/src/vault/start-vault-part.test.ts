@@ -93,7 +93,7 @@ test.each([
 
   await Promise.allSettled([issued]);
 
-  expect(issued).rejects.toMatchObject({ code: 'FEATURE_OFF' });
+  await expect(issued).rejects.toMatchObject({ code: 'FEATURE_OFF' });
 });
 
 test('it starts a deployment with its default group before any vault call', async () => {
@@ -158,7 +158,7 @@ test.each([
 
   await Promise.allSettled([proposed]);
 
-  expect(proposed).rejects.toMatchObject({
+  await expect(proposed).rejects.toMatchObject({
     code: 'INVALID',
     data: { unknownGroups: ['household'] },
   });

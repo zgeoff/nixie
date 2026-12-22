@@ -27,7 +27,7 @@ test('it refuses a capture state outside open and closed', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
 test('it refuses a miss with a count of 0', async () => {
@@ -39,7 +39,7 @@ test('it refuses a miss with a count of 0', async () => {
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
+  await expect(insert).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_CHECK' });
 });
 
 test('it refuses a second request with the same capture, writer and counter', async () => {
@@ -63,7 +63,7 @@ test('it refuses a second request with the same capture, writer and counter', as
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
 test('it runs up a second time with no error and no change to the tables', async () => {

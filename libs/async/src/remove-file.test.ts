@@ -26,7 +26,7 @@ test('it removes the file at the path', async () => {
 test('it resolves when no file is at the path', async () => {
   const ctx = await setupTest();
 
-  expect(removeFile(join(ctx.directory, 'set.lock'))).resolves.toBeUndefined();
+  await expect(removeFile(join(ctx.directory, 'set.lock'))).resolves.toBeUndefined();
 });
 
 test('it refuses to remove a folder', async () => {
@@ -34,5 +34,5 @@ test('it refuses to remove a folder', async () => {
 
   await writeFile(join(ctx.directory, 'keep.txt'), 'kept\n');
 
-  expect(removeFile(ctx.directory)).rejects.toMatchObject({ code: 'ERR_FS_EISDIR' });
+  await expect(removeFile(ctx.directory)).rejects.toMatchObject({ code: 'ERR_FS_EISDIR' });
 });

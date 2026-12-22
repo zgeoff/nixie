@@ -149,6 +149,7 @@ test('it stops the parts a failed start registered, then rethrows its error', as
 
   await start.catch(() => {});
 
-  expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
+  await expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
+
   expect(stopped).toStrictEqual(['endpoint']);
 });

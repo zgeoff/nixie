@@ -44,12 +44,13 @@ test('it counts the calls running now and the most that ran at once', async () =
   expect(gated.countMostRunning()).toBe(2);
 });
 
-test('it stops counting a call whose wrapped call rejects', () => {
+test('it stops counting a call whose wrapped call rejects', async () => {
   const gated = makeGatedCall(() => Promise.reject(new Error('impd is down')));
 
   gated.release();
 
-  expect(gated.call()).rejects.toThrow('impd is down');
+  await expect(gated.call()).rejects.toThrow('impd is down');
+
   expect(gated.countRunning()).toBe(0);
 });
 

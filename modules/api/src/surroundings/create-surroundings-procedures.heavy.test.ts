@@ -92,5 +92,5 @@ test('#surroundings.set refuses an unsigned caller', async () => {
 
   await Promise.allSettled([change]);
 
-  expect(change).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(change).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

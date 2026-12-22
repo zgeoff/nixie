@@ -74,7 +74,7 @@ test('it requires the exact set of retired instances and keeps the project on a 
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'STALE' });
+  await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   const current = await ctx.client.devices.listRetiredWidgets();
 
@@ -124,8 +124,8 @@ test('it denies a standalone screen access to project previews and erasure', asy
 
   await Promise.allSettled([list, erase]);
 
-  expect(list).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  expect(erase).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(list).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(erase).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
   const current = await ctx.client.devices.listRetiredWidgets();
 
@@ -143,7 +143,7 @@ test('it refuses an action id already used to issue a code', async () => {
 
   await Promise.allSettled([erase]);
 
-  expect(erase).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(erase).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 
   const current = await ctx.client.devices.listRetiredWidgets();
 

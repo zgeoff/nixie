@@ -28,10 +28,10 @@ function setupTest() {
   };
 }
 
-test('it reveals the secret of a live entry', () => {
+test('it reveals the secret of a live entry', async () => {
   const ctx = setupTest();
 
-  expect(ctx.credentials.reveal(ctx.handle, 'device-1')).resolves.toBe('fern-and-moss-12');
+  await expect(ctx.credentials.reveal(ctx.handle, 'device-1')).resolves.toBe('fern-and-moss-12');
 });
 
 test('it reveals the removed text once the removal counter moved on', async () => {
@@ -44,26 +44,26 @@ test('it reveals the removed text once the removal counter moved on', async () =
   expect({ result, reads: ctx.reads }).toStrictEqual({ result: removedSecretText, reads: [] });
 });
 
-test('it reveals the removed text when the secret is gone', () => {
+test('it reveals the removed text when the secret is gone', async () => {
   const ctx = setupTest();
 
   ctx.state.secret = null;
 
-  expect(ctx.credentials.reveal(ctx.handle, 'device-1')).resolves.toBe(removedSecretText);
+  await expect(ctx.credentials.reveal(ctx.handle, 'device-1')).resolves.toBe(removedSecretText);
 });
 
-test('it hands a fill the secret of a live entry and returns its result', () => {
+test('it hands a fill the secret of a live entry and returns its result', async () => {
   const ctx = setupTest();
 
-  expect(ctx.credentials.fill(ctx.handle, (secret) => secret.length)).resolves.toBe(16);
+  await expect(ctx.credentials.fill(ctx.handle, (secret) => secret.length)).resolves.toBe(16);
 });
 
-test('it refuses a fill of a removed entry', () => {
+test('it refuses a fill of a removed entry', async () => {
   const ctx = setupTest();
 
   ctx.state.counter = 1;
 
-  expect(ctx.credentials.fill(ctx.handle, () => 'sent')).rejects.toBeInstanceOf(
+  await expect(ctx.credentials.fill(ctx.handle, () => 'sent')).rejects.toBeInstanceOf(
     CredentialRemovedError,
   );
 });

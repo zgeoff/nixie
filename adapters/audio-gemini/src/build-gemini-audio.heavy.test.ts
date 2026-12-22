@@ -469,7 +469,7 @@ test('it fails without billing when the API cannot be reached', async () => {
   });
 });
 
-test('it passes a refusal of the credential store through', () => {
+test('it passes a refusal of the credential store through', async () => {
   const ctx = setupTest();
 
   const listener = buildGeminiAudio({
@@ -478,7 +478,7 @@ test('it passes a refusal of the credential store through', () => {
     model: 'model-b',
   });
 
-  expect(listener.listen({ ...ctx.request, signal: ctx.signal })).rejects.toBeInstanceOf(
+  await expect(listener.listen({ ...ctx.request, signal: ctx.signal })).rejects.toBeInstanceOf(
     CredentialRefusalError,
   );
 });

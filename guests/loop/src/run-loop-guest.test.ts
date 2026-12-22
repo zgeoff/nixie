@@ -238,7 +238,7 @@ test('it rejects when an answer fails to write', async () => {
   await inputWriter.write(encodeFrame(bytes));
   await inputWriter.close();
 
-  expect(running).rejects.toThrowWithMessage(Error, /stdout closed/u);
+  await expect(running).rejects.toThrowWithMessage(Error, /stdout closed/u);
 });
 
 test('it stops reading, aborts the open request and writes nothing more on the first failed write', async () => {
@@ -416,5 +416,5 @@ test('it rejects a request that reuses the number of an open request', async () 
   await ctx.sendFrame(buildMockRequestFrame({ request: 6 }));
   await ctx.sendFrame(buildMockRequestFrame({ request: 6 }));
 
-  expect(running).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
+  await expect(running).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
 });

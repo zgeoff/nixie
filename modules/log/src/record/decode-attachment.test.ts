@@ -33,7 +33,7 @@ test('it refuses bytes sealed under another key ID', async () => {
 
   await decode.catch(() => {});
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it refuses bytes sealed at another position', async () => {
@@ -47,7 +47,7 @@ test('it refuses bytes sealed at another position', async () => {
 
   await decode.catch(() => {});
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it refuses sealed bytes with a changed byte', async () => {
@@ -63,5 +63,5 @@ test('it refuses sealed bytes with a changed byte', async () => {
 
   await decode.catch(() => {});
 
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });

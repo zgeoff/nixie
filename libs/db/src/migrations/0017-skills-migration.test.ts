@@ -72,5 +72,5 @@ test('it refuses a snapshot skill of an origin other than the definitions or a v
 
   await Promise.allSettled([insert]);
 
-  expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
+  await expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
 });

@@ -52,7 +52,7 @@ test('it answers a procedure of the calls with FEATURE_OFF', async () => {
 
   const started = ctx.api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  expect(started).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
+  await expect(started).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });
 
 test('it starts no calls part, so the test build can place no call', async () => {
@@ -60,5 +60,5 @@ test('it starts no calls part, so the test build can place no call', async () =>
 
   const placed = ctx.server.request('placeHarnessCall', null);
 
-  expect(placed).rejects.toThrow(/holds no calls/u);
+  await expect(placed).rejects.toThrow(/holds no calls/u);
 });

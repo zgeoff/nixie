@@ -44,7 +44,7 @@ test('it destroys a new sandbox and fails the create when the gateway refuses th
 
   const created = ctx.adapter.create(buildMockSandboxSpec({ kind: 'conversation', owner: 'c' }));
 
-  expect(created).rejects.toThrow(/did not register the sandbox/u);
+  await expect(created).rejects.toThrow(/did not register the sandbox/u);
 
   await created.catch(() => {});
 
@@ -133,7 +133,7 @@ test('it fails the read of a kept sandbox when the gateway does not answer', asy
 
   ctx.gateway.readSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
-  expect(ctx.adapter.read(kept.id)).rejects.toBeInstanceOf(SandboxCountsUnreachableError);
+  await expect(ctx.adapter.read(kept.id)).rejects.toBeInstanceOf(SandboxCountsUnreachableError);
 });
 
 test("it destroys the leftover sandbox of an earlier release's worker run, then removes its count, and never lifts its limit", async () => {

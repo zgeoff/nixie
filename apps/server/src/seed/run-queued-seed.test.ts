@@ -262,6 +262,6 @@ test('it runs the next seed over the same parts after one fails, and gives the f
   const failed = runQueuedSeed(parts, runPartsSeed);
   const next = runQueuedSeed(parts, runPartsSeed);
 
-  expect(failed).rejects.toThrow('the logger refused');
-  expect(next).resolves.toMatchObject({ status: 'unchanged' });
+  await expect(failed).rejects.toThrow('the logger refused');
+  await expect(next).resolves.toMatchObject({ status: 'unchanged' });
 });

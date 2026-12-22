@@ -56,7 +56,7 @@ test('it rejects a migration that the schema does not register', async () => {
 
   await Promise.allSettled([opened]);
 
-  expect(opened).rejects.toThrow();
+  await expect(opened).rejects.toThrow();
 });
 
 test('it gives each call a database of its own', async () => {
@@ -85,7 +85,7 @@ test('it removes the database folder when disposed', async () => {
 
   await Promise.allSettled([statted]);
 
-  expect(statted).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(statted).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it passes each statement of the database to the log it is given', async () => {

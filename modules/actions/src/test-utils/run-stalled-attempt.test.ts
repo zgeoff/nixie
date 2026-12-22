@@ -40,5 +40,5 @@ test('it refuses to run when no action is due', async () => {
 
   await run.catch(() => {});
 
-  expect(run).rejects.toThrowWithMessage(Error, 'no action was due for a stalled attempt');
+  await expect(run).rejects.toThrowWithMessage(Error, 'no action was due for a stalled attempt');
 });

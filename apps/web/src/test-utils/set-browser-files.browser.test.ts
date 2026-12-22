@@ -84,5 +84,5 @@ test('it refuses a page that never shows the input', async () => {
 
   await Promise.allSettled([set]);
 
-  expect(set).rejects.toThrowWithMessage(Error, /^the page shows no #missing/u);
+  await expect(set).rejects.toThrowWithMessage(Error, /^the page shows no #missing/u);
 });

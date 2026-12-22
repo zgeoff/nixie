@@ -71,7 +71,7 @@ test('#open gives NOT_FOUND for an ID with no row', async () => {
 
   await Promise.allSettled([opening]);
 
-  expect(opening).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(opening).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('#open gives REMOVED for a removed request', async () => {
@@ -83,7 +83,7 @@ test('#open gives REMOVED for a removed request', async () => {
 
   await Promise.allSettled([opening]);
 
-  expect(opening).rejects.toMatchObject({ code: 'REMOVED' });
+  await expect(opening).rejects.toMatchObject({ code: 'REMOVED' });
 });
 
 test('#open gives OPEN_NOT_RECORDED when the opening cannot be committed', async () => {
@@ -93,7 +93,7 @@ test('#open gives OPEN_NOT_RECORDED when the opening cannot be committed', async
 
   await Promise.allSettled([opening]);
 
-  expect(opening).rejects.toMatchObject({ code: 'OPEN_NOT_RECORDED' });
+  await expect(opening).rejects.toMatchObject({ code: 'OPEN_NOT_RECORDED' });
 });
 
 test('#set caps a for at max_window', async () => {
@@ -118,6 +118,6 @@ test.each(['list', 'set', 'open'] as const)(
 
     await Promise.allSettled([call]);
 
-    expect(call).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
+    await expect(call).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
   },
 );

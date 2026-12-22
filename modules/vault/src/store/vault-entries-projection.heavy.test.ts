@@ -75,7 +75,7 @@ test('it refuses an added entry whose account another entry already holds', asyn
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toThrow();
+  await expect(second).rejects.toThrow();
 
   const entries = await ctx.api.vault.readEntries();
 

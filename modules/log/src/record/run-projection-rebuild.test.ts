@@ -107,7 +107,8 @@ test('it refuses to rebuild under a stale writer epoch and leaves the projection
 
   const threads = await sql`select thread from threads`.execute(ctx.writer.db);
 
-  expect(rebuild).rejects.toMatchObject({ name: 'StaleWriterError' });
+  await expect(rebuild).rejects.toMatchObject({ name: 'StaleWriterError' });
+
   expect(threads.rows).toStrictEqual([{ thread: 'conversation' }]);
 });
 

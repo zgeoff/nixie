@@ -176,7 +176,8 @@ test('it rejects an edit that grows a pinned item past the 2,000-token pinned co
 
   const recalled = await ctx.memory.store.recall({ itemIDs: [item.itemID] });
 
-  expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+
   expect(recalled.items).toMatchObject([{ version: 1, text: 'Goes by Sam' }]);
 });
 
@@ -307,7 +308,7 @@ test('it rejects an edit of a pinned item whose kept citations, once forgotten, 
 
   await edit.catch(() => {});
 
-  expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it rejects an edit made from a stale revision', async () => {
@@ -346,7 +347,8 @@ test('it rejects an edit made from a stale revision', async () => {
 
   const recalled = await ctx.memory.store.recall({ itemIDs: [item.itemID] });
 
-  expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(recalled.items).toMatchObject([{ version: 2, text: 'Lives on Oak Avenue' }]);
 });
 
@@ -392,7 +394,8 @@ test('it rejects an edit that pins a retired item', async () => {
 
   const recalled = await ctx.memory.store.recall({ itemIDs: [item.itemID], includeRetired: true });
 
-  expect(edit).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(edit).rejects.toMatchObject({ code: 'WRONG_STATE' });
+
   expect(recalled.items).toMatchObject([{ version: 2, isPinned: false }]);
 });
 

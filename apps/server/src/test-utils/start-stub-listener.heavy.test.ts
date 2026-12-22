@@ -29,8 +29,8 @@ test('it stops the listener when the test finishes', () => {
   const listener = startStubListener('127.0.0.1');
   const port = listener.port;
 
-  onTestFinished(() => {
-    expect(
+  onTestFinished(async () => {
+    await expect(
       Bun.connect({ hostname: '127.0.0.1', port, socket: { data: () => {} } }),
     ).rejects.toThrow();
   });

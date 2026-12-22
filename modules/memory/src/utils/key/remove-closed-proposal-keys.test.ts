@@ -94,5 +94,6 @@ test('it finishes at the next start a key removal whose checkpoint a reader bloc
   const keysWAL = getWALPath(getDataFilePath(memory.dataDir, 'keys.db'));
 
   expect(blocked).toBe('blocked');
-  expect(stat(keysWAL)).resolves.toMatchObject({ size: 0 });
+
+  await expect(stat(keysWAL)).resolves.toMatchObject({ size: 0 });
 });

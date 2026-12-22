@@ -58,7 +58,7 @@ test('it reads one request frame, however it arrives, and writes one reply frame
   ]);
 });
 
-test('it throws when the input closes before a whole request arrives', () => {
+test('it throws when the input closes before a whole request arrives', async () => {
   const resolver = buildStubResolver({ answers: { 'site.test': [['127.0.0.1']] } });
 
   const frame = encodeFrame(
@@ -70,7 +70,7 @@ test('it throws when the input closes before a whole request arrives', () => {
     }),
   );
 
-  expect(
+  await expect(
     runFetcher({ input: [frame.slice(0, 10)], write: () => Promise.resolve() }, (request) =>
       readPage(request.url, {
         limits: request.limits,
@@ -84,11 +84,11 @@ test('it throws when the input closes before a whole request arrives', () => {
   expect(resolver.hosts).toStrictEqual([]);
 });
 
-test('it throws on a malformed request without reading a page', () => {
+test('it throws on a malformed request without reading a page', async () => {
   const resolver = buildStubResolver({ answers: { 'site.test': [['127.0.0.1']] } });
   const frame = encodeFrame(new TextEncoder().encode('{"url":1}'));
 
-  expect(
+  await expect(
     runFetcher({ input: [frame], write: () => Promise.resolve() }, (request) =>
       readPage(request.url, {
         limits: request.limits,

@@ -77,5 +77,5 @@ test('it throws when no task is claimable', async () => {
 
   await claim.catch(() => {});
 
-  expect(claim).rejects.toThrowWithMessage(Error, 'no task was claimable');
+  await expect(claim).rejects.toThrowWithMessage(Error, 'no task was claimable');
 });

@@ -52,7 +52,7 @@ test('#calls.start refuses a second call while one runs', async () => {
 
   await Promise.allSettled([second]);
 
-  expect(second).rejects.toMatchObject({ code: 'CALL_RUNNING' });
+  await expect(second).rejects.toMatchObject({ code: 'CALL_RUNNING' });
 });
 
 test('#calls.start answers FEATURE_OFF when the server holds no calls module', async () => {
@@ -64,7 +64,7 @@ test('#calls.start answers FEATURE_OFF when the server holds no calls module', a
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
+  await expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });
 
 test('#calls.start answers VOICE_OFF when the voice config is left out', async () => {
@@ -76,7 +76,7 @@ test('#calls.start answers VOICE_OFF when the voice config is left out', async (
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'VOICE_OFF' });
+  await expect(refused).rejects.toMatchObject({ code: 'VOICE_OFF' });
 });
 
 test('#calls.start answers SPEECH_UNAVAILABLE when no speech layer is wired', async () => {
@@ -88,7 +88,7 @@ test('#calls.start answers SPEECH_UNAVAILABLE when no speech layer is wired', as
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'SPEECH_UNAVAILABLE' });
+  await expect(refused).rejects.toMatchObject({ code: 'SPEECH_UNAVAILABLE' });
 });
 
 test('#calls.start names voice/voice.yaml when the definitions hold no price', async () => {
@@ -100,7 +100,7 @@ test('#calls.start names voice/voice.yaml when the definitions hold no price', a
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'VOICE_PRICE_MISSING',
     message: expect.stringContaining('voice/voice.yaml'),
   });
@@ -114,7 +114,7 @@ test('#calls.start refuses a caller that has no session', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#calls.connect answers a connection request from the carrying session', async () => {
@@ -200,7 +200,7 @@ test('#calls.get refuses a call that does not exist', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
 test('#calls.connect refuses a session that does not carry the call', async () => {
@@ -214,7 +214,7 @@ test('#calls.connect refuses a session that does not carry the call', async () =
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'NOT_CARRYING_SESSION' });
+  await expect(refused).rejects.toMatchObject({ code: 'NOT_CARRYING_SESSION' });
 });
 
 test('#calls.connect refuses a call that does not exist', async () => {
@@ -224,7 +224,7 @@ test('#calls.connect refuses a call that does not exist', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
 test('#calls.hangUp ends the call, and answers a retry the same way', async () => {
@@ -349,7 +349,7 @@ test('#calls.hangUp refuses a call that does not exist', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
 test('#calls.connect refuses a session that is revoked right after its check passes, and opens no speech session', async () => {
@@ -367,7 +367,8 @@ test('#calls.connect refuses a session that is revoked right after its check pas
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(ctx.calls.speech.calls).toStrictEqual([]);
 });
 
@@ -388,7 +389,8 @@ test('#calls.hangUp refuses an action ID that an earlier hang-up of another call
 
   const call = await readCall(ctx.writer.db, second.callID);
 
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+
   expect(call?.state).toBe('connecting');
 });
 
@@ -454,7 +456,8 @@ test('#calls.answer refuses a second device after the first answered, and the fi
 
   const call = await readCall(ctx.writer.db, ringing.callID);
 
-  expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
+
   expect(call?.carryingSession).toBe(ctx.owner.caller.identityID);
 });
 
@@ -471,7 +474,7 @@ test('#calls.answer refuses a ring that has ended', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test('#calls.answer refuses a call that does not exist', async () => {
@@ -484,7 +487,7 @@ test('#calls.answer refuses a call that does not exist', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
 });
 
 test('#calls.answer refuses a caller that has no session, and the call keeps ringing', async () => {
@@ -500,7 +503,8 @@ test('#calls.answer refuses a caller that has no session, and the call keeps rin
 
   const call = await readCall(ctx.writer.db, ringing.callID);
 
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(call?.state).toBe('ringing');
 });
 
@@ -541,7 +545,8 @@ test.each([
 
     const call = await readCall(ctx.writer.db, ringing.callID);
 
-    expect(refused).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(refused).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
     expect(call?.state).toBe('ringing');
   },
 );
@@ -615,5 +620,5 @@ test.each([
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
+  await expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });
