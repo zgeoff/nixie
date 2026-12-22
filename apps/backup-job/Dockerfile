@@ -34,8 +34,9 @@ RUN mkdir -p /out/bin \
   done
 
 COPY . .
+# --development, because tiny-invariant drops each message in a production build
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build apps/backup-job/src/main.ts --target bun --define NIXIE_TEST_BUILD=false \
+  && bun build apps/backup-job/src/main.ts --target bun --development --define NIXIE_TEST_BUILD=false \
     --outfile /out/app/main.js
 
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d

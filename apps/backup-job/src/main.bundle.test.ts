@@ -81,3 +81,10 @@ test('it prints one line of JSON for each snapshot of both repositories', async 
     expect.objectContaining({ repository: 'key', set: 1, kind: 'scheduled', publish: 1 }),
   ]);
 });
+
+test('it keeps the message of each failed invariant in the bundle', async () => {
+  const path = await readBackupJobBundle();
+  const text = await Bun.file(path).text();
+
+  expect(text.includes('var isProduction = false;\nvar prefix = "Invariant failed";')).toBeTrue();
+});

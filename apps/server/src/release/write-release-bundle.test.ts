@@ -55,3 +55,13 @@ test.each([
     expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
   },
 );
+
+test.each([
+  { kind: 'release', isTestBuild: false },
+  { kind: 'test', isTestBuild: true },
+])('it keeps the message of each failed invariant in the $kind bundle', async (row) => {
+  const bundle = await readTestBundle(row.isTestBuild);
+  const mainText = await Bun.file(bundle.entry).text();
+
+  expect(mainText.includes('isProduction = false, prefix = "Invariant failed";')).toBeTrue();
+});

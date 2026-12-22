@@ -5,6 +5,9 @@ export function buildGatewayCompileArgs(entry: string, outfile: string): string[
     'build',
     '--compile',
     '--target=bun-linux-x64',
+
+    // tiny-invariant drops each message in a production build, and the log reports that message
+    '--development',
     '--define',
     'NIXIE_TEST_BUILD=false',
     entry,

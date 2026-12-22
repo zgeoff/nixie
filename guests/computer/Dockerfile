@@ -26,8 +26,9 @@
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
+# --development, because tiny-invariant drops each message in a production build
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build guests/computer/src/main.ts --target bun --external playwright-core --outfile /out/computer.js \
+  && bun build guests/computer/src/main.ts --target bun --development --external playwright-core --outfile /out/computer.js \
   && bun build guests/computer/src/shell/bridge-main.ts --target bun --outfile /out/bridge.js \
   && cp -rL guests/computer/node_modules/playwright-core /out/playwright-core
 

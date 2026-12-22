@@ -15,6 +15,7 @@ export async function readBackupJobBundle(): Promise<string> {
         entrypoints: [join(repoRoot, 'apps', 'backup-job', 'src', 'main.ts')],
         target: 'bun',
         define: { NIXIE_TEST_BUILD: 'false' },
+        development: true,
         outdir: building,
         naming: 'main.js',
       });

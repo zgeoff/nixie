@@ -7,7 +7,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
-    "build": "bun build src/main.ts --target=bun --define NIXIE_TEST_BUILD=false --outfile dist/main.js",
+    "build": "bun build src/main.ts --target=bun --development --define NIXIE_TEST_BUILD=false --outfile dist/main.js",
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
