@@ -80,6 +80,36 @@ test.each<QuotingCall>([
       }),
     message: 'Bearer [secret removed] may not do this',
   },
+  {
+    title: 'a destroy',
+    procedure: 'imps/destroy',
+    call: (port) => port.removeImp('shed'),
+    message: 'Bearer [secret removed] may not do this',
+  },
+  {
+    title: 'a sleep',
+    procedure: 'imps/sleep',
+    call: (port) => port.sleepImp('shed'),
+    message: 'Bearer [secret removed] may not do this',
+  },
+  {
+    title: 'a read of an imp',
+    procedure: 'imps/get',
+    call: (port) => port.readImpState('shed'),
+    message: 'Bearer [secret removed] may not do this',
+  },
+  {
+    title: 'a list of the imps',
+    procedure: 'imps/list',
+    call: (port) => port.listImps(),
+    message: 'Bearer [secret removed] may not do this',
+  },
+  {
+    title: 'a command that gets no ticket',
+    procedure: 'exec/ticket',
+    call: (port) => port.openExec('shed', ['true'], { env: {}, killGraceMs: 0 }),
+    message: 'Bearer [secret removed] may not do this',
+  },
 ])('it cuts a token of 6 characters from the error of $title and from its cause', async (row) => {
   const ctx = await setupTest();
 
