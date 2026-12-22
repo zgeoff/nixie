@@ -5,6 +5,7 @@ import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { QuestionID, Ruling } from '../../types.ts';
 import { buildTestCourier } from '../test-utils/build-test-courier.ts';
 import type { CourierRequest, Mailbox } from '../test-utils/build-test-courier.ts';
@@ -197,15 +198,15 @@ test.each(['restart', 'crash'] as const)(
 
     await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
+    await waitForQuiet();
+
     const ask = await ctx.readNextAsk();
 
     ctx.mailbox.deliver = ctx.hangUntilCut;
 
     await ctx.answer(ask, 'approve', '4521');
 
-    await waitFor(() => {
-      expect(ctx.mailbox.requests).toHaveLength(2);
-    });
+    await waitForQuiet();
 
     ctx.mailbox.deliver = () => Promise.resolve('msg-1');
 
@@ -213,9 +214,7 @@ test.each(['restart', 'crash'] as const)(
 
     restarted.clock.advance(300_000);
 
-    await waitFor(() => {
-      expect(ctx.mailbox.requests).toHaveLength(3);
-    });
+    await waitForQuiet();
 
     expect(ctx.mailbox.requests.map((request) => request.given)).toStrictEqual([
       null,
