@@ -28,8 +28,8 @@ metadata:
 
 - Put a test that kills the real nixie in `apps/nixie/e2e/`. Give any other test file the `.heavy`
   suffix when its tests need a process of their own to be killed, stop on a signal, exit or start
-  up, or when they drive a whole nixie. You'd make it an `e2e` test by the "Where each test runs"
-  table in the `testing` skill.
+  up, or when they drive a whole nixie. By the "Where each test runs" table in the `testing` skill,
+  you'd make such a file an `e2e` test.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
