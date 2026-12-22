@@ -98,6 +98,7 @@ test('it queues a send, due when its intent was committed', async () => {
     given_event_id: null,
     uses: null,
     retry: '{"kind":"with-key","windowMs":60000}',
+    found_missing: 0,
   });
 });
 

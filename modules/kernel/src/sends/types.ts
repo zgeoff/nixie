@@ -162,6 +162,9 @@ export interface SendsTables {
 
     // the retry rule the operation had when the send was queued, as JSON, or null when none was kept
     retry: string | null;
+
+    // 1 while a probe's answer that the last attempt never arrived still holds
+    found_missing: number;
   };
 }
 

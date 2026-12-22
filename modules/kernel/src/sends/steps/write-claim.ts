@@ -98,7 +98,7 @@ export async function writeClaim(
 
   const isBarred = isRepeatBarred({
     retry,
-    hasProbe: send.probe !== undefined,
+    isFoundMissing: row.found_missing === 1,
     unknownStreak: row.unknown_streak,
   });
 

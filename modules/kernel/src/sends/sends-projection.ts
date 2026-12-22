@@ -103,6 +103,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           given_event_id: null,
           uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
           retry: queued.retry === undefined ? null : JSON.stringify(queued.retry),
+          found_missing: 0,
         })
         .execute();
     })
@@ -115,6 +116,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .set((eb) => ({
           attempts: eb('attempts', '+', 1),
           last_attempt_at_ms: restored.takenAtMs,
+          found_missing: 0,
           key_first_attempt_at_ms: eb.fn.coalesce(
             'key_first_attempt_at_ms',
             eb.val(restored.takenAtMs),
@@ -179,6 +181,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           attempts: started.attempt,
           next_attempt_at_ms: null,
           last_attempt_at_ms: event.atMs,
+          found_missing: 0,
           key_first_attempt_at_ms: eb.fn.coalesce('key_first_attempt_at_ms', eb.val(event.atMs)),
         }))
         .where('send_id', '=', sendID)
@@ -211,7 +214,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         next_attempt_at_ms: unknown.probeAtMs,
       });
     })
-    .with('kernel.send-probed', () => update({ next_attempt_at_ms: null }))
+    .with('kernel.send-probed', (kind) =>
+      update({
+        next_attempt_at_ms: null,
+        found_missing: sendClearSchemas[kind].parse(clear).found === 'missing' ? 1 : 0,
+      }),
+    )
     .with('kernel.send-outcome', (kind) =>
       update({
         state: sendClearSchemas[kind].parse(clear).kind,

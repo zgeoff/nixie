@@ -172,4 +172,9 @@ async function addQuestionAskedAt(db: Kysely<unknown>): Promise<void> {
 
 async function addSendRetry(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable('kernel_sends').addColumn('retry', 'text').execute();
+
+  await db.schema
+    .alterTable('kernel_sends')
+    .addColumn('found_missing', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
 }

@@ -20,8 +20,11 @@ async function setupTest() {
   // attempt, or asks before each new post.
   const policy = { isBroken: false, asksBeforeNew: false };
 
+  // What the service says when nixie asks it whether it has a post.
+  const service: { looked: ProbeResult<null> } = { looked: { kind: 'landed', sent: null } };
+
   // Each call defines the feature again, as a new process does. A rule given here takes the place of
-  // the one post.never-retried and post.repeatable each have.
+  // the one post.never-retried, post.repeatable and post.probed each have.
   const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
@@ -96,9 +99,8 @@ async function setupTest() {
         'post.repeatable': buildDeliver(changedRule ?? { kind: 'repeatable' }),
         'post.never-retried': buildDeliver(changedRule ?? { kind: 'never' }),
 
-        // The service has every post that nixie asks it about.
-        'post.probed': buildDeliver({ kind: 'never' }, () =>
-          Promise.resolve({ kind: 'landed', sent: null }),
+        'post.probed': buildDeliver(changedRule ?? { kind: 'never' }, () =>
+          Promise.resolve(service.looked),
         ),
       },
     });
@@ -132,6 +134,7 @@ async function setupTest() {
     ...testHost,
     buildPost,
     policy,
+    service,
     requests,
     owner,
     post: (text: string, waitForOutcomeMs: number) =>
@@ -670,3 +673,62 @@ test('it asks the owner, and sends nothing more, when an operation that could re
     requests: ctx.requests.length,
   }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
 });
+
+test.each([
+  {
+    title:
+      'asks the owner, and sends nothing more, when the service could not say whether it has a post',
+    looked: { kind: 'unknown' },
+    questions: ['unknown-send'],
+    requests: 1,
+  },
+  {
+    title: 'sends a post again that the service said it never got',
+    looked: { kind: 'missing' },
+    questions: [],
+    requests: 2,
+  },
+] as const)(
+  'it $title, though its operation may no longer repeat as the post waits to go again',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.service.looked = row.looked;
+
+    // Queued under a rule that allows a repeat, by a start that has one.
+    const first = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
+
+    await first.capability().act('post.probed', { text: 'north' });
+
+    await waitForQuiet();
+
+    ctx.reply(500);
+
+    await waitForQuiet();
+
+    ctx.policy.isBroken = true;
+
+    // Past the time before nixie asks the service about a post.
+    first.clock.advance(60_000);
+
+    await waitForQuiet();
+
+    const waiting = await ctx.readSend(first);
+
+    ctx.policy.isBroken = false;
+
+    const second = await first.crash([ctx.buildPost({ kind: 'never' })]);
+
+    second.clock.advance(1_800_000);
+
+    await waitForQuiet();
+
+    const questions = await ctx.readOpenQuestions(second);
+
+    expect({
+      waiting: waiting.state,
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ waiting: 'queued', questions: [...row.questions], requests: row.requests });
+  },
+);
