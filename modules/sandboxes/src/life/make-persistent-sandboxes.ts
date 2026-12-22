@@ -117,7 +117,10 @@ export function makePersistentSandboxes(
           }
 
           // The key may be given up during that wait.
-          const current = sleeping === null ? noted : await readCurrent(key);
+          const free = sleeping === null ? noted : await readCurrent(key);
+
+          const current = await resolveUsable(life, kind, free, options.signal);
+
           const reply = kind.answer;
 
           const answer: AnswerGuest | null =
@@ -215,6 +218,31 @@ async function waitForTurn(before: Promise<unknown>, signal?: AbortSignal): Prom
 
   signal?.removeEventListener('abort', onAbort);
   signal?.throwIfAborted();
+}
+
+// The sandbox to use, past a sleep that may still land on it. One with nothing to carry over is given
+// up, and one whose files matter is waited for.
+async function resolveUsable(
+  life: SandboxLife,
+  kind: PersistentKind,
+  noted: NotedSandbox | null,
+  signal?: AbortSignal,
+): Promise<NotedSandbox | null> {
+  const late = noted === null ? undefined : life.lateSleeps.get(noted.id);
+
+  if (noted === null || late === undefined) {
+    return noted;
+  }
+
+  if (kind.carryOver === null) {
+    await life.notes.leaving(noted.id);
+
+    return null;
+  }
+
+  await waitWithin(late, { clock: life.clock, limitMs: RUNTIME_WAIT_MS, signal });
+
+  return noted;
 }
 
 interface ReadyRequest {
