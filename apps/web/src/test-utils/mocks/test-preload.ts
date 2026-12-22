@@ -44,6 +44,18 @@ globalThis.happyDOM.settings.fetch.interceptor = {
 createRoot(globalThis.document).unmount();
 addMockHandlers(...handlers);
 
+// React holds a route's first render until its stylesheet and the preload of it load. happy-dom loads
+// no file here, so it reports each one as loaded, and it never fires `load` on a preload link.
+globalThis.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+
+new MutationObserver((mutations) => {
+  for (const node of mutations.flatMap((mutation) => [...mutation.addedNodes])) {
+    if (node instanceof HTMLLinkElement && node.rel === 'preload') {
+      node.dispatchEvent(new Event('load'));
+    }
+  }
+}).observe(globalThis.document, { childList: true, subtree: true });
+
 afterEach(() => {
   store.reset();
   connectionStore.reset();
