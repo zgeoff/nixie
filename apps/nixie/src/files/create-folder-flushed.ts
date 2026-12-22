@@ -1,26 +1,22 @@
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { writeFolderFlushed } from './write-folder-flushed.ts';
 
-// Makes the folder and each missing one above it, and resolves once their names are on the disk.
+// Makes the folder and each missing one above it, and resolves once their names are on the disk. One
+// already there gets its name flushed too, because a stopped process may have made it and not done so.
+// No name higher up can be missing, because each is flushed before a folder goes in under it.
 export async function createFolderFlushed(
   path: string,
   flushFolder: typeof writeFolderFlushed,
 ): Promise<void> {
-  const firstMade = await mkdir(path, { recursive: true });
+  const folder = resolve(path);
+  const parent = dirname(folder);
 
-  if (firstMade === undefined) {
-    return;
+  if (!existsSync(folder)) {
+    await createFolderFlushed(parent, flushFolder);
+    await mkdir(folder, { recursive: true });
   }
-
-  const top = dirname(resolve(firstMade));
-  let parent = dirname(resolve(path));
 
   await flushFolder(parent);
-
-  while (parent !== top && parent !== dirname(parent)) {
-    parent = dirname(parent);
-
-    await flushFolder(parent);
-  }
 }

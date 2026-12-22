@@ -1,23 +1,35 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { expect, test } from 'bun:test';
+import { mkdirSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createFolderStorage } from '@heynixie/files';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { openNodeFolder } from './open-node-folder.ts';
 import { writeFolderFlushed } from './write-folder-flushed.ts';
 
 function setupTest() {
-  const path = mkdtempSync(join(tmpdir(), 'nixie-folder-'));
-
-  onTestFinished(() => {
-    rmSync(path, { recursive: true, force: true });
-  });
-
+  const path = createTempDir('nixie-folder').path;
   const bytesPath = join(path, 'bytes');
   const folder = openNodeFolder(bytesPath);
 
+  // Each folder that a write through openCounted flushed, with what it held then.
+  const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
+
   return {
     path,
+    bytesPath,
+    flushed,
+
+    // The storage at a path, whose folder flushes are kept in flushed.
+    openCounted: (countedPath: string) =>
+      createFolderStorage(
+        openNodeFolder(countedPath, async (flushedPath) => {
+          const names = readdirSync(flushedPath).toSorted();
+
+          await writeFolderFlushed(flushedPath);
+
+          flushed.push({ folder: flushedPath, names });
+        }),
+      ),
     folder,
     storage: createFolderStorage(folder),
 
@@ -71,30 +83,29 @@ test('it removes a file and the part of it that a stopped write left', async () 
   expect(ctx.readNames()).toStrictEqual([]);
 });
 
-test('it flushes the folders it made, then the folder once a file has its name, before the write returns', async () => {
+test('it flushes the folder above each one it makes, then the folder once a file has its name, before the write returns', async () => {
   const ctx = setupTest();
-  const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
+  const kept = join(ctx.path, 'kept');
 
-  const folder = openNodeFolder(join(ctx.path, 'kept', 'bytes'), async (path) => {
-    const names = readdirSync(path);
+  await ctx.openCounted(join(kept, 'bytes')).write('fle-1', Uint8Array.from([1]));
 
-    await writeFolderFlushed(path);
-
-    flushed.push({ folder: path, names });
-  });
-
-  const storage = createFolderStorage(folder);
-
-  await storage.write('fle-1', Uint8Array.from([1]));
-  await storage.write('fle-2', Uint8Array.from([2]));
-
-  expect(flushed).toStrictEqual([
-    { folder: join(ctx.path, 'kept'), names: ['bytes'] },
+  expect(ctx.flushed).toStrictEqual([
+    { folder: dirname(ctx.path), names: expect.any(Array) },
     { folder: ctx.path, names: ['kept'] },
-    { folder: join(ctx.path, 'kept', 'bytes'), names: ['fle-1'] },
-    {
-      folder: join(ctx.path, 'kept', 'bytes'),
-      names: expect.toIncludeSameMembers(['fle-1', 'fle-2']),
-    },
+    { folder: kept, names: ['bytes'] },
+    { folder: join(kept, 'bytes'), names: ['fle-1'] },
+  ]);
+});
+
+test('it flushes the folder above one that was already there, whose name a stopped write may have left unflushed', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.bytesPath);
+
+  await ctx.openCounted(ctx.bytesPath).write('fle-1', Uint8Array.from([1]));
+
+  expect(ctx.flushed).toStrictEqual([
+    { folder: ctx.path, names: ['bytes'] },
+    { folder: ctx.bytesPath, names: ['fle-1'] },
   ]);
 });

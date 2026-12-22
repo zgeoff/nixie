@@ -1,36 +1,44 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { writeFolderFlushed } from '../files/write-folder-flushed.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
 function setupTest() {
-  const path = mkdtempSync(join(tmpdir(), 'nixie-missing-files-'));
+  const path = createTempDir('nixie-missing-files').path;
+  const from = join(path, 'saved');
+  const to = join(path, 'files');
 
-  onTestFinished(() => {
-    rmSync(path, { recursive: true, force: true });
-  });
-
-  return { from: join(path, 'saved'), path, to: join(path, 'files') };
-}
-
-test('it flushes the folder it made, then the folder once the restored files have their names, before it returns', async () => {
-  const ctx = setupTest();
+  // Each folder that the restore flushed, with what it held then.
   const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
 
+  return {
+    path,
+    from,
+    to,
+    flushed,
+    writeMissing: () =>
+      writeMissingFiles(from, to, async (flushedPath) => {
+        const names = readdirSync(flushedPath).toSorted();
+
+        await writeFolderFlushed(flushedPath);
+
+        flushed.push({ folder: flushedPath, names });
+      }),
+  };
+}
+
+test('it flushes the folder above, then the folder once the restored files have their names, when a stopped restore had made it', async () => {
+  const ctx = setupTest();
+
   mkdirSync(ctx.from);
+  mkdirSync(ctx.to);
   writeFileSync(join(ctx.from, 'fle-1'), 'a picture of the beans');
 
-  await writeMissingFiles(ctx.from, ctx.to, async (path) => {
-    const names = readdirSync(path).toSorted();
+  await ctx.writeMissing();
 
-    await writeFolderFlushed(path);
-
-    flushed.push({ folder: path, names });
-  });
-
-  expect(flushed).toStrictEqual([
+  expect(ctx.flushed).toStrictEqual([
     { folder: ctx.path, names: ['files', 'saved'] },
     { folder: ctx.to, names: ['fle-1'] },
   ]);
