@@ -87,6 +87,34 @@ jobs:
       - name: Docker tests
         run: bun run test:docker
 
+  # the tests that kill the real program at a named moment and start it again
+  test-e2e:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-e2e'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Pull the image the tests run their containers from
+        run: bun run --silent ci:test-docker:pull-image
+
+      - name: End-to-end tests
+        run: bun run test:e2e
+
   test-browser:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-browser'] }}
