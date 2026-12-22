@@ -1,4 +1,3 @@
-// The old sandboxes name theirs nixie-<hex>, so neither ever takes the other's name.
 const NAME_PREFIX = 'nixie-sbx-';
 
 // impd takes at most this many lowercase letters, digits and hyphens.

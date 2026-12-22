@@ -1,116 +1,105 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
-import {
-  GUEST_TOOL_PORT,
-  STOP_GRACE_MS,
-  requireSandboxSpec,
-  startExecStream,
-} from '@heynixie/sandbox';
+import { existsSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { STOP_GRACE_MS, requireSandboxSpec, startExecStream } from '@heynixie/sandbox';
 import type {
+  AnswerGuest,
   ExecStream,
+  Guest,
   ProcessIO,
-  Sandbox,
-  SandboxAdapter,
-  SandboxSpec,
+  SandboxRuntime,
   SpawnSpec,
-  ToolTargetResolver,
 } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 
-// Sandboxes that isolate nothing: each is a folder, and each spawn is a process of this host whose
-// requests reach the tool target alone. What only isolation gives, such as a memory limit, needs the
-// Docker sandboxes.
-export function startProcessSandboxes(toolTarget: ToolTargetResolver): SandboxAdapter {
-  const held = new Map<string, Sandbox>();
+export interface ProcessSandboxes extends SandboxRuntime {
+  // Whether a sandbox was made under the ID and is not destroyed, by this process or an earlier one.
+  readonly probeHeld: (id: string) => boolean;
+}
 
-  const create = async (spec: SandboxSpec): Promise<Sandbox> => {
-    requireSandboxSpec(spec);
-    invariant(spec.toolRoute, 'a process sandbox always has a tool route');
+// What this process runs for one awake sandbox.
+interface AwakeSandbox {
+  // The server that runs the sandbox's answer, or null for a sandbox with none.
+  readonly server: Bun.Server<undefined> | null;
+  readonly streams: Set<ExecStream>;
+}
 
-    const sandbox = await createProcessSandbox(spec, toolTarget, (id) => {
-      held.delete(id);
-    });
+// A runtime whose sandboxes isolate nothing: each is a folder, and each spawn is a process of this
+// host whose requests reach the sandbox's answer alone. The folders lie in the given one, and
+// outlive the process that made them, as sandboxes do. What only isolation gives, such as a memory limit, needs the Docker runtime.
+export function startProcessSandboxes(folder: string): ProcessSandboxes {
+  const awake = new Map<string, AwakeSandbox>();
 
-    held.set(sandbox.id, sandbox);
+  const toFolder = (id: string): string => join(folder, `nixie-process-sandbox-${id}`);
 
-    return sandbox;
+  const wake = (id: string, answer: AnswerGuest | null): Guest => {
+    const sandbox = awake.get(id) ?? { server: serveAnswer(answer), streams: new Set() };
+
+    awake.set(id, sandbox);
+
+    return buildProcessGuest(toFolder(id), sandbox);
+  };
+
+  const rest = async (id: string): Promise<void> => {
+    const sandbox = awake.get(id);
+
+    awake.delete(id);
+
+    await Promise.all([...(sandbox?.streams ?? [])].map((stream) => stream.stop()));
+    await sandbox?.server?.stop(true);
   };
 
   return {
-    create,
-    removeOwned: async (owner) => {
-      const owned = [...held.values()].filter((sandbox) => sandbox.spec.owner === owner);
+    networks: ['none'],
+    probeHeld: (id) => existsSync(toFolder(id)),
+    create: async (id, spec, answer) => {
+      requireSandboxSpec(spec);
 
-      await Promise.all(owned.map((sandbox) => sandbox.destroy()));
+      await mkdir(toFolder(id));
 
-      return owned.length;
+      return wake(id, answer);
     },
-    checkRuntime: () => Promise.resolve({ isReady: true, reason: null }),
+    open: (id, _spec, answer) => {
+      const guest = existsSync(toFolder(id)) ? wake(id, answer) : null;
+
+      return Promise.resolve(guest);
+    },
+    sleep: rest,
+    destroy: async (id) => {
+      await rest(id);
+      await rm(toFolder(id), { recursive: true, force: true });
+    },
   };
 }
 
-async function createProcessSandbox(
-  spec: SandboxSpec,
-  toolTarget: ToolTargetResolver,
-  onDestroyed: (id: string) => void,
-): Promise<Sandbox> {
-  const id = crypto.randomUUID();
-  const target = toolTarget({ id, owner: spec.owner });
+function serveAnswer(answer: AnswerGuest | null): Bun.Server<undefined> | null {
+  return answer === null
+    ? null
+    : Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer });
+}
 
-  invariant('path' in target, 'a process sandbox reaches its tool target only through a socket');
-
-  const folder = await mkdtemp(join(tmpdir(), 'nixie-process-sandbox-'));
-
-  const socketPath = target.path;
-
-  // where each file copied in lies on this host, by its path in the sandbox
-  const hostPaths = new Map<string, string>();
-  const running = new Set<ExecStream>();
-
-  const removal: { done: Promise<void> | null } = { done: null };
-
-  const destroy = async (): Promise<void> => {
-    await Promise.all([...running].map((stream) => stream.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-
-    onDestroyed(id);
-  };
-
+function buildProcessGuest(folder: string, sandbox: AwakeSandbox): Guest {
   return {
-    id,
-    spec,
     copyIn: async (files) => {
       for (const file of files) {
         const hostPath = join(folder, file.path);
 
         await mkdir(dirname(hostPath), { recursive: true });
         await writeFile(hostPath, file.content);
-
-        hostPaths.set(file.path, hostPath);
       }
     },
     spawn: (command) => {
-      invariant(removal.done === null, 'the process sandbox is destroyed');
-
-      const argv = buildHostArgv(command.argv, hostPaths, socketPath);
+      const argv = resolveHostArgv(command.argv, folder, sandbox.server?.port ?? null);
       const stream = startExecStream(spawnProcess(argv, command, folder), command.maxMessageBytes);
 
-      running.add(stream);
+      sandbox.streams.add(stream);
 
       return Promise.resolve(stream);
     },
-    toolRoute: () => Promise.resolve({ url: `http://127.0.0.1:${String(GUEST_TOOL_PORT)}` }),
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
     exec: rejectUnheld,
     copyOut: rejectUnheld,
     readFilePaths: rejectUnheld,
-    destroy: () => {
-      removal.done ??= destroy();
-
-      return removal.done;
-    },
   };
 }
 
@@ -121,19 +110,23 @@ const ROUTE_FILE = import.meta.url.endsWith('.ts')
 
 const ROUTE_PRELOAD = new URL(ROUTE_FILE, import.meta.url).pathname;
 
-// Points the argument that names a copied file at the host's copy, and loads the tool route into
-// the Bun process that runs it.
-function buildHostArgv(
+// Points the argument that names a copied file at the host's copy, and loads the route to the
+// answer into the Bun process that runs it.
+function resolveHostArgv(
   argv: readonly string[],
-  hostPaths: ReadonlyMap<string, string>,
-  socketPath: string,
+  folder: string,
+  answerPort: number | null,
 ): readonly string[] {
   return argv.flatMap((argument) => {
-    const hostPath = hostPaths.get(argument);
+    const hostPath = join(folder, argument);
 
-    return hostPath === undefined
-      ? [argument]
-      : [`--preload=${ROUTE_PRELOAD}`, hostPath, socketPath];
+    if (!isAbsolute(argument) || !existsSync(hostPath)) {
+      return [argument];
+    }
+
+    invariant(answerPort !== null, 'a process sandbox runs a script only beside an answer');
+
+    return [`--preload=${ROUTE_PRELOAD}`, hostPath, String(answerPort)];
   });
 }
 

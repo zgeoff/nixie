@@ -122,8 +122,8 @@ function readMessage(error: unknown): string {
 // v1 gave a guest this long to end a request after the abort, and to stop.
 const ABORT_WAIT_MS = 5000;
 
-// The guest's own stop may never end, so the request waits for it at most ABORT_WAIT_MS. The
-// sandbox removes a guest whose stop it abandoned.
+// The guest's own stop may never end, so the request waits for it at most ABORT_WAIT_MS. A guest
+// whose stop was abandoned ends with its sandbox.
 async function stopWithinWait(channel: GuestChannel, clock: Clock): Promise<void> {
   const limit = new AbortController();
 

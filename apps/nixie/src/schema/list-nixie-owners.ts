@@ -14,8 +14,8 @@ const LISTED_RUNTIME: SandboxRuntime = {
   destroy: refuseListed,
 };
 
-// Each service's owner migrates before the features, as a start installs it. A start with a code
-// image also turns on the sandboxes service, so the list holds its owner too.
+// Each service's owner migrates before the features, as a start installs it. A start with a
+// model also turns on the sandboxes service, so the list holds its owner too.
 export function listNixieOwners(): readonly OwnerSchema[] {
   const built = buildNixieFeatures(LISTED_ACTORS);
   const coding = sandboxes.create({ runtime: LISTED_RUNTIME, onFailure: () => {} });

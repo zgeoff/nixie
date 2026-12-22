@@ -1,12 +1,15 @@
 // The entry of the test build that rig.config.ts declares. It starts what main.ts starts, and kills
-// it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The guests
-// run as processes of this host and the model's code in Docker, because the tests have no impd.
+// it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The model's
+// requests run as processes of this host and the model's code in Docker, because the tests have no impd.
 import { writeSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Guest } from '@heynixie/sandbox';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { runNixieCommand } from '../../run-nixie-command.ts';
+import { readGuestScript } from '../../start/read-guest-script.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
+import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { startProcessSandboxes } from '../start-process-sandboxes.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { formatKillLine } from './format-kill-line.ts';
@@ -53,47 +56,42 @@ process.exitCode = await runNixieCommand({
   },
   stopRequested,
   clock,
-  modelPorts: {
-    openSandboxes: (toolTarget) =>
-      Promise.resolve({
-        ...startProcessSandboxes(toolTarget),
-        addImage: () => Promise.resolve(),
-      }),
-    openRuntime: async () => {
-      const docker = startDockerRuntime({
-        dockerPath: 'docker',
-        relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
+  openRuntime: async (_settings, images) => {
+    // beside the store, so whoever removes the store removes them
+    const processes = startProcessSandboxes(dirname(process.env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
-        // the root and the folders that the code image's VM gives the model's code
-        root: { writablePaths: ['/work', '/opt/nixie'] },
-      });
+    if (images.code === null) {
+      return processes;
+    }
 
-      return {
-        ...docker,
-        create: async (id, spec, answer) => {
-          // printed first, so a test can find and remove a container this process leaves behind
-          console.log(`making sandbox ${id}`);
+    const docker = startDockerRuntime({
+      dockerPath: 'docker',
+      relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
 
-          // nixie asks for the code image by the name impd holds it under, which Docker lacks
-          const image = process.env['NIXIE_CODE_IMAGE'] ?? spec.image;
+      // the root and the folders that the code image's VM gives the model's code
+      root: { writablePaths: ['/work', '/opt/nixie'] },
+    });
 
-          const guest = await docker.create(id, { ...spec, image }, answer);
+    const code: SandboxRuntime = {
+      ...docker,
+      create: async (id, spec, answer) => {
+        // printed first, so a test can find and remove a container this process leaves behind
+        console.log(`making sandbox ${id}`);
 
-          return printCommands(id, guest);
-        },
-        open: async (id, spec, answer) => {
-          const guest = await docker.open(id, spec, answer);
+        const guest = await docker.create(id, spec, answer);
 
-          return guest === null ? null : printCommands(id, guest);
-        },
-      };
-    },
-    readGuestScript: async () => {
-      const bytes = await Bun.file(join(import.meta.dir, 'model-guest.js')).arrayBuffer();
+        return printCommands(id, guest);
+      },
+      open: async (id, spec, answer) => {
+        const guest = await docker.open(id, spec, answer);
 
-      return new Uint8Array(bytes);
-    },
+        return guest === null ? null : printCommands(id, guest);
+      },
+    };
+
+    return buildSplitRuntime({ processes, code, images });
   },
+  readGuestScript,
 });
 
 process.exit();

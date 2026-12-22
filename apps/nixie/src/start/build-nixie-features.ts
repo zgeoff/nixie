@@ -1,4 +1,4 @@
-import type { ModelProvider } from '@heynixie/agent';
+import type { Harness, SendOut } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -7,10 +7,13 @@ import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
+import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
@@ -24,10 +27,16 @@ import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
-// chooses another, and how a profile becomes a provider.
+// chooses another, and how a request on a profile goes out.
 export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+
+  // Adds the deployment's key to a request on its way out.
+  readonly send: SendOut;
+  readonly harness: Harness<ProviderProfile>;
+
+  // The sandboxes the harness sends from. Left out for a harness that opens none.
+  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: SandboxRuntime };
 }
 
 type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
@@ -151,7 +160,12 @@ export function assembleNixieFeatures(
     model:
       options.model === null
         ? null
-        : { readRole: parts.modelChoice.readRole, makeProvider: options.model.makeProvider },
+        : {
+            readRole: parts.modelChoice.readRole,
+            send: options.model.send,
+            harness: options.model.harness,
+            guest: options.model.sandboxes?.kind ?? null,
+          },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signIn.readDeviceName,
   };
@@ -184,7 +198,7 @@ export function assembleNixieFeatures(
     vault: parts.vault,
     search: searching,
     services: [
-      ...buildNixieServices(options.zone(), options.codeRunner),
+      ...buildNixieServices(options.zone(), pickSandboxRuntime(options)),
       searching,
       parts.files,
       parts.vault,
@@ -192,6 +206,21 @@ export function assembleNixieFeatures(
       assistant.agent,
     ] as const,
   };
+}
+
+// The one service runs the sandboxes of the model and of its code, so both name one runtime.
+function pickSandboxRuntime(
+  options: Pick<NixieFeatureOptions, 'model' | 'codeRunner'>,
+): SandboxRuntime | null {
+  const forModel = options.model?.sandboxes?.runtime ?? null;
+  const forCode = options.codeRunner?.runtime ?? null;
+
+  invariant(
+    forModel === null || forCode === null || forModel === forCode,
+    'the model and its code run on one sandbox runtime',
+  );
+
+  return forModel ?? forCode;
 }
 
 // The features that the capabilities table types against, built before it.

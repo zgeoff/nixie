@@ -64,7 +64,8 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
           },
           contextWindow: 200_000,
         },
-        makeProvider: () => scripted.provider,
+        send: fetch,
+        harness: () => scripted.provider,
       },
     },
   });

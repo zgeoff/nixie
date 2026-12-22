@@ -7,8 +7,7 @@ export async function removeContainer(dockerPath: string, name: string): Promise
     return;
   }
 
-  // Another rm of the same container, such as a claim's beside a run's own destroy, got there
-  // first: the container is going, so wait until it is gone.
+  // Another rm of the same container, such as a second destroy's, got there first: the container is going, so wait until it is gone.
   if (outcome.stderr.includes('is already in progress')) {
     await waitUntilRemoved(dockerPath, name);
 

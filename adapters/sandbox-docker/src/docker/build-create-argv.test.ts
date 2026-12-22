@@ -3,7 +3,7 @@ import { buildCreateArgv } from './build-create-argv.ts';
 
 test('it creates a container with no network, a read-only root, no capability and the limits', () => {
   const argv = buildCreateArgv(
-    { name: 'nixie-sandbox-garden', label: 'nixie.sandbox.owner=model-guest' },
+    { name: 'nixie-sandbox-garden', label: 'nixie.sandboxes.id=garden' },
     { image: 'garden@sha256:1234', limits: { vcpus: 1, memoryMiB: 256, diskMiB: 32 } },
     null,
   );
@@ -13,7 +13,7 @@ test('it creates a container with no network, a read-only root, no capability an
     '--name',
     'nixie-sandbox-garden',
     '--label',
-    'nixie.sandbox.owner=model-guest',
+    'nixie.sandboxes.id=garden',
     '--network',
     'none',
     '--read-only',
@@ -45,7 +45,7 @@ test('it creates a container with no network, a read-only root, no capability an
 
 test('it runs execs as root with only the powers to chown, switch user and signal, and the writable paths, for a root profile', () => {
   const argv = buildCreateArgv(
-    { name: 'nixie-sandbox-orchard', label: 'nixie.sandbox.owner=code-run' },
+    { name: 'nixie-sandbox-orchard', label: 'nixie.sandboxes.id=orchard' },
     { image: 'orchard@sha256:5678', limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 } },
     { writablePaths: ['/work', '/opt/nixie'] },
   );
@@ -55,7 +55,7 @@ test('it runs execs as root with only the powers to chown, switch user and signa
     '--name',
     'nixie-sandbox-orchard',
     '--label',
-    'nixie.sandbox.owner=code-run',
+    'nixie.sandboxes.id=orchard',
     '--network',
     'none',
     '--read-only',

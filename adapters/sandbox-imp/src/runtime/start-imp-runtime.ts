@@ -1,11 +1,10 @@
-import type { Guest, RuntimeSpec, SandboxRuntime, SandboxSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sandbox';
+import type { RuntimeSpec, SandboxRuntime } from '@heynixie/sandbox';
+import { GUEST_TOOL_PORT, requireSandboxSpec } from '@heynixie/sandbox';
 import { P, match } from 'ts-pattern';
 import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL } from '../constants.ts';
-import type { RouteRegistry } from '../routing/build-route-registry.ts';
 import { addPinnedImage } from '../sandbox/add-pinned-image.ts';
 import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
-import { buildImpSandbox } from '../sandbox/build-imp-sandbox.ts';
+import { buildImpGuest } from '../sandbox/build-imp-guest.ts';
 import type { ImpPolicyMode, ImpPort } from '../types.ts';
 import { buildAnswerRegistry } from './build-answer-registry.ts';
 import { pickNetworks } from './pick-networks.ts';
@@ -25,6 +24,13 @@ export interface ImpRuntimeOptions {
 export async function startImpRuntime(options: ImpRuntimeOptions): Promise<SandboxRuntime> {
   const features = await options.port.readFeatures();
 
+  // Without enforced egress, a guest that may hold the user's words reaches the network.
+  if (!features.isEgressEnforced) {
+    throw new Error(
+      'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+    );
+  }
+
   // A sandbox's disk may hold the user's files, which must stay out of impd's backups.
   if (!features.hasBackupOptOut) {
     throw new Error(BACKUP_OPT_OUT_REFUSAL);
@@ -37,17 +43,10 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
   const networks = pickNetworks(features);
   const answers = buildAnswerRegistry(options.port, GUEST_TOOL_PORT);
 
-  const routes: RouteRegistry = {
-    open: (name) => answers.reopen(name),
-    close: (name) => answers.hush(name),
-  };
-
   return {
     networks,
     create: async (id, spec, answer) => {
-      const full = toSandboxSpec(spec);
-
-      requireSandboxSpec(full);
+      requireSandboxSpec(spec);
 
       const policy = pickImpPolicy(spec, answer !== null, networks);
       const name = toImpName(id);
@@ -72,7 +71,7 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
         await answers.listen(name, answer);
       }
 
-      return buildGuest(options.port, routes, name, full);
+      return buildImpGuest({ port: options.port, answers, name });
     },
     open: async (id, spec, answer) => {
       pickImpPolicy(spec, answer !== null, networks);
@@ -93,7 +92,7 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
         await answers.listen(name, answer);
       }
 
-      return buildGuest(options.port, routes, name, toSandboxSpec(spec));
+      return buildImpGuest({ port: options.port, answers, name });
     },
     sleep: async (id) => {
       const name = toImpName(id);
@@ -111,10 +110,6 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
       await options.port.removeImp(name);
     },
   };
-}
-
-function toSandboxSpec(spec: RuntimeSpec): SandboxSpec {
-  return { image: spec.image, limits: spec.limits, owner: 'sandboxes', toolRoute: false };
 }
 
 // The service refuses at start a kind that needs a network the runtime lacks, or public network
@@ -138,25 +133,4 @@ function pickImpPolicy(
   }
 
   return mode;
-}
-
-// A guest has no say over its sandbox's life, so it gets no destroy.
-function buildGuest(port: ImpPort, routes: RouteRegistry, name: string, spec: SandboxSpec): Guest {
-  const sandbox = buildImpSandbox({
-    port,
-    routes,
-    guestToolPort: GUEST_TOOL_PORT,
-    killGraceMs: STOP_GRACE_MS,
-    id: name,
-    spec,
-  });
-
-  return {
-    exec: sandbox.exec,
-    spawn: sandbox.spawn,
-    copyIn: sandbox.copyIn,
-    copyOut: sandbox.copyOut,
-    readFilePaths: sandbox.readFilePaths,
-    readMemoryKills: sandbox.readMemoryKills,
-  };
 }

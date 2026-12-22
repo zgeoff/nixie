@@ -2,7 +2,7 @@
   "name": "@heynixie/sandbox",
   "version": "0.0.0",
   "private": true,
-  "description": "what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out",
+  "description": "what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

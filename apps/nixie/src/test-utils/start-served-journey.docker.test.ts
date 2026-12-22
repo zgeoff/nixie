@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -24,18 +25,23 @@ async function setupTest() {
     await rm(folder, { recursive: true, force: true });
   });
 
+  // as root with writable work folders, as the code image's VM runs it
+  const code = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
+
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
   const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
 
   return {
     writeModel: (turns: readonly JourneyTurn[]) =>
-      writeJourneyModel(folder, turns, { hasCode: true }),
+      writeJourneyModel(folder, turns, { code: code.runtime }),
     readTexts: readModelRequestTexts,
 
-    // Of the code sandboxes the model's nixie created, which the Docker runtime names after their
+    codeSandboxIDs: code.made,
+
+    // Of the code sandboxes that nixie created, which the Docker runtime names after their
     // IDs, the ones Docker still holds, stopped ones too, or only the running ones.
-    readCodeSandboxes: (model: JourneyModel, filter: 'all' | 'running') =>
+    readCodeSandboxes: (filter: 'all' | 'running') =>
       Bun.spawnSync([
         'docker',
         'ps',
@@ -49,7 +55,7 @@ async function setupTest() {
         .filter((line) => {
           const name = line.split(' ')[1] ?? '';
 
-          return model.codeSandboxIDs.some((id) => name === `nixie-sandboxes-${id}`);
+          return [...code.made].some((id) => name === `nixie-sandboxes-${id}`);
         })
         .map((line) => line.split(' ')[0]),
     start: async (port: number, model: JourneyModel) => {
@@ -177,7 +183,7 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
   await first.client(laptop.token).act('conversation.post', { text: 'Run the watering job.' });
 
   await waitFor(() => {
-    const [running] = ctx.readCodeSandboxes(model, 'running');
+    const [running] = ctx.readCodeSandboxes('running');
 
     invariant(running !== undefined, 'no code sandbox runs yet');
 
@@ -186,7 +192,7 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
 
   await first.stop();
 
-  const runningAfterStop = ctx.readCodeSandboxes(model, 'running');
+  const runningAfterStop = ctx.readCodeSandboxes('running');
 
   const second = await ctx.start(first.port, model);
 
@@ -205,8 +211,8 @@ test('it runs code the model started once, ends it at a clean stop, removes its 
 
   expect({
     runningAfterStop,
-    sandboxesCreated: model.codeSandboxIDs.length,
-    afterRestart: ctx.readCodeSandboxes(model, 'all'),
+    sandboxesCreated: ctx.codeSandboxIDs.size,
+    afterRestart: ctx.readCodeSandboxes('all'),
     requests: model.requests.length,
     isToldUnknown: (model.requests[1] ?? '').includes(
       'This call was interrupted, and nixie does not know whether it ran. Check before you call.',

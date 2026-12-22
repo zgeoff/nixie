@@ -1,4 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
@@ -8,7 +11,6 @@ import type { TestImpdOptions } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
-import { startImpSandboxes } from '../sandbox/start-imp-sandboxes.ts';
 import { startFakeImp } from '../test-utils/start-fake-imp.ts';
 import type { ImpForward } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
@@ -420,16 +422,175 @@ test('it names the image and its reference when impd refuses to add it', async (
   );
 });
 
-test('it leaves its imps alone when the old sandboxes remove the imps of an owner', async () => {
-  const ctx = await setupTest({ publicEgress: true });
+test('it refuses to start on an impd that does not enforce egress, naming the feature', async () => {
+  const ctx = await setupTest({});
+
+  const starting = startImpRuntime({
+    images: [],
+    port: {
+      ...ctx.imp.port,
+      readFeatures: async () => {
+        const features = await ctx.imp.port.readFeatures();
+
+        return { ...features, isEgressEnforced: false };
+      },
+    },
+  });
+
+  await expect(starting).rejects.toThrow(
+    'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+  );
+});
+
+test('it refuses to start on an impd that does not answer', async () => {
+  const ctx = await setupTest({});
+
+  ctx.imp.impd.fail('system/info', { status: 503, body: {} });
+
+  await expect(ctx.startRuntime()).rejects.toThrow('Service Unavailable');
+});
+
+test.each(['8.0.0', '10.0.0'])(
+  'it refuses to start on an impd of version %s, which imp client 9 does not speak',
+  async (version) => {
+    const imp = await startFakeImp({ version });
+
+    const starting = startImpRuntime({ port: imp.port, images: [] });
+
+    await expect(starting).rejects.toThrow(`impd ${version} does not speak imp client 9.`);
+  },
+);
+
+test("it fails a create that impd refuses with impd's code and message", async () => {
+  const ctx = await setupTest({});
   const runtime = await ctx.startRuntime();
 
-  await runtime.create('desk-1', ctx.specOf('none'), null);
+  ctx.imp.impd.fail('imps/create', {
+    code: 'PRECONDITION_FAILED',
+    status: 412,
+    message: 'Not possible on this host',
+  });
 
-  const old = startImpSandboxes({ port: ctx.imp.port, toolTarget: () => ({ path: '/none' }) });
+  await expect(runtime.create('desk-1', ctx.specOf('none'), null)).rejects.toThrow(
+    'impd refused the create: PRECONDITION_FAILED Not possible on this host',
+  );
+});
 
-  const removed = await Promise.all([old.removeOwned('sandboxes'), old.removeOwned('model-guest')]);
-  const name = await ctx.readImpName('desk-1');
+test('it refuses a spec under the smallest guest impd boots before it calls impd', async () => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
 
-  expect({ removed, name }).toStrictEqual({ removed: [0, 0], name: expect.any(String) });
+  const creating = runtime.create(
+    'desk-1',
+    { ...ctx.specOf('none'), limits: { vcpus: 1, memoryMiB: 256, diskMiB: 64 } },
+    null,
+  );
+
+  await expect(creating).rejects.toThrow('a sandbox needs at least 1024 MiB of disk, not 64');
+
+  expect(ctx.readInputs('imps/create')).toStrictEqual([]);
+});
+
+test("it names each field of the input that impd's check refuses", async () => {
+  const ctx = await setupTest({});
+
+  const creating = ctx.imp.port.createImp({
+    name: 'Not-A-Name',
+    image: 'nixie-guest',
+    vcpus: 1,
+    memoryMib: 256,
+    diskMib: 1024,
+    labels: { 'nixie-sandbox': 'desk-1' },
+    policy: 'none',
+  });
+
+  await expect(creating).rejects.toThrow(
+    'impd refused the create: BAD_REQUEST Input validation failed (name: must be a lowercase letter',
+  );
+});
+
+test('it carries framed messages on a spawn stream, and a stop sends SIGTERM', async () => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
+  const stream = await guest.spawn({ argv: ['cat'], maxMessageBytes: 1024 });
+
+  await stream.send(new TextEncoder().encode('sow the peas'));
+
+  const echoed = await stream.messages[Symbol.asyncIterator]().next();
+  const exit = await stream.stop();
+
+  const echoedText =
+    echoed.value instanceof Uint8Array ? new TextDecoder().decode(echoed.value) : null;
+
+  expect({
+    echoed: echoedText,
+    signal: exit.signal,
+    signals: ctx.imp.execs.map((exec) => exec.signals),
+  }).toStrictEqual({ echoed: 'sow the peas', signal: 'SIGTERM', signals: [['SIGTERM']] });
+});
+
+test('it cuts exec output past 1 MiB, and passes the command env alone', async () => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  const result = await guest.exec({
+    argv: ['head', '-c', '2000000', '/dev/zero'],
+    env: { HOME: '/tmp' },
+  });
+
+  expect({
+    length: result.stdout.bytes.length,
+    isCut: result.stdout.isCut,
+    env: ctx.imp.execs.map((exec) => exec.options.env),
+  }).toStrictEqual({ length: 1024 * 1024, isCut: true, env: [{ HOME: '/tmp' }] });
+});
+
+test('it copies a file in and back out, and lists it, through the guest', async () => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  const folder = mkdtempSync(join(tmpdir(), 'sandbox-imp-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  await guest.copyIn([
+    { path: join(folder, 'north/peas.txt'), content: new TextEncoder().encode('row 1') },
+  ]);
+
+  const [copied] = await guest.copyOut([join(folder, 'north/peas.txt')]);
+  const listed = await guest.readFilePaths(folder);
+
+  expect({ text: new TextDecoder().decode(copied?.content), listed }).toStrictEqual({
+    text: 'row 1',
+    listed: ['north/peas.txt'],
+  });
+});
+
+test('it refuses a guest path that climbs', async () => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  await expect(guest.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
+});
+
+test.each([
+  { memoryKills: 2, read: { kind: 'count', kills: 2 } },
+  { memoryKills: 'missing', read: { kind: 'unsupported' } },
+  { memoryKills: 'lost', read: { kind: 'failed' } },
+] as const)('it reads a guest whose memory kills are $memoryKills as $read.kind', async (row) => {
+  const ctx = await setupTest({});
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  ctx.imp.memoryKills = row.memoryKills;
+
+  const read = await guest.readMemoryKills();
+
+  expect(read).toStrictEqual(row.read);
 });

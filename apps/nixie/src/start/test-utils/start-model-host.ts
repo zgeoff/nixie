@@ -1,0 +1,122 @@
+import { onTestFinished } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { SendRequest } from '@heynixie/model-provider';
+import type { SandboxRuntime } from '@heynixie/sandbox';
+import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import invariant from 'tiny-invariant';
+import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
+import { readModelGuest } from '../../test-utils/read-model-guest.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import type { NixieModelPorts } from '../open-nixie-model.ts';
+import { openNixieModel } from '../open-nixie-model.ts';
+import { startNixieHost } from '../start-nixie-host.ts';
+import { systemIDs } from '../system-ids.ts';
+
+export interface ModelHostPlan {
+  readonly runtime: SandboxRuntime;
+
+  // What stands in for the provider, past the host's own key.
+  readonly send: SendRequest;
+
+  // Left out, the guest the release build writes.
+  readonly readGuestScript?: NixieModelPorts['readGuestScript'];
+}
+
+// Starts nixie on a store of its own with the model that its settings name, whose requests go out
+// from sandboxes of the given runtime. It stops when the test ends.
+export async function startModelHost(plan: ModelHostPlan) {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
+
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
+
+  const store = await writeInstalledStore(folder);
+
+  const clock = buildJourneyClock(Date.now());
+  const keyPath = join(folder, 'model.key');
+
+  await writeFile(keyPath, 'orchard-secret-key\n');
+
+  const opened = await openNixieModel(
+    {
+      profile: {
+        api: 'anthropic-messages',
+        model: 'claude-haiku-5-5',
+        baseURL: 'https://models.example.test/anthropic',
+        credential: { kind: 'api_key' },
+        effort: 'medium',
+        cacheLifetime: 'short',
+      },
+      contextWindow: 200_000,
+      keyPath,
+      impdURL: 'http://127.0.0.1:9',
+      impdTokenPath: join(folder, 'impd.token'),
+      image: TEST_IMAGE,
+      codeImage: null,
+    },
+    {
+      // only impd holds an image under nixie's name for it
+      openRuntime: (_settings, images) =>
+        Promise.resolve({
+          ...plan.runtime,
+          create: (id, spec, answer) =>
+            plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
+        }),
+      readGuestScript: plan.readGuestScript ?? readModelGuest,
+      send: plan.send,
+    },
+  );
+
+  const started = await startNixieHost(
+    { ...store, zone: 'UTC' },
+    {
+      ...opened,
+      clock,
+      ids: systemIDs,
+      onCommitHookError: (error: unknown) => {
+        throw error;
+      },
+    },
+  );
+
+  invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
+
+  stack.defer(async () => {
+    await started.nixie.stop();
+  });
+
+  const you = started.nixie.you;
+
+  return {
+    you,
+    clock,
+    readRetryWait: started.nixie.readRetryWait,
+    post: async (text: string) => {
+      const posted = await you.act('conversation.post', { text });
+
+      invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+      return posted.value.messageID;
+    },
+    readTexts: async () => {
+      const read = await you.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    },
+    readTranscript: async () => {
+      const read = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
+
+      return read.value;
+    },
+  };
+}

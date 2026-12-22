@@ -1,6 +1,7 @@
-import type { ExecStream, Guest, ToolTarget } from '@heynixie/sandbox';
+import type { ExecStream, Guest } from '@heynixie/sandbox';
 import type { RelayServer } from './serve-relay.ts';
 import { serveRelay } from './serve-relay.ts';
+import type { RelayTarget } from './types.ts';
 
 export interface StartedRelay {
   readonly server: RelayServer;
@@ -17,7 +18,7 @@ const RELAY_FRAME_LIMIT_BYTES = 16 * 1024 * 1024;
 export async function startRelay(
   guest: Pick<Guest, 'copyIn' | 'spawn'>,
   relayScript: string,
-  target: ToolTarget,
+  target: RelayTarget,
 ): Promise<StartedRelay> {
   await guest.copyIn([{ path: RELAY_PATH, content: new TextEncoder().encode(relayScript) }]);
 

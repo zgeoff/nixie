@@ -1,19 +1,22 @@
 import type { Service } from '@heynixie/kernel';
+import type { SandboxRuntime } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxFailure } from '@heynixie/sandboxes';
 import { timers } from '@heynixie/timers';
-import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 
 // The services nixie turns on. The timers read times in the configured zone. The sandboxes service
-// runs only with a code runner, since the code feature is the only one that opens a sandbox.
-export function buildNixieServices(zone: string, code: NixieCodeRunner | null): readonly Service[] {
+// runs only with a runtime, which a start with a model has.
+export function buildNixieServices(
+  zone: string,
+  runtime: SandboxRuntime | null,
+): readonly Service[] {
   const timing = timers.create({ readZone: () => Promise.resolve(zone) });
 
-  if (code === null) {
+  if (runtime === null) {
     return [timing];
   }
 
-  return [timing, sandboxes.create({ runtime: code.runtime, onFailure: warnSandboxFailure })];
+  return [timing, sandboxes.create({ runtime, onFailure: warnSandboxFailure })];
 }
 
 // The service tries the step again, so this only tells the operator.

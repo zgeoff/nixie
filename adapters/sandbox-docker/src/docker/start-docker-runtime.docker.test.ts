@@ -1,10 +1,12 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { networkInterfaces } from 'node:os';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
+import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { TEST_IMAGE } from '../test-utils/constants.ts';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
@@ -70,6 +72,18 @@ async function setupTest() {
   return {
     spec,
     runtime: docker.runtime,
+    runText: async (guest: Guest, argv: readonly string[]) => {
+      const result = await guest.exec({ argv });
+
+      return {
+        code: result.code,
+        stdout: decoder.decode(result.stdout.bytes).trim(),
+        stderr: decoder.decode(result.stderr.bytes).trim(),
+      };
+    },
+
+    // whether a live process runs sleep 301, the child that a stop must reach
+    findChildScript: String.raw`for p in /proc/[0-9]*; do [ "$(tr "\0" " " < $p/cmdline 2>/dev/null)" = "sleep 301 " ] && [ "$(cut -d" " -f3 $p/stat)" != Z ] && exit 0; done; exit 1`,
     desk: kit.uses.desk,
     run: kit.uses.run,
     answered,
@@ -190,4 +204,194 @@ test('it answers the guest of a disposable kind with no key', async () => {
     answer: 'null peas',
     answered: [null],
   });
+});
+
+test('it runs a command as nobody, with only a loopback interface and a read-only root', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+
+  const result = await ctx.runText(guest, [
+    'sh',
+    '-c',
+    'id -u; ls /sys/class/net; touch /etc/garden 2>/dev/null || echo read-only',
+  ]);
+
+  expect(result).toStrictEqual({ code: 0, stdout: '65534\nlo\nread-only', stderr: '' });
+});
+
+test('it copies a file in, and back out after the guest changed it', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+
+  await guest.copyIn([{ path: '/tmp/work/seeds.txt', content: new TextEncoder().encode('peas') }]);
+  await guest.exec({ argv: ['sh', '-c', 'echo " and beans" >> /tmp/work/seeds.txt'] });
+
+  const [copied] = await guest.copyOut(['/tmp/work/seeds.txt']);
+
+  expect(new TextDecoder().decode(copied?.content)).toBe('peas and beans\n');
+});
+
+test('it lists every file under a directory, relative to it, within the depth bound', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+
+  await guest.exec({
+    argv: [
+      'sh',
+      '-c',
+      'mkdir -p /tmp/out/charts/deep && touch /tmp/out/a.csv /tmp/out/charts/b.png /tmp/out/charts/deep/c.txt',
+    ],
+  });
+
+  const [all, shallow, missing] = await Promise.all([
+    guest.readFilePaths('/tmp/out'),
+    guest.readFilePaths('/tmp/out', { maxDepth: 2 }),
+    guest.readFilePaths('/tmp/none'),
+  ]);
+
+  expect({ all: all.toSorted(), shallow: shallow.toSorted(), missing }).toStrictEqual({
+    all: ['a.csv', 'charts/b.png', 'charts/deep/c.txt'],
+    shallow: ['a.csv', 'charts/b.png'],
+    missing: [],
+  });
+});
+
+test('it refuses to copy out a guest path that climbs', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+
+  await expect(guest.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow(/must not climb/u);
+});
+
+test('it carries framed messages both ways on a spawn stream', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+  const stream = await guest.spawn({ argv: ['cat'], maxMessageBytes: 64 });
+
+  await stream.send(new TextEncoder().encode('seed'));
+
+  const first = await stream.messages[Symbol.asyncIterator]().next();
+
+  await stream.stop();
+
+  const firstText =
+    first.value instanceof Uint8Array ? new TextDecoder().decode(first.value) : null;
+
+  expect(firstText).toBe('seed');
+});
+
+test('it stops a spawned process and every child in its group', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+
+  const stream = await guest.spawn({
+    argv: ['sh', '-c', 'sleep 301 & wait'],
+    maxMessageBytes: 64,
+  });
+
+  await guest.exec({ argv: ['sh', '-c', `until ${ctx.findChildScript}; do sleep 0.05; done`] });
+
+  const exit = await stream.stop();
+
+  expect({ code: exit.code, signal: exit.signal }).toStrictEqual({ code: null, signal: 'SIGTERM' });
+
+  // findChildScript exits 1 once no process runs the child
+  await waitFor(async () => {
+    const found = await ctx.runText(guest, ['sh', '-c', ctx.findChildScript]);
+
+    expect(found.code).toBe(1);
+  });
+});
+
+test('it streams a long answer to the guest in order', async () => {
+  const ctx = await setupTest();
+
+  const lines = Array.from({ length: 2000 }, (_, index) => `data: line ${String(index)}\n\n`).join(
+    '',
+  );
+
+  const guest = await ctx.create(() =>
+    Promise.resolve(new Response(lines, { headers: { 'content-type': 'text/event-stream' } })),
+  );
+
+  const result = await ctx.runText(guest, [
+    'bun',
+    '-e',
+    `const r = await fetch('http://127.0.0.1:${String(GUEST_TOOL_PORT)}/stream'); const t = await r.text(); console.log(t.length, t.endsWith('data: line 1999\\n\\n'))`,
+  ]);
+
+  expect(result.stdout).toBe(`${String(lines.length)} true`);
+});
+
+test("it streams an answer that goes quiet for longer than the server's default idle limit", async () => {
+  // Bun's own default is 10 s, and it cuts a quiet connection only on a tick every 4 s, so this
+  // default cuts one after 4 s, unless the runtime sets its own limit
+  const serve = Bun.serve;
+
+  const serving = spyOn(Bun, 'serve').mockImplementation((options) =>
+    serve({ idleTimeout: 1, ...options }),
+  );
+
+  onTestFinished(() => {
+    serving.mockRestore();
+  });
+
+  const ctx = await setupTest();
+
+  const guest = await ctx.create(() => {
+    const body = new ReadableStream<Uint8Array>({
+      start: async (controller) => {
+        controller.enqueue(new TextEncoder().encode('sow '));
+
+        // the silence itself is the case under test, so it runs on the real clock
+        await systemClock.sleep(4500);
+
+        controller.enqueue(new TextEncoder().encode('slowly'));
+        controller.close();
+      },
+    });
+
+    return Promise.resolve(new Response(body));
+  });
+
+  const answer = await ctx.readAnswer(guest);
+
+  expect(answer).toBe('sow slowly');
+});
+
+test('it counts a memory kill when a guest process passes the memory limit', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.create(null);
+  const before = await guest.readMemoryKills();
+
+  await guest.exec({
+    argv: [
+      'bun',
+      '-e',
+      'const kept = []; while (true) kept.push(new Uint8Array(16 * 1024 * 1024).fill(1));',
+    ],
+  });
+
+  const after = await guest.readMemoryKills();
+
+  expect({ before, after }).toStrictEqual({
+    before: { kind: 'count', kills: 0 },
+    after: { kind: 'count', kills: 1 },
+  });
+});
+
+test('it ends every process when destroyed, and takes a destroy at once or later as no error', async () => {
+  const ctx = await setupTest();
+
+  const id = crypto.randomUUID();
+
+  const guest = await ctx.runtime.create(id, ctx.spec, null);
+  const stream = await guest.spawn({ argv: ['sleep', '300'], maxMessageBytes: 64 });
+
+  await Promise.all([ctx.runtime.destroy(id), ctx.runtime.destroy(id)]);
+  await ctx.runtime.destroy(id);
+
+  const exit = await stream.exit;
+
+  expect(exit.code).not.toBe(0);
 });

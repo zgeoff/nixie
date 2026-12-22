@@ -1,6 +1,4 @@
 import { onTestFinished } from 'bun:test';
-import type { Socket } from 'node:net';
-import { createServer } from 'node:net';
 import { MEMORY_KILLS_ARGV } from '@heynixie/sandbox';
 import type { TestGuest, TestImpd, TestImpdOptions } from '@impz/testing';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
@@ -8,8 +6,8 @@ import { buildImpPort } from '../port/build-imp-port.ts';
 import type { ImpExec, ImpExecOptions, ImpImage, ImpPort } from '../types.ts';
 
 // @impz/testing runs no command and pulls no image, so each exec here runs on the host, which is no
-// isolation: these tests prove the adapter's contract with impd, its reverse forward included, and
-// the Docker test sandboxes prove isolation.
+// isolation: these tests prove the runtime's contract with impd, its reverse forward included, and
+// the Docker runtime's tests prove isolation.
 
 export interface FakeExec {
   readonly name: string;
@@ -21,13 +19,9 @@ export interface FakeExec {
 export interface FakeImp {
   readonly impd: TestImpd;
   readonly port: ImpPort;
-  readonly guestToolPort: number;
   readonly execs: FakeExec[];
   readonly images: Map<string, ImpImage>;
   readonly imageAdds: ImpImage[];
-
-  // whether a connection to the tool port in the imp's guest reaches its reverse forward
-  readonly probeForward: (impName: string) => Promise<boolean>;
 
   // the body a GET from the imp's guest to the port gets through its reverse forward, or null when
   // nothing listens there
@@ -36,17 +30,9 @@ export interface FakeImp {
   // a count the guest's memory.events holds, no such file, or a connection that drops mid-read
   memoryKills: number | 'missing' | 'lost';
   refuseImageAdd: boolean;
-
-  // how many imp removals to refuse before impd sees one, as a network blip would
-  removalsToRefuse: number;
-
-  // each name the adapter asked to remove, refused or not
-  readonly removals: string[];
 }
 
-type FakeState = Omit<FakeImp, 'port' | 'guestToolPort' | 'probeForward' | 'readForwardedBody'> & {
-  execImp: string | null;
-};
+type FakeState = Omit<FakeImp, 'port' | 'readForwardedBody'>;
 
 export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeImp> {
   const impd = await startTestImpd({
@@ -73,9 +59,6 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
     imageAdds: [],
     memoryKills: 0,
     refuseImageAdd: false,
-    removalsToRefuse: 0,
-    removals: [],
-    execImp: null,
   };
 
   const getGuest = (impName: string): TestGuest => {
@@ -88,12 +71,10 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
     return guest;
   };
 
-  const guestToolPort = await startToolBridge(stack, () => state.execImp, getGuest);
-
   const port: ImpPort = {
     ...real,
 
-    // impd boots an imp only from an image it holds, and the adapter opens the tool route before its
+    // impd boots an imp only from an image it holds, and the runtime opens the forward before its
     // create returns, so each create seeds the image once and starts the imp's guest
     createImp: async (input) => {
       const seeding = seeded.get(input.image) ?? impd.seedImage(input.image);
@@ -108,17 +89,6 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
 
       guests.set(input.name, guest);
     },
-    removeImp: (name) => {
-      state.removals.push(name);
-
-      if (state.removalsToRefuse > 0) {
-        state.removalsToRefuse -= 1;
-
-        return Promise.reject(new Error('the connection to impd dropped'));
-      }
-
-      return real.removeImp(name);
-    },
     listImages: () => Promise.resolve([...state.images.values()]),
     addImage: (image) => {
       state.imageAdds.push(image);
@@ -132,8 +102,6 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
       return Promise.resolve();
     },
     openExec: (name, argv, execOptions) => {
-      state.execImp = name;
-
       if (isSameArgv(argv, MEMORY_KILLS_ARGV)) {
         return Promise.resolve(startMemoryKillsExec(state.memoryKills));
       }
@@ -148,121 +116,9 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
 
   return Object.assign(state, {
     port,
-    guestToolPort,
-    probeForward: async (impName: string) => {
-      try {
-        const stream = await getGuest(impName).connect(guestToolPort);
-
-        stream.destroy();
-
-        return true;
-      } catch {
-        return false;
-      }
-    },
     readForwardedBody: (impName: string, guestPort: number) =>
       readForwardedBody(getGuest(impName), guestPort),
   });
-}
-
-// A process in the imp dials the tool port of the guest, and impd's reverse forward carries it to
-// the host. Here each connection goes to the imp that ran the last exec, so tests whose commands
-// run at once in two imps would cross.
-async function startToolBridge(
-  stack: AsyncDisposableStack,
-  readExecImp: () => string | null,
-  getGuest: (impName: string) => TestGuest,
-): Promise<number> {
-  const sockets = new Set<Socket>();
-
-  const bound = { port: 0 };
-
-  const server = createServer((socket) => {
-    sockets.add(socket);
-    socket.on('error', () => {});
-
-    socket.once('close', () => {
-      sockets.delete(socket);
-    });
-
-    void bridgeToGuest(socket, readExecImp(), getGuest, bound.port);
-  });
-
-  const listening = Promise.withResolvers<void>();
-
-  server.listen(0, '127.0.0.1', listening.resolve);
-
-  await listening.promise;
-
-  const address = server.address();
-
-  bound.port = typeof address === 'object' && address !== null ? address.port : 0;
-
-  stack.defer(() => {
-    for (const socket of sockets) {
-      socket.destroy();
-    }
-
-    server.close();
-  });
-
-  return bound.port;
-}
-
-// impd closes a guest connection that no forward pairs within 10 s, and the stand-in guest never
-// does, so the bridge ends a dial to a route that is down sooner.
-const PAIRING_LIMIT_MS = 500;
-
-async function bridgeToGuest(
-  socket: Socket,
-  impName: string | null,
-  getGuest: (impName: string) => TestGuest,
-  port: number,
-): Promise<void> {
-  try {
-    if (impName === null) {
-      throw new Error('no exec has run, so no imp holds the tool port');
-    }
-
-    const stream = await connectWithin(getGuest(impName), port, PAIRING_LIMIT_MS);
-
-    stream.on('error', () => {
-      socket.destroy();
-    });
-
-    stream.once('close', () => {
-      socket.destroy();
-    });
-
-    socket.once('close', () => {
-      stream.destroy();
-    });
-
-    socket.pipe(stream);
-    stream.pipe(socket);
-  } catch {
-    socket.destroy();
-  }
-}
-
-async function connectWithin(guest: TestGuest, port: number, limitMs: number) {
-  const timeout = Promise.withResolvers<never>();
-  const timer = setTimeout(timeout.reject, limitMs, new Error('no forward paired the connection'));
-
-  void settleQuietly(timeout.promise);
-
-  try {
-    return await Promise.race([guest.connect(port), timeout.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// A rejection that nothing awaits must not fail the test run.
-async function settleQuietly(work: Promise<unknown>): Promise<void> {
-  try {
-    await work;
-  } catch {}
 }
 
 function isSameArgv(argv: readonly string[], expected: readonly string[]): boolean {
@@ -292,6 +148,13 @@ function startMemoryKillsExec(memoryKills: FakeImp['memoryKills']): ImpExec {
     close: () => {},
     exit,
   };
+}
+
+// A rejection that nothing awaits must not fail the test run.
+async function settleQuietly(work: Promise<unknown>): Promise<void> {
+  try {
+    await work;
+  } catch {}
 }
 
 function startHostExec(exec: FakeExec, stack: AsyncDisposableStack): ImpExec {

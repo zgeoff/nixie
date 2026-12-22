@@ -1,17 +1,11 @@
-import type {
-  AnswerGuest,
-  Guest,
-  RuntimeSpec,
-  SandboxRuntime,
-  SandboxSpec,
-} from '@heynixie/sandbox';
+import type { AnswerGuest, Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { requireSandboxSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import type { StartedRelay } from '../relay/start-relay.ts';
 import { startRelay } from '../relay/start-relay.ts';
 import { buildCreateArgv } from './build-create-argv.ts';
 import type { RootProfile } from './build-create-argv.ts';
-import { buildDockerSandbox } from './build-docker-sandbox.ts';
+import { buildDockerGuest } from './build-docker-guest.ts';
 import { removeContainer } from './remove-container.ts';
 import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
@@ -28,8 +22,7 @@ export interface DockerRuntimeOptions {
   readonly root?: RootProfile;
 }
 
-// The sandboxes service's containers carry a name and a label of their own, so neither this
-// runtime nor the older Docker sandboxes ever removes the other's.
+// Names a container's sandbox ID, so a person can tell which containers are nixie's.
 const ID_LABEL = 'nixie.sandboxes.id';
 
 // What answers one awake sandbox's port: a server on the host's loopback that runs the answer, and
@@ -78,9 +71,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
   return {
     networks: ['none'],
     create: async (id, spec, answer) => {
-      const full = toSandboxSpec(spec);
-
-      requireSandboxSpec(full);
+      requireSandboxSpec(spec);
 
       await requireImage(options.dockerPath, spec.image);
 
@@ -89,20 +80,20 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
         'create',
         buildCreateArgv(
           { name: toName(id), label: `${ID_LABEL}=${id}` },
-          full,
+          spec,
           options.root ?? null,
         ),
       );
 
       await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);
 
-      const guest = buildGuest(options.dockerPath, id, spec);
+      const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
       await listen(id, guest, answer);
 
       return guest;
     },
-    open: async (id, spec, answer) => {
+    open: async (id, _spec, answer) => {
       const status = await readStatus(options.dockerPath, id);
 
       if (status === null) {
@@ -113,7 +104,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
         await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)]);
       }
 
-      const guest = buildGuest(options.dockerPath, id, spec);
+      const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
       await listen(id, guest, answer);
 
@@ -160,33 +151,10 @@ async function stopListener(listener: Listener): Promise<void> {
   await listener.server.stop(true);
 }
 
-function toSandboxSpec(spec: RuntimeSpec): SandboxSpec {
-  return { image: spec.image, limits: spec.limits, owner: 'sandboxes', toolRoute: false };
-}
-
 const NAME_PREFIX = 'nixie-sandboxes-';
 
 function toName(id: string): string {
   return `${NAME_PREFIX}${id}`;
-}
-
-// A guest has no say over its sandbox's life, so it gets no destroy.
-function buildGuest(dockerPath: string, id: string, spec: RuntimeSpec): Guest {
-  const sandbox = buildDockerSandbox({
-    target: { dockerPath, container: toName(id) },
-    id,
-    spec: toSandboxSpec(spec),
-    destroy: () => removeContainer(dockerPath, toName(id)),
-  });
-
-  return {
-    exec: sandbox.exec,
-    spawn: sandbox.spawn,
-    copyIn: sandbox.copyIn,
-    copyOut: sandbox.copyOut,
-    readFilePaths: sandbox.readFilePaths,
-    readMemoryKills: sandbox.readMemoryKills,
-  };
 }
 
 async function readStatus(dockerPath: string, id: string): Promise<string | null> {
