@@ -47,6 +47,23 @@ test("it takes only the card's block out of the user's rule, and keeps what was 
   });
 });
 
+test("it takes the card's block out of a rule that you changed to an allow, which stays one", () => {
+  const block = {
+    effects: ['garden.sow'],
+    cause: ['tasks.run'],
+    subjects: [{ type: 'tasks.task', id: 'tidy' }],
+  };
+
+  const picked = pickTakenBack({
+    change: 'excepted',
+    granted: { name: 'ask', ruling: 'ask', except: [block] },
+    current: { name: 'ask', ruling: 'allow', except: [block] },
+    isUnchanged: false,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'allow' } });
+});
+
 test("it leaves no empty list of blocks on the user's rule", () => {
   const picked = pickTakenBack({
     change: 'excepted',
@@ -62,10 +79,6 @@ test.each([
   [
     'the user took the block out',
     { name: 'ask', ruling: 'ask' as const, except: [{ actors: ['host'] }] },
-  ],
-  [
-    'the rule allows by now, so the block narrows it',
-    { name: 'ask', ruling: 'allow' as const, except: [{ cause: ['tasks.run'] }] },
   ],
   ['the rule no longer reads', null],
 ])('it leaves the rule when %s', (_title, current) => {
