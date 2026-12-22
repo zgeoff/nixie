@@ -18,6 +18,21 @@ test('it answers an operation with its value, and keeps the call', async () => {
   });
 });
 
+test('it answers an operation with the whole result given for it', async () => {
+  const stub = buildStubNixie(
+    {},
+    { 'kernel.actors': { kind: 'failed', actionID: 'action-1', reason: 'the shed is locked' } },
+  );
+
+  const result = await stub.nixie.client.act('kernel.actors', {});
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the shed is locked',
+  });
+});
+
 test('it answers an operation that has no value as unreachable', async () => {
   const stub = buildStubNixie({});
 

@@ -111,6 +111,14 @@ test.each<[UnfinishedResult, string]>([
     { kind: 'sent', actionID: 'a-1', outcome: { kind: 'abandoned', by: 'stop' } },
     'It did not go through, and nixie will not try to send it again.',
   ],
+  [
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'abandoned', by: 'ruling', mayHaveGone: true },
+    },
+    'It may have gone through. nixie will not try to send it again.',
+  ],
 ])('it describes an action that ended %o', (result, expected) => {
   expect(describeCallError(new ActionFailureError('garden.water', result))).toBe(expected);
 });

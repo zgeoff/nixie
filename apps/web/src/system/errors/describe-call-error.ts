@@ -70,6 +70,10 @@ export function describeUnfinished(result: UnfinishedResult): string {
       () => 'Whether it went through is unknown. Check before you try it again.',
     )
     .with(
+      { kind: 'sent', outcome: { kind: 'abandoned', mayHaveGone: true } },
+      () => 'It may have gone through. nixie will not try to send it again.',
+    )
+    .with(
       { kind: 'sent', outcome: { kind: 'abandoned' } },
       () => 'It did not go through, and nixie will not try to send it again.',
     )

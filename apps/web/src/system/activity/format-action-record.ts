@@ -65,6 +65,10 @@ function pickOutcome(record: ActionRecord): string {
     return 'send failed';
   }
 
+  if (record.sends.some((send) => send.mayHaveGone === true)) {
+    return 'may have been sent, and no more tries';
+  }
+
   if (outcomes.has('abandoned')) {
     return 'not sent, and no more tries';
   }

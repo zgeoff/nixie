@@ -80,6 +80,15 @@ test.each([
     new SendEndingError('conversation.post', 'sent'),
     'nixie sent it. It has nothing to show here.',
   ],
+  [
+    'nixie called off after an attempt that may have gone',
+    new ActionFailureError('conversation.post', {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'abandoned', by: 'ruling', mayHaveGone: true },
+    }),
+    'It may have gone through. nixie will not try to send it again.',
+  ],
 ])('it marks a send that %s as maybe sent, so nothing posts it twice', (_case, error, reason) => {
   expect(pickSendOutcome(error)).toStrictEqual({ status: 'unknown', reason });
 });
