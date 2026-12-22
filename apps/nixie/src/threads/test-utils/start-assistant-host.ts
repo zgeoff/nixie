@@ -41,6 +41,7 @@ const ACTORS: Actors = {
   'sign-in': { id: 'sign-in', label: 'Sign-in' },
 };
 
+const TRANSCRIPT = z.array(z.looseObject({ text: z.string().nullable() }));
 const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
@@ -376,6 +377,20 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     return open.value;
   };
 
+  const listTaskThreadIDs = async (): Promise<readonly string[]> => {
+    const opened = await testHost.store.withReadTransaction((tx) =>
+      EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select('subject_id')
+        .where('kind', '=', 'threads.opened')
+        .where('subject_id', 'like', 'tasks/%')
+        .orderBy('seq')
+        .execute(),
+    );
+
+    return opened.map((row) => row.subject_id);
+  };
+
   return {
     startMs: START_MS,
     script: scripted.push,
@@ -391,6 +406,28 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
+
+    listTaskThreadIDs,
+
+    // What the model read and wrote that the log can still open, for each thread of tasks in the order
+    // they opened.
+    readTaskTranscripts: async () => {
+      const threadIDs = await listTaskThreadIDs();
+
+      return Promise.all(
+        threadIDs.map(async (threadID) => {
+          const entries = await act('agent.transcript', { threadID });
+
+          return TRANSCRIPT.parse(entries).flatMap((entry) => entry.text ?? []);
+        }),
+      );
+    },
+
+    // What the log keeps of each message of every thread, a forgotten one as erased.
+    readThreadEvents: () =>
+      Promise.all(
+        ['threads.delivered', 'threads.said'].map((kind) => testHost.readKindPayloads(kind)),
+      ),
 
     // The words of every event that the log can still open, as an export would hold them.
     readLogText: async () => {

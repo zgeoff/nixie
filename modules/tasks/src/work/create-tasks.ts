@@ -12,7 +12,8 @@ import { buildSetLimits } from '../operations/build-set-limits.ts';
 import { tasksSettings } from '../settings/tasks-settings.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
-import { PRICES_EVERY_MS, TASK_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
+import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
+import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 import { buildCreateTask } from './operations/build-create-task.ts';
@@ -112,6 +113,12 @@ export function createTasks(options: CreateTasksOptions) {
     },
     projections: [kit.projection(WORK_PROJECTION), kit.projection(tasksSettings.projection)],
     workers: [
+      kit.worker({
+        name: 'cleanup',
+        everyMs: CLEANUP_EVERY_MS,
+        runsWhileHeld: true,
+        work: (context) => runTranscriptCleanup(context, parts),
+      }),
       kit.worker({
         name: 'prices',
         everyMs: PRICES_EVERY_MS,

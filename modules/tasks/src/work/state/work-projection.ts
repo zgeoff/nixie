@@ -92,6 +92,14 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         ...(limits === null ? {} : { limit_turns: limits.turns, limit_dollars: limits.dollars }),
       });
     })
+    .with({ kind: TASK_KINDS.transcriptErased }, async (erased) => {
+      await db
+        .updateTable('tasks_runs')
+        .set({ is_transcript_erased: 1 })
+        .where('task_id', '=', id)
+        .where('thread_id', '=', erased.clear.threadID)
+        .execute();
+    })
     .exhaustive();
 }
 
@@ -127,6 +135,7 @@ async function insertRun(db: TasksDb, event: EventEnvelope, opened: OpenedRun): 
       limit_meter: null,
       reply_event_id: null,
       opened_seq: event.seq,
+      is_transcript_erased: 0,
     })
     .execute();
 }

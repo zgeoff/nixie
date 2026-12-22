@@ -885,6 +885,11 @@ test('it brings the conversation a picture that came after the run ended, which 
 
   const ended = await ctx.readTask(taskID);
 
+  // By then nixie has erased what the model read in the run.
+  await ctx.pass(10_000);
+
+  const transcripts = await ctx.readTaskTranscripts();
+
   arrival.resolve();
 
   await answered;
@@ -894,8 +899,16 @@ test('it brings the conversation a picture that came after the run ended, which 
   const heard = ctx.readConversationInput() ?? '';
   const fileID = /fle_\w+/u.exec(heard)?.[0] ?? '';
 
-  expect({ ended: ended.state, heard, bytes: await ctx.openFile(fileID) }).toStrictEqual({
+  expect({
+    ended: ended.state,
+    transcripts,
+    after: await ctx.readTaskTranscripts(),
+    heard,
+    bytes: await ctx.openFile(fileID),
+  }).toStrictEqual({
     ended: 'done',
+    transcripts: [[]],
+    after: [[]],
     heard: expect.stringContaining('Your call to shed.order settled:'),
     bytes: 8,
   });
@@ -1659,3 +1672,108 @@ test.each([
     });
   },
 );
+
+test('it erases what the model read of each ended run of a one-off, and keeps its report', async () => {
+  const ctx = await startTaskHost();
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    { text: 'Sown one row.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown two rows.', when: isSow },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.pass(3_600_000);
+
+  const ended = await ctx.readTaskTranscripts();
+  const before = await ctx.readThreadEvents();
+
+  await ctx.pass(10_000);
+
+  const cleaned = await ctx.readTaskTranscripts();
+  const after = await ctx.readThreadEvents();
+  const first = await ctx.readTask(taskID);
+
+  await ctx.pass(86_400_000);
+
+  expect({
+    ended,
+    cleaned,
+    after,
+    report: first.report,
+    requests: ctx.countTaskRequests('Sow'),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    ended: [expect.arrayContaining([expect.stringContaining('Sow peas.')])],
+    cleaned: [[]],
+    after: before,
+    report: 'Sown one row.',
+    requests: 2,
+    task: expect.objectContaining({ state: 'waiting', report: 'Sown two rows.', name: 'Sow' }),
+  });
+});
+
+test('it erases what the model read of an ongoing task only once the task ends', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Two seedlings.', when: ctx.isFor('Peas') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(10_000);
+
+  const resting = await ctx.readTaskTranscripts();
+
+  await ctx.act('tasks.stop', { taskID });
+  await ctx.pass(10_000);
+
+  expect({
+    resting,
+    stopped: await ctx.readTaskTranscripts(),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    resting: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
+    stopped: [[]],
+    task: expect.objectContaining({ state: 'stopped', report: 'Two seedlings.', name: 'Peas' }),
+  });
+});
+
+test('it leaves nothing of a turn that the user cut off by stopping the task', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Two seedlings.', when: ctx.isFor('Peas'), gate: gate.promise });
+
+  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.' });
+  const working = await ctx.readTaskTranscripts();
+
+  await ctx.act('tasks.stop', { taskID });
+  await ctx.pass(10_000);
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const [threadID] = await ctx.listTaskThreadIDs();
+
+  await ctx.attempt('agent.interrupt', { threadID });
+
+  expect({ working, stopped: await ctx.readTaskTranscripts() }).toStrictEqual({
+    working: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
+    stopped: [[]],
+  });
+});

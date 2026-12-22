@@ -96,6 +96,9 @@ export interface TaskRunRow {
   limit_meter: RunMeter | null;
   reply_event_id: string | null;
   opened_seq: number;
+
+  // 1 once what the model read on the run's thread was erased, after the thread ended.
+  is_transcript_erased: 0 | 1;
 }
 
 // How a task ended. ended: it ended itself. skipped: its only time came while it was held.

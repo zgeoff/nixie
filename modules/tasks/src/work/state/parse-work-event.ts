@@ -34,6 +34,7 @@ const limitReached = z.object({ meter });
 // null once a price is there again, which raises no limit.
 const limitsRaised = z.object({ limits: meters.nullable() });
 const toolGone = z.object({ runID: text, actions });
+const transcriptErased = z.object({ threadID: text });
 
 // What each event of a task and its runs holds in the clear: IDs, counts and states.
 const workEvent = z.discriminatedUnion('kind', [
@@ -50,6 +51,7 @@ const workEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(TASK_KINDS.limitReached), clear: limitReached }),
   z.object({ kind: z.literal(TASK_KINDS.limitsRaised), clear: limitsRaised }),
   z.object({ kind: z.literal(TASK_KINDS.toolGone), clear: toolGone }),
+  z.object({ kind: z.literal(TASK_KINDS.transcriptErased), clear: transcriptErased }),
 ]);
 
 export type WorkEvent = z.infer<typeof workEvent>;
