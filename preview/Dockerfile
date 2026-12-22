@@ -1,6 +1,6 @@
 # The preview image: the test build of nixie that the end-to-end tests run, which runs the model's
-# guest as a process beside nixie, so a preview needs no sandbox host. It holds the tracked sources
-# and their node_modules, and is never a release image. Build it from the repository root:
+# guest as a process beside nixie, so a preview needs no sandbox host. It holds the tracked sources,
+# which the verify CLI compares with the commit, and is never a release image. Build it from the repository root:
 #   docker build -f preview/Dockerfile -t nixie-preview .
 
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
@@ -14,16 +14,23 @@ RUN bun adapters/encoder-onnx/src/download/run-pinned-download.ts adapters/encod
 
 COPY . .
 
-# a bundle cannot inline a native addon, so onnxruntime-node is linked beside the test build; the web
-# client's styles come from Panda's codegen, which the install skips with its scripts
+# a bundle cannot inline a native addon, so onnxruntime-node sits beside the test build with its
+# linux-x64 binary and the one package it loads. The web client's styles come from Panda's codegen,
+# which the install skips with its scripts. The installed packages go in the same step, because a
+# later one could not take them out of the image
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/test-utils/recover/write-fault-build.ts \
   && (cd apps/web \
     && bun x panda codegen --silent \
     && bun x vite build --outDir /opt/web --emptyOutDir --logLevel error) \
-  && mkdir -p apps/nixie/dist/fault-build/node_modules \
-  && ln -s "$(echo /app/node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node)" \
-    apps/nixie/dist/fault-build/node_modules/onnxruntime-node \
+  && ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node) \
+  && COMMON=$(echo node_modules/.bun/onnxruntime-common@*/node_modules/onnxruntime-common) \
+  && OUT=apps/nixie/dist/fault-build/node_modules \
+  && mkdir -p "$OUT/onnxruntime-node/bin/napi-v6/linux" "$OUT/onnxruntime-common" \
+  && cp -r "$ORT/package.json" "$ORT/dist" "$OUT/onnxruntime-node/" \
+  && cp -r "$ORT/bin/napi-v6/linux/x64" "$OUT/onnxruntime-node/bin/napi-v6/linux/" \
+  && cp -r "$COMMON/package.json" "$COMMON/dist" "$OUT/onnxruntime-common/" \
+  && rm -rf node_modules /root/.bun/install/cache \
   && groupadd --gid 10001 nixie \
   && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/nixie --shell /usr/sbin/nologin nixie \
   && mkdir /data \
