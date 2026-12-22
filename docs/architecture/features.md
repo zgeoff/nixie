@@ -37,8 +37,9 @@ The kernel holds mechanism and never a consent choice, so a cautious default, su
 the user, goes in the distribution's configuration and never in the kernel or a feature. Read
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason. The standard distribution's
 starter rules let reads and undoable changes inside nixie run. By name, they allow tasks, skills,
-linking and retiring a note, and cancelling a reminder. They ask before any other action, such as
-forgetting a note, because no rule allows it. So declare `impact` truthfully: the ask follows.
+linking and retiring a note, cancelling a reminder, signing a device in, and the codes a host
+command issues. Any other action of the assistant asks, because no rule allows it, such as
+forgetting a note. So declare `impact` truthfully.
 
 ## Operations
 
