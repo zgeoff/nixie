@@ -14,6 +14,7 @@ import type {
 } from '../core-tier/types.ts';
 import { EVERYTHING } from '../holds/constants.ts';
 import { readCauseState } from '../holds/read-cause-state.ts';
+import { readPastHolds } from '../holds/read-past-holds.ts';
 import type { StoreHold } from '../holds/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -45,6 +46,12 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readHolds: () => readOwnHolds(tx, scope),
     readCauseState: (cause) =>
       readCauseState(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }), cause),
+    readPastHolds: (cause, afterMs) =>
+      readPastHolds(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
+        cause,
+        afterMs,
+      ),
     wired: scope.wireRead(tx),
   };
 }

@@ -20,7 +20,7 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
-import type { StoreHold } from './holds/types.ts';
+import type { PastHold, StoreHold } from './holds/types.ts';
 import type {
   FileFacts,
   OperationMap,
@@ -281,6 +281,13 @@ export interface ReadTx<S extends Scope> {
   // Whether work of the cause may go on, for any owner's subjects: a stop and a hold keep no words
   // in the answer, and work runs in causes that other owners' subjects name.
   readonly readCauseState: (cause: readonly SubjectRef[]) => Promise<CauseState>;
+
+  // The holds on work of the cause that were lifted after afterMs, the earliest first, for any
+  // owner's subjects.
+  readonly readPastHolds: (
+    cause: readonly SubjectRef[],
+    afterMs: number,
+  ) => Promise<readonly PastHold[]>;
 }
 
 export interface CauseState {

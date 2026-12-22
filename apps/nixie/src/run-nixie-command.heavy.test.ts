@@ -178,8 +178,8 @@ function setupTest() {
       return { isErased: event.erased === 1, hasPayload: event.payload !== null };
     },
 
-    // Installs the store a release without the kernel's last migration would, so the next start
-    // upgrades it.
+    // Installs the store a release without the timers' last migration would, so the next start
+    // upgrades it. An install writes no timer, so it runs without that migration.
     installOneMigrationBehind: async () => {
       const key = openNixieKeyRing(rootKeyPath);
 
@@ -202,7 +202,7 @@ function setupTest() {
           runMigrations: (owners, atMs) =>
             inner.runMigrations(
               owners.map((owner) =>
-                owner.name === 'kernel'
+                owner.name === 'timers'
                   ? { ...owner, migrations: owner.migrations.slice(0, -1) }
                   : owner,
               ),

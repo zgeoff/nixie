@@ -1,5 +1,23 @@
 import type { Kysely } from 'kysely';
 
+// The holds that were lifted, each under the event that lifted it.
+export async function addPastHolds(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .createTable('kernel_past_holds')
+    .addColumn('event_id', 'text', (column) => column.primaryKey())
+    .addColumn('subject_type', 'text', (column) => column.notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addColumn('since_ms', 'integer', (column) => column.notNull())
+    .addColumn('until_ms', 'integer', (column) => column.notNull())
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_past_holds_subject')
+    .on('kernel_past_holds')
+    .columns(['subject_type', 'subject_id', 'until_ms'])
+    .execute();
+}
+
 export async function createHoldTables(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('kernel_holds')
