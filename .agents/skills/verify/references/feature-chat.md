@@ -23,11 +23,12 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   while "Stop" shows.
 - composer: the textbox "Message" and the button "Send".
 - hidden-tab: a tab gets live updates only while it is on screen. When the user comes back to it, or
-  returns to the page with Back, the page reads what it missed. Until it has, "Start fresh",
-  "Forget", "Stop" and "Retry" are off, a message the user sends waits, and the header says
-  "Catching up…". When the page can't reach nixie, a notice says so in place of "Catching up…".
-  Can't be driven: the commands can't take a tab off screen, and the browser they drive keeps no
-  page for Back.
+  returns to the page with Back, the page reads what it missed. "Start fresh", "Forget", "Stop" and
+  "Retry" are off until it has read the new and the forgotten messages, and how the last turns
+  ended. A message the user sends goes at once. When buttons stay off for more than a second, the
+  header says "Catching up…". When a read can't reach nixie, a notice says so in place of "Catching
+  up…". Can't be driven: the commands can't take a tab off screen, and the browser they drive keeps
+  no page for Back.
 
 ## How a user reaches it
 
