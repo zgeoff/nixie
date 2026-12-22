@@ -149,14 +149,6 @@ function pickForwardedHeaders(headers: Headers): Headers {
 // would make the guest undo them again.
 const DROPPED_HEADERS = new Set(['content-encoding', 'content-length', 'transfer-encoding']);
 
-function pickRelayedHeaders(headers: Headers): Headers {
-  const kept = new Headers();
-
-  for (const [name, value] of headers) {
-    if (!DROPPED_HEADERS.has(name)) {
-      kept.append(name, value);
-    }
-  }
-
-  return kept;
+function pickRelayedHeaders(headers: Headers): [string, string][] {
+  return [...headers].filter(([name]) => !DROPPED_HEADERS.has(name));
 }
