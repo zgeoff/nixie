@@ -78,17 +78,17 @@ function setupTest(hasWebDir = true) {
   // The whole answer to a request whose path goes out exactly as given.
   const readRaw = (path: string): Promise<string> => {
     const answered = Promise.withResolvers<string>();
-    const chunks: Buffer[] = [];
+    const chunks: string[] = [];
     const socket = createConnection({ host: '127.0.0.1', port: Number(new URL(server.url).port) });
 
     socket.on('data', (chunk) => {
-      chunks.push(chunk);
+      chunks.push(chunk.toString());
     });
 
     socket.once('error', answered.reject);
 
     socket.once('close', () => {
-      answered.resolve(Buffer.concat(chunks).toString());
+      answered.resolve(chunks.join(''));
     });
 
     socket.write(`GET ${path} HTTP/1.1\r\nHost: nixie.test\r\nConnection: close\r\n\r\n`);
