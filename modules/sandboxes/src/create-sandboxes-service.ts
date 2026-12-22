@@ -31,14 +31,17 @@ export interface SandboxesOptions {
   readonly onFailure: (failure: SandboxFailure) => void;
 }
 
+export interface SandboxesService extends Service<typeof SANDBOXES_SERVICE> {
+  // Whether the sandbox host can hold nixie's sandboxes. While it can't, each open fails at once.
+  readonly readIsHostReady: () => boolean;
+}
+
 const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
 
 // The sandboxes service: it notes each sandbox before the runtime makes it, finds persistent ones
 // again, and cleans up what nobody holds.
-export function createSandboxesService(
-  options: SandboxesOptions,
-): Service<typeof SANDBOXES_SERVICE> {
+export function createSandboxesService(options: SandboxesOptions): SandboxesService {
   const kit = defineFeature<SandboxesTables>()({
     name: SANDBOXES_SERVICE,
     subjects: { sandbox: { shortIDPrefix: 'sbx' } },
@@ -57,9 +60,12 @@ export function createSandboxesService(
   };
 
   const removeKey = kit.port(writeNotes.keyRemoved);
+  const held = createHeldRuntime(options.runtime);
+  const waiting = held.waiting;
 
   return {
     key: SANDBOXES_SERVICE,
+    readIsHostReady: () => waiting?.gate.readIsOpen() ?? true,
     owner: kit.feature({ operations: {}, projections: [kit.projection(SANDBOXES_PROJECTION)] }),
     check: (uses) => {
       const named = readNamed(uses);
@@ -77,9 +83,6 @@ export function createSandboxesService(
     start: (uses, context) => {
       const live = new Set<string>();
       const stopping = new AbortController();
-
-      const held = createHeldRuntime(options.runtime);
-      const waiting = held.waiting;
 
       const life: SandboxLife = {
         runtime: held.runtime,
@@ -189,28 +192,6 @@ export function createSandboxesService(
   };
 }
 
-function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, Attachable])[] {
-  return uses.map((installed) => {
-    const use = readAttachable(installed, installed.feature);
-
-    return [`${installed.feature}.${use[attachKey].kind.name}`, use] as const;
-  });
-}
-
-function isLate(runtime: SandboxesOptions['runtime']): runtime is LateRuntime {
-  return 'connect' in runtime;
-}
-
-// Why the service refuses one of the kinds, or null.
-function findNamedIssue(
-  named: ReturnType<typeof readNamed>,
-  networks: SandboxRuntime['networks'] | null,
-): string | null {
-  const issues = named.map(([name, use]) => findKindIssue(name, use[attachKey].kind, networks));
-
-  return issues.find((issue) => issue !== null) ?? null;
-}
-
 interface HeldRuntime {
   readonly runtime: LifeRuntime;
 
@@ -226,4 +207,26 @@ function createHeldRuntime(runtime: SandboxesOptions['runtime']): HeldRuntime {
   const gate = createRuntimeGate(runtime.reason);
 
   return { runtime: gate.runtime, waiting: { late: runtime, gate } };
+}
+
+function isLate(runtime: SandboxesOptions['runtime']): runtime is LateRuntime {
+  return 'connect' in runtime;
+}
+
+function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, Attachable])[] {
+  return uses.map((installed) => {
+    const use = readAttachable(installed, installed.feature);
+
+    return [`${installed.feature}.${use[attachKey].kind.name}`, use] as const;
+  });
+}
+
+// Why the service refuses one of the kinds, or null.
+function findNamedIssue(
+  named: ReturnType<typeof readNamed>,
+  networks: SandboxRuntime['networks'] | null,
+): string | null {
+  const issues = named.map(([name, use]) => findKindIssue(name, use[attachKey].kind, networks));
+
+  return issues.find((issue) => issue !== null) ?? null;
 }

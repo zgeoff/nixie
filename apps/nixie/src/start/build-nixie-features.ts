@@ -98,7 +98,7 @@ type PlanFeatures = readonly [
 export type NixieOperations = OperationsOf<
   readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
   readonly [
-    ...ReturnType<typeof buildNixieServices>,
+    ...ReturnType<typeof buildNixieServices>['services'],
     NixieFeatureParts['files'],
     NixieFeatureParts['vault'],
     NixieAssistant['threads'],
@@ -156,6 +156,12 @@ export function assembleNixieFeatures(
   const capabilities = tables.capabilities;
   const searching = buildNixieSearch(options.encoder, options.ownerName);
 
+  const own = buildNixieServices(
+    options.zone(),
+    pickSandboxRuntime(options),
+    parts.warnings.warnSandboxFailure,
+  );
+
   const assistantOptions = {
     ...options,
     model:
@@ -166,6 +172,7 @@ export function assembleNixieFeatures(
             send: options.model.send,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
+            readIsHostReady: own.readIsHostReady,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signIn.readDeviceName,
@@ -199,11 +206,7 @@ export function assembleNixieFeatures(
     vault: parts.vault,
     search: searching,
     services: [
-      ...buildNixieServices(
-        options.zone(),
-        pickSandboxRuntime(options),
-        parts.warnings.warnSandboxFailure,
-      ),
+      ...own.services,
       searching,
       parts.files,
       parts.vault,

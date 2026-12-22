@@ -137,7 +137,9 @@ export function buildNixieAssistant(
     readModel: (wired, feature) => {
       const role = feature === TASKS_FEATURE ? 'task' : 'conversation';
 
-      return source === null ? Promise.resolve(null) : readRoleModel(source, wired, role);
+      return source === null || !source.readIsHostReady()
+        ? Promise.resolve(null)
+        : readRoleModel(source, wired, role);
     },
     readContext,
     contextOperations,
