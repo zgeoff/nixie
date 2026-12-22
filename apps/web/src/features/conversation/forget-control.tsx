@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { ForgetConfirmation } from './forget-confirmation.tsx';
+import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface ForgetControlProps {
   readonly messageID: string;
@@ -19,7 +19,7 @@ const control = css({
 });
 
 export function ForgetControl(props: ForgetControlProps): ReactNode {
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useConversationCatchingUp();
   const [isOpen, setOpen] = useState(false);
 
   if (!isOpen) {

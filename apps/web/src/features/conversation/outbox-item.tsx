@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../styled-system/css';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { OutboxEntry } from './types.ts';
 
@@ -13,25 +12,23 @@ export interface OutboxItemProps {
 }
 
 export function OutboxItem(props: OutboxItemProps): ReactNode {
-  const isCatchingUp = useCatchingUp();
-
   return (
     <li>
       <strong className={css({ display: 'block', fontWeight: 'semibold' })}>You</strong>{' '}
       <span className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
         {props.entry.text}
       </span>{' '}
-      {renderStatus(props, isCatchingUp)}
+      {renderStatus(props)}
     </li>
   );
 }
 
 const link = css({ color: 'link', textDecoration: 'underline' });
 
-function renderStatus(props: OutboxItemProps, isCatchingUp: boolean): ReactNode {
+function renderStatus(props: OutboxItemProps): ReactNode {
   const entry = props.entry;
 
-  if (entry.status === 'waiting' || entry.status === 'sending') {
+  if (entry.status === 'sending') {
     return <span role="status">{entry.failures > 0 ? 'Retrying…' : 'Sending…'}</span>;
   }
 
@@ -84,7 +81,6 @@ function renderStatus(props: OutboxItemProps, isCatchingUp: boolean): ReactNode 
         <RetryCountdown retryAt={entry.retryAt} />
       )}{' '}
       <button
-        disabled={isCatchingUp}
         onClick={() => {
           props.onRetry(entry.clientMessageID);
         }}

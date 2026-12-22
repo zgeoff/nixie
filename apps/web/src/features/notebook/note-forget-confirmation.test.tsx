@@ -6,7 +6,7 @@ import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 
 test('it lets you keep the note but not forget it while the page catches up', () => {
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext value={{ late: ['notebook.read'], addWait: () => () => {}, isWaiting: true }}>
       <NoteForgetConfirmation
         noteID="note-1"
         onClosed={() => {}}

@@ -23,7 +23,13 @@ function setupTest(isShownFirst = true) {
   const feed = createLiveFeed({
     follow: streams.follow,
     startTimer: timer.startTimer,
-    invalidate,
+    readers: [
+      {
+        operation: 'kernel.questions',
+        shouldRead: () => true,
+        read: (event) => invalidate(event?.eventKind ?? null),
+      },
+    ],
     onRefused,
     page: page.view,
     subscribeToWake: (onWake) => {
@@ -359,9 +365,9 @@ test('it opens no stream for a page that opened in the background until it is sh
     expect(ctx.streams.opened).toHaveLength(1);
   });
 
-  expect({ openedHidden, isCatchingUp: ctx.feed.isCatchingUp() }).toStrictEqual({
+  expect({ openedHidden, late: ctx.feed.collectLateOperations() }).toStrictEqual({
     openedHidden: 0,
-    isCatchingUp: true,
+    late: 'all',
   });
 });
 
@@ -430,7 +436,7 @@ test('it never holds two streams over 20 quick hides and shows', async () => {
   expect(ctx.streams.countMostOpen()).toBe(1);
 });
 
-test('it stops the 60 s reads while the page is hidden, and starts them again after the next failed attempt', async () => {
+test('it stops the 60 s reads while the page is hidden, and after the next failed attempt reads at once, which catches the page up, and then each 60 s', async () => {
   const ctx = setupTest();
 
   ctx.streams.refuseNext(new Error('no route to nixie'), 10);
@@ -452,29 +458,38 @@ test('it stops the 60 s reads while the page is hidden, and starts them again af
 
   await waitFor(() => {
     expect(ctx.feed.isAvailable()).toBeFalse();
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
   });
+
+  const readsOnReturn = ctx.invalidate.mock.calls.length;
 
   ctx.timer.advance(liveFallbackMs);
 
-  expect({ readsHidden, reads: ctx.invalidate.mock.calls }).toStrictEqual({
+  expect({ readsHidden, readsOnReturn, reads: ctx.invalidate.mock.calls }).toStrictEqual({
     readsHidden: 0,
-    reads: [[null]],
+    readsOnReturn: 1,
+    reads: [[null], [null]],
   });
 });
 
-test('it catches up from a hide until the stream has opened, and both the watched reads and the reads of its listeners have ended', async () => {
+test('it catches up from a hide until the stream has opened, and holds each operation only until its own reads have ended', async () => {
   const ctx = setupTest();
-  const watched = Promise.withResolvers<boolean>();
-  const heard = Promise.withResolvers<boolean>();
-  const marks: boolean[] = [];
+  const questions = Promise.withResolvers<boolean>();
+  const marks: unknown[] = [];
 
-  ctx.invalidate.mockImplementation(() => watched.promise);
-
-  onTestFinished(ctx.feed.subscribe(() => heard.promise));
+  ctx.invalidate.mockImplementation(() => questions.promise);
 
   onTestFinished(
-    ctx.feed.subscribeToCatchUp(() => {
-      marks.push(ctx.feed.isCatchingUp());
+    ctx.feed.addReader({
+      operation: 'tasks.list',
+      shouldRead: () => false,
+      read: () => Promise.resolve(true),
+    }),
+  );
+
+  onTestFinished(
+    ctx.feed.subscribeToLateOperations(() => {
+      marks.push(ctx.feed.collectLateOperations());
     }),
   );
 
@@ -486,32 +501,23 @@ test('it catches up from a hide until the stream has opened, and both the watche
     expect(ctx.streams.opened).toHaveLength(2);
   });
 
-  const beforeOpened = ctx.feed.isCatchingUp();
+  const beforeOpened = ctx.feed.collectLateOperations();
 
   ctx.streams.opened.at(-1)?.push({ kind: 'opened', headSeq: 0 });
 
   await waitFor(() => {
-    expect(ctx.invalidate).toHaveBeenCalledOnce();
+    expect(ctx.feed.collectLateOperations()).toStrictEqual(['kernel.questions']);
   });
 
-  watched.resolve(true);
-
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  const beforeHeard = ctx.feed.isCatchingUp();
-
-  heard.resolve(true);
+  questions.resolve(true);
 
   await waitFor(() => {
-    expect(ctx.feed.isCatchingUp()).toBeFalse();
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
   });
 
-  expect({ beforeOpened, beforeHeard, marks }).toStrictEqual({
-    beforeOpened: true,
-    beforeHeard: true,
-    marks: [true, false],
+  expect({ beforeOpened, marks }).toStrictEqual({
+    beforeOpened: 'all',
+    marks: ['all', ['kernel.questions', 'tasks.list'], ['kernel.questions'], []],
   });
 });
 
@@ -521,18 +527,21 @@ test.each([
     interrupt: (ctx: ReturnType<typeof setupTest>) => {
       ctx.page.hide();
     },
+    late: 'all',
   },
   {
-    name: 'the stream breaks',
+    name: 'an event starts another read of the same operation',
     interrupt: (ctx: ReturnType<typeof setupTest>) => {
-      ctx.streams.opened.at(-1)?.fail(new Error('the network went away'));
+      ctx.invalidate.mockImplementation(() => new Promise(() => {}));
+      ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent() });
     },
+    late: ['kernel.questions'],
   },
-])('it still catches up when $name before the reads end', async (row) => {
+])('it still catches up after a read that ends once $name', async (row) => {
   const ctx = setupTest(false);
-  const watched = Promise.withResolvers<boolean>();
+  const first = Promise.withResolvers<boolean>();
 
-  ctx.invalidate.mockImplementation(() => watched.promise);
+  ctx.invalidate.mockImplementation(() => first.promise);
   ctx.holdOpen();
   ctx.page.show();
 
@@ -548,57 +557,17 @@ test.each([
 
   row.interrupt(ctx);
 
-  await waitFor(() => {
-    expect(ctx.streams.countOpen()).toBe(0);
+  await new Promise((resolve) => {
+    setImmediate(resolve);
   });
+
+  first.resolve(true);
 
   await new Promise((resolve) => {
     setImmediate(resolve);
   });
 
-  watched.resolve(true);
-
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  expect(ctx.feed.isCatchingUp()).toBeTrue();
-});
-
-test('it still catches up after a wake until the replacement stream has opened, when the old reads end first', async () => {
-  const ctx = setupTest(false);
-  const watched = Promise.withResolvers<boolean>();
-
-  ctx.invalidate.mockImplementationOnce(() => watched.promise);
-  ctx.holdOpen();
-  ctx.page.show();
-
-  await waitFor(() => {
-    expect(ctx.streams.opened).toHaveLength(1);
-  });
-
-  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
-
-  await waitFor(() => {
-    expect(ctx.invalidate).toHaveBeenCalledOnce();
-  });
-
-  ctx.wake();
-  watched.resolve(true);
-
-  await waitFor(() => {
-    expect(ctx.streams.opened).toHaveLength(2);
-  });
-
-  const beforeOpened = ctx.feed.isCatchingUp();
-
-  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0 });
-
-  await waitFor(() => {
-    expect(ctx.feed.isCatchingUp()).toBeFalse();
-  });
-
-  expect(beforeOpened).toBeTrue();
+  expect(ctx.feed.collectLateOperations()).toStrictEqual(row.late);
 });
 
 test('it stops trying a failed read again once the page hides', async () => {
@@ -627,6 +596,6 @@ test('it stops trying a failed read again once the page hides', async () => {
   expect({
     tries,
     timers: ctx.timer.countPending(),
-    isCatchingUp: ctx.feed.isCatchingUp(),
-  }).toStrictEqual({ tries: 2, timers: 0, isCatchingUp: true });
+    late: ctx.feed.collectLateOperations(),
+  }).toStrictEqual({ tries: 2, timers: 0, late: 'all' });
 });

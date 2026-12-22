@@ -72,7 +72,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
   const name = task.name ?? 'A forgotten task';
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('tasks.list');
   const [isOpen, setOpen] = useState(false);
 
   const stop = useMutation({

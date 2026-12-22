@@ -85,7 +85,7 @@ test('it offers no stop that you can press while the page catches up', async () 
   });
 
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext value={{ late: ['tasks.list'], addWait: () => () => {}, isWaiting: true }}>
       <TasksPage />
     </CatchUpContext>,
     { nixie: stub.nixie },

@@ -6,7 +6,7 @@ import { MemoryChangeConfirmation } from './memory-change-confirmation.tsx';
 
 test('it does not let you forget an item while the page catches up', () => {
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext value={{ late: ['memory.recall'], addWait: () => () => {}, isWaiting: true }}>
       <MemoryChangeConfirmation
         change="forget"
         itemID="item-1"

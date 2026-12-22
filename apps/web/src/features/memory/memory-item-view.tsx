@@ -87,7 +87,7 @@ const changeLabels = {
 function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   const item = props.item;
   const actors = useActors();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('memory.recall');
 
   // the change the owner opened, with the version shown then, so a read that lands while the
   // confirmation is open can't move the change onto a version the owner never saw

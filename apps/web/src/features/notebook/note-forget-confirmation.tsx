@@ -24,7 +24,7 @@ export interface NoteForgetConfirmationProps {
 // Forgets the note at the version the owner reads, so nothing written since goes unseen.
 export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): ReactNode {
   const nixie = useNixieClient();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('notebook.read');
   const queryClient = useQueryClient();
 
   const forget = useMutation({

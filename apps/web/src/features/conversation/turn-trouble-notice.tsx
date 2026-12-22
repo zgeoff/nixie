@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
+import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface TurnTroubleNoticeProps {
   readonly trouble: TurnTrouble;
@@ -67,7 +67,7 @@ const button = css({
 
 function RetryControl(): ReactNode {
   const nixie = useNixieClient();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useConversationCatchingUp();
   const retry = useMutation({ mutationFn: () => runAct(nixie, 'conversation.retry', {}) });
 
   return (

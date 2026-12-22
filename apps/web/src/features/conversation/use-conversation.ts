@@ -3,7 +3,6 @@ import { use, useEffect, useRef, useState } from 'react';
 import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { liveFallbackMs } from '../../system/live/create-live-feed.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -14,7 +13,6 @@ import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
-import { pickRetryDelay } from './pick-retry-delay.ts';
 import { readMessagesSince } from './read-messages-since.ts';
 import type { EndedTurn, Message, TurnPreview } from './types.ts';
 
@@ -46,9 +44,9 @@ interface Earlier {
 
 const pageSize = 100;
 
-// The newest page, earlier pages, and every message, forget and turn since. Each stream open and
-// message event reads on from the newest message shown; each open and erasure reads which shown
-// messages are forgotten, so a change made while the stream was away still shows, once.
+// The newest page, earlier pages, and every message, forget and turn since. The live feed has it read on
+// from the newest message shown, and read which shown messages are forgotten, on each event of either
+// and after any time the stream was away, so a change made meanwhile still shows, once.
 export function useConversation(isEarlierWanted: boolean): ConversationView {
   const nixie = useNixieClient();
   const feed = useLiveFeed();
@@ -90,7 +88,6 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   });
 
   const refetchPage = useRef(page.refetch);
-  const catchUpRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const readOnRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   shown.current = {
@@ -103,16 +100,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   // The view listens from its first render. An event that arrives while the first page reads, or in
   // an empty conversation, reads the newest page, so its message still shows.
   useEffect(() => {
-    const state = {
-      isStopped: false,
-      isShown: nixie.page.isShown(),
-      catchUps: 0,
-      endWait: (): void => {},
-    };
-
-    // A page off screen reads nothing, and a read under way starts no other. Its stream opens again
-    // once it shows, which catches it up.
-    const isOnScreen = (): boolean => !state.isStopped && state.isShown;
+    const state = { isStopped: false };
 
     const apply = (change: ConversationChange): void => {
       if (!state.isStopped) {
@@ -158,11 +146,9 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     // more than a page arrived while the stream was away. Answers whether the read itself went well.
     const runSafely = async (
       read: (isWanted: () => boolean) => Promise<void>,
-      isWanted: () => boolean,
+      signal?: AbortSignal,
     ): Promise<boolean> => {
-      if (!isWanted()) {
-        return false;
-      }
+      const isWanted = (): boolean => !state.isStopped && signal?.aborted !== true;
 
       try {
         await read(isWanted);
@@ -177,112 +163,38 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       }
     };
 
-    const waitForRetry = (failures: number): Promise<void> =>
-      new Promise((resolve) => {
-        const stop = nixie.startTimer(resolve, pickRetryDelay(failures));
-
-        state.endWait = () => {
-          stop();
-          resolve();
-        };
-      });
-
-    // Tries until both reads go well, because the page stays marked as catching up until it knows
-    // each forgotten message. A later catch-up, a hide or the end of the view ends it.
-    const runCatchUp = async (): Promise<void> => {
-      state.endWait();
-
-      state.catchUps += 1;
-
-      const catchUp = state.catchUps;
-      const isCurrent = (): boolean => isOnScreen() && catchUp === state.catchUps;
-      let failures = 0;
-
-      while (isCurrent()) {
-        const hasMessages = await runSafely(catchUpMessages, isCurrent);
-        const hasForgotten = await runSafely(readForgotten, isCurrent);
-
-        if (hasMessages && hasForgotten) {
-          return;
-        }
-
-        failures += 1;
-
-        if (isCurrent()) {
-          await waitForRetry(failures);
-        }
-      }
+    readOnRef.current = async () => {
+      await runSafely(catchUpMessages);
     };
 
-    const readOn = async (): Promise<void> => {
-      await runSafely(catchUpMessages, isOnScreen);
-    };
-
-    catchUpRef.current = runCatchUp;
-    readOnRef.current = readOn;
-
-    const stopPage = nixie.page.subscribe((isShown) => {
-      state.isShown = isShown;
-
-      if (!isShown) {
-        state.catchUps += 1;
-
-        state.endWait();
-      }
-    });
-
-    // A view that ended has nothing old to show, so its failed read needs no other try.
-    const unsubscribe = feed.subscribe(async (event) => {
-      if (event.kind === 'opened') {
-        apply({ kind: 'opened' });
-
-        await runCatchUp();
-      } else if (event.kind === 'preview') {
-        if (event.preview.threadID === conversationThreadID) {
+    const stops = [
+      feed.addReader({
+        operation: 'conversation.read',
+        shouldRead: isConversationMessage,
+        read: (_event, signal) => runSafely(catchUpMessages, signal),
+      }),
+      feed.addReader({
+        operation: 'conversation.read',
+        shouldRead: (event) => event.eventKind === erasedEventKind,
+        read: (_event, signal) => runSafely(readForgotten, signal),
+      }),
+      feed.subscribe((event) => {
+        if (event.kind === 'opened') {
+          apply({ kind: 'opened' });
+        } else if (event.kind === 'preview' && event.preview.threadID === conversationThreadID) {
           apply({ kind: 'preview', preview: event.preview });
         }
-      } else if (isConversationMessage(event.event)) {
-        const hasMessages = await runSafely(catchUpMessages, isOnScreen);
-
-        return hasMessages || state.isStopped;
-      } else if (event.event.eventKind === erasedEventKind) {
-        const hasForgotten = await runSafely(readForgotten, isOnScreen);
-
-        return hasForgotten || state.isStopped;
-      }
-
-      return true;
-    });
+      }),
+    ];
 
     return () => {
       state.isStopped = true;
 
-      state.endWait();
-
-      stopPage();
-      unsubscribe();
+      for (const stop of stops) {
+        stop();
+      }
     };
   }, [feed, nixie, youID]);
-
-  // With no stream, the view catches up from its newest message each period instead.
-  useEffect(() => {
-    const state = { stop: (): void => {} };
-
-    const arm = (): void => {
-      state.stop = nixie.startTimer(() => {
-        void catchUpRef.current();
-        arm();
-      }, liveFallbackMs);
-    };
-
-    if (isLiveUnavailable) {
-      arm();
-    }
-
-    return () => {
-      state.stop();
-    };
-  }, [isLiveUnavailable, nixie]);
 
   const hasEarlier = earlier.hasEarlier ?? (page.data?.length ?? 0) >= pageSize;
   const oldest = messages[0]?.messageID;

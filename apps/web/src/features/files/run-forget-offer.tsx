@@ -28,7 +28,7 @@ const offer = css({
 // output, its files and every other message that sent one.
 export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
   const nixie = useNixieClient();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
     mutationFn: () => runAct(nixie, 'code.forget', { run: props.run }),

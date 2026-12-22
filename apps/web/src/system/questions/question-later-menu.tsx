@@ -28,7 +28,7 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
   const time = useQuery(buildActQuery(nixie, 'time.now', {}));
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('kernel.questions');
   const [isOpen, setOpen] = useState(false);
   const [custom, setCustom] = useState('');
 

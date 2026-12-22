@@ -164,6 +164,19 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         };
       })()`);
     },
+
+    // Loses each request that names the operation, as a dropped connection does.
+    failRequests: async (operation: string) => {
+      await addScript(`(() => {
+        const send = globalThis.fetch;
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
+          const body = request.method === 'GET' ? '' : await request.clone().text();
+          if (body.includes(${JSON.stringify(operation)})) throw new TypeError('Failed to fetch');
+          return send(request);
+        };
+      })()`);
+    },
     releaseReplies: async () => {
       await view.evaluate('globalThis.releaseHeldReplies()');
     },
@@ -178,6 +191,20 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         };
         requestAnimationFrame(look);
       })()`);
+    },
+
+    // Resolves once a button with this label can be pressed.
+    waitForButton: async (label: string) => {
+      await waitFor(
+        async () => {
+          const isOn: unknown = await view.evaluate(
+            `[...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled)`,
+          );
+
+          expect(isOn).toBe(true);
+        },
+        { label },
+      );
     },
 
     // Whether the watched button could be pressed in any frame since the watch began.

@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface ComposerProps {
   readonly text: string;
@@ -34,7 +34,7 @@ const button = css({
 
 export function Composer(props: ComposerProps): ReactNode {
   const text = props.text;
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useConversationCatchingUp();
 
   return (
     <form

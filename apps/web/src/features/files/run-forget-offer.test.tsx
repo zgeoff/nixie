@@ -6,7 +6,9 @@ import { RunForgetOffer } from './run-forget-offer.tsx';
 
 test('it does not let you forget the run while the page catches up', () => {
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext
+      value={{ late: ['conversation.read'], addWait: () => () => {}, isWaiting: true }}
+    >
       <RunForgetOffer onClosed={() => {}} run="run-1" />
     </CatchUpContext>,
     { nixie: buildStubNixie({}).nixie },

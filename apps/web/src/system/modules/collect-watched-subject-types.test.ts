@@ -2,11 +2,10 @@ import { expect, test } from 'bun:test';
 import { collectWatchedSubjectTypes } from './collect-watched-subject-types.ts';
 
 test.each([
-  ['rules.rule-changed', ['rules.rule']],
-  ['tasks.task-renamed', ['tasks.task']],
-  ['notebook.note-written', []],
-  [null, ['rules.rule', 'tasks.task']],
-])('it collects for the event kind %p the subject types %p', (eventKind, expected) => {
+  ['rules.list' as const, ['rules.rule']],
+  ['tasks.list' as const, ['tasks.task']],
+  ['notebook.list' as const, []],
+])('it collects for the operation %p the subject types %p', (operation, expected) => {
   const modules = [
     {
       name: 'rules',
@@ -15,11 +14,14 @@ test.each([
     },
     {
       name: 'tasks',
-      watches: [{ eventKindPrefix: 'tasks.', operations: [] }],
+      watches: [{ eventKindPrefix: 'tasks.', operations: ['tasks.list' as const] }],
       subjects: { types: ['tasks.task'], name: () => Promise.resolve(null) },
     },
-    { name: 'notebook', watches: [{ eventKindPrefix: 'notebook.', operations: [] }] },
+    {
+      name: 'notebook',
+      watches: [{ eventKindPrefix: 'notebook.', operations: ['notebook.list' as const] }],
+    },
   ];
 
-  expect(collectWatchedSubjectTypes(modules, eventKind)).toStrictEqual(expected);
+  expect(collectWatchedSubjectTypes(modules, operation)).toStrictEqual(expected);
 });

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { runRead } from '../../system/act/run-read.ts';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPostInput } from './build-post-input.ts';
@@ -30,16 +29,11 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [sentMessageID, setSentMessageID] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const isCatchingUp = useCatchingUp();
-  const isHeld = useRef(isCatchingUp);
-  const waiting = useRef<OutboxEntry[]>([]);
-  const isDraining = useRef(false);
   const openings = useRef(0);
   const retries = useRef(new Map<string, () => void>());
   const latest = useRef(entries);
 
   latest.current = entries;
-  isHeld.current = isCatchingUp;
 
   const update = (clientMessageID: string, change: Partial<OutboxEntry>): void => {
     setEntries((current) =>
@@ -113,30 +107,6 @@ export function useOutbox(onSignedOut: () => void): Outbox {
 
   sendRef.current = send;
 
-  // The messages written while the page caught up go one at a time, so they keep their order. A page
-  // that hides and comes back during a send leaves the rest to the drain that still runs.
-  useEffect(() => {
-    const drainWaiting = async (): Promise<void> => {
-      isDraining.current = true;
-
-      while (!isHeld.current) {
-        const next = waiting.current.shift();
-
-        if (next === undefined) {
-          break;
-        }
-
-        await sendRef.current(next);
-      }
-
-      isDraining.current = false;
-    };
-
-    if (!isCatchingUp && !isDraining.current) {
-      void drainWaiting();
-    }
-  }, [isCatchingUp]);
-
   // A phone that slept may have missed the moment the API came back, so a wake retries each paused
   // send at once.
   useEffect(() => {
@@ -166,8 +136,6 @@ export function useOutbox(onSignedOut: () => void): Outbox {
       }
 
       pending.clear();
-
-      waiting.current = [];
     };
   }, []);
 
@@ -187,8 +155,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
 
   // The outbox lives in this page alone, so leaving it with a send still owed loses the words.
   const hasUnsent = entries.some(
-    (entry) =>
-      entry.status === 'waiting' || entry.status === 'sending' || entry.status === 'failed',
+    (entry) => entry.status === 'sending' || entry.status === 'failed',
   );
 
   useEffect(() => {
@@ -211,24 +178,17 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     draft,
     setDraft,
     add: (text) => {
-      const isWaiting = isCatchingUp || isDraining.current || waiting.current.length > 0;
-
       const entry: OutboxEntry = {
         clientMessageID: crypto.randomUUID(),
         text,
         zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
         writtenAtMs: nixie.now(),
-        status: isWaiting ? 'waiting' : 'sending',
+        status: 'sending',
         failures: 0,
       };
 
       setEntries((current) => [...current, entry]);
-
-      if (isWaiting) {
-        waiting.current.push(entry);
-      } else {
-        void send(entry);
-      }
+      void send(entry);
     },
     retry: (clientMessageID) => {
       const entry = latest.current.find(

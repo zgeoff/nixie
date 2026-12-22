@@ -31,10 +31,6 @@ export interface LiveConnectionOptions {
   readonly onOpened: () => void;
   readonly onEvent: (event: LiveEvent) => void;
 
-  // runs as each attempt ends, before the next one starts, whether the page, a wake or a failure ended
-  // it, and may run more than once for one attempt
-  readonly onClosed: () => void;
-
   // runs after each attempt that the page did not end, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
 
@@ -67,15 +63,11 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 
     const attempt = watch.startAttempt();
 
-    attempt.addEventListener('abort', options.onClosed, { once: true });
-
     const connected = await readLiveStream(options, state, attempt);
 
     if (state.isRefused || attempt.aborted) {
       continue;
     }
-
-    options.onClosed();
 
     state.failures = connected ? 0 : state.failures + 1;
 

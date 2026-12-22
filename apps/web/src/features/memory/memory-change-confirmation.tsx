@@ -41,7 +41,7 @@ export interface MemoryChangeConfirmationProps {
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
   const nixie = useNixieClient();
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('memory.recall');
   const queryClient = useQueryClient();
   const reference = { item: props.itemID, version: props.version };
 

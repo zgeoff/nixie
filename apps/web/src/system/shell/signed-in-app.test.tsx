@@ -138,7 +138,7 @@ test('it shows a page at once when the first read of the status fails, while tha
 
   await rendered.findByRole('heading', { name: 'Approvals' });
 
-  expect(rendered.getByRole('status')).toHaveTextContent('nixie is out of reach.');
+  expect(rendered.getByText('nixie is out of reach.', { exact: false })).toHaveRole('status');
 });
 
 test('it keeps the page you are on while it reads the status again after a failed first read', async () => {

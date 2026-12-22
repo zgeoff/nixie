@@ -3,6 +3,8 @@ import { notifyManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { QuestionsPage } from '../questions/questions-page.tsx';
+import { CatchUpNotice } from '../shell/catch-up-notice.tsx';
+import { PauseBanner } from '../shell/pause-banner.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
@@ -101,14 +103,21 @@ test('it still catches up when the end of your last answer replaces the read it 
   expect({ isOffAtOnce, isOffBetween }).toStrictEqual({ isOffAtOnce: true, isOffBetween: true });
 });
 
-test('it keeps the buttons of an old approval off while the read of the approvals fails, and turns them on once a later try works', async () => {
+test('it keeps the buttons of an old approval off while the read of the approvals fails, and turns them on once a later try works, though the read of the status never ends', async () => {
   const page = buildStubPage();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
-  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [buildMockQuestion()] });
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.questions': [buildMockQuestion()],
+  });
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
+      <CatchUpNotice />
+      <PauseBanner />
       <QuestionsPage />
     </LiveProvider>,
     {
@@ -123,11 +132,15 @@ test('it keeps the buttons of an old approval off while the read of the approval
 
   const water = await rendered.findByRole('button', { name: 'Water' });
 
+  await rendered.findByRole('button', { name: 'Pause nixie' });
+
   await waitFor(() => {
     expect(water).toBeEnabled();
   });
 
   act(page.hide);
+
+  stub.hold('kernel.status');
 
   const failing = stub.hold('kernel.questions');
 
@@ -157,5 +170,8 @@ test('it keeps the buttons of an old approval off while the read of the approval
     expect(water).toBeEnabled();
   });
 
-  expect(isOffAfterFailure).toBeTrue();
+  expect({
+    isOffAfterFailure,
+    line: rendered.queryByText('Catching up…'),
+  }).toStrictEqual({ isOffAfterFailure: true, line: null });
 });

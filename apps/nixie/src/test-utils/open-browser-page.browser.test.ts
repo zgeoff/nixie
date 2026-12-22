@@ -63,3 +63,31 @@ test('it takes the page off screen and back, and says whether a button could be 
     seen: ['hidden', 'visible'],
   });
 });
+
+test('it loses each request that names an operation, and waits for a button that turns on', async () => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(
+        "<button disabled>Sow</button><script>const sow = (body) => fetch('/', { method: 'POST', body }).then(() => { document.querySelector('button').disabled = false; return 'answered'; }, () => 'lost')</script>",
+        { headers: { 'content-type': 'text/html' } },
+      ),
+  });
+
+  onTestFinished(async () => {
+    await server.stop(true);
+  });
+
+  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
+
+  await page.view.navigate(server.url.origin);
+  await page.failRequests('beds.status');
+
+  const status: unknown = await page.view.evaluate("sow('beds.status')");
+  const list: unknown = await page.view.evaluate("sow('beds.list')");
+
+  await page.waitForButton('Sow');
+
+  expect({ status, list }).toStrictEqual({ status: 'lost', list: 'answered' });
+});

@@ -166,7 +166,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const modules = useWebModules();
   const question = props.question;
   const names = useCardNames(question, props.areNamesSettled);
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');

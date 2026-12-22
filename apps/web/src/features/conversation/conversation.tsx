@@ -20,7 +20,7 @@ import { StartFreshControl } from './start-fresh-control.tsx';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
-import { useTurnTrouble } from './use-turn-trouble.ts';
+import { useTurnRecords } from './use-turn-records.ts';
 
 const layout = css({
   display: 'flex',
@@ -50,8 +50,8 @@ export function Conversation(): ReactNode {
   const queryClient = useQueryClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
-  const retryWait = use(RetryWaitContext);
-  const trouble = useTurnTrouble();
+  const shownWait = use(RetryWaitContext);
+  const records = useTurnRecords();
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
   const actors = useActors();
@@ -61,9 +61,16 @@ export function Conversation(): ReactNode {
     mutationFn: () => runAct(nixie, 'agent.interrupt', { threadID: conversationThreadID }),
   });
 
+  // Without live updates, only the transcript tells that the turn on the page ended.
+  const hasTurnEnded =
+    conversation.turn !== null && records.endedTurnIDs.includes(conversation.turn.turnID);
+
+  const turn = hasTurnEnded ? null : conversation.turn;
+  const retryWait = hasTurnEnded ? null : shownWait;
+
   const working = isWorking({
     messages: conversation.messages,
-    turn: conversation.turn,
+    turn,
     endedTurns: conversation.endedTurns,
     hasPendingSend: outbox.entries.some((entry) => entry.status === 'sending'),
     sentMessageID: outbox.sentMessageID,
@@ -78,7 +85,7 @@ export function Conversation(): ReactNode {
     ]);
   };
 
-  const canStop = conversation.turn !== null || retryWait !== null;
+  const canStop = turn !== null || retryWait !== null;
 
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
@@ -129,11 +136,7 @@ export function Conversation(): ReactNode {
         </p>
       ) : null}
       <ConversationScroller
-        arrivals={
-          conversation.messages.length +
-          outbox.entries.length +
-          (conversation.turn?.text.length ?? 0)
-        }
+        arrivals={conversation.messages.length + outbox.entries.length + (turn?.text.length ?? 0)}
         onEarlierWanted={setEarlierWanted}
         sends={sends}
         startKey={conversation.messages[0]?.messageID}
@@ -154,10 +157,10 @@ export function Conversation(): ReactNode {
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onRetry={outbox.retry}
-          turn={conversation.turn}
+          turn={turn}
         />
       </ConversationScroller>
-      <TurnTroubleNotice retryWait={retryWait} trouble={trouble} />
+      <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
       {interrupt.isError ? (
         <p className={notice} role="alert">

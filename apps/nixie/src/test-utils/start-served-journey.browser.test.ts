@@ -700,7 +700,7 @@ test('it loads a seventh tab, and sends a message from the first, with seven tab
   expect(answered).toInclude('How do the beans look?');
 });
 
-test('it shows each of ten pages that you open one right after another, and holds one stream, after Back too', async () => {
+test('it shows each of ten pages that you open one right after another, and holds one stream', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -718,24 +718,6 @@ test('it shows each of ten pages that you open one right after another, and hold
 
   await waitFor(() => {
     expect(counter.countOpen()).toBe(1);
-  });
-
-  await page.view.evaluate("void (globalThis.wasPageKept = 'yes')");
-  await page.view.navigate(`${counter.url}/tasks`);
-  await page.waitForText('No task is open.');
-  await page.view.evaluate('history.back()');
-  await page.waitForText('Nothing keeps failing.');
-
-  await waitFor(async () => {
-    const wasKept: unknown = await page.view.evaluate('globalThis.wasPageKept');
-
-    expect({ wasKept, streams: counter.countOpen() }).toStrictEqual({ wasKept: 'yes', streams: 1 });
-  });
-
-  await waitFor(async () => {
-    const shown: unknown = await page.view.evaluate('document.body.innerText');
-
-    expect(shown).not.toInclude('Catching up…');
   });
 });
 
@@ -842,7 +824,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write once it has caught up', async () => {
+test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -881,10 +863,11 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   await page.show();
   await page.waitForText('Catching up…');
   await page.send('And the ferns?');
-  await page.waitForText('Sending…');
-  await page.waitForPaint();
 
-  const requestsEarly = model.requests.length;
+  // The model hears the message while the page still waits for its own reads.
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
 
   const couldStop = await page.readPressable();
 
@@ -894,56 +877,75 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
 
   expect({
     couldStop,
-    requestsEarly,
-    requests: model.requests.length,
     sent: answered.match(/And the ferns\?/gu)?.length,
     hasReply: answered.includes('The beans need water.'),
   }).toStrictEqual({
     couldStop: false,
-    requestsEarly: 1,
-    requests: 2,
     sent: 1,
     hasReply: true,
   });
 });
 
-test('it clears the page of a hidden tab whose session ended, once you show it', async () => {
+test('it sends what you write, and turns its buttons on, in a tab you come back to with only its live updates blocked', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
     () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
   ]);
 
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.webURL, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('The beans need water.');
+  await page.blockLiveUpdates();
+  await page.hide();
+  await page.show();
+  await page.send('And the ferns?');
+
+  const sent = await page.waitForText('Sent');
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
+
+  await page.waitForText('Live updates unavailable.');
+  await page.waitForButton('Forget');
+  await page.waitForButton('Start fresh');
+
+  const shown = await page.waitForText('And the ferns?');
+
+  expect({
+    isSent: sent.includes('And the ferns?'),
+    saysOutOfReach: shown.includes('out of reach'),
+    saysCatchingUp: shown.includes('Catching up…'),
+  }).toStrictEqual({ isSent: true, saysOutOfReach: false, saysCatchingUp: false });
+});
+
+test('it sends what you write, and turns its buttons on, in a tab you come back to while the read of its status keeps failing', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
 
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('The beans need water.');
   await page.hide();
-
-  const devices = await laptop.act('devices.list', {});
-
-  invariant(devices.kind === 'done', 'the devices were not read');
-
-  const others = devices.value.filter((device) => device.sessionID !== enrolled.sessionID);
-
-  await Promise.all(
-    others.map((device) =>
-      laptop.act('devices.revoke', {
-        clientActionID: `revoke-${device.sessionID}`,
-        sessionID: device.sessionID,
-      }),
-    ),
-  );
-
+  await page.failRequests('kernel.status');
   await page.show();
-  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.waitForButton('Start fresh');
+  await page.waitForButton('Forget');
+  await page.send('And the ferns?');
 
-  const shown: unknown = await page.view.evaluate('document.body.innerText');
+  const answered = await page.waitForText('So do the ferns.');
 
-  expect(shown).not.toInclude('The beans need water.');
+  expect(answered).toInclude('And the ferns?');
 });

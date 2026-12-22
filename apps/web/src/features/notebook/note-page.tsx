@@ -132,7 +132,7 @@ interface NoteForgetControlProps {
 function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
   // the version shown when the owner opened the confirmation, which the forget names
   const [openVersion, setOpenVersion] = useState<number | null>(null);
-  const isCatchingUp = useCatchingUp();
+  const isCatchingUp = useCatchingUp('notebook.read');
 
   if (openVersion === null) {
     return (

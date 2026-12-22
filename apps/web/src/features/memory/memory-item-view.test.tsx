@@ -33,7 +33,7 @@ test('it lets you open no change of an item while the page catches up', async ()
   });
 
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext value={{ late: ['memory.recall'], addWait: () => () => {}, isWaiting: true }}>
       <MemoryItemView itemID="item-1" onClosed={() => {}} />
     </CatchUpContext>,
     { nixie: stub.nixie },

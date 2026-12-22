@@ -262,7 +262,9 @@ test('it turns every button of the card off while the page catches up, and still
   const ctx = setupTest();
 
   const rendered = render(
-    <CatchUpContext value>
+    <CatchUpContext
+      value={{ late: ['kernel.questions'], addWait: () => () => {}, isWaiting: true }}
+    >
       <QuestionCard
         areNamesSettled
         onSettled={() => {}}
