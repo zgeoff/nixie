@@ -30,6 +30,8 @@ const MISSING: GrantTaskRefusal = {
   message: 'No task that is still open has that ID, so no rule changed.',
 };
 
+const NO_CHANGES: TaskRuleChanges = { changes: [], mayStillAsk: [], refused: [] };
+
 // One card with every rule change that lets a task run without asking. A yes writes all or none. The
 // card's basis holds the version of each rule it changes, so a yes to a card that a changed rule left
 // behind writes nothing.
@@ -39,7 +41,14 @@ export function buildGrantTask(
   const readPlan = async (tx: ReadTx<RulesScope>, input: GrantTaskInput) => {
     const task = await deps.readTask(tx.wired, input.taskID);
 
-    return task === null ? null : { task, proposed: await deps.readChanges(tx, task) };
+    if (task === null) {
+      return null;
+    }
+
+    return {
+      task,
+      proposed: task.operations.length === 0 ? NO_CHANGES : await deps.readChanges(tx, task),
+    };
   };
 
   return {
