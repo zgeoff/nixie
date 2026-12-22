@@ -30,7 +30,9 @@ export async function superviseProcess(
         return;
       }
     } catch (error) {
-      const failure = getMessage(error);
+      const restoreFailure = await restoreProcessFolder(process, supervision);
+
+      const failure = `${getMessage(error)}${restoreFailure === null ? '' : `, and could not restore its folder: ${restoreFailure}`}`;
 
       // a process that never starts would log the same line on each try
       if (failure !== lastFailure) {
@@ -38,8 +40,6 @@ export async function superviseProcess(
       }
 
       lastFailure = failure;
-
-      await restoreProcessFolder(process, supervision);
     }
 
     await Bun.sleep(delayMs);
@@ -66,23 +66,23 @@ async function runProcess(process: DesktopProcess, supervision: ProcessSupervisi
   supervision.running.delete(child);
 }
 
-function getMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function restoreProcessFolder(
   process: DesktopProcess,
   supervision: ProcessSupervision,
-): Promise<void> {
+): Promise<string | null> {
   if (process.cwd === undefined) {
-    return;
+    return null;
   }
 
   try {
     await supervision.restoreFolder(process.cwd);
+
+    return null;
   } catch (error) {
-    supervision.log(
-      `the desktop could not restore the folder of its ${process.name}: ${getMessage(error)}`,
-    );
+    return getMessage(error);
   }
+}
+
+function getMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

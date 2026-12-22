@@ -61,15 +61,17 @@ test('it restores a missing folder and starts the process in it', async () => {
   expect(ctx.lines[0]).toStartWith('the desktop could not start its terminal: ENOENT');
 });
 
-test('it logs a failure once and keeps trying until the process starts', async () => {
+test('it logs each different failure once and keeps trying until the process starts', async () => {
   const tries: string[] = [];
 
   const ctx = await setupTest(async (folder) => {
     tries.push(folder);
 
-    if (tries.length === 3) {
-      await mkdir(folder);
+    if (tries.length < 3) {
+      throw new Error('a file is in the way');
     }
+
+    await mkdir(folder);
   });
 
   await waitFor(async () => {
@@ -79,5 +81,7 @@ test('it logs a failure once and keeps trying until the process starts', async (
   });
 
   expect(tries).toHaveLength(3);
-  expect(ctx.lines).toHaveLength(1);
+  expect(ctx.lines).toHaveLength(2);
+  expect(ctx.lines[0]).toEndWith('and could not restore its folder: a file is in the way');
+  expect(ctx.lines[1]).not.toContain('restore');
 });
