@@ -12,6 +12,7 @@ import type {
 } from '@heynixie/wire/fetch';
 import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire/fetch';
 import { getLinkTargetLimit } from '@heynixie/wire/text';
+import { ignoreRejection } from '@zgeoff/std';
 import type { HopScan } from '../page/gate-page-hops';
 import { gatePageHops } from '../page/gate-page-hops';
 import type { TimeLimit } from '../utils/wait-or-time-out';
@@ -138,7 +139,10 @@ async function runFetch(
 
   const reply = await tryRunFetcher(creating, options, target);
 
-  void removeSandbox(options, state, creating, onEnded);
+  ignoreRejection(
+    removeSandbox(options, state, creating, onEnded),
+    'a failed destroy marks the sandbox for the next sweep',
+  );
 
   return reply;
 }
@@ -157,7 +161,12 @@ async function createWithinLimit(
     return await waitOrTimeOut(created, buildSandboxCallLimit(options));
   } catch (error) {
     late.abort();
-    void removeLateSandbox(options, state, created);
+
+    ignoreRejection(
+      removeLateSandbox(options, state, created),
+      'a failed destroy marks the sandbox for the next sweep',
+    );
+
     throw error;
   }
 }

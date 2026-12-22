@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { Call, CallsContext, SpeechEvent, SpeechOrigin } from '../types';
 import { runSpeechEvent } from './run-speech-event';
 
@@ -12,10 +13,13 @@ export function startCallWatch(context: CallsContext, call: Call, sessionID: str
 
   context.runtime.watches.set(call.callID, stopping);
 
-  void runWatch(context, call, speech.events(sessionID), {
-    sessionID,
-    signal: stopping.signal,
-  });
+  ignoreRejection(
+    runWatch(context, call, speech.events(sessionID), {
+      sessionID,
+      signal: stopping.signal,
+    }),
+    'runWatch logs each event that fails, and the end of the events',
+  );
 }
 
 async function runWatch(

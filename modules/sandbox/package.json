@@ -16,6 +16,7 @@
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

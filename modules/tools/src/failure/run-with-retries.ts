@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ConnectorFailure, ToolOutcome } from '../types';
 import { pickRetryWait } from './pick-retry-wait';
 import { readThrownFailure } from './read-thrown-failure';
@@ -68,14 +69,16 @@ async function runWithinBudget(
   const stopTimer = new AbortController();
   const stopAttempt = new AbortController();
 
-  void (async () => {
+  const stopAtLimit = async (): Promise<void> => {
     await clock.sleep(remainingMs, stopTimer.signal);
 
     // a sleep that the call's own end cancels resolves too, and that is no timeout
     if (!stopTimer.signal.aborted) {
       stopAttempt.abort();
     }
-  })();
+  };
+
+  ignoreRejection(stopAtLimit(), 'the timer only sleeps, and an aborted sleep resolves');
 
   try {
     return await attempt(stopAttempt.signal);

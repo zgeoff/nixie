@@ -1,4 +1,5 @@
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import type { GuestSession, VNCStream } from '../make-guest-session';
 import { makeClientMessageFilter } from './make-client-message-filter';
 import type { ServerMessageFilter } from './make-server-message-filter';
@@ -90,7 +91,10 @@ export function openComputerWatch(
     socket.close();
   };
 
-  void startStream(host, { state, socket, serverFilter, end: endAndClose });
+  ignoreRejection(
+    startStream(host, { state, socket, serverFilter, end: endAndClose }),
+    'a failed start is logged and ends the watch',
+  );
 
   return {
     end,
@@ -98,9 +102,12 @@ export function openComputerWatch(
       releaseInput(host, state, filter, endAndClose);
     },
     closeAfterRelease: (handBack) => {
-      void closeAfter(state.release, () => {
-        endAndClose(handBack);
-      });
+      ignoreRejection(
+        closeAfter(state.release, () => {
+          endAndClose(handBack);
+        }),
+        'a release that could not be sent is logged',
+      );
     },
     receive: (bytes) => {
       if (state.isEnded) {
@@ -129,7 +136,10 @@ export function openComputerWatch(
         if (state.stream === null) {
           state.pending.push(message);
         } else {
-          void sendToStream(host, state.stream, message, endAndClose);
+          ignoreRejection(
+            sendToStream(host, state.stream, message, endAndClose),
+            'a failed send is logged and ends the watch',
+          );
         }
       }
 
@@ -189,7 +199,10 @@ async function startStream(host: WatchHost, start: StreamStart): Promise<void> {
     start.state.pendingBytes = 0;
 
     for (const message of start.state.pending.splice(0)) {
-      void sendToStream(host, stream, message, start.end);
+      ignoreRejection(
+        sendToStream(host, stream, message, start.end),
+        'a failed send is logged and ends the watch',
+      );
     }
   } catch (error) {
     host.logger('computer.watch_failed', { reason: String(error) }, 'warn');

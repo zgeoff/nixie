@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { CallsContext } from '../types';
 import { endCall } from '../utils/end-call';
 
@@ -30,5 +31,5 @@ export function startGoodbye(context: CallsContext, callID: string, delayMs: num
     }
   };
 
-  void wait();
+  ignoreRejection(wait(), 'a failed hang up is logged as calls.goodbye_failed');
 }

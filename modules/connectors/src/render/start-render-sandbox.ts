@@ -8,6 +8,7 @@ import {
   encodeRenderMessage,
   renderFrameLimitBytes,
 } from '@heynixie/wire/render';
+import { ignoreRejection } from '@zgeoff/std';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 
@@ -96,7 +97,10 @@ async function runRender(
   const creating = createRenderSandbox(options, state);
 
   const sandbox = await waitOrTimeOut(creating, limit).catch((error: unknown) => {
-    void removeLateSandbox(creating, state);
+    ignoreRejection(
+      removeLateSandbox(creating, state),
+      'a failed destroy marks the sandbox for the next sweep',
+    );
 
     return error instanceof Error ? error : new Error(String(error));
   });

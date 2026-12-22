@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { IndexEntry } from '../memory/start-memory-index';
 import type { Encoder, SearchFallback } from '../types';
 
@@ -72,7 +73,10 @@ export function startVectorIndex(encoder: Encoder, onError: (error: unknown) => 
     update: (entry) => {
       const generation = updateGeneration(state, entry.itemID);
 
-      void runQueuedEncoding(state, () => updateVectors(state, [{ ...entry, generation }]));
+      ignoreRejection(
+        runQueuedEncoding(state, () => updateVectors(state, [{ ...entry, generation }])),
+        'onError gets the failure, and stop waits for the queue',
+      );
     },
     remove: (itemID) => {
       updateGeneration(state, itemID);

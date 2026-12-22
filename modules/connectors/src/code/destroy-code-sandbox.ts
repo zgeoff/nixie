@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 
 export interface CodeSandboxDestroyDeps {
@@ -26,7 +27,10 @@ export async function destroyCodeSandbox(
     return;
   }
 
-  void retryDestroy(deps, sandbox, release);
+  ignoreRejection(
+    retryDestroy(deps, sandbox, release),
+    'each failed destroy is logged and tried again',
+  );
 }
 
 // a destroy attempt that runs this long counts as failed, and a failed one comes back this often

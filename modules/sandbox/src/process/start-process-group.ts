@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ProcessIO } from '../exec/start-exec-stream';
 import type { ExecExit } from '../types';
 import { sendGroupSignal } from './send-group-signal';
@@ -114,7 +115,10 @@ async function waitForGroupExit(pid: number, deadline: Promise<void>): Promise<v
     limit.isReached = true;
   };
 
-  void waitForReapLimit();
+  ignoreRejection(
+    waitForReapLimit(),
+    'without the limit, the loop below waits for the group itself',
+  );
 
   while (hasGroup(pid) && !limit.isReached) {
     await Bun.sleep(20);

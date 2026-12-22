@@ -21,6 +21,7 @@
     "@heynixie/periods": "workspace:*",
     "@heynixie/sessions": "workspace:*",
     "@heynixie/tasks": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"

@@ -1,5 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { ContractInputs } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { PageMessageState, ScreenPixels } from '../types';
 import type { PageErrors } from './create-page-errors';
 import { createPageErrors } from './create-page-errors';
@@ -162,7 +163,11 @@ export function createDeviceStreams(options: DeviceStreamsOptions): DeviceStream
     const grace = new AbortController();
 
     held.grace = grace;
-    void runGrace(deviceID, held, grace.signal);
+
+    ignoreRejection(
+      runGrace(deviceID, held, grace.signal),
+      'a cancelled grace leaves the device online',
+    );
   };
 
   // The device turns offline once the grace runs out, unless a new stream cancels it first.

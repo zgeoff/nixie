@@ -1,4 +1,5 @@
 import { systemClock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import type { SubscribeToChanges, Writer } from '../types';
 import { subscribeToWAL } from './subscribe-to-wal';
 
@@ -19,10 +20,13 @@ export function makeWALSubscription(
 
     const poll = new AbortController();
 
-    void startPoll(
-      writer.clock,
-      { pollMs: options.pollMs ?? DEFAULT_POLL_MS, signal: poll.signal },
-      onChange,
+    ignoreRejection(
+      startPoll(
+        writer.clock,
+        { pollMs: options.pollMs ?? DEFAULT_POLL_MS, signal: poll.signal },
+        onChange,
+      ),
+      'the poll only sleeps, and an aborted sleep resolves',
     );
 
     return () => {

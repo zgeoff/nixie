@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ToolTarget } from '../types';
 import type { ProcessGroup } from './start-process-group';
 import type { ToolRelay } from './start-tool-relay';
@@ -21,7 +22,11 @@ export function buildProcessState(): ProcessState {
   return {
     track: (group) => {
       groups.add(group);
-      void removeOnExit(groups, group);
+
+      ignoreRejection(
+        removeOnExit(groups, group),
+        'whoever waits for the exit of the group gets the failure',
+      );
     },
     isAsleep: () => isAsleep,
     sleep: () => {

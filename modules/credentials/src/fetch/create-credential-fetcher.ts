@@ -12,6 +12,7 @@ import {
   scrubText,
   toCaseInsensitiveForms,
 } from '@heynixie/egress/credential';
+import { ignoreRejection } from '@zgeoff/std';
 import type { CredentialFetch, CredentialSpec, FetchOptions } from '../types';
 import { cleanError } from './clean-error';
 import { findCredentialHeader, placeCredential } from './place-credential';
@@ -325,7 +326,7 @@ async function sendThroughTransport(
     read: () => readCappedStream(response.body),
     readStream: () => response.body ?? new ReadableStream<Uint8Array>(),
     discard: () => {
-      void response.body?.cancel();
+      ignoreRejection(response.body?.cancel(), 'nothing reads the rest of a discarded body');
     },
   };
 }

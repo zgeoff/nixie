@@ -39,6 +39,7 @@
     "@heynixie/turn-inputs": "workspace:*",
     "@orpc/server": "catalog:",
     "@simplewebauthn/server": "catalog:",
+    "@zgeoff/std": "catalog:",
     "elysia": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

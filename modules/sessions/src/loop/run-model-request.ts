@@ -1,6 +1,7 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { MemoryKillRead } from '@heynixie/sandbox';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { buildLoopStepError } from './build-loop-step-error';
@@ -142,7 +143,10 @@ async function startRequestGuest(loop: LoopStep, log: GuestLog): Promise<GuestSt
 
   const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
     if (late.guest !== null) {
-      void bindGuestStop(loop, late.guest, log).stop();
+      ignoreRejection(
+        bindGuestStop(loop, late.guest, log).stop(),
+        'a failed stop is logged and retires the sandbox',
+      );
     }
   });
 

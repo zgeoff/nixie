@@ -14,6 +14,7 @@ import {
   encodeVNCFrame,
   vncChunkLimitBytes,
 } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
@@ -100,7 +101,10 @@ export function makeGuestSession(options: GuestSessionOptions): GuestSession {
 
   const streams = new Map<string, VNCStreamListener>();
 
-  void pumpFrames(options, active, streams);
+  ignoreRejection(
+    pumpFrames(options, active, streams),
+    'a failed read ends the guest and gives the running call its reason',
+  );
 
   return {
     stream: options.stream,
@@ -359,11 +363,14 @@ function openStream(
   const sendFrame = (frame: Parameters<typeof encodeVNCFrame>[0]): Promise<void> =>
     options.stream.send(encodeVNCFrame(frame));
 
-  void sendOpen(sendFrame({ kind: 'vnc-open', stream: id }), options.logger, () => {
-    if (streams.delete(id)) {
-      listener.onClose();
-    }
-  });
+  ignoreRejection(
+    sendOpen(sendFrame({ kind: 'vnc-open', stream: id }), options.logger, () => {
+      if (streams.delete(id)) {
+        listener.onClose();
+      }
+    }),
+    'a failed open is logged and closes the listener',
+  );
 
   return {
     send: async (bytes) => {
@@ -376,7 +383,10 @@ function openStream(
     flush: () => sendFrame({ kind: 'vnc-flush', stream: id }),
     close: () => {
       if (streams.delete(id)) {
-        void sendQuietly(sendFrame({ kind: 'vnc-close', stream: id }), options.logger);
+        ignoreRejection(
+          sendQuietly(sendFrame({ kind: 'vnc-close', stream: id }), options.logger),
+          'a failed send is logged, and the stream has closed here',
+        );
       }
     },
   };
