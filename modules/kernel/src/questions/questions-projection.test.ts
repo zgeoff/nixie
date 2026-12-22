@@ -1,110 +1,117 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
-import { QUESTION_SCHEMAS } from './question-schemas.ts';
-import { createQuestionsTestKernel } from './test-utils/create-questions-test-kernel.ts';
-
-interface RaiseDraft {
-  readonly reasonText: string;
-  readonly detail: string;
-  readonly sentence: string;
-}
+import { buildTestPump } from '../holds/test-utils/build-test-pump.ts';
+import type { PumpOutside } from '../holds/test-utils/build-test-pump.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { readTestKernel } from '../test-utils/read-test-kernel.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { ActionID, OutboxReceipt, QuestionID, Ruling, RulingReason } from '../types.ts';
 
 interface RaisedEventDraft {
+  readonly actionID: ActionID;
   readonly reasonJSON: string;
   readonly payload: Readonly<Record<string, string>>;
 }
 
 async function setupTest() {
-  const kernel = await createQuestionsTestKernel(1_000_000);
+  const outside: PumpOutside = {
+    water: (bed) => Promise.resolve(`watered ${bed}`),
+    prepare: () => Promise.resolve(),
+    sentence: 'Tend',
+    expiresAtMs: null,
+    watered: [],
+    sown: [],
+    rounds: [],
+  };
 
-  const reminderInput = z.object({ dueAtMs: z.number() });
+  const rule: { reason: RulingReason } = { reason: { text: 'ask before tending', credits: [] } };
+  const receipts: OutboxReceipt[] = [];
 
-  kernel.actions.define('reminders.set', {
-    input: reminderInput,
-    describe: () => ({ sentence: 'Remind you later.', fields: [] }),
+  const testHost = await startTestHost({
+    features: [buildTestPump(outside)],
+    startMs: 1_000_000,
+    policy: (_wired, input) => {
+      const ruling: Ruling =
+        input.operation === 'pump.sow' && input.check.kind === 'new'
+          ? { kind: 'ask', reason: rule.reason }
+          : { kind: 'allow', reason: { text: 'fine', credits: [] } };
+
+      return Promise.resolve(ruling);
+    },
+    outbox: () => Promise.resolve(receipts.shift() ?? { kind: 'delivered' }),
   });
 
+  const readQuestions = async (host: typeof testHost) => {
+    const listed = await host.capability().act('kernel.questions', {});
+
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    return listed.value;
+  };
+
   return {
-    kernel,
-    raise: async (draft: RaiseDraft) => {
-      const actionID = await kernel.write((ktx) =>
-        kernel.actions.insert(ktx, {
-          operation: 'reminders.set',
-          actor: { id: 'assistant', label: 'Assistant' },
-          cause: [{ type: 'agent.thread', id: 'thread-1' }],
-          input: { dueAtMs: 5_000_000 },
-        }),
-      );
+    testHost,
+    outside,
+    rule,
+    receipts,
+    askToSow: async (bed: string) => {
+      const asked = await testHost.capability().act('pump.sow', { bed });
 
-      const raised = await kernel.write((ktx) =>
-        kernel.questions.raise(ktx, {
-          actionID,
-          reason: {
-            kind: 'ruling',
-            reason: {
-              text: draft.reasonText,
-              credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
-              detail: { pattern: draft.detail },
-            },
-            sendID: null,
-          },
-          choices: [
-            { choice: 'approve', label: 'Approve' },
-            { choice: 'reject', label: 'Reject' },
-          ],
-          description: {
-            kind: 'drawn',
-            value: { sentence: draft.sentence, fields: [] },
-            version: 'version-1',
-          },
-          expiry: { operationAtMs: null, policyAtMs: null },
-        }),
-      );
+      invariant(asked.kind === 'asked', `the sowing ended ${asked.kind}`);
 
-      await kernel.actions.setResult(actionID, {
-        kind: 'asked',
-        actionID,
-        questionID: raised.questionID,
-        shortID: raised.shortID,
-      });
-
-      return { actionID, ...raised };
+      return asked;
     },
-    reject: async (questionID: string) => {
-      const questions = await kernel.read((ktx) => kernel.questions.read(ktx, {}));
+    reject: (questionID: QuestionID) =>
+      testHost
+        .capability()
+        .act('kernel.answer', { questionID, choice: 'reject', seenDescriptionVersion: null }),
+    forgetAction: (actionID: ActionID) =>
+      testHost
+        .capability()
+        .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
+    readQuestions,
+    readWords: async (host: typeof testHost) => {
+      const questions = await readQuestions(host);
 
-      const description = questions.find((question) => question.id === questionID)?.description;
-
-      invariant(description?.kind === 'drawn', 'the open question has a drawn description');
-
-      return kernel.questions.answer(
-        { actor: { id: 'owner', label: 'Owner' }, presence: null },
-        {
-          questionID: QUESTION_SCHEMAS.questionID.parse(questionID),
-          choice: 'reject',
-          seenDescriptionVersion: description.version,
-        },
-      );
+      return questions.map((question) => ({
+        reason: question.reason,
+        description: question.description,
+      }));
     },
+    rebuild: async () => {
+      await seedStaleProjections(testHost.store);
+
+      return testHost.restart();
+    },
+    readTables: (host: typeof testHost) =>
+      readTestKernel(host, async (_context, ktx) => ({
+        questions: await ktx.db
+          .selectFrom('kernel_questions')
+          .selectAll()
+          .orderBy('question_id')
+          .execute(),
+        notices: await ktx.db
+          .selectFrom('kernel_notices')
+          .selectAll()
+          .orderBy('notice_id')
+          .execute(),
+      })),
+    dropQuestionRows: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await KERNEL_OWNER.toTables(tx).deleteFrom('kernel_questions').execute();
+      }),
 
     // Writes a raised event as given, for shapes the kernel no longer writes.
     writeRaisedEvent: async (draft: RaisedEventDraft) => {
-      const actionID = await kernel.write((ktx) =>
-        kernel.actions.insert(ktx, {
-          operation: 'reminders.set',
-          actor: { id: 'assistant', label: 'Assistant' },
-          cause: [{ type: 'agent.thread', id: 'thread-1' }],
-          input: { dueAtMs: 5_000_000 },
-        }),
-      );
+      const write = await readTestKernel(testHost, (context) => Promise.resolve(context.write));
 
-      await kernel.write((ktx) =>
+      await write((ktx) =>
         ktx.append({
           kind: 'kernel.question-raised',
           subject: { type: 'kernel.question', id: ktx.newID() },
           clear: {
-            actionID,
+            actionID: draft.actionID,
             reason: 'ruling',
             reasonJSON: draft.reasonJSON,
             sendID: null,
@@ -116,171 +123,175 @@ async function setupTest() {
           payload: draft.payload,
         }),
       );
-
-      return actionID;
     },
-    readQuestion: async (questionID: string) => {
-      const questions = await kernel.read((ktx) => kernel.questions.read(ktx, {}));
-
-      return questions.find((question) => question.id === questionID);
-    },
-    readRaisedEventID: async (questionID: string) => {
-      const events = await kernel.readEvents();
-
-      return events.find(
-        (event) => event.kind === 'kernel.question-raised' && event.subjectID === questionID,
-      )?.eventID;
-    },
-    readFileHolders: (texts: readonly string[]) => {
-      const bytes = new TextDecoder('latin1').decode(kernel.readBytes());
+    readTextsInFile: (texts: readonly string[]) => {
+      const bytes = new TextDecoder('latin1').decode(testHost.store.readBytes());
 
       return texts.filter((text) => bytes.includes(text));
     },
   };
 }
 
-test('#raise keeps the reason and description of a question out of the database file', async () => {
+test('it keeps the reason and description of a question out of the database file', async () => {
   const ctx = await setupTest();
 
-  await ctx.raise({
-    reasonText: 'the rule sentinel-name-4417 asks before reminders.set (sentinel-note-8290)',
-    detail: 'sentinel-detail-3306',
-    sentence: 'Remind you about sentinel-sentence-5512.',
-  });
+  ctx.rule.reason = {
+    text: 'the rule marker-name-4417 asks before pump.sow (marker-note-8290)',
+    credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+    detail: { pattern: 'marker-detail-3306' },
+  };
 
-  expect(
-    ctx.readFileHolders([
-      'sentinel-name-4417',
-      'sentinel-note-8290',
-      'sentinel-detail-3306',
-      'sentinel-sentence-5512',
-      'kernel.question-raised',
-      'rule-7',
-    ]),
-  ).toStrictEqual(['kernel.question-raised', 'rule-7']);
+  await ctx.askToSow('marker-sentence-5512');
+
+  const texts = ctx.readTextsInFile([
+    'marker-name-4417',
+    'marker-note-8290',
+    'marker-detail-3306',
+    'marker-sentence-5512',
+    'kernel.question-raised',
+    'rule-7',
+  ]);
+
+  expect(texts).toStrictEqual(['kernel.question-raised', 'rule-7']);
 });
 
-test('#read gives an open question the reason it was raised with', async () => {
+test('it lists an open question with the reason it was raised with', async () => {
   const ctx = await setupTest();
 
-  const raised = await ctx.raise({
-    reasonText: 'the rule hedges asks before reminders.set (only in spring)',
-    detail: 'spring',
-    sentence: 'Remind you about the hedges.',
-  });
+  ctx.rule.reason = {
+    text: 'the rule hedges asks before pump.sow (only in spring)',
+    credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+    detail: { pattern: 'spring' },
+  };
 
-  const question = await ctx.readQuestion(raised.questionID);
+  await ctx.askToSow('north');
 
-  expect(question?.reason).toStrictEqual({
-    kind: 'ruling',
-    reason: {
-      text: 'the rule hedges asks before reminders.set (only in spring)',
-      credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
-      detail: { pattern: 'spring' },
-    },
-    sendID: null,
-  });
-});
+  const words = await ctx.readWords(ctx.testHost);
 
-test('#read gives a closed question the reason and description it was raised with', async () => {
-  const ctx = await setupTest();
-
-  const raised = await ctx.raise({
-    reasonText: 'the rule bulbs asks before reminders.set',
-    detail: 'bulbs',
-    sentence: 'Remind you to plant the bulbs.',
-  });
-
-  await ctx.reject(raised.questionID);
-
-  const question = await ctx.readQuestion(raised.questionID);
-
-  expect({ reason: question?.reason, description: question?.description }).toStrictEqual({
-    reason: {
+  expect(words.map((question) => question.reason)).toStrictEqual([
+    {
       kind: 'ruling',
       reason: {
-        text: 'the rule bulbs asks before reminders.set',
+        text: 'the rule hedges asks before pump.sow (only in spring)',
         credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
-        detail: { pattern: 'bulbs' },
+        detail: { pattern: 'spring' },
       },
       sendID: null,
     },
-    description: {
-      kind: 'drawn',
-      value: { sentence: 'Remind you to plant the bulbs.', fields: [] },
-      version: 'version-1',
-    },
-  });
+  ]);
 });
 
-test('#read gives the same reason and description after a restart and a rebuild', async () => {
+test('it lists a closed question with the words it was raised with, and the same after a rebuild', async () => {
   const ctx = await setupTest();
 
-  const raised = await ctx.raise({
-    reasonText: 'the rule compost asks before reminders.set',
-    detail: 'compost',
-    sentence: 'Remind you to turn the compost.',
-  });
+  ctx.rule.reason = {
+    text: 'the rule compost asks before pump.sow',
+    credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+    detail: { pattern: 'compost' },
+  };
 
-  await ctx.reject(raised.questionID);
-  await ctx.kernel.rebuild();
+  const asked = await ctx.askToSow('north');
+  const stored = await ctx.readTables(ctx.testHost);
 
-  const restarted = ctx.kernel.restart();
+  const version = stored.questions[0]?.description_version;
 
-  const questions = await restarted.read((ktx) => restarted.questions.read(ktx, {}));
+  invariant(typeof version === 'string', 'the question was raised with a drawn description');
 
-  expect(
-    questions.map((question) => ({ reason: question.reason, description: question.description })),
-  ).toStrictEqual([
+  await ctx.reject(asked.questionID);
+
+  ctx.outside.sentence = 'Dig';
+
+  const live = await ctx.readWords(ctx.testHost);
+  const rebuilt = await ctx.rebuild();
+  const replayed = await ctx.readWords(rebuilt);
+
+  const raised = [
     {
       reason: {
-        kind: 'ruling',
+        kind: 'ruling' as const,
         reason: {
-          text: 'the rule compost asks before reminders.set',
-          credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+          text: 'the rule compost asks before pump.sow',
+          credits: [{ item: { type: 'rules.rule' as const, id: 'rule-7' }, version: 3 }],
           detail: { pattern: 'compost' },
         },
         sendID: null,
       },
       description: {
-        kind: 'drawn',
-        value: { sentence: 'Remind you to turn the compost.', fields: [] },
-        version: 'version-1',
+        kind: 'drawn' as const,
+        value: { sentence: 'Tend north', fields: [] },
+        version,
       },
+    },
+  ];
+
+  expect({ live, replayed }).toStrictEqual({ live: raised, replayed: raised });
+});
+
+test('it keeps the credits of a closed question whose action is forgotten, and drops its words', async () => {
+  const ctx = await setupTest();
+
+  ctx.rule.reason = {
+    text: 'the rule compost asks before pump.sow',
+    credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+    detail: { pattern: 'compost' },
+  };
+
+  const asked = await ctx.askToSow('north');
+
+  await ctx.reject(asked.questionID);
+  await ctx.forgetAction(asked.actionID);
+
+  const words = await ctx.readWords(ctx.testHost);
+
+  expect(words).toStrictEqual([
+    {
+      reason: {
+        kind: 'ruling',
+        reason: {
+          text: 'The reason was erased with the action.',
+          credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
+        },
+        sendID: null,
+      },
+      description: { kind: 'failed' },
     },
   ]);
 });
 
-test('#read keeps the credits of a question whose raised event was erased, and drops its words', async () => {
+test('it gives the same question and notice rows after a rebuild', async () => {
   const ctx = await setupTest();
 
-  const raised = await ctx.raise({
-    reasonText: 'the rule sentinel-name-6120 asks before reminders.set',
-    detail: 'sentinel-detail-6121',
-    sentence: 'Remind you about sentinel-sentence-6122.',
-  });
+  ctx.outside.expiresAtMs = 2_000_000;
 
-  await ctx.reject(raised.questionID);
+  await ctx.askToSow('north');
 
-  const eventID = await ctx.readRaisedEventID(raised.questionID);
+  ctx.outside.expiresAtMs = null;
 
-  invariant(eventID !== undefined, 'the question has its raised event');
+  const rejected = await ctx.askToSow('east');
 
-  await ctx.kernel.erasePayloads([eventID]);
+  await ctx.askToSow('south');
+  await ctx.reject(rejected.questionID);
 
-  const question = await ctx.readQuestion(raised.questionID);
+  ctx.testHost.clock.advance(1_000_000);
+  ctx.receipts.push({ kind: 'wait', reason: 'the thread is busy' });
 
-  expect({ reason: question?.reason, description: question?.description }).toStrictEqual({
-    reason: {
-      kind: 'ruling',
-      reason: {
-        text: 'The reason was erased with the action.',
-        credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
-      },
-      sendID: null,
-    },
-    description: { kind: 'failed' },
-  });
+  await ctx.testHost.runWorker('kernel.due');
+
+  const live = await ctx.readTables(ctx.testHost);
+
+  await ctx.dropQuestionRows();
+
+  const rebuilt = await ctx.rebuild();
+  const replayed = await ctx.readTables(rebuilt);
+
+  expect(live.questions.map((row) => row.state).toSorted()).toStrictEqual([
+    'answered',
+    'expired',
+    'open',
+  ]);
+
+  expect(live.notices.map((row) => row.state).toSorted()).toStrictEqual(['delivered', 'pending']);
+  expect(replayed).toStrictEqual(live);
 });
 
 test.each([
@@ -288,7 +299,7 @@ test.each([
     name: 'the reason in the clear, as a store from before sealing holds it',
     reasonJSON: JSON.stringify({
       kind: 'ruling',
-      reason: { text: 'the rule ferns asks before reminders.set', credits: [] },
+      reason: { text: 'the rule ferns asks before pump.sow', credits: [] },
       sendID: null,
     }),
     payload: {},
@@ -303,27 +314,28 @@ test.each([
     reasonJSON: JSON.stringify({ kind: 'ruling', credits: [], sendID: null }),
     payload: { reasonJSON: '7', descriptionJSON: 'not json' },
   },
-])(
-  '#read lists a question raised with $name, with a reason that could not be read',
-  async (row) => {
-    const ctx = await setupTest();
+])('it lists a question raised with $name, with a reason that could not be read', async (row) => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToSow('north');
 
-    const actionID = await ctx.writeRaisedEvent({
-      reasonJSON: row.reasonJSON,
-      payload: row.payload,
-    });
+  await ctx.dropQuestionRows();
 
-    const questions = await ctx.kernel.read((ktx) => ctx.kernel.questions.read(ktx, {}));
+  await ctx.writeRaisedEvent({
+    actionID: asked.actionID,
+    reasonJSON: row.reasonJSON,
+    payload: row.payload,
+  });
 
-    expect(questions.map((question) => [question.actionID, question.reason])).toStrictEqual([
-      [
-        actionID,
-        {
-          kind: 'ruling',
-          reason: { text: 'The reason could not be read.', credits: [] },
-          sendID: null,
-        },
-      ],
-    ]);
-  },
-);
+  const questions = await ctx.readQuestions(ctx.testHost);
+
+  expect(questions.map((question) => [question.actionID, question.reason])).toStrictEqual([
+    [
+      asked.actionID,
+      {
+        kind: 'ruling',
+        reason: { text: 'The reason could not be read.', credits: [] },
+        sendID: null,
+      },
+    ],
+  ]);
+});

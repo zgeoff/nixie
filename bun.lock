@@ -738,6 +738,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+      },
     },
     "modules/threads": {
       "name": "@heynixie/threads",

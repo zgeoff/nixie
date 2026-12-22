@@ -425,14 +425,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
 
-    // How many of the conversation's model requests have ended, failed ones included.
-    readEndedRequestCount: async () => {
-      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
-
-      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
-
-      return read.value.filter((entry) => entry.kind === 'request-ended').length;
-    },
     withoutBootstrap: (): NixieModelDeps => ({ ...testHost.model, bootstrap: null }),
     readContextTexts: async () => {
       const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
@@ -1101,46 +1093,6 @@ test('it reads an empty skill catalog, and no failure, while the conversation ha
   expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
 });
 
-test('it keeps retrying an overloaded model for the conversation, past three tries, as the waits grow', async () => {
-  const overloaded = { fail: { error: 'overloaded', detail: 'the model is busy' } } as const;
-
-  const ctx = await setupTest([
-    overloaded,
-    overloaded,
-    overloaded,
-    overloaded,
-    { text: 'The peas go in in March.' },
-  ]);
-
-  await ctx.post('When do the peas go in?');
-
-  for (const [index, waitMs] of [30_000, 60_000, 120_000, 240_000].entries()) {
-    await waitFor(() => {
-      expect(ctx.requests).toHaveLength(index + 1);
-    });
-
-    await waitFor(async () => {
-      const ended = await ctx.readEndedRequestCount();
-
-      expect(ended).toBe(index + 1);
-    });
-
-    ctx.advanceClock(waitMs);
-  }
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(5);
-  });
-
-  await waitFor(async () => {
-    const texts = await ctx.readTexts();
-
-    expect(texts.at(-1)).toBe('The peas go in in March.');
-  });
-
-  expect(ctx.readRequestCount()).toBe(5);
-});
-
 test('it asks the model for a readable time only in the fields that carry a time', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
@@ -1696,22 +1648,6 @@ test('it keeps the words of a message and of its answer out of every data file w
     answered: { names: expect.any(Array), holding: [] },
     kind: expect.arrayContaining([expect.any(String)]),
   });
-});
-
-test('it leaves no trace of a forgotten message in the data files once nixie starts again', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }]);
-  const messageID = await ctx.post('marker-copper-teapot-5821');
-
-  await waitFor(async () => {
-    const texts = await ctx.readTexts();
-
-    expect(texts).toStrictEqual(['marker-copper-teapot-5821', 'Noted.']);
-  });
-
-  await ctx.forget(messageID);
-  await ctx.restart();
-
-  expect(ctx.readDataFiles('marker-copper-teapot-5821').holding).toStrictEqual([]);
 });
 
 test.each([

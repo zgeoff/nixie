@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -58,9 +59,48 @@ function setupTest(hasWebDir = true) {
     };
   };
 
+  const connect = (host: string): Promise<string> => {
+    const answered = Promise.withResolvers<string>();
+    const socket = createConnection({ host, port: Number(new URL(server.url).port) });
+
+    socket.once('connect', () => {
+      socket.destroy();
+      answered.resolve('connected');
+    });
+
+    socket.once('error', (error) => {
+      answered.resolve(String(Reflect.get(error, 'code')));
+    });
+
+    return answered.promise;
+  };
+
+  // The whole answer to a request whose path goes out exactly as given.
+  const readRaw = (path: string): Promise<string> => {
+    const answered = Promise.withResolvers<string>();
+    const chunks: string[] = [];
+    const socket = createConnection({ host: '127.0.0.1', port: Number(new URL(server.url).port) });
+
+    socket.on('data', (chunk) => {
+      chunks.push(chunk.toString());
+    });
+
+    socket.once('error', answered.reject);
+
+    socket.once('close', () => {
+      answered.resolve(chunks.join(''));
+    });
+
+    socket.write(`GET ${path} HTTP/1.1\r\nHost: nixie.test\r\nConnection: close\r\n\r\n`);
+
+    return answered.promise;
+  };
+
   return {
     server,
     read,
+    readRaw,
+    connect,
     removePage: () => {
       rmSync(join(webDir, 'index.html'));
     },
@@ -134,10 +174,17 @@ test('it answers liveness as ready while the store cannot be read', async () => 
   });
 });
 
-test('it listens on loopback only', () => {
+// Linux answers on all of 127.0.0.0/8, so only a server bound to a wider address takes a connection
+// to 127.0.0.2.
+test.each([
+  ['answers on 127.0.0.1', '127.0.0.1', 'connected'],
+  ['refuses a connection to any other address', '127.0.0.2', 'ECONNREFUSED'],
+])('it %s', async (_name, host, outcome) => {
   const ctx = setupTest();
 
-  expect(ctx.server.url).toStartWith('http://127.0.0.1:');
+  const answered = await ctx.connect(host);
+
+  expect(answered).toBe(outcome);
 });
 
 test.each([
@@ -146,11 +193,6 @@ test.each([
   ['a built asset', '/assets/app.js', 'console.log("client")'],
   ['the root as the client page', '/', '<p>client page</p>'],
   ['a page path as the client page', '/conversation/today', '<p>client page</p>'],
-  [
-    'a path that climbs out of the web folder as the client page',
-    '/assets/%2e%2e/%2e%2e/secret.txt',
-    '<p>client page</p>',
-  ],
 ])('it answers %s', async (_name, path, body) => {
   const ctx = setupTest();
 
@@ -158,6 +200,18 @@ test.each([
 
   expect(answer).toMatchObject({ status: 200, body });
 });
+
+// fetch resolves each climb before it sends the path, so these go to the server as raw text.
+test.each(['/../secret.txt', '/assets/%2e%2e/%2e%2e/secret.txt', '/%2e%2e%2fsecret.txt'])(
+  'it answers %s, which climbs out of the web folder, as the client page',
+  async (path) => {
+    const ctx = setupTest();
+
+    const answer = await ctx.readRaw(path);
+
+    expect(answer).toEndWith('<p>client page</p>');
+  },
+);
 
 test('it tells the browser not to keep the client page, so a new build shows at once', async () => {
   const ctx = setupTest();

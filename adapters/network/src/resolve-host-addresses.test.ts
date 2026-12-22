@@ -1,10 +1,19 @@
 import { expect, test } from 'bun:test';
 import { resolveHostAddresses } from './resolve-host-addresses.ts';
 
-test('it returns every address of a host name', async () => {
+test('it returns an address of a host name from the system lookup', async () => {
   const addresses = await resolveHostAddresses('localhost');
 
   expect(addresses).toIncludeAnyMembers(['127.0.0.1', '::1']);
+});
+
+test('it returns every address that the lookup answers', async () => {
+  const addresses = await resolveHostAddresses('maps.test', {
+    readAddresses: () => Promise.resolve(['93.184.215.14', '10.0.0.7']),
+    readIPv6Records: () => Promise.resolve([]),
+  });
+
+  expect(addresses).toStrictEqual(['93.184.215.14', '10.0.0.7']);
 });
 
 test('it rejects a host name that does not resolve', async () => {

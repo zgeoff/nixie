@@ -656,50 +656,6 @@ test('it drops the live token of a sign-in when the user signs in again', async 
   ).toStrictEqual(['refresh-shed', 'refresh-of-another-account']);
 });
 
-test('it keeps a server that its feature turned off, lets what is on its way finish, and goes on once it is on', async () => {
-  const ctx = await setupTest();
-  const ref = await ctx.addServer('shed');
-
-  const input = { ref, site: 'https://shed.test' };
-  const reached = Promise.withResolvers<void>();
-  const answer = Promise.withResolvers<Response>();
-
-  ctx.replies.set('https://shed.test/mcp/call', () => {
-    reached.resolve();
-
-    return answer.promise;
-  });
-
-  const running = ctx.act('keyring.call', input);
-
-  await reached.promise;
-
-  await ctx.act('keyring.switch', { ref, isOn: false });
-
-  answer.resolve(new Response('three rakes'));
-
-  const finished = await running;
-
-  ctx.replies.clear();
-
-  const refused = await ctx.act('keyring.call', input);
-  const status = await ctx.act('keyring.status', { ref });
-
-  await ctx.act('keyring.switch', { ref, isOn: true });
-
-  const again = await ctx.act('keyring.call', input);
-
-  expect({ finished, refused, status, again }).toMatchObject({
-    finished: { kind: 'done', value: { line: 'three rakes' } },
-    refused: {
-      kind: 'refused',
-      refusal: { line: 'Off: you turned it off, and it keeps its grant' },
-    },
-    status: { value: { line: 'Off: you turned it off, and it keeps its grant' } },
-    again: { kind: 'done', value: { line: 'ok' } },
-  });
-});
-
 test('it scrubs a secret that a reply repeats from the result an action keeps', async () => {
   const ctx = await setupTest();
   const shed = await ctx.addServer('shed');

@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { readClosed } from '../../questions/read-closed.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
+import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import type { ActionID } from '../../types.ts';
 import { buildTestCourier } from '../test-utils/build-test-courier.ts';
 import type { Mailbox } from '../test-utils/build-test-courier.ts';
 
@@ -15,7 +18,9 @@ async function setupTest() {
     looks: [],
   };
 
-  const testHost = await startTestHost({ features: [buildTestCourier(mailbox)] });
+  const courier = buildTestCourier(mailbox);
+
+  const testHost = await startTestHost({ features: [courier] });
 
   const you = testHost.capability();
 
@@ -32,6 +37,8 @@ async function setupTest() {
     mailbox,
     you,
     readQuestions,
+    readClosed: (actionID: ActionID) =>
+      readTestKernel(testHost, (context, ktx) => readClosed(ktx, context, actionID)),
     readSendState: async () => {
       const send = await testHost.store.withReadTransaction((tx) =>
         KERNEL_OWNER.toTables(tx).selectFrom('kernel_sends').select('state').executeTakeFirst(),
@@ -40,9 +47,14 @@ async function setupTest() {
       return send?.state;
     },
 
-    // Mails a letter whose answer never comes, and waits for the question about it.
+    stopRun: (runID: string) =>
+      testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
+
+    // Mails a letter in a run whose answer never comes, and waits for the question about it.
     loseMail: async () => {
-      const mailed = await you.act('courier.mail', { to: 'fern@example.test' });
+      const mailed = await testHost
+        .capability(['courier.mail'], { cause: [{ type: 'courier.note', id: 'run-1' }] })
+        .act('courier.mail', { to: 'fern@example.test' });
 
       invariant(mailed.kind === 'sending', mailed.kind);
 
@@ -161,6 +173,58 @@ test.each([
   },
 );
 
+test('it sends once more when you answer Send it again, and settles the send', async () => {
+  const ctx = await setupTest();
+
+  await ctx.loseMail();
+
+  const attemptsBefore = ctx.mailbox.requests.length;
+
+  ctx.mailbox.deliver = () => Promise.resolve('msg-1');
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question?.description.kind === 'drawn', 'a question shows the mail');
+
+  const again = question.choices.find((choice) => choice.label === 'Send it again');
+
+  invariant(again !== undefined, 'the question offers to send it again');
+
+  await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: again.choice,
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(async () => {
+    const state = await ctx.readSendState();
+
+    expect(state).toBe('done');
+  });
+
+  const open = await ctx.readQuestions();
+
+  expect({ requests: ctx.mailbox.requests.length, open }).toStrictEqual({
+    requests: attemptsBefore + 1,
+    open: [],
+  });
+});
+
+test('it keeps asking about a send with an unknown result when its run stops', async () => {
+  const ctx = await setupTest();
+
+  await ctx.loseMail();
+
+  const before = await ctx.readQuestions();
+
+  await ctx.stopRun('run-1');
+
+  expect({
+    state: await ctx.readSendState(),
+    open: await ctx.readQuestions(),
+  }).toStrictEqual({ state: 'unknown', open: before });
+});
+
 test('it says that a send you drop may have gone', async () => {
   const ctx = await setupTest();
 
@@ -182,4 +246,23 @@ test('it says that a send you drop may have gone', async () => {
       result: { outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true } },
     },
   });
+});
+
+test('#readClosed reads no approval in an answer that an unknown send happened', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.loseMail();
+  const [question] = await ctx.readQuestions();
+
+  invariant(question !== undefined, 'a question is open');
+
+  await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'happened',
+    seenDescriptionVersion:
+      question.description.kind === 'drawn' ? question.description.version : null,
+  });
+
+  const closed = await ctx.readClosed(actionID);
+
+  expect(closed).toStrictEqual({ shortID: question.shortID });
 });

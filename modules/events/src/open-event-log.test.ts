@@ -949,9 +949,24 @@ test('#readPayloads refuses under a key ring that is not bound, or not the bound
 
 test('#readPayloads throws a store error, and never reads it as damage', async () => {
   const ctx = await setupTest();
-  const ended = await ctx.read((tx) => Promise.resolve(tx));
 
-  await expect(ctx.log.readPayloads(ended, ['e-1'])).rejects.toThrow();
+  await ctx.write((tx) => EVENTS_OWNER.toTables(tx).schema.dropTable('events_log').execute());
+
+  await expect(ctx.read((tx) => ctx.log.readPayloads(tx, ['e-1']))).rejects.toThrow(
+    'no such table: events_log',
+  );
+});
+
+test('#readAttachment throws a store error, and never reads it as damage', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    EVENTS_OWNER.toTables(tx).schema.dropTable('events_attachments').execute(),
+  );
+
+  await expect(ctx.read((tx) => ctx.log.readAttachment(tx, 'a-1'))).rejects.toThrow(
+    'no such table: events_attachments',
+  );
 });
 
 test('#readEnvelopes gives each event the envelope that reading it alone gives, and leaves out an ID the log does not hold', async () => {

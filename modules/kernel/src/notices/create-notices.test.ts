@@ -1,237 +1,261 @@
 import { expect, test } from 'bun:test';
-import { createQuestionsTestKernel } from '../questions/test-utils/create-questions-test-kernel.ts';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import type { KernelWriteTx, Notices } from '../kernel-parts.ts';
+import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { readTestKernel } from '../test-utils/read-test-kernel.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { LateNotice, OutboxReceipt } from '../types.ts';
+import { createNotices } from './create-notices.ts';
+
+type Reply = () => OutboxReceipt;
 
 async function setupTest() {
-  const kernel = await createQuestionsTestKernel(1_000_000);
+  const kit = defineFeature<object>()({
+    name: 'mail',
+    subjects: { letter: { shortIDPrefix: 'ltr' } },
+    migrations: [],
+  });
+
+  const post = kit.operation({
+    description: 'Posts a letter, once you agree.',
+    input: z.object({ to: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Post a letter to ${input.to}.`, fields: [] }),
+    apply: () => Promise.resolve(done(null)),
+  });
+
+  const replies: Reply[] = [];
+
+  // Writes down each notice before it replies, so a test sees whether that write stays.
+  const receive = kit.port(async (tx, notice: LateNotice) => {
+    await tx.append({
+      kind: 'mail.notice-received',
+      subject: tx.newSubject('mail.letter'),
+      payload: { actionID: notice.actionID },
+    });
+
+    const reply = replies.shift();
+
+    return reply === undefined ? { kind: 'delivered' as const } : reply();
+  });
+
+  const testHost = await startTestHost({
+    features: [
+      kit.feature({
+        operations: { 'mail.post': post },
+        projections: [
+          kit.projection({
+            name: 'letters',
+            version: '1',
+            kinds: ['mail.notice-received'],
+            reset: () => Promise.resolve(),
+            apply: () => Promise.resolve(),
+            forget: () => Promise.resolve(),
+          }),
+        ],
+      }),
+    ],
+    startMs: 1_000_000,
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'mail.post' && input.check.kind === 'new' ? 'ask' : 'allow',
+        reason: { text: 'letters ask', credits: [] },
+      }),
+    outbox: receive,
+  });
+
+  const you = testHost.capability();
 
   return {
-    kernel,
-    seed: {
-      action: (text: string) =>
-        kernel.write((ktx) =>
-          kernel.actions.insert(ktx, {
-            operation: 'reminders.set',
-            actor: { id: 'assistant', label: 'Assistant' },
-            cause: [{ type: 'agent.thread', id: 'thread-1' }],
-            input: { text },
-          }),
-        ),
-    },
-    notifyLate: (actionID: Parameters<typeof kernel.notices.notifyLate>[1]) =>
-      kernel.write((ktx) => kernel.notices.notifyLate(ktx, actionID)),
-    deliverDue: () => kernel.write((ktx) => kernel.notices.deliverDue(ktx, kernel.clock.nowMs)),
-    readNotices: async () => {
-      const tables = await kernel.readTables();
+    ...testHost,
+    replies,
 
-      return tables.notices;
-    },
-    readWaitReasons: async () => {
-      const events = await kernel.readEvents();
+    // Rejects a letter, so its asker is due a notice.
+    rejectLetter: async () => {
+      const asked = await you.act('mail.post', { to: 'fern@example.test' });
 
-      const waits = events.filter((event) => event.kind === 'kernel.notice-waiting');
+      invariant(asked.kind === 'asked', `the letter ended ${asked.kind}`);
 
-      return Promise.all(waits.map((event) => kernel.readPayload(event.eventID)));
+      await you.act('kernel.answer', {
+        questionID: asked.questionID,
+        choice: 'reject',
+        seenDescriptionVersion: null,
+      });
+
+      return asked.actionID;
     },
+
+    // Runs the notices on their own, as the kernel's other areas call them.
+    writeNotices: async (work: (notices: Notices, ktx: KernelWriteTx) => Promise<void>) => {
+      const context = await readTestKernel(testHost, (kernel) => Promise.resolve(kernel));
+
+      const notices = createNotices(context, () => {
+        throw new Error('neither queueing a notice nor taking one reads another area');
+      });
+
+      await context.write((ktx) => work(notices, ktx));
+    },
+    forgetAction: (actionID: string) =>
+      you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
+    readNotices: () =>
+      testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx).selectFrom('kernel_notices').selectAll().execute(),
+      ),
+    readReceived: () => testHost.readKindPayloads('mail.notice-received'),
+    readWaits: () => testHost.readKindPayloads('kernel.notice-waiting'),
   };
 }
 
-test('#notifyLate keeps one pending notice per action', async () => {
+test('it delivers a notice once, and keeps what its receiver wrote', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
+  const actionID = await ctx.rejectLetter();
 
-  await ctx.notifyLate(actionID);
-  await ctx.notifyLate(actionID);
+  await ctx.runWorker('kernel.due');
+  await ctx.runWorker('kernel.due');
+
+  const received = await ctx.readReceived();
+
+  expect({ notices: ctx.notices, received }).toStrictEqual({
+    notices: [
+      {
+        actionID,
+        operation: 'mail.post',
+        once: null,
+        cause: [],
+        result: { kind: 'rejected', actionID, byActorID: 'owner' },
+        question: { shortID: expect.stringMatching(/^qst_/u) },
+      },
+    ],
+    received: [{ kind: 'present', payload: { actionID } }],
+  });
+});
+
+test('#notifyLate queues no second notice for an action while one waits', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.rejectLetter();
+
+  await ctx.writeNotices((notices, ktx) => notices.notifyLate(ktx, actionID));
 
   const notices = await ctx.readNotices();
 
   expect(notices).toMatchObject([{ action_id: actionID, state: 'pending', attempts: 0 }]);
 });
 
-test('#deliverDue holds a notice back for a caller that may still take it', async () => {
+test('#notifyLate queues a new notice after the last was delivered, and holds it back for a caller that may still take it', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
+  const actionID = await ctx.rejectLetter();
 
-  await ctx.kernel.write((ktx) => ctx.kernel.notices.notifyLate(ktx, actionID, 5000));
+  await ctx.runWorker('kernel.due');
+  await ctx.writeNotices((notices, ktx) => notices.notifyLate(ktx, actionID, 5000));
+  await ctx.runWorker('kernel.due');
 
-  const early = await ctx.deliverDue();
+  const early = ctx.notices.length;
 
-  ctx.kernel.clock.nowMs += 5000;
+  ctx.clock.advance(5000);
 
-  const due = await ctx.deliverDue();
+  await ctx.runWorker('kernel.due');
 
-  expect([early, due]).toStrictEqual([0, 1]);
+  expect({ early, due: ctx.notices.length }).toStrictEqual({ early: 1, due: 2 });
 });
 
 test('#take ends the pending notice, so nothing is delivered', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
+  const actionID = await ctx.rejectLetter();
 
-  await ctx.notifyLate(actionID);
-  await ctx.kernel.write((ktx) => ctx.kernel.notices.take(ktx, actionID));
+  await ctx.writeNotices((notices, ktx) => notices.take(ktx, actionID));
+  await ctx.runWorker('kernel.due');
 
-  const delivered = await ctx.deliverDue();
-
-  expect(delivered).toBe(0);
+  expect(ctx.notices).toStrictEqual([]);
 });
 
-test('#deliverDue delivers the action result as it stands at delivery, once', async () => {
+test('it delivers the result as it stands at delivery, without what a forget erased since', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
+  const actionID = await ctx.rejectLetter();
 
-  await ctx.kernel.actions.setResult(actionID, { kind: 'expired', actionID, source: 'policy' });
-  await ctx.notifyLate(actionID);
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
+  await ctx.forgetAction(actionID);
+  await ctx.runWorker('kernel.due');
 
-  const counts = [await ctx.deliverDue(), await ctx.deliverDue()];
-
-  expect({ counts, received: ctx.kernel.received }).toStrictEqual({
-    counts: [1, 0],
-    received: [
-      {
-        actionID,
-        operation: 'reminders.set',
-        once: null,
-        cause: [{ type: 'agent.thread', id: 'thread-1' }],
-        result: { kind: 'rejected', actionID, byActorID: 'owner' },
-      },
-    ],
-  });
+  expect(ctx.notices.map((notice) => notice.result)).toStrictEqual([
+    { kind: 'failed', actionID, reason: 'the record of this action was forgotten' },
+  ]);
 });
 
-test('#deliverDue keeps a notice the receiver asks to wait on, and delivers it after its next try comes', async () => {
+test('it drops the notice of an action with no row, and tells its receiver nothing', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
 
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
+  const actionID = QUESTION_SCHEMAS.actionID.parse('action-with-no-row');
 
-  ctx.kernel.replies.push('wait');
-
-  await ctx.deliverDue();
-
-  ctx.kernel.clock.nowMs = 1_029_999;
-
-  const early = await ctx.deliverDue();
-
-  ctx.kernel.clock.nowMs = 1_030_000;
-
-  const due = await ctx.deliverDue();
-
-  expect({ early, due, received: ctx.kernel.received.length }).toStrictEqual({
-    early: 0,
-    due: 1,
-    received: 1,
-  });
-});
-
-test('#deliverDue rolls back the writes of a receiver that asks to wait', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
-
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
-
-  ctx.kernel.replies.push('wait');
-
-  await ctx.deliverDue();
-
-  const writes = await ctx.kernel.readReceiverWrites();
-
-  expect(writes).toStrictEqual([]);
-});
-
-test('#deliverDue records a wait with its next try, and keeps its reason only in the sealed wait', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
-
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
-
-  ctx.kernel.replies.push('wait');
-
-  await ctx.deliverDue();
+  await ctx.writeNotices((notices, ktx) => notices.notifyLate(ktx, actionID));
+  await ctx.runWorker('kernel.due');
 
   const notices = await ctx.readNotices();
-  const reasons = await ctx.readWaitReasons();
 
-  expect(notices).toMatchObject([
-    { state: 'pending', attempts: 1, next_attempt_at_ms: 1_030_000, last_reason: null },
-  ]);
-
-  expect(reasons).toStrictEqual([{ kind: 'present', payload: { reason: 'the thread is busy' } }]);
-});
-
-test('#deliverDue rolls back the writes of a receiver that throws and tries it again later', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
-
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
-
-  ctx.kernel.replies.push('throw');
-
-  const delivered = await ctx.deliverDue();
-
-  expect({
-    delivered,
-    receiverWrites: await ctx.kernel.readReceiverWrites(),
-    notices: await ctx.readNotices(),
-    reasons: await ctx.readWaitReasons(),
-  }).toStrictEqual({
-    delivered: 0,
-    receiverWrites: [],
-    notices: [expect.objectContaining({ state: 'pending', attempts: 1, last_reason: null })],
-    reasons: [{ kind: 'present', payload: { reason: 'the receiver broke' } }],
-  });
-});
-
-test('#deliverDue delivers a notice queued before a restart', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
-
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
-
-  const restarted = ctx.kernel.restart();
-
-  const delivered = await restarted.write((ktx) => restarted.notices.deliverDue(ktx, 1_000_000));
-
-  expect({
-    delivered,
-    received: ctx.kernel.received.map((notice) => notice.actionID),
-  }).toStrictEqual({ delivered: 1, received: [actionID] });
-});
-
-test('#deliverDue drops the notice of an action that is gone', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
-
-  await ctx.notifyLate(actionID);
-  await ctx.kernel.actions.forget(actionID);
-
-  const delivered = await ctx.deliverDue();
-
-  expect({
-    delivered,
-    notices: await ctx.readNotices(),
-    received: ctx.kernel.received,
-  }).toStrictEqual({
-    delivered: 0,
-    notices: [expect.objectContaining({ state: 'dropped', last_reason: 'the action is gone' })],
+  expect({ notices, received: ctx.notices }).toStrictEqual({
+    notices: [
+      expect.objectContaining({
+        action_id: actionID,
+        state: 'dropped',
+        last_reason: 'the action is gone',
+      }),
+    ],
     received: [],
   });
 });
 
-test('#notifyLate queues a new notice for an action whose last notice was delivered', async () => {
+test.each<{ name: string; reply: Reply; reason: string }>([
+  {
+    name: 'asks to wait',
+    reply: () => ({ kind: 'wait', reason: 'the thread is busy' }),
+    reason: 'the thread is busy',
+  },
+  {
+    name: 'throws',
+    reply: () => {
+      throw new Error('the receiver broke');
+    },
+    reason: 'the receiver broke',
+  },
+])(
+  'it rolls back the writes of a receiver that $name, seals its reason and tries again in 30 seconds',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.rejectLetter();
+
+    ctx.replies.push(row.reply);
+
+    await ctx.runWorker('kernel.due');
+
+    const notices = await ctx.readNotices();
+    const received = await ctx.readReceived();
+    const waits = await ctx.readWaits();
+
+    expect({ notices, received, waits }).toStrictEqual({
+      notices: [
+        expect.objectContaining({
+          state: 'pending',
+          attempts: 1,
+          next_attempt_at_ms: 1_030_000,
+          last_reason: null,
+        }),
+      ],
+      received: [],
+      waits: [{ kind: 'present', payload: { reason: row.reason } }],
+    });
+  },
+);
+
+test('it delivers a notice queued before a restart', async () => {
   const ctx = await setupTest();
-  const actionID = await ctx.seed.action('a');
+  const actionID = await ctx.rejectLetter();
+  const restarted = await ctx.restart();
 
-  await ctx.kernel.actions.setResult(actionID, { kind: 'rejected', actionID, byActorID: 'owner' });
-  await ctx.notifyLate(actionID);
-  await ctx.deliverDue();
-  await ctx.notifyLate(actionID);
+  await restarted.runWorker('kernel.due');
 
-  const notices = await ctx.readNotices();
-
-  expect(notices.map((notice) => notice.state).toSorted()).toStrictEqual(['delivered', 'pending']);
+  expect(ctx.notices.map((notice) => notice.actionID)).toStrictEqual([actionID]);
 });

@@ -158,8 +158,8 @@ test("it passes on only memory's own marks", async () => {
       contextWindow: 0,
       act: ctx.act,
       givenMarks: [
-        ...Array.from({ length: 1000 }, (_unused, index) => `notebook:n${index}@1`),
         `memory:${pinned.itemID}@1`,
+        ...Array.from({ length: 1000 }, (_unused, index) => `notebook:n${index}@1`),
       ],
     },
     new AbortController().signal,

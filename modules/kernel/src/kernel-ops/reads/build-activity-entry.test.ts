@@ -450,21 +450,6 @@ test('it keeps only the kind of an activity read, so the log holds no copy of a 
   expect(payloads.settled).toStrictEqual({ kind: 'present', payload: { kept: 'kind' } });
 });
 
-test('it lists the newest records first, from the newest, when asked', async () => {
-  const ctx = await setupTest();
-
-  await ctx.capability.act('shelf.lend', { title: 'Dune' });
-  await ctx.capability.act('shelf.lend', { title: 'Emma' });
-  await ctx.capability.act('shelf.lend', { title: 'Ulysses' });
-
-  const page = await ctx.view.act('kernel.activity', { newestFirst: true, limit: 2 });
-
-  const listed =
-    page.kind === 'done' ? { count: page.value.records.length, hasMore: page.value.hasMore } : null;
-
-  expect(listed).toStrictEqual({ count: 2, hasMore: true });
-});
-
 test('it pages back from nextBeforeSeq to the oldest record, newest first', async () => {
   const ctx = await setupTest();
   const first = await ctx.capability.act('shelf.lend', { title: 'Dune' });

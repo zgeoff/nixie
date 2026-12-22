@@ -880,6 +880,51 @@ test('it lists a v1 file the store does not hold when it verifies', async () => 
   ]);
 });
 
+test('#verify lists a copy with one byte that differs from the history attachment', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.writeCodeImport({
+    runs: [
+      {
+        runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
+        shortID: 'exe_c7q2',
+        scope: 'conversation',
+        atMs: 10_000,
+        actorID: 'assistant-1',
+        sourceEventID: ctx.eventIDOf(10),
+        files: [
+          {
+            fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
+            shortID: 'k3x9m2p7qa',
+            path: 'out/beds.csv',
+            mediaType: 'text/csv',
+            content: new TextEncoder().encode('pea,4'),
+          },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  const mismatches = await ctx.verify();
+
+  expect(mismatches).toStrictEqual([
+    { what: 'code file k3x9m2p7qa', detail: 'its copy differs from the history attachment' },
+  ]);
+});
+
 test('#verify lists a copy open to another thread than the one v1 kept it in', async () => {
   const ctx = await setupTest({
     tasks: ['gardenrun1'],

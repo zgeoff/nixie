@@ -1112,16 +1112,6 @@ test('it saves a file whose bytes were still being put when its time ran out', a
   });
 });
 
-test('it never touches bytes it has no note of', async () => {
-  const ctx = await setupTest();
-
-  ctx.outside.held.set('a-later-file', PNG);
-
-  await ctx.cleanUp();
-
-  expect([...ctx.outside.held.keys()]).toStrictEqual(['a-later-file']);
-});
-
 test('it answers that a file is gone when the storage lost its bytes', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');

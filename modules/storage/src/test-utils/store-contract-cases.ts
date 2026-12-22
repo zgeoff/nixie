@@ -299,12 +299,12 @@ const engineCases: readonly StoreCase[] = [
     name: 'it refuses close inside a transaction and stays usable',
     run: async (openStore) => {
       const ctx = await setupTest(openStore);
-
-      const writing = ctx.store.withWriteTransaction(() => ctx.store.close());
-
-      await Promise.allSettled([writing]);
-
+      const refusal = await readRejection(ctx.store.withWriteTransaction(() => ctx.store.close()));
       const items = await ctx.readItems();
+
+      expect(refusal).toMatchObject({
+        message: 'the store cannot close inside a transaction',
+      });
 
       expect(items).toStrictEqual([]);
     },

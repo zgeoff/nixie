@@ -2207,6 +2207,43 @@ test('it throws StepOverError from a commit once a new run begins under the step
   expect(outcomes).toStrictEqual(['over', 'kept']);
 });
 
+test('it refuses an action from a step once a new run begins under it, and runs nothing', async () => {
+  const ctx = await setupTest();
+
+  const outcomes: string[] = [];
+
+  // The first step begins a run under itself, and the next steps under that run.
+  ctx.script.bench = async (step) => {
+    const isOld = step.thread.run === null;
+
+    if (isOld) {
+      await ctx.beginBench(step.thread.id, { run: { type: 'bench.job', id: 'run-1' } });
+    }
+
+    const unread = await step.unread();
+
+    const outcome = await step
+      .act('call-1', 'yard.dig', { bed: isOld ? 'old' : 'new' })
+      .then((result) => result.kind)
+      .catch((error: unknown) => (error instanceof StepOverError ? 'over' : 'failed'));
+
+    outcomes.push(outcome);
+
+    if (!isOld) {
+      await step.commit((tx) => tx.take(unread));
+    }
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'dig');
+  await ctx.runBench();
+
+  expect({ outcomes, digs: ctx.outside.digs }).toStrictEqual({
+    outcomes: ['over', 'done'],
+    digs: ['new'],
+  });
+});
+
 test('it brings an approved result to the thread after its run finished, once', async () => {
   const ctx = await setupTest();
 

@@ -930,7 +930,7 @@ test('it acts nothing for a v1 config that sets no task run limit', async () => 
     ['models:', '  limits:', '    taskRun: { default: {}, max: {} }', ''].join('\n'),
   );
 
-  const report = await ctx.convertOnHost();
+  const report = await ctx.convert();
 
   expect({
     acts: ctx.acts,

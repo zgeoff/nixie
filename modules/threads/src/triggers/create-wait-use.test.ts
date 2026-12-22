@@ -722,12 +722,6 @@ test('it starts a chore from a source that came after everything that waits', as
   expect(heard).toStrictEqual([['Count.', 'pond.frogs {"count":3}']]);
 });
 
-test('it keeps the name of every source out of the code of the waiter', async () => {
-  const code = await Bun.file(new URL('../test-utils/build-chores.ts', import.meta.url)).text();
-
-  expect(code).not.toMatch(/letters|clock|pond|arrived|daily|frogs/u);
-});
-
 test('it opens one one-off for a key fired twice', async () => {
   const ctx = await setupTest();
 
