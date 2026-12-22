@@ -5,9 +5,14 @@ import { z } from 'zod';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import type { DestinationRuling } from '../types.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({ name: 'kite', subjects: {}, migrations: [] });
+
+  // What the attempt waits for before it checks the second place, and what each check answered.
+  const answers: DestinationRuling[] = [];
+  const flight = { land: () => Promise.resolve(), answers };
 
   // An attempt that finds a second place, as a redirect leads to one, and goes there on an allow.
   const fly = kit.operation({
@@ -26,7 +31,11 @@ async function setupTest() {
       intent: z.object({ field: z.string() }),
       retry: { kind: 'never' },
       attempt: async (_intent, context) => {
-        await context.checkDestination({ kind: 'host', id: 'hill.test' });
+        await flight.land();
+
+        const answer = await context.checkDestination({ kind: 'host', id: 'hill.test' });
+
+        flight.answers.push(answer);
 
         return null;
       },
@@ -42,7 +51,7 @@ async function setupTest() {
         : Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } }),
   });
 
-  return { ...testHost, you: testHost.capability() };
+  return { ...testHost, flight, you: testHost.capability() };
 }
 
 test('it leaves the result unknown, and records no ruling, when the policy fails on a place an attempt found', async () => {
@@ -67,4 +76,33 @@ test('it leaves the result unknown, and records no ruling, when the policy fails
   );
 
   expect(rulings).toStrictEqual([{ ruling: 'allow' }]);
+});
+
+test('it denies a place that an attempt found once the action was forgotten while the attempt was out', async () => {
+  const ctx = await setupTest();
+
+  const out = Promise.withResolvers<undefined>();
+  const landing = Promise.withResolvers<void>();
+
+  ctx.flight.land = () => {
+    out.resolve(undefined);
+
+    return landing.promise;
+  };
+
+  const flown = await ctx.you.act('kite.fly', { field: 'meadow' });
+
+  invariant(flown.kind === 'sending', flown.kind);
+
+  await out.promise;
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: flown.actionID } });
+
+  landing.resolve();
+
+  await waitFor(() => {
+    expect(ctx.flight.answers).toStrictEqual([
+      { kind: 'deny', reason: 'the action or its input is gone' },
+    ]);
+  });
 });
