@@ -13,8 +13,9 @@ export interface RunRejection {
   readonly byActorID: string;
 }
 
-// The latest question about the same call that the user rejected in the stretch of work, or null. A
-// question about a send is about that attempt, so it says nothing of the call.
+// The question about the same call that the user rejected last in the stretch of work, or null. Each
+// rejection settles its action, so the settling order is the order of the answers. A question about
+// a send is about that attempt, so it says nothing of the call.
 export async function readRunRejection(
   ktx: KernelWriteTx,
   query: RunRejectionQuery,
@@ -31,7 +32,7 @@ export async function readRunRejection(
     .where('kernel_questions.send_id', 'is', null)
     .where('kernel_questions.state', '=', 'answered')
     .where('kernel_questions.choice', '=', 'reject')
-    .orderBy('kernel_questions.closed_at_ms', 'desc')
+    .orderBy('kernel_actions.settled_seq', 'desc')
     .executeTakeFirst();
 
   if (row === undefined) {
