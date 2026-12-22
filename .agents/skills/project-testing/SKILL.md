@@ -109,6 +109,8 @@ metadata:
 - Never await the crashed host, because its calls stay unanswered. When a feature's code calls
   `crash` inside a write, hand the promise to the test, as
   [these tests](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts) do.
+- End a crashed service's own timers, sockets and child processes in the test. `crash` leaves them
+  running.
 - Kill the real program in an end-to-end `.heavy` test to prove that a store file on disk recovers.
   `crash` can't show that, because its store stays in memory.
 
