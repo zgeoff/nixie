@@ -27,6 +27,7 @@ leaks, secrets and breaking changes.
   `adapters/`.
 - Find the `nixie` distribution, which wires the packages together, and the web client in `apps/`.
 - Find the offline import from v1 in `migration/`.
+- Find the recipe that builds a preview of one pull request in `preview/`.
 - Find repo tooling in `scripts/`, verification tools in `verify/` and documentation in `docs/`.
 
 ## Documentation

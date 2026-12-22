@@ -74,6 +74,7 @@
     "ci:images:check-code-image": "rig docker apps/nixie/src/code/build-code-feature.docker.test.ts",
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
+    "ci:preview:check": "bun apps/nixie/src/image/run-preview-check.ts",
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",
     "comparison": "rig unit migration/v1-comparison/src/test-utils/run-v2-conversation.test.ts",
     "comparison:record-v1": "bun migration/v1-comparison/src/recording/run-v1-recording.ts",

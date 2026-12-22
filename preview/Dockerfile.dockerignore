@@ -1,0 +1,20 @@
+# The preview image builds from the tracked sources the test build needs and nothing else: no
+# dependencies, build output, local credentials, agent state, docs or scratch folders. A new
+# top-level folder stays out until a line here lets it in.
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!.bun-version
+!tsconfig*.json
+!modules
+!libs
+!adapters
+!apps
+!preview
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/e2e
+**/.env
+**/.env.*
