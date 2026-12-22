@@ -446,7 +446,7 @@ test('it holds the slot of a disposable sandbox that the runtime made and then f
   runtime.isSetUpBroken = false;
 
   await waitFor(() => {
-    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['destroy']);
+    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['create', 'destroy']);
   });
 
   const whileRetrying = await proofs.open();
@@ -525,7 +525,7 @@ test('it frees the slot of a disposable sandbox whose failed destroy the reporte
     isOpenAfterRetry: afterRetry !== null,
   }).toStrictEqual({
     failed: 'rejected',
-    reported: ['destroy'],
+    reported: ['create', 'destroy'],
     whileRetrying: null,
     isOpenAfterRetry: true,
   });
@@ -571,7 +571,7 @@ test('it holds the slot of a disposable sandbox whose caller gave up during a se
   setUp.reject(new Error('the setup failed'));
 
   await waitFor(() => {
-    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['destroy']);
+    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['create', 'destroy']);
   });
 
   const whileRetrying = await proofs.open();
@@ -684,7 +684,7 @@ test('it holds the slot of a disposable sandbox whose caller gave up during a se
   setUp.reject(new Error('the setup failed'));
 
   await waitFor(() => {
-    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['destroy']);
+    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['create', 'destroy']);
   });
 
   const whileRetrying = await proofs.open();
@@ -743,7 +743,7 @@ test('it holds the slot of a disposable sandbox whose setup failed just as the 1
   const [failed] = await opening;
 
   await waitFor(() => {
-    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['destroy']);
+    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['create', 'destroy']);
   });
 
   const whileRetrying = await proofs.open();
@@ -1167,7 +1167,17 @@ test('it puts a sandbox back to sleep when the runtime wakes it and then fails t
     expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
   });
 
-  expect(failed.status).toBe('rejected');
+  expect({ failed: failed.status, failures: ctx.failures }).toStrictEqual({
+    failed: 'rejected',
+    failures: [
+      {
+        sandboxID: box.sandboxID,
+        doing: 'wake',
+        kind: 'model.guest',
+        error: new Error('the answer would not listen'),
+      },
+    ],
+  });
 });
 
 test('it ends an open whose wake fails though the sleep after it never answers, and gives a key that was given up a new sandbox at once, also after a clean-up', async () => {
@@ -1313,9 +1323,17 @@ test('it ends an open whose wake never answers at the 120 s limit, and the next 
 
   await ctx.getParts().guest.open('thread-1');
 
-  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+  expect({ stuck: stuck.status, held: ctx.listHeld(), failures: ctx.failures }).toStrictEqual({
     stuck: 'rejected',
     held: ['guest:1 awake'],
+    failures: [
+      {
+        sandboxID: box.sandboxID,
+        doing: 'wake',
+        kind: 'model.guest',
+        error: new Error('the sandbox runtime did not answer in time'),
+      },
+    ],
   });
 });
 
@@ -1604,6 +1622,122 @@ test('it ends an open at the 120 s limit while the runtime answers neither the w
     stuck: 'rejected',
     isNew: true,
   });
+});
+
+test("it reports a create that the runtime refused, with its kind and the runtime's error", async () => {
+  const ctx = await setupTest();
+
+  const createdIDs: string[] = [];
+
+  ctx.fake.at = (moment, id) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    createdIDs.push(id);
+
+    return Promise.reject(new Error('the runtime is full'));
+  };
+
+  await Promise.allSettled([ctx.getParts().press.runs.open()]);
+
+  expect(ctx.failures).toStrictEqual([
+    {
+      sandboxID: createdIDs[0] ?? 'none was asked for',
+      doing: 'create',
+      kind: 'press.run',
+      error: new Error('the runtime is full'),
+    },
+  ]);
+});
+
+test.each<{
+  name: string;
+  settle: (made: PromiseWithResolvers<void>) => void;
+  doing: SandboxFailure['doing'][];
+}>([
+  {
+    name: 'nothing when a caller gives up and the create then succeeds',
+    settle: (made) => {
+      made.resolve();
+    },
+    doing: [],
+  },
+  {
+    name: 'a create that fails after its caller gave up',
+    settle: (made) => {
+      made.reject(new Error('the runtime is full'));
+    },
+    doing: ['create'],
+  },
+])('it reports $name', async (row) => {
+  const ctx = await setupTest();
+
+  const asked = Promise.withResolvers<void>();
+  const made = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return made.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([ctx.getParts().press.runs.open({ signal: caller.signal })]);
+
+  await asked.promise;
+
+  caller.abort();
+
+  await opening;
+
+  row.settle(made);
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(0);
+  });
+
+  ctx.clock.advance(120_000);
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(row.doing);
+});
+
+test('it reports nothing when nixie stops during a create that then fails', async () => {
+  const ctx = await setupTest();
+
+  const asked = Promise.withResolvers<void>();
+  const made = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return made.promise;
+  };
+
+  const opening = Promise.allSettled([ctx.getParts().press.runs.open()]);
+
+  await asked.promise;
+
+  await ctx.getHost().host.stop();
+
+  made.reject(new Error('the runtime is stopping too'));
+
+  await opening;
+
+  expect(ctx.failures.map((failure) => failure.doing)).not.toContain('create');
 });
 
 test('it never touches a sandbox that it has no note of', async () => {

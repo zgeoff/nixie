@@ -1,5 +1,11 @@
 import type { WiredTx } from '@heynixie/kernel';
-import type { Guest, NetworkAccess, RuntimeSpec, SandboxLimits } from '@heynixie/sandbox';
+import type {
+  Guest,
+  NetworkAccess,
+  RuntimeSpec,
+  SandboxLimits,
+  SandboxRuntime,
+} from '@heynixie/sandbox';
 
 // A sandbox a feature has open. A disposable one goes when it closes; a persistent one sleeps once
 // nobody has it open.
@@ -109,9 +115,24 @@ export interface SandboxRow {
   readonly sleptAtMs: number | null;
 }
 
-// A failure that no caller waits on, such as a destroy the clean-up tries again.
-export interface SandboxFailure {
-  readonly sandboxID: string;
-  readonly doing: 'destroy' | 'sleep';
-  readonly error: unknown;
+// What the runtime failed to do, for the operator. A caller of a failed create or wake may know only
+// that it has no sandbox, and nobody waits on a destroy or a sleep.
+export type SandboxFailure =
+  | { readonly sandboxID: string; readonly doing: 'destroy' | 'sleep'; readonly error: unknown }
+  | {
+      readonly sandboxID: string;
+      readonly doing: 'create' | 'wake';
+
+      // <owner>.<name>, such as press.run.
+      readonly kind: string;
+      readonly error: unknown;
+    };
+
+// A runtime whose host did not answer at start, or could not serve yet.
+export interface LateRuntime {
+  // Why there was no runtime at start.
+  readonly reason: string;
+
+  // Asks the host again. It rejects with the reason until the host can hold nixie's sandboxes.
+  readonly connect: (signal: AbortSignal) => Promise<SandboxRuntime>;
 }

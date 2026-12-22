@@ -7,6 +7,7 @@ import { removeSandbox } from './remove-sandbox.ts';
 import { sleepSandbox } from './sleep-sandbox.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
+import { watchRuntime } from './watch-runtime.ts';
 
 export interface PersistentLife {
   readonly open: (key: string, options?: OpenOptions) => Promise<OpenSandbox>;
@@ -321,6 +322,9 @@ async function wakeSandbox(
   request: ReadyRequest,
 ): Promise<Guest | null> {
   const waking = life.runtime.open(current.id, current.spec, request.answer);
+  const kind = request.fresh.kind;
+
+  void watchRuntime(life, { sandboxID: current.id, doing: 'wake', kind }, waking);
 
   try {
     const guest = await waitWithin(waking, {
