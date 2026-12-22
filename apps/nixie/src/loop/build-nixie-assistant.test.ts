@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID, JsonObject, QuestionID } from '@heynixie/kernel';
-import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildNixieFeatures } from '../start/build-nixie-features.ts';
@@ -241,12 +241,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
           zone: 'UTC',
         },
         {
-          clock: systemClock,
+          clock: testHost.clock,
           ids: systemIDs,
           onCommitHookError: (error: unknown) => {
             throw error;
           },
           model,
+          code: { runtime: fake.runtime, image: 'code-test' },
         },
       );
 
@@ -497,6 +498,60 @@ test('it answers a message you post in the conversation with the model reply', a
     'What needs doing in the garden?',
     'The tomatoes need water today.',
   ]);
+});
+
+test('it sends the same prompt and tools on each turn with nothing changed, and only adds to the messages, while a wait is set and fires and after a restart', async () => {
+  const ctx = await setupTest([
+    { text: 'Noted.' },
+    { text: 'Noted again.' },
+    { text: 'Time to water them.' },
+    { text: 'Good night.' },
+  ]);
+
+  await ctx.post('The beans went in today.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.setReminder('Water the beans.', ctx.readNowMs() + 3_600_000);
+  await ctx.post('And the peas.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(4);
+  });
+
+  ctx.advanceClock(3_600_000);
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('Time to water them.');
+  });
+
+  await ctx.restart();
+  await ctx.post('Good night.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const definitions = ctx.requests.map((request) =>
+    JSON.stringify({ system: request.system, tools: request.tools }),
+  );
+
+  const last = ctx.requests[3]?.messages ?? [];
+
+  expect(new Set(definitions).size).toBe(1);
+
+  expect(ctx.requests.map((request) => request.messages)).toSatisfyAll(
+    (messages: ModelRequest['messages']) =>
+      JSON.stringify(messages) === JSON.stringify(last.slice(0, messages.length)),
+  );
 });
 
 test("it tells a client that connects of the conversation's open turn, then of its wait for the model", async () => {
