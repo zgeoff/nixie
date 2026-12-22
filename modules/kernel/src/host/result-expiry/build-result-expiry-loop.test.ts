@@ -96,7 +96,6 @@ async function setupTest() {
         }),
       ),
 
-    // A shed log entry that keeps what an action returned for longer than the action does.
     keep: (actionID: string) =>
       testHost.write(shed, (tx) =>
         tx.append({
@@ -204,13 +203,20 @@ test('it leaves a copy that a feature kept of an expired result, until a forget 
 
   await ctx.runWorker('kernel.result-expiry');
 
+  const result = await ctx.readResult(actionID);
   const expired = await ctx.readKindPayloads('shed.log-written');
 
   await ctx.capability().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
 
   const forgotten = await ctx.readKindPayloads('shed.log-written');
 
-  expect({ expired, forgotten }).toStrictEqual({
+  expect({ result, expired, forgotten }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID,
+      reason:
+        'the result of this action expired: it is old enough that it was removed, which is no error',
+    },
     expired: [{ kind: 'present', payload: { text: 'the count said 3' } }],
     forgotten: [{ kind: 'erased', erasedAtMs: expect.any(Number) }],
   });
