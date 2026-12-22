@@ -1,8 +1,9 @@
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
 import { checkScheduleShape } from './check-schedule-shape.ts';
 import type { ScheduleRefusal } from './check-schedule-shape.ts';
-import { collectNextFires } from './collect-next-fires.ts';
+import { findCloseFires } from './find-close-fires.ts';
 import { formatLocalDate } from './format-local-date.ts';
+import { pickNextFire } from './pick-next-fire.ts';
 import type { RepeatSchedule } from './types.ts';
 
 export type ScheduleCheck =
@@ -15,18 +16,18 @@ export interface ScheduleFacts {
   // the owner's zone, for a schedule whose zone is owner
   readonly ownerZone: string;
 
-  // the shortest gap between 2 of the next fires
+  // the shortest gap between 2 fires
   readonly minGapMinutes: number;
 }
 
-// How many of the next fires the check looks at, and how far ahead the first one may lie.
-const CHECKED_FIRES = 60;
-const HORIZON_MS = 400 * 24 * 3_600_000;
+// How far ahead the first fire may lie, and how far the check looks for changes of the clocks.
+const DAY_MS = 24 * 3_600_000;
+const HORIZON_MS = 400 * DAY_MS;
 const MINUTE_MS = 60_000;
 
 // Pure. Refuses a mix of fields that never go together, fills the start date, then refuses a
-// schedule with no fire in the 400 days after now or its start date, and next fires closer than
-// the minimum gap.
+// schedule with no fire in the 400 days after now or its start date, and one with 2 fires closer
+// than the minimum gap, also where the clocks change in those days.
 export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): ScheduleCheck {
   const zone = given.zone === 'owner' ? facts.ownerZone : given.zone;
   const shape = checkScheduleShape(given);
@@ -36,19 +37,10 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
   }
 
   const schedule = buildFilledSchedule(given, facts.nowMs, zone);
+  const first = pickNextFire('check', { schedule }, facts.nowMs, zone);
+  const startMs = horizonStartMs(schedule, facts.nowMs);
 
-  const fires = collectNextFires(
-    'check',
-    { schedule },
-    { afterMs: facts.nowMs, zone, count: CHECKED_FIRES },
-  );
-
-  const [first] = fires;
-
-  if (
-    first === undefined ||
-    first.scheduledFor > horizonStartMs(schedule, facts.nowMs) + HORIZON_MS
-  ) {
+  if (first === null || first.scheduledFor > startMs + HORIZON_MS) {
     return {
       status: 'refused',
       code: 'NO_FIRE',
@@ -60,20 +52,23 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
     };
   }
 
-  const gapMs = fires.reduce(
-    (smallest, fire, index) =>
-      index === 0
-        ? smallest
-        : Math.min(smallest, fire.scheduledFor - (fires[index - 1]?.scheduledFor ?? 0)),
-    Number.POSITIVE_INFINITY,
-  );
+  const close = findCloseFires(schedule, {
+    nowMs: facts.nowMs,
+    zone,
+    minGapMs: facts.minGapMinutes * MINUTE_MS,
+    fromMs: startMs - DAY_MS,
+    untilMs: startMs + HORIZON_MS,
+  });
 
-  if (gapMs < facts.minGapMinutes * MINUTE_MS) {
+  if (close !== null) {
     return {
       status: 'refused',
       code: 'MIN_GAP',
       path: 'repeat',
-      sentence: `A schedule fires at most every ${facts.minGapMinutes} minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.`,
+      sentence:
+        close.kind === 'schedule'
+          ? `A schedule fires at most every ${facts.minGapMinutes} minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.`
+          : `On ${formatLocalDate(buildZoneParts(close.atMs, zone))} the clocks change, and 2 fires of this schedule lie less than ${facts.minGapMinutes} minutes apart. Move or drop a time from at.`,
     };
   }
 

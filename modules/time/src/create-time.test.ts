@@ -517,6 +517,12 @@ test.each([
     'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
   ],
   [
+    'a schedule that a change of the clocks brings less than 5 minutes together',
+    'time.repeats',
+    { schedule: { repeat: { frequency: 'daily', at: ['01:59', '03:00'] } } },
+    'On 2028-03-26 the clocks change, and 2 fires of this schedule lie less than 5 minutes apart. Move or drop a time from at.',
+  ],
+  [
     'a schedule that never comes',
     'time.repeats',
     {
@@ -561,6 +567,12 @@ test.each([
     'time.repeats',
     { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
     'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+  ],
+  [
+    'a schedule that a change of the clocks brings less than 5 minutes together',
+    'time.repeats',
+    { schedule: { repeat: { frequency: 'daily', at: ['01:59', '03:00'] } } },
+    'On 2028-03-26 the clocks change, and 2 fires of this schedule lie less than 5 minutes apart. Move or drop a time from at.',
   ],
   [
     'a schedule that never comes',
