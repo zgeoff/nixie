@@ -1,7 +1,8 @@
 # The e2e lane
 
-In this lane, start a test build of the real nixie, kill it and start it again on the same files.
-rig builds it once, before the tests, from the `nixie` program in
+Put a test here when only the real program can prove it: that nixie recovers from a kill, that two
+nixies never share a store, or that the release bundle runs. Most of these tests start a test build
+of the real nixie. rig builds it once, before the tests, from the `nixie` program in
 [`rig.config.ts`](../../../../rig.config.ts). Its entry,
 [`run-fault-nixie.ts`](../../../../apps/nixie/src/test-utils/recover/run-fault-nixie.ts), starts
 nixie's own command. The product holds no fault point, and the release build refuses the entry.
@@ -24,8 +25,16 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
 
 ## Write the test
 
-- Name the file for what recovers, as `recover-<what>.test.ts`. Leave out the `.docker` suffix even
-  when the test needs Docker, because the docker lane builds no program.
+- Name the file for what it proves:
+  - `recover-<what>.test.ts`, to kill nixie and start it again on the same files.
+  - `enforce-<what>.test.ts`, for a guarantee that holds only between processes, such as the store's
+    lock.
+  - `build-<what>.test.ts`, to run what the release build writes. Write the bundle in the test,
+    because rig builds only the test build.
+- Leave out the `.docker` suffix even when the test needs Docker, because the docker lane builds no
+  program.
+- Run a nixie that you expect to refuse its start with `run` from `@zgeoff/testing/process`. `start`
+  of `createFaultNixie` fails unless nixie serves.
 - Start [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) with the
   fault point before you await the act that nixie dies in. When nixie never answers, that act stays
   open until the lane's limit. `waitForKill` fails, and names the point, when nixie outlives the
@@ -46,8 +55,8 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
 
 ## Limits
 
-- Keep each test well under the lane's 15 s, with one kill per test. Each start takes about a
-  second.
+- Keep each test well under the lane's 15 s, with at most one kill per test. Each start takes about
+  a second.
 - Expect the system clock in the nixie you start. A test can't move it, so cut no work that waits
   out a long delay, such as the time before a send's next try.
 - Expect no pull request to run the lane. When your change can break it, run
