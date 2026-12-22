@@ -9,6 +9,7 @@ import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import { findEventText } from '../../state/find-event-text.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { parseActions } from '../choice/parse-actions.ts';
 import { pickTaskChoice } from '../choice/pick-task-choice.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
@@ -64,6 +65,12 @@ export async function readCreatePlan(
     return { kind: 'refused', refusal: limits };
   }
 
+  // A repeat changes only what the task waits for, so its wait goes with the tools it already has.
+  const actions =
+    named === null
+      ? (choice.actions?.map((action) => action.name) ?? null)
+      : parseActions(named.task.actions);
+
   const refused =
     input.when === undefined
       ? null
@@ -71,10 +78,7 @@ export async function readCreatePlan(
           key: named?.task.task_id ?? NEW_KEY,
           when: input.when,
           cause,
-          ...pickWaitOperations(
-            choice.actions?.map((action) => action.name) ?? null,
-            input.when.on,
-          ),
+          ...pickWaitOperations(actions, input.when.on),
         });
 
   if (refused !== null) {

@@ -94,6 +94,25 @@ test.each([
   });
 });
 
+test('it checks a new wait of a task against the tools the task was given, before it asks you', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  const sow = { name: 'Sow', brief: 'Sow peas.' };
+
+  await ctx.attempt('tasks.create', { ...sow, actions: ['yard_plant'], when: ctx.daily });
+  await ctx.answer('approve');
+
+  const again = await ctx.attempt('tasks.create', {
+    ...sow,
+    when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  });
+
+  expect({ again: again.kind, asked: await ctx.readQuestions() }).toStrictEqual({
+    again: 'invalid',
+    asked: [],
+  });
+});
+
 test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
   const ctx = await startTaskHost();
 
