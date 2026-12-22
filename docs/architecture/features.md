@@ -228,14 +228,10 @@ To bring outside input into a feature that has no operation for it, give the fea
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
 and records no action, so no capability and no model tool reaches it.
 
-To send a message to a thread that another feature owns, such as a reminder's into the conversation,
-list `threads.messages.use` from `@heynixie/threads` in the feature's `uses`, with each message type
-it sends, and call the use's `deliver` in the transaction that has something to say. The threads
-service keeps the message, wakes the thread and brings each message to it once, across a crash too.
-To have a model run a feature's own threads, as the conversation and tasks do, list
-`agent.modelThreads.use` from `@heynixie/agent`, with the hooks that hear each reply and each end of
-a turn. To start work at a time or on another feature's news, list `threads.triggers.use`, which
-waits on a trigger by its name.
+To send a message to another feature's thread, such as a reminder into the conversation, list
+`threads.messages.use` from `@heynixie/threads` in the feature's `uses`, and call its `deliver` in
+the transaction that has something to say. To have a model run a feature's own threads, list
+`agent.modelThreads.use` from `@heynixie/agent`.
 
 To make a feature's records searchable, list `search.use({ declarations })` from `@heynixie/search`
 in the feature's `uses`, naming its event kinds and the text each gives for keywords and meaning.

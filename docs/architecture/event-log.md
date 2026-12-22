@@ -227,11 +227,10 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
-A record imported as erased stays erased. When the user forgets a note or a message, the feature or
-the service that owns it erases the imported records its own events copy, by their event IDs. An
-importer gives an imported copy a `copied-from` reference to `{ type: 'event', id }` of each record
-it copies. The two references point opposite ways: a `copies` reference erases the copy when its
-source is erased, and a forget of an imported copy follows its `copied-from` references back to the
-records it came from. The types each call takes and returns are in
-[`types.ts`](../../modules/events/src/types.ts), and the import types are in
-[`import-events.ts`](../../modules/events/src/import/import-events.ts).
+A record imported as erased stays erased. When the user forgets a note, a reminder or a message, the
+kernel erases the imported records its own events copy, by their event IDs. An importer gives an
+imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it copies. The two
+references point opposite ways: a `copies` reference erases the copy when its source is erased, and
+a forget of an imported copy follows its `copied-from` references back to the records it came from.
+The types each call takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and
+the import types are in [`import-events.ts`](../../modules/events/src/import/import-events.ts).
