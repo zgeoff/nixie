@@ -51,7 +51,8 @@ export interface TaskTool {
 // The kind of question the assistant lists, in v1's words for a proposal's family.
 export type QuestionFamily = 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
 
-// unpriced: a dollar-limited run's request that the prices couldn't cover.
+// unpriced: a dollar-limited run's request that the prices couldn't cover, or whose answer did not
+// say what it used.
 export type LimitMeter = 'turns' | 'dollars' | 'unpriced';
 
 // A task on a thread of the threads service. Its name, its brief and what it said stay in its

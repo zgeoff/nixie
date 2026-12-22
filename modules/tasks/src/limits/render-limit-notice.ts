@@ -24,7 +24,7 @@ function renderLimitReason(reached: ReachedLimit): string {
     .with(
       'unpriced',
       () =>
-        "it has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends",
+        "it has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used",
     )
     .with(
       'turns',
@@ -39,7 +39,7 @@ function renderWayOn(meter: LimitMeter): string {
     .with(
       'unpriced',
       () =>
-        'It keeps its work, and goes on once the model has a price in the model settings and the owner then raises its limits.',
+        'It keeps its work, and goes on once the owner raises its limits. If the model has no price, it needs one in the model settings first.',
     )
     .with(
       'turns',
