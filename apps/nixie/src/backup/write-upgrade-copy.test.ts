@@ -131,6 +131,11 @@ async function setupTest() {
     writeCutMark: () => {
       writeFileSync(join(folder, 'nixie.db.upgrading'), '{"version":1,"fol');
     },
+
+    // What a kill between the mark and the keys leaves, as an upgrade ends: keys and no mark.
+    removeMark: () => {
+      rmSync(join(folder, 'nixie.db.upgrading'));
+    },
     readShedsOf: async (restored: Store) => {
       const read = await restored.readMigrations([]);
 
@@ -209,6 +214,18 @@ test('it takes the keys out of the copy once the upgrade ends, and the next upgr
       { sheds: 2, files: ['keys.db', 'nixie.db'] },
     ],
   });
+});
+
+test('it takes the keys out of a copy whose mark has already gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.removeMark();
+  ctx.endUpgrade('nixie.db');
+
+  expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['nixie.db'] }]);
 });
 
 test('it keeps the copies of the 3 highest versions, and only the newest keeps its keys', async () => {

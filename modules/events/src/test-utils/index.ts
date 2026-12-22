@@ -1,3 +1,4 @@
+export { readSealedPayload } from './read-sealed-payload.ts';
 export { seedDamagedAttachment } from './seed-damaged-attachment.ts';
 export { seedDamagedDerived } from './seed-damaged-derived.ts';
 export { seedDamagedPayload } from './seed-damaged-payload.ts';

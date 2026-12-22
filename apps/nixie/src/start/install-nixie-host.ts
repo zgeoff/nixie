@@ -5,7 +5,6 @@ import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { StarterRuleError, makeStarterRules } from '../rules/make-starter-rules.ts';
-import type { StarterRulePoints } from '../rules/make-starter-rules.ts';
 import type { Nixie, NixieParts } from './build-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
 import { NIXIE_ROLES } from './constants.ts';
@@ -21,17 +20,9 @@ export type Installed =
 // Creates the installation in a new data file, with the starter rules written as yours, and
 // switches it on in one commit; a start refuses the store before that. Refuses any file already at
 // the path, because an empty file an interrupted import left looks like a new store.
-export function installNixieHost(
+export async function installNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
-): Promise<Installed> {
-  return installNixieHostAt(config, deps, {});
-}
-
-export async function installNixieHostAt(
-  config: NixieStartConfig,
-  deps: NixieStartDeps,
-  points: StarterRulePoints,
 ): Promise<Installed> {
   const key = openNixieKeyRing(config.rootKeyPath);
 
@@ -64,7 +55,7 @@ export async function installNixieHostAt(
       opened.store,
       key.keyRing,
       { ...config, clock: deps.clock, ids: deps.ids },
-      (readActors) => [makeStarterRules(readActors, points)],
+      (readActors) => [makeStarterRules(readActors)],
     );
 
     return created.kind === 'created' ? { kind: 'installed' } : created;

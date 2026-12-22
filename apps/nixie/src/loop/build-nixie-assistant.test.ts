@@ -620,22 +620,22 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   await ctx.answer(held, 'approve');
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(1);
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts.at(-1)).toBe('Good, the skill is saved.');
   });
 
   await ctx.restart();
   await ctx.post('Is the skill saved?');
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts.at(-1)).toBe('Noted.');
   });
 
   await ctx.post('Thanks.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(3);
-  });
 
   await waitFor(async () => {
     const texts = await ctx.readTexts();

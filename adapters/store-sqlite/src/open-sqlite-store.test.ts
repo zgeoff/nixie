@@ -23,6 +23,7 @@ import {
   storeContractCases,
 } from '@heynixie/storage/test-utils';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { openSqliteStore } from './open-sqlite-store.ts';
 import { openBusyReader } from './test-utils/open-busy-reader.ts';
 import { openTestStore } from './test-utils/open-test-store.ts';
@@ -323,6 +324,46 @@ test('it leaves no deleted value in the database or its log after scrub', async 
   const files = [ctx.path, `${ctx.path}-wal`].filter((file) => existsSync(file));
 
   expect(files.filter((file) => readFileSync(file).includes(marker))).toStrictEqual([]);
+});
+
+test('it leaves no deleted value on disk when a scrub that a reader blocked runs again after the reader ends', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const marker = 'erase-me-2c81f5d07ab94e36';
+
+  await store.withWriteTransaction(async (tx) => {
+    await seedBlobs(demoOwner.toTables(tx), {
+      id: 'key-1',
+      body: new TextEncoder().encode(marker),
+    });
+  });
+
+  const reader = openBusyReader(ctx.path);
+
+  onTestFinished(() => {
+    reader.release();
+  });
+
+  await store.withWriteTransaction(async (tx) => {
+    await seedEmptyTable(demoOwner.toTables(tx), 'demo_blobs');
+  });
+
+  await readRejection(store.scrub());
+
+  const readHolders = () =>
+    [ctx.path, `${ctx.path}-wal`].filter(
+      (file) => existsSync(file) && readFileSync(file).includes(marker),
+    );
+
+  invariant(readHolders().length > 0, 'the blocked scrub cleared the deleted value');
+
+  reader.release();
+
+  await store.scrub();
+
+  expect(readHolders()).toStrictEqual([]);
 });
 
 test('it returns locked for a second open through a symlink to the store file', async () => {

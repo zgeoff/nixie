@@ -20,7 +20,6 @@
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
     "apps/nixie": {
       "entry": [
-        "src/start/test-utils/run-start-child.ts",
         "src/release/run-release-build.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         // run by hand to measure what a kept reminder costs
