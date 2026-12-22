@@ -18,7 +18,7 @@ export interface NoteForgetConfirmationProps {
   // the version shown when the owner opened the confirmation
   readonly version: number;
   readonly onClosed: () => void;
-  readonly onForgotten: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 // Forgets the note at the version the owner reads, so nothing written since goes unseen.
@@ -39,8 +39,8 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
           void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.read') });
           void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.versions') });
         })
-        .otherwise(() => {
-          props.onForgotten();
+        .otherwise((gone) => {
+          props.onForgotten(gone.kind === 'forgotten' && gone.mayLeaveQuotes === true);
         });
     },
   });

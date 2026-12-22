@@ -41,6 +41,25 @@ test.each([
   expect(result).toStrictEqual({ kind: 'invalid', issues: [issue] });
 });
 
+test('it says something that quotes a forgotten note may stay when a record of it is damaged', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.asOwner('notebook.write', {
+    title: 'Allotment plot',
+    body: 'Two rows of beans.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const [event] = await ctx.readNotebookEvents();
+
+  await ctx.damageClear(event?.eventID ?? 'missing');
+
+  const forgotten = await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+
+  expect(forgotten).toStrictEqual({ kind: 'forgotten', mayLeaveQuotes: true });
+});
+
 test('it erases the content of every event about a forgotten note and keeps its version list', async () => {
   const ctx = await setupTest();
 

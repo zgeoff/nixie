@@ -3,6 +3,7 @@ import type { ModelRequest, Outage, SurfaceHost } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature, field, listOperations, toBroughtReach } from '@heynixie/kernel';
@@ -423,6 +424,20 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       Promise.all(
         ['threads.delivered', 'threads.said'].map((kind) => testHost.readKindPayloads(kind)),
       ),
+
+    // Damages the clear fields of the first event of the kind, as a failing disk would.
+    damageClear: async (kind: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', kind)
+          .orderBy('seq')
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.event_id);
+    },
 
     // The kinds of the events the log can still open that hold the text, as an export would.
     readKindsHolding: async (text: string) => {

@@ -1,4 +1,4 @@
-import type { Scope, UseBinding, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ForgetResult, Scope, UseBinding, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import type { ModelThreadsOptions } from './types.ts';
 
@@ -16,7 +16,7 @@ export interface AgentPorts {
     step: Step<S>,
     running: RunningThreads<S>,
   ) => Promise<{ readonly nextAtMs: number } | void>;
-  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 
   // For a thread that ended, whose requests need no sandbox again.
   readonly removeGuests: (wired: WiredTx, threadID: string) => Promise<void>;

@@ -2032,6 +2032,23 @@ test('it refuses to raise the limits of a task that is not held at one', async (
   expect(raised).toMatchObject({ kind: 'refused', refusal: { kind: 'not-held' } });
 });
 
+test.each([['tasks.created'], ['agent.message']])(
+  'it says something that quotes a forgotten task may stay when its %s record is damaged',
+  async (kind) => {
+    const ctx = await startTaskHost();
+
+    ctx.script({ text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') });
+
+    const taskID = await ctx.createTask({ name: 'Compare kettles', brief: 'Compare two kettles.' });
+
+    await ctx.damageClear(kind);
+
+    const forgotten = await ctx.act('tasks.forget', { taskID });
+
+    expect(forgotten).toStrictEqual({ kind: 'forgotten', mayLeaveQuotes: true });
+  },
+);
+
 test('it keeps the name of a forgotten task out of every data file', async () => {
   const ctx = await startTaskHost();
 

@@ -11,10 +11,16 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
+// What the forget of a message left behind.
+export interface ForgottenMessage {
+  readonly sources: readonly SourceRef[];
+  readonly mayLeaveQuotes: boolean;
+}
+
 export interface ForgetConfirmationProps {
   readonly messageID: string;
   readonly onClosed: () => void;
-  readonly onForgotten: (messageID: string, sources: readonly SourceRef[]) => void;
+  readonly onForgotten: (messageID: string, forgotten: ForgottenMessage) => void;
 }
 
 const confirmation = css({
@@ -37,9 +43,12 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
     onSuccess: (forgotten) => {
       props.onClosed();
 
-      const sources = forgotten.kind === 'forgotten' ? forgotten.sources : [];
+      const left =
+        forgotten.kind === 'forgotten'
+          ? { sources: forgotten.sources, mayLeaveQuotes: forgotten.mayLeaveQuotes === true }
+          : { sources: [], mayLeaveQuotes: false };
 
-      props.onForgotten(props.messageID, sources);
+      props.onForgotten(props.messageID, left);
     },
   });
 

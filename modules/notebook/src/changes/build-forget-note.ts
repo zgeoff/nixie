@@ -8,7 +8,12 @@ import type { NotebookContext, NotebookScope } from '../types.ts';
 import { describeForget } from './describe/describe-forget.ts';
 
 const forgetOutput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('forgotten') }),
+  z.strictObject({
+    kind: z.literal('forgotten'),
+
+    // a damaged record hid what it links to, so something that quotes the note may stay
+    mayLeaveQuotes: z.literal(true).exactOptional(),
+  }),
   z.strictObject({ kind: z.literal('already-forgotten') }),
   z.strictObject({ kind: z.literal('stale'), version: z.int() }),
   z.strictObject({ kind: z.literal('not-found') }),
@@ -25,7 +30,8 @@ export function buildForgetNote(context: NotebookContext) {
       'for a note you no longer need. To keep a note out of the way, use notebook_retire. Give ' +
       'the version you read, so you never erase a version you have not seen: a forget from an ' +
       'older version comes back stale and erases nothing. The note is erased at once, and it ' +
-      'cannot be undone.',
+      'cannot be undone. When mayLeaveQuotes is true, a record of the note was damaged, so ' +
+      'something that quotes it may stay.',
     input: forgetNoteInput,
     output: forgetOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
@@ -60,7 +66,10 @@ async function writeForget(
     return { kind: 'stale', version: row.version };
   }
 
-  await tx.forget({ type: 'notebook.note', id: row.noteID });
+  const erased = await tx.forget({ type: 'notebook.note', id: row.noteID });
 
-  return { kind: 'forgotten' };
+  return {
+    kind: 'forgotten',
+    ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+  };
 }

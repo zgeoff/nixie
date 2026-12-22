@@ -44,3 +44,44 @@ test('it says that older backups keep the text when you ask to forget a note, be
 
   expect(stub.calls.map((call) => call.operation)).not.toContain('notebook.forget');
 });
+
+test('it says a message that quotes the forgotten note may stay when a record of it was damaged', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'notebook.read': {
+      kind: 'found',
+      note: {
+        noteID: 'note-1',
+        shortID: 'n1',
+        title: 'Spare key',
+        body: 'It is under the blue pot.',
+        tags: [],
+        state: 'active',
+        version: 1,
+        isPrivate: false,
+        createdAtMs: 1_800_000_000_000,
+        editedAtMs: 1_800_000_000_000,
+        retiredAtMs: null,
+        links: [],
+        linkedFrom: [],
+      },
+    },
+    'notebook.versions': { kind: 'found', versions: [] },
+    'notebook.forget': { kind: 'forgotten', mayLeaveQuotes: true },
+  });
+
+  const rendered = renderWithRouter(<NotePage noteID="note-1" />, { nixie: stub.nixie });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(forget);
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const status = await rendered.findByRole('status');
+
+  expect(status).toHaveTextContent(
+    'The note is forgotten. One of its records was damaged, so a message that quotes it may stay.',
+  );
+});

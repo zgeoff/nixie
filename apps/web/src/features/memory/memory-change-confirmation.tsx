@@ -36,7 +36,7 @@ export interface MemoryChangeConfirmationProps {
   // the version shown when the owner opened the confirmation
   readonly version: number;
   readonly onClosed: () => void;
-  readonly onForgotten: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
@@ -46,18 +46,21 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   const reference = { item: props.itemID, version: props.version };
 
   const write = useMutation({
-    mutationFn: async (change: MemoryChange): Promise<void> => {
-      await match(change)
+    // Returns whether something that quotes a forgotten item may stay.
+    mutationFn: async (change: MemoryChange): Promise<boolean> => {
+      const done = await match(change)
         .with('pin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: true }))
         .with('unpin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: false }))
         .with('retire', () => runAct(nixie, 'memory.retire', reference))
         .with('restore', () => runAct(nixie, 'memory.restore', reference))
         .with('forget', () => runAct(nixie, 'memory.forget', reference))
         .exhaustive();
+
+      return done.kind === 'ran' && 'mayLeaveQuotes' in done.value;
     },
-    onSuccess: (_result, change) => {
+    onSuccess: (mayLeaveQuotes, change) => {
       if (change === 'forget') {
-        props.onForgotten();
+        props.onForgotten(mayLeaveQuotes);
       }
 
       props.onClosed();

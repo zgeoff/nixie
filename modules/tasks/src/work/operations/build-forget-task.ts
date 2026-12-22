@@ -10,7 +10,13 @@ import type { TaskParts } from '../types.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
 import { readNameFields } from './read-name-fields.ts';
 
-const forgotten = z.object({ kind: z.literal('forgotten') });
+const forgotten = z.object({
+  kind: z.literal('forgotten'),
+
+  // a damaged record hid what it links to, so something that quotes the task may stay
+  mayLeaveQuotes: z.literal(true).exactOptional(),
+});
+
 const notFound = z.object({ kind: z.literal('not-found') });
 
 // Erases the task's name, brief and replies, every copy of them, such as its report in the
@@ -53,7 +59,9 @@ export function buildForgetTask(
         await writeTaskStopped(tx, parts, task);
       }
 
-      await tx.forget({ type: TASK_SUBJECT_TYPE, id: task.task_id });
+      const erased = await tx.forget({ type: TASK_SUBJECT_TYPE, id: task.task_id });
+
+      let mayLeaveQuotes = erased.mayLeaveQuotes === true;
 
       const threadIDs = new Set([
         ...runs.map((run) => run.thread_id),
@@ -61,10 +69,15 @@ export function buildForgetTask(
       ]);
 
       for (const threadID of threadIDs) {
-        await parts.work.eraseTranscript(tx.wired, threadID);
+        const transcript = await parts.work.eraseTranscript(tx.wired, threadID);
+
+        mayLeaveQuotes ||= transcript.mayLeaveQuotes === true;
       }
 
-      return done({ kind: 'forgotten' } as const);
+      return done({
+        kind: 'forgotten',
+        ...(mayLeaveQuotes ? { mayLeaveQuotes } : {}),
+      } as const);
     },
   };
 }

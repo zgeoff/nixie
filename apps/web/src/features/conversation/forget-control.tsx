@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import type { SourceRef } from '../../system/modules/types.ts';
+import type { ForgottenMessage } from './forget-confirmation.tsx';
 import { ForgetConfirmation } from './forget-confirmation.tsx';
 
 export interface ForgetControlProps {
   readonly messageID: string;
-  readonly onForgotten: (messageID: string, sources: readonly SourceRef[]) => void;
+  readonly onForgotten: (messageID: string, forgotten: ForgottenMessage) => void;
 }
 
 const control = css({

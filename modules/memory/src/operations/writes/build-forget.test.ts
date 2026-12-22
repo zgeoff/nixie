@@ -146,8 +146,8 @@ test('it refuses to forget from a version that is no longer current', async () =
 });
 
 test.each([
-  { damaged: 'words', seed: seedDamagedPayload },
-  { damaged: 'clear fields', seed: seedDamagedClear },
+  { damaged: 'words', seed: seedDamagedPayload, warning: {} },
+  { damaged: 'clear fields', seed: seedDamagedClear, warning: { mayLeaveQuotes: true } },
 ])('it forgets every version of an item whose current one has damaged $damaged', async (row) => {
   const ctx = await setupTest();
 
@@ -165,7 +165,7 @@ test.each([
   const left = await ctx.readItemEvents(written.itemID);
 
   expect({ forgotten: readDone(forgotten), left }).toStrictEqual({
-    forgotten: { kind: 'forgotten', itemID: written.itemID },
+    forgotten: { kind: 'forgotten', itemID: written.itemID, ...row.warning },
     left: events.map((event) => ({ event_id: event.event_id, erased: 1, payload: null })),
   });
 });

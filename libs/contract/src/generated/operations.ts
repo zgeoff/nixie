@@ -123,6 +123,7 @@ export interface Operations {
             readonly type: string;
             readonly id: string;
           }[];
+          readonly mayLeaveQuotes?: true;
         }
       | {
           readonly kind: 'already-forgotten';
@@ -1875,6 +1876,7 @@ export interface Operations {
 
       // field: id of memory.item
       readonly itemID: string;
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly code:
@@ -2409,7 +2411,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Forgets one of your notes for good, with every version and every link from it. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing. The note is erased at once, and it cannot be undone.
+  // Forgets one of your notes for good, with every version and every link from it. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing. The note is erased at once, and it cannot be undone. When mayLeaveQuotes is true, a record of the note was damaged, so something that quotes it may stay.
   // effects: notebook.forget
   readonly 'notebook.forget': {
     readonly input: {
@@ -2420,6 +2422,7 @@ export interface Operations {
     readonly output:
       | {
           readonly kind: 'forgotten';
+          readonly mayLeaveQuotes?: true;
         }
       | {
           readonly kind: 'already-forgotten';
@@ -2711,6 +2714,7 @@ export interface Operations {
     };
     readonly output: {
       readonly kind: 'forgotten';
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly kind: 'not-found';
@@ -3929,6 +3933,7 @@ export interface Operations {
     };
     readonly output: {
       readonly kind: 'forgotten';
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly kind: 'not-found';
