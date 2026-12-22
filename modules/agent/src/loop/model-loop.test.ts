@@ -137,7 +137,7 @@ async function setupTest(wiring: LoopWiring = {}) {
       );
     },
     runTasks: (slot = 1) => host.runWorker(`agent.pool-tasks-${String(slot)}`),
-    interrupt: () => host.capability().actByName('agent.interrupt', { threadID: 'chat' }),
+    interrupt: (threadID = 'chat') => host.capability().actByName('agent.interrupt', { threadID }),
     readTranscript: async () => {
       const read = await host.capability().act('agent.transcript', { threadID: 'chat' });
 
@@ -726,14 +726,15 @@ test('it rebuilds for a forget first when a refusal for size waits at the same m
 });
 
 test.each([
-  { thread: 'conversation', keepsRetrying: true, requestLimit: null },
-  { thread: 'task', keepsRetrying: false, requestLimit: 2 },
-])(
+  { thread: 'conversation', threadID: 'chat', run: 'runWork' },
+  { thread: 'task', threadID: 'prices', run: 'runTasks' },
+] as const)(
   'it ends the turn of a $thread and says why when the rebuilt transcript is refused for its size too, and answers the next message',
   async (row) => {
     const ctx = await setupTest({
-      keepsRetrying: row.keepsRetrying,
-      requestLimit: row.requestLimit,
+      keepsRetrying: true,
+      requestLimit: null,
+      tasks: [{ threadID: 'prices', requestLimit: 2 }],
     });
 
     ctx.script(
@@ -741,18 +742,18 @@ test.each([
       { fail: { error: 'overflow', detail: 'prompt is too long' } },
     );
 
-    await ctx.say('Hi.');
-    await ctx.runWork();
-    await ctx.runWork();
+    await ctx.post(row.threadID, 'Hi.');
+    await ctx[row.run]();
+    await ctx[row.run]();
 
-    const refused = await ctx.readPurposes();
+    const refused = await ctx.readPurposes(row.threadID);
 
     ctx.script({ text: 'Hello again.' });
 
-    await ctx.say('Still there?');
-    await ctx.runWork();
+    await ctx.post(row.threadID, 'Still there?');
+    await ctx[row.run]();
 
-    const lines = await ctx.readLines();
+    const lines = await ctx.readLines(row.threadID);
 
     expect({ refused, lines: lines.map((line) => line.text) }).toStrictEqual({
       refused: ['turn', 'turn'],
@@ -1049,58 +1050,74 @@ test('it hands the thread what a failed request used and which model it went to'
   ]);
 });
 
-test('it hands the thread what an interrupted request used and which model it went to', async () => {
-  const entered = Promise.withResolvers<void>();
-  const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
-  const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
+test.each([
+  { thread: 'conversation', threadID: 'chat', run: 'runWork' },
+  { thread: 'task', threadID: 'prices', run: 'runTasks' },
+] as const)(
+  'it hands a $thread what an interrupted request used and which model it went to',
+  async (row) => {
+    const ends: RequestEnded[] = [];
 
-  const provider: ModelProvider = {
-    stream: (_request, signal) =>
-      new ReadableStream<ModelEvent>({
-        start: (controller) => {
-          signal.addEventListener('abort', () => {
-            controller.enqueue({
-              kind: 'failed',
-              error: 'unknown',
-              detail: 'the request was stopped',
-              usage,
-              source,
+    const requestEnded = (end: RequestEnded) => {
+      ends.push(end);
+
+      return 'go-on' as const;
+    };
+
+    const entered = Promise.withResolvers<void>();
+    const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
+    const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
+
+    const provider: ModelProvider = {
+      stream: (_request, signal) =>
+        new ReadableStream<ModelEvent>({
+          start: (controller) => {
+            signal.addEventListener('abort', () => {
+              controller.enqueue({
+                kind: 'failed',
+                error: 'unknown',
+                detail: 'the request was stopped',
+                usage,
+                source,
+              });
+
+              controller.close();
             });
 
-            controller.close();
-          });
+            entered.resolve();
+          },
+        }),
+    };
 
-          entered.resolve();
-        },
-      }),
-  };
+    const ctx = await setupTest({
+      requestEnded,
+      tasks: [{ threadID: 'prices', requestEnded }],
+      modelFor: () => Promise.resolve({ provider, contextWindow: 200_000 }),
+    });
 
-  const ctx = await setupTest({
-    modelFor: () => Promise.resolve({ provider, contextWindow: 200_000 }),
-  });
+    await ctx.post(row.threadID, 'Hi.');
 
-  await ctx.say('Hi.');
+    const work = ctx[row.run]();
 
-  const work = ctx.runWork();
+    await entered.promise;
 
-  await entered.promise;
+    await ctx.interrupt(row.threadID);
 
-  await ctx.interrupt();
+    await work;
 
-  await work;
-
-  expect(ctx.ends).toStrictEqual([
-    {
-      turnID: expect.any(String),
-      requestID: expect.any(String),
-      startedAtMs: ctx.nowMs(),
-      purpose: 'turn',
-      isAnswered: false,
-      usage,
-      source,
-    },
-  ]);
-});
+    expect(ends).toStrictEqual([
+      {
+        turnID: expect.any(String),
+        requestID: expect.any(String),
+        startedAtMs: ctx.nowMs(),
+        purpose: 'turn',
+        isAnswered: false,
+        usage,
+        source,
+      },
+    ]);
+  },
+);
 
 test('it carries the previous summary into the next compaction', async () => {
   const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
