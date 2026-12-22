@@ -623,11 +623,10 @@ test('it stops trying a failed read again once the page hides', async () => {
   const tries = ctx.invalidate.mock.calls.length;
 
   ctx.page.hide();
-  ctx.timer.advance(120_000);
 
   expect({
     tries,
-    triesAfterHide: ctx.invalidate.mock.calls.length,
+    timers: ctx.timer.countPending(),
     isCatchingUp: ctx.feed.isCatchingUp(),
-  }).toStrictEqual({ tries: 2, triesAfterHide: 2, isCatchingUp: true });
+  }).toStrictEqual({ tries: 2, timers: 0, isCatchingUp: true });
 });
