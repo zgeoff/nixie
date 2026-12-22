@@ -128,6 +128,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    buildPost,
     policy,
     requests,
     owner,
@@ -406,7 +407,71 @@ test('it asks the owner, and sends nothing more, at the third unknown outcome in
   }).toStrictEqual({ questions: ['unknown-send'], requests: 3 });
 });
 
-type PostSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;
+type TestContext = Awaited<ReturnType<typeof setupTest>>;
+
+type HostSeed = (ctx: TestContext) => Promise<Pick<TestContext, 'crash'>>;
+
+test.each([
+  {
+    name: 'during the attempt',
+    startLast: ((ctx) => Promise.resolve(ctx)) satisfies HostSeed,
+  },
+  {
+    name: 'after a restart set when the post goes again',
+    startLast: (async (ctx) => {
+      const second = await ctx.crash([ctx.buildPost()]);
+
+      await waitForQuiet();
+
+      return second;
+    }) satisfies HostSeed,
+  },
+])(
+  'it asks the owner, and sends nothing more, when nixie crashes $name and starts past the key window',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('post.with-key', { text: 'north' }, { once: 'thread-1/call-1' });
+
+    await waitForQuiet();
+
+    const last = await row.startLast(ctx);
+
+    const starting = last.crash([ctx.buildPost()]);
+
+    // Before the next host first reads the clock, as time passes while nixie is down.
+    ctx.clock.advance(70_000);
+
+    const next = await starting;
+
+    await waitForQuiet();
+
+    const you = next.capability();
+
+    const repeat = await you.act('post.with-key', { text: 'north' }, { once: 'thread-1/call-1' });
+    const listed = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(repeat.kind === 'sent', `the repeat ended ${repeat.kind}`);
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    expect({
+      repeat,
+      questions: listed.value.map((question) => question.reason.kind),
+      requests: ctx.requests,
+    }).toStrictEqual({
+      repeat: {
+        kind: 'sent',
+        actionID: repeat.actionID,
+        outcome: { kind: 'unknown', attempts: 1 },
+        sources: [],
+      },
+      questions: ['unknown-send'],
+      requests: [{ key: `${repeat.actionID}.0`, text: 'north' }],
+    });
+  },
+);
+
+type PostSeed = (ctx: TestContext) => Promise<unknown>;
 
 test.each([
   {
