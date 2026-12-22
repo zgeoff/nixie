@@ -263,15 +263,14 @@
     ],
     // The image check is a CI script with its own entry point: it drives docker, the network and
     // the real clock to prove a built image, so it calls them directly. Moving it out of the app
-    // or behind ports is a later decision. The send and start kill tests' child processes are
-    // also their own entry points: each starts a host for the test that kills it.
+    // or behind ports is a later decision. The program that the send's kill test starts is also
+    // its own entry point: it starts a host for the test that kills it.
     "zgeoff/no-unported-call": [
       "error",
       {
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
-          "apps/nixie/src/test-utils/recover/run-send-program.ts",
-          "apps/nixie/src/start/test-utils/run-start-child.ts"
+          "apps/nixie/src/test-utils/recover/run-send-program.ts"
         ]
       }
     ],

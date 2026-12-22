@@ -21,7 +21,7 @@ import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
-import { readTableRows } from '@heynixie/store-sqlite/test-utils';
+import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -31,6 +31,8 @@ import { requestHostBackup } from './host/request-host-backup.ts';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
+import { createNixieInstallation } from './start/install-nixie-host.ts';
+import { openNixieKeyRing } from './start/open-nixie-key-ring.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
@@ -131,6 +133,101 @@ function setupTest() {
         lock.release();
       });
     },
+
+    // stands for the socket a killed nixie leaves: a listener removes only the name it opened, so
+    // the renamed socket stays, and nothing answers on it
+    leaveHostSocket: () => {
+      const openedPath = join(folder, 'opened.sock');
+      const listener = Bun.listen({ unix: openedPath, socket: { data: () => void 0 } });
+
+      renameSync(openedPath, `${dataPath}.host.sock`);
+
+      listener.stop(true);
+
+      invariant(existsSync(`${dataPath}.host.sock`), 'the listener took its socket away');
+    },
+
+    // stands for the store a killed nixie leaves, with its log beside it: the files as they are
+    // while a host runs, put back once the host has stopped and cleared the log
+    leaveStoreLog: async () => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+
+      const files = ['', '-wal', '-shm'].map((suffix) => ({
+        path: `${dataPath}${suffix}`,
+        bytes: readFileSync(`${dataPath}${suffix}`),
+      }));
+
+      await started.nixie.stop();
+
+      for (const file of files) {
+        writeFileSync(file.path, file.bytes);
+      }
+    },
+
+    // holds a read on the store until the test ends, as a backup or inspection tool would
+    holdRead: () => {
+      const reader = openBusyReader(dataPath);
+
+      onTestFinished(() => {
+        reader.release();
+      });
+    },
+
+    // installs the store as a release without the timers' last migration would, so the next start
+    // upgrades it; an install writes no timer, so it runs without that migration
+    installOneMigrationBehind: async () => {
+      const key = openNixieKeyRing(rootKeyPath);
+
+      invariant(key.kind === 'opened', 'the root key did not open');
+      writeFileSync(dataPath, '');
+
+      const opened = await openSqliteStore(dataPath, {
+        onCommitHookError: (error) => {
+          throw error;
+        },
+      });
+
+      invariant(opened.kind === 'opened', 'the store did not open');
+
+      const inner = opened.store;
+
+      const created = await createNixieInstallation(
+        {
+          ...inner,
+          runMigrations: (owners, atMs) =>
+            inner.runMigrations(
+              owners.map((owner) =>
+                owner.name === 'timers'
+                  ? { ...owner, migrations: owner.migrations.slice(0, -1) }
+                  : owner,
+              ),
+              atMs,
+            ),
+        },
+        key.keyRing,
+        { zone: 'UTC', clock: systemClock, ids: systemIDs },
+        () => [],
+      );
+
+      invariant(created.kind === 'created', `the store did not install: ${created.kind}`);
+    },
+
+    // each folder beside the store that holds an upgrade copy, with the files in it
+    readUpgradeCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
 
     // every file in the test's folder with its bytes, and each folder by name
     readFolder: () =>
@@ -386,6 +483,50 @@ test('it starts and stops an installed store with no server when NIXIE_PORT is u
   });
 });
 
+test('it copies a store it upgrades beside the data file, and takes the keys out once the start is good', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+
+  const code = await ctx.run(['start']);
+
+  expect({ code, lines: ctx.lines, copies: ctx.readUpgradeCopies() }).toStrictEqual({
+    code: 0,
+    lines: [`running ${ctx.dataPath}`, 'stopped'],
+    copies: [{ name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['nixie.db'] }],
+  });
+});
+
+test('it reports cleanup pending and exits 1 when a reader blocks the scrub until stop', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.leaveStoreLog();
+
+  ctx.holdRead();
+
+  const started = await ctx.startRunning();
+
+  const warning = 'worker warning: kernel.scrub: ';
+
+  await waitFor(() => {
+    invariant(
+      ctx.lines.some((line) => line.startsWith(warning)),
+      `nixie warned of no blocked scrub: ${ctx.lines.join('\n')}`,
+    );
+  });
+
+  const code = await started.stop();
+
+  expect({
+    code,
+    lines: ctx.lines.filter((line) => !line.startsWith(warning)),
+  }).toStrictEqual({
+    code: 1,
+    lines: [`running ${ctx.dataPath}`, expect.stringMatching(/^stop error: scrub: /u), 'stopped'],
+  });
+});
+
 test('it refuses a start whose model settings are incomplete, before it opens the store', async () => {
   const ctx = setupTest();
 
@@ -512,6 +653,19 @@ test('it refuses an operator code when no nixie runs', async () => {
     lines: [
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
+  });
+});
+
+test('it refuses an operator code as not-running when a crashed nixie left its socket behind', async () => {
+  const ctx = setupTest();
+
+  ctx.leaveHostSocket();
+
+  const code = await ctx.run(['enrol-code']);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
   });
 });
 
@@ -670,6 +824,24 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
       takenAtMs: expect.any(Number),
       folder: saved,
     },
+  });
+});
+
+test('it backs up the store itself when a crashed nixie left its socket behind', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  ctx.leaveHostSocket();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(/^backed up .*nixie\.db into .*saved; /u),
+      expect.stringMatching(/^the backup holds no root key/u),
+    ],
   });
 });
 
