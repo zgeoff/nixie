@@ -106,17 +106,19 @@ tests included.
 <!-- end generated:edges -->
 
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
-edge. A package may always import its own files. Each name under "May import" is a zone, a named set
-of folders: `core` holds the packages of the kind core, `module` holds every package under
-`modules/`, and each other zone holds the package or folder it is named for. The `threads` edge
-leaves out tests and test helpers, which `threads-tests` covers.
+edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
+zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
+package under `modules/`, `distribution` holds `apps/nixie`, and each other zone holds the package
+or folder it is named for. The `threads` edge leaves out tests and test helpers, which
+`threads-tests` covers.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. A package has another kind
 only when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel,
 the core tier and the agent layer are core, and web is a client. A new feature needs no change to
 the lint config. A new core package needs an entry in that file, and a place in the `core` zone and
-in one of the tighter zones. A new app needs a place in the `distribution` or `client` zone.
+in one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a
+new client needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
