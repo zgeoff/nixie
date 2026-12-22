@@ -1432,7 +1432,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Reads what one past action returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. A private result reads only to the actor who asked for the action.
+  // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when the user edited the action, and says when it was forgotten, is private or is damaged. A private action reads only to the actor who asked for it.
   // effects: kernel.result
   readonly 'kernel.result': {
     readonly input: {
@@ -1601,6 +1601,14 @@ export interface Operations {
             readonly once: string;
           }
         | null;
+      readonly input:
+        | {
+            readonly kind: 'present';
+            readonly value: unknown;
+          }
+        | {
+            readonly kind: 'forgotten' | 'private' | 'damaged';
+          };
     };
     readonly refusal: {
       readonly code: 'unknown-action';

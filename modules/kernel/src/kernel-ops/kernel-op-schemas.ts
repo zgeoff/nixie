@@ -283,6 +283,11 @@ const QUERY_MOST = 200;
 // v1's longest note beside an answer.
 const ANSWER_NOTE_MOST = 500;
 
+const shownInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('present'), value: z.unknown() }),
+  z.object({ kind: z.enum(['forgotten', 'private', 'damaged']) }),
+]);
+
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
@@ -351,6 +356,10 @@ export const KERNEL_OP_SCHEMAS = {
     }) satisfies z.ZodType<ActivityRequest>,
   resultRequest: z.strictObject({ actionID }),
   resultRead: z.object({ result: actionResult.nullable() }),
+  resultOutput: z.object({
+    result: actionResult.nullable(),
+    input: shownInput,
+  }),
   resultRefusal: z.object({ code: z.literal('unknown-action') }),
   activityPage: z.object({
     records: z.array(actionRecord),
