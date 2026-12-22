@@ -6,6 +6,7 @@ import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
+import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface TurnTroubleNoticeProps {
   readonly trouble: TurnTrouble;
@@ -61,17 +62,19 @@ const button = css({
   borderWidth: '1px',
   paddingBlock: '1',
   paddingInline: '3',
+  _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
 function RetryControl(): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useConversationCatchingUp();
   const retry = useMutation({ mutationFn: () => runAct(nixie, 'conversation.retry', {}) });
 
   return (
     <p>
       <button
         className={button}
-        disabled={retry.isPending}
+        disabled={isCatchingUp || retry.isPending}
         onClick={() => {
           retry.mutate();
         }}

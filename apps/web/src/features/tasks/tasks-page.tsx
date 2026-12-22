@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -71,6 +72,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
   const name = task.name ?? 'A forgotten task';
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
+  const isCatchingUp = useCatchingUp('tasks.list');
   const [isOpen, setOpen] = useState(false);
 
   const stop = useMutation({
@@ -104,6 +106,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
       {canStop && !isOpen ? (
         <button
           className={pageStyles.button}
+          disabled={isCatchingUp}
           onClick={() => {
             setOpen(true);
           }}
@@ -116,7 +119,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
         <div aria-label="Stop this task" className={pageStyles.confirmation} role="group">
           <span>Stop this task? Its calls that wait for your approval go too.</span>
           <button
-            disabled={stop.isPending}
+            disabled={isCatchingUp || stop.isPending}
             onClick={() => {
               stop.mutate();
             }}

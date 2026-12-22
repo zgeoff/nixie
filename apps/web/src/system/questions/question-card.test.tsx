@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import { CatchUpContext } from '../live/catch-up-context.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { render } from '../test-utils/render.tsx';
@@ -255,4 +256,62 @@ test('it lists no failed conditions when none failed', () => {
   );
 
   expect(rendered.queryByRole('list')).not.toBeInTheDocument();
+});
+
+test('it turns every button of the card off while the page catches up, and still takes your note', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <CatchUpContext
+      value={{ late: ['kernel.questions'], addWait: () => () => {}, isWaiting: true }}
+    >
+      <QuestionCard
+        areNamesSettled
+        onSettled={() => {}}
+        outcome={null}
+        question={buildMockQuestion({
+          choices: [
+            { choice: 'approve', label: 'Water' },
+            { choice: 'reject', label: 'Reject' },
+            { choice: 'later', label: 'Later' },
+          ],
+          description: {
+            kind: 'drawn',
+            value: {
+              sentence: 'Water the tomato bed',
+              fields: [{ label: 'Bed', value: 'Tomatoes', edit: { kind: 'text', path: ['bed'] } }],
+            },
+            version: 'version-1',
+          },
+          reason: {
+            kind: 'ruling',
+            reason: {
+              text: 'no rule allows garden.water',
+              credits: [],
+              detail: {
+                always: { name: 'always garden.water', ruling: 'allow' },
+                alwaysWords: '**Allow** `garden.water`.',
+              },
+            },
+            sendID: null,
+          },
+        })}
+      />
+    </CatchUpContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const off = rendered
+    .getAllByRole('button', { hidden: true })
+    .filter((button) => button.hasAttribute('disabled'));
+
+  expect(off.map((button) => button.textContent)).toStrictEqual([
+    'Water',
+    'Reject',
+    'Edit',
+    'Later',
+    'Always allow',
+  ]);
+
+  expect(rendered.getByLabelText(/^Note/u)).toBeEnabled();
 });

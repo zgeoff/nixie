@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import { ORPCError } from '@orpc/client';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
@@ -137,7 +138,7 @@ test('it shows a page at once when the first read of the status fails, while tha
 
   await rendered.findByRole('heading', { name: 'Approvals' });
 
-  expect(rendered.getByRole('status')).toHaveTextContent('nixie is out of reach.');
+  expect(rendered.getByText('nixie is out of reach.', { exact: false })).toHaveRole('status');
 });
 
 test('it keeps the page you are on while it reads the status again after a failed first read', async () => {
@@ -287,4 +288,40 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
   });
 
   expect(approve).toBeDisabled();
+});
+
+test('it clears the page once when nixie refuses the session on several calls', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const onSignedOut = mock<(notice: string | null) => void>();
+  const stub = buildStubNixie({});
+  const status = stub.hold('kernel.status');
+
+  streams.refuseNext(new ORPCError('UNAUTHORIZED'), 1);
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={onSignedOut}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.operation)).toContain('kernel.status');
+    expect(onSignedOut).toHaveBeenCalledOnce();
+  });
+
+  status.reject(new ORPCError('UNAUTHORIZED'));
+
+  // the page shows once the first read of the status has ended
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(onSignedOut.mock.calls).toStrictEqual([[expect.any(String)]]);
 });

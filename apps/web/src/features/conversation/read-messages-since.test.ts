@@ -6,11 +6,16 @@ test('it reads the newest page in an empty conversation, so the first message sh
   const inputs: unknown[] = [];
   const first = buildMockMessage({ messageID: 'msg-1', text: 'When do the ferns need water?' });
 
-  const read = await readMessagesSince(null, 100, (input) => {
-    inputs.push(input);
+  const read = await readMessagesSince(
+    null,
+    100,
+    (input) => {
+      inputs.push(input);
 
-    return Promise.resolve([first]);
-  });
+      return Promise.resolve([first]);
+    },
+    () => true,
+  );
 
   expect({ read, inputs }).toStrictEqual({
     read: [first],
@@ -25,11 +30,16 @@ test('it reads every page after the newest message shown', async () => {
   const fourth = buildMockMessage({ messageID: 'msg-4' });
   const pages = [[second, third], [fourth]];
 
-  const read = await readMessagesSince('msg-1', 2, (input) => {
-    inputs.push(input);
+  const read = await readMessagesSince(
+    'msg-1',
+    2,
+    (input) => {
+      inputs.push(input);
 
-    return Promise.resolve(pages[inputs.length - 1] ?? []);
-  });
+      return Promise.resolve(pages[inputs.length - 1] ?? []);
+    },
+    () => true,
+  );
 
   expect({ read, inputs }).toStrictEqual({
     read: [second, third, fourth],

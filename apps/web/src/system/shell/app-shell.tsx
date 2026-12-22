@@ -7,6 +7,7 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
+import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 import { pickNavEntries } from './pick-nav-entries.ts';
 import { ThemePicker } from './theme-picker.tsx';
@@ -152,6 +153,7 @@ export function AppShell(props: AppShellProps): ReactNode {
             </Link>
           ))}
         </nav>
+        <CatchUpNotice />
         <button
           className={menuButton}
           disabled={signOut.isPending}

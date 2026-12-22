@@ -5,11 +5,12 @@ type ReadInput = InputOf<'conversation.read'>;
 
 // Every message after the newest one shown, a page at a time. With none shown, as in an empty
 // conversation or while the first page still loads, it reads the newest page, which holds any
-// message that arrived.
+// message that arrived. It reads no further page once the caller no longer wants one.
 export async function readMessagesSince(
   newestShown: string | null,
   pageSize: number,
   readPage: (input: ReadInput) => Promise<readonly Message[]>,
+  isWanted: () => boolean,
 ): Promise<readonly Message[]> {
   if (newestShown === null) {
     return readPage({ newest: true, limit: pageSize });
@@ -18,7 +19,7 @@ export async function readMessagesSince(
   const collected: Message[] = [];
   let after: string | null = newestShown;
 
-  while (after !== null) {
+  while (after !== null && isWanted()) {
     const read = await readPage({ afterMessageID: after, limit: pageSize });
 
     collected.push(...read);

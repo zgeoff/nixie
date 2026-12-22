@@ -1,0 +1,22 @@
+import { expect, test } from 'bun:test';
+import { CatchUpContext } from '../../system/live/catch-up-context.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
+
+test('it lets you keep the note but not forget it while the page catches up', () => {
+  const rendered = render(
+    <CatchUpContext value={{ late: ['notebook.read'], addWait: () => () => {}, isWaiting: true }}>
+      <NoteForgetConfirmation
+        noteID="note-1"
+        onClosed={() => {}}
+        onForgotten={() => {}}
+        version={1}
+      />
+    </CatchUpContext>,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
+  expect(rendered.getByRole('button', { name: 'Keep' })).toBeEnabled();
+});

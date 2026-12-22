@@ -9,12 +9,14 @@ import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-t
 import type { LiveWatch } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
-import type { OperationName } from '../types.ts';
+import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { CatchUpContext } from './catch-up-context.ts';
 import { createLiveFeed } from './create-live-feed.ts';
 import { createReadBatcher } from './create-read-batcher.ts';
 import { LiveFeedContext } from './live-feed-context.ts';
 import { subscribeToBrowserWake } from './subscribe-to-browser-wake.ts';
+import { useCatchUp } from './use-catch-up.ts';
 
 export interface LiveProviderProps {
   readonly children: ReactNode;
@@ -63,35 +65,57 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
 
+    // Answers whether the page now shows what nixie holds.
+    const readOperation = async (operation: OperationName, event: WireEvent | null) => {
+      if (event !== null && batchedOperations.has(operation)) {
+        batcher.schedule(operation);
+
+        return true;
+      }
+
+      if (event?.eventKind === 'events.erased' && erasableOperations.has(operation)) {
+        await queryClient.resetQueries({ queryKey: buildActKey(operation) });
+
+        return true;
+      }
+
+      return readAgain(queryClient, buildActKey(operation));
+    };
+
     return createLiveFeed({
       follow: (input, signal) => nixie.client.follow(input, { signal }),
       startTimer: nixie.startTimer,
+      page: nixie.page,
       onRefused: props.onRefused,
       subscribeToWake: subscribeToBrowserWake,
-      invalidate: (eventKind) => {
-        const reads = collectWatchedOperations(watches, eventKind).map((operation) => {
-          if (batchedOperations.has(operation)) {
-            batcher.schedule(operation);
+      readers: collectWatchedOperations(watches, null).map((operation) => ({
+        operation,
+        shouldRead: (event) =>
+          collectWatchedOperations(watches, event.eventKind).includes(operation),
+        read: async (event) => {
+          const isCurrent = await readOperation(operation, event);
 
-            return Promise.resolve();
+          // A subject's name reads its module's shared reads, so it reads again only after them.
+          for (const type of collectWatchedSubjectTypes(modules, operation)) {
+            void queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) });
           }
 
-          if (eventKind === 'events.erased' && erasableOperations.has(operation)) {
-            return queryClient.resetQueries({ queryKey: buildActKey(operation) });
-          }
-
-          return readAgain(queryClient, buildActKey(operation));
-        });
-
-        void readNamesAfter(queryClient, reads, collectWatchedSubjectTypes(modules, eventKind));
-      },
+          return isCurrent;
+        },
+      })),
     });
   });
+
+  const catchUp = useCatchUp(feed);
 
   useEffect(() => feed.retain(), [feed]);
   useEffect(() => batcher.stop, [batcher]);
 
-  return <LiveFeedContext value={feed}>{props.children}</LiveFeedContext>;
+  return (
+    <LiveFeedContext value={feed}>
+      <CatchUpContext value={catchUp}>{props.children}</CatchUpContext>
+    </LiveFeedContext>
+  );
 }
 
 // A batched read waits for a read in flight to end, so it never cancels one; the batch then tries
@@ -104,17 +128,4 @@ function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
   void queryClient.invalidateQueries({ queryKey });
 
   return true;
-}
-
-// A subject's name reads its module's shared reads, so it reads again only after them.
-async function readNamesAfter(
-  queryClient: QueryClient,
-  reads: readonly Promise<void>[],
-  types: readonly string[],
-): Promise<void> {
-  await Promise.all(reads);
-
-  await Promise.all(
-    types.map((type) => queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) })),
-  );
 }

@@ -3,22 +3,36 @@ import { ORPCError } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { LiveEvent } from '../types.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
+import { streamOpenLimitMs } from './run-live-connection.ts';
 
-function setupTest() {
+function setupTest(isShownFirst = true) {
   const timer = buildStubTimer();
   const streams = buildLiveStreams();
-  const invalidate = mock<(eventKind: string | null) => void>();
+
+  const invalidate = mock<(eventKind: string | null) => Promise<boolean>>(() =>
+    Promise.resolve(true),
+  );
+
+  const page = buildStubPage(isShownFirst);
   const onRefused = mock<() => void>();
   const wake = { listeners: new Set<() => void>() };
 
   const feed = createLiveFeed({
     follow: streams.follow,
     startTimer: timer.startTimer,
-    invalidate,
+    readers: [
+      {
+        operation: 'kernel.questions',
+        shouldRead: () => true,
+        read: (event) => invalidate(event?.eventKind ?? null),
+      },
+    ],
     onRefused,
+    page: page.view,
     subscribeToWake: (onWake) => {
       wake.listeners.add(onWake);
 
@@ -32,6 +46,7 @@ function setupTest() {
     feed,
     invalidate,
     onRefused,
+    page,
     streams,
     timer,
     wake: () => {
@@ -241,7 +256,7 @@ test('it follows again after a wake from the head the stream opened at, when it 
   ]);
 });
 
-test('it reports live updates unavailable after 3 failed attempts, and reads every watched read each 60 s meanwhile', async () => {
+test('it reports live updates unavailable after 3 failed attempts, and reads every watched read at once and then each 60 s meanwhile', async () => {
   const ctx = setupTest();
 
   ctx.streams.refuseNext(new Error('no route to nixie'), 10);
@@ -256,7 +271,42 @@ test('it reports live updates unavailable after 3 failed attempts, and reads eve
 
   ctx.timer.advance(liveFallbackMs);
 
-  expect(ctx.invalidate.mock.calls).toStrictEqual([[null]]);
+  expect(ctx.invalidate.mock.calls).toStrictEqual([[null], [null]]);
+});
+
+test('it catches the page up through the reads when a stream neither opens nor fails, and trusts the stream once it opens', async () => {
+  const ctx = setupTest(false);
+
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
+
+  ctx.timer.advance(streamOpenLimitMs - 1);
+
+  const before = { isAvailable: ctx.feed.isAvailable(), late: ctx.feed.collectLateOperations() };
+
+  ctx.timer.advance(1);
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  const isAvailableWhileSilent = ctx.feed.isAvailable();
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.feed.isAvailable()).toBeTrue();
+  });
+
+  expect({ before, isAvailableWhileSilent, open: ctx.streams.countOpen() }).toStrictEqual({
+    before: { isAvailable: true, late: 'all' },
+    isAvailableWhileSilent: false,
+    open: 1,
+  });
 });
 
 test('it stops the 60 s reads once a stream opens again', async () => {
@@ -332,4 +382,256 @@ test('it stops following for good and reports the refusal when the API refuses t
   });
 
   expect(ctx.timer.countPending()).toBe(0);
+});
+
+test('it opens no stream for a page that opened in the background until it is shown', async () => {
+  const ctx = setupTest(false);
+
+  ctx.holdOpen();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const openedHidden = ctx.streams.opened.length;
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  expect({ openedHidden, late: ctx.feed.collectLateOperations() }).toStrictEqual({
+    openedHidden: 0,
+    late: 'all',
+  });
+});
+
+test('it ends the stream as the page hides, and follows from the last event once it shows, with no failure counted', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ seq: 7 }) });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  ctx.page.hide();
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(0);
+  });
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const whileHidden = {
+    opened: ctx.streams.opened.length,
+    timers: ctx.timer.countPending(),
+  };
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  expect({ whileHidden, input: ctx.streams.opened[1]?.input }).toStrictEqual({
+    whileHidden: { opened: 1, timers: 0 },
+    input: { afterSeq: 7, previews: true },
+  });
+});
+
+test('it never holds two streams over 20 quick hides and shows', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  for (let turn = 0; turn < 20; turn += 1) {
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+    ctx.page.hide();
+    ctx.page.show();
+  }
+
+  await waitFor(() => {
+    expect(ctx.streams.opened.length).toBeGreaterThan(5);
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
+
+  expect(ctx.streams.countMostOpen()).toBe(1);
+});
+
+test('it stops the 60 s reads while the page is hidden, and after the next failed attempt reads at once, which catches the page up, and then each 60 s', async () => {
+  const ctx = setupTest();
+
+  ctx.streams.refuseNext(new Error('no route to nixie'), 10);
+  ctx.holdOpen();
+
+  await ctx.timer.advanceToNext();
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.feed.isAvailable()).toBeFalse();
+  });
+
+  ctx.page.hide();
+  ctx.timer.advance(liveFallbackMs);
+
+  const readsHidden = ctx.invalidate.mock.calls.length;
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.feed.isAvailable()).toBeFalse();
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  const readsOnReturn = ctx.invalidate.mock.calls.length;
+
+  ctx.timer.advance(liveFallbackMs);
+
+  expect({ readsHidden, readsOnReturn, reads: ctx.invalidate.mock.calls }).toStrictEqual({
+    readsHidden: 1,
+    readsOnReturn: 2,
+    reads: [[null], [null], [null]],
+  });
+});
+
+test('it catches up from a hide until the stream has opened, and holds each operation only until its own reads have ended', async () => {
+  const ctx = setupTest();
+  const questions = Promise.withResolvers<boolean>();
+  const marks: unknown[] = [];
+
+  ctx.invalidate.mockImplementation(() => questions.promise);
+
+  onTestFinished(
+    ctx.feed.addReader({
+      operation: 'tasks.list',
+      shouldRead: () => false,
+      read: () => Promise.resolve(true),
+    }),
+  );
+
+  onTestFinished(
+    ctx.feed.subscribeToLateOperations(() => {
+      marks.push(ctx.feed.collectLateOperations());
+    }),
+  );
+
+  ctx.holdOpen();
+  ctx.page.hide();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  const beforeOpened = ctx.feed.collectLateOperations();
+
+  ctx.streams.opened.at(-1)?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual(['kernel.questions']);
+  });
+
+  questions.resolve(true);
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  expect({ beforeOpened, marks }).toStrictEqual({
+    beforeOpened: 'all',
+    marks: ['all', ['kernel.questions', 'tasks.list'], ['kernel.questions'], []],
+  });
+});
+
+test.each([
+  {
+    name: 'the page hides again',
+    interrupt: (ctx: ReturnType<typeof setupTest>) => {
+      ctx.page.hide();
+    },
+    late: 'all',
+  },
+  {
+    name: 'an event starts another read of the same operation',
+    interrupt: (ctx: ReturnType<typeof setupTest>) => {
+      ctx.invalidate.mockImplementation(() => new Promise(() => {}));
+      ctx.streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent() });
+    },
+    late: ['kernel.questions'],
+  },
+])('it still catches up after a read that ends once $name', async (row) => {
+  const ctx = setupTest(false);
+  const first = Promise.withResolvers<boolean>();
+
+  ctx.invalidate.mockImplementation(() => first.promise);
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledOnce();
+  });
+
+  row.interrupt(ctx);
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  first.resolve(true);
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect(ctx.feed.collectLateOperations()).toStrictEqual(row.late);
+});
+
+test('it stops trying a failed read again once the page hides', async () => {
+  const ctx = setupTest(false);
+
+  ctx.invalidate.mockImplementation(() => Promise.resolve(false));
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  const tries = ctx.invalidate.mock.calls.length;
+
+  ctx.page.hide();
+
+  expect({
+    tries,
+    timers: ctx.timer.countPending(),
+    late: ctx.feed.collectLateOperations(),
+  }).toStrictEqual({ tries: 2, timers: 0, late: 'all' });
 });

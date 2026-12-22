@@ -1,8 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useSyncExternalStore } from 'react';
 import { css } from '../../styled-system/css';
-import { pickRetryingFailure } from './pick-retrying-failure.ts';
+import { useReachFailure } from './use-reach-failure.ts';
 
 const notice = css({
   borderBottomWidth: '1px',
@@ -14,12 +12,7 @@ const notice = css({
 
 // Says why a page waits while nixie stops or restarts, since its reads try again with no word.
 export function RetryNotice(): ReactNode {
-  const cache = useQueryClient().getQueryCache();
-
-  const failure = useSyncExternalStore(
-    (onChange) => cache.subscribe(onChange),
-    () => pickRetryingFailure(cache.getAll().map((query) => query.state)),
-  );
+  const failure = useReachFailure();
 
   if (failure === null) {
     return null;

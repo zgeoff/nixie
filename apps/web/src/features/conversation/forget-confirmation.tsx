@@ -7,6 +7,7 @@ import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -29,6 +30,7 @@ const confirmation = css({
 // even when no live event follows: the stream may be down, or another device forgot it first.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
     mutationFn: (messageID: string) => runRead(nixie, 'conversation.forget', { messageID }),
@@ -48,7 +50,7 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
         {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
-        disabled={forget.isPending}
+        disabled={isCatchingUp || forget.isPending}
         onClick={() => {
           forget.mutate(props.messageID);
         }}

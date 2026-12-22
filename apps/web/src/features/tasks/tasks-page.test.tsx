@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { TasksPage } from './tasks-page.tsx';
@@ -60,4 +61,35 @@ test('it says what keeps a task from working, and when it comes next', async () 
   const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
 
   expect(row).toHaveTextContent(/waiting · next at .*shed\.paint has gone\./u);
+});
+
+test('it offers no stop that you can press while the page catches up', async () => {
+  const stub = buildStubNixie({
+    'tasks.list': {
+      tasks: [
+        {
+          taskID: 'task-1',
+          name: 'Water the ferns',
+          isOngoing: true,
+          state: 'waiting',
+          tools: [],
+          startsOn: null,
+          nextAtMs: null,
+          report: null,
+          problem: null,
+          createdAtMs: 1_800_000_000_000,
+          endedAtMs: null,
+        },
+      ],
+    },
+  });
+
+  const rendered = render(
+    <CatchUpContext value={{ late: ['tasks.list'], addWait: () => () => {}, isWaiting: true }}>
+      <TasksPage />
+    </CatchUpContext>,
+    { nixie: stub.nixie },
+  );
+
+  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeDisabled();
 });

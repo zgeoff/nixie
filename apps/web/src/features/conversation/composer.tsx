@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 
 export interface ComposerProps {
   readonly text: string;
@@ -28,10 +29,12 @@ const button = css({
   borderWidth: '1px',
   paddingBlock: '2',
   paddingInline: '4',
+  _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
 export function Composer(props: ComposerProps): ReactNode {
   const text = props.text;
+  const isCatchingUp = useConversationCatchingUp();
 
   return (
     <form
@@ -61,7 +64,7 @@ export function Composer(props: ComposerProps): ReactNode {
           value={text}
         />
         {props.onStop === undefined ? null : (
-          <button className={button} onClick={props.onStop} type="button">
+          <button className={button} disabled={isCatchingUp} onClick={props.onStop} type="button">
             Stop
           </button>
         )}

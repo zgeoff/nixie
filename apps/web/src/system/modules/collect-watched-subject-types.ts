@@ -1,15 +1,15 @@
+import type { OperationName } from '@heynixie/contract';
 import type { WebModule } from './types.ts';
 
-// The subject types whose names may change with this event: those of each module that watches
-// the event's kind. A read of everything, with no event kind, takes every type.
+// The subject types whose names may change with what this operation reads: those of each module that
+// watches it.
 export function collectWatchedSubjectTypes(
   modules: readonly WebModule[],
-  eventKind: string | null,
+  operation: OperationName,
 ): readonly string[] {
   return modules.flatMap((module) =>
     module.subjects !== undefined &&
-    (eventKind === null ||
-      (module.watches ?? []).some((watch) => eventKind.startsWith(watch.eventKindPrefix)))
+    (module.watches ?? []).some((watch) => watch.operations.includes(operation))
       ? module.subjects.types
       : [],
   );

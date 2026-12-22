@@ -7,6 +7,7 @@ import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface RunForgetOfferProps {
@@ -27,6 +28,7 @@ const offer = css({
 // output, its files and every other message that sent one.
 export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
     mutationFn: () => runAct(nixie, 'code.forget', { run: props.run }),
@@ -48,7 +50,7 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
         {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
-        disabled={forget.isPending}
+        disabled={isCatchingUp || forget.isPending}
         onClick={() => {
           forget.mutate();
         }}
