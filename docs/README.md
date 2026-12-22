@@ -1,6 +1,6 @@
 # nixie documentation
 
-- [Glossary](glossary.md): what cleared, erased, forgotten and fresh each do to the user's messages.
+- [Glossary](glossary.md): what cleared, erased, forgotten and fresh each do to your messages.
 
 ## Architecture
 
