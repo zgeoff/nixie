@@ -37,7 +37,6 @@ async function setupTest() {
     you,
     assistant,
 
-    // Each saves one item that holds the word marigold, and returns the forget that erases it.
     seed: {
       message: async () => {
         const posted = await you.act('conversation.post', { text: 'Buy marigold seed' });
@@ -93,7 +92,6 @@ async function setupTest() {
       });
     },
 
-    // What the assistant's searches find, and every activity record and result that holds the word.
     readWithWord: async (word: string) => {
       const found = await assistant.act('kernel.activity', { query: word });
       const notes = await assistant.act('notebook.find', { text: word });
@@ -121,8 +119,7 @@ async function setupTest() {
     },
     readWriteAheadLog: () => readFileSync(join(testHost.folder, 'nixie.db-wal')).toString('latin1'),
 
-    // The sealed result of an action, as the store's files hold it, read from a copy because the
-    // running host holds the store.
+    // Read from a copy, because the running host holds the store.
     readSealedResult: async (actionID: string) => {
       const copyPath = join(testHost.folder, 'copy.db');
 
