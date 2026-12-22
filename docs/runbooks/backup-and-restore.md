@@ -3,7 +3,7 @@
 Back up the store before you move nixie to another disk, and on a schedule you choose. After you
 forget something, [replace your older backups](#after-a-forget), because they still hold it. Run
 each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
-`nixie start`. The trial restore in [After a forget](#after-a-forget) is the exception, and uses a
+`nixie start`. The exception is the trial restore in [After a forget](#after-a-forget). Give it a
 data path and a files folder of its own. When a command can't go on, it prints `refused <reason>:`
 and the cause, and most refusals then say what to do.
 
