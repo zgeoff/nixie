@@ -185,6 +185,13 @@ async function setupTest(encoder: Encoder | null) {
 
       return wrap(restarted, parts2);
     },
+    crash: async (next: Encoder | null) => {
+      const parts2 = buildParts(next);
+
+      const started = await host.crash(parts2.features, parts2.services);
+
+      return wrap(started, parts2);
+    },
   });
 
   return wrap(testHost, first);
@@ -237,27 +244,30 @@ test('it neither finds nor encodes a note whose write rolled back', async () => 
   });
 });
 
-test('it reuses the stored vectors after a restart, and encodes no note again', async () => {
-  const ctx = await setupTest(buildScriptedEncoder().encoder);
-  const note = await ctx.write('The boiler service is booked for the 14th');
+test.each(['restart', 'crash'] as const)(
+  'it reuses the stored vectors after a %s, and encodes no note again',
+  async (end) => {
+    const ctx = await setupTest(buildScriptedEncoder().encoder);
+    const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodeWork();
-  await ctx.runEncodeWork();
+    await ctx.runEncodeWork();
+    await ctx.runEncodeWork();
 
-  const second = buildScriptedEncoder();
+    const second = buildScriptedEncoder();
 
-  const restarted = await ctx.restart(second.encoder);
+    const restarted = await ctx[end](second.encoder);
 
-  await restarted.runEncodeWork();
-  await restarted.runEncodeWork();
+    await restarted.runEncodeWork();
+    await restarted.runEncodeWork();
 
-  const found = await restarted.readNoteHits('heating');
+    const found = await restarted.readNoteHits('heating');
 
-  expect({ found, encoded: second.encodedDocuments }).toStrictEqual({
-    found: { hits: [{ subject: note, similarity: expect.any(Number) }], mode: 'hybrid' },
-    encoded: [],
-  });
-});
+    expect({ found, encoded: second.encodedDocuments }).toStrictEqual({
+      found: { hits: [{ subject: note, similarity: expect.any(Number) }], mode: 'hybrid' },
+      encoded: [],
+    });
+  },
+);
 
 test('it encodes each note again after a restart on another encoder model', async () => {
   const ctx = await setupTest(buildScriptedEncoder().encoder);
@@ -310,30 +320,33 @@ test('it finds a forgotten note by neither its words nor its meaning', async () 
   });
 });
 
-test('it finds a forgotten note by neither its words nor its meaning after a restart', async () => {
-  const ctx = await setupTest(buildScriptedEncoder().encoder);
-  const note = await ctx.write('The boiler service is booked for the 14th');
+test.each(['restart', 'crash'] as const)(
+  'it finds a forgotten note by neither its words nor its meaning after a %s',
+  async (end) => {
+    const ctx = await setupTest(buildScriptedEncoder().encoder);
+    const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodeWork();
-  await ctx.runEncodeWork();
-  await ctx.forget(note);
+    await ctx.runEncodeWork();
+    await ctx.runEncodeWork();
+    await ctx.forget(note);
 
-  const second = buildScriptedEncoder();
+    const second = buildScriptedEncoder();
 
-  const restarted = await ctx.restart(second.encoder);
+    const restarted = await ctx[end](second.encoder);
 
-  await restarted.runEncodeWork();
-  await restarted.runEncodeWork();
+    await restarted.runEncodeWork();
+    await restarted.runEncodeWork();
 
-  const byWords = await restarted.readNoteHits('boiler');
-  const byMeaning = await restarted.readNoteHits('heating');
+    const byWords = await restarted.readNoteHits('boiler');
+    const byMeaning = await restarted.readNoteHits('heating');
 
-  expect({ byWords, byMeaning, encoded: second.encodedDocuments }).toStrictEqual({
-    byWords: { hits: [], mode: 'hybrid' },
-    byMeaning: { hits: [], mode: 'hybrid' },
-    encoded: [],
-  });
-});
+    expect({ byWords, byMeaning, encoded: second.encodedDocuments }).toStrictEqual({
+      byWords: { hits: [], mode: 'hybrid' },
+      byMeaning: { hits: [], mode: 'hybrid' },
+      encoded: [],
+    });
+  },
+);
 
 test('it finds no note forgotten while its text encoded, after a restart', async () => {
   const held = buildScriptedEncoder({ documents: 'held' });

@@ -18,7 +18,6 @@ async function setupTest() {
   };
 
   return {
-    dataPath: store.dataPath,
     startNixie: () =>
       start(program.command, {
         args: ['start'],

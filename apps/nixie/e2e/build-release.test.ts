@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -19,8 +19,14 @@ async function setupTest() {
   await writeFile(impdTokenPath, 'garden-impd-token');
   await writeFile(modelKeyPath, 'garden-model-key');
 
+  const guestPath = join(outdir, 'model-guest.js');
+
   return {
-    // Starts the bundled command outside the workspace, with a model and an impd that no one runs.
+    guestPath,
+    removeGuest: () => rm(guestPath),
+
+    // Starts the bundled command outside the workspace, with a model and an impd that no one runs. One
+    // that wrongly starts never exits, and run stops it only at a time limit.
     startWithModel: () =>
       run([process.execPath, join(outdir, 'main.js')], {
         args: ['start'],
@@ -38,12 +44,13 @@ async function setupTest() {
           NIXIE_IMPD_TOKEN_PATH: impdTokenPath,
           NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
         }),
+        timeoutMs: 8000,
       }),
   };
 }
 
 // nixie reads the guest before it asks impd for a sandbox, so the refused connection shows that the
-// bundle found its guest. Without the guest, the refusal names the missing file.
+// bundle found its guest.
 test('it reads the model guest beside the bundled command, then reaches impd, when it starts with a model', async () => {
   const ctx = await setupTest();
   const result = await ctx.startWithModel();
@@ -52,6 +59,22 @@ test('it reads the model guest beside the bundled command, then reaches impd, wh
     exitCode: 1,
     stdout: expect.stringMatching(
       /^refused model: ECONNREFUSED: [^\n]*; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model\n$/u,
+    ),
+    stderr: '',
+  });
+});
+
+test('it refuses the model, naming the guest file, when the bundle has no guest beside the command', async () => {
+  const ctx = await setupTest();
+
+  await ctx.removeGuest();
+
+  const result = await ctx.startWithModel();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining(
+      `refused model: ENOENT: no such file or directory, open '${ctx.guestPath}'`,
     ),
     stderr: '',
   });

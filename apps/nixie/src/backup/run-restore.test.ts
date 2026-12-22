@@ -830,6 +830,7 @@ test.each([
       kept,
       code,
       gone: await ctx.readIsErased(rerun, notes.gone),
+      rerunHolds: await rerun.readHolds(),
       leftovers: ctx.readLeftovers(),
     }).toStrictEqual({
       stopped: {
@@ -841,6 +842,7 @@ test.each([
       kept: false,
       code: 0,
       gone: true,
+      rerunHolds: ['kernel.restored'],
       leftovers: [],
     });
   },

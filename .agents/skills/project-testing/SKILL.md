@@ -15,7 +15,7 @@ metadata:
 
 ## References
 
-- [The e2e lane](./references/e2e-lane.md): a test that kills nixie.
+- [The e2e lane](./references/e2e-lane.md): a test that only the real nixie can prove.
 - [Web screens](./references/web-screens.md): a screen test, or a new preload.
 - [Workers that wake on a commit](./references/workers-that-wake.md): read it before you test a
   worker or what wakes it, or change what wakes one.
@@ -30,10 +30,10 @@ metadata:
 
 ## Departures
 
-- Put a test that kills the real nixie in `apps/nixie/e2e/`. Give any other test file the `.heavy`
-  suffix when its tests need a process of their own to be killed, stop on a signal, exit or start
-  up, or when they drive a whole nixie. By the "Where each test runs" table in the `testing` skill,
-  you'd make such a file an `e2e` test.
+- Put a test that only the real nixie can prove, such as its recovery from a kill, in
+  `apps/nixie/e2e/`. Give any other test file the `.heavy` suffix when its tests kill a process of
+  their own or stop one with a signal, or when they drive a whole nixie. By the "Where each test
+  runs" table in the `testing` skill, you'd make such a file an `e2e` test.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -45,7 +45,7 @@ metadata:
 | the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>`   | 5 s   | every pull request, `main.yml` |
 | every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
 | `*.docker.test.ts`, which need Docker                            | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
-| `apps/nixie/e2e/*.test.ts`, which kill nixie                     | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
+| `apps/nixie/e2e/*.test.ts`, which run the real nixie             | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
 | `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
 | `*.imp.test.ts`, which need a real impd                          | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
