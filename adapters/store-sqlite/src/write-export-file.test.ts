@@ -241,7 +241,8 @@ test('it throws the error of the rows as it is, and leaves no file', async () =>
 
   await Promise.allSettled([write]);
 
-  expect(write).rejects.toBe(failure);
+  await expect(write).rejects.toBe(failure);
+
   expect(ctx.readNames()).toStrictEqual([]);
 });
 
