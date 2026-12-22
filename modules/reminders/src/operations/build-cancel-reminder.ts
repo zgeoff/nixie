@@ -1,7 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { CANCELS_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { reminderIDInput } from '../inputs/reminder-id-input.ts';
 import type { ReminderOptions, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
@@ -34,7 +34,7 @@ export function buildCancelReminder(
     input: reminderIDInput,
     output: cancelReminderOutput,
     refusal: cancelRefusal,
-    impact: () => CHANGES_REMINDER,
+    impact: () => CANCELS_REMINDER,
     describe: async (input, tx) => ({
       sentence: 'Cancel a reminder',
       fields: await readReminderFields(tx, input.reminderID),

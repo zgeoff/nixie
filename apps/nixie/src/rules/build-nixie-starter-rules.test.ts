@@ -83,16 +83,32 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       operation:
         | 'tasks.start'
         | 'notebook.retire'
+        | 'notebook.link'
         | 'notebook.forget'
+        | 'reminders.cancel'
         | 'skills.retire'
         | 'memory.forget'
         | 'rules.list-standing'
         | 'rules.propose-mandate',
       input: unknown,
+      threadID: string = CONVERSATION_THREAD_ID,
     ) =>
       nixie.host
-        .capability(nixie.actors.assistant, [operation], { cause })
+        .capability(nixie.actors.assistant, [operation], { cause: [toThreadRef(threadID)] })
         .actByName(operation, input),
+    ownerForgetNote: (noteID: string, version: number) =>
+      nixie.you.actByName('notebook.forget', { noteID, version }),
+    listNotes: () => nixie.you.act('notebook.list', { include: 'all' }),
+    setReminder: async (text: string) => {
+      const set = await nixie.host
+        .capability(nixie.actors.assistant, ['reminders.set'], { cause })
+        .act('reminders.set', { text, dueAtMs: Date.now() + 3_600_000 });
+
+      invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+
+      return set.value.reminderID;
+    },
+    readNewestActivity: () => nixie.you.act('kernel.activity', { newestFirst: true }),
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'>) =>
@@ -635,7 +651,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-notebook allows notebook.link (Linking, retiring and forgetting a note never asks.)',
+    text: 'the rule allow-notebook allows notebook.link (Linking and retiring a note never asks.)',
     credits: ['allow-notebook'],
   },
   {
@@ -643,15 +659,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-notebook allows notebook.retire (Linking, retiring and forgetting a note never asks.)',
-    credits: ['allow-notebook'],
-  },
-  {
-    operation: 'notebook.forget',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-notebook allows notebook.forget (Linking, retiring and forgetting a note never asks.)',
+    text: 'the rule allow-notebook allows notebook.retire (Linking and retiring a note never asks.)',
     credits: ['allow-notebook'],
   },
   {
@@ -701,6 +709,14 @@ test.each<RulingRow>([
     kind: 'allow',
     text: 'the rule allow-undoable-changes allows reminders.reschedule (A change that stays inside nixie and can be undone never asks.)',
     credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'reminders.cancel',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+    credits: ['allow-reminder-cancel'],
   },
   {
     operation: 'memory.forget',
@@ -784,38 +800,170 @@ test.each(['notebook.read', 'memory.recall'])(
   },
 );
 
-test('it forgets a note and retires a skill of the assistant without asking, since no starter rule asks before what cannot be undone', async () => {
+test('it retires a skill of the assistant without asking, though that cannot be undone', async () => {
   const ctx = await setupTest();
-  const note = await ctx.writeNote('Garlic');
 
   const skill = await ctx.writeSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
   );
 
-  invariant(note.kind === 'done' && skill.kind === 'done', 'the note and the skill are written');
+  invariant(skill.kind === 'done', `the skill write ended ${skill.kind}`);
 
-  const forgotten = await ctx.actAsAssistant('notebook.forget', {
+  const retired = await ctx.actAsAssistant('skills.retire', { name: 'garden' });
+
+  expect(retired).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'retired', name: 'garden' },
+    sources: [],
+  });
+});
+
+test.each(['conversation', 'tasks/gardenrun1'])(
+  'it asks before the assistant forgets a note in the %s thread, with the title on the card',
+  async (threadID) => {
+    const ctx = await setupTest();
+    const note = await ctx.writeNote('Garlic');
+
+    invariant(note.kind === 'done', `the note write ended ${note.kind}`);
+
+    const forgotten = await ctx.actAsAssistant(
+      'notebook.forget',
+      { noteID: note.value.noteID, version: note.value.version },
+      threadID,
+    );
+
+    const questions = await ctx.readQuestions('open');
+
+    expect({ forgotten, questions }).toMatchObject({
+      forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
+      questions: {
+        kind: 'done',
+        value: [
+          {
+            operation: 'notebook.forget',
+            description: {
+              kind: 'drawn',
+              value: {
+                sentence: 'Forget the note “Garlic” and every version of it',
+                fields: [{ label: 'Read at version', value: '1' }],
+                approveLabel: 'Forget note',
+              },
+            },
+          },
+        ],
+      },
+    });
+  },
+);
+
+test('it erases the note once you approve the forget', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.writeNote('Garlic');
+
+  invariant(note.kind === 'done', `the note write ended ${note.kind}`);
+
+  await ctx.actAsAssistant('notebook.forget', {
     noteID: note.value.noteID,
     version: note.value.version,
   });
 
-  const retired = await ctx.actAsAssistant('skills.retire', { name: 'garden' });
+  const answered = await ctx.approveOpenQuestion();
+  const notes = await ctx.listNotes();
 
-  expect({ forgotten, retired }).toStrictEqual({
-    forgotten: {
+  expect({ answered, notes }).toMatchObject({
+    answered: {
       kind: 'done',
-      actionID: expect.any(String),
-      value: { kind: 'forgotten' },
-      sources: [],
+      value: { kind: 'answered', result: { kind: 'done', value: { kind: 'forgotten' } } },
     },
-    retired: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: { kind: 'retired', name: 'garden' },
-      sources: [],
-    },
+    notes: { kind: 'done', value: [] },
   });
 });
+
+test('it erases a note you forget yourself without asking', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.writeNote('Garlic');
+
+  invariant(note.kind === 'done', `the note write ended ${note.kind}`);
+
+  const forgotten = await ctx.ownerForgetNote(note.value.noteID, note.value.version);
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten' } });
+});
+
+test.each(['conversation', 'tasks/gardenrun1'])(
+  'it links and retires a note of the assistant in the %s thread without asking',
+  async (threadID) => {
+    const ctx = await setupTest();
+    const garlic = await ctx.writeNote('Garlic');
+    const shed = await ctx.writeNote('Shed');
+
+    invariant(garlic.kind === 'done' && shed.kind === 'done', 'both notes are written');
+
+    const linked = await ctx.actAsAssistant(
+      'notebook.link',
+      {
+        fromNoteID: garlic.value.noteID,
+        to: { kind: 'note', noteID: shed.value.noteID },
+        type: 'part-of',
+      },
+      threadID,
+    );
+
+    const retired = await ctx.actAsAssistant(
+      'notebook.retire',
+      { noteID: garlic.value.noteID },
+      threadID,
+    );
+
+    expect({ linked, retired }).toMatchObject({
+      linked: { kind: 'done', value: { kind: 'linked' } },
+      retired: { kind: 'done', value: { kind: 'retired' } },
+    });
+  },
+);
+
+test.each(['conversation', 'tasks/gardenrun1'])(
+  'it cancels a reminder of the assistant in the %s thread without asking, and its record says that a cancel cannot be undone',
+  async (threadID) => {
+    const ctx = await setupTest();
+    const reminderID = await ctx.setReminder('Water the beans');
+    const cancelled = await ctx.actAsAssistant('reminders.cancel', { reminderID }, threadID);
+    const activity = await ctx.readNewestActivity();
+
+    invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+    const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
+
+    expect({
+      cancelled,
+      reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
+    }).toMatchObject({
+      cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+      reasons: [
+        "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+        "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      ],
+    });
+  },
+);
+
+test.each([
+  { ruling: 'ask', result: 'asked' },
+  { ruling: 'deny', result: 'denied' },
+] as const)(
+  "it answers $result to the assistant's cancel of a reminder under your $ruling rule for it",
+  async (row) => {
+    const ctx = await setupTest();
+    const reminderID = await ctx.setReminder('Water the beans');
+
+    await ctx.writeRule({ name: 'cancels', ruling: row.ruling, effects: ['reminders.cancel'] });
+
+    const cancelled = await ctx.actAsAssistant('reminders.cancel', { reminderID });
+
+    expect(cancelled).toMatchObject({ kind: row.result });
+  },
+);
 
 test('it asks before the assistant forgets a memory, because no starter rule allows it', async () => {
   const ctx = await setupTest();

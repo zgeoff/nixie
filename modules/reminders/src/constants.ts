@@ -26,4 +26,5 @@ export const CHANGES_REMINDER: Impact = {
 };
 
 export const READS_REMINDERS: Impact = { ...CHANGES_REMINDER, changesData: false };
+export const CANCELS_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };
 export const ERASES_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };

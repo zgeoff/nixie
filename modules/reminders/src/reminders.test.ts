@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { SubjectID } from '@heynixie/kernel';
+import type { Policy, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
@@ -32,11 +32,19 @@ async function setupTest() {
   });
 
   const helper = { id: 'helper', label: 'Helper' };
+  const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
+
+  const policy: Policy = (_wired, input) => {
+    judged.push({ operation: input.operation, undoable: input.impact.undoable });
+
+    return Promise.resolve({ kind: 'allow', reason: { text: 'the test policy', credits: [] } });
+  };
 
   const testHost = await startTestHost({
     features: [remind.feature, bench.feature],
     services: [timing.service],
     actors: [{ id: 'owner', label: 'Owner' }, helper],
+    policy,
     startMs: Date.parse('2026-12-16T09:00:00.000Z'),
   });
 
@@ -52,6 +60,13 @@ async function setupTest() {
     clock: testHost.clock,
     owner,
     helper: helperCapability,
+
+    // Whether the policy saw each call of the operation as a change that can be undone.
+    readJudgedUndoable: (operation: string) => [
+      ...new Set(
+        judged.filter((call) => call.operation === operation).map((call) => call.undoable),
+      ),
+    ],
     setReminder: async (input: SetInput): Promise<SetReminder> => {
       const result = await owner.act('reminders.set', input);
 
@@ -381,6 +396,27 @@ test('it stops delivery on cancel and keeps the text and history', async () => {
   expect(listed).toStrictEqual([
     expect.objectContaining({ text: 'Book the dentist', state: 'cancelled', settledAtMs: t0 }),
   ]);
+});
+
+test('it offers a cancel to the rules as a change that cannot be undone, and a set and a reschedule as ones that can', async () => {
+  const ctx = await setupTest();
+
+  const t0 = ctx.clock.now();
+
+  const set = await ctx.setReminder({ text: 'Book the dentist', dueAtMs: t0 + 60_000 });
+
+  await ctx.owner.act('reminders.reschedule', {
+    reminderID: set.reminderID,
+    dueAtMs: t0 + 120_000,
+  });
+
+  await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
+
+  expect({
+    set: ctx.readJudgedUndoable('reminders.set'),
+    reschedule: ctx.readJudgedUndoable('reminders.reschedule'),
+    cancel: ctx.readJudgedUndoable('reminders.cancel'),
+  }).toStrictEqual({ set: [true], reschedule: [true], cancel: [false] });
 });
 
 test('it leaves a cancelled reminder out of the upcoming list', async () => {
