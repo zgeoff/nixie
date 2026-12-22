@@ -395,8 +395,8 @@ export interface Firing<Match = unknown, V = unknown> {
   isMatch(match: Match, waitID: string): boolean;
 
   // Whether nothing more can come for the wait, such as when it asked for one time. The wait stops
-  // in the same commit once it heard this, unless its waiter set it again, or its thread refused the
-  // message, which leaves the wait marked broken. Left out, more may come.
+  // in the same commit, unless its waiter set it again. One that couldn't hear this, or whose thread
+  // refused it, stays and is marked broken. Left out, more may come.
   readonly isLast?: (waitID: string) => boolean;
 
   // What each thread that hears it is told. A wait hears one key once.
@@ -441,8 +441,9 @@ export interface Fired {
 }
 
 // Why a wait can't fire: what it asks for no longer fits the trigger, the feature that offers it has
-// gone for longer than sourceGoneMs, or a thread refused what it fired.
-export type WaitBreak = 'match' | 'source-gone' | 'refused';
+// gone for longer than sourceGoneMs, a thread refused what it fired, or its last firing came while
+// the waiter might not hear the trigger.
+export type WaitBreak = 'match' | 'source-gone' | 'refused' | 'missed';
 
 export interface BrokenWait {
   readonly key: string;

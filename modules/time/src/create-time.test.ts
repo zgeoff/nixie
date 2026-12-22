@@ -12,6 +12,7 @@ async function setupTest(startAt: string) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const place = { zone: 'UTC' };
+  const row = { names: ['chores.create', 'time.at', 'time.repeats'] };
   const readZone = () => Promise.resolve(place.zone);
 
   const script: {
@@ -29,8 +30,7 @@ async function setupTest(startAt: string) {
     const service = threads.create({
       actorID: assistant.id,
       userID: user.id,
-      operationsFor: (kind) =>
-        kind === 'chores' ? ['chores.create', 'time.at', 'time.repeats'] : [],
+      operationsFor: (kind) => (kind === 'chores' ? row.names : []),
       isKindNamed: () => true,
       wakeLimit: { times: 4, tells: 'home' },
     });
@@ -66,6 +66,7 @@ async function setupTest(startAt: string) {
 
   return {
     place,
+    row,
     script,
     act,
     actAsAssistant: (operation: string, input: unknown) =>
@@ -386,6 +387,57 @@ test('it fires a schedule moved to a zone where the time that fired today is sti
     `time.came {"dueAtMs":${String(Date.parse('2027-06-01T07:00Z'))},"isLate":false,"missed":0}`,
     `time.came {"dueAtMs":${String(Date.parse('2027-06-01T13:00Z'))},"isLate":false,"missed":0}`,
   ]);
+});
+
+test('it fires a wait at the later time it is set to after it missed its one time', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+
+  const names = ctx.row.names;
+
+  ctx.row.names = ['chores.create'];
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  ctx.row.names = names;
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'time.at', match: { at: Date.parse('2027-06-01T15:00Z') } },
+  });
+
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual(['time.came {"dueAtMs":1811862000000,"isLate":false,"missed":0}']);
+});
+
+test('it marks only the wait whose one time came while the table left the trigger out', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const missedID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
+  const laterID = await ctx.create('time.at', { at: Date.parse('2027-06-01T15:00Z') });
+
+  const names = ctx.row.names;
+
+  ctx.row.names = ['chores.create'];
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  ctx.row.names = names;
+
+  const missed = await ctx.readWait(missedID);
+  const later = await ctx.readWait(laterID);
+
+  await ctx.passTo('2027-06-01T15:00Z');
+
+  const came = await ctx.readCame();
+
+  expect({ missed: missed?.broken, later: later?.broken, came }).toStrictEqual({
+    missed: 'missed',
+    later: null,
+    came: ['time.came {"dueAtMs":1811862000000,"isLate":false,"missed":0}'],
+  });
 });
 
 test('it fires a wait changed from a schedule to one time at that time alone', async () => {

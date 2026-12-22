@@ -1,11 +1,11 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadsScope, WaitBreak } from '../types.ts';
+import { pickLastingBreak } from './pick-lasting-break.ts';
 import type { WaitRow } from './types.ts';
 
 // Clears what broke a wait whose trigger is offered and whose match fits it, so its waiter hears of
-// the next break, and returns the mark the wait holds after. A refusal stays, because the thread
-// that refused has ended.
+// the next break, and returns the mark the wait holds after.
 export async function writeWaitMended(
   tx: WriteTx<ThreadsScope>,
   row: Pick<WaitRow, 'wait_id' | 'broken' | 'gone_since_ms'>,
@@ -21,5 +21,5 @@ export async function writeWaitMended(
     await tx.append({ kind: WAIT_KINDS.broken, subject, clear: { reason: null } });
   }
 
-  return row.broken === 'refused' ? 'refused' : null;
+  return pickLastingBreak(row.broken);
 }

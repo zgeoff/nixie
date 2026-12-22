@@ -1054,6 +1054,29 @@ test('it keeps a wait whose thread refused its last firing, and marks it broken'
   });
 });
 
+test('it marks a wait broken, and tells its waiter, when the table took its row away before its last firing', async () => {
+  const ctx = await setupTest();
+  const missedID = await ctx.create({ brief: 'Count.', when: { on: 'pond.frogs', match: {} } });
+  const keptID = await ctx.create({ brief: 'Count.', when: { on: 'pond.frogs', match: {} } });
+  const missed = await ctx.readWaitID(missedID);
+
+  ctx.columns.set('chores', ['chores.create']);
+
+  await ctx.firePond('dusk', (waitID) => waitID === missed);
+
+  ctx.columns.set('chores', ['chores.create', 'pond.frogs']);
+
+  await ctx.runWaits();
+
+  const [last, kept] = [await ctx.readWait(missedID), await ctx.readWait(keptID)];
+
+  expect({ told: ctx.broken, last: last?.broken, kept: kept?.broken }).toStrictEqual({
+    told: [{ key: missedID, waitID: missed, reason: 'missed' }],
+    last: 'missed',
+    kept: null,
+  });
+});
+
 test('it tells the source of a stopped wait whose match was forgotten', async () => {
   const ctx = await setupTest();
 

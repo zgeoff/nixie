@@ -5,6 +5,7 @@ import { SUBJECT_LIST } from '../state/thread-schemas.ts';
 import type { Firing, ThreadsScope, WaitBreak } from '../types.ts';
 import type { Offer, Waiter } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
+import { pickLastingBreak } from './pick-lasting-break.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import { readWaitRow } from './read-wait-row.ts';
@@ -142,6 +143,8 @@ async function readListeners(
     ).includes(offer.on);
 
     if (waiter === undefined || !isAllowed) {
+      await writeLastMissed(tx, deps, listening, row);
+
       continue;
     }
 
@@ -177,6 +180,33 @@ async function readListeners(
   }
 
   return listeners;
+}
+
+// Marks a wait that may not hear its last firing now. Its source has nothing more to send, so the
+// wait would never fire, though the table may allow its trigger again.
+async function writeLastMissed(
+  tx: WriteTx<ThreadsScope>,
+  deps: TriggerDeps,
+  listening: Listening,
+  row: WaitRow,
+): Promise<void> {
+  const firing = listening.firing;
+
+  if (firing.isLast?.(row.wait_id) !== true) {
+    return;
+  }
+
+  const isListening = await probeListening(tx, row, listening.keyDigest);
+
+  const stored = isListening ? await readWaitMatch(tx, row) : undefined;
+  const match = listening.offer.trigger.match.safeParse(stored);
+
+  if (match.success && firing.isMatch(match.data, row.wait_id)) {
+    // Its trigger is offered and its match fits, so a mark for either no longer holds.
+    const broken = pickLastingBreak(row.broken);
+
+    await writeBreakTold(tx, deps, { ...row, broken }, 'missed');
+  }
 }
 
 // Whether the wait still listens for the key: it never heard it, and its cause runs.
