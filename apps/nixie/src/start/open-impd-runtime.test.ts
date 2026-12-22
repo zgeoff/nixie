@@ -26,11 +26,13 @@ async function setupTest() {
 
   // Each time limit that a call starts, which ends when a test says so.
   const limits: AbortController[] = [];
+  const limitsMs: number[] = [];
 
-  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation((limitMs) => {
     const limit = new AbortController();
 
     limits.push(limit);
+    limitsMs.push(limitMs);
 
     return limit.signal;
   });
@@ -40,6 +42,7 @@ async function setupTest() {
   });
 
   return {
+    limitsMs,
     endLimits: () => {
       for (const limit of limits) {
         limit.abort(new DOMException('it took too long', 'TimeoutError'));
@@ -86,7 +89,7 @@ test('it is a late runtime while impd is not serving, and connects once impd ser
   });
 });
 
-test('it stops waiting for an image that impd never adds at the start, and waits for it once nixie runs', async () => {
+test('it stops waiting for an image that impd never adds after 30 s at the start, and after an hour once nixie runs', async () => {
   const ctx = await setupTest();
 
   ctx.impd.stall('images/add');
@@ -103,27 +106,57 @@ test('it stops waiting for an image that impd never adds at the start, and waits
 
   invariant('connect' in late, 'impd had not added the image at the start');
 
-  const stop = new AbortController();
-
-  const connecting = Promise.allSettled([late.connect(stop.signal)]);
+  const connecting = Promise.allSettled([late.connect(ctx.signal)]);
 
   await waitFor(() => {
     expect(ctx.countImageAdds()).toBe(2);
   });
 
   ctx.endLimits();
+
+  const [connected] = await connecting;
+
+  const notAdded = `impd did not add the image nixie-model-guest from ${ctx.image.ref}: it took too long`;
+
+  // Each open asks what impd offers and what it holds, 5 s each, before it adds the image.
+  expect({
+    reason: late.reason,
+    connected: connected.status === 'rejected' ? String(connected.reason) : 'connected',
+    limitsMs: ctx.limitsMs,
+  }).toStrictEqual({
+    reason: notAdded,
+    connected: `Error: ${notAdded}`,
+    limitsMs: [5000, 5000, 30_000, 5000, 5000, 3_600_000],
+  });
+});
+
+test('it stops waiting for an image once nixie stops', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('system/info', { status: 503, body: {} });
+
+  const late = await ctx.open();
+
+  invariant('connect' in late, 'impd was not serving at the start');
+
+  ctx.impd.clearFaults();
+  ctx.impd.stall('images/add');
+
+  const stop = new AbortController();
+
+  const connecting = Promise.allSettled([late.connect(stop.signal)]);
+
+  await waitFor(() => {
+    expect(ctx.countImageAdds()).toBe(1);
+  });
+
   stop.abort(new Error('nixie stopped'));
 
   const [connected] = await connecting;
 
-  expect({
-    reason: late.reason,
-    connected: connected.status === 'rejected' ? String(connected.reason) : 'connected',
-  }).toStrictEqual({
-    reason: expect.stringContaining(
-      `impd did not add the image nixie-model-guest from ${ctx.image.ref}`,
-    ),
-    connected: expect.stringContaining('nixie stopped'),
+  expect(connected).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringContaining('nixie stopped') },
   });
 });
 
