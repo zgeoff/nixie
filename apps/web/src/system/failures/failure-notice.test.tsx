@@ -5,6 +5,7 @@ import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { FailureNotice } from './failure-notice.tsx';
+import { FailuresPage } from './failures-page.tsx';
 
 test('it comes once a failure is 10 minutes old, with no new read of nixie, and opens the list', async () => {
   const user = userEvent.setup();
@@ -21,7 +22,7 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie, and 
 
   const rendered = renderWithRouter(
     <>
-      <p>home page</p>
+      <FailuresPage />
       <FailureNotice />
     </>,
     {
@@ -30,7 +31,7 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie, and 
     },
   );
 
-  await rendered.findByText('home page');
+  await rendered.findByText(/kernel\.due keeps failing/u);
 
   const early = rendered.queryByRole('status');
 
