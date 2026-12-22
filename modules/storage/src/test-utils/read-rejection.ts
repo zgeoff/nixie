@@ -1,6 +1,4 @@
-// Waits for promise to settle and returns what it rejected with. Settle a store's promise this way
-// before asserting on it: under bun test, `expect(pending).rejects` can stop a worker engine's
-// replies, so the test hangs.
+// Waits for promise to settle and returns what it rejected with.
 export async function readRejection(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
