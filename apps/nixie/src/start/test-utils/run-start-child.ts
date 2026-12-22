@@ -3,9 +3,11 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { installNixieHostAt } from '../install-nixie-host.ts';
+import { openCopiedHost } from '../open-copied-host.ts';
 import { openNixieHost } from '../open-nixie-host.ts';
 import { openNixieKeyRing } from '../open-nixie-key-ring.ts';
-import { startNixieHost, startNixieHostAt } from '../start-nixie-host.ts';
+import { openNixieStore } from '../open-nixie-store.ts';
+import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 // For the start's heavy tests; each mode prints one line. hold: start and hold the store. read: hold a
@@ -79,13 +81,21 @@ if (mode === 'hold') {
     ],
   };
 
-  const started = await startNixieHostAt(config, deps, {
-    wrap: (inner) => ({
-      ...inner,
-      readMigrations: (owners) => inner.readMigrations([...owners, added]),
-      runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
-    }),
-  });
+  const opened = await openNixieStore(config, deps);
+
+  if (opened.kind === 'refused') {
+    throw new Error(`the store did not open: ${opened.reason}`);
+  }
+
+  const inner = opened.store;
+
+  const store: Store = {
+    ...inner,
+    readMigrations: (owners) => inner.readMigrations([...owners, added]),
+    runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
+  };
+
+  const started = await openCopiedHost(store, opened.keyRing, config, deps);
 
   process.stdout.write(`no kill during the upgrade: ${started.kind}\n`);
 } else if (mode === 'read') {

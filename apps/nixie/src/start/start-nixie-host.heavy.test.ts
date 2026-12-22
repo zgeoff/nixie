@@ -13,14 +13,16 @@ import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
-import type { OwnerSchema } from '@heynixie/storage';
+import type { OwnerSchema, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from './install-nixie-host.ts';
+import { openCopiedHost } from './open-copied-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
-import { startNixieHost, startNixieHostAt } from './start-nixie-host.ts';
+import { openNixieStore } from './open-nixie-store.ts';
+import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
 async function setupTest() {
@@ -273,13 +275,19 @@ async function setupTest() {
         ],
       };
 
-      const started = await startNixieHostAt(config, deps, {
-        wrap: (inner) => ({
-          ...inner,
-          readMigrations: (owners) => inner.readMigrations([...owners, added]),
-          runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
-        }),
-      });
+      const opened = await openNixieStore(config, deps);
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      const inner = opened.store;
+
+      const store: Store = {
+        ...inner,
+        readMigrations: (owners) => inner.readMigrations([...owners, added]),
+        runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
+      };
+
+      const started = await openCopiedHost(store, opened.keyRing, config, deps);
 
       if (started.kind === 'started') {
         onTestFinished(() => started.nixie.stop());

@@ -10,7 +10,8 @@ import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
-import type { BuildAddedFeatures } from './types.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
+import type { AddToNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-host-'));
@@ -70,8 +71,7 @@ function setupTest() {
     writeKey,
     install: () => installNixieHost(config, deps),
     start,
-    startAdding: (buildAddedFeatures: BuildAddedFeatures) =>
-      startNixieHost(config, { ...deps, buildAddedFeatures }),
+    startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
   };
 }

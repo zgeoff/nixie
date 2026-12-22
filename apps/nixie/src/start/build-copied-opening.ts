@@ -1,0 +1,32 @@
+import type { KeyRing } from '@heynixie/kernel';
+import type { Store } from '@heynixie/storage';
+import { COPY_FILES, writeStoreCopy } from '@heynixie/store-sqlite';
+import { removeUpgradeKeys } from '../backup/remove-upgrade-keys.ts';
+import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
+import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
+
+// What opens the installation in a start. An upgrade copies the store beside the data file first,
+// and a good start takes the keys out of every copy, so a forget from then on reaches it.
+export function buildCopiedOpening(
+  store: Store,
+  keyRing: KeyRing,
+  dataPath: string,
+  deps: Pick<NixieHostDeps, 'clock' | 'ids'>,
+): NixieOpening {
+  return {
+    keyRing,
+    beforeUpgrade: () =>
+      writeUpgradeCopy(store, {
+        dataPath,
+        clock: deps.clock,
+        ids: deps.ids,
+        writeCopy: writeStoreCopy,
+        apartFile: COPY_FILES.apart,
+      }),
+    endUpgrade: () => {
+      removeUpgradeKeys(dataPath, COPY_FILES.apart);
+
+      return Promise.resolve();
+    },
+  };
+}

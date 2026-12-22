@@ -10,8 +10,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
-import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
+import { startTestNixie } from './start-test-nixie.ts';
 
 export interface SecretProbePlan {
   readonly store: InstalledStore;
@@ -38,22 +38,20 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   const scripted = buildScriptedProvider([]);
   let probe: ProbeFeature | null = null;
 
-  const started = await startNixieHost(
-    { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, zone: 'UTC' },
-    {
+  const started = await startTestNixie({
+    config: { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, zone: 'UTC' },
+    ...(plan.deniedRanges === undefined ? { network: plan.network } : {}),
+    add: (vault) => {
+      probe = buildProbeFeature(plan.origin, withSecrets(plan.network, vault.unsealing).fetch);
+
+      return { features: [probe.feature], rows: { 'probe.read': ['conversation'] } };
+    },
+    deps: {
       clock: systemClock,
       ids: systemIDs,
       onCommitHookError: logError,
       onWorkerFailure: logError,
-      ...(plan.deniedRanges === undefined
-        ? { network: plan.network }
-        : { deniedRanges: plan.deniedRanges }),
-      addedRows: { 'probe.read': ['conversation'] },
-      buildAddedFeatures: (vault) => {
-        probe = buildProbeFeature(plan.origin, withSecrets(plan.network, vault.unsealing).fetch);
-
-        return [probe.feature];
-      },
+      ...(plan.deniedRanges === undefined ? {} : { deniedRanges: plan.deniedRanges }),
       model: {
         bootstrap: {
           profile: {
@@ -69,7 +67,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
         makeProvider: () => scripted.provider,
       },
     },
-  );
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
   onTestFinished(() => started.nixie.stop());

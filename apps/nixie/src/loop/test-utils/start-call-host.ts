@@ -2,16 +2,13 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { defineFeature, done, openInstallation, startHost } from '@heynixie/kernel';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { defineFeature, done } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildNixie } from '../../start/build-nixie.ts';
-import { NIXIE_ROLES } from '../../start/constants.ts';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { openNixieKeyRing } from '../../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 
 export interface CallHostPlan {
   readonly dataPath: string;
@@ -69,57 +66,34 @@ export async function startCallHost(plan: CallHostPlan) {
     invariant(installed.kind === 'installed', `install refused: ${JSON.stringify(installed)}`);
   }
 
-  const key = openNixieKeyRing(config.rootKeyPath);
-
-  invariant(key.kind === 'opened', `the root key did not open: ${JSON.stringify(key)}`);
-
-  const opened = await openSqliteStore(plan.dataPath, { onCommitHookError: logError });
-
-  invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
-
-  const installation = await openInstallation(opened.store, {
-    ...DEPS,
-    keyRing: key.keyRing,
-    roles: NIXIE_ROLES,
-  });
-
-  invariant(installation.kind === 'opened', `the store did not open: ${installation.kind}`);
-
-  const nixie = buildNixie(installation.actors, {
-    ...config,
-    ...DEPS,
-    addedRows: { 'probe.wait': ['conversation'] },
-    model: {
-      bootstrap: {
-        profile: {
-          api: 'anthropic-messages',
-          model: 'orchard-large',
-          baseURL: 'https://models.orchard.test/v1',
-          credential: { kind: 'api_key' },
-          effort: 'medium',
-          cacheLifetime: 'short',
+  const started = await startTestNixie({
+    config,
+    deps: {
+      ...DEPS,
+      onCommitHookError: logError,
+      onWorkerFailure: logError,
+      model: {
+        bootstrap: {
+          profile: {
+            api: 'anthropic-messages',
+            model: 'orchard-large',
+            baseURL: 'https://models.orchard.test/v1',
+            credential: { kind: 'api_key' },
+            effort: 'medium',
+            cacheLifetime: 'short',
+          },
+          contextWindow: 200_000,
         },
-        contextWindow: 200_000,
+        makeProvider: () => plan.provider,
       },
-      makeProvider: () => plan.provider,
     },
+    add: () => ({ features: [buildProbeFeature(plan)], rows: { 'probe.wait': ['conversation'] } }),
   });
-
-  const started = await startHost(
-    installation,
-    { ...nixie, features: [...nixie.features, buildProbeFeature(plan)] },
-    { onWorkerFailure: logError },
-  );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-  const owner = started.host.capability(installation.actors.owner, [
-    'conversation.post',
-    'conversation.read',
-    'agent.transcript',
-    'tasks.start',
-    'tasks.list',
-  ]);
+  const nixie = started.nixie;
+  const owner = nixie.you;
 
   const readEntries = async (threadID: string) => {
     const transcript = await owner.act('agent.transcript', { threadID });
@@ -134,11 +108,11 @@ export async function startCallHost(plan: CallHostPlan) {
   };
 
   return {
-    host: started.host,
+    host: nixie.host,
 
     // Stops the host, and with it the search it ran on.
     stop: async () => {
-      await started.host.stop();
+      await nixie.stop();
     },
     post: (text: string) => owner.act('conversation.post', { text }),
     startTask: async (name: string, brief: string) => {

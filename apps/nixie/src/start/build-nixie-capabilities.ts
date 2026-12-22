@@ -8,23 +8,14 @@ export interface NixieCapabilitiesOptions {
 
   // The features built before the table, whose usableBy says who may use what each one brings.
   readonly features: readonly Feature[];
-
-  // Rows for the operations of a feature a test adds to the plan, after the table's own.
-  readonly addedRows?: Readonly<Record<string, readonly string[]>>;
 }
 
-export type NixieCapabilities = ReturnType<typeof buildNixieTable>;
+export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
 // the host command, sign-in, and context, for the reads nixie makes as a turn begins. The order of
 // the rows is the order of the model's tools.
-export function buildNixieCapabilities(options: NixieCapabilitiesOptions): NixieCapabilities {
-  const table = buildNixieTable(options);
-
-  return options.addedRows === undefined ? table : addRows(table, options.addedRows);
-}
-
-function buildNixieTable(options: NixieCapabilitiesOptions) {
+export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
 
@@ -130,23 +121,4 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     'devices.enrol': ['sign-in'],
     'devices.check': ['sign-in'],
   });
-}
-
-// The table with a test's rows after its own, so the start finds a row for each operation of the
-// feature the test adds, and each kind of thread it names reaches them.
-function addRows(
-  table: NixieCapabilities,
-  added: Readonly<Record<string, readonly string[]>>,
-): NixieCapabilities {
-  const names = Object.keys(added);
-
-  return {
-    ...table,
-    rows: [...table.rows, ...names],
-    callers: [...new Set([...table.callers, ...Object.values(added).flat()])],
-    forKind: (kind) => [
-      ...table.forKind(kind),
-      ...names.filter((name) => added[name]?.includes(kind) === true),
-    ],
-  };
 }
