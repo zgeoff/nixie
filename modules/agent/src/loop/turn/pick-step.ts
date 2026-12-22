@@ -102,8 +102,11 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   // A stop closes every call the round left unanswered first: a provider refuses a transcript
   // with a call that has no result, and that would fail every later turn.
   const stop = findTurnStop(turnRecords, turnID, facts.scopeID);
+  const refusal = pickRefusalEnd(records, turnRecords, turnID);
 
-  if (stop !== null) {
+  // A refusal for size that also reaches the limit says why the turn failed, and the thread's own
+  // notice says that it reached its limit.
+  if (stop === 'interrupt' || (stop === 'limit' && refusal === null)) {
     const outcome = stop === 'interrupt' ? 'interrupted' : 'limit';
 
     return round?.kind === 'call'
@@ -234,6 +237,82 @@ function findTurnStop(
     : null;
 }
 
+// The end of a turn whose rebuilt transcript was refused for its size too, or null. A forget may have
+// taken the oversized record, so its rebuild goes first and the request again.
+function pickRefusalEnd(
+  records: readonly LoopRecord[],
+  turn: readonly LoopRecord[],
+  turnID: string,
+): Step | null {
+  return pickOverflow(turn) === 'final' && pickRenewalReason(records) === null
+    ? failTurn(turnID, { kind: 'overflow-after-rebuild' })
+    : null;
+}
+
+// rebuild: the model refused the newest request for its size. final: that request was also the first
+// one, cuts aside, on a transcript that a refusal for size rebuilt, as v1 judged it. The turn's
+// requests before its newest rebuild or summary went out on another transcript.
+function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
+  const index = turn.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = turn[index];
+
+  // An interrupt or a restart cuts a request with no error, so a cut one is left out.
+  const sent = turn
+    .slice(index + 1)
+    .filter(
+      (record) =>
+        record.kind === 'message' ||
+        (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
+    );
+
+  const newest = sent.at(-1);
+
+  if (newest?.kind !== 'request-ended' || newest.error !== 'overflow') {
+    return null;
+  }
+
+  const isRebuiltForSize = opening?.kind === 'renewed' && opening.reason === 'overflow';
+
+  return isRebuiltForSize && sent.length === 1 ? 'final' : 'rebuild';
+}
+
+// Forget is narrow: it erases only the records that copy what was forgotten. When one of them sits
+// in the transcript the next request would send, that request renews instead, with the newest
+// summary and the thread's messages as they stand. An import asks for the same with a clear.
+function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
+  const index = records.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = records[index];
+  const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
+  const window = records.slice(windowStart);
+  const cleared = window.findLast((record) => record.kind === 'cleared');
+
+  if (cleared?.kind === 'cleared') {
+    return cleared.reason;
+  }
+
+  const isErased = window.some(
+    (record) =>
+      record.erased &&
+      (record.kind === 'input' ||
+        record.kind === 'context' ||
+        record.kind === 'message' ||
+        record.kind === 'call-ended' ||
+        record.kind === 'renewed'),
+  );
+
+  return isErased ? 'forget' : null;
+}
+
+function failTurn(turnID: string, reason: FailureReason): Step {
+  return { kind: 'end-turn', turnID, end: { outcome: 'failed', reason } };
+}
+
 // A retry sends the same input, so this ends the turn at once; the rest try again after a wait.
 const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request']);
 
@@ -299,12 +378,10 @@ function pickRequestStep(
     }
   }
 
-  const renewal = pickRenewalReason(records);
-  const overflow = pickOverflow(turn);
+  const refusal = pickRefusalEnd(records, turn, turnID);
 
-  // A forget may have taken the oversized record, so its rebuild goes first and the request again.
-  if (renewal === null && overflow === 'final') {
-    return failTurn(turnID, { kind: 'overflow-after-rebuild' });
+  if (refusal !== null) {
+    return refusal;
   }
 
   const requests = turn.filter(
@@ -315,11 +392,13 @@ function pickRequestStep(
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
+  const renewal = pickRenewalReason(records);
+
   if (renewal !== null) {
     return { kind: 'renew', turnID, reason: renewal };
   }
 
-  if (overflow === 'rebuild') {
+  if (pickOverflow(turn) === 'rebuild') {
     return { kind: 'renew', turnID, reason: 'overflow' };
   }
 
@@ -357,10 +436,6 @@ export function isFailedCompaction(record: LoopRecord): boolean {
     record.purpose === 'compaction' &&
     record.outcome === 'failed'
   );
-}
-
-function failTurn(turnID: string, reason: FailureReason): Step {
-  return { kind: 'end-turn', turnID, end: { outcome: 'failed', reason } };
 }
 
 // The requests at the end of the row that the model never answered because nothing reached it: a
@@ -429,66 +504,6 @@ function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | nu
   );
 
   return isUsed ? null : messageID;
-}
-
-// Forget is narrow: it erases only the records that copy what was forgotten. When one of them sits
-// in the transcript the next request would send, that request renews instead, with the newest
-// summary and the thread's messages as they stand. An import asks for the same with a clear.
-function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
-  const index = records.findLastIndex(
-    (record) => record.kind === 'compacted' || record.kind === 'renewed',
-  );
-
-  const opening = records[index];
-  const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
-  const window = records.slice(windowStart);
-  const cleared = window.findLast((record) => record.kind === 'cleared');
-
-  if (cleared?.kind === 'cleared') {
-    return cleared.reason;
-  }
-
-  const isErased = window.some(
-    (record) =>
-      record.erased &&
-      (record.kind === 'input' ||
-        record.kind === 'context' ||
-        record.kind === 'message' ||
-        record.kind === 'call-ended' ||
-        record.kind === 'renewed'),
-  );
-
-  return isErased ? 'forget' : null;
-}
-
-// rebuild: the model refused the newest request for its size. final: that request was also the first
-// one, cuts aside, on a transcript that a refusal for size rebuilt, as v1 judged it. The turn's
-// requests before its newest rebuild or summary went out on another transcript.
-function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
-  const index = turn.findLastIndex(
-    (record) => record.kind === 'compacted' || record.kind === 'renewed',
-  );
-
-  const opening = turn[index];
-
-  // An interrupt or a restart cuts a request with no error, so a cut one is left out.
-  const sent = turn
-    .slice(index + 1)
-    .filter(
-      (record) =>
-        record.kind === 'message' ||
-        (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
-    );
-
-  const newest = sent.at(-1);
-
-  if (newest?.kind !== 'request-ended' || newest.error !== 'overflow') {
-    return null;
-  }
-
-  const isRebuiltForSize = opening?.kind === 'renewed' && opening.reason === 'overflow';
-
-  return isRebuiltForSize && sent.length === 1 ? 'final' : 'rebuild';
 }
 
 function isWakeTurn(turn: readonly LoopRecord[]): boolean {

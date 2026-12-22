@@ -1173,6 +1173,36 @@ test('it ends the turn at the limit in place of a retry after a failed request',
   });
 });
 
+test('it ends the turn for the second refusal for size when that request reached the limit too, unless a forget or an interrupt came', () => {
+  const ctx = setupTest();
+
+  const refused = [
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+    { kind: 'limited', turnID: 't-1', requestID: 'r-2' } satisfies RecordSpec,
+  ];
+
+  const again = ctx.build(...refused);
+  const forgotten = ctx.build(...refused, { kind: 'cleared', reason: 'forget' });
+  const interrupted = ctx.build(...refused, { kind: 'interrupt', turnID: 't-1' });
+
+  expect(
+    [again, forgotten, interrupted].map((records) => pickStep(records, ctx.facts)),
+  ).toStrictEqual([
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+    },
+    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } },
+    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'interrupted' } },
+  ]);
+});
+
 test('it ends a turn that the owner interrupted and the limit stopped as interrupted', () => {
   const ctx = setupTest();
 

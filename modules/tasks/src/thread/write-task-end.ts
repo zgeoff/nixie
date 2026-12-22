@@ -65,7 +65,9 @@ export async function writeTaskEnd(
   // A run held at its limit with work left keeps it and waits for the owner, who hears of it once.
   // One whose final answer came on the request that reached the limit is done, and reports.
   if (row.state === 'limited' && (end.outcome !== 'finished' || unread.length > 0)) {
-    await writeLimitNotice(tx, ports.deliver, row, { name, turnID: end.turnID });
+    const failure = end.outcome === 'failed' ? await readReply(tx, row) : null;
+
+    await writeLimitNotice(tx, ports.deliver, row, { name, turnID: end.turnID, failure });
 
     return;
   }
@@ -92,8 +94,7 @@ export async function writeTaskEnd(
     await tx.stopCause(runRef);
   }
 
-  const reply =
-    row.reply_event_id === null ? null : await readEventText(tx, row.reply_event_id, 'text');
+  const reply = await readReply(tx, row);
 
   const taskEnd = pickTaskEnd(end.outcome, name, reply);
   const reportHop = taskEnd.notice === null ? undefined : (await readTaskHop(tx, row)) + 1;
@@ -172,9 +173,18 @@ async function readUnreadWake(
   return ids.slice(readAt + 1);
 }
 
+function readReply(tx: WriteTx<TasksScope>, row: TaskRow): Promise<string | null> {
+  return row.reply_event_id === null
+    ? Promise.resolve(null)
+    : readEventText(tx, row.reply_event_id, 'text');
+}
+
 interface LimitTurn {
   readonly name: string;
   readonly turnID: string;
+
+  // Why the turn failed, or null when it did not.
+  readonly failure: string | null;
 }
 
 async function writeLimitNotice(
@@ -193,6 +203,7 @@ async function writeLimitNotice(
       meter: row.limit_meter,
       usedTurns: row.used_turns,
       limitTurns: row.limit_turns,
+      failure: turn.failure,
     }),
     source: { type: TASK_SUBJECT_TYPE, id: row.task_id },
   });

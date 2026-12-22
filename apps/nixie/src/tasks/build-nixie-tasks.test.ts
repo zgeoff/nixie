@@ -440,6 +440,35 @@ test('it pauses a task at its dollar limit when only a failed request reached it
   });
 });
 
+test('it says that a task paused at its turn limit and that its message is too large when one request meets both', async () => {
+  const refusal: ScriptedReply = {
+    fail: { error: 'overflow', detail: 'prompt is too long' },
+    when: (request) => request.system.includes('Compare kettles'),
+  };
+
+  const ctx = await setupTest([
+    refusal,
+    refusal,
+    { text: 'The task paused.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.chooseTaskModel('orchard-small');
+  await ctx.startLimited({ turns: 2 });
+
+  await waitFor(() => {
+    expect(ctx.readHeardTexts()).toHaveLength(1);
+  });
+
+  expect({ sent: ctx.readTaskRequests().length, heard: ctx.readHeardTexts() }).toStrictEqual({
+    sent: 2,
+    heard: [
+      expect.stringContaining(
+        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
+      ),
+    ],
+  });
+});
+
 test("it sends a task's requests to the conversation's profile while you have chosen no task model, as v1 did", async () => {
   const ctx = await setupTest([
     {
