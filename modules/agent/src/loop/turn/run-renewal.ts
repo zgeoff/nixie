@@ -13,6 +13,7 @@ import { pickNewsItems } from './pick-news-items.ts';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readCurrentWords } from './read-current-words.ts';
 import type { Moved, StepRun } from './types.ts';
 
 // Opens a new transcript with the thread's recent messages as the thread holds them now, so a
@@ -30,12 +31,15 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
   const messages = read.filter((message) => !earlier.has(message.messageID));
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
-  const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
 
   const news = await readReplayedNews(run, recent[0]?.messageID);
 
   await run.ctx.write(async (tx) => {
-    const items = recent.map((message) => toHistoryItem(message, () => tx.newID()));
+    const current = await readCurrentWords(tx, recent);
+
+    const kept = current.filter((message) => message.text !== null);
+    const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
+    const items = kept.map((message) => toHistoryItem(message, () => tx.newID()));
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },

@@ -1,6 +1,7 @@
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { hasStartedFresh } from './pick-current-transcript.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readCurrentWords } from './read-current-words.ts';
 import type { StepRun, ThreadStep } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
@@ -18,8 +19,6 @@ export async function runUnreadJoin(
     return false;
   }
 
-  const hasWords = unread.some((message) => message.text !== null);
-
   return run.ctx.write(async (tx) => {
     // The user may have started afresh or interrupted the turn since its records were read, and then
     // these messages are for the next one.
@@ -31,13 +30,17 @@ export async function runUnreadJoin(
       return true;
     }
 
-    await step.take(tx.wired, unread);
+    const messages = await readCurrentWords(tx, unread);
+
+    const hasWords = messages.some((message) => message.text !== null);
+
+    await step.take(tx.wired, messages);
 
     if (step.start !== null && hasWords) {
-      await writeNews(tx, run, step.start, { turnID, messages: unread });
+      await writeNews(tx, run, step.start, { turnID, messages });
     }
 
-    await writeInputs(tx, run.thread, turnID, unread);
+    await writeInputs(tx, run.thread, turnID, messages);
 
     return hasWords;
   });

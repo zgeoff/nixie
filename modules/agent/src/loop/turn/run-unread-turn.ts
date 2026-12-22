@@ -1,5 +1,6 @@
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { pickUnread } from './pick-unread.ts';
+import { readCurrentWords } from './read-current-words.ts';
 import { writeWakeTurn } from './run-inbox-read.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun, ThreadStep } from './types.ts';
@@ -11,16 +12,7 @@ import { writeNews } from './write-news.ts';
 export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Moved> {
   const unread = await step.readUnread();
 
-  const plan = pickUnread(unread, {
-    nowMs: run.ctx.atMs,
-    hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
-  });
-
-  if (plan.kind === 'take') {
-    await run.ctx.write((tx) => step.take(tx.wired, plan.messages));
-  }
-
-  if (plan.kind !== 'open') {
+  if (unread.length === 0) {
     return writeWakeTurn(run);
   }
 
@@ -29,9 +21,22 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
       return null;
     }
 
-    const id = tx.newID();
+    const messages = await readCurrentWords(tx, unread);
 
-    await step.take(tx.wired, plan.messages);
+    const plan = pickUnread(messages, {
+      nowMs: run.ctx.atMs,
+      hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
+    });
+
+    if (plan.kind !== 'leave') {
+      await step.take(tx.wired, plan.messages);
+    }
+
+    if (plan.kind !== 'open') {
+      return null;
+    }
+
+    const id = tx.newID();
 
     if (step.start !== null) {
       await writeNews(tx, run, step.start, { turnID: id, messages: plan.messages });
@@ -43,7 +48,7 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
   });
 
   if (turnID === null) {
-    return 'wait';
+    return writeWakeTurn(run);
   }
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });

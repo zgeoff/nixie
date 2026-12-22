@@ -182,6 +182,14 @@ export async function startGarden(options: GardenOptions = {}) {
     return new Promise<void>(() => {});
   };
 
+  const readTranscript = async () => {
+    const read = await testHost.capability().actByName('agent.transcript', { threadID: 'bed' });
+
+    invariant(read.kind === 'done', 'the transcript read was refused');
+
+    return z.array(z.object({ kind: z.string(), text: z.string().nullable() })).parse(read.value);
+  };
+
   let deliveredCount = 0;
 
   const deliver = async (threadID: string, words: string, wake: boolean | { atMs: number }) => {
@@ -300,14 +308,16 @@ export async function startGarden(options: GardenOptions = {}) {
         return rows.map((row) => row.line);
       }),
     readRecordKinds: async () => {
-      const read = await testHost.capability().actByName('agent.transcript', { threadID: 'bed' });
+      const entries = await readTranscript();
 
-      invariant(read.kind === 'done', 'the transcript read was refused');
+      return entries.map((entry) => entry.kind);
+    },
 
-      return z
-        .array(z.object({ kind: z.string() }))
-        .parse(read.value)
-        .map((entry) => entry.kind);
+    // The words of each record that still has any.
+    readRecordTexts: async () => {
+      const entries = await readTranscript();
+
+      return entries.flatMap((entry) => entry.text ?? []);
     },
   };
 }
