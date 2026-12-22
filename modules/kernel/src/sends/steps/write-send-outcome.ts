@@ -278,6 +278,9 @@ async function writeEndedResult(
 
   ktx.afterCommit(() => {
     deps.waiters.resolve(row.send_id, ended.outcome);
+
+    // A stop or a forget ends a send that waits for the rules outside the worker.
+    deps.context.failures.clearSend(actionID);
   });
 }
 

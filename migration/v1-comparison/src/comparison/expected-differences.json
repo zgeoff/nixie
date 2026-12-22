@@ -302,6 +302,22 @@
       ]
     },
     {
+      "what": "v2 offers kernel_status, which tells what is held and what keeps failing",
+      "why": {
+        "kind": "decision",
+        "decision": "The assistant can say what keeps failing in the background when you ask"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool kernel_status",
+          "digest": "18db6938c725",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
       "what": "v1 offers turn_end_silently, prompt_read and the forget tools, which v2 lacks",
       "why": { "kind": "step", "step": "8e" },
       "parts": [

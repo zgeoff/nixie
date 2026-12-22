@@ -389,7 +389,7 @@ test('it says that a send may have gone when a rule denies it after a lost attem
   });
 });
 
-test('it ends a send that waits on a failing policy once its task is stopped', async () => {
+test('it ends a send that waits on a failing policy, and lists it as failing no more, once its task is stopped', async () => {
   const ctx = await setupTest();
 
   ctx.rules.rule = () => Promise.reject(new Error('the rules table was busy'));
@@ -398,13 +398,28 @@ test('it ends a send that waits on a failing policy once its task is stopped', a
 
   await waitForQuiet();
 
+  // The status lists a send from its second failed check in a row.
+  ctx.clock.advance(30_000);
+
+  await waitForQuiet();
+
   await ctx.write(ctx.tower, (tx) => tx.stopCause({ type: 'tower.visit', id: 'visit-1' }));
 
   const send = await ctx.readSend();
 
-  expect({ state: send.state, rulings: await ctx.readAttemptRulings() }).toStrictEqual({
+  expect({
+    state: send.state,
+    rulings: await ctx.readAttemptRulings(),
+    status: await ctx.capability().act('kernel.status', {}),
+  }).toStrictEqual({
     state: 'abandoned',
     rulings: [],
+    status: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { holds: [], failing: [], leftOut: [] },
+    },
   });
 });
 

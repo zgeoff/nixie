@@ -16,6 +16,7 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from './core-tier/types.ts';
+import type { FailureRecorder } from './failures/create-failure-recorder.ts';
 import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
@@ -41,7 +42,6 @@ import type {
   Description,
   Destination,
   Effect,
-  FailingWorker,
   FileFacts,
   ForgetResult,
   Hold,
@@ -256,9 +256,7 @@ export interface KernelContext {
   readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
 
-  // The workers whose rounds failed since their last success, by name. Only this process runs
-  // them, so memory is enough.
-  readonly failing: Map<string, FailingWorker>;
+  readonly failures: FailureRecorder;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
 }

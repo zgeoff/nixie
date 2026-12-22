@@ -214,21 +214,28 @@ type HoldOperation = Operation<
   { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
 >;
 
-// What stands in the way of work: what is held, the background work whose rounds keep failing, and
-// what a feature brought that nixie left out.
+// What stands in the way of work: what is held, the background work that keeps failing, and what a
+// feature brought that nixie left out.
 export interface Status {
   readonly holds: readonly Hold[];
   readonly failing: readonly FailingWorker[];
   readonly leftOut: readonly LeftOut[];
 }
 
-// A worker whose rounds failed since its last success in this run of the host: how many in a row,
-// since when, and the latest reason. A round that succeeds takes it off the list.
+// Background work that failed since its last success in this run of the host: how many times in a
+// row, since when, and the latest reason. Work that succeeds goes off the list.
 export interface FailingWorker {
+  // The worker's name, or the name of an index in memory.
   readonly worker: string;
   readonly times: number;
   readonly sinceMs: number;
   readonly reason: string;
+
+  // The send that waits because the rules could not be checked, when it is one send that fails.
+  readonly send?: { readonly actionID: ActionID; readonly operation: string };
+
+  // Set for an index in memory that stopped, which nothing tries again before a restart.
+  readonly untilRestart?: true;
 }
 
 export interface LeftOut {

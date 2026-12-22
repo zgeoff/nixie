@@ -10,6 +10,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
@@ -36,7 +37,14 @@ async function setupTest() {
 
   const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
 
+  const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
+
+  // Whether the code runtime refuses to destroy a sandbox now.
+  const runtime = { refusesDestroys: false };
+
   return {
+    clock,
+    runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
 
@@ -45,6 +53,11 @@ async function setupTest() {
       const model = await writeJourneyModel(folder, turns, { hasCode: true });
 
       const fake = createFakeCodeRuntime(runFakeLines);
+
+      fake.at = (moment) =>
+        moment === 'destroy' && runtime.refusesDestroys
+          ? Promise.reject(new Error('the runtime is busy'))
+          : Promise.resolve();
 
       return {
         ...model,
@@ -96,7 +109,7 @@ async function setupTest() {
       const webDir = await writeWebClientBuild(folder);
 
       const started = await startServedJourney(served, 0, {
-        clock: buildJourneyClock(Date.UTC(2026, 11, 16, 12)),
+        clock,
         model,
         webDir,
       });
@@ -397,4 +410,62 @@ test('it says that older backups keep the text when it offers to forget the code
   expect(offered).toInclude(
     "A code run sent this message. Forget the run as well? Its output, its files and every message that sent one go for good. Backups you've already made keep it until you delete them.",
   );
+});
+
+test('it shows on the open failures page what keeps failing, and that it recovered, with no reload', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The plan is ready.' }], stopReason: 'end_turn' }),
+  ]);
+
+  ctx.runtime.refusesDestroys = true;
+
+  // This run leaves a sandbox behind, which the clean-up of the next run can't destroy either.
+  const first = await ctx.start(model);
+  const phone = await first.enrol('Phone');
+
+  await first.client(phone.token).act('conversation.post', { text: 'Make me a sowing plan.' });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
+
+  await first.stop();
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.webURL}/failures`);
+  await page.waitForText('Nothing keeps failing.');
+
+  // The clean-up waits 10 seconds after a round that failed, and shows from its second.
+  ctx.clock.advance(10_000);
+
+  const failing = await page.waitForText('nixie keeps trying.');
+
+  ctx.runtime.refusesDestroys = false;
+
+  ctx.clock.advance(10_000);
+
+  const recovered = await page.waitForText('Nothing keeps failing.');
+
+  expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
+    failing: expect.stringMatching(
+      /sandboxes\.clean-up keeps failing since .+: the sandbox runtime would not destroy 1 sandboxes\. nixie keeps trying\./u,
+    ),
+    isGone: true,
+  });
 });

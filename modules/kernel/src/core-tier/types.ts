@@ -16,6 +16,7 @@ export type {
   ProjectedEvent,
   Projection,
   Reference,
+  StoppedProjection,
   SubjectRef,
   SubjectState,
 } from '@heynixie/events';

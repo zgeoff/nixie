@@ -13,6 +13,9 @@ export interface StubNixie {
 
   // Every operation the page ran, in order.
   readonly calls: readonly StubCall[];
+
+  // Answers the operation with this value from the next call on, as nixie does after a change.
+  readonly updateValue: <Name extends OperationName>(name: Name, value: OutputOf<Name>) => void;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
@@ -47,5 +50,11 @@ export function buildStubNixie(
     },
   });
 
-  return { nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} }, calls };
+  return {
+    nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} },
+    calls,
+    updateValue: (name, value) => {
+      answers.set(name, { kind: 'done', actionID: 'action-stub', value });
+    },
+  };
 }

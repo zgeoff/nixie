@@ -245,7 +245,7 @@ test("#start reports a worker's failing round and runs the worker again at its n
   ]);
 });
 
-test("#start logs a worker's first failure once, under one subject, with the reason sealed and cut", async () => {
+test("#start logs a worker's first failure once, and once more as it starts to show, with the reason sealed and cut", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(() => Promise.reject(new Error('the hoe broke on turnip-7')));
@@ -273,6 +273,12 @@ test("#start logs a worker's first failure once, under one subject, with the rea
       subject: { type: 'kernel.worker', id: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-/u) },
       kind: 'kernel.worker-failed',
       clear: { worker: 'garden.weeder' },
+      payload: { kind: 'present', payload: { reason: 'the hoe broke on [cut]' } },
+    },
+    {
+      subject: { type: 'kernel.worker', id: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-/u) },
+      kind: 'kernel.worker-failing',
+      clear: { worker: 'garden.weeder', sinceMs: 0 },
       payload: { kind: 'present', payload: { reason: 'the hoe broke on [cut]' } },
     },
   ]);
@@ -321,6 +327,12 @@ test('#start takes a worker off the failing list once a round succeeds', async (
 
   await waitFor(() => {
     expect(ctx.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(2);
   });
 
   weeder.fails = false;

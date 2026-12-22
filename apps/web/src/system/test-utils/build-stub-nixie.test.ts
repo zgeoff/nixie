@@ -40,3 +40,17 @@ test('it answers an operation that has no value as unreachable', async () => {
 
   expect(result).toStrictEqual({ kind: 'unreachable', operation: 'kernel.actors' });
 });
+
+test('it answers with the new value of an operation after a change', async () => {
+  const stub = buildStubNixie({ 'kernel.actors': [] });
+
+  stub.updateValue('kernel.actors', [{ id: 'actor-1', role: 'assistant', label: 'the gardener' }]);
+
+  const result = await stub.nixie.client.act('kernel.actors', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: 'action-stub',
+    value: [{ id: 'actor-1', role: 'assistant', label: 'the gardener' }],
+  });
+});

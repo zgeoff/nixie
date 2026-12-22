@@ -2,7 +2,7 @@ import type { EventLog } from '../core-tier/types.ts';
 import { addUseProjections } from '../host/add-use-projections.ts';
 import { collectFeatures } from '../host/collect-features.ts';
 import { collectServices } from '../host/collect-services.ts';
-import { openLoggedStore } from '../host/start-host.ts';
+import { openLoggedStore } from '../host/open-logged-store.ts';
 import type { Actor, Feature, KernelPlan, StartResult } from '../types.ts';
 
 export type StagePlan = Pick<

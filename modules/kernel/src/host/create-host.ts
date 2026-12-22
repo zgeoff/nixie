@@ -26,7 +26,6 @@ import { typeCapability } from './type-capability.ts';
 import type { StopReport } from './types.ts';
 import type { StoreGate } from './workers/create-store-gate.ts';
 import { createWorkerFence } from './workers/create-worker-fence.ts';
-import { writeWorkerFailure } from './workers/write-worker-failure.ts';
 
 // A running service under its key, which is its owner's name.
 export interface NamedService {
@@ -42,7 +41,6 @@ export interface HostParts {
   // The plan's services as they started, each stopped after the workers.
   readonly services: readonly NamedService[];
   readonly controller: AbortController;
-  readonly onWorkerFailure: (failure: WorkerFailure) => void;
   readonly workers: 'running' | 'manual';
   readonly stopTimeoutMs: number;
   readonly scrubber: Scrubber;
@@ -98,43 +96,15 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         ]
       : [];
 
-  const loggedFailures = new Set<string>();
-
-  const recordFailure = async (failure: WorkerFailure): Promise<void> => {
-    // Work abandoned at stop fails after the host is gone; the stop report already names it.
-    if (fence.isClosed()) {
-      return;
-    }
-
-    const reason = context.scrubText(failure.reason);
-    const earlier = context.failing.get(failure.worker);
-
-    context.failing.set(failure.worker, {
-      worker: failure.worker,
-      times: (earlier?.times ?? 0) + 1,
-      sinceMs: earlier?.sinceMs ?? plan.clock.now(),
-      reason,
-    });
-
-    // Only the first failure of each worker in this run is logged, so a worker that keeps failing
-    // can't grow the log without end. kernel.status reads the rest from memory.
-    if (!loggedFailures.has(failure.worker)) {
-      loggedFailures.add(failure.worker);
-
-      await writeWorkerFailure(context, { worker: failure.worker, reason }).catch(() => {});
-    }
-
-    parts.onWorkerFailure(failure);
-  };
-
   const loopsDeps = {
     clock: plan.clock,
     fence,
     wakes: parts.opened.wakes,
-    onFailure: recordFailure,
-    onSuccess: (worker: string) => {
-      context.failing.delete(worker);
-    },
+
+    // Work abandoned at stop fails after the host is gone; the stop report already names it.
+    onFailure: (failure: WorkerFailure) =>
+      fence.isClosed() ? Promise.resolve() : context.failures.recordFailure(failure),
+    onSuccess: context.failures.clearWorker,
   };
 
   const running = { workers: startWorkerLoops([], loopsDeps) };
@@ -176,6 +146,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       running.workers.stop(parts.stopTimeoutMs),
       stopSendsWithin(() => areas().sends.stop(), parts.stopTimeoutMs, plan.clock),
       context.prepares.waitUntilEnded(parts.stopTimeoutMs, plan.clock),
+      settleWithin(context.failures.stop(), parts.stopTimeoutMs, plan.clock),
     ]);
 
     const abandoned = [...workers.abandoned, ...prepares];
@@ -227,6 +198,8 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     host,
     begin: () => {
       if (parts.sends === 'running') {
+        context.failures.start(context.write);
+
         areas().sends.start();
       }
 
@@ -282,6 +255,26 @@ async function stopSendsWithin(
     : { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
 }
 
+async function settleWithin<T>(
+  work: Promise<T>,
+  timeoutMs: number,
+  clock: Clock,
+): Promise<T | null> {
+  const timer = new AbortController();
+
+  const timedOut = async (): Promise<null> => {
+    await clock.sleep(timeoutMs, timer.signal);
+
+    return null;
+  };
+
+  const settled = await Promise.race([work, timedOut()]);
+
+  timer.abort();
+
+  return settled;
+}
+
 // Waits until no abandoned work holds the store, then scrubs and closes it.
 async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   await fence.waitUntilFree();
@@ -301,24 +294,4 @@ async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   }
 
   return errors;
-}
-
-async function settleWithin<T>(
-  work: Promise<T>,
-  timeoutMs: number,
-  clock: Clock,
-): Promise<T | null> {
-  const timer = new AbortController();
-
-  const timedOut = async (): Promise<null> => {
-    await clock.sleep(timeoutMs, timer.signal);
-
-    return null;
-  };
-
-  const settled = await Promise.race([work, timedOut()]);
-
-  timer.abort();
-
-  return settled;
 }

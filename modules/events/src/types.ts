@@ -140,6 +140,12 @@ export interface BoundProjection {
   readonly forget: (tx: WriteTransaction, event: EventEnvelope) => Promise<void>;
 }
 
+// A memory projection that threw, which gets no later event until a restart replays it.
+export interface StoppedProjection {
+  readonly name: string;
+  readonly reason: string;
+}
+
 // Lives only in memory, so it may hold opened text. The log replays it once at start, then feeds it
 // each committed event of its kinds, in commit order. It never sees a rolled-back event.
 export interface MemoryProjection {

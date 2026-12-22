@@ -64,6 +64,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // What nixie did and why, found by its words too. A result's value stays yours.
     'kernel.activity': ['you', 'conversation', 'tasks'],
 
+    // What is held and what keeps failing. A task has no part in either.
+    'kernel.status': ['you', 'conversation'],
+
     // Only the conversation proposes a mandate.
     'rules.list-standing': ['you', 'conversation'],
     'rules.propose-mandate': ['you', 'conversation'],
@@ -110,7 +113,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'kernel.actors': ['you'],
     'kernel.pause': ['you'],
     'kernel.resume': ['you'],
-    'kernel.status': ['you'],
     'files.upload': ['you'],
     'files.open': ['you'],
 
