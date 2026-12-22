@@ -106,6 +106,44 @@ test('it says that it could not show a result it can not word, with what the res
   });
 });
 
+test('it gives the caller why its own private call failed, and hides nothing else of the turn', async () => {
+  const outcome = await resolveToolOutcome(
+    {
+      operation: 'garden.dig',
+      toolName: 'garden_dig',
+      description: 'Digs a bed.',
+      input: z.toJSONSchema(z.object({})),
+      output: z.toJSONSchema(z.null()),
+      refusal: z.toJSONSchema(z.never()),
+      effects: [],
+      content: null,
+      keepsResult: true,
+    },
+    {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason: 'the spade is bent',
+      isPrivate: true,
+    },
+    {
+      gate: null,
+      shortIDs: { readShortID: () => Promise.resolve(null), resolve: () => Promise.resolve(null) },
+      zone: () => 'Australia/Sydney',
+      collectResultMarks: null,
+    },
+    { threadID: 'thread-1' },
+  );
+
+  expect(outcome).toStrictEqual({
+    kind: 'failed',
+    text: 'The call failed: the spade is bent',
+    isError: true,
+    sources: [],
+    isPrivate: false,
+    actionID: 'action-1',
+  });
+});
+
 test('it shows only the short ID of a file the thread may not open', async () => {
   const ctx = setupTest();
 

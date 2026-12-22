@@ -67,6 +67,8 @@ function pickSources(result: ActionResult): ToolOutcome['sources'] {
     .otherwise(() => []);
 }
 
+// Only a call that gave something back hides the rest of its turn from other readers. A refusal or a
+// failure is marked for any input its operation could keep private.
 function isPrivateResult(result: ActionResult): boolean {
   return match(result)
     .returnType<boolean>()
@@ -74,9 +76,7 @@ function isPrivateResult(result: ActionResult): boolean {
       { kind: 'done' },
       { kind: 'sending' },
       { kind: 'sent' },
-      { kind: 'refused' },
-      { kind: 'failed' },
-      (marked) => marked.isPrivate === true,
+      (valued) => valued.isPrivate === true,
     )
     .otherwise(() => false);
 }
