@@ -23,7 +23,8 @@ Aim every design, build and review decision at these goals:
 
 ## Required reading
 
-The rules a task needs are not repeated here. Load the skill for the work before starting it.
+Load the skill for the work before starting it, because this file repeats few of the rules a task
+needs.
 
 | Skill                  | Load before                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------- |
@@ -81,9 +82,9 @@ Boundaries:
   lint rule refuses the word v1 or state in a lib, or `bun run check:name-leaks` finds a feature's
   name in a core package, move the code to the package that owns it. When a PR loosens a zone or an
   edge, give the reason in its body, and let review judge it.
-- When you add or change an edge in `.oxlintrc.json`, add an import it refuses to
-  `import-edges.test.ts`. When you add or change a `nixie/*` rule in
-  `scripts/oxlint/nixie-plugin.js`, add the code it refuses to the test beside it.
+- When you add or change an edge in `.oxlintrc.json` or a `nixie/*` rule in
+  `scripts/oxlint/nixie-plugin.js`, add a test of what it refuses, as the `project-testing` skill
+  says.
 - When you change the API contract, run `bun run contract:snapshot`, and review the snapshot's diff
   for a break.
 
@@ -138,9 +139,10 @@ a secret value, and never write one to a file in the repo.
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
   skill.
-- Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
-  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
-  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
+- Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
+  pull request, and the heavy, e2e, docker and browser lanes after each merge. Outside CI, rig and
+  the test preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past
+  the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

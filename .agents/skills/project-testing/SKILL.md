@@ -32,8 +32,9 @@ metadata:
 
 - Put a test that only the real nixie can prove, such as its recovery from a kill, in
   `apps/nixie/e2e/`. Give any other test file the `.heavy` suffix when its tests kill a process of
-  their own or stop one with a signal, or when they drive a whole nixie. By the "Where each test
-  runs" table in the `testing` skill, you'd make such a file an `e2e` test.
+  their own or stop one with a signal, or when they drive a whole nixie, unless they need Docker,
+  Chrome or impd. By the "Where each test runs" table in the `testing` skill, you'd make such a file
+  an `e2e` test.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.

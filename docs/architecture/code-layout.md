@@ -120,7 +120,7 @@ the lint config. A new core package needs an entry in that file, and a place in 
 in one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a
 new client needs an entry in `reserved-kinds.ts` too.
 
-Only the `migration` edge allows `migration`, so the runtime never reaches the import. A feature
+Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
 feature declares each port it needs, and the distribution wires an implementation in.
 
@@ -137,9 +137,6 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   through.
 
 `bun run typecheck` refuses an import of a path that a package's `exports` map doesn't list.
-
-`bun run deadcode` refuses a package listed in `dependencies` or `devDependencies` that nothing
-imports.
 
 `bun run lint` refuses:
 
