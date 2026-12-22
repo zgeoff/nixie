@@ -16,7 +16,21 @@ export async function createFolderFlushed(
   if (!existsSync(folder)) {
     await createFolderFlushed(parent, flushFolder);
     await mkdir(folder, { recursive: true });
+    await flushFolder(parent);
+
+    return;
   }
 
-  await flushFolder(parent);
+  try {
+    await flushFolder(parent);
+  } catch (error) {
+    // Someone else made a folder whose parent nixie may not read, and nixie can still use it.
+    if (!isRefused(error)) {
+      throw error;
+    }
+  }
+}
+
+function isRefused(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'EACCES';
 }

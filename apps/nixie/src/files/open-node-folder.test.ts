@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { expect, onTestFinished, test } from 'bun:test';
+import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createFolderStorage } from '@heynixie/files';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -108,4 +108,19 @@ test('it flushes the folder above one that was already there, whose name a stopp
     { folder: ctx.path, names: ['bytes'] },
     { folder: ctx.bytesPath, names: ['fle-1'] },
   ]);
+});
+
+test('it writes a file into a folder whose parent it may not read', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.bytesPath);
+  chmodSync(ctx.path, 0o311);
+
+  onTestFinished(() => {
+    chmodSync(ctx.path, 0o755);
+  });
+
+  await ctx.storage.write('fle-1', Uint8Array.from([1]));
+
+  expect(ctx.readNames()).toStrictEqual(['fle-1']);
 });
