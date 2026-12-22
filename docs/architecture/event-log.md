@@ -68,6 +68,19 @@ holds `count`, the number erased, and `target`: `subject` when the erase named a
 now and read the kind of an event the erase would reach. That projection's rows may still hold a
 copy that only its own `forget` can clear. Install it, sync, and erase again.
 
+`erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
+stored rows and never opens the payload. The key goes, so nothing can read the record again. When a
+record's `clear` part does not parse, `erase` marks that part as lost and sets `mayLeaveQuotes` in
+its result, because an event that quotes the record may be left. When a projection's `forget` then
+throws because it needs the lost `clear` part, the projection keeps its rows, and the erase and each
+later rebuild go on. When the store fails, or the key ring is missing or is not the log's own, the
+erase still fails and changes nothing.
+
+The kernel calls `log.eraseQuotes` when it removes old results, to erase what quotes a subject.
+`log.eraseQuotes` skips each damaged event and returns its ID, because only a forget may destroy a
+damaged record. It does the same for an event whose erase throws, such as one whose `clear` part a
+projection refuses. When the store fails, `log.eraseQuotes` throws.
+
 Erasing a subject also erases every event with a reference `{ role: 'copies', target: <subject> }`.
 When an event copies content from another subject, give it that reference, so erasing the source
 also erases the copy. Erasure follows `copies` one level only.

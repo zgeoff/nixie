@@ -8,7 +8,12 @@ import type { NotebookContext, NotebookScope } from '../types.ts';
 import { describeForget } from './describe/describe-forget.ts';
 
 const forgetOutput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('forgotten') }),
+  z.strictObject({
+    kind: z.literal('forgotten'),
+
+    // a damaged record hid what it links to, so something that quotes the note may stay
+    mayLeaveQuotes: z.literal(true).exactOptional(),
+  }),
   z.strictObject({ kind: z.literal('already-forgotten') }),
   z.strictObject({ kind: z.literal('stale'), version: z.int() }),
   z.strictObject({ kind: z.literal('not-found') }),
@@ -60,7 +65,10 @@ async function writeForget(
     return { kind: 'stale', version: row.version };
   }
 
-  await tx.forget({ type: 'notebook.note', id: row.noteID });
+  const erased = await tx.forget({ type: 'notebook.note', id: row.noteID });
 
-  return { kind: 'forgotten' };
+  return {
+    kind: 'forgotten',
+    ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+  };
 }

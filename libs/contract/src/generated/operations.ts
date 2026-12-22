@@ -47,6 +47,7 @@ export interface Operations {
       readonly files: number;
       readonly erasedEvents: number;
       readonly erasedResults: number;
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly kind: 'not-found';
@@ -122,6 +123,7 @@ export interface Operations {
             readonly type: string;
             readonly id: string;
           }[];
+          readonly mayLeaveQuotes?: true;
         }
       | {
           readonly kind: 'already-forgotten';
@@ -630,6 +632,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -765,6 +768,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -794,6 +798,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -929,6 +934,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -1080,6 +1086,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -1215,6 +1222,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -1242,7 +1250,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. A forget has no undo.
+  // Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
   // effects: kernel.forget
   readonly 'kernel.forget': {
     readonly input: {
@@ -1256,6 +1264,7 @@ export interface Operations {
       readonly erasedResults: number;
       readonly withdrawnQuestions: number;
       readonly abandonedSends: number;
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: never;
   };
@@ -1481,6 +1490,7 @@ export interface Operations {
             readonly actionID: string;
             readonly refusal: unknown;
             readonly sentence?: string;
+            readonly isPrivate?: true;
           }
         | {
             readonly kind: 'denied';
@@ -1616,6 +1626,7 @@ export interface Operations {
             readonly kind: 'failed';
             readonly actionID: string;
             readonly reason: string;
+            readonly isPrivate?: true;
           }
         | {
             readonly kind: 'stopped';
@@ -1865,6 +1876,7 @@ export interface Operations {
 
       // field: id of memory.item
       readonly itemID: string;
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly code:
@@ -2410,6 +2422,7 @@ export interface Operations {
     readonly output:
       | {
           readonly kind: 'forgotten';
+          readonly mayLeaveQuotes?: true;
         }
       | {
           readonly kind: 'already-forgotten';
@@ -2701,6 +2714,7 @@ export interface Operations {
     };
     readonly output: {
       readonly kind: 'forgotten';
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly kind: 'not-found';
@@ -3919,6 +3933,7 @@ export interface Operations {
     };
     readonly output: {
       readonly kind: 'forgotten';
+      readonly mayLeaveQuotes?: true;
     };
     readonly refusal: {
       readonly kind: 'not-found';

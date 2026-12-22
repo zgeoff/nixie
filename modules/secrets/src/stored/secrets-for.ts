@@ -207,19 +207,11 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       erase: async (tx, ref) => {
         const row = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select(['subject_id', 'event_id'])
+          .select('subject_id')
           .where('ref', '=', ref)
           .executeTakeFirst();
 
-        if (row === undefined) {
-          return;
-        }
-
-        // The log refuses to erase a record it can't open, so a damaged version stays, sealed and
-        // unread.
-        const opened = await tx.readPayload(row.event_id);
-
-        if (opened.kind !== 'damaged') {
+        if (row !== undefined) {
           await tx.forget({ type: context.subjectType, id: row.subject_id });
         }
       },

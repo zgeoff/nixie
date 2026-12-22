@@ -108,8 +108,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
   const readSites = kit.readPort(readOwnSites);
 
-  // Each withdrawn secret whose removal has not been written. One whose value is damaged stays
-  // withdrawn once its removal is written, because the log can't erase it.
+  // Each withdrawn secret whose removal has not been written.
   const readRemoving = async (tx: ReadTx<ServiceScope>): Promise<readonly SecretRef[]> => {
     const withdrawn = await stored.listWithdrawn(tx);
     const written = await tx.db.selectFrom('secrets_removals').select('ref').execute();
@@ -201,16 +200,13 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const writeRemoved = kit.port(async (tx, ref: SecretRef, outcome: RemovalOutcome) => {
     const row = await tx.db
       .selectFrom('secrets_sites')
-      .select(['subject_id', 'event_id'])
+      .select('subject_id')
       .where('ref', '=', ref)
       .executeTakeFirst();
 
     await stored.erase(tx, ref);
 
-    // As the value: the log can't erase what it can't open.
-    const sites = row === undefined ? null : await tx.readPayload(row.event_id);
-
-    if (row !== undefined && sites?.kind !== 'damaged') {
+    if (row !== undefined) {
       await tx.forget({ type: 'secrets.secret', id: row.subject_id });
     }
 

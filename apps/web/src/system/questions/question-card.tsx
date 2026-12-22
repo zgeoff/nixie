@@ -222,7 +222,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // A reply can add lines above the buttons, so the card keeps its height from the press on.
   useHeldHeight(cardRef, outcome !== null || !answer.isIdle);
 
-  const isStale = answer.data?.kind === 'stale';
+  const isStale =
+    answer.data?.kind === 'stale' || (answer.data?.kind === 'held' && props.outcome === null);
+
   const changedRef = useRef<HTMLDivElement>(null);
 
   // The card can be taller than the screen, and the press was at its end.

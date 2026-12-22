@@ -1,4 +1,5 @@
 import type {
+  ForgetResult,
   Listing,
   ReadTx,
   Scope,
@@ -159,7 +160,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 // What a feature does with the threads a model runs for it.
 export interface ModelThreads extends OwnThreads {
   // Erases what the model read and said on the thread, as forgetting a task does.
-  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 
   // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
   // forget still erases it.

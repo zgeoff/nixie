@@ -7,6 +7,7 @@ import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -23,7 +24,8 @@ export interface NotePageProps {
 // own writing, shown as markdown as v1 showed it.
 export function NotePage(props: NotePageProps): ReactNode {
   const nixie = useNixieClient();
-  const [isForgotten, setForgotten] = useState(false);
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const isForgotten = forgotten !== null;
 
   const note = useQuery({
     ...buildActQuery(nixie, 'notebook.read', { noteID: props.noteID }),
@@ -35,7 +37,10 @@ export function NotePage(props: NotePageProps): ReactNode {
   if (isForgotten || found?.state === 'forgotten') {
     return (
       <main className={pageStyles.page}>
-        <p role="status">The note is forgotten.</p>
+        <p role="status">
+          The note is forgotten.
+          {forgotten?.mayLeaveQuotes === true ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
+        </p>
         <Link className={pageStyles.link} to="/notebook">
           Back to the notebook
         </Link>
@@ -58,8 +63,8 @@ export function NotePage(props: NotePageProps): ReactNode {
       {found === null ? null : (
         <NoteView
           note={found}
-          onForgotten={() => {
-            setForgotten(true);
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
           }}
         />
       )}
@@ -73,7 +78,7 @@ type Note = Extract<FoundNote, { state: 'active' | 'retired' }>;
 
 interface NoteViewProps {
   readonly note: Note;
-  readonly onForgotten: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 function NoteView(props: NoteViewProps): ReactNode {
@@ -126,7 +131,7 @@ function NoteView(props: NoteViewProps): ReactNode {
 
 interface NoteForgetControlProps {
   readonly note: Note;
-  readonly onForgotten: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 function NoteForgetControl(props: NoteForgetControlProps): ReactNode {

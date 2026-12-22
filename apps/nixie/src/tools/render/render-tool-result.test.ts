@@ -253,6 +253,16 @@ test.each<[string, ActionResult, string, boolean]>([
     true,
   ],
   [
+    'sent and abandoned after an attempt that may have gone',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true },
+    },
+    'There will be no further attempts. Whether this went through is unknown. Check before you call it again.',
+    true,
+  ],
+  [
     'invalid',
     { kind: 'invalid', issues: [{ path: ['plantID'], message: 'Required' }] },
     'data/plantID Required',

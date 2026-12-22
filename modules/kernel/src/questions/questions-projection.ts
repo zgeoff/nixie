@@ -2,6 +2,7 @@ import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
+import { HELD_ANSWER_DROPPED } from '../holds/constants.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
@@ -12,11 +13,12 @@ const QUESTION_EVENT_KINDS = [
   'kernel.question-withdrawn',
   'kernel.question-put-off',
   'kernel.question-seen',
+  HELD_ANSWER_DROPPED,
 ] as const;
 
 export const QUESTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-questions',
-  version: '3',
+  version: '4',
   kinds: QUESTION_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('kernel_questions').execute();
@@ -53,6 +55,7 @@ async function writeQuestionEvent(
           description_version: clear.descriptionVersion,
           state: 'open',
           raised_at_ms: event.atMs,
+          asked_at_ms: event.atMs,
           expires_at_ms: clear.expiresAtMs,
           expiry_source: clear.expirySource,
           answered_by: null,
@@ -111,8 +114,28 @@ async function writeQuestionEvent(
         .set({
           later_until_ms: clear.untilMs,
           later_event_id: event.eventID,
+          asked_at_ms: clear.untilMs,
           expires_at_ms: clear.expiresAtMs,
           expiry_source: clear.expirySource,
+        })
+        .where('question_id', '=', questionID)
+        .execute();
+    })
+
+    // The approval no longer fits the card, so the question is put to the user again.
+    .with(HELD_ANSWER_DROPPED, async () => {
+      const reopened = QUESTION_SCHEMAS.droppedClear.parse(event.clear).reopened;
+
+      if (reopened === undefined) {
+        return;
+      }
+
+      await db
+        .updateTable('kernel_questions')
+        .set({
+          asked_at_ms: reopened.atMs,
+          expires_at_ms: reopened.expiresAtMs,
+          expiry_source: reopened.expirySource,
         })
         .where('question_id', '=', questionID)
         .execute();

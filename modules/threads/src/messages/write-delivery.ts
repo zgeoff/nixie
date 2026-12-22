@@ -95,10 +95,6 @@ export async function writeDelivery(
     return { kind: 'ended' };
   }
 
-  if (delivery.answers !== undefined) {
-    await refuseStrayAnswer(tx, request.threadID, delivery.answers);
-  }
-
   const count = await readCount(tx, request);
 
   const wakesInRow = count.wakesInRow;
@@ -142,8 +138,6 @@ export async function writeDelivery(
       from: { ...toStoredFrom(request, facts.userID) },
       wakes,
       wakesAtMs: typeof delivery.wake === 'object' ? delivery.wake.atMs : 0,
-      asks: delivery.asks === true,
-      answers: delivery.answers ?? null,
       wakesInRow,
       actionID: request.actionID ?? null,
       isHeld: request.isHeld === true,
@@ -173,28 +167,6 @@ export async function writeDelivery(
   }
 
   return { kind: 'accepted', messageID: message.id, wakes };
-}
-
-// An answer closes the question it names, so it must go to the thread that asked it.
-async function refuseStrayAnswer(
-  tx: WriteTx<ThreadsScope>,
-  threadID: string,
-  questionID: string,
-): Promise<void> {
-  const question = await tx.db
-    .selectFrom('threads_messages')
-    .select('message_id')
-    .where('message_id', '=', questionID)
-    .where('asks', '=', 1)
-    .where('from_kind', '=', 'thread')
-    .where('from_id', '=', threadID)
-    .executeTakeFirst();
-
-  if (question === undefined) {
-    throw new Error(
-      `the message ${questionID} is no question, or one which ${threadID} never asked`,
-    );
-  }
 }
 
 interface Count {

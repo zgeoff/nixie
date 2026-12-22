@@ -19,6 +19,7 @@ export type {
   DerivedDraft,
   DerivedRead,
   DerivedWrite,
+  EraseQuotesResult,
   EraseResult,
   EraseTarget,
   Eraser,

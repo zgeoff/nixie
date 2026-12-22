@@ -64,14 +64,15 @@ export async function resolveLateWords(
 
   const actionID = await readActionID(options, late.result);
 
-  const result = outcome.isPrivate ? PRIVATE_TEXT : (renderSent(late.result) ?? outcome.text);
+  const isPrivate = 'isPrivate' in late.result && late.result.isPrivate;
+  const result = isPrivate ? PRIVATE_TEXT : (renderSent(late.result) ?? outcome.text);
 
   const lines = [
     renderSettledLine(picked, { actionID, tool: listing.toolName }),
     ...(approvedAtMs === undefined
       ? []
       : [`Approved by ${options.ownerName}, ${formatTime(approvedAtMs)}.`]),
-    ...renderFailure(picked, { actionID, tool: listing.toolName, isPrivate: outcome.isPrivate }),
+    ...renderFailure(picked, { actionID, tool: listing.toolName, isPrivate }),
     ...(picked.showsResult ? [result] : []),
   ];
 

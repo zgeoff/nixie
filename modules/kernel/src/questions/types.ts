@@ -14,6 +14,9 @@ export interface QuestionsTables {
     description_version: string | null;
     state: QuestionState<string>['kind'];
     raised_at_ms: number;
+
+    // When the question was last put to the user, which its time to answer counts from.
+    asked_at_ms: number;
     expires_at_ms: number | null;
     expiry_source: 'operation' | 'policy' | null;
     answered_by: string | null;

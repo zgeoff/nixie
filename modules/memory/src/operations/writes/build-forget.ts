@@ -13,6 +13,9 @@ import { memoryRefusal } from '../written-output.ts';
 const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
   itemID: field.id('memory.item'),
+
+  // a damaged record hid what it links to, so something that quotes the item may stay
+  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 const FORGETS_MEMORY = {
@@ -50,9 +53,13 @@ export function buildForget(
         return refuse(refusal);
       }
 
-      await tx.forget({ type: MEMORY_ITEM_TYPE, id: input.item });
+      const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: input.item });
 
-      return done({ kind: 'forgotten', itemID: input.item } as const);
+      return done({
+        kind: 'forgotten',
+        itemID: input.item,
+        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+      } as const);
     },
   };
 }

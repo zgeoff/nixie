@@ -81,7 +81,6 @@ export interface Message<V = unknown> {
   // it as work that waited.
   readonly dueAtMs?: number;
   readonly from: Sender;
-  readonly answers: string | null;
 
   // Set on the first message of each thread whose messages, of those a step reads together, came past
   // the wake limit and so woke nobody.
@@ -133,12 +132,6 @@ export interface Delivery<V> {
 
   // When what it tells of was due, such as a time that came while nixie was held.
   readonly dueAtMs?: number;
-
-  // It expects an answer. The asking thread hears if the other one ends without giving it.
-  readonly asks?: true;
-
-  // The message it answers.
-  readonly answers?: string;
 }
 
 export type Delivered =
@@ -154,7 +147,7 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-export type ThreadState = 'open' | 'resting' | 'ended';
+export type ThreadState = 'open' | 'ended';
 
 export interface ThreadView {
   readonly kind: string;
@@ -298,7 +291,7 @@ export interface Leave {
 export interface OwnThreads {
   readonly open: (wired: WiredTx, thread: NewThread) => Promise<void>;
 
-  // Starts a stretch of work on an open or resting thread, which opens it. It never gives more than
+  // Starts a stretch of work on an open thread. It never gives more than
   // the kind's column or the starter's, and a thread has one run at a time.
   readonly begin: (wired: WiredTx, threadID: string, run: NewRun) => Promise<void>;
 

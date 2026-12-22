@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
@@ -19,8 +20,12 @@ async function setupTest() {
   // attempt, or asks before each new post.
   const policy = { isBroken: false, asksBeforeNew: false };
 
-  // Each call defines the feature again, as a new process does.
-  const buildPost = () => {
+  // What the service says when nixie asks it whether it has a post.
+  const service: { looked: ProbeResult<null> } = { looked: { kind: 'landed', sent: null } };
+
+  // Each call defines the feature again, as a new process does. A rule given here takes the place of
+  // the one each operation has.
+  const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
       subjects: { record: { shortIDPrefix: 'rec' } },
@@ -90,13 +95,12 @@ async function setupTest() {
     return kit.feature({
       projections: [records],
       operations: {
-        'post.with-key': buildDeliver({ kind: 'with-key', windowMs: 60_000 }),
-        'post.repeatable': buildDeliver({ kind: 'repeatable' }),
-        'post.never-retried': buildDeliver({ kind: 'never' }),
+        'post.with-key': buildDeliver(changedRule ?? { kind: 'with-key', windowMs: 60_000 }),
+        'post.repeatable': buildDeliver(changedRule ?? { kind: 'repeatable' }),
+        'post.never-retried': buildDeliver(changedRule ?? { kind: 'never' }),
 
-        // The service has every post that nixie asks it about.
-        'post.probed': buildDeliver({ kind: 'never' }, () =>
-          Promise.resolve({ kind: 'landed', sent: null }),
+        'post.probed': buildDeliver(changedRule ?? { kind: 'never' }, () =>
+          Promise.resolve(service.looked),
         ),
       },
     });
@@ -130,6 +134,7 @@ async function setupTest() {
     ...testHost,
     buildPost,
     policy,
+    service,
     requests,
     owner,
     post: (text: string, waitForOutcomeMs: number) =>
@@ -152,6 +157,19 @@ async function setupTest() {
     },
     readSend,
 
+    // The database refuses every change to a send under way, until the jam is cleared.
+    jamSends: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_sends before update on kernel_sends when old.state = 'attempting'
+          begin select raise(abort, 'the letterbox is stuck'); end
+        `.execute(KERNEL_OWNER.toTables(tx));
+      }),
+    clearJam: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`drop trigger jam_sends`.execute(KERNEL_OWNER.toTables(tx));
+      }),
+
     // Waits until the send's committed row holds these values.
     sendReaches: (values: Record<string, unknown>) =>
       waitFor(async () => {
@@ -159,8 +177,8 @@ async function setupTest() {
 
         expect(send).toMatchObject(values);
       }),
-    readOpenQuestions: () =>
-      testHost.store.withReadTransaction((tx) =>
+    readOpenQuestions: (host: Pick<typeof testHost, 'store'> = testHost) =>
+      host.store.withReadTransaction((tx) =>
         KERNEL_OWNER.toTables(tx)
           .selectFrom('kernel_questions')
           .select(['reason', 'send_id', 'state'])
@@ -557,5 +575,193 @@ test.each([
       requests: [{ key: `${repeat.actionID}.0`, text: 'north' }],
       questions: [...row.questions],
     });
+  },
+);
+
+test.each([
+  {
+    title: 'asks the owner, and sends nothing more,',
+    operation: 'post.never-retried',
+    requests: 1,
+    outcome: { kind: 'unknown', attempts: 1 },
+  },
+  {
+    title: 'sends again',
+    operation: 'post.repeatable',
+    requests: 2,
+    outcome: { kind: 'done', sent: null, confirmedBy: null },
+  },
+] as const)(
+  'it $title with no restart once the store takes writes again, when it could not record the end of $operation',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const acting = ctx.owner.act(row.operation, { text: 'north' }, { waitForOutcomeMs: 600_000 });
+
+    await waitForQuiet();
+
+    await ctx.jamSends();
+
+    ctx.reply(200);
+
+    await waitForQuiet();
+
+    await ctx.clearJam();
+
+    // Past the wait after work that failed, then past the delay before a send goes again.
+    ctx.clock.advance(30_000);
+
+    await waitForQuiet();
+
+    ctx.clock.advance(30_000);
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    const result = await acting;
+
+    expect({
+      outcome: result.kind === 'sent' ? result.outcome : result,
+      requests: ctx.requests.length,
+    }).toStrictEqual({ outcome: row.outcome, requests: row.requests });
+  },
+);
+
+test.each([
+  { name: 'an attempt was cut', operation: 'post.never-retried', askedAfterMs: 0 },
+  {
+    name: 'the service could not say whether it has the post',
+    operation: 'post.probed',
+    askedAfterMs: 60_000,
+  },
+] as const)(
+  'it asks the owner at once about a send queued as never to repeat when $name, though its operation may now repeat',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.service.looked = { kind: 'unknown' };
+
+    await ctx.owner.act(row.operation, { text: 'north' });
+
+    await waitForQuiet();
+
+    const second = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
+
+    second.clock.advance(row.askedAfterMs);
+
+    await waitForQuiet();
+
+    // Before the delay after which a send that may repeat goes again.
+    const questions = await ctx.readOpenQuestions(second);
+
+    second.clock.advance(30_000);
+
+    await waitForQuiet();
+
+    expect({
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+  },
+);
+
+test.each([
+  {
+    name: 'an operation that could repeat no longer may',
+    operation: 'post.repeatable',
+    changedRule: { kind: 'never' },
+    claimedAtMs: 30_000,
+  },
+  {
+    name: 'the key window it was queued with closes, though its operation has a longer one,',
+    operation: 'post.with-key',
+    changedRule: { kind: 'with-key', windowMs: 600_000 },
+    claimedAtMs: 70_000,
+  },
+] as const)(
+  'it asks the owner, and sends nothing more, when $name as its send waits to go again',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act(row.operation, { text: 'north' });
+
+    await waitForQuiet();
+
+    ctx.reply(500);
+
+    await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
+
+    const second = await ctx.crash([ctx.buildPost(row.changedRule)]);
+
+    second.clock.advance(row.claimedAtMs);
+
+    await waitForQuiet();
+
+    const questions = await ctx.readOpenQuestions(second);
+
+    expect({
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+  },
+);
+
+test.each([
+  {
+    title:
+      'asks the owner, and sends nothing more, when the service could not say whether it has a post',
+    looked: { kind: 'unknown' },
+    questions: ['unknown-send'],
+    requests: 1,
+  },
+  {
+    title: 'sends a post again that the service said it never got',
+    looked: { kind: 'missing' },
+    questions: [],
+    requests: 2,
+  },
+] as const)(
+  'it $title, though its operation may no longer repeat as the post waits to go again',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.service.looked = row.looked;
+
+    // Queued under a rule that allows a repeat, by a start that has one.
+    const first = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
+
+    await first.capability().act('post.probed', { text: 'north' });
+
+    await waitForQuiet();
+
+    ctx.reply(500);
+
+    await waitForQuiet();
+
+    ctx.policy.isBroken = true;
+
+    // Past the time before nixie asks the service about a post.
+    first.clock.advance(60_000);
+
+    await waitForQuiet();
+
+    const waiting = await ctx.readSend(first);
+
+    ctx.policy.isBroken = false;
+
+    const second = await first.crash([ctx.buildPost({ kind: 'never' })]);
+
+    second.clock.advance(1_800_000);
+
+    await waitForQuiet();
+
+    const questions = await ctx.readOpenQuestions(second);
+
+    expect({
+      waiting: waiting.state,
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ waiting: 'queued', questions: [...row.questions], requests: row.requests });
   },
 );

@@ -170,6 +170,8 @@ export async function createSecretsScope<
     readIntoScrub: () => store.withReadTransaction((tx) => secrets.readIntoScrub(toReadTx(tx))),
     erase: (target: { readonly subject: SubjectRef } | { readonly eventID: string }) =>
       store.withWriteTransaction((tx) => log.erase(tx, target, { actorID: 'owner', atMs: 0 })),
+    readPayload: (eventID: string) =>
+      store.withReadTransaction((tx) => log.readPayload(tx, eventID)),
     damage: (eventID: string) => seedDamagedPayload(store, eventID),
 
     // Opens a new event log on the same store and root key, as a start does, and rebuilds the

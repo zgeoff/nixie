@@ -10,9 +10,12 @@ import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '..
 import { buildSendKey } from '../build-send-key.ts';
 import { onlySendPlace } from '../constants.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
+import { isRepeatBarred } from '../decide/is-repeat-barred.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
+import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import { hasOnlyRefusals } from '../has-only-refusals.ts';
+import { parseRetryRule } from '../parse-retry-rule.ts';
 import type { SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
@@ -91,8 +94,22 @@ export async function writeClaim(
     return null;
   }
 
+  const retry = pickRetryRule(parseRetryRule(row), send.retry);
+
+  const isBarred = isRepeatBarred({
+    retry,
+    isFoundMissing: row.found_missing === 1,
+    unknownStreak: row.unknown_streak,
+  });
+
+  if (isBarred) {
+    await writeUnknownForOwner(ktx, deps, row, 'no-retry');
+
+    return null;
+  }
+
   const isKeyClosed = isKeyWindowClosed({
-    retry: send.retry,
+    retry,
     hasOnlyRefusals: hasOnlyRefusals(row),
     firstAttemptAtMs: row.key_first_attempt_at_ms,
     lastAttemptAtMs: row.last_attempt_at_ms,

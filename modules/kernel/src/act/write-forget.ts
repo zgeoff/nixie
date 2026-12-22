@@ -14,7 +14,11 @@ export async function writeForget(
 ): Promise<ForgetResult> {
   const by = { actorID: request.actorID, atMs: request.atMs };
 
-  const erased = await eraseWithCopies(deps, ktx, request.subject, by);
+  const followed = await eraseWithCopies(deps, ktx, request.subject, by);
+
+  const erased = followed.eventIDs;
+  let mayLeaveQuotes = followed.mayLeaveQuotes;
+
   const subjects = await readErasedSubjects(deps, ktx, request.subject, erased);
   const actionIDs = await readSourcedActions(ktx, subjects);
   const readers = await readReadingActions(ktx, subjects);
@@ -39,6 +43,7 @@ export async function writeForget(
     const result = await deps.context.log.erase(ktx.tx, { subject }, by);
 
     erasedResults += result.erasedEventIDs.length > 0 ? 1 : 0;
+    mayLeaveQuotes ||= result.mayLeaveQuotes === true;
 
     cutOff.push(subject);
   }
@@ -56,7 +61,13 @@ export async function writeForget(
     deps.context.grants.abortRunning(cutOff, request.actionID);
   });
 
-  return { erasedEvents: erased.length, erasedResults, withdrawnQuestions, abandonedSends };
+  return {
+    erasedEvents: erased.length,
+    erasedResults,
+    withdrawnQuestions,
+    abandonedSends,
+    ...(mayLeaveQuotes ? { mayLeaveQuotes } : {}),
+  };
 }
 
 interface Eraser {
@@ -64,18 +75,24 @@ interface Eraser {
   readonly atMs: number;
 }
 
+interface ErasedEvents {
+  readonly eventIDs: readonly string[];
+  readonly mayLeaveQuotes: boolean;
+}
+
 async function eraseWithCopies(
   deps: ActDeps,
   ktx: KernelWriteTx,
   subject: SubjectRef,
   by: Eraser,
-): Promise<readonly string[]> {
+): Promise<ErasedEvents> {
   const log = deps.context.log;
 
   const first = await log.erase(ktx.tx, { subject }, by);
 
   const erased = [...first.erasedEventIDs];
   const pending = [...first.erasedEventIDs];
+  let mayLeaveQuotes = first.mayLeaveQuotes === true;
 
   const followed = new Set([`${subject.type}/${subject.id}`]);
 
@@ -102,10 +119,12 @@ async function eraseWithCopies(
 
       erased.push(...next.erasedEventIDs);
       pending.push(...next.erasedEventIDs);
+
+      mayLeaveQuotes ||= next.mayLeaveQuotes === true;
     }
   }
 
-  return erased;
+  return { eventIDs: erased, mayLeaveQuotes };
 }
 
 function collectCopiedFrom(

@@ -1,3 +1,4 @@
+import { runApart } from '../act/run-apart.ts';
 import { systemActor } from '../authoring/system-actor.ts';
 import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
 import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
@@ -69,7 +70,8 @@ const KERNEL_DUE_KINDS = [
   ]),
 ];
 
-// Expires due questions and delivers due notices, then returns when the next of either falls due.
+// Expires due questions, gives the held answers again and delivers due notices, each whether or not
+// another failed, then returns when the next question or notice falls due.
 function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
   const write: KernelContext['write'] = (work) =>
     opened.context.write((ktx) => {
@@ -85,27 +87,32 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
     wakesOn: { kinds: KERNEL_DUE_KINDS },
     work: async (atMs) => {
       const areas = opened.parts();
+      const next: { atMs: number | null } = { atMs: null };
 
-      refuseFenced(fence);
+      const works = [
+        () => areas.questions.expireDue(write),
+        () => areas.questions.runHeld(write),
+        async () => {
+          next.atMs = await write(async (ktx) => {
+            await areas.notices.deliverDue(ktx, atMs);
 
-      await fence.hold(() => areas.questions.expireDue(write));
+            const expiryAtMs = await areas.questions.readNextExpiryAtMs(ktx);
+            const noticeAtMs = await areas.notices.readNextAttemptAtMs(ktx);
 
-      refuseFenced(fence);
+            return pickEarliestMs(expiryAtMs, noticeAtMs);
+          });
+        },
+      ];
 
-      await fence.hold(() => areas.questions.runHeld(write));
+      await runApart(
+        works.map((work) => () => {
+          refuseFenced(fence);
 
-      refuseFenced(fence);
-
-      return fence.hold(() =>
-        write(async (ktx) => {
-          await areas.notices.deliverDue(ktx, atMs);
-
-          const expiryAtMs = await areas.questions.readNextExpiryAtMs(ktx);
-          const noticeAtMs = await areas.notices.readNextAttemptAtMs(ktx);
-
-          return { nextAtMs: pickEarliestMs(expiryAtMs, noticeAtMs) };
+          return fence.hold(work);
         }),
       );
+
+      return { nextAtMs: next.atMs };
     },
   };
 }

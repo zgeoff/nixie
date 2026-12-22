@@ -100,10 +100,7 @@ export async function writeSecretReplace<
     },
   );
 
-  // The log refuses to erase a record it can't open, so a damaged version stays, sealed and unread.
-  if (opened.kind === 'present') {
-    await tx.forget({ type: context.subjectType, id: row.subject_id });
-  }
+  await tx.forget({ type: context.subjectType, id: row.subject_id });
 
   return { kind: 'applied', version };
 }

@@ -230,7 +230,7 @@ test('it adds to a new scrub after a restart the values the log still holds, and
   );
 });
 
-test('it replaces a secret whose current payload is damaged, with no label', async () => {
+test('it replaces a secret whose current payload is damaged, with no label, and erases the damaged one', async () => {
   const ctx = await setupTest();
   const head = await ctx.create('trowel-token-1', 'seed shop');
   const [eventID] = await ctx.readEventIDs();
@@ -240,11 +240,13 @@ test('it replaces a secret whose current payload is damaged, with no label', asy
   const replaced = await ctx.replace(head.ref, 'trowel-token-2', 1);
   const read = await ctx.readSecret(head.ref);
   const list = await ctx.list();
+  const damaged = await ctx.readPayload(eventID ?? '');
 
-  expect({ replaced, read, list }).toStrictEqual({
+  expect({ replaced, read, list, damaged: damaged.kind }).toStrictEqual({
     replaced: { kind: 'applied', version: 2 },
     read: { kind: 'present', value: 'trowel-token-2' },
     list: [{ ref: head.ref, label: null, version: 2, isEnded: false, isTooShortToScrub: false }],
+    damaged: 'erased',
   });
 });
 

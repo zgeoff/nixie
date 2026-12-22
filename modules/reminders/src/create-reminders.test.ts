@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedPayload } from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { Policy, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
@@ -164,6 +164,17 @@ async function setupTest() {
       invariant(set !== undefined, 'a reminder was set');
 
       await seedDamagedPayload(running.host.store, set.event_id);
+    },
+    damageClear: async () => {
+      const set = await running.host.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'reminders.set')
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(running.host.store, set.event_id);
     },
     damageEvent: async (reminderID: string, kind: string) => {
       const row = await running.host.store.withReadTransaction((tx) =>
@@ -1022,6 +1033,22 @@ test('it erases the message of a reminder that came when the owner forgets it', 
   const messages = await ctx.readMessages();
 
   expect(messages).toStrictEqual([]);
+});
+
+test('it says something that quotes a forgotten reminder may stay when its record is damaged', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
+
+  await ctx.damageClear();
+
+  const forgotten = await ctx.forget(set.reminderID);
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'forgotten', mayLeaveQuotes: true },
+    sources: [],
+  });
 });
 
 test('it answers a second forget with not-found', async () => {

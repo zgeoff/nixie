@@ -13,7 +13,7 @@ export async function writeRunStopped(
   facts: DeliveryFacts,
   finishing: Finishing,
 ): Promise<SubjectRef | null> {
-  const run = await writeThreadFinished(tx, facts, finishing);
+  const run = await writeThreadFinished(tx, finishing);
 
   if (run === null || finishing.leave !== 'open') {
     return run;

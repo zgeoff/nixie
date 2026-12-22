@@ -1,8 +1,11 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { EVENTS_OWNER } from './events-owner.ts';
+import { hasContentLeft } from './has-content-left.ts';
+import { LOST_CLEAR, isClearIntact } from './read-envelope.ts';
 
 // Deletes the key, the sealed payload, the attachments and the derived attachments of one event,
-// and keeps its envelope.
+// and keeps its envelope. Clear fields that no longer open give way to a mark that they are lost, so
+// the envelope opens.
 export async function eraseEventRecord(
   tx: WriteTransaction,
   eventID: string,
@@ -12,9 +15,9 @@ export async function eraseEventRecord(
 
   const row = await db
     .selectFrom('events_log')
-    .select('key_id')
+    .select(['key_id', 'clear'])
     .where('event_id', '=', eventID)
-    .where('erased', '=', 0)
+    .where(hasContentLeft)
     .executeTakeFirst();
 
   if (row === undefined) {
@@ -30,7 +33,14 @@ export async function eraseEventRecord(
 
   await db
     .updateTable('events_log')
-    .set({ key_id: null, payload: null, erased: 1, erased_at_ms: erasedAtMs, attachment_count: 0 })
+    .set({
+      key_id: null,
+      payload: null,
+      erased: 1,
+      erased_at_ms: erasedAtMs,
+      attachment_count: 0,
+      ...(isClearIntact(row) ? {} : { clear: LOST_CLEAR }),
+    })
     .where('event_id', '=', eventID)
     .execute();
 }

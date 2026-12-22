@@ -12,7 +12,13 @@ export const forgetInput = z.object(
 const sourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.string() });
 
 export const forgetOutput = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('forgotten'), sources: z.array(sourceSchema) }),
+  z.object({
+    kind: z.literal('forgotten'),
+    sources: z.array(sourceSchema),
+
+    // a damaged record hid what it links to, so something that quotes the message may stay
+    mayLeaveQuotes: z.literal(true).exactOptional(),
+  }),
   z.object({ kind: z.literal('already-forgotten') }),
   z.object({ kind: z.literal('not-found') }),
 ]);

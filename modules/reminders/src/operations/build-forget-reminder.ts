@@ -7,7 +7,13 @@ import type { ReminderOptions, RemindersScope } from '../types.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
 
-const forgetReminderOutput = z.object({ kind: z.literal('forgotten') });
+const forgetReminderOutput = z.object({
+  kind: z.literal('forgotten'),
+
+  // a damaged record hid what it links to, so something that quotes the reminder may stay
+  mayLeaveQuotes: z.literal(true).exactOptional(),
+});
+
 const notFound = z.object({ kind: z.literal('not-found') });
 
 // Erases every event about the reminder, with each copy that names it, such as the message it
@@ -39,9 +45,12 @@ export function buildForgetReminder(
         return refuse({ kind: 'not-found' } as const);
       }
 
-      await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });
+      const erased = await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });
 
-      return done({ kind: 'forgotten' } as const);
+      return done({
+        kind: 'forgotten',
+        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
+      } as const);
     },
   };
 }

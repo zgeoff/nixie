@@ -77,6 +77,17 @@ export const QUESTION_SCHEMAS = {
     expiresAtMs: z.number().nullable(),
     expirySource: z.enum(['operation', 'policy']).nullable(),
   }),
+
+  droppedClear: z.object({
+    // The time an open question has to answer again. An event with none leaves the time as it was.
+    reopened: z
+      .object({
+        atMs: z.number(),
+        expiresAtMs: z.number().nullable(),
+        expirySource: z.enum(['operation', 'policy']).nullable(),
+      })
+      .exactOptional(),
+  }),
   laterPayload: z.object({ note: z.string().exactOptional() }),
   seenClear: z.object({ atMs: z.number() }),
   raisedPayload: z.object({

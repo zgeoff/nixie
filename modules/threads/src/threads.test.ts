@@ -406,7 +406,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.read(current.parts.service.owner, (tx) =>
         tx.db
           .selectFrom('threads_messages')
-          .select(['type', 'state', 'sender_key', 'is_forgotten', 'is_answered'])
+          .select(['type', 'state', 'sender_key', 'is_forgotten'])
           .where('thread_id', '=', threadID)
           .orderBy('seq')
           .execute(),
@@ -598,41 +598,6 @@ test('it starts no step for a message whose source was forgotten, and reads it l
     before: 0,
     transcript: ['forgotten', 'heard: hello', 'ok'],
   });
-});
-
-test('it keeps a question open until the other thread answers it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('home');
-  await ctx.openDesk('task');
-
-  const asked = await ctx.tell('home', 'which bed?', { asks: true, from: { thread: 'task' } });
-
-  await ctx.tell('task', 'the north one', {
-    from: { thread: 'home' },
-    answers: asked.kind === 'accepted' ? asked.messageID : '',
-  });
-
-  await ctx.finishDesk('home', 'ended');
-  await ctx.runDesk();
-
-  const transcript = await ctx.readTranscript('task');
-
-  expect(transcript).toStrictEqual(['heard: the north one', 'ok']);
-});
-
-test('it tells a thread that its question will get no answer once the other thread ends', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('home');
-  await ctx.openDesk('task');
-  await ctx.tell('task', 'which bed?', { asks: true, from: { thread: 'home' } });
-  await ctx.finishDesk('task', 'ended');
-  await ctx.runDesk();
-
-  const transcript = await ctx.readTranscript('home');
-
-  expect(transcript).toStrictEqual(['never answered', 'ok']);
 });
 
 test('it starts no step for a message that wakes later, until its time', async () => {
@@ -1580,7 +1545,6 @@ test('it keeps nothing a step commits after its round is over', async () => {
       state: 'taken',
       sender_key: expect.any(String),
       is_forgotten: 0,
-      is_answered: 0,
     },
   ]);
 });
@@ -1613,7 +1577,6 @@ test('it starts no step for a thread whose cause was stopped before the thread w
       state: 'unread',
       sender_key: expect.any(String),
       is_forgotten: 0,
-      is_answered: 0,
     },
   ]);
 });
@@ -1830,23 +1793,6 @@ test('it keeps no words of a delivery key in the clear once the message is forgo
       is_forgotten: row.is_forgotten,
     })),
   ).toStrictEqual([{ hasWords: false, is_forgotten: 1 }]);
-});
-
-test('it refuses an answer to a question that the receiving thread never asked', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('home');
-  await ctx.openDesk('task');
-  await ctx.openDesk('other');
-
-  const asked = await ctx.tell('home', 'which bed?', { asks: true, from: { thread: 'task' } });
-
-  const answering = ctx.tell('other', 'the north one', {
-    from: { thread: 'home' },
-    answers: asked.kind === 'accepted' ? asked.messageID : '',
-  });
-
-  await expect(answering).rejects.toThrow('which other never asked');
 });
 
 test('it refuses a step a page of its past that starts at another thread', async () => {
@@ -2112,21 +2058,6 @@ test('it gives no step after a stop that leaves the thread ended, and the starte
     task: before,
     home: ['late of another thread: {"kind":"withdrawn"}', 'ok'],
   });
-});
-
-test('it tells a thread nothing of a stop that leaves it resting', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('task');
-  await ctx.beginDesk('task', { runID: 'run-1' });
-  await ctx.stopDesk('task', 'resting');
-  await ctx.beginDesk('task', { runID: 'run-2' });
-  await ctx.tell('task', 'go on');
-  await ctx.runDesk();
-
-  const transcript = await ctx.readTranscript('task');
-
-  expect(transcript).toStrictEqual(['heard: go on', 'ok']);
 });
 
 test('it ends a running action and a running step at once when the run stops', async () => {
@@ -2401,26 +2332,6 @@ test('it begins a run for a message that reaches an open thread between runs', a
   await ctx.runBench();
 
   expect(runs).toStrictEqual([{ type: 'bench.job', id: 'run-2' }]);
-});
-
-test('it leaves a message for a resting thread until its next run', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('job');
-  await ctx.beginDesk('job', { runID: 'run-1' });
-  await ctx.finishDesk('job', 'resting');
-  await ctx.tell('job', 'for tomorrow');
-  await ctx.runDesk();
-
-  const before = ctx.script.heard.length;
-
-  await ctx.beginDesk('job', { runID: 'run-2' });
-  await ctx.runDesk();
-
-  expect({ before, heard: ctx.script.heard }).toStrictEqual({
-    before: 0,
-    heard: [['heard: for tomorrow']],
-  });
 });
 
 test.each([

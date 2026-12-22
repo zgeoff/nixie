@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { ActionResult, OutboxReceipt } from '../types.ts';
+import type { ActionResult, OutboxReceipt, QuestionID } from '../types.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({
@@ -107,6 +110,37 @@ async function setupTest() {
         : [];
     },
     notices: testHost.notices,
+
+    // The database refuses to mark a question expired, whichever part of the kernel tries.
+    jamExpiry: () =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_expiry before update of state on kernel_questions
+          when new.state = 'expired'
+          begin select raise(abort, 'the calendar is torn'); end
+        `.execute(KERNEL_OWNER.toTables(tx));
+      }),
+    pause: () => testHost.capability().act('kernel.pause', {}),
+    resume: () => testHost.capability().act('kernel.resume', {}),
+    approve: async (questionID: QuestionID) => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      const questions = listed.kind === 'done' ? listed.value : [];
+      const description = questions.find((question) => question.id === questionID)?.description;
+
+      const answered = await testHost.capability().act('kernel.answer', {
+        questionID,
+        choice: 'approve',
+        seenDescriptionVersion: description?.kind === 'drawn' ? description.version : null,
+      });
+
+      return answered.kind === 'done' ? answered.value.kind : answered.kind;
+    },
+    readFailingWorkers: async () => {
+      const status = await testHost.capability().act('kernel.status', {});
+
+      return status.kind === 'done' ? status.value.failing : [];
+    },
     recordStatements: () => testHost.store.recordStatements(),
     plant: () => testHost.capability().act('garden.plant', {}),
     weed: () => testHost.capability().act('garden.weed', {}),
@@ -180,6 +214,53 @@ test('#kernel.due tries a waiting notice again at its next try, and not before',
   await ctx.advance(1);
 
   expect({ before, after: ctx.notices.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
+test('#kernel.due gives a held approval again and delivers its late result in a round whose expiry fails', async () => {
+  const ctx = await setupTest();
+
+  await ctx.jamExpiry();
+  await ctx.plant();
+
+  const approved = await ctx.plant();
+
+  invariant(approved.kind === 'asked', 'the rules ask before planting');
+
+  await ctx.pause();
+
+  const answer = await ctx.approve(approved.questionID);
+
+  // The first round that finds the other question due.
+  await ctx.advance(5000);
+  await ctx.resume();
+
+  await waitForQuiet();
+
+  const before = ctx.notices.length;
+
+  // The one round after the failed round's wait.
+  await ctx.advance(1000);
+
+  const failing = await ctx.readFailingWorkers();
+
+  expect({
+    answer,
+    before,
+    results: ctx.notices.map((notice) => notice.result),
+    failing,
+  }).toStrictEqual({
+    answer: 'held',
+    before: 0,
+    results: [{ kind: 'done', actionID: approved.actionID, value: null, sources: [] }],
+    failing: [
+      {
+        worker: 'kernel.due',
+        times: 2,
+        sinceMs: 5000,
+        reason: expect.stringContaining('questions failed to expire'),
+      },
+    ],
+  });
 });
 
 test('#act acts as the feature through its own operation', async () => {

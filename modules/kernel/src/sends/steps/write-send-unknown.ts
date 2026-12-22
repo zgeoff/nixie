@@ -4,8 +4,10 @@ import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, SendID } from '../../types.ts';
 import { defaultSettlesWithinMs, unknownSendChoices } from '../constants.ts';
 import { countScheduledTries } from '../count-scheduled-tries.ts';
+import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import type { UnknownStep } from '../decide/pick-unknown-step.ts';
 import { pickUnknownStep } from '../decide/pick-unknown-step.ts';
+import { parseRetryRule } from '../parse-retry-rule.ts';
 import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
 import { readQuestionDescription } from './read-question-description.ts';
@@ -25,7 +27,7 @@ export async function writeSendUnknown(
     send === undefined
       ? { kind: 'ask', reason: 'no-retry' }
       : pickUnknownStep({
-          retry: send.retry,
+          retry: pickRetryRule(parseRetryRule(row), send.retry),
           hasProbe: send.probe !== undefined,
           streak,
           attempts: countScheduledTries(row),

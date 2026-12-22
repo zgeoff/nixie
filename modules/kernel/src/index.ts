@@ -38,6 +38,7 @@ export type {
   DescriptionField,
   Feature,
   FeatureKit,
+  ForgetResult,
   GrantCapability,
   GrantOptions,
   Host,

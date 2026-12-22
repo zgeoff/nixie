@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -73,6 +74,38 @@ test.each([
   );
 
   expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
+});
+
+test('it says a message that quotes a forgotten one may stay when a record of it was damaged', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.forget': { kind: 'forgotten', sources: [], mayLeaveQuotes: true },
+  });
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const status = await rendered.findByRole('status');
+
+  expect(status).toHaveTextContent(
+    'One of its records was damaged, so a message that quotes it may stay.',
+  );
 });
 
 test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {

@@ -134,7 +134,12 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         );
       }
 
-      queued.set(draft.actionID, { sendID, operation: draft.operation, intent });
+      queued.set(draft.actionID, {
+        sendID,
+        operation: draft.operation,
+        intent,
+        retry: send.retry,
+      });
 
       return sendID;
     },
@@ -171,6 +176,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           ...(uses.length === 0
             ? {}
             : { uses: uses.map((used) => ({ type: used.type, id: used.id })) }),
+          retry: { ...draft.retry },
         },
         payload: { intent: draft.intent },
       });

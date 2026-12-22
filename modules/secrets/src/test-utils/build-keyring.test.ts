@@ -467,7 +467,7 @@ test("it removes a secret whose own sites it can't read, and the ones after it",
   expect(ctx.sent.map((request) => request.url)).toStrictEqual(['https://barn.test/revoke']);
 });
 
-test('it removes a secret whose last value is damaged after the remove, and the one after it', async () => {
+test('it removes a secret whose last value is damaged after the remove, erases it, and removes the one after it', async () => {
   const ctx = await setupTest();
   const shed = await ctx.addServer('shed');
   const barn = await ctx.addServer('barn');
@@ -491,7 +491,16 @@ test('it removes a secret whose last value is damaged after the remove, and the 
   const removed = await ctx.readRemoved();
   const list = await ctx.host.host.readPorts((wired) => ctx.keyring.servers.list({ wired }));
 
-  expect({ removed, list }).toStrictEqual({
+  const damaged = await ctx.host.store.withReadTransaction((tx) =>
+    EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select(['erased', 'payload'])
+      .where('event_id', '=', withdrawn.event_id)
+      .executeTakeFirstOrThrow(),
+  );
+
+  expect({ removed, list, damaged }).toStrictEqual({
+    damaged: { erased: 1, payload: null },
     removed: [
       { ref: shed, outcome: 'unknown' },
       { ref: barn, outcome: 'confirmed' },

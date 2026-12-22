@@ -9,7 +9,8 @@ import { findKeyRingIssue } from '../log/find-key-ring-issue.ts';
 import { readAttachmentOf, readEnvelope, readPayloadOf } from '../log/read-envelope.ts';
 import type { EventRecord } from '../log/write-event-record.ts';
 import { writeEventRecord } from '../log/write-event-record.ts';
-import { applyToProjections, forgetInProjections } from '../projections/apply-to-projections.ts';
+import { applyToProjections } from '../projections/apply-to-projections.ts';
+import { forgetInProjections } from '../projections/forget-in-projections.ts';
 import { writeAbsentProjectionsStale } from '../projections/write-absent-projections-stale.ts';
 import type {
   AttachmentDraft,

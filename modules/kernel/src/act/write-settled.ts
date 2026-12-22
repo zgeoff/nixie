@@ -49,14 +49,17 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
 
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select('routine')
+    .select(['routine', 'is_summary_private'])
     .where('action_id', '=', actionID)
     .executeTakeFirstOrThrow();
 
   const isRoutine = row.routine === 1 && result.kind === 'done';
 
   // Known secrets go before the plain-data check, so the caller and the log get the same result.
-  const kept = pickStoredResult(actionID, scrubResult(result, ktx.scrubText));
+  const kept = pickStoredResult(
+    actionID,
+    markPrivateEnd(scrubResult(result, ktx.scrubText), row.is_summary_private === 1),
+  );
 
   await ktx.append({
     kind: ACTION_SETTLED,
@@ -73,6 +76,13 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
 
   // The caller gets the secret output its operation declares whole; the log keeps only its digests.
   return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
+}
+
+// A refusal or a failure can quote the words of its action, so it is private when they are.
+function markPrivateEnd(result: SettledResult, isSummaryPrivate: boolean): SettledResult {
+  return isSummaryPrivate && (result.kind === 'refused' || result.kind === 'failed')
+    ? { ...result, isPrivate: true }
+    : result;
 }
 
 interface StoredResult {

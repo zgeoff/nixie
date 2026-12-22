@@ -1,5 +1,9 @@
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import {
+  seedDamagedClear,
+  seedDamagedPayload,
+  seedStaleProjections,
+} from '@heynixie/events/test-utils';
 import type {
   Actor,
   InputOf,
@@ -167,6 +171,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
 
     // Flips one bit of an event's sealed payload, as damage on disk would.
     damagePayload: (eventID: string) => seedDamagedPayload(store, eventID),
+
+    // Cuts an event's clear fields short, as damage on disk would.
+    damageClear: (eventID: string) => seedDamagedClear(store, eventID),
 
     // Starts the host again on the same store with every projection due for a rebuild from the log.
     rebuild: async () => {

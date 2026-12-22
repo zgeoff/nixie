@@ -197,9 +197,12 @@ function renderSent(
       text: `The call failed:\n${renderUntrusted(failed.reason, view.fence)}`,
     }))
     .with({ kind: 'unknown' }, () => ({ isError: true, text: UNKNOWN_SEND_TEXT }))
-    .with({ kind: 'abandoned' }, () => ({
+    .with({ kind: 'abandoned' }, (abandoned) => ({
       isError: true,
-      text: 'There will be no further attempts.',
+      text:
+        abandoned.mayHaveGone === true
+          ? `There will be no further attempts. ${UNKNOWN_SEND_TEXT}`
+          : 'There will be no further attempts.',
     }))
     .exhaustive();
 }

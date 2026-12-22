@@ -6,6 +6,7 @@ import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -25,7 +26,8 @@ const opened = css({ borderRadius: 'lg', borderWidth: '1px', padding: '4' });
 // change made since comes back refused as stale, and the item reads again.
 export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const nixie = useNixieClient();
-  const [isForgotten, setForgotten] = useState(false);
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const isForgotten = forgotten !== null;
 
   const read = useQuery({
     ...buildActQuery(nixie, 'memory.recall', {
@@ -41,7 +43,12 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   return (
     <section aria-label="Opened item" className={`${opened} ${pageStyles.stack}`}>
       <h2 className={pageStyles.subheading}>Opened item</h2>
-      {isForgotten ? <p role="status">The item is forgotten.</p> : null}
+      {forgotten === null ? null : (
+        <p role="status">
+          The item is forgotten.
+          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
+        </p>
+      )}
       {!isForgotten && read.isPending ? (
         <p className={pageStyles.muted}>Loading the item…</p>
       ) : null}
@@ -54,8 +61,8 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
       {isForgotten || item === undefined ? null : (
         <MemoryItemBody
           item={item}
-          onForgotten={() => {
-            setForgotten(true);
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
           }}
         />
       )}
@@ -68,7 +75,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
 
 interface MemoryItemBodyProps {
   readonly item: MemoryItem;
-  readonly onForgotten: () => void;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 interface OpenedChange {

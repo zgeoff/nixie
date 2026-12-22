@@ -79,7 +79,7 @@ test('it closes the sandbox when the user interrupts the turn', async () => {
   expect(ctx.guests.log).toStrictEqual(['open bed 1', 'close bed 1']);
 });
 
-test('it closes the sandbox when the run is stopped', async () => {
+test('it closes the sandbox of a stopped run and gives it up', async () => {
   const ctx = await setupTest();
 
   await ctx.plant('peas');
@@ -93,7 +93,7 @@ test('it closes the sandbox when the run is stopped', async () => {
   await ctx.stopRun('peas');
   await ctx.settle();
 
-  expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1']);
+  expect(ctx.guests.log).toStrictEqual(['open peas 1', 'remove peas', 'close peas 1']);
 });
 
 test('it closes the sandbox when nixie is paused during a request', async () => {
@@ -261,7 +261,7 @@ test('it gives up the sandboxes of a thread that ended', async () => {
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1', 'remove peas']);
 });
 
-test('it keeps the sandbox of a thread that rests', async () => {
+test('it keeps the sandbox of a thread that stays open', async () => {
   const ctx = await setupTest();
 
   await ctx.plant('peas');
@@ -270,7 +270,7 @@ test('it keeps the sandbox of a thread that rests', async () => {
 
   await ctx.sayTo('peas', 'Hi.');
   await ctx.settle();
-  await ctx.finish('peas', 'resting');
+  await ctx.finish('peas', 'open');
 
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1']);
 });

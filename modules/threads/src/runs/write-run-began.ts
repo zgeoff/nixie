@@ -12,7 +12,7 @@ export interface Beginning {
   readonly run: NewRun;
 }
 
-// Begins a run on an open or resting thread, which opens it. The run's operations stay inside the
+// Begins a run on an open thread. The run's operations stay inside the
 // kind's column, less what the starter was not given.
 export async function writeRunBegan(
   tx: WriteTx<ThreadsScope>,

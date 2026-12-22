@@ -159,6 +159,12 @@ export interface SendsTables {
 
     // the subjects the action said it uses, as JSON, so a hold on one keeps the send waiting
     uses: string | null;
+
+    // the retry rule the operation had when the send was queued, as JSON, or null when none was kept
+    retry: string | null;
+
+    // 1 while a probe's answer that the last attempt never arrived still holds
+    found_missing: number;
   };
 }
 
@@ -197,6 +203,9 @@ export interface SendClears {
     readonly askedAtMs: number | null;
     readonly approvedAtMs: number | null;
     readonly uses?: readonly SubjectRef[];
+
+    // the operation's rule at the time; a send with none must not repeat
+    readonly retry?: RetryRule;
   };
 
   // the store was restored from a copy taken then, so the send may have gone since
@@ -261,4 +270,5 @@ export interface QueuedSend {
   readonly sendID: SendID;
   readonly operation: string;
   readonly intent: JsonValue;
+  readonly retry: RetryRule;
 }

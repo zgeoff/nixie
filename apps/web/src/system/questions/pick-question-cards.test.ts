@@ -62,6 +62,79 @@ test('it keeps a held approval as held while its question is still open', () => 
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
+test('it asks again when the drawing whose approval nixie held has changed', () => {
+  const approved = buildMockQuestion();
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [approved],
+      [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
+});
+
+test('it takes the new time to answer of a question that asks again, once nixie starts it', () => {
+  const approved = buildMockQuestion();
+
+  const description = {
+    kind: 'drawn',
+    value: { sentence: 'Water every bed', fields: [] },
+    version: 'version-2',
+  } as const;
+
+  const redrawn = buildMockQuestion({ description });
+
+  const renewed = buildMockQuestion({
+    description,
+    expiry: { atMs: 1_800_000_900_000, source: 'policy' },
+  });
+
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [renewed],
+      [redrawn],
+      [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: renewed, outcome: null }]);
+});
+
+test('it keeps the drawing a question asks again with when nixie draws it once more', () => {
+  const value = { sentence: 'Water a bed', fields: [] };
+
+  const approved = buildMockQuestion({
+    description: { kind: 'drawn', value, version: 'version-1' },
+  });
+
+  const shown = buildMockQuestion({ description: { kind: 'drawn', value, version: 'version-2' } });
+
+  const redrawn = buildMockQuestion({
+    description: { kind: 'drawn', value, version: 'version-3' },
+  });
+
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [shown],
+      [{ question: approved, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: shown, outcome: null }]);
+});
+
 test('it says a held approval was released once its question leaves the list', () => {
   const question = buildMockQuestion();
   const answer = { kind: 'held', by: [] } as const;

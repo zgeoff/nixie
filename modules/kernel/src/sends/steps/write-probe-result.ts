@@ -3,6 +3,8 @@ import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ProbeResult } from '../../types.ts';
 import { countScheduledTries } from '../count-scheduled-tries.ts';
 import { pickProbeStep } from '../decide/pick-probe-step.ts';
+import { pickRetryRule } from '../decide/pick-retry-rule.ts';
+import { parseRetryRule } from '../parse-retry-rule.ts';
 import type { SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
@@ -35,7 +37,7 @@ export async function writeProbeResult(
   }
 
   const step = pickProbeStep(found, {
-    retry: send.retry,
+    retry: pickRetryRule(parseRetryRule(row), send.retry),
     attempts: countScheduledTries(row),
     nowMs: ktx.nowMs,
   });

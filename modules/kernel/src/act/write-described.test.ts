@@ -122,16 +122,27 @@ test('it marks the words of a note private when the note is posted, though its i
   });
 });
 
-test('it marks the words of a note private when its apply throws, though its input is not private', async () => {
+test('it marks a note and its result private when its apply throws, though its input is not private', async () => {
   const ctx = await setupTest();
 
   ctx.outside.pinning = () => {
     throw new Error('the door is jammed');
   };
 
-  await ctx.you.act('shed.note', { text: 'the key is under the pot', isPrivate: false });
+  const result = await ctx.you.act('shed.note', {
+    text: 'the key is under the pot',
+    isPrivate: false,
+  });
 
   const read = await ctx.readDescribed();
 
-  expect(read.described).toStrictEqual([{ clear: { isPrivate: true } }]);
+  expect({ result, described: read.described }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'the door is jammed',
+      isPrivate: true,
+    },
+    described: [{ clear: { isPrivate: true } }],
+  });
 });

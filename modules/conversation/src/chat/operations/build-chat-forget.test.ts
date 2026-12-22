@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { seedDamagedPayload } from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { readLogEvents } from '../../test-utils/read-log-events.ts';
@@ -24,6 +24,13 @@ async function setupTest() {
       const event = events.find((logged) => logged.kind === 'threads.delivered');
 
       await seedDamagedPayload(chatHost.store, event?.eventID ?? 'missing');
+    },
+    damageClear: async () => {
+      const events = await readLogEvents(chatHost.store);
+
+      const event = events.find((logged) => logged.kind === 'threads.delivered');
+
+      await seedDamagedClear(chatHost.store, event?.eventID ?? 'missing');
     },
     readDelivered: () => chatHost.readKindPayloads('threads.delivered'),
     readStoredText: () => Buffer.from(chatHost.store.readBytes()).toString('latin1'),
@@ -149,6 +156,23 @@ test('it reports the line of a fresh start as not found, and leaves it in place'
       },
     ],
     erased: [],
+  });
+});
+
+test('it says something that quotes a forgotten message may stay when its record is damaged', async () => {
+  const ctx = await setupTest();
+  const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
+
+  await ctx.damageClear();
+
+  const forgotten = await ctx.owner.act('conversation.forget', {
+    messageID: pickDoneValue(posted).messageID,
+  });
+
+  expect(pickDoneValue(forgotten)).toStrictEqual({
+    kind: 'forgotten',
+    sources: [],
+    mayLeaveQuotes: true,
   });
 });
 

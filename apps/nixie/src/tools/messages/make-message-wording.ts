@@ -1,12 +1,5 @@
 import type { MessageReader, ThreadMessage } from '@heynixie/agent';
-import {
-  findMessageType,
-  lateResult,
-  runStopped,
-  text,
-  unanswered,
-  wakeLimitReached,
-} from '@heynixie/threads';
+import { findMessageType, lateResult, runStopped, text, wakeLimitReached } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import { resolveLateWords } from './resolve-late-words.ts';
@@ -120,10 +113,6 @@ async function resolveWords(
       threadID: reader.threadID,
       listing: reader.findOperation(message.value.operation),
     });
-  }
-
-  if (unanswered.is(message)) {
-    return { text: 'A thread that you asked ended without an answer.', messageType: 'message' };
   }
 
   if (runStopped.is(message)) {

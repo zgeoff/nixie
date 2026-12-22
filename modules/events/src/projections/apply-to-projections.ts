@@ -13,15 +13,3 @@ export async function applyToProjections(
     }
   }
 }
-
-export async function forgetInProjections(
-  tx: WriteTransaction,
-  projections: readonly BoundProjection[],
-  envelope: EventEnvelope,
-): Promise<void> {
-  for (const projection of projections) {
-    if (projection.kinds.includes(envelope.kind)) {
-      await projection.forget(tx, envelope);
-    }
-  }
-}

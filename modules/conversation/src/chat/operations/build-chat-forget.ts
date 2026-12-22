@@ -96,6 +96,7 @@ export function buildChatForget(
               type: copy.type,
               id: copy.id,
             })),
+            ...(one.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
           }))
           .with({ kind: 'already-forgotten' }, { kind: 'not-found' }, (one) => one)
           .exhaustive(),

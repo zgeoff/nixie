@@ -50,3 +50,5 @@ export interface HoldsTables {
     at_ms: number;
   };
 }
+
+export type HeldAnswerRow = HoldsTables['kernel_held_answers'];

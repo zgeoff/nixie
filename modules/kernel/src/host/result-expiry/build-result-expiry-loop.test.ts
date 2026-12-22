@@ -1,10 +1,19 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import {
+  seedAlteredClear,
+  seedDamagedClear,
+  seedDamagedPayload,
+} from '@heynixie/events/test-utils';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
+import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { ActionID } from '../../types.ts';
 
@@ -15,9 +24,11 @@ async function setupTest() {
     migrations: [],
   });
 
+  const SHELF = z.object({ shelf: z.string() });
+
   const count = kit.operation({
     description: 'Counts the tools in the shed.',
-    input: z.object({ shelf: z.string() }),
+    input: SHELF,
     output: z.object({ tools: z.string() }),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Count the tools.', fields: [] }),
@@ -44,8 +55,6 @@ async function setupTest() {
     },
   });
 
-  const jam = { isJammed: false };
-
   const shed = kit.feature({
     operations: { 'shed.count': count, 'shed.order': order },
     projections: [
@@ -55,8 +64,11 @@ async function setupTest() {
         kinds: ['shed.log-written'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
-        forget: () =>
-          jam.isJammed ? Promise.reject(new Error('the shed is jammed')) : Promise.resolve(),
+        forget: (_db, event) => {
+          SHELF.parse(event.clear);
+
+          return Promise.resolve();
+        },
       }),
     ],
   });
@@ -67,6 +79,19 @@ async function setupTest() {
   });
 
   const owner = testHost.capability(['shed.count', 'shed.order', 'kernel.result', 'kernel.forget']);
+
+  // Reads no envelope, so a damaged one stops nothing.
+  const readPresentIDs = (kind: string) =>
+    testHost.store.withReadTransaction(async (tx) => {
+      const rows = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select('event_id')
+        .where('kind', '=', kind)
+        .where('erased', '=', 0)
+        .execute();
+
+      return rows.map((row) => row.event_id);
+    });
 
   return {
     ...testHost,
@@ -85,13 +110,17 @@ async function setupTest() {
       return ordered.actionID;
     },
 
-    // A shed log entry that repeats what an action returned.
-    quote: (actionID: string) =>
+    // A shed log entry that repeats what each action returned.
+    quote: (...actionIDs: readonly string[]) =>
       testHost.write(shed, (tx) =>
         tx.append({
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
-          references: [{ role: 'quotes', target: { type: 'kernel.action', id: actionID } }],
+          references: actionIDs.map((id) => ({
+            role: 'quotes',
+            target: { type: 'kernel.action', id },
+          })),
+          clear: { shelf: 'north' },
           payload: { text: 'the count said 3' },
         }),
       ),
@@ -102,16 +131,48 @@ async function setupTest() {
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
           references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          clear: { shelf: 'north' },
           payload: { text: 'the count said 3' },
         }),
       ),
+
+    // The shed log entries still there, damaged ones among them.
+    readLogIDs: () => readPresentIDs('shed.log-written'),
+    readReports: async () => {
+      const eventIDs = await readPresentIDs('kernel.worker-failed');
+
+      return readTestKernel(testHost, async (context, ktx) => {
+        const payloads = await context.log.readPayloads(ktx.tx, eventIDs);
+
+        return [...payloads.values()];
+      });
+    },
+    readSettledID: async (actionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('settled_event_id')
+          .where('action_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      invariant(row.settled_event_id !== null, 'the count has settled');
+
+      return row.settled_event_id;
+    },
     readExpired: (eventIDs: readonly string[]) =>
       testHost.read(shed, (tx) => tx.readExpired(eventIDs)),
     forget: (subject: SubjectRef) =>
       testHost.write(shed, (tx) => tx.forget({ type: 'shed.log', id: subject.id })),
-    jam: () => {
-      jam.isJammed = true;
-    },
+
+    // The database refuses every change to the event.
+    jamEvent: (eventID: string) =>
+      testHost.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_event before update on events_log when old.event_id = ${sql.lit(eventID)}
+          begin select raise(abort, 'the shed is jammed'); end
+        `.execute(EVENTS_OWNER.toTables(tx));
+      }),
     readResult: async (actionID: ActionID) => {
       const read = await owner.act('kernel.result', { actionID });
 
@@ -192,6 +253,121 @@ test('it erases what quotes an expired result', async () => {
 
   expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
 });
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+  { damaged: 'clear fields that still parse', seed: seedAlteredClear },
+])(
+  'it erases each old result but leaves an event that quotes one and has damaged $damaged, and logs it once',
+  async (row) => {
+    const ctx = await setupTest();
+    const north = await ctx.count('north');
+    const quote = await ctx.quote(north);
+
+    await ctx.quote(north);
+
+    ctx.clock.advance(1);
+
+    const south = await ctx.count('south');
+
+    await row.seed(ctx.store, quote.eventID);
+
+    ctx.clock.advance(31_536_000_000);
+
+    await ctx.runWorker('kernel.result-expiry');
+    await ctx.runWorker('kernel.result-expiry');
+
+    const results = [await ctx.readResult(north), await ctx.readResult(south)];
+
+    const left = await ctx.readLogIDs();
+    const reports = await ctx.readReports();
+
+    expect({ results: results.map((result) => result?.kind), left, reports }).toStrictEqual({
+      results: ['failed', 'failed'],
+      left: [quote.eventID],
+      reports: [
+        {
+          kind: 'present',
+          payload: {
+            reason: `these records could not be erased, so the old results in them stay: ${quote.eventID}`,
+          },
+        },
+      ],
+    });
+  },
+);
+
+test('it logs a damaged event once when it quotes old results of two batches', async () => {
+  const ctx = await setupTest();
+
+  const actionIDs: string[] = [];
+
+  // One more than a batch erases.
+  for (let index = 0; index <= 100; index += 1) {
+    const actionID = await ctx.count('north');
+
+    actionIDs.push(actionID);
+    ctx.clock.advance(1);
+  }
+
+  const quote = await ctx.quote(actionIDs.at(0) ?? '', actionIDs.at(-1) ?? '');
+
+  await seedDamagedPayload(ctx.store, quote.eventID);
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const reports = await ctx.readReports();
+
+  expect(reports).toHaveLength(1);
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload, settled: 'damaged' },
+  { damaged: 'clear fields that still parse', seed: seedAlteredClear, settled: 'present' },
+])(
+  'it leaves an old result whose own record has damaged $damaged, erases the others, and logs it once',
+  async (row) => {
+    const ctx = await setupTest();
+    const north = await ctx.count('north');
+
+    ctx.clock.advance(1);
+
+    const south = await ctx.count('south');
+    const damagedID = await ctx.readSettledID(north);
+
+    await row.seed(ctx.store, damagedID);
+
+    ctx.clock.advance(31_536_000_000);
+
+    await ctx.runWorker('kernel.result-expiry');
+    await ctx.runWorker('kernel.result-expiry');
+
+    const reports = await ctx.readReports();
+    const settled = await ctx.readActionPayloads(north);
+    const result = await ctx.readResult(south);
+
+    expect({ reports, settled: settled.settled?.kind, south: result }).toStrictEqual({
+      reports: [
+        {
+          kind: 'present',
+          payload: {
+            reason: `these records could not be erased, so the old results in them stay: ${damagedID}`,
+          },
+        },
+      ],
+      settled: row.settled,
+      south: {
+        kind: 'failed',
+        actionID: south,
+        reason:
+          'the result of this action expired: it is old enough that it was removed, which is no error',
+      },
+    });
+  },
+);
 
 test('it leaves a copy that a feature kept of an expired result, until a forget of the action', async () => {
   const ctx = await setupTest();
@@ -276,33 +452,53 @@ test('it clears the write-ahead log once, after the last batch', async () => {
   expect(checkpoints).toStrictEqual([true]);
 });
 
-test('it clears the write-ahead log of the batches before one that fails', async () => {
-  const ctx = await setupTest();
+type Setup = Awaited<ReturnType<typeof setupTest>>;
 
-  for (let count = 0; count < 100; count += 1) {
-    await ctx.count(`shelf ${count}`);
-  }
+type EventSeed = (ctx: Setup, actionID: string) => Promise<string>;
 
-  ctx.clock.advance(1);
+test.each([
+  {
+    name: 'an old result',
+    seed: ((ctx, actionID) => ctx.readSettledID(actionID)) satisfies EventSeed,
+  },
+  {
+    name: 'an event that quotes one',
+    seed: (async (ctx, actionID) => {
+      const quote = await ctx.quote(actionID);
 
-  const last = await ctx.count('north');
+      return quote.eventID;
+    }) satisfies EventSeed,
+  },
+])(
+  'it ends the round when the store fails to erase $name, and clears the write-ahead log of the batches before',
+  async (row) => {
+    const ctx = await setupTest();
 
-  await ctx.quote(last);
+    for (let count = 0; count < 100; count += 1) {
+      await ctx.count(`shelf ${count}`);
+    }
 
-  ctx.jam();
-  ctx.clock.advance(31_536_000_000);
+    ctx.clock.advance(1);
 
-  const statements = ctx.store.recordStatements();
+    const last = await ctx.count('north');
+    const eventID = await row.seed(ctx, last);
 
-  const [round] = await Promise.allSettled([ctx.runWorker('kernel.result-expiry')]);
+    await ctx.jamEvent(eventID);
 
-  const checkpoints = statements.filter((statement) => statement.sql.includes('wal_checkpoint'));
+    ctx.clock.advance(31_536_000_000);
 
-  expect({ round: round.status, checkpoints: checkpoints.length }).toStrictEqual({
-    round: 'rejected',
-    checkpoints: 1,
-  });
-});
+    const statements = ctx.store.recordStatements();
+
+    const [round] = await Promise.allSettled([ctx.runWorker('kernel.result-expiry')]);
+
+    const checkpoints = statements.filter((statement) => statement.sql.includes('wal_checkpoint'));
+
+    expect({ round: round.status, checkpoints: checkpoints.length }).toStrictEqual({
+      round: 'rejected',
+      checkpoints: 1,
+    });
+  },
+);
 
 test('it leaves the write-ahead log alone when no result is due', async () => {
   const ctx = await setupTest();

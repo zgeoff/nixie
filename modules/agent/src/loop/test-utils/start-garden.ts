@@ -265,8 +265,8 @@ export async function startGarden(options: GardenOptions = {}) {
         parts.work.begin(wired, threadID, { run: { type: 'garden.season', id: runID } }),
       ),
     stopRun: (threadID: string) =>
-      write((wired) => parts.work.stop(wired, threadID, { leave: 'resting' })),
-    finish: (threadID: string, leave: 'ended' | 'resting') =>
+      write((wired) => parts.work.stop(wired, threadID, { leave: 'ended' })),
+    finish: (threadID: string, leave: 'ended' | 'open') =>
       write((wired) => parts.work.finish(wired, threadID, { leave })),
     interrupt: () => write((wired) => parts.work.interrupt(wired, 'bed')),
     interruptByName: () => testHost.capability().actByName('agent.interrupt', { threadID: 'bed' }),

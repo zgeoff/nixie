@@ -1,6 +1,5 @@
 import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
-import type { Expiry } from './decisions/pick-expiry.ts';
-import { pickExpiry } from './decisions/pick-expiry.ts';
+import { pickRestartedExpiry } from './decisions/pick-restarted-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import type { QuestionRow } from './types.ts';
 
@@ -17,7 +16,7 @@ export async function writeLater(
   row: QuestionRow,
   later: Later,
 ): Promise<void> {
-  const expiry = pickLaterExpiry(row, later.untilMs);
+  const expiry = pickRestartedExpiry(row, later.untilMs);
 
   // The note is the user's own words, so it stays sealed, and a forget of the action erases it.
   await ktx.append({
@@ -36,16 +35,4 @@ export async function writeLater(
 
   await parts().notices.take(ktx, actionID);
   await parts().notices.notifyLate(ktx, actionID);
-}
-
-// The policy's limit is a length of time, counted from when the question was last put to the user.
-function pickLaterExpiry(row: QuestionRow, untilMs: number): Expiry | null {
-  const askedAtMs = row.later_until_ms ?? row.raised_at_ms;
-
-  const policyAtMs =
-    row.expires_at_ms === null || row.expiry_source !== 'policy'
-      ? null
-      : untilMs + row.expires_at_ms - askedAtMs;
-
-  return pickExpiry({ operationAtMs: row.deadline_ms, policyAtMs });
 }

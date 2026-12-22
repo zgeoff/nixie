@@ -6,6 +6,7 @@ import { askChoices, attemptChoices } from '../constants.ts';
 import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readQuestionDescription } from './read-question-description.ts';
+import { scrubField } from './scrub-field.ts';
 
 // The rules asked before an attempt, or an attempt asked the user with NeedsUserError.
 export type HeldAttempt =
@@ -68,7 +69,11 @@ function scrubHeld(held: HeldAttempt, scrubText: KernelWriteTx['scrubText']): He
   return match(held)
     .returnType<HeldAttempt>()
     .with({ kind: 'ruling' }, (ruling) => ruling)
-    .with({ kind: 'asked' }, (asked) => ({ ...asked, sentence: scrubText(asked.sentence) }))
+    .with({ kind: 'asked' }, (asked) => ({
+      ...asked,
+      sentence: scrubText(asked.sentence),
+      fields: asked.fields.map((field) => scrubField(field, scrubText)),
+    }))
     .exhaustive();
 }
 

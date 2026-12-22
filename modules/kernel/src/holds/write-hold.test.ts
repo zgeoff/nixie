@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { sql } from 'kysely';
 import type { SubjectRef } from '../core-tier/types.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { WriteTx } from '../types.ts';
@@ -23,6 +26,8 @@ async function setupTest() {
 
   const asks = new Set<string>();
 
+  // How long the rules give each question, or null for no limit.
+  const rules: { limitMs: number | null } = { limitMs: null };
   const build = () => buildTestPump(outside);
   const pump = build();
 
@@ -33,6 +38,7 @@ async function setupTest() {
       Promise.resolve({
         kind: input.check.kind === 'new' && asks.has(input.operation) ? 'ask' : 'allow',
         reason: { text: 'as set', credits: [] },
+        ...(rules.limitMs === null ? {} : { expiresAtMs: input.atMs + rules.limitMs }),
       }),
   });
 
@@ -46,10 +52,10 @@ async function setupTest() {
     await tx.append({ kind: 'pump.job-opened', subject: job });
   });
 
-  const readCard = async () => {
+  const readCard = async (index = 0) => {
     const asked = await running.host.capability().act('kernel.questions', { state: 'open' });
 
-    const question = asked.kind === 'done' ? asked.value[0] : undefined;
+    const question = asked.kind === 'done' ? asked.value[index] : undefined;
 
     if (question?.description.kind !== 'drawn') {
       return null;
@@ -58,13 +64,21 @@ async function setupTest() {
     return { questionID: question.id, seenDescriptionVersion: question.description.version };
   };
 
+  const readExpiry = async () => {
+    const asked = await running.host.capability().act('kernel.questions', { state: 'open' });
+
+    return asked.kind === 'done' ? (asked.value[0]?.expiry ?? null) : null;
+  };
+
   return {
     job,
     engine,
     outside,
     clock: first.clock,
-    askAbout: (operation: string) => {
+    askAbout: (operation: string, limitMs: number | null = null) => {
       asks.add(operation);
+
+      rules.limitMs = limitMs;
     },
     hold: (subject: typeof job | typeof engine, reason: string) =>
       inPump((tx) => tx.hold(subject, reason)),
@@ -84,8 +98,10 @@ async function setupTest() {
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
     writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
-    answer: async (choice: 'approve' | 'reject') => {
-      const card = await readCard();
+
+    // Answers the open card at the index, the oldest first.
+    answer: async (choice: 'approve' | 'reject', index = 0) => {
+      const card = await readCard(index);
 
       if (card === null) {
         throw new Error('no question is open');
@@ -96,6 +112,28 @@ async function setupTest() {
       return answered.kind === 'done' ? answered.value : answered;
     },
     readCard,
+    readExpiry,
+
+    // The database refuses to let go of the approval that was held first.
+    jamOldestAnswer: () =>
+      running.host.store.withWriteTransaction(async (tx) => {
+        await sql`
+          create trigger jam_answer before delete on kernel_held_answers
+          when old.at_ms = (select min(at_ms) from kernel_held_answers)
+          begin select raise(abort, 'the valve is stuck'); end
+        `.execute(KERNEL_OWNER.toTables(tx));
+      }),
+    putOff: async (laterUntilMs: number) => {
+      const card = await readCard();
+
+      if (card === null) {
+        throw new Error('no question is open');
+      }
+
+      await running.host
+        .capability()
+        .act('kernel.answer', { choice: 'later', laterUntilMs, ...card });
+    },
 
     // When the user approved each action that its caller heard of late.
     listApprovalTimes: () =>
@@ -110,6 +148,20 @@ async function setupTest() {
     restart: async () => {
       running.host = await running.host.restart([build()]);
     },
+    rebuild: async () => {
+      await seedStaleProjections(running.host.store);
+
+      running.host = await running.host.restart([build()]);
+    },
+    readRows: () =>
+      running.host.store.withReadTransaction(async (tx) => {
+        const db = KERNEL_OWNER.toTables(tx);
+
+        return {
+          questions: await db.selectFrom('kernel_questions').selectAll().execute(),
+          heldAnswers: await db.selectFrom('kernel_held_answers').selectAll().execute(),
+        };
+      }),
     crash: async () => {
       running.host = await running.host.crash([build()]);
     },
@@ -333,10 +385,10 @@ test('it runs a held approval after a restart', async () => {
   expect(before).toStrictEqual([]);
 });
 
-test('it asks again when the card changed while the approval was held', async () => {
+test('it asks again, with the full time to answer, when the card changed while the approval was held', async () => {
   const ctx = await setupTest();
 
-  ctx.askAbout('pump.sow');
+  ctx.askAbout('pump.sow', 60_000);
 
   await ctx.act('pump.sow', 'beans');
   await ctx.hold(ctx.job, 'limit');
@@ -344,16 +396,131 @@ test('it asks again when the card changed while the approval was held', async ()
 
   ctx.outside.sentence = 'Tend twice';
 
+  // Past the time the question had.
+  ctx.clock.advance(90_000);
+
+  await waitForQuiet();
+
+  const releasedAtMs = ctx.clock.now();
+
   await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  ctx.clock.advance(59_999);
+
+  await waitForQuiet();
+
+  const expiry = await ctx.readExpiry();
+
+  ctx.clock.advance(1);
 
   await waitForQuiet();
 
   const card = await ctx.readCard();
 
-  expect({ sown: ctx.outside.sown, isOpen: card !== null }).toStrictEqual({
+  expect({ sown: ctx.outside.sown, expiry, card }).toStrictEqual({
     sown: [],
-    isOpen: true,
+    expiry: { atMs: releasedAtMs + 60_000, source: 'policy' },
+    card: null,
   });
+});
+
+test('it asks again, with the full time to answer, when a restore drops the held approval, and keeps that through a rebuild', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow', 60_000);
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.answer('approve');
+
+  // Past the time the question had.
+  ctx.clock.advance(90_000);
+
+  await waitForQuiet();
+
+  const restoredAtMs = ctx.clock.now();
+
+  await ctx.writeRestored();
+
+  await waitForQuiet();
+
+  const live = await ctx.readRows();
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readRows();
+
+  await ctx.resume();
+  await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  const expiry = await ctx.readExpiry();
+
+  expect({ sown: ctx.outside.sown, expiry, rebuilt }).toStrictEqual({
+    sown: [],
+    expiry: { atMs: restoredAtMs + 60_000, source: 'policy' },
+    rebuilt: live,
+  });
+});
+
+test('it runs the other held approvals when nixie fails to give one of them again', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.act('pump.sow', 'beans');
+  await ctx.answer('approve');
+
+  ctx.clock.advance(1);
+
+  await ctx.act('pump.sow', 'peas');
+
+  const second = await ctx.answer('approve', 1);
+
+  await ctx.jamOldestAnswer();
+
+  await waitForQuiet();
+
+  await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  expect({ second: second.kind, sown: ctx.outside.sown }).toStrictEqual({
+    second: 'held',
+    sown: ['peas'],
+  });
+});
+
+test('it gives a question that asked again its own length of time when the user puts it off', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow', 60_000);
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.answer('approve');
+
+  ctx.outside.sentence = 'Tend twice';
+
+  ctx.clock.advance(90_000);
+
+  await waitForQuiet();
+
+  await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  const untilMs = ctx.clock.now() + 200_000;
+
+  await ctx.putOff(untilMs);
+
+  const expiry = await ctx.readExpiry();
+
+  expect(expiry).toStrictEqual({ atMs: untilMs + 60_000, source: 'policy' });
 });
 
 test('it lets the user reject after approving held work', async () => {

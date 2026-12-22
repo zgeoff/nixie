@@ -19,6 +19,8 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-action-input-event', up: addActionInputEvent },
   { name: 'drop-question-description', up: dropQuestionDescription },
   { name: 'add-past-holds', up: addPastHolds },
+  { name: 'add-question-asked-at', up: addQuestionAskedAt },
+  { name: 'add-send-retry', up: addSendRetry },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -158,4 +160,21 @@ async function addActionInputEvent(db: Kysely<unknown>): Promise<void> {
 // A question's description stays sealed in the event that raised it, so no table copies it.
 async function dropQuestionDescription(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable('kernel_questions').dropColumn('description_json').execute();
+}
+
+// The projection's new version fills it for every question at the next start.
+async function addQuestionAskedAt(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .alterTable('kernel_questions')
+    .addColumn('asked_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+}
+
+async function addSendRetry(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_sends').addColumn('retry', 'text').execute();
+
+  await db.schema
+    .alterTable('kernel_sends')
+    .addColumn('found_missing', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
 }

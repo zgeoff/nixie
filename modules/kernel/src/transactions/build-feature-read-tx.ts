@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
 import { RESULT_EXPIRY_ACTOR } from '../act/constants.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
+import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -84,22 +85,34 @@ async function openPayloads(
     return new Map();
   }
 
-  await readOwnEnvelopes(tx, scope, eventIDs);
+  // A damaged envelope can't say who owns its event, which then reads as damaged and shows nothing.
+  const found = await readIntactEnvelopes(scope.log, tx, eventIDs);
+
+  const damagedIDs = new Set(found.damagedIDs);
+
+  takeOwned(
+    scope,
+    new Map(found.envelopes.map((envelope) => [envelope.eventID, envelope])),
+    eventIDs.filter((eventID) => !damagedIDs.has(eventID)),
+  );
 
   const reads = await scope.log.readPayloads(tx, eventIDs);
 
-  return new Map([...reads].map(([eventID, read]) => [eventID, toPayloadOpened(eventID, read)]));
+  return new Map(
+    [...reads].map(([eventID, read]) => [
+      eventID,
+      damagedIDs.has(eventID)
+        ? { kind: 'damaged', detail: `the record of ${eventID} could not be opened` }
+        : toPayloadOpened(eventID, read),
+    ]),
+  );
 }
 
-// One envelope for each ID given, in that order. Throws, and counts no source as read, unless the
-// feature owns them all.
-async function readOwnEnvelopes(
-  tx: ReadTransaction,
+function takeOwned(
   scope: FeatureTxScope,
+  envelopes: ReadonlyMap<string, EventEnvelope>,
   eventIDs: readonly string[],
-): Promise<EventEnvelope[]> {
-  const envelopes = await scope.log.readEnvelopes(tx, eventIDs);
-
+): EventEnvelope[] {
   const owned = eventIDs.map((eventID) => getOwnEnvelope(scope, envelopes, eventID));
 
   for (const envelope of owned) {
@@ -180,6 +193,18 @@ async function openAttachment(
     kind: 'damaged',
     detail: read.kind === 'missing' ? `the attachment ${attachmentID} is missing` : read.detail,
   };
+}
+
+// One envelope for each ID given, in that order. Throws, and counts no source as read, unless the
+// feature owns them all.
+async function readOwnEnvelopes(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventIDs: readonly string[],
+): Promise<EventEnvelope[]> {
+  const envelopes = await scope.log.readEnvelopes(tx, eventIDs);
+
+  return takeOwned(scope, envelopes, eventIDs);
 }
 
 // The log keeps who erased each event, and the result expiry erases as an actor of its own.

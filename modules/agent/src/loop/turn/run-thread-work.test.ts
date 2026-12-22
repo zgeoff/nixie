@@ -1544,7 +1544,7 @@ test("it ends a run's open turn once the thread works for its next run, and tell
 
   await ctx.sayTo('tide', 'Check the tide for run one.');
   await ctx.settle();
-  await ctx.stopRun('tide');
+  await ctx.finish('tide', 'open');
   await ctx.plantAgain('tide', 'run-tide-2');
   await ctx.sayTo('tide', 'Check the tide for run two.');
   await ctx.settle();

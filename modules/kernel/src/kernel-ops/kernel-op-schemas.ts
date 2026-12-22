@@ -64,6 +64,7 @@ const actionResult = z.discriminatedUnion('kind', [
     actionID,
     refusal: z.unknown(),
     sentence: z.string().exactOptional(),
+    isPrivate,
   }),
   z.object({ kind: z.literal('denied'), actionID, reason: rulingReason }),
   z.object({
@@ -99,7 +100,7 @@ const actionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('invalid'), issues }),
   z.object({ kind: z.literal('unreachable'), operation: z.string() }),
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),
-  z.object({ kind: z.literal('failed'), actionID, reason: z.string() }),
+  z.object({ kind: z.literal('failed'), actionID, reason: z.string(), isPrivate }),
   z.object({ kind: z.literal('stopped'), hasBegun: z.boolean() }),
   z.object({ kind: z.literal('diverged'), operation: z.string(), once: z.string() }),
 ]) satisfies z.ZodType<ActionResult>;
@@ -389,6 +390,7 @@ export const KERNEL_OP_SCHEMAS = {
     erasedResults: z.int(),
     withdrawnQuestions: z.int(),
     abandonedSends: z.int(),
+    mayLeaveQuotes: z.literal(true).exactOptional(),
   }) satisfies z.ZodType<ForgetResult>,
 };
 

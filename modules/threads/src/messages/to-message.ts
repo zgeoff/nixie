@@ -21,7 +21,6 @@ export function toMessage(
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
     ...(typeof dueAtMs === 'number' ? { dueAtMs } : {}),
     from: toSender(row),
-    answers: row.answers,
     [typeKey]: types.get(row.type) ?? null,
   };
 }
