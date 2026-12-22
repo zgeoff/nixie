@@ -93,9 +93,10 @@ async function setupTest() {
     },
 
     readWithWord: async (word: string) => {
+      // Read before the searches, whose own input holds the word.
+      const activity = await you.act('kernel.activity', {});
       const found = await assistant.act('kernel.activity', { query: word });
       const notes = await assistant.act('notebook.find', { text: word });
-      const activity = await you.act('kernel.activity', {});
 
       invariant(found.kind === 'done', `the activity search ended ${found.kind}`);
       invariant(notes.kind === 'done', `the note search ended ${notes.kind}`);
