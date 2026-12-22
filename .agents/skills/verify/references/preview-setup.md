@@ -6,7 +6,7 @@ commit.
 The preview service comments a link on each pull request. Your first `bun verify attach` opens that
 link, and opening it starts a build of the head commit in an imp, a small VM, on the preview
 machine. The preview keeps one imp per pull request, so you share its data only with whoever else
-opens this pull request's preview.
+opens this pull request's preview. The image runs on an x64 machine only.
 
 ## Set it up
 
