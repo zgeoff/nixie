@@ -186,7 +186,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/async": "workspace:*",
         "@heynixie/testing": "workspace:*",
         "@impz/testing": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1246,7 +1245,6 @@
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/async": "workspace:*",
         "@heynixie/db": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
