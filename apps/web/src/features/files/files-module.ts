@@ -8,6 +8,7 @@ export const filesModule: WebModule = {
   name: 'files',
   watches: [{ eventKindPrefix: 'events.erased', operations: ['files.open'] }],
   erasingOperations: ['code.forget'],
+  programOperations: ['code.run'],
   FileView: SentFile,
   SourceOffer: CodeRunOffers,
 };

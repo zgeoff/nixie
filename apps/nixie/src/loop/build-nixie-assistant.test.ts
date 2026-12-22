@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { QuestionID } from '@heynixie/kernel';
+import type { ActionID, QuestionID } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -291,6 +291,63 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }));
     },
     readRequestCount: () => testHost.scripted.requests.length,
+
+    askToRunCode: async (program: string) => {
+      const asked = await coder(CONVERSATION_THREAD_ID).act('code.run', {
+        language: 'bash',
+        program,
+      });
+
+      invariant(asked.kind === 'asked', `your ask rule asks before a code run, got ${asked.kind}`);
+
+      return asked.actionID;
+    },
+    readInput: async (actionID: ActionID) => {
+      const read = await readYou().act('kernel.result', { actionID });
+
+      invariant(read.kind === 'done', `the result read ended ${read.kind}`);
+
+      return read.value.input;
+    },
+
+    // The code runs that a task finds in the activity by these words.
+    readCodeRunsAsTask: async (query: string) => {
+      const found = await nixie.host
+        .capability(nixie.actors.assistant, ['kernel.activity'], {
+          cause: [{ type: 'threads.thread', id: 'tasks/other' }],
+        })
+        .act('kernel.activity', { query });
+
+      invariant(found.kind === 'done', `the activity read ended ${found.kind}`);
+
+      return found.value.records
+        .filter((record) => record.operation === 'code.run')
+        .map((record) => record.summary);
+    },
+
+    // Whether each of your own reads of an action is marked as one that changes nothing, once ended.
+    readResultReadMarks: async (count: number) => {
+      const reads = new Set<string>();
+
+      const marks: unknown[] = [];
+
+      for await (const event of nixie.you.follow(0, new AbortController().signal)) {
+        if (event.clear['operation'] === 'kernel.result') {
+          reads.add(event.subject.id);
+        }
+
+        if (event.kind === 'kernel.action-settled' && reads.has(event.subject.id)) {
+          marks.push(event.clear['routine']);
+        }
+
+        if (marks.length === count) {
+          break;
+        }
+      }
+
+      return marks;
+    },
+
     remember: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -1505,4 +1562,55 @@ test("it leaves a forgotten reminder's words out of the conversation's next requ
     asks: nextRequest.includes('Anything else?'),
     remindsOfPlumber: nextRequest.includes('Call the plumber'),
   }).toStrictEqual({ asks: true, remindsOfPlumber: false });
+});
+
+test('it shows you the program of a code run before you approve it, and keeps it from every search a task makes', async () => {
+  const ctx = await setupTest([{ text: 'It ran.' }]);
+
+  await ctx.writeAskRule('ask code', 'code.run');
+
+  const actionID = await ctx.askToRunCode('write prices.csv marrow');
+  const waiting = await ctx.readInput(actionID);
+  const foundWaiting = await ctx.readCodeRunsAsTask('marrow');
+
+  await ctx.approveOpenQuestion();
+
+  const summary = {
+    sentence: 'Run a bash program in a sandbox with no network',
+    fields: [
+      {
+        label: 'Runs in',
+        value: 'a new code sandbox from the code image that nixie destroys when the call returns',
+      },
+      { label: 'Network', value: 'none' },
+      { label: 'Credentials', value: 'none' },
+      { label: 'Input files', value: 'None' },
+    ],
+  };
+
+  expect({
+    waiting,
+    foundWaiting,
+    foundByProgram: await ctx.readCodeRunsAsTask('marrow'),
+    foundBySummary: await ctx.readCodeRunsAsTask('sandbox image'),
+  }).toStrictEqual({
+    waiting: { kind: 'present', value: { language: 'bash', program: 'write prices.csv marrow' } },
+    foundWaiting: [],
+    foundByProgram: [],
+    foundBySummary: [summary],
+  });
+});
+
+test('it marks your read of an action as one that changes nothing, so an open row never reads itself again', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeAskRule('ask code', 'code.run');
+
+  const actionID = await ctx.askToRunCode('echo marrow');
+
+  await ctx.readInput(actionID);
+
+  const marks = await ctx.readResultReadMarks(1);
+
+  expect(marks).toStrictEqual([true]);
 });

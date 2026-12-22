@@ -81,6 +81,10 @@ export interface WebModule {
   // about one says that backups made before it keep the text.
   readonly erasingOperations?: readonly OperationName[];
 
+  // The operations of this module's feature that run a program. The card that asks about one keeps
+  // the program out of its fields and shows it in a closed part, "What nixie will run".
+  readonly programOperations?: readonly OperationName[];
+
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 
