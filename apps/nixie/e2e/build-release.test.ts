@@ -48,10 +48,11 @@ test('it reads the model guest beside the bundled command, then reaches impd, wh
   const ctx = await setupTest();
   const result = await ctx.startWithModel();
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 1,
     stdout: expect.stringMatching(
       /^refused model: ECONNREFUSED: [^\n]*; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model\n$/u,
     ),
+    stderr: '',
   });
 });

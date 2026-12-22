@@ -27,7 +27,7 @@ async function setupTest() {
         ready: { stdout: /^serving /u },
       }),
 
-    // Runs nixie start to its exit, so a second nixie that starts holds the test to the lane's limit.
+    // A second nixie that wrongly starts never exits, and run stops it only at a time limit.
     runSecondStart: () =>
       run(program.command, {
         args: ['start'],
