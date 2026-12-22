@@ -475,6 +475,24 @@ test.each<{ step: CodeStep; program: string; thrown: unknown; code: string }>([
   },
 );
 
+test('it reports the exit code of a set-up that fails', async () => {
+  const ctx = await setupTest();
+
+  const runCommand = ctx.fake.exec;
+
+  ctx.fake.exec = async (command, held, signal) => {
+    const result = await runCommand(command, held, signal);
+
+    return command.argv[0] === 'sh' ? { ...result, code: 126 } : result;
+  };
+
+  await ctx.run();
+
+  expect(ctx.runFailures).toStrictEqual([
+    { sandboxID: expect.any(String), step: 'set-up', code: 'EXIT_126' },
+  ]);
+});
+
 test('it runs nothing, and destroys the sandbox, when the host stops during the create', async () => {
   const ctx = await setupTest();
 

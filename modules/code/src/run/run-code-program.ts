@@ -114,7 +114,9 @@ async function requireSetup(sandbox: CodeSandbox): Promise<void> {
   });
 
   if (setup.code !== 0) {
-    throw new Error(`the sandbox setup exited with ${setup.code ?? setup.signal ?? 'no code'}`);
+    const code = setup.code === null ? (setup.signal ?? 'NO_EXIT') : `EXIT_${setup.code}`;
+
+    throw Object.assign(new Error('the sandbox setup failed'), { code });
   }
 }
 
