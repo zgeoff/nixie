@@ -46,6 +46,7 @@ import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
 import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
+import { superviseNixie } from './supervise-nixie';
 import { writeRecordLines } from './write-record-lines';
 
 interface RunningState {
@@ -272,26 +273,25 @@ export async function runVerifyHarness(): Promise<void> {
   }
 
   const running: RunningState = { isRunning: true };
+  const restart: { failure: Error | null } = { failure: null };
 
-  const superviseServer = async (state: RunningState): Promise<void> => {
-    for (;;) {
-      await server.exited;
-
-      state.isRunning = false;
-
-      if (stopped.signal.aborted) {
-        return;
-      }
-
+  void superviseNixie({
+    stopped: stopped.signal,
+    waitForExit: () => server.exited,
+    restart: async () => {
       server = nixie.harness.start();
 
       api = await createTestClient(server, { token: api.token });
+    },
+    onRunningChange: (isRunning) => {
+      running.isRunning = isRunning;
+    },
+    onRestartFailed: (error) => {
+      restart.failure = error;
 
-      state.isRunning = true;
-    }
-  };
-
-  void superviseServer(running);
+      stopped.abort();
+    },
+  });
 
   const webServerPath = await readWebBuild();
 
@@ -480,6 +480,10 @@ export async function runVerifyHarness(): Promise<void> {
       // stops nixie too, and the supervisor starts it again
       await Bun.sleep(250);
     }
+  }
+
+  if (restart.failure !== null) {
+    throw restart.failure;
   }
 }
 
