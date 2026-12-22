@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
 import { isReadCurrent } from './is-read-current.ts';
 
 test.each([
@@ -31,4 +31,28 @@ test.each([
   await observer.refetch();
 
   expect(isReadCurrent(queryClient, ['act', 'kernel.questions'])).toBe(row.isCurrent);
+});
+
+test('it answers false for a watched read that waits to try again while the browser is offline', async () => {
+  const queryClient = new QueryClient();
+
+  queryClient.setQueryData(['act', 'kernel.questions'], ['approval']);
+
+  const observer = new QueryObserver(queryClient, {
+    queryKey: ['act', 'kernel.questions'],
+    queryFn: () => Promise.resolve([]),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  onTestFinished(observer.subscribe(() => {}));
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  onlineManager.setOnline(false);
+
+  await queryClient.invalidateQueries({ queryKey: ['act', 'kernel.questions'] });
+
+  expect(isReadCurrent(queryClient, ['act', 'kernel.questions'])).toBeFalse();
 });
