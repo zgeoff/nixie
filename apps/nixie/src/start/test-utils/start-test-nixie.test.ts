@@ -51,7 +51,12 @@ test('it lets you run an added operation whose row names you', async () => {
 
   const opened = await nixie.you.actByName('shed.open', {});
 
-  expect(opened).toMatchObject({ kind: 'done', value: { holds: 'a rake' } });
+  expect(opened).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { holds: 'a rake' },
+  });
 });
 
 test('it keeps from you an added operation whose row names only the conversation', async () => {
@@ -90,10 +95,12 @@ test('it lets a rule name an added operation, and flags one that nothing install
   invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
 
   const issues = Object.fromEntries(
-    listed.value.map((rule) => [rule.body?.name, rule.issues] as const),
+    listed.value
+      .filter((rule) => rule.body?.name.endsWith('the shed') === true)
+      .map((rule) => [rule.body?.name, rule.issues] as const),
   );
 
-  expect(issues).toMatchObject({
+  expect(issues).toStrictEqual({
     'open the shed': [],
     'burn the shed': [expect.stringContaining('shed.burn')],
   });
