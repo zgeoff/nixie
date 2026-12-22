@@ -20,8 +20,7 @@ its reference. In activity, you can open every reference in a cause.
 
 ## Why
 
-- The kernel stores and matches causes without knowing what a task is, so the core tier names no
-  feature.
+- The kernel stores and matches causes without knowing what a task is, so it names no feature.
 - A rule can match task runs by their `tasks.run` cause.
 - You can follow any action back to what led to it.
 

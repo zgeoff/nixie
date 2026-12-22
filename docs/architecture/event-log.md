@@ -230,8 +230,7 @@ system, so deleting the importer leaves nothing behind except the events, which 
 A record imported as erased stays erased. When the user forgets a note, a reminder or a message, the
 kernel also erases each imported record that the forgotten events were copied from. An importer
 gives an imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it
-copies. The two references point opposite ways: a `copies` reference erases the copy when its source
-is erased, and a forget of an imported copy follows its `copied-from` references back to the records
-it came from. The types each call takes and returns are in
-[`types.ts`](../../modules/events/src/types.ts), and the import types are in
-[`import-events.ts`](../../modules/events/src/import/import-events.ts).
+copies. A `copies` reference erases the copy when its source is erased, but a forget of an imported
+copy follows its `copied-from` references back to the records it came from. The types each call
+takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and the import types are
+in [`import-events.ts`](../../modules/events/src/import/import-events.ts).
