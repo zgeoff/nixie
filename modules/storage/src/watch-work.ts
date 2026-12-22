@@ -60,7 +60,7 @@ function armCheck(watch: Watch): void {
     return;
   }
 
-  // A wait that ends before this runs goes unseen, and the write then commits whole.
+  // A wait that ends before this runs goes unseen, and the write then ends as its work does.
   watch.armed = setImmediate(() => {
     watch.armed = null;
 

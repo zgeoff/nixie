@@ -1,4 +1,4 @@
-import { expect } from 'bun:test';
+import { expect, onTestFinished } from 'bun:test';
 import { OutsideWaitError } from '../outside-wait-error.ts';
 import type { WriteTransaction } from '../types.ts';
 import { demoOwner, seedItems } from './demo-owner.ts';
@@ -15,11 +15,7 @@ export const outsideWaitCases: readonly StoreCase[] = [
 
       const writing = ctx.store.withWriteTransaction(async (tx) => {
         await seedItems(demoOwner.toTables(tx), { id: 'item-1', label: 'kettle' });
-
-        // Long enough that a slow machine never ends the wait before the store looks for one.
-        await new Promise((resolve) => {
-          setTimeout(resolve, 60_000);
-        });
+        await waitOnTimer();
       });
 
       const refusal = await readRejection(writing);
@@ -74,10 +70,7 @@ export const outsideWaitCases: readonly StoreCase[] = [
 
         await tx.withSavepoint(async (inner) => {
           await seedItems(demoOwner.toTables(inner), { id: 'item-2', label: 'teapot' });
-
-          await new Promise((resolve) => {
-            setTimeout(resolve, 60_000);
-          });
+          await waitOnTimer();
         });
       });
 
@@ -285,6 +278,17 @@ async function setupTest(openStore: OpenTestStore) {
         demoOwner.toTables(tx).selectFrom('demo_items').selectAll().orderBy('id').execute(),
       ),
   };
+}
+
+// Long enough that a slow machine never ends the wait before the store looks for one.
+function waitOnTimer(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 60_000);
+
+    onTestFinished(() => {
+      clearTimeout(timer);
+    });
+  });
 }
 
 // What a promise from abandoned work settled with: its error, or 'ran'.
