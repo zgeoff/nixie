@@ -10,6 +10,9 @@ page, and can stop it there. When a task finishes, its report comes into the con
   time when it has one, and a "Stop" button. "Show tasks that ended" adds the others.
 - report: the conversation shows the task's report after "nixie · tasks", and the model reads it in
   a turn of its own.
+- file-handover: a task sends the user a file and names the file's ID in its report, and the
+  conversation can then open that file. Can't be driven: a scripted task only saves a memory and
+  replies, so it makes no file, and no reply can name the ID of a file.
 - stop: "Stop" ends the task, and withdraws a question the task asked that waits for an answer.
 - task-memory: a task can save a memory, as the conversation does.
 - fresh-reader: a task can start with none of the user's persona. Can't be seen: `model input` reads
