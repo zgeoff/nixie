@@ -48,6 +48,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.edit',
   'skills.retire',
   'rules.change',
+  'rules.grant-task',
   'instructions.change',
 ] as const;
 
