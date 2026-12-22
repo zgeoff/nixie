@@ -33,18 +33,18 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
     because rig builds only the test build.
 - Leave out the `.docker` suffix even when the test needs Docker, because the docker lane builds no
   program.
-- Run a nixie that you expect to refuse its start with `run` from `@zgeoff/testing/process`. `start`
-  of `createFaultNixie` fails unless nixie serves.
-- Start [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) with the
-  fault point before you await the act that nixie dies in. When nixie never answers, that act stays
-  open until the lane's limit. `waitForKill` fails, and names the point, when nixie outlives the
-  point or ends any other way.
 - Start each nixie with `await using`, so a failed test leaves no process.
-- See each new test fail once, so you know it can. In a test with a fault point, swap
-  `before-commit` and `after-commit`, run the test, then swap them back.
+- When you expect nixie to refuse its start, run it with `run` from `@zgeoff/testing/process`,
+  because `start` of `createFaultNixie` fails unless nixie serves.
+- With a fault point, start
+  [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) before you await
+  the act that nixie dies in. When nixie never answers, that act stays open until the lane's limit.
+  `waitForKill` fails, and names the point, when nixie outlives the point or ends any other way.
 - Give a turn its scripted model with
   [`startTurnModel`](../../../../apps/nixie/src/test-utils/recover/start-turn-model.ts). The model's
   guest runs as a process of the host, so the lane proves nothing about the guest's own sandbox.
+- See each new test fail once, so you know it can fail. To fail a test that has a fault point, swap
+  `before-commit` and `after-commit` and run the test, then swap them back.
 
 ## Run one file
 
