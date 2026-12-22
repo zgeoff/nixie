@@ -43,7 +43,14 @@ const checkSchema = z
   .describe('One check on an argument of the action, which the rule needs to pass.');
 
 const destinationSchema = z.strictObject({
-  kind: z.string().min(1).describe('The kind of place, such as email.'),
+  // The words of a rule print the kind bare, so free text could change what the sentence says.
+  kind: z
+    .string()
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/u,
+      'a kind of place is lowercase letters, digits and hyphens, such as email',
+    )
+    .describe('The kind of place, such as email.'),
   in: z
     .array(z.string().min(1))
     .min(1)
