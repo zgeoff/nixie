@@ -28,6 +28,7 @@ export function buildStoredImage(clock: Pick<Clock, 'now'>, run: ToolRun, input:
     size,
     storage: {
       attachments: [png.bytes],
+      areAttachmentsReencoded: true as const,
       hidden: { uuids: { [image]: uuid } },
       writeBeside: async (tx: WriteTransaction, resultSequence: number) => {
         const hasEnded = await probeSessionEnded(tx, getPageSession(run));

@@ -61,10 +61,10 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
           ? await fitFetchedImage(entry.bytes, options.imageLongEdge)
           : await cropImage(entry.bytes, input.region, options.imageLongEdge);
 
-      if (input.region !== undefined && shown.kind === 'unreadable') {
+      if (shown.kind === 'unreadable') {
         return {
           status: 'ok',
-          ...refuseImage('IMAGE_UNREADABLE', `This image cannot be cropped: ${shown.reason}.`),
+          ...refuseImage('IMAGE_UNREADABLE', `This image cannot be shown: ${shown.reason}.`),
         };
       }
 
@@ -76,7 +76,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
           prompt: prompts.get(entry.row.image_id)?.prompt ?? null,
           size: entry.row.size,
         },
-        images: shown.kind === 'image' ? [shown.image] : [],
+        images: [shown.image],
       };
     },
   });

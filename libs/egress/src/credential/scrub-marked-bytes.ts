@@ -1,9 +1,11 @@
 import type { MarkedForm } from './build-guarded-forms';
 import { buildLiteralPattern } from './build-literal-pattern';
 
+type FormToCut = Pick<MarkedForm, 'form' | 'marker'>;
+
 // Replaces each occurrence of any form with its own marker. Where 2 forms start at the same place,
 // the longer match is cut whole.
-export function scrubMarkedBytes(bytes: Uint8Array, marked: readonly MarkedForm[]): Uint8Array {
+export function scrubMarkedBytes(bytes: Uint8Array, marked: readonly FormToCut[]): Uint8Array {
   const needles = readNeedles(marked);
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -40,9 +42,9 @@ interface Needle {
 
 // A scrub of an object calls this once per string with the same forms, so each list of forms
 // compiles its patterns once
-const compiled = new WeakMap<readonly MarkedForm[], readonly Needle[]>();
+const compiled = new WeakMap<readonly FormToCut[], readonly Needle[]>();
 
-function readNeedles(marked: readonly MarkedForm[]): readonly Needle[] {
+function readNeedles(marked: readonly FormToCut[]): readonly Needle[] {
   const known = compiled.get(marked);
 
   if (known !== undefined) {
