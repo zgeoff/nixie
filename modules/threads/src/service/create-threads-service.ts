@@ -162,7 +162,7 @@ export function createThreadsService(
   // threads until it steps without failing.
   const failed = new Set<string>();
 
-  // Every type installed, known once the service starts.
+  // Every type installed, known from the check of the uses, and every trigger, known from the start.
   const known: {
     types: ReadonlyMap<string, AnyMessageType>;
     fileTypes: ReadonlySet<string>;
@@ -326,15 +326,20 @@ export function createThreadsService(
           );
     }),
     access: 'feature-code',
-    check: (uses) => findUsesIssue(uses, options.isKindNamed, options.giveFiles !== undefined),
+    check: (uses) => {
+      known.types = collectMessageTypes(uses);
+      known.fileTypes = collectFileTypes(known.types);
+
+      const ungivenTypes = options.giveFiles === undefined ? known.fileTypes : null;
+
+      return findUsesIssue(uses, options.isKindNamed, ungivenTypes);
+    },
 
     // Each trigger takes a row in the capabilities table, which says which kinds may wait for it.
     listRowNames: (uses) => [...collectTriggers(uses).offers.keys()],
     start: (uses, context) => {
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
-      known.types = collectMessageTypes(uses);
-      known.fileTypes = collectFileTypes(known.types);
       known.triggers = collectTriggers(uses);
 
       // Operations and triggers share the capabilities table, so one name can't be both.
