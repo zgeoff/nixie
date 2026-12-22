@@ -1,7 +1,7 @@
 # 0062: The kernel holds mechanism; consent is the distribution's choice
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
 
@@ -9,10 +9,15 @@
 
 The kernel runs every action through one path and holds the mechanisms of consent: rulings,
 questions, answers and capabilities. It asks the policy at every check, and it enforces only the
-ruling and the capability's reach. It holds no roles, no consent choice and no reason of its own.
+ruling, the capability's reach and a rejection the user already gave. It holds no roles, no consent
+choice and no reason of its own.
 
 Here "holds" means "keeps". A hold that stops work, such as a pause or the one a restore starts
 ([decision 0079](0079-a-restored-store-starts-held.md)), is a different thing.
+
+A rejection lasts as long as the work that asked, when the capability names that work, such as a
+task run. The kernel then rejects the same call again and asks nothing, unless the policy now allows
+or denies it. The kernel leaves it to whoever makes the capability to name the work or not.
 
 The distribution decides every consent question: whether a rules feature exists, what widening
 access needs, which capability reaches what, who may answer a question, and how presence is handled.
