@@ -7,7 +7,7 @@ import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
 import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
 import { seedDamagedPayload } from '../test-utils/index.ts';
-import type { AppendDraft, MemoryProjection } from '../types.ts';
+import type { AppendDraft, MemoryProjection, StoppedProjection } from '../types.ts';
 
 async function setupTest() {
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
@@ -46,6 +46,7 @@ async function setupTest() {
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
   const pairSeen: string[] = [];
+  const stopped: StoppedProjection[] = [];
 
   const fragile: MemoryProjection = {
     name: 'fragile',
@@ -74,6 +75,9 @@ async function setupTest() {
     ids: { uuid: () => crypto.randomUUID() },
     projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
     inMemory: [fragile, steady],
+    onProjectionStopped: (projection) => {
+      stopped.push(projection);
+    },
   });
 
   return {
@@ -82,6 +86,7 @@ async function setupTest() {
     seen,
     pairLog,
     pairSeen,
+    stopped,
     buildNote: (eventID: string, text: string): AppendDraft => ({
       eventID,
       atMs: 1,
@@ -263,6 +268,18 @@ test('it feeds the other memory projections an event one of them threw on, and n
     ],
     seen: ['steady load notes.written e-1'],
   });
+});
+
+test('it tells the host once of a memory projection that threw, by its name and why', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-1', 'unloadable')));
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-2', 'unloadable')));
+
+  ctx.takeHookErrors();
+
+  expect(ctx.stopped).toStrictEqual([{ name: 'fragile', reason: 'fragile cannot load e-1' }]);
 });
 
 test('it feeds a memory projection that threw no later event, and keeps feeding the others', async () => {

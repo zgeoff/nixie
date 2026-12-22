@@ -12,6 +12,7 @@ import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
+import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import { createInstalledOperations } from '../host/create-installed-operations.ts';
 import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../kernel-parts.ts';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
@@ -145,7 +146,7 @@ async function setupTest() {
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
-      failing: new Map(),
+      failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>

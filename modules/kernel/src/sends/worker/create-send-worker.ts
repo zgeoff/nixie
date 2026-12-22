@@ -25,6 +25,9 @@ export interface SendWorker {
   readonly stop: () => Promise<void>;
 }
 
+// The name its failures show under, beside the workers' names.
+const SEND_WORKER = 'kernel.sends';
+
 // Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
 // transaction. A probe runs the same way for an unknown send whose probe time has come.
 export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
@@ -33,15 +36,56 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   // How often in a row the policy broke on each send. A restart forgets it, and asks again at once.
   const policyFaults = new Map<string, number>();
+
+  // Each send nixie could not work on, and the round when it could not read them. One failure of
+  // the worker stands for them all, so it clears only once none is left.
+  const brokenWork = new Set<string>();
   const stopping = new AbortController();
 
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
   let loop: Promise<void> | null = null;
 
-  const runAttempt = async (sendID: string): Promise<void> => {
+  const recordBroken = async (work: string, error: unknown): Promise<void> => {
+    // A stop cuts work off, which is no failure of it.
+    if (signal.aborted) {
+      return;
+    }
+
+    brokenWork.add(work);
+
+    await deps.context.failures.recordFailure({
+      worker: SEND_WORKER,
+      reason: describeError(error),
+    });
+  };
+
+  const clearBroken = (work: string): void => {
+    if (brokenWork.delete(work) && brokenWork.size === 0) {
+      deps.context.failures.clearWorker(SEND_WORKER);
+    }
+  };
+
+  const recordWaiting = async (row: SendRow, fault: PolicyFaultError): Promise<void> => {
+    if (signal.aborted) {
+      return;
+    }
+
+    await deps.context.failures.recordFailure({
+      worker: SEND_WORKER,
+      reason: fault.message,
+      send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
+    });
+  };
+
+  const runAttempt = async (row: SendRow): Promise<void> => {
+    const sendID = row.send_id;
+
     const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
       writeClaim(ktx, deps, marks, sendID),
     );
+
+    // The rules were checked, so the send no longer waits for them, however long its attempt takes.
+    deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
     if (claim === null) {
       return;
@@ -138,10 +182,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   const runOne = async (row: SendRow): Promise<void> => {
     try {
-      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row.send_id));
+      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row));
 
       backoffUntilMs.delete(row.send_id);
       policyFaults.delete(row.send_id);
+
+      clearBroken(row.send_id);
     } catch (error) {
       const nowMs = deps.context.clock.now();
 
@@ -150,8 +196,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
         policyFaults.set(row.send_id, faults);
         backoffUntilMs.set(row.send_id, pickFaultRetryAt(nowMs, faults));
+
+        await recordWaiting(row, error);
       } else {
         backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
+
+        await recordBroken(row.send_id, error);
       }
     } finally {
       running.delete(row.send_id);
@@ -193,6 +243,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     for (const sendID of endedIDs) {
       backoffUntilMs.delete(sendID);
       policyFaults.delete(sendID);
+
+      clearBroken(sendID);
     }
 
     const nowMs = deps.context.clock.now();
@@ -228,8 +280,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       try {
         nextAtMs = await runWork();
-      } catch {
+
+        clearBroken(SEND_WORKER);
+      } catch (error) {
         nextAtMs = deps.context.clock.now() + failedWorkBackoffMs;
+
+        await recordBroken(SEND_WORKER, error);
       }
 
       const sleepMs =

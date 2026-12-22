@@ -912,6 +912,8 @@ export interface Operations {
               readonly id: string;
             };
             readonly reason: string;
+
+            // field: time
             readonly sinceMs: number;
           }[];
         }
@@ -1614,7 +1616,7 @@ export interface Operations {
     };
   };
 
-  // Says what stands in the way of work: what is paused or held, why and since when, the background work whose rounds keep failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it to tell whether nixie is paused before you resume it.
+  // Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it when {{ owner.name }} asks what is wrong, or why something has not happened. An entry of failing with send is an action that waits to go out, because the rules could not be checked. An entry with untilRestart is an index in memory that stopped, and misses anything newer until nixie restarts. nixie keeps trying every other entry on its own.
   // effects: kernel.status
   readonly 'kernel.status': {
     readonly input: Readonly<Record<string, never>>;
@@ -1625,13 +1627,25 @@ export interface Operations {
           readonly id: string;
         };
         readonly reason: string;
+
+        // field: time
         readonly sinceMs: number;
       }[];
       readonly failing: readonly {
         readonly worker: string;
         readonly times: number;
+
+        // field: time
         readonly sinceMs: number;
+
+        // field: outside-text
         readonly reason: string;
+        readonly send?: {
+          // field: id of kernel.action
+          readonly actionID: string;
+          readonly operation: string;
+        };
+        readonly untilRestart?: true;
       }[];
       readonly leftOut: readonly {
         readonly name: string;

@@ -86,6 +86,9 @@ export interface TestHostOptions<
   // running starts the worker loops on the manual clock, for a test of when a worker runs. manual,
   // the default, starts none.
   readonly workers?: 'running' | 'manual';
+
+  // Gets each error a commit hook threw. Without it, such an error fails the test at its end.
+  readonly onCommitHookError?: (error: unknown) => void;
 }
 
 interface ActionPayloads {
@@ -164,6 +167,9 @@ export async function startTestHost<
     }
   });
 
+  const storeOptions =
+    options.onCommitHookError === undefined ? {} : { onCommitHookError: options.onCommitHookError };
+
   const store = await createTestStore(
     listOwnerSchemas([
       ...(options.services ?? []).flatMap((service) =>
@@ -171,6 +177,7 @@ export async function startTestHost<
       ),
       ...options.features,
     ]),
+    storeOptions,
   );
 
   return startOnStore(options, 'create', {

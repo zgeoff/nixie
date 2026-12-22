@@ -136,14 +136,22 @@ const description = z.object({
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
 
-const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
+const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const leftOut = z.object({ name: z.string(), reason: z.string() });
 
+// An error can quote what came from outside, so the assistant reads the reason as text from there.
 const failingWorker = z.object({
   worker: z.string(),
   times: z.int().min(1),
-  sinceMs: atMs,
-  reason: z.string(),
+  sinceMs: field.time(),
+  reason: field.outsideText(),
+  send: z
+    .object({
+      actionID: actionID.meta({ field: 'id', subjectType: 'kernel.action' }),
+      operation: z.string(),
+    })
+    .exactOptional(),
+  untilRestart: z.literal(true).exactOptional(),
 });
 
 const closedState = z.discriminatedUnion('kind', [
