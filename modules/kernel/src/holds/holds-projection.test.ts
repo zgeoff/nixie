@@ -22,10 +22,10 @@ async function setupTest() {
     readRows: (db) => db.selectFrom('kernel_past_holds').selectAll().orderBy('until_ms').execute(),
   });
 
-  const buildEvent = (kind: 'kernel.held' | 'kernel.released') => ({
+  const buildEvent = (kind: 'kernel.held' | 'kernel.released', reason = 'pump.limit') => ({
     kind,
     subject: { type: 'kernel.hold', id: ids.uuid() },
-    clear: { subject: job, reason: 'pump.limit' },
+    clear: { subject: job, reason },
   });
 
   // A store as it was before past holds had a table, whose holds were projected without them.
@@ -110,6 +110,28 @@ test('it builds the same past holds live and after a rebuild', async () => {
       subject_id: 'job-1',
       since_ms: 3000,
       until_ms: 5000,
+    },
+  ];
+
+  expect(rows).toStrictEqual({ live: expected, rebuilt: expected });
+});
+
+test('it ends only the hold that was lifted when its subject has two', async () => {
+  const ctx = await setupTest();
+
+  await ctx.append(ctx.buildEvent('kernel.held', 'pump.limit'), 1000);
+  await ctx.append(ctx.buildEvent('kernel.held', 'pump.rest'), 1500);
+
+  const released = await ctx.append(ctx.buildEvent('kernel.released', 'pump.rest'), 2000);
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const expected = [
+    {
+      event_id: released.eventID,
+      subject_type: 'pump.job',
+      subject_id: 'job-1',
+      since_ms: 1500,
+      until_ms: 2000,
     },
   ];
 

@@ -120,6 +120,11 @@ async function setupTest() {
 
       return shortID;
     },
+    approve: async () => {
+      const { shortID: _, ...card } = await readCard();
+
+      await running.host.capability().act('kernel.answer', { ...card, choice: 'approve' });
+    },
     readSowRecords: async () => {
       const activity = await running.host.capability().act('kernel.activity', {});
 
@@ -226,6 +231,17 @@ test.each([
   await ctx.reject();
 
   const result = await ctx.sow(row.runID, row.bed);
+
+  expect(result.kind).toBe('asked');
+});
+
+test('it asks again in the run for a call the user approved there', async () => {
+  const ctx = await setupTest();
+
+  await ctx.sow('run-1', 'peas');
+  await ctx.approve();
+
+  const result = await ctx.sow('run-1', 'peas');
 
   expect(result.kind).toBe('asked');
 });
