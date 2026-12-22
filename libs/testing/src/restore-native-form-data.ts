@@ -6,7 +6,6 @@ const emptyForm = new Response('', {
   headers: { 'content-type': 'application/x-www-form-urlencoded' },
 });
 
-// oxlint-disable-next-line typescript/no-deprecated -- it parses an empty form only to reach Bun's FormData
 const form = await emptyForm.formData();
 
 Object.assign(globalThis, { File, FormData: form.constructor });
