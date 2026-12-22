@@ -1,5 +1,6 @@
 import type { Definitions, Log, RecordInput, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
+import type { BackgroundWork } from '@zgeoff/std';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readDeviceWake } from '../device/read-device-wake';
 import { deviceStatusChangedCodec } from '../record/device-status-changed-codec';
@@ -9,6 +10,7 @@ export interface DeviceWakesOptions {
   readonly log: Log;
   readonly definitions: () => Definitions;
   readonly streams: DeviceStreams;
+  readonly background: Pick<BackgroundWork, 'run'>;
 
   // the thread of the conversation, which a device change wakes
   readonly thread: string;
@@ -23,7 +25,9 @@ export interface DeviceWakesOptions {
 // returns the function that stops it.
 export function startDeviceWakes(options: DeviceWakesOptions): () => void {
   return options.streams.subscribeToStatus((change) => {
-    void handleDeviceChange(options, change);
+    options.background.run('write the wake for a device change', () =>
+      handleDeviceChange(options, change),
+    );
   });
 }
 

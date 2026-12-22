@@ -14,6 +14,7 @@ import type { SpendContext } from '@heynixie/spend';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { TurnInputs } from '@heynixie/turn-inputs';
+import type { BackgroundWork } from '@zgeoff/std';
 import type { HeldSlot } from './credential/create-held-slot';
 import type { DeploymentConfig } from './deployment/deployment-config-schema';
 import type { Tools } from './part/tools';
@@ -54,6 +55,7 @@ export interface ServerParts {
   readonly images: SandboxImages;
   readonly log: Logger;
   readonly cleanup: Cleanup;
+  readonly background: BackgroundWork;
   readonly state: StartState;
   readonly context: TasksContext;
   readonly apiContext: APIContext;

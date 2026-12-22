@@ -9,6 +9,7 @@ import { defaultProposalConfig, freshTapChecks } from '@heynixie/proposals';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import { seedLegacyEntry, startTestVault } from '@heynixie/vault/test-utils';
+import { createBackgroundWork } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { dropFreshTaps } from '../action/drop-fresh-taps';
@@ -27,10 +28,17 @@ async function setupTest() {
     freshTapChecks.clear();
   });
 
+  const background = createBackgroundWork({ onError: () => {} });
+
+  onTestFinished(async () => {
+    await background.stop(1000);
+  });
+
   await startVaultTapSweep(
     {
       log: () => {},
       apiContext: api.context,
+      background,
       cleanup: {
         defer: (undo) => {
           onTestFinished(undo);

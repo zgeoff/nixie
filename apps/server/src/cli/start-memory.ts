@@ -38,7 +38,9 @@ export async function startMemory(
   // A purge that no record forget owns has no later step to finish it
   await store.finishEvidencePurges({ isUnowned: true });
 
-  void waitForSemanticIndex(parts, store);
+  parts.background.run('log when the memory index is ready', () =>
+    waitForSemanticIndex(parts, store),
+  );
 
   const sweep = startLapseSweep({
     store,

@@ -1,5 +1,6 @@
 import type { APIContext } from '@heynixie/api';
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ActivityTurn } from './read-activity-turn';
 
 interface ActivityOptions {
@@ -69,7 +70,7 @@ function startWatch(
     dirty = true;
 
     if (!reading) {
-      void refresh();
+      ignoreRejection(refresh(), 'a failed read shows no activity until the next change');
     }
   };
 
@@ -129,7 +130,11 @@ function startWatch(
       if (due > now) {
         timer = new AbortController();
 
-        void wait(due - now, timer.signal);
+        ignoreRejection(
+          wait(due - now, timer.signal),
+          'a cancelled wait leaves the text to the next change',
+        );
+
         continue;
       }
 
@@ -147,7 +152,7 @@ function startWatch(
 
       request = new AbortController();
 
-      void generate(turn, request);
+      ignoreRejection(generate(turn, request), 'a turn whose text failed shows none');
     }
 
     reading = false;

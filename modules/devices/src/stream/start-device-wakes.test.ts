@@ -1,11 +1,18 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
+import { createBackgroundWork } from '@zgeoff/std';
 import { startTestDevices } from '../test-utils';
 import { startDeviceWakes } from './start-device-wakes';
 
 async function setupTest() {
   const devices = await startTestDevices();
+
+  const background = createBackgroundWork({ onError: () => {} });
+
+  onTestFinished(async () => {
+    await background.stop(1000);
+  });
 
   const failures: unknown[] = [];
 
@@ -13,6 +20,7 @@ async function setupTest() {
     log: devices.log,
     definitions: devices.definitions,
     streams: devices.streams,
+    background,
     thread: 'conversation',
     writeWake: async (tx, input) => {
       await writeRecordsInTransaction(tx, devices.log, [input]);

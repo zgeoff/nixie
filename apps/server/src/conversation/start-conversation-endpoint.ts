@@ -94,7 +94,7 @@ export interface ConversationEndpoint {
 }
 
 export async function startConversationEndpoint(
-  options: Pick<ServerParts, 'cleanup' | 'config' | 'context' | 'log'>,
+  options: Pick<ServerParts, 'background' | 'cleanup' | 'config' | 'context' | 'log'>,
   tools: ConversationEndpointTools,
 ): Promise<ConversationEndpoint> {
   const time = buildTimeTool({
@@ -481,13 +481,15 @@ export async function startConversationEndpoint(
 
     await options.cleanup.defer(stopFetches);
 
-    void restoreDevicePackages({
-      log: options.context.log,
-      fetching,
-      onFailure: (error) => {
-        options.log('devices.package_restore_failed', toErrorFields(error), 'error');
-      },
-    });
+    options.background.run('restore the packages of the devices', () =>
+      restoreDevicePackages({
+        log: options.context.log,
+        fetching,
+        onFailure: (error) => {
+          options.log('devices.package_restore_failed', toErrorFields(error), 'error');
+        },
+      }),
+    );
   }
 
   const connectorEntries =

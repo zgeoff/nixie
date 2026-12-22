@@ -1,6 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import { screenContentSchema } from '@heynixie/contract';
 import type { Definitions, Log } from '@heynixie/log/records';
+import type { BackgroundWork } from '@zgeoff/std';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { deviceShownCodec } from '../record/device-shown-codec';
 import { readScreenRecord } from '../screen/read-screen-record';
@@ -12,6 +13,7 @@ export interface WaitingShowsOptions {
   readonly definitions: () => Definitions;
   readonly clock: Clock;
   readonly streams: DeviceStreams;
+  readonly background: Pick<BackgroundWork, 'run'>;
   readonly onFailure: (error: unknown) => void;
 }
 
@@ -21,7 +23,9 @@ export interface WaitingShowsOptions {
 export function startWaitingShows(options: WaitingShowsOptions): () => void {
   return options.streams.subscribeToStatus((change) => {
     if (change.status === 'online') {
-      void handleDeviceOnline(options, change);
+      options.background.run('start the minutes of a waiting show', () =>
+        handleDeviceOnline(options, change),
+      );
     }
   });
 }

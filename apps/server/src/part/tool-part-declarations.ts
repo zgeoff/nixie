@@ -295,6 +295,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           config: options.config,
           context: parts.get('context').apiContext,
           cleanup: options.cleanup,
+          background: options.background,
           log: options.log,
         },
         {

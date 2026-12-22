@@ -1,5 +1,6 @@
 import { waitForSettled } from '@heynixie/async';
 import { toErrorFields } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import { listFeaturesOn } from '../feature/list-features-on';
 import { serverPartDeclarations } from '../part/server-part-declarations';
 import type { ServerPartValues } from '../part/server-part-values';
@@ -28,7 +29,10 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
   await graph.waitFor('host_commands');
   await options.cleanup.defer(() => work.stop());
 
-  void waitForStartFailure(graph, { work, options, onFailure: failed.resolve });
+  ignoreRejection(
+    waitForStartFailure(graph, { work, options, onFailure: failed.resolve }),
+    'it logs a failed start itself and ends the server',
+  );
 
   return {
     port: await graph.waitFor('http'),
