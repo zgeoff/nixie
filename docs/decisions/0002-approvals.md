@@ -1,7 +1,7 @@
 # 0002: The assistant keeps working while a question waits
 
 - Date: 2026-10-07
-- Updated: 2026-12-20
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 
@@ -36,8 +36,8 @@ was withdrawn.
 
 When a hold covers the action or anything it uses, such as a pause, an approval answers `held`. The
 question stays open, and nixie runs the action once nothing holds it, after a restart too. When the
-description changed meanwhile, nixie asks again. A restore drops each held approval, so nixie asks
-again.
+description changed meanwhile, nixie asks again, and the question's time to answer starts again. A
+restore drops each held approval, so nixie asks again.
 
 A late outcome, an expired question and a withdrawn question reach the acting thread through the
 outbox. nixie never treats chat or speech as an answer.
