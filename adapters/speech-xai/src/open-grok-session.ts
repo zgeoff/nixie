@@ -404,7 +404,7 @@ export function openGrokSession(
       if (turns.isInterrupted()) {
         recover();
       } else {
-        close(`the provider sent the error ${event.error?.code ?? 'with no code'}`);
+        close(describeProviderError(event.error?.code));
       }
 
       return;
@@ -506,7 +506,7 @@ export function openGrokSession(
         readEvent(incoming.parse(JSON.parse(text)));
       }
     } catch (error) {
-      close(`an event failed: ${getMessage(error)}`);
+      close(describeReadFailure(error));
     } finally {
       close('the provider closed the socket');
     }
@@ -602,4 +602,28 @@ function getMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
 
   return message.slice(0, 200);
+}
+
+// The reason goes to the log, so it holds a code only when it looks like one.
+function describeProviderError(code: string | null | undefined): string {
+  return code !== null && code !== undefined && /^[\w.-]{1,64}$/u.test(code)
+    ? `the provider sent the error ${code}`
+    : 'the provider sent an error with no readable code';
+}
+
+// The message of a parse error can quote what the provider sent, so the reason never holds it.
+function describeReadFailure(error: unknown): string {
+  if (error instanceof SyntaxError) {
+    return 'the provider sent text that is not JSON';
+  }
+
+  if (error instanceof z.ZodError) {
+    const fields = error.issues.map((issue) => issue.path.join('.')).filter((path) => path !== '');
+
+    return fields.length === 0
+      ? 'the provider sent JSON that is not an event'
+      : `the provider sent an event with an unreadable ${fields.join(', ')}`;
+  }
+
+  return `an event failed: ${getMessage(error)}`;
 }

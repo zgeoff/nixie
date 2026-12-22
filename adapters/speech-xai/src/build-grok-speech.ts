@@ -42,6 +42,9 @@ interface GrokOptions {
 export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
   const sessions = new Map<string, GrokSession>();
 
+  // a session can drop before the call reads its events, and the stream then still holds the reason
+  const unread = new Map<string, GrokSession['events']>();
+
   return {
     model,
     supportsVoice: (voice) => voices.has(voice),
@@ -65,6 +68,8 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
           return { error: 'SPEECH_UNAVAILABLE' };
         }
 
+        unread.set(sessionID, session.events);
+
         return { sessionID };
       } catch {
         sessions.get(sessionID)?.close();
@@ -82,18 +87,21 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
     results: (id, responseID, results) =>
       sessions.get(id)?.results(responseID, results) ?? Promise.resolve(false),
     events: async function* events(id) {
-      const session = sessions.get(id);
+      const stream = unread.get(id);
 
-      if (session === undefined) {
+      unread.delete(id);
+
+      if (stream === undefined) {
         yield { kind: 'dropped', reason: 'the session had already ended' };
 
         return;
       }
 
-      yield* session.events;
+      yield* stream;
     },
     close: (id) => {
       sessions.get(id)?.close();
+      unread.delete(id);
 
       return Promise.resolve();
     },
