@@ -207,9 +207,7 @@ export function createClientLock(options: LockOptions) {
 
     cover();
     publish({ ...view, pending: true });
-
-    globalThis.localStorage.setItem(pendingKey, localPending);
-
+    writeForOtherTabs(pendingKey, localPending);
     check();
   };
 
@@ -369,5 +367,13 @@ export function createClientLock(options: LockOptions) {
 }
 
 function notify() {
-  globalThis.localStorage.setItem(changedKey, crypto.randomUUID());
+  writeForOtherTabs(changedKey, crypto.randomUUID());
+}
+
+function writeForOtherTabs(key: string, value: string) {
+  try {
+    globalThis.localStorage.setItem(key, value);
+  } catch {
+    // with full storage, the other tabs hear of the change at their next check
+  }
 }
