@@ -162,12 +162,13 @@ test('it keeps a forgotten message in place with no text, and erases its event',
   const read = await ctx.owner.act('conversation.read', {});
   const [payload] = await ctx.readDelivered();
 
-  expect({
-    forgotten: pickDoneValue(forgotten),
-    messages: pickDoneValue(read),
-    payload,
-  }).toStrictEqual({
-    forgotten: { kind: 'forgotten', sources: [] },
+  expect({ forgotten, messages: pickDoneValue(read), payload }).toStrictEqual({
+    forgotten: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { kind: 'forgotten', sources: [] },
+    },
     messages: [
       {
         messageID,
