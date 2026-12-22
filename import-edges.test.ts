@@ -1,129 +1,139 @@
 import { expect, test } from 'bun:test';
-import { dirname, join, relative, resolve } from 'node:path';
-import { collectRefusingEdges } from '@zgeoff/oxlint-config/import-zones';
+import { join } from 'node:path';
+import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
 import { $ } from 'bun';
 import { readImportZones } from './scripts/boundaries/read-import-zones.ts';
-import { readWorkspacePackages } from './scripts/boundaries/read-workspace-packages.ts';
 import { reservedKinds } from './scripts/boundaries/reserved-kinds.ts';
+import { collectRuleReports } from './scripts/oxlint/test-utils/collect-rule-reports.ts';
+import { readImportZonesRule } from './scripts/oxlint/test-utils/read-import-zones-rule.ts';
 
 async function setupTest() {
   const root = import.meta.dir;
+  const rule = readImportZonesRule();
 
-  const options = await readImportZones(root);
+  const [options, parser] = await Promise.all([readImportZones(root), readOxcParser()]);
 
   return {
-    collectNames: (from: string, to: string) =>
-      collectRefusingEdges(options, { from, to }).map((edge) => edge.name),
+    // The name of each entry of the rule's options that refuses the file.
+    collectNames: (file: string, source: string) =>
+      collectRuleReports(parser, rule, { path: join(root, file), source, options }).map(
+        (report) => report.data?.['rule'],
+      ),
 
     // Each folder that a zone of named packages holds.
     readFolders: (zone: string) =>
-      (options.zones?.[zone] ?? [])
+      (options.zones[zone] ?? [])
         .flatMap((glob) => $.braces(glob))
         .filter((glob) => !glob.endsWith('/**')),
 
-    // Each import of a workspace package or a relative file, as the rule resolves it.
-    readImports: async () => {
-      const [listed, packages] = await Promise.all([
-        $`git ls-files modules libs adapters apps migration`.cwd(root).text(),
-        readWorkspacePackages(root),
-      ]);
-
-      const folders = new Map(packages.map((entry) => [entry.name ?? '', entry.folder]));
+    readFiles: async (group: string) => {
+      const listed = await $`git ls-files ${group}`.cwd(root).text();
 
       // lint skips the v1 recorder, which runs only inside a v1 checkout
-      const files = listed
+      const paths = listed
         .split('\n')
-        .filter((file) => /\.tsx?$/u.test(file) && !file.includes('/recorder/'));
+        .filter((path) => /\.tsx?$/u.test(path) && !path.includes('/recorder/'));
 
-      const found = await Promise.all(
-        files.map(async (file) => {
-          const text = await Bun.file(join(root, file)).text();
-
-          const specifiers = text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*'(?<name>[^'\n]+)'/gu);
-
-          return [...specifiers].flatMap((match) => {
-            const name = match.groups?.['name'] ?? '';
-
-            if (name.startsWith('.')) {
-              return [{ from: file, to: relative(root, resolve(root, dirname(file), name)) }];
-            }
-
-            const [scope, folder, ...subpath] = name.split('/');
-            const target = folders.get(`${scope}/${folder}`);
-
-            return target === undefined ? [] : [{ from: file, to: [target, ...subpath].join('/') }];
-          });
-        }),
+      return Promise.all(
+        paths.map(async (path) => ({ path, source: await Bun.file(join(root, path)).text() })),
       );
-
-      return found.flat();
     },
   };
 }
 
-test('it refuses no import in the workspace', async () => {
+test.each([
+  { group: 'modules' },
+  { group: 'libs' },
+  { group: 'adapters' },
+  { group: 'apps' },
+  { group: 'migration' },
+])('it refuses no import in $group', async (row) => {
   const ctx = await setupTest();
-  const imports = await ctx.readImports();
+  const files = await ctx.readFiles(row.group);
 
   expect({
-    isFull: imports.length > 5000,
-    refused: imports.flatMap((edge) =>
-      ctx.collectNames(edge.from, edge.to).map((name) => `${name}: ${edge.from} -> ${edge.to}`),
+    isFull: files.length > 0,
+    refused: files.flatMap((file) =>
+      ctx.collectNames(file.path, file.source).map((name) => `${name}: ${file.path}`),
     ),
   }).toStrictEqual({ isFull: true, refused: [] });
 });
 
-test.each<{ from: string; to: string; names: string[] }>([
-  { from: 'modules/memory/src/a.ts', to: 'modules/rules', names: ['module'] },
-  { from: 'modules/memory/src/a.ts', to: 'adapters/network', names: ['module'] },
+test.each<{ from: string; specifier: string; names: string[] }>([
+  { from: 'modules/memory/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },
+  { from: 'modules/memory/src/a.ts', specifier: '@heynixie/network', names: ['module'] },
   {
     from: 'modules/memory/src/test-utils/a.ts',
-    to: 'adapters/store-sqlite',
+    specifier: '@heynixie/store-sqlite',
     names: ['test-store', 'module'],
   },
-  { from: 'modules/unheard-of/src/a.ts', to: 'modules/rules', names: ['module'] },
-  { from: 'modules/unheard-of/src/a.ts', to: 'modules/kernel', names: [] },
-  { from: 'apps/nixie/src/a.ts', to: 'modules/unheard-of', names: [] },
-  { from: 'modules/timers/src/a.ts', to: 'modules/search', names: ['core-service'] },
-  { from: 'modules/timers/src/a.ts', to: 'modules/rules', names: ['module', 'core-service'] },
-  { from: 'modules/kernel/src/a.ts', to: 'modules/timers', names: ['kernel'] },
-  { from: 'modules/events/src/a.ts', to: 'modules/kernel', names: ['events'] },
-  { from: 'modules/storage/src/a.ts', to: 'modules/events', names: ['storage'] },
-  { from: 'modules/storage/src/a.ts', to: 'modules/rules', names: ['module', 'storage'] },
-  { from: 'modules/threads/src/a.ts', to: 'modules/search', names: [] },
-  { from: 'modules/threads/src/a.ts', to: 'modules/timers', names: ['threads'] },
-  { from: 'modules/threads/src/a.test.ts', to: 'modules/timers', names: [] },
-  { from: 'modules/threads/src/a.test.ts', to: 'modules/files', names: ['threads-tests'] },
-  { from: 'libs/wire/src/a.ts', to: 'modules/kernel', names: ['lib'] },
+  { from: 'modules/unheard-of/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },
+  { from: 'modules/unheard-of/src/a.ts', specifier: '@heynixie/kernel', names: [] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/memory', names: [] },
+  { from: 'modules/timers/src/a.ts', specifier: '@heynixie/search', names: ['core-service'] },
+  {
+    from: 'modules/timers/src/a.ts',
+    specifier: '@heynixie/rules',
+    names: ['module', 'core-service'],
+  },
+  { from: 'modules/kernel/src/a.ts', specifier: '@heynixie/timers', names: ['kernel'] },
+  { from: 'modules/events/src/a.ts', specifier: '@heynixie/kernel', names: ['events'] },
+  { from: 'modules/storage/src/a.ts', specifier: '@heynixie/events', names: ['storage'] },
+  { from: 'modules/storage/src/a.ts', specifier: '@heynixie/rules', names: ['module', 'storage'] },
+  { from: 'modules/threads/src/a.ts', specifier: '@heynixie/search', names: [] },
+  { from: 'modules/threads/src/a.ts', specifier: '@heynixie/timers', names: ['threads'] },
+  { from: 'modules/threads/src/a.test.ts', specifier: '@heynixie/timers', names: [] },
+  { from: 'modules/threads/src/a.test.tsx', specifier: '@heynixie/timers', names: [] },
+  { from: 'modules/threads/src/a.test.ts', specifier: '@heynixie/files', names: ['threads-tests'] },
+  { from: 'libs/wire/src/a.ts', specifier: '@heynixie/kernel', names: ['lib'] },
   {
     from: 'adapters/network/src/a.ts',
-    to: 'adapters/store-sqlite',
+    specifier: '@heynixie/store-sqlite',
     names: ['test-store', 'adapter'],
   },
-  { from: 'adapters/network/src/a.ts', to: 'modules/rules', names: ['adapter'] },
-  { from: 'apps/web/src/a.ts', to: 'modules/rules', names: ['client'] },
-  { from: 'apps/web/src/a.ts', to: 'libs/contract', names: [] },
-  { from: 'apps/nixie/src/a.ts', to: 'migration/v1-import', names: ['distribution'] },
-  { from: 'apps/nixie/src/a.ts', to: 'apps/web', names: ['distribution'] },
-  { from: 'migration/v1-cli/src/a.ts', to: 'apps/web', names: ['migration'] },
-  { from: 'apps/nixie/src/a.ts', to: 'modules/rules/src/b.ts', names: ['by-path'] },
+  { from: 'adapters/network/src/a.ts', specifier: '@heynixie/rules', names: ['adapter'] },
+  { from: 'apps/web/src/a.ts', specifier: '@heynixie/rules', names: ['client'] },
+  { from: 'apps/web/src/a.ts', specifier: '@heynixie/contract', names: [] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-import', names: ['distribution'] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
+  { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   {
     from: 'apps/nixie/src/a.ts',
-    to: 'migration/v1-import/src/index.ts',
+    specifier: '../../../modules/rules/src/index.ts',
+    names: ['by-path'],
+  },
+  {
+    from: 'apps/nixie/src/a.ts',
+    specifier: '../../../migration/v1-import/src/index.ts',
     names: ['distribution', 'by-path'],
   },
-  { from: 'apps/nixie/src/a.ts', to: 'apps/nixie/src/b.ts', names: [] },
-  { from: 'modules/memory/src/a.ts', to: 'modules/agent/test-utils', names: ['test-utils'] },
+  { from: 'apps/nixie/src/a.ts', specifier: './run-nixie-command.ts', names: [] },
   {
     from: 'modules/memory/src/a.ts',
-    to: 'modules/memory/src/test-utils/b.ts',
+    specifier: '@heynixie/agent/test-utils',
     names: ['test-utils'],
   },
-  { from: 'modules/memory/src/a.test.ts', to: 'modules/agent/test-utils', names: [] },
-])('it answers $names for an import from $from to $to', async (row) => {
+  {
+    from: 'modules/memory/src/a.ts',
+    specifier: '@heynixie/contract/test-utils',
+    names: ['test-utils'],
+  },
+  {
+    from: 'modules/memory/src/a.ts',
+    specifier: './test-utils/build-letters.ts',
+    names: ['test-utils'],
+  },
+  { from: 'modules/memory/src/a.test.ts', specifier: '@heynixie/agent/test-utils', names: [] },
+  {
+    from: 'modules/memory/src/a.ts',
+    specifier: '@heynixie/rules/private-file',
+    names: ['unresolved'],
+  },
+  { from: 'apps/unheard-of/src/a.ts', specifier: '@heynixie/kernel', names: ['unzoned'] },
+])('it answers $names for an import of $specifier in $from', async (row) => {
   const ctx = await setupTest();
 
-  expect(ctx.collectNames(row.from, row.to)).toStrictEqual(row.names);
+  expect(ctx.collectNames(row.from, `import '${row.specifier}';\n`)).toStrictEqual(row.names);
 });
 
 test('it holds the same packages in the core zone as the list of package kinds', async () => {

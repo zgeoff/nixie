@@ -29,7 +29,7 @@ test('it renders each package by folder and kind, with what it holds and its sub
         exportKeys: ['.', './test-utils'],
       },
     ],
-    {},
+    { zones: {}, edges: [] },
   );
 
   expect(map.packages).toBe(
@@ -48,12 +48,11 @@ test('it renders each edge that lists what a package may import, with its folder
     zones: {
       lib: ['libs/**'],
       core: ['modules/{events,kernel}{,/**}'],
-      files: ['libs/*/src/**'],
     },
     edges: [
       { name: 'lib', from: ['lib'], allow: ['lib'] },
       { name: 'core', from: ['core'], allow: ['core', 'lib'] },
-      { name: 'by-path', from: ['lib'], to: ['files'] },
+      { name: 'by-path', from: ['lib'] },
     ],
   });
 

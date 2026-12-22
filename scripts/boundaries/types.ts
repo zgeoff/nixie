@@ -28,3 +28,21 @@ export interface WorkspacePackage {
   // the keys of its exports map, or null when it has none
   readonly exportKeys: readonly string[] | null;
 }
+
+export interface ImportZonesEdge {
+  readonly name: string;
+
+  // the zones whose files the edge covers
+  readonly from: readonly string[];
+
+  // the zones that those files may import, on an edge that lists them
+  readonly allow?: readonly string[];
+}
+
+// The options of the import-zones rule that the package map and the edges' test read
+export interface ImportZones {
+  // the globs of each zone, by its name
+  readonly zones: Readonly<Record<string, readonly string[]>>;
+
+  readonly edges: readonly ImportZonesEdge[];
+}

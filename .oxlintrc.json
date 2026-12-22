@@ -145,7 +145,7 @@
             "from": ["threads"],
             "allow": ["kernel", "events", "storage", "search", "lib"],
             "allowWithin": "*/*",
-            "ignore": ["**/*.test.ts", "**/test-utils/**"],
+            "ignore": ["**/*.test.ts", "**/*.test.tsx", "**/test-utils/**"],
             "reason": "search is the one service that threads uses"
           },
           {

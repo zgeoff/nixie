@@ -1,6 +1,5 @@
-import type { ImportZonesOptions } from '@zgeoff/oxlint-config/import-zones';
 import { folderKinds } from './folder-kinds.ts';
-import type { WorkspacePackage } from './types.ts';
+import type { ImportZones, WorkspacePackage } from './types.ts';
 
 export interface PackageMap {
   // the table of every package, with its kind, what it holds and its subpaths
@@ -14,7 +13,7 @@ export interface PackageMap {
 // config, so the doc can't drift from what lint checks. Each table is aligned as oxfmt aligns it.
 export function renderPackageMap(
   packages: readonly WorkspacePackage[],
-  importZones: ImportZonesOptions,
+  importZones: ImportZones,
 ): PackageMap {
   const groups = Object.keys(folderKinds);
 
@@ -40,11 +39,11 @@ export function renderPackageMap(
     ),
     edges: renderTable(
       ['Edge', 'Files in', 'May import'],
-      (importZones.edges ?? [])
+      importZones.edges
         .filter((edge) => edge.allow !== undefined)
         .map((edge) => [
           `\`${edge.name}\``,
-          renderFolders(edge.from.flatMap((zone) => importZones.zones?.[zone] ?? [])),
+          renderFolders(edge.from.flatMap((zone) => importZones.zones[zone] ?? [])),
           (edge.allow ?? []).join(', '),
         ]),
     ),

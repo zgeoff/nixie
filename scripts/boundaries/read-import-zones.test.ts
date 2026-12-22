@@ -43,10 +43,32 @@ test.each([
   { case: 'no import-zones rule', rules: {} },
   { case: 'the rule with no options', rules: { 'zgeoff/import-zones': 'error' } },
   { case: 'no edges', rules: { 'zgeoff/import-zones': ['error', { zones: {} }] } },
+  {
+    case: 'the rule off',
+    rules: { 'zgeoff/import-zones': ['off', { zones: {}, edges: [] }] },
+  },
+  {
+    case: 'a number among the globs of a zone',
+    rules: { 'zgeoff/import-zones': ['error', { zones: { lib: [1] }, edges: [] }] },
+  },
+  {
+    case: 'an edge with no name',
+    rules: { 'zgeoff/import-zones': ['error', { zones: {}, edges: [{ from: [] }] }] },
+  },
+  {
+    case: 'a number among the zones that an edge covers',
+    rules: { 'zgeoff/import-zones': ['error', { zones: {}, edges: [{ name: 'a', from: [1] }] }] },
+  },
+  {
+    case: 'a number in place of the zones that an edge allows',
+    rules: {
+      'zgeoff/import-zones': ['error', { zones: {}, edges: [{ name: 'a', from: [], allow: 5 }] }],
+    },
+  },
 ])('it rejects a lint config with $case', async (row) => {
   const ctx = await setupTest();
 
   await Bun.write(join(ctx.root, '.oxlintrc.json'), JSON.stringify({ rules: row.rules }));
 
-  expect(ctx.readImportZones()).rejects.toThrow('gives zgeoff/import-zones no zones and edges');
+  expect(ctx.readImportZones()).rejects.toThrow('must set zgeoff/import-zones to error');
 });

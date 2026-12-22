@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
 import { isRecord } from '@zgeoff/std';
 import nixiePlugin from './nixie-plugin.js';
+import { collectRuleReports } from './test-utils/collect-rule-reports.ts';
 
 interface RuleInput {
   readonly file: string;
@@ -16,24 +17,12 @@ async function setupTest() {
   const parser = await readOxcParser();
 
   return {
-    // Runs one rule over one file in this process, because oxlint's own rule tester refuses Bun.
-    collectReports: (name: keyof typeof nixiePlugin.rules, input: RuleInput) => {
-      const reports: { messageId: string; data: unknown }[] = [];
-      const path = join(root, input.file);
-
-      const visitor = nixiePlugin.rules[name].create({
-        filename: path,
-        physicalFilename: path,
-        options: input.options === undefined ? [] : [input.options],
-        report: (report) => {
-          reports.push({ messageId: report.messageId, data: report.data });
-        },
-      });
-
-      new parser.Visitor(visitor).visit(parser.parseSync(path, input.source).program);
-
-      return reports;
-    },
+    collectReports: (name: keyof typeof nixiePlugin.rules, input: RuleInput) =>
+      collectRuleReports(parser, nixiePlugin.rules[name], {
+        path: join(root, input.file),
+        source: input.source,
+        options: input.options,
+      }),
 
     // Each file that the lint config's choose-in-start ignore list names.
     readIgnoredFiles: async () => {

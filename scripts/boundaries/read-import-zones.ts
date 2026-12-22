@@ -1,30 +1,46 @@
 import { join } from 'node:path';
-import type { ImportZonesOptions } from '@zgeoff/oxlint-config/import-zones';
 import { isRecord } from '@zgeoff/std';
+import type { ImportZones, ImportZonesEdge } from './types.ts';
 
-// The options that the repo's lint config gives the import-zones rule, as they stand in the file.
-export async function readImportZones(root: string): Promise<ImportZonesOptions> {
+// The options that the repo's lint config gives the import-zones rule. The value holds every option
+// as it stands in the file, and the type names only the ones checked here.
+export async function readImportZones(root: string): Promise<ImportZones> {
   const text = await Bun.file(join(root, '.oxlintrc.json')).text();
 
   const config: unknown = Bun.JSONC.parse(text);
   const rules = isRecord(config) ? config['rules'] : undefined;
   const rule = isRecord(rules) ? rules['zgeoff/import-zones'] : undefined;
+  const severity: unknown = Array.isArray(rule) ? rule[0] : undefined;
   const options: unknown = Array.isArray(rule) ? rule[1] : undefined;
 
-  if (!isImportZonesOptions(options)) {
-    throw new Error('.oxlintrc.json gives zgeoff/import-zones no zones and edges');
+  if (severity !== 'error' || !isImportZones(options)) {
+    throw new Error(
+      '.oxlintrc.json must set zgeoff/import-zones to error, with zones and edges that hold lists of strings',
+    );
   }
 
   return options;
 }
 
-// The lint run checks the rest of the options against the rule's own schema.
-function isImportZonesOptions(value: unknown): value is ImportZonesOptions {
+function isImportZones(value: unknown): value is ImportZones {
   return (
     isRecord(value) &&
     isRecord(value['zones']) &&
-    Object.values(value['zones']).every((globs) => Array.isArray(globs)) &&
+    Object.values(value['zones']).every((globs) => isStringList(globs)) &&
     Array.isArray(value['edges']) &&
-    value['edges'].every((edge) => isRecord(edge) && Array.isArray(edge['from']))
+    value['edges'].every((edge) => isImportZonesEdge(edge))
+  );
+}
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isImportZonesEdge(value: unknown): value is ImportZonesEdge {
+  return (
+    isRecord(value) &&
+    typeof value['name'] === 'string' &&
+    isStringList(value['from']) &&
+    (value['allow'] === undefined || isStringList(value['allow']))
   );
 }
