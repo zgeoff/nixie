@@ -5,32 +5,33 @@ import type { CallRef } from '../state/types.ts';
 import type { CallOutcome, LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
+import { readHasForgotten } from './read-has-forgotten.ts';
 import { sendUpdate } from './send-update.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Keeps what a use under a key came to. One that a crash cut reads as unknown.
-export function writeKeyedEnd(
-  run: StepRun,
-  turnID: string,
-  call: CallRef,
-  used: KeyedUse,
-): Promise<Moved> {
-  return used.isCut
-    ? writeCallText(run, turnID, call, { outcome: 'unknown', text: CUT_ACTION_TEXT })
-    : writeCallEnd(run, turnID, call, used);
+export interface KeyedEnd {
+  readonly turnID: string;
+  readonly call: CallRef;
+  readonly used: KeyedUse;
+
+  // the log's newest seq just before the use began
+  readonly startSeq: number;
 }
 
-type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
+// Keeps what a use under a key came to. One that a crash cut reads as unknown.
+export function writeKeyedEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
+  return end.used.isCut
+    ? writeCallText(run, end.turnID, end.call, { outcome: 'unknown', text: CUT_ACTION_TEXT })
+    : writeCallEnd(run, end);
+}
 
 // Keeps a call's result. Its marks sit in the clear, which a forget keeps, so a result with a mark that
 // could hold words is never kept.
-async function writeCallEnd(
-  run: StepRun,
-  turnID: string,
-  call: CallRef,
-  used: EndedUse,
-): Promise<Moved> {
+async function writeCallEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
+  const turnID = end.turnID;
+  const call = end.call;
+  const used = end.used;
   const issue = pickMarkIssue(used.outcome.marks ?? []);
 
   // A repeat of the use would bring the same mark, so the call ends here and the turn goes on.
@@ -42,7 +43,7 @@ async function writeCallEnd(
   }
 
   await run.ctx.write(async (tx) => {
-    const outcome = await readCurrentOutcome(tx, used.outcome);
+    const outcome = await readCurrentOutcome(tx, used.outcome, end.startSeq);
 
     const parts = buildCallEnd(turnID, call.id, { ...used, outcome });
 
@@ -54,22 +55,26 @@ async function writeCallEnd(
   return 'continue';
 }
 
-// The outcome, with no words left when it quotes something forgotten since the tool gave it. A forget
-// erases only the copies already kept.
+// The outcome, with no words left when its action, or something it quotes, was forgotten since the use
+// began. A forget erases only the copies already kept.
 async function readCurrentOutcome(
   tx: ReadTx<LoopScope>,
   outcome: ToolOutcome,
+  startSeq: number,
 ): Promise<ToolOutcome> {
-  if (outcome.sources === 'untraced') {
-    return outcome;
-  }
+  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
 
-  const erased = await Promise.all(outcome.sources.map((source) => tx.readIsErased(source)));
+  const action =
+    outcome.actionID === undefined ? [] : [{ type: 'kernel.action', id: outcome.actionID }];
 
-  return erased.includes(true)
+  const hasForgotten = await readHasForgotten(tx, [...sources, ...action], startSeq);
+
+  return hasForgotten
     ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], marks: [] }
     : outcome;
 }
+
+type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
 
 // The result copies its sources, so forgetting one erases it and the next request renews.
 function buildCallEnd(turnID: string, callID: string, used: EndedUse) {

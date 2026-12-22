@@ -1,12 +1,16 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
+import { OpenTurnContext } from './open-turn-context.ts';
 import { OutboxProvider } from './outbox-provider.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
@@ -227,4 +231,232 @@ test('it reads the transcript again after a fresh start on another device while 
   await waitFor(() => {
     expect(countReads()).toBeGreaterThan(before);
   });
+});
+
+test('it stops showing nixie working on a message once nixie took it, when the stream opened again before the answer came', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const box = await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await user.type(box, 'Order the bulbs');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  streams.opened[0]?.fail(new Error('the network went away'));
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'conversation.read').length;
+
+  const before = countReads();
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  // the page reads the messages again once it has taken the opening
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+  });
+});
+
+test('it shows Stop after a reconnect only while the stream tells of a turn', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const started = {
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  } as const;
+
+  await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push(started);
+
+  await rendered.findByRole('button', { name: 'Stop' });
+
+  streams.opened[0]?.fail(new Error('nixie was killed'));
+
+  // The page reads the activity on a timer of its own, so the wait before the next try may not be
+  // the first timer due.
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  streams.opened[1]?.push(started);
+
+  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+});
+
+test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const box = await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await user.type(box, 'Order the bulbs');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  streams.opened[0]?.fail(new Error('the network went away'));
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
+test('it shows Stop on a page that opens after the stream told of the turn', async () => {
+  const streams = buildLiveStreams();
+  const page = Promise.withResolvers<{ default: typeof Conversation }>();
+  const Page = lazy(() => page.promise);
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ConversationProvider onSignedOut={() => {}}>
+        <Suspense
+          fallback={
+            <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
+          }
+        >
+          <Page />
+        </Suspense>
+      </ConversationProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await rendered.findByText('none');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  await rendered.findByText('turn-1');
+
+  page.resolve({ default: Conversation });
+
+  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
 });

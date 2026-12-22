@@ -28,9 +28,10 @@ export async function runCutCall(run: StepRun, cut: CutCall): Promise<Moved> {
     return runKeyedCall(run, { turnID, call, use });
   }
 
+  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
   const found = await run.thread.step.readKeyed(getUseKey(run.records, call.id), use);
 
   return found === null
     ? runSkippedCall(run, turnID, call, cut.stop)
-    : writeKeyedEnd(run, turnID, call, found);
+    : writeKeyedEnd(run, { turnID, call, used: found, startSeq });
 }

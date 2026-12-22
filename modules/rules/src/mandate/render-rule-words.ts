@@ -2,6 +2,7 @@ import { match } from 'ts-pattern';
 import type { MatchFields, RuleCheck, RulingKind } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { renderCodeSpan } from './render-code-span.ts';
+import { renderPlainValue } from './render-plain-value.ts';
 
 export interface WordedRule extends MatchFields {
   readonly ruling: RulingKind;
@@ -10,23 +11,40 @@ export interface WordedRule extends MatchFields {
   readonly condition?: string | undefined;
 }
 
+// marked: with Markdown around the ruling and each value, as a model reads it. plain: with no marks, as
+// a card shows it.
+export type RuleWording = 'marked' | 'plain';
+
+type RenderValue = (text: string) => string;
+
+const VALUES: Readonly<Record<RuleWording, RenderValue>> = {
+  marked: renderCodeSpan,
+  plain: renderPlainValue,
+};
+
 // A rule as one sentence, such as "**Allow** `notebook.write` when it can be undone.", built on the
 // host so every client shows the same words. A time reads on the zone's wall clock.
-export function renderRuleWords(rule: WordedRule, zone: string): string {
+export function renderRuleWords(
+  rule: WordedRule,
+  zone: string,
+  wording: RuleWording = 'marked',
+): string {
   const isAllow = rule.ruling === 'allow';
+  const renderValue = VALUES[wording];
+  const mark = wording === 'marked' ? '**' : '';
 
   const lead = match(rule.ruling)
-    .with('allow', () => '**Allow**')
-    .with('ask', () => '**Ask** before')
-    .with('deny', () => '**Deny**')
+    .with('allow', () => `${mark}Allow${mark}`)
+    .with('ask', () => `${mark}Ask${mark} before`)
+    .with('deny', () => `${mark}Deny${mark}`)
     .exhaustive();
 
   const subject =
     rule.effects === undefined
       ? 'any action'
-      : joinOr(rule.effects.map((effect) => renderCodeSpan(effect)));
+      : joinOr(rule.effects.map((effect) => renderValue(effect)));
 
-  const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow);
+  const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow, renderValue);
   const when = phrases.length === 0 ? '' : ` when ${joinAnd(phrases)}`;
 
   const until =
@@ -39,7 +57,7 @@ export function renderRuleWords(rule: WordedRule, zone: string): string {
   const except =
     rule.except === undefined
       ? ''
-      : `, except when ${joinOr(rule.except.map((block) => joinAnd(collectPhrases(block, !isAllow))))}`;
+      : `, except when ${joinOr(rule.except.map((block) => joinAnd(collectPhrases(block, !isAllow, renderValue))))}`;
 
   return `${lead} ${subject}${when}${until}${condition}${except}.`;
 }
@@ -54,11 +72,15 @@ function joinList(items: readonly string[], word: string): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} ${word} ${last}`;
 }
 
-function collectPhrases(fields: MatchFields, isAllow: boolean): readonly string[] {
+function collectPhrases(
+  fields: MatchFields,
+  isAllow: boolean,
+  renderValue: RenderValue,
+): readonly string[] {
   const impact = fields.impact;
 
   return [
-    ...(fields.effects === undefined ? [] : [renderEffects(fields.effects, isAllow)]),
+    ...(fields.effects === undefined ? [] : [renderEffects(fields.effects, isAllow, renderValue)]),
     ...(impact?.changesData === undefined
       ? []
       : [impact.changesData ? 'it changes data' : 'it changes no data']),
@@ -70,34 +92,42 @@ function collectPhrases(fields: MatchFields, isAllow: boolean): readonly string[
       : [impact.widensAccess ? 'it widens access' : 'it widens no access']),
     ...(impact?.destinations === undefined
       ? []
-      : [renderDestinations(impact.destinations, isAllow)]),
+      : [renderDestinations(impact.destinations, isAllow, renderValue)]),
     ...(impact?.price?.atMost === undefined ? [] : [`it costs at most $${impact.price.atMost}`]),
     ...(impact?.price?.over === undefined ? [] : [`it costs over $${impact.price.over}`]),
     ...(fields.cause === undefined
       ? []
-      : [`its cause is a ${joinOr(fields.cause.map((type) => renderCodeSpan(type)))}`]),
+      : [`its cause is a ${joinOr(fields.cause.map((type) => renderValue(type)))}`]),
     ...(fields.subjects === undefined
       ? []
       : [
-          `its cause is ${joinOr(fields.subjects.map((subject) => renderCodeSpan(`${subject.type} ${subject.id}`)))}`,
+          `its cause is ${joinOr(fields.subjects.map((subject) => renderValue(`${subject.type} ${subject.id}`)))}`,
         ]),
-    ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow)]),
+    ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow, renderValue)]),
     ...(fields.actors === undefined
       ? []
-      : [`the actor is ${joinOr(fields.actors.map((actor) => renderCodeSpan(actor)))}`]),
-    ...(fields.checks ?? []).map((check) => renderCheck(check)),
+      : [`the actor is ${joinOr(fields.actors.map((actor) => renderValue(actor)))}`]),
+    ...(fields.checks ?? []).map((check) => renderCheck(check, renderValue)),
   ];
 }
 
-function renderEffects(effects: readonly string[], isAllow: boolean): string {
-  const listed = joinOr(effects.map((effect) => renderCodeSpan(effect)));
+function renderEffects(
+  effects: readonly string[],
+  isAllow: boolean,
+  renderValue: RenderValue,
+): string {
+  const listed = joinOr(effects.map((effect) => renderValue(effect)));
 
   return isAllow ? `every effect it has is ${listed}` : `it has the effect ${listed}`;
 }
 
 type Destinations = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
 
-function renderDestinations(destinations: Destinations, isAllow: boolean): string {
+function renderDestinations(
+  destinations: Destinations,
+  isAllow: boolean,
+  renderValue: RenderValue,
+): string {
   if (destinations === 'none') {
     return 'it reaches no place outside nixie';
   }
@@ -106,35 +136,39 @@ function renderDestinations(destinations: Destinations, isAllow: boolean): strin
     destinations.map((destination) =>
       destination.in === undefined
         ? `any ${destination.kind}`
-        : `${destination.kind} ${joinOr(destination.in.map((place) => renderCodeSpan(place)))}`,
+        : `${destination.kind} ${joinOr(destination.in.map((place) => renderValue(place)))}`,
     ),
   );
 
   return isAllow ? `every place it reaches is ${listed}` : `a place it reaches is ${listed}`;
 }
 
-function renderUses(uses: NonNullable<MatchFields['uses']>, isAllow: boolean): string {
+function renderUses(
+  uses: NonNullable<MatchFields['uses']>,
+  isAllow: boolean,
+  renderValue: RenderValue,
+): string {
   const listed = joinOr(
     uses.map((used) =>
       used.in === undefined
-        ? `any ${renderCodeSpan(used.type)}`
-        : `${renderCodeSpan(used.type)} ${joinOr(used.in.map((id) => renderCodeSpan(id)))}`,
+        ? `any ${renderValue(used.type)}`
+        : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderValue(id)))}`,
     ),
   );
 
   return isAllow ? `every thing it uses is ${listed}` : `it uses ${listed}`;
 }
 
-function renderCheck(check: RuleCheck): string {
-  const arg = renderCodeSpan(check.arg);
+function renderCheck(check: RuleCheck, renderValue: RenderValue): string {
+  const arg = renderValue(check.arg);
 
   return match(check)
-    .with({ op: 'eq' }, (eq) => `${arg} is ${renderCodeSpan(String(eq.value))}`)
+    .with({ op: 'eq' }, (eq) => `${arg} is ${renderValue(String(eq.value))}`)
     .with(
       { op: 'in' },
-      (within) => `${arg} is ${joinOr(within.value.map((value) => renderCodeSpan(String(value))))}`,
+      (within) => `${arg} is ${joinOr(within.value.map((value) => renderValue(String(value))))}`,
     )
-    .with({ op: 'matches' }, (pattern) => `${arg} matches ${renderCodeSpan(pattern.value)}`)
+    .with({ op: 'matches' }, (pattern) => `${arg} matches ${renderValue(pattern.value)}`)
     .with({ op: 'lt' }, (below) => `${arg} is below ${below.value}`)
     .with({ op: 'gt' }, (above) => `${arg} is above ${above.value}`)
     .exhaustive();

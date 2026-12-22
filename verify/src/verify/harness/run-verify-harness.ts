@@ -9,6 +9,7 @@ import { hasText } from './has-text.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { serveControl } from './serve-control.ts';
 import { spawnNixie } from './spawn-nixie.ts';
+import { startContainerRemoval } from './start-container-removal.ts';
 import { startScriptedModel } from './start-scripted-model.ts';
 import type { ScriptedModel } from './start-scripted-model.ts';
 import { superviseNixie } from './supervise-nixie.ts';
@@ -30,7 +31,10 @@ export async function runVerifyHarness(): Promise<void> {
 
   const folder = await mkdtemp(join(tmpdir(), 'nixie-verify-'));
 
-  stack.defer(() => rm(folder, { recursive: true, force: true }));
+  // It comes last, so a slow Docker holds up nothing else that the stop does.
+  const cleanup = { run: () => rm(folder, { recursive: true, force: true }) };
+
+  stack.defer(() => cleanup.run());
 
   const seen: SeenRecords = { sequence: 0, events: [] };
 
@@ -47,11 +51,14 @@ export async function runVerifyHarness(): Promise<void> {
   stack.defer(model.stop);
 
   // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
-  const nixie = await spawnNixie({
-    folder,
-    modelURL: model.url,
-    hasCode: process.env['NIXIE_VERIFY_CODE'] === '1',
-  });
+  const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
+
+  const nixie = await spawnNixie({ folder, modelURL: model.url, hasCode });
+
+  // A stop in the middle of a code run can end nixie, and this harness, before the container goes.
+  if (hasCode) {
+    cleanup.run = startContainerRemoval({ folder, dataPath: nixie.dataPath, env: nixie.env });
+  }
 
   stack.defer(nixie.stop);
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { runRead } from '../../system/act/run-read.ts';
+import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPostInput } from './build-post-input.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
@@ -9,7 +10,7 @@ import type { OutboxEntry } from './types.ts';
 export interface Outbox {
   readonly entries: readonly OutboxEntry[];
 
-  // the newest message this tab sent that nixie took
+  // the newest message this tab sent that nixie took since the stream last opened
   readonly sentMessageID: string | null;
   readonly add: (text: string) => void;
   readonly retry: (clientMessageID: string) => void;
@@ -24,9 +25,11 @@ export interface Outbox {
 // key, so nixie posts it once however often it arrives. A refusal waits for the owner.
 export function useOutbox(onSignedOut: () => void): Outbox {
   const nixie = useNixieClient();
+  const feed = useLiveFeed();
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [sentMessageID, setSentMessageID] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const openings = useRef(0);
   const retries = useRef(new Map<string, () => void>());
   const latest = useRef(entries);
 
@@ -49,11 +52,17 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     stopRetry(entry.clientMessageID);
     update(entry.clientMessageID, { status: 'sending' });
 
+    const opening = openings.current;
+
     try {
       const sent = await runRead(nixie, 'conversation.post', buildPostInput(entry));
 
       update(entry.clientMessageID, { status: 'sent', messageID: sent.messageID });
-      setSentMessageID(sent.messageID);
+
+      // The turn may have ended before a stream that opened since could tell of it.
+      if (opening === openings.current) {
+        setSentMessageID(sent.messageID);
+      }
     } catch (error) {
       const outcome = pickSendOutcome(error);
 
@@ -129,6 +138,20 @@ export function useOutbox(onSignedOut: () => void): Outbox {
       pending.clear();
     };
   }, []);
+
+  // A turn that ended while the stream was away leaves no word of its end. The stream tells of a turn
+  // that still runs right after it opens, so no earlier send waits on its own.
+  useEffect(
+    () =>
+      feed.subscribe((event) => {
+        if (event.kind === 'opened') {
+          openings.current += 1;
+
+          setSentMessageID(null);
+        }
+      }),
+    [feed],
+  );
 
   // The outbox lives in this page alone, so leaving it with a send still owed loses the words.
   const hasUnsent = entries.some(

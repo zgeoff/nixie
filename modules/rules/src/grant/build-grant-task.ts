@@ -89,7 +89,7 @@ export function buildGrantTask(
           { label: 'Tools', value: plan.task.operations.join(', ') },
           ...changes.map((change, index) => ({
             label: `Change ${String(index + 1)}`,
-            value: renderTaskChange(change, { task: plan.task.task, zone }),
+            value: renderTaskChange(change, { task: plan.task.task, zone }, 'plain'),
           })),
           ...(mayStillAsk.length === 0
             ? []

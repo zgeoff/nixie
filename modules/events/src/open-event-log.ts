@@ -306,7 +306,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return readDamageAsValue(() => readAttachmentOf(tx, keyRing, attachmentID));
     },
 
-    readIsErased: (tx, subject) => readIsErased(tx, subject),
+    readIsErased: (tx, subject, afterSeq) => readIsErased(tx, subject, afterSeq),
 
     readErasers: (tx, eventIDs) => readErasers(tx, eventIDs),
 

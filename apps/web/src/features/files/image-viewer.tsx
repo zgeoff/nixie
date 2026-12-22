@@ -10,17 +10,40 @@ export interface ImageViewerProps {
   readonly source: string;
 }
 
+// The dialog takes the room under the page's bar, so nothing in it covers the menu.
 const dialog = css({
   backgroundColor: 'transparent',
   borderWidth: '0',
-  maxHeight: '100dvh',
+  insetBlockStart: 'token(sizes.appBar)',
+  margin: 'auto',
+  maxHeight: 'calc(100dvh - token(sizes.appBar))',
   maxWidth: '100vw',
   padding: '4',
   '&::backdrop': { backgroundColor: 'rgb(0 0 0 / 0.8)' },
 });
 
-const image = css({ display: 'block', maxHeight: '90dvh', maxWidth: '90vw' });
-const closeButton = css({ display: 'block', marginBlockEnd: '2', marginInlineStart: 'auto' });
+// 5rem holds the dialog's padding, the close button and the gap under it.
+const image = css({
+  display: 'block',
+  marginInline: 'auto',
+  maxHeight: 'calc(100dvh - token(sizes.appBar) - 5rem)',
+  maxWidth: '90vw',
+});
+
+const closeButton = css({
+  backgroundColor: 'canvas',
+  borderColor: 'borderStrong',
+  borderRadius: 'md',
+  borderWidth: '1px',
+  color: 'text',
+  cursor: 'pointer',
+  display: 'block',
+  fontSize: 'sm',
+  marginBlockEnd: '2',
+  marginInlineStart: 'auto',
+  paddingBlock: '1',
+  paddingInline: '3',
+});
 
 // The full-size image of a file, in a dialog that Escape, the close button or a tap outside the
 // image closes.

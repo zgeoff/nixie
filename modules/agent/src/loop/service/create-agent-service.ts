@@ -5,8 +5,10 @@ import { AGENT_SERVICE } from '../../constants.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
+import type { LoopRecord } from '../state/types.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
+import { collectOpenTurn } from '../turn/pick-step.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
@@ -38,16 +40,24 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
   const knownTurns = new Map<string, KnownTurn>();
 
-  const held: { readRetry: AgentService['readRetry'] | null } = { readRetry: null };
+  const held: { reads: Pick<AgentService, 'readOpenTurnID' | 'readRetry'> | null } = {
+    reads: null,
+  };
+
   const contextOperations = options.contextOperations ?? [];
 
   return {
     key: AGENT_SERVICE,
     owner: loop.feature,
-    readRetry: (threadID) => {
-      invariant(held.readRetry !== null, 'the agent has not started');
+    readOpenTurnID: (threadID) => {
+      invariant(held.reads !== null, 'the agent has not started');
 
-      return held.readRetry(threadID);
+      return held.reads.readOpenTurnID(threadID);
+    },
+    readRetry: (threadID) => {
+      invariant(held.reads !== null, 'the agent has not started');
+
+      return held.reads.readRetry(threadID);
     },
     access: 'feature-code',
     start: (uses, context) => {
@@ -59,14 +69,23 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         outage: options.outage,
       };
 
-      held.readRetry = (threadID) =>
+      const readTranscript = <T>(
+        threadID: string,
+        pick: (records: readonly LoopRecord[], nowMs: number) => T,
+      ): Promise<T> =>
         context.read((tx) =>
           loop.readPort(tx.wired, async (ltx) => {
             const records = await readThreadRecords(ltx, threadID);
 
-            return pickRetry(pickCurrentTranscript(records), ltx.nowMs);
+            return pick(pickCurrentTranscript(records), ltx.nowMs);
           }),
         );
+
+      held.reads = {
+        readOpenTurnID: (threadID) =>
+          readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
+        readRetry: (threadID) => readTranscript(threadID, pickRetry),
+      };
 
       const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
         context.read((tx) => work(tx.wired));

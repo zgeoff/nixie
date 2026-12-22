@@ -11,6 +11,7 @@ import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findFreshStart } from './find-fresh-start.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readHasForgotten } from './read-has-forgotten.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import type { Moved, StepRun } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
@@ -38,7 +39,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([
-      readAllBlocks(run.runtime.context, query, AbortSignal.any([run.ctx.signal, interrupted])),
+      readAllBlocks(run, query, AbortSignal.any([run.ctx.signal, interrupted])),
       waitForAbort(interrupted).then(() => null),
     ]),
   );
@@ -93,18 +94,28 @@ async function readInputText(
   return texts.join('\n\n');
 }
 
+interface ReadBlock {
+  readonly block: ContextBlock;
+
+  // the log's newest seq just before the block's reader began
+  readonly startSeq: number;
+}
+
 async function readAllBlocks(
-  sources: readonly ContextSource[],
+  run: StepRun,
   query: ContextQuery,
   signal: AbortSignal,
-): Promise<readonly ContextBlock[]> {
-  const blocks: ContextBlock[] = [];
+): Promise<readonly ReadBlock[]> {
+  const all: ReadBlock[] = [];
 
-  for (const readContext of sources) {
-    blocks.push(...(await readBlocks(readContext, query, signal)));
+  for (const readContext of run.runtime.context) {
+    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+    const blocks = await readBlocks(readContext, query, signal);
+
+    all.push(...blocks.map((block) => ({ block, startSeq })));
   }
 
-  return blocks;
+  return all;
 }
 
 // A reader that fails, or marks a block wrongly, gives one block that says its part failed.
@@ -155,16 +166,16 @@ async function readHasErased(
 // The blocks, with one that quotes something forgotten since it was read shown as failed.
 async function readCurrentBlocks(
   tx: ReadTx<LoopScope>,
-  blocks: readonly ContextBlock[],
+  blocks: readonly ReadBlock[],
 ): Promise<readonly ContextBlock[]> {
   const current: ContextBlock[] = [];
 
-  for (const block of blocks) {
-    const erased = await Promise.all(block.sources.map((source) => tx.readIsErased(source)));
+  for (const read of blocks) {
+    const block = read.block;
 
-    const shown = erased.includes(true)
-      ? buildFailedBlocks('something it quotes was forgotten')
-      : [block];
+    const hasForgotten = await readHasForgotten(tx, block.sources, read.startSeq);
+
+    const shown = hasForgotten ? buildFailedBlocks('something it quotes was forgotten') : [block];
 
     current.push(...shown);
   }

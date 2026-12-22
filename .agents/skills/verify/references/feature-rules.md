@@ -8,14 +8,14 @@ when the condition holds. The user starts a mandate from its approval card.
 
 ## Sub-features
 
-- list: `/rules` lists each rule with its name, its ID, its ruling, its version and when it changed.
-  "Show retired rules" adds the others.
+- list: `/rules` lists each rule that isn't retired, with its name, its ID, its ruling, its version
+  and when it changed. "Show retired rules" adds the retired ones.
 - rule-page: a rule's page shows the rule as JSON, the textbox "Draft", the region "Test the draft",
   the button "Save", and its "History".
 - test: "Test" says what the draft would rule on a call you describe.
 - save: "Save" writes a new version at once.
-- proposal-card: the approvals page shows a mandate with its title, its end, and each rule with its
-  condition and note.
+- proposal-card: the approvals page shows a mandate with its title, its end and each rule in plain
+  words. A rule's condition and note have lines of their own.
 - mandate-rules: once the user approves a mandate, its rules are on the rules page under its title.
   They stay there after the mandate ends, and match no call.
 

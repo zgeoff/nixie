@@ -4,7 +4,10 @@ import { match } from 'ts-pattern';
 import { buildActKey } from '../../system/act/build-act-query.ts';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  REPEATS_KEEP_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { MemoryChange } from './types.ts';
@@ -14,7 +17,7 @@ const questions = {
   unpin: 'Unpin this item? Sessions stop opening with it.',
   retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
   restore: 'Restore this item? Recalls find it again.',
-  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
+  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
 } as const satisfies Record<MemoryChange, string>;
 
 const confirmLabels = {

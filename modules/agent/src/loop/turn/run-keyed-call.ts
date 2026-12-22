@@ -20,6 +20,8 @@ export async function runKeyedCall(run: StepRun, keyed: KeyedCall): Promise<Move
   const call = keyed.call;
   const key = getUseKey(run.records, call.id);
 
+  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+
   const ended = await runUntilInterrupted(run, turnID, async (interrupted) => ({
     used: await step.runKeyed(key, keyed.use, interrupted),
   }));
@@ -31,5 +33,5 @@ export async function runKeyedCall(run: StepRun, keyed: KeyedCall): Promise<Move
 
   return ended.used === null
     ? runSkippedCall(run, turnID, call, 'interrupt')
-    : writeKeyedEnd(run, turnID, call, ended.used);
+    : writeKeyedEnd(run, { turnID, call, used: ended.used, startSeq });
 }

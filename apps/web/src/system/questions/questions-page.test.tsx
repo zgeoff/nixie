@@ -419,7 +419,8 @@ test('it shows no buttons, takes no more words and names no ending when a questi
     ended: 'Approved. nixie ran it.',
   });
 
-  expect(within(card).getByRole('textbox', { name: 'Bed' })).toHaveValue('Tomatoes and peas');
+  expect(within(card).getByRole('definition')).toHaveTextContent(/^Tomatoes and peas$/u);
+  expect(within(card).queryByRole('textbox')).toBeNull();
 });
 
 test('it keeps the buttons off until the names on the card and on the cards above it have loaded', async () => {
@@ -543,13 +544,18 @@ test('it keeps the buttons off until it knows who asked', async () => {
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
   const isOffWhileLoading = approve.hasAttribute('disabled');
+  const early = rendered.getByRole('region').textContent;
 
   gate.resolve();
 
-  await rendered.findByText(/the assistant asked for this/u);
+  await rendered.findByText(/Watering waits for the owner\. The assistant asked for this at/u);
 
   expect(approve).toBeEnabled();
-  expect(isOffWhileLoading).toBe(true);
+
+  expect({ isOffWhileLoading, early }).toStrictEqual({
+    isOffWhileLoading: true,
+    early: expect.stringContaining('Watering waits for the owner. Asked at '),
+  });
 });
 
 test('it keeps the names a card showed when its buttons came on, when later reads bring longer ones', async () => {
@@ -594,7 +600,7 @@ test('it keeps the names a card showed when its buttons came on, when later read
 
   await waitFor(() => {
     expect(rendered.getAllByRole('region')[1]).toHaveTextContent(
-      /the assistant asked for this.*It came from the tomato bed by the south wall\./u,
+      /The assistant asked for this.*It came from the tomato bed by the south wall\./u,
     );
   });
 

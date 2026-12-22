@@ -267,6 +267,10 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
     forget: (messageID: string) =>
       write((wired) => parts.work.forgetMessage(wired, 'bed', messageID)),
+    forgetAction: (actionID: string) =>
+      testHost
+        .capability()
+        .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     forgetAndCrash: async (messageID: string) => {
       await write((wired) => parts.work.forgetMessage(wired, 'bed', messageID));
       await crash();

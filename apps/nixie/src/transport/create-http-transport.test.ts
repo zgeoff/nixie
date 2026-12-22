@@ -96,7 +96,7 @@ function setupTest() {
     actor: { id: 'actor-you', label: 'you' },
     sessions,
     readHeadSeq: you.readHeadSeq,
-    readRetryWait: () => Promise.resolve(null),
+    readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: (_request, check) => {
       const verified = check.evidence === `tap-for-${check.inputDigest}`;
       const presence = verified ? { transport: 'test', evidence: check.evidence } : null;

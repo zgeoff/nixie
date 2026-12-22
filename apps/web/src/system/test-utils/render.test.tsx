@@ -27,7 +27,7 @@ test('it gives a page the modules, and the answers of the stand-in nixie', async
     },
   );
 
-  const asker = await rendered.findByText(/the gardener/u);
+  const asker = await rendered.findByText(/The gardener/u);
   const cause = await rendered.findByText(/It came from the tomato bed/u);
 
   expect(asker).toBe(cause);

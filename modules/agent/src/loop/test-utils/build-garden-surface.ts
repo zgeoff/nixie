@@ -80,9 +80,11 @@ function makeGardenUse(
       bed: `${input.bed}${bedSuffix}`,
     });
 
-    await hooks.acted?.();
+    const outcome = toOutcome(result);
 
-    return { ...toOutcome(result), sources: hooks.quotes ?? [] };
+    await hooks.acted?.(outcome.actionID ?? 'none');
+
+    return outcome;
   };
 }
 
@@ -91,7 +93,8 @@ function toOutcome(result: ActionResult): ToolOutcome {
     kind: result.kind,
     text: wordResult(result),
     isError: result.kind !== 'done',
-    sources: [],
+    sources: result.kind === 'done' ? (result.sources ?? []) : [],
+    ...('actionID' in result ? { actionID: result.actionID } : {}),
     isPrivate: false,
   };
 }

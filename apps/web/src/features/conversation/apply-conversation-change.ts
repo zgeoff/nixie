@@ -16,9 +16,11 @@ export interface LiveConversation {
   readonly endedTurns: readonly EndedTurn[];
 }
 
-// read: messages a catch-up read after the newest one shown. forgotten: messages nixie reports
-// forgotten. preview: one step of the conversation's running turn.
+// opened: the stream opened, and tells of a turn that still runs right after. read: messages a
+// catch-up read after the newest one shown. forgotten: messages nixie reports forgotten. preview: one
+// step of the conversation's running turn.
 export type ConversationChange =
+  | { readonly kind: 'opened' }
   | { readonly kind: 'read'; readonly messages: readonly Message[]; readonly youID: string }
   | { readonly kind: 'forgotten'; readonly messageIDs: readonly string[] }
   | { readonly kind: 'preview'; readonly preview: WirePreview };
@@ -36,6 +38,7 @@ export function applyConversationChange(
   newestMessageID: string | null,
 ): LiveConversation {
   return match(change)
+    .with({ kind: 'opened' }, () => ({ ...state, turn: null }))
     .with({ kind: 'read' }, (read) => ({
       ...state,
       messages: [...state.messages, ...read.messages],
@@ -102,7 +105,7 @@ function applyPreview(
     .exhaustive();
 }
 
-// A stream that opened in the middle of a turn sees no start, so its first preview starts the turn.
+// A preview of a turn whose start the page missed starts the turn.
 function pickTurn(turn: TurnPreview | null, turnID: string): TurnPreview {
   return turn?.turnID === turnID ? turn : { turnID, text: '', calls: [] };
 }

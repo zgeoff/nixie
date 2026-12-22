@@ -118,8 +118,8 @@ export interface TransportPorts {
   readonly sessions: SessionPort;
   readonly readHeadSeq: () => Promise<number>;
 
-  // The wait of the conversation's turn that tries its model again later, or null while none waits.
-  readonly readRetryWait: () => Promise<WirePreview | null>;
+  // The previews that hold as a client connects, such as the running turn, in the order it hears them.
+  readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
   readonly verifyPresence: VerifyPresence | null;
   readonly clock: Clock;
 

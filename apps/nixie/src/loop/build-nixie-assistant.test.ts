@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { ActionID, QuestionID } from '@heynixie/kernel';
+import type { ActionID, JsonObject, QuestionID } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -113,6 +113,32 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
 
       return readYou().act('models.set-roles', { conversation: 'chosen' });
+    },
+    writeModelProfile: async (profileID: string) => {
+      const written = await readYou().act('models.set-profile', {
+        profileID,
+        model: 'orchard-small',
+        effort: 'low',
+        contextWindow: 100_000,
+        prices: null,
+      });
+
+      invariant(written.kind === 'done', `the profile write ended ${written.kind}`);
+    },
+
+    // The one subject that holds each change of the models' settings.
+    readModelSettingsID: async () => {
+      const read = await readYou().act('kernel.activity', { newestFirst: true });
+
+      invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
+
+      const settings = read.value.records
+        .flatMap((record) => record.reads)
+        .find((subject) => subject.type === 'models.settings');
+
+      invariant(settings !== undefined, 'an action touched the settings');
+
+      return settings.id;
     },
     writeAskRule: async (name: string, effect: string) => {
       const written = await readYou().act('rules.change', {
@@ -232,6 +258,32 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     advanceClock: testHost.advanceClock,
     readNowMs: () => testHost.clock.now(),
     reply: testHost.scripted.push,
+    forgetSubject: (type: string, id: string) =>
+      readYou().act('kernel.forget', { subject: { type, id } }),
+
+    // The words of the last result the model reads, in a turn that makes the one call.
+    callTool: async (name: string, input: JsonObject) => {
+      const count = testHost.scripted.requests.length + 2;
+
+      testHost.scripted.push({ calls: [{ name, input }] }, { text: 'Done.' });
+
+      await readYou().act('conversation.post', { text: 'Look it up.' });
+
+      await waitFor(() => {
+        expect(testHost.scripted.requests).toHaveLength(count);
+      });
+
+      const last = testHost.scripted.requests.at(-1)?.messages.at(-1);
+
+      invariant(last?.role === 'result', 'the model read a result');
+
+      return last.text;
+    },
+    readTranscript: async () => {
+      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+      return JSON.stringify(read);
+    },
     recallSources: async (query: string) => {
       const recalled = await readYou().act('memory.recall', { query });
 
@@ -296,6 +348,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }));
     },
     readRequestCount: () => testHost.scripted.requests.length,
+    readCurrentPreviews: () => nixie.readCurrentPreviews(),
 
     askToRunCode: async (program: string) => {
       const asked = await coder(CONVERSATION_THREAD_ID).act('code.run', {
@@ -452,6 +505,39 @@ test('it answers a message you post in the conversation with the model reply', a
     'What needs doing in the garden?',
     'The tomatoes need water today.',
   ]);
+});
+
+test("it tells a client that connects of the conversation's open turn, then of its wait for the model", async () => {
+  const ctx = await setupTest([
+    { fail: { error: 'overloaded', detail: 'busy' } },
+    { text: 'It opens at eight.' },
+  ]);
+
+  const idle = await ctx.readCurrentPreviews();
+
+  await ctx.post('When does the market open?');
+
+  await waitFor(async () => {
+    const waiting = await ctx.readCurrentPreviews();
+
+    expect(waiting).toStrictEqual([
+      { kind: 'turn-started', threadID: 'conversation', turnID: expect.any(String) },
+      {
+        kind: 'retry-wait',
+        threadID: 'conversation',
+        reason: 'overloaded',
+        nextAtMs: expect.any(Number),
+      },
+    ]);
+  });
+
+  ctx.advanceClock(300_000);
+
+  await waitFor(async () => {
+    const ended = await ctx.readCurrentPreviews();
+
+    expect({ idle, ended }).toStrictEqual({ idle: [], ended: [] });
+  });
 });
 
 test('it shows the model the device you wrote from', async () => {
@@ -1623,6 +1709,71 @@ test('it leaves no trace of a forgotten message in the data files once nixie sta
   await ctx.restart();
 
   expect(ctx.readDataFiles('marker-copper-teapot-5821').holding).toStrictEqual([]);
+});
+
+test.each([
+  { name: 'log_read', input: {}, shows: /"text":null[^]*\nNoted\.\n/u },
+  {
+    name: 'kernel_activity',
+    input: { newestFirst: true },
+    shows: /"operation":"notebook\.write"/u,
+  },
+])(
+  'it shows the assistant the rest of a $name page that holds something forgotten before',
+  async (row) => {
+    const ctx = await setupTest([{ text: 'Noted.' }]);
+    const messageID = await ctx.post('Plant the garlic in March.');
+
+    await waitFor(() => {
+      expect(ctx.readRequestCount()).toBe(1);
+    });
+
+    await ctx.writeNote('Garlic', 'Plant it in March.');
+
+    const noteID = await ctx.readOnlyNoteID();
+
+    await ctx.forget(messageID);
+    await ctx.forgetSubject('notebook.note', noteID);
+
+    const text = await ctx.callTool(row.name, row.input);
+
+    expect(text).toMatch(row.shows);
+  },
+);
+
+test('it keeps no result with the words of a subject that was forgotten, written and forgotten again', async () => {
+  const ctx = await setupTest([]);
+
+  // Every change of the models' settings sits under one subject, so a change after a forget writes
+  // the forgotten subject again.
+  await ctx.writeModelProfile('marker-plum');
+
+  const settingsID = await ctx.readModelSettingsID();
+
+  await ctx.forgetSubject('models.settings', settingsID);
+
+  const first = await ctx.callTool('kernel_activity', { newestFirst: true });
+
+  await ctx.writeModelProfile('marker-quince');
+
+  const second = await ctx.callTool('kernel_activity', { newestFirst: true });
+  const rewrittenID = await ctx.readModelSettingsID();
+
+  await ctx.forgetSubject('models.settings', rewrittenID);
+
+  const kept = await ctx.readTranscript();
+
+  expect({
+    isSameSubject: rewrittenID === settingsID,
+    first: first.includes('"operation":"models.set-profile"'),
+    second: second.includes('marker-quince'),
+    hasMarker: kept.includes('marker-'),
+  }).toStrictEqual({
+    isSameSubject: true,
+    first: true,
+    second: true,
+    hasMarker: false,
+  });
 });
 
 test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {

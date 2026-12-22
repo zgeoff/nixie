@@ -49,6 +49,32 @@ test('it keeps the card of a question answered elsewhere with what nixie said', 
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
+test('it keeps a held approval as held while its question is still open', () => {
+  const question = buildMockQuestion();
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [question],
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
+});
+
+test('it says a held approval was released once its question leaves the list', () => {
+  const question = buildMockQuestion();
+  const answer = { kind: 'held', by: [] } as const;
+
+  expect(
+    pickQuestionCards(
+      [],
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question, outcome: { kind: 'released' } }]);
+});
+
 test('it leaves a question answerable while it is still open after a failed answer', () => {
   const question = buildMockQuestion();
 

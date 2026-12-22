@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { isWorking } from './is-working.ts';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
+import type { Message } from './types.ts';
 
 test('it shows nixie working while a turn runs', () => {
   expect(
@@ -41,17 +42,28 @@ test('it shows nixie working on a sent message that no reply or ended turn follo
   ).toBeTrue();
 });
 
-test('it stops showing nixie working once a reply follows the sent message', () => {
+test.each<{ readonly from: string; readonly reply: Message }>([
+  {
+    from: 'an actor',
+    reply: buildMockMessage({
+      messageID: 'msg-2',
+      author: { kind: 'actor', actorID: 'actor-assistant' },
+    }),
+  },
+  {
+    from: 'a sender',
+    reply: {
+      messageID: 'msg-2',
+      atMs: 1_800_000_001_000,
+      author: { kind: 'sender', sender: 'assistant' },
+      state: 'present',
+      text: 'Hello',
+    },
+  },
+])('it stops showing nixie working once a reply from $from follows the sent message', (row) => {
   expect(
     isWorking({
-      messages: [
-        buildMockMessage({ text: 'Hi' }),
-        buildMockMessage({
-          messageID: 'msg-2',
-          author: { kind: 'actor', actorID: 'actor-assistant' },
-          text: 'Hello',
-        }),
-      ],
+      messages: [buildMockMessage({ text: 'Hi' }), row.reply],
       turn: null,
       endedTurns: [],
       hasPendingSend: false,
