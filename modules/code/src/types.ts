@@ -44,6 +44,15 @@ export interface CodeSandbox {
   readonly readMemoryKills: (signal?: AbortSignal) => Promise<MemoryKillRead>;
 }
 
+// A code run that broke after its sandbox opened. The run's caller reads only that nixie could not
+// finish it.
+export interface CodeFailure {
+  readonly sandboxID: string;
+
+  // Without what the error quotes of the program, or of what the program printed.
+  readonly reason: string;
+}
+
 export interface CodeOptions {
   // The code image's name in the sandbox runtime. Null when the distribution has no code image:
   // the feature then uses no sandboxes, and every run refuses and says why.
@@ -52,6 +61,10 @@ export interface CodeOptions {
 
   // the thread that shows the user a sent file, such as the conversation's
   readonly threadID: string;
+
+  // Gets each code run that broke partway, for the operator. A sandbox that could not start is the
+  // sandboxes service's to report.
+  readonly onFailure: (failure: CodeFailure) => void;
 }
 
 // State. The tables hold IDs only: the program's output stays in a sealed event, and each file it

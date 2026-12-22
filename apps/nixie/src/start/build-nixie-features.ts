@@ -24,6 +24,7 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
+import { makeSandboxWarnings } from './make-sandbox-warnings.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -198,7 +199,11 @@ export function assembleNixieFeatures(
     vault: parts.vault,
     search: searching,
     services: [
-      ...buildNixieServices(options.zone(), pickSandboxRuntime(options)),
+      ...buildNixieServices(
+        options.zone(),
+        pickSandboxRuntime(options),
+        parts.warnings.warnSandboxFailure,
+      ),
       searching,
       parts.files,
       parts.vault,
@@ -241,11 +246,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
   const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
+  const warnings = makeSandboxWarnings(vault.scrubText);
 
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
     readDeviceName: signIn.readDeviceName,
+    onCodeFailure: warnings.warnCodeFailure,
   });
 
   const logExport = createLogExport({
@@ -261,6 +268,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     modelChoice,
     files,
     vault,
+    warnings,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.

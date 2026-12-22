@@ -102,6 +102,7 @@ async function setupTest(contents: V1Contents) {
     image: 'code-test',
     clock: manualClock(0),
     threadID: 'conversation',
+    onFailure: () => {},
   });
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));

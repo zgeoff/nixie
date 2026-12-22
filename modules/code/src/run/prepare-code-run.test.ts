@@ -6,12 +6,14 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecResult } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
+import type { SandboxFailure } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { RuntimeMoment } from '@heynixie/sandboxes/test-utils';
 import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import { code } from '../code.ts';
 import { CODE_RUN_SANDBOX_LIMITS } from '../constants.ts';
+import type { CodeFailure } from '../types.ts';
 import type { CodeRunPlan } from './prepare-code-run.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
 import type { CodeRunFileInput } from './read-input-files.ts';
@@ -30,6 +32,12 @@ async function setupTest() {
   };
 
   const host = new AbortController();
+
+  const sandboxFailures: SandboxFailure[] = [];
+  const runFailures: CodeFailure[] = [];
+
+  // Runs as the call asks for its sandbox, once the call's own limit has started.
+  const beforeOpen: { run: () => void } = { run: () => {} };
 
   // The size each input's facts report, by file ID, and each file whose bytes were read. A test
   // fills the sizes, so a file can report more bytes than the test ever holds.
@@ -93,6 +101,7 @@ async function setupTest() {
     image: null,
     clock,
     threadID: 'conversation',
+    onFailure: () => {},
   });
 
   const store = await startTestHost({
@@ -104,7 +113,12 @@ async function setupTest() {
         threadType: 'threads.thread',
         uploads: [],
       }),
-      sandboxes.create({ runtime: fake.runtime, onFailure: () => {} }),
+      sandboxes.create({
+        runtime: fake.runtime,
+        onFailure: (failure) => {
+          sandboxFailures.push(failure);
+        },
+      }),
       threads.create({
         actorID: 'assistant',
         userID: 'user',
@@ -116,7 +130,20 @@ async function setupTest() {
     ],
   });
 
-  const plan: CodeRunPlan = { runs: kit.uses.runs, clock, files: filesStandIn };
+  const plan: CodeRunPlan = {
+    runs: {
+      open: (options) => {
+        beforeOpen.run();
+
+        return kit.uses.runs.open(options);
+      },
+    },
+    clock,
+    files: filesStandIn,
+    onFailure: (failure) => {
+      runFailures.push(failure);
+    },
+  };
 
   return {
     fake,
@@ -124,16 +151,19 @@ async function setupTest() {
     sizes,
     bytesRead,
     calls,
+    sandboxFailures,
+    runFailures,
+    beforeOpen,
     advance: (durationMs: number) => {
       store.clock.advance(durationMs);
     },
     stopHost: () => {
       host.abort();
     },
-    run: (inputs: readonly CodeRunFileInput[] = []) =>
+    run: (inputs: readonly CodeRunFileInput[] = [], program = 'true') =>
       prepareCodeRun(
         plan,
-        { language: 'bash', program: 'true', files: [...inputs] },
+        { language: 'bash', program, files: [...inputs] },
         {
           action: { actor: { id: 'assistant', label: 'Assistant' }, cause: [] },
           signal: host.signal,
@@ -143,10 +173,15 @@ async function setupTest() {
   };
 }
 
-test('it answers with the call-time error at 120 s when the create never answers', async () => {
+test('it answers with the call-time error at 120 s when the create never answers, and the sandboxes service reports the create once its own limit ends', async () => {
   const ctx = await setupTest();
 
   ctx.steps.create = () => Promise.withResolvers<void>().promise;
+
+  // The note that the service writes first takes time, so its limit ends after the call's.
+  ctx.beforeOpen.run = () => {
+    ctx.advance(5);
+  };
 
   const running = ctx.run();
 
@@ -154,13 +189,38 @@ test('it answers with the call-time error at 120 s when the create never answers
     expect(ctx.calls).toStrictEqual(['create']);
   });
 
-  ctx.advance(120_000);
+  ctx.advance(119_995);
 
   const result = await running;
 
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    message: 'The code run took more than 120 s, so nixie stopped it.',
+  const reportedAtCallLimit = [...ctx.sandboxFailures];
+
+  ctx.advance(5);
+
+  await waitFor(() => {
+    expect(ctx.sandboxFailures).toHaveLength(1);
+  });
+
+  expect({
+    result,
+    reportedAtCallLimit,
+    sandboxFailures: ctx.sandboxFailures,
+    runFailures: ctx.runFailures,
+  }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      message: 'The code run took more than 120 s, so nixie stopped it.',
+    },
+    reportedAtCallLimit: [],
+    sandboxFailures: [
+      {
+        sandboxID: expect.any(String),
+        doing: 'create',
+        kind: 'probe.run',
+        error: new Error('the sandbox runtime did not answer in time'),
+      },
+    ],
+    runFailures: [],
   });
 });
 
@@ -257,9 +317,10 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
     expect(ctx.calls).toContain('destroyed');
   });
 
-  expect({ result, calls: ctx.calls.slice(-2) }).toStrictEqual({
+  expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
     result: { kind: 'refused', message: 'The code run took more than 120 s, so nixie stopped it.' },
     calls: ['destroy', 'destroyed'],
+    runFailures: [{ sandboxID: expect.any(String), reason: 'it took more than 120 s' }],
   });
 });
 
@@ -341,13 +402,14 @@ test('it returns the run error and destroys the sandbox when an exec throws', as
 
   const result = await ctx.run();
 
-  expect({ result, calls: ctx.calls.slice(-2) }).toStrictEqual({
+  expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
     result: {
       kind: 'refused',
       message:
         'nixie could not finish the code run in its sandbox. A second call starts a new one.',
     },
     calls: ['destroy', 'destroyed'],
+    runFailures: [{ sandboxID: expect.any(String), reason: 'the guest went away' }],
   });
 });
 
@@ -442,12 +504,13 @@ test('it destroys the sandbox at once, and answers stopped, when the host stops 
 
   const result = await running;
 
-  expect({ result, calls: ctx.calls.slice(-2) }).toStrictEqual({
+  expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
     result: {
       kind: 'refused',
       message: 'nixie stopped before the code run ended, so it kept nothing from it.',
     },
     calls: ['destroy', 'destroyed'],
+    runFailures: [],
   });
 });
 

@@ -1,7 +1,7 @@
 import type { Service } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { SandboxFailure } from '@heynixie/sandboxes';
+import type { SandboxesOptions } from '@heynixie/sandboxes';
 import { timers } from '@heynixie/timers';
 
 // The services nixie turns on. The timers read times in the configured zone. The sandboxes service
@@ -9,6 +9,7 @@ import { timers } from '@heynixie/timers';
 export function buildNixieServices(
   zone: string,
   runtime: SandboxRuntime | null,
+  onSandboxFailure: SandboxesOptions['onFailure'],
 ): readonly Service[] {
   const timing = timers.create({ readZone: () => Promise.resolve(zone) });
 
@@ -16,12 +17,5 @@ export function buildNixieServices(
     return [timing];
   }
 
-  return [timing, sandboxes.create({ runtime, onFailure: warnSandboxFailure })];
-}
-
-// The service tries the step again, so this only tells the operator.
-function warnSandboxFailure(failure: SandboxFailure): void {
-  console.warn(
-    `sandbox warning: could not ${failure.doing} the sandbox ${failure.sandboxID}: ${String(failure.error)}`,
-  );
+  return [timing, sandboxes.create({ runtime, onFailure: onSandboxFailure })];
 }

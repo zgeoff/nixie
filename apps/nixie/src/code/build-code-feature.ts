@@ -17,6 +17,7 @@ export interface CodeWiring {
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];
+  readonly onFailure: CodeOptions['onFailure'];
 }
 
 // The code feature as the distribution wires it. Without a runner it uses no sandboxes, and every
@@ -26,5 +27,6 @@ export function buildCodeFeature(wiring: CodeWiring) {
     image: wiring.runner?.image ?? null,
     clock: wiring.clock,
     threadID: wiring.threadID,
+    onFailure: wiring.onFailure,
   });
 }
