@@ -14,5 +14,9 @@ export function pickSkip(facts: FiringFacts): 'held' | 'running' | null {
     return 'held';
   }
 
+  if (facts.heldBy === 'all') {
+    return null;
+  }
+
   return facts.isRunning && facts.whileRunning === 'skip' ? 'running' : null;
 }
