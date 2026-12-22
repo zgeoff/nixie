@@ -35,7 +35,7 @@ test.each([
   expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeDisabled();
 });
 
-test('it starts fresh once, and stays off until the page has the line', async () => {
+test('it starts fresh once, and stays off while the page still lacks the line after its read', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'conversation.start-fresh': { kind: 'started' } });
   const reading = Promise.withResolvers<void>();
@@ -47,7 +47,7 @@ test('it starts fresh once, and stays off until the page has the line', async ()
       onStarted={() => {
         reading.resolve();
 
-        return new Promise(() => {});
+        return Promise.resolve();
       }}
     />,
     { nixie: stub.nixie },

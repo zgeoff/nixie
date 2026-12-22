@@ -28,7 +28,7 @@ export interface ConversationView {
   readonly onEarlierRetry: () => void;
   readonly onReloadRetry: () => void;
 
-  // reads each message after the newest one shown, and settles once the view has them
+  // reads each message after the newest one shown, and settles once the read ends
   readonly onReadOn: () => Promise<void>;
 
   // drops the words of a message the API confirmed forgotten, whether or not the stream says so

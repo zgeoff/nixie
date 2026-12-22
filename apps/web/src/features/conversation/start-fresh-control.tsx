@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -12,7 +13,7 @@ export interface StartFreshControlProps {
   // the composer shows Stop, for a turn that runs or waits for its model
   readonly canStop: boolean;
 
-  // reads the line that the press left, and settles once the page has it
+  // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
 }
 
@@ -32,10 +33,12 @@ const button = css({
   _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
-// Starts the conversation fresh, from a row of its own above the messages. The button stays off
-// until the page has the line, so a second press can't leave another.
+// Starts the conversation fresh, from a row of its own above the messages. After a press that went
+// through, the button stays off until the page shows a newer message, even when the read that should
+// bring the line fails, so a second press can't leave another line.
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const nixie = useNixieClient();
+  const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
     mutationFn: () => runAct(nixie, 'conversation.start-fresh', {}),
@@ -47,14 +50,17 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
 
   const newest = props.messages.at(-1);
   const isFresh = newest === undefined || newest.state === 'fresh-start';
+  const isLineMissing = start.isSuccess && pressedBelowID === newest?.messageID;
 
   return (
     <div className={row}>
       <p>
         <button
           className={button}
-          disabled={start.isPending || isFresh || props.canStop}
+          disabled={start.isPending || isLineMissing || isFresh || props.canStop}
           onClick={() => {
+            setPressedBelowID(newest?.messageID);
+
             start.mutate();
           }}
           type="button"
