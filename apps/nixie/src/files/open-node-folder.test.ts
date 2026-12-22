@@ -1,7 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createFolderStorage } from '@heynixie/files';
+import { toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { openNodeFolder } from './open-node-folder.ts';
 import { writeFolderFlushed } from './write-folder-flushed.ts';
@@ -116,11 +117,13 @@ test('it writes a file into a folder whose parent it may not read', async () => 
   mkdirSync(ctx.bytesPath);
   chmodSync(ctx.path, 0o311);
 
-  onTestFinished(() => {
-    chmodSync(ctx.path, 0o755);
+  const saved = await toSettledResult(ctx.storage.write('fle-1', Uint8Array.from([1])));
+
+  // the temp folder can't be removed while it may not be read
+  chmodSync(ctx.path, 0o755);
+
+  expect({ saved: saved.status, names: ctx.readNames() }).toStrictEqual({
+    saved: 'fulfilled',
+    names: ['fle-1'],
   });
-
-  await ctx.storage.write('fle-1', Uint8Array.from([1]));
-
-  expect(ctx.readNames()).toStrictEqual(['fle-1']);
 });
