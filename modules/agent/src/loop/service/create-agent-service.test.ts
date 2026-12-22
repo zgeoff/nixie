@@ -314,6 +314,35 @@ test('it sends the request again after a crash that came before the final answer
   expect(log).toStrictEqual(['said: Kept.', 'turn finished']);
 });
 
+test('it drops an answer that a hook refused once a message it read is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'The spare key is under the oak.' }, { text: 'Hello.' });
+
+  ctx.hooks.replied = () => Promise.reject(new Error('the shelf is full'));
+
+  await ctx.say('Hi.');
+
+  const forgotten = await ctx.say('The spare key is under the oak.');
+
+  await ctx.settle();
+  await ctx.forget(forgotten);
+
+  delete ctx.hooks.replied;
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+  const texts = await ctx.readRecordTexts();
+
+  expect({
+    count: ctx.requests.length,
+    log,
+    copies: texts.filter((text) => text.includes('oak')),
+  }).toStrictEqual({ count: 2, log: ['said: Hello.', 'turn finished'], copies: [] });
+});
+
 test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
   const ended: string[] = [];
 
