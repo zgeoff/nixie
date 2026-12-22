@@ -616,3 +616,63 @@ test('it sends the messages written while it catches up once each, in order, aft
     posts: ['Order the bulbs', 'And the compost'],
   });
 });
+
+test('it stops trying to catch up once the page hides again', async () => {
+  const page = buildStubPage();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'conversation.read').length;
+
+  await rendered.findByText('The beans are in the shed.');
+
+  timer.advance(1000);
+
+  const pendingBefore = timer.countPending();
+  const failing = stub.hold('conversation.read');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  failing.reject(new TypeError('Failed to fetch'));
+
+  await rendered.findByText('The conversation did not load.', { exact: false });
+
+  // the wait before the next try has begun
+  await waitFor(() => {
+    expect(timer.countPending()).toBeGreaterThan(pendingBefore);
+  });
+
+  act(page.hide);
+
+  const before = countReads();
+
+  timer.advance(120_000);
+
+  await waitFor(() => {
+    expect(streams.countOpen()).toBe(0);
+  });
+
+  expect(countReads()).toBe(before);
+});

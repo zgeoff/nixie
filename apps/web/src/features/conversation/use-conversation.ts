@@ -167,7 +167,8 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       });
 
     // Tries until both reads go well, because the page stays marked as catching up until it knows
-    // each forgotten message. A later catch-up, or the end of the view, ends it.
+    // each forgotten message. A later catch-up, a hide or the end of the view
+    // ends it.
     const runCatchUp = async (): Promise<void> => {
       state.endWait();
 
@@ -199,6 +200,15 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     catchUpRef.current = runCatchUp;
     readOnRef.current = readOn;
 
+    // A page off screen reads nothing. Its stream opens again once it shows, which catches it up.
+    const stopPage = nixie.page.subscribe((isShown) => {
+      if (!isShown) {
+        state.catchUps += 1;
+
+        state.endWait();
+      }
+    });
+
     const unsubscribe = feed.subscribe(async (event) => {
       if (event.kind === 'opened') {
         apply({ kind: 'opened' });
@@ -220,6 +230,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
       state.endWait();
 
+      stopPage();
       unsubscribe();
     };
   }, [feed, nixie, youID]);
