@@ -166,6 +166,23 @@ test('it closes the guest’s port while the sandbox sleeps', async () => {
   expect(answer).toBe('ECONNREFUSED');
 });
 
+test('it takes a second sleep while the first still closes the port, and wakes the sandbox after both', async () => {
+  const ctx = await setupTest();
+
+  const id = crypto.randomUUID();
+
+  await ctx.runtime.create(id, ctx.spec, () => Promise.resolve(new Response('first')));
+  await Promise.all([ctx.runtime.sleep(id), ctx.runtime.sleep(id)]);
+
+  const guest = await ctx.runtime.open(id, ctx.spec, () => Promise.resolve(new Response('awake')));
+
+  invariant(guest !== null, 'the slept sandbox is still there');
+
+  const read = await ctx.readAnswer(guest);
+
+  expect(read).toBe('awake');
+});
+
 test('it answers the guest again once a slept sandbox opens', async () => {
   const ctx = await setupTest();
 

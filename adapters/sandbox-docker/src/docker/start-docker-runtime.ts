@@ -6,6 +6,7 @@ import { startRelay } from '../relay/start-relay.ts';
 import { buildCreateArgv } from './build-create-argv.ts';
 import type { RootProfile } from './build-create-argv.ts';
 import { buildDockerGuest } from './build-docker-guest.ts';
+import { makeTurns } from './make-turns.ts';
 import { removeContainer } from './remove-container.ts';
 import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
@@ -44,6 +45,10 @@ interface Listener {
 export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntime {
   const listeners = new Map<string, Promise<Listener>>();
 
+  // A call that overlaps another for the same sandbox could pause it while the other still runs a
+  // command in it, and that command would never end.
+  const runInTurn = makeTurns();
+
   const listen = async (id: string, guest: Guest, answer: AnswerGuest | null): Promise<void> => {
     if (answer === null || listeners.has(id)) {
       return;
@@ -76,57 +81,61 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
   return {
     networks: ['none'],
-    create: async (id, spec, answer) => {
-      requireSandboxSpec(spec);
+    create: (id, spec, answer) =>
+      runInTurn(id, async () => {
+        requireSandboxSpec(spec);
 
-      await requireImage(options.dockerPath, spec.image);
+        await requireImage(options.dockerPath, spec.image);
 
-      await requireDocker(
-        options.dockerPath,
-        'create',
-        buildCreateArgv(
-          { name: toName(id), label: `${ID_LABEL}=${id}` },
-          spec,
-          options.root ?? null,
-        ),
-      );
+        await requireDocker(
+          options.dockerPath,
+          'create',
+          buildCreateArgv(
+            { name: toName(id), label: `${ID_LABEL}=${id}` },
+            spec,
+            options.root ?? null,
+          ),
+        );
 
-      await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);
+        await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);
 
-      const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
+        const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-      await listen(id, guest, answer);
+        await listen(id, guest, answer);
 
-      return guest;
-    },
-    open: async (id, _spec, answer) => {
-      const status = await readStatus(options.dockerPath, id);
+        return guest;
+      }),
+    open: (id, _spec, answer) =>
+      runInTurn(id, async () => {
+        const status = await readStatus(options.dockerPath, id);
 
-      if (status === null) {
-        return null;
-      }
+        if (status === null) {
+          return null;
+        }
 
-      if (status === 'paused') {
-        await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)]);
-      }
+        if (status === 'paused') {
+          await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)]);
+        }
 
-      const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
+        const guest = buildDockerGuest({ dockerPath: options.dockerPath, container: toName(id) });
 
-      await listen(id, guest, answer);
+        await listen(id, guest, answer);
 
-      return guest;
-    },
-    sleep: async (id) => {
-      await hush(id);
+        return guest;
+      }),
+    sleep: (id) =>
+      runInTurn(id, async () => {
+        await hush(id);
 
-      if ((await readStatus(options.dockerPath, id)) === 'running') {
-        await requireDocker(options.dockerPath, 'pause', ['pause', toName(id)]);
-      }
-    },
-    destroy: async (id) => {
-      await hush(id);
-      await removeContainer(options.dockerPath, toName(id));
-    },
+        if ((await readStatus(options.dockerPath, id)) === 'running') {
+          await requireDocker(options.dockerPath, 'pause', ['pause', toName(id)]);
+        }
+      }),
+    destroy: (id) =>
+      runInTurn(id, async () => {
+        await hush(id);
+        await removeContainer(options.dockerPath, toName(id));
+      }),
   };
 }
 
