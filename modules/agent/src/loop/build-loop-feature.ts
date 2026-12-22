@@ -44,7 +44,7 @@ export function buildLoopFeature(
 function defineLoopKit() {
   return defineFeature<LoopTables>()({
     name: AGENT_SERVICE,
-    subjects: { thread: { shortIDPrefix: 'thr' } },
+    subjects: { thread: { shortIDPrefix: 'agt' } },
     migrations: [{ name: 'create-records', up: createLoopTables }],
   });
 }
