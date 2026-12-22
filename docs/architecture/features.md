@@ -20,10 +20,11 @@ folders, edges and boundary checks in [the code layout](code-layout.md), and how
 and erasure work in [the event log](event-log.md).
 
 A capability can name the work it was made for, such as a task run, as one subject of its cause.
-When the policy asks about a call that the user already rejected in that work, with the same
-operation and input, the kernel rejects it and asks nothing. The result names the earlier question.
-A question that expired, was withdrawn or was put off is no rejection. The conversation's capability
-names no such work, so the assistant can ask there again.
+Once the user rejects a call in that work, the kernel also rejects each later call there with the
+same operation and input when the policy says to ask. It asks nothing, and the result names the
+earlier question. When the policy now allows or denies the call, that ruling stands. A question that
+expired, was withdrawn or was put off is no rejection. The conversation's capability names no such
+work, so the assistant can ask there again.
 
 ## Layers
 
@@ -73,8 +74,9 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   digest and a forgotten input as erased. Another feature's operation throws.
 - Read the holds that kept work waiting and were since lifted, such as a pause, with
   `tx.readPastHolds(cause, afterMs)`. It gives each hold on a subject of the cause or on all of
-  nixie that ended after that time, with when it began and ended, and leaves out its reason. For
-  work that the user let through a pause, it gives the whole pause.
+  nixie that ended after that time, with its subject, its `scope` (`all` or `cause`) and when it
+  began and ended, and leaves out its reason. For work that the user let through a pause, it gives
+  the whole pause.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
