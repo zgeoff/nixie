@@ -94,11 +94,14 @@ export function createShed(options: ShedOptions = {}) {
           intent: paintInput,
           retry: { kind: 'repeatable' },
           waitMs: 10_000,
-          attempt: (intent, context) =>
-            files.stage(
+          attempt: async (intent, context) => {
+            await at('posted');
+
+            return files.stage(
               { name: `${intent.subject}.png`, mediaType: 'image/png', bytes: PNG },
               context,
-            ),
+            );
+          },
           record: (tx, _intent, outcome) =>
             outcome.kind === 'done' ? writeOrdered(tx.wired, outcome.sent) : Promise.resolve(),
         },

@@ -1,4 +1,5 @@
 import type { TaskLimits } from '../types.ts';
+import { pickCappedLimits } from './pick-capped-limits.ts';
 import type { LimitBounds } from './pick-start-limits.ts';
 
 export type RunLimits =
@@ -9,22 +10,11 @@ export type RunLimits =
 // job left out, capped by the current max. A dollar limit needs prices, so a run that would have
 // one waits instead of running unmetered.
 export function pickRunLimits(job: TaskLimits, bounds: LimitBounds): RunLimits {
-  const limits = {
-    turns: pickCapped(job.turns ?? bounds.default.turns, bounds.max.turns),
-    dollars: pickCapped(job.dollars ?? bounds.default.dollars, bounds.max.dollars),
-  };
+  const limits = pickCappedLimits(job, bounds);
 
   if (limits.dollars !== null && !bounds.isPriced) {
     return { kind: 'unpriced' };
   }
 
   return { kind: 'limits', limits };
-}
-
-function pickCapped(value: number | null, max: number | null): number | null {
-  if (value === null || max === null) {
-    return value;
-  }
-
-  return Math.min(value, max);
 }

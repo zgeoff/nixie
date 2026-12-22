@@ -327,6 +327,9 @@ export interface ToolOutcome {
   // The subjects the text copies words from, so forgetting one erases the result.
   readonly sources: readonly SubjectRef[] | 'untraced';
 
+  // The action the text is the result of, so the copy expires with it. Left out when nothing acted.
+  readonly actionID?: string;
+
   // true when only the assistant may read the words, such as a private note's.
   readonly isPrivate: boolean;
 

@@ -1,0 +1,80 @@
+import { expect, test } from 'bun:test';
+import { pickTakenBack } from './pick-taken-back.ts';
+
+test.each([
+  { does: 'retires a rule the card added', isUnchanged: true, kind: 'retire' as const },
+  { does: 'leaves an added rule that changed since', isUnchanged: false, kind: 'leave' as const },
+])('it $does', (row) => {
+  const picked = pickTakenBack({
+    change: 'added',
+    granted: { name: 'sow in the task', ruling: 'allow' },
+    current: { name: 'sow in the task', ruling: 'allow' },
+    isUnchanged: row.isUnchanged,
+  });
+
+  expect(picked).toStrictEqual({ kind: row.kind });
+});
+
+test("it takes only the card's block out of the user's rule, and keeps what was edited since", () => {
+  const picked = pickTakenBack({
+    change: 'excepted',
+    granted: {
+      name: 'ask in runs',
+      ruling: 'ask',
+      except: [{ actors: ['host'] }, { cause: ['tasks.run'], effects: ['garden.sow'] }],
+    },
+    current: {
+      name: 'ask in every run',
+      ruling: 'ask',
+      effects: ['garden.*'],
+      except: [
+        { cause: ['tasks.run'], effects: ['garden.sow'] },
+        { actors: ['host'] },
+        { actors: ['guest'] },
+      ],
+    },
+    isUnchanged: false,
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'edit',
+    body: {
+      name: 'ask in every run',
+      ruling: 'ask',
+      effects: ['garden.*'],
+      except: [{ actors: ['host'] }, { actors: ['guest'] }],
+    },
+  });
+});
+
+test("it leaves no empty list of blocks on the user's rule", () => {
+  const picked = pickTakenBack({
+    change: 'excepted',
+    granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
+    current: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
+    isUnchanged: true,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'edit', body: { name: 'ask', ruling: 'ask' } });
+});
+
+test.each([
+  [
+    'the user took the block out',
+    { name: 'ask', ruling: 'ask' as const, except: [{ actors: ['host'] }] },
+  ],
+  [
+    'the rule allows by now, so the block narrows it',
+    { name: 'ask', ruling: 'allow' as const, except: [{ cause: ['tasks.run'] }] },
+  ],
+  ['the rule no longer reads', null],
+])('it leaves the rule when %s', (_title, current) => {
+  const picked = pickTakenBack({
+    change: 'excepted',
+    granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
+    current,
+    isUnchanged: false,
+  });
+
+  expect(picked).toStrictEqual({ kind: 'leave' });
+});

@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { WriteTx } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
@@ -42,6 +42,7 @@ export function createTime(options: CreateTimeOptions) {
           await writeTimerCleared(tx, wait);
           await (wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait));
         },
+        readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeTimerCleared(tx, wait),
       }),
     },
@@ -80,6 +81,23 @@ export function createTime(options: CreateTimeOptions) {
     });
 
     await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
+  };
+
+  // One time is what its wait asks for, and a repeat has a next time of its own.
+  const readNextAtMs = async (tx: ReadTx<TimeScope>, wait: Wait): Promise<number | null> => {
+    const row = await readTimerRow(tx, wait.waitID);
+
+    if (row === undefined) {
+      return null;
+    }
+
+    if (wait.on === 'time.at') {
+      return atMatch.parse(wait.match).at;
+    }
+
+    const [nextAtMs] = await kit.uses.due.readNext(tx.wired, row.timer_key, 1);
+
+    return nextAtMs ?? null;
   };
 
   const writeTimerCleared = async (

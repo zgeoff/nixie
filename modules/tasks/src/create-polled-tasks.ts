@@ -7,8 +7,9 @@ import type {
   ThreadPool,
   TurnEnded,
 } from '@heynixie/agent';
+import { AGENT_THREAD_TYPE } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { WriteTx } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { timers } from '@heynixie/timers';
 import type { DueResult, DueTime } from '@heynixie/timers';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
@@ -26,6 +27,7 @@ import { buildForgetJob } from './operations/build-forget-job.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
 import { buildListJobs } from './operations/build-list-jobs.ts';
 import { buildListQuestions } from './operations/build-list-questions.ts';
+import type { StartedTask } from './operations/build-list-questions.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
@@ -54,7 +56,7 @@ import type { TasksOptions, TasksScope, TasksTables } from './types.ts';
 
 // Background tasks, each a model loop thread whose capability reaches only the tools its start
 // names. A started task reports its final reply and ends; a job's task reports each run and rests.
-export function createTasks(options: TasksOptions) {
+export function createPolledTasks(options: TasksOptions) {
   const grantableTools = options.grantableTools ?? options.taskTools;
 
   const ungrantable = options.taskTools.filter(
@@ -127,7 +129,13 @@ export function createTasks(options: TasksOptions) {
     operations: {
       'tasks.start': kit.operation(buildStartTask(startPorts)),
       'tasks.list': kit.operation(buildListTasks()),
-      'tasks.questions': kit.operation(buildListQuestions(options.family ?? {})),
+      'tasks.questions': kit.operation(
+        buildListQuestions({
+          family: options.family ?? {},
+          threadType: AGENT_THREAD_TYPE,
+          readStarted: readStartedRows,
+        }),
+      ),
       'tasks.stop': kit.operation(buildStopTask()),
       'tasks.forget': kit.operation(buildForgetTask(forgetPorts)),
       'tasks.schedule': kit.operation(
@@ -239,6 +247,20 @@ export function createTasks(options: TasksOptions) {
   );
 
   return { feature, pool, threadInbox, resolveNoticeThread };
+}
+
+async function readStartedRows(
+  tx: ReadTx<TasksScope>,
+  threadID: string,
+): Promise<readonly StartedTask[]> {
+  const rows = await tx.db
+    .selectFrom('tasks_items')
+    .select(['task_id', 'started_event_id'])
+    .where('starter_thread', '=', threadID)
+    .orderBy('created_at_ms')
+    .execute();
+
+  return rows.map((row) => ({ taskID: row.task_id, eventID: row.started_event_id }));
 }
 
 // A running system carries no job over.

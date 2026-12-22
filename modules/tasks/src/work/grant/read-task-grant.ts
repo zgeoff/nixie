@@ -1,0 +1,30 @@
+import type { ReadTx } from '@heynixie/kernel';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { TasksScope } from '../../types.ts';
+import { parseActions } from '../choice/parse-actions.ts';
+import { pickGivenTools } from '../choice/pick-given-tools.ts';
+import { readTaskName } from '../state/read-task-name.ts';
+import { readTask } from '../state/read-task.ts';
+import type { TaskGrant, TaskParts } from '../types.ts';
+
+// What rules for the task would cover, or null for no such task or one that has ended.
+export async function readTaskGrant(
+  tx: ReadTx<TasksScope>,
+  parts: Pick<TaskParts, 'options'>,
+  taskID: string,
+): Promise<TaskGrant | null> {
+  const task = await readTask(tx, taskID);
+
+  if (task?.state !== 'open') {
+    return null;
+  }
+
+  const tools = pickGivenTools(parts.options.taskTools, parseActions(task.actions));
+
+  return {
+    name: await readTaskName(tx, task),
+    task: { type: TASK_SUBJECT_TYPE, id: taskID },
+    runType: RUN_SUBJECT_TYPE,
+    operations: tools.map((tool) => tool.operation),
+  };
+}

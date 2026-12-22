@@ -1,0 +1,28 @@
+export const TASK_KINDS = {
+  created: 'tasks.created',
+  runOpened: 'tasks.run-opened',
+  replied: 'tasks.replied',
+  runEnded: 'tasks.run-ended',
+  ending: 'tasks.ending',
+  ended: 'tasks.ended',
+  skipped: 'tasks.skipped',
+  waitBroken: 'tasks.wait-broken',
+  waitSet: 'tasks.wait-set',
+  metered: 'tasks.metered',
+  limitReached: 'tasks.limit-reached',
+  limitsRaised: 'tasks.limits-raised',
+} as const;
+
+// Why a run at its limit is held, beside any hold of the user's on the task itself.
+export const LIMIT_HOLD_REASON = 'limit';
+
+// Operations every task keeps, whatever its actions name: those of time and of tasks, and the
+// kernel's own that takes back a question.
+export const KEPT_AREAS = ['time', 'tasks', 'kernel.withdraw'] as const;
+
+// A task that ends itself, which only an ongoing one does.
+export const END_TASK_OPERATION = 'tasks.end';
+
+// How often a run held for want of a price looks for one.
+export const PRICES_EVERY_MS = 60_000;
+export const THREAD_SUBJECT_TYPE = 'threads.thread';

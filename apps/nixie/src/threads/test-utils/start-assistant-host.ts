@@ -4,17 +4,22 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field } from '@heynixie/kernel';
-import type { Actor, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { defineFeature, field, listOperations } from '@heynixie/kernel';
+import type { Actor, OperationsOf, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
+import { listAllReach, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { createRules } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import { createTasks } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { buildChores, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
+import { RESULTS_KEPT_MS } from '../../start/constants.ts';
+import type { Actors } from '../../start/types.ts';
 import { makeToolSurface } from '../../tools/make-tool-surface.ts';
 import { makeMessageWording } from '../../tools/messages/make-message-wording.ts';
 import { makeUserWording } from '../../tools/messages/make-user-wording.ts';
@@ -22,14 +27,55 @@ import type { ToolSurfaceOptions } from '../../tools/types.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+const ACTORS: Actors = {
+  owner: USER,
+  assistant: ASSISTANT,
+  host: { id: 'host', label: 'Host' },
+  'sign-in': { id: 'sign-in', label: 'Sign-in' },
+};
+
 const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
 const START_MS = Date.parse('2027-03-02T18:00:00Z');
 
+const WORK = [
+  'yard.plant',
+  'shed.order',
+  'shed.paint',
+  'threads.read',
+  'time.now',
+  'conversation.quiet',
+];
+
+const WAKE_LIMIT = 20;
+const TRIGGERS = ['time.at', 'time.repeats'];
+
+// What each kind of thread may do, as the app's capabilities table says it.
+const COLUMNS = new Map([
+  [
+    'conversation',
+    [
+      ...WORK,
+      ...TRIGGERS,
+      'tasks.create',
+      'tasks.stop',
+      'tasks.list',
+      'tasks.message',
+      'tasks.questions',
+      'rules.grant-task',
+    ],
+  ],
+  ['tasks', [...WORK, ...TRIGGERS, 'tasks.send', 'tasks.end', 'kernel.withdraw']],
+]);
+
 export interface AssistantHostOptions {
   // The operations the user is asked about first.
   readonly asks?: readonly string[];
+
+  // The user's own rules decide in place of asks, with the app's own settings of consent.
+  readonly isRuled?: boolean;
 }
 
 // What a start of nixie may change from the one before it.
@@ -43,6 +89,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
   const model = { contextWindow: 200_000 };
+
+  // A test holds the pictures that come by post until this resolves.
+  const post = { arrives: Promise.resolve() };
+
+  // What each kind of thread may do, which a test changes as an update of nixie would.
+  const columns = new Map(COLUMNS);
+
+  // What each request of a task costs, or null while its model has no price.
+  const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
 
   const build = () => {
@@ -89,7 +144,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const time = createTime({ readZone: () => Promise.resolve(ZONE) });
-    const shed = createShed();
+
+    const shed = createShed({
+      at: (moment) => (moment === 'posted' ? post.arrives : Promise.resolve()),
+    });
+
     const devices = buildDevices();
     const chores = buildChores({ workOn: () => 'over' });
 
@@ -99,19 +158,38 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       plant: () => {},
     });
 
+    const rules = createRules({
+      maxMandateHours: 24,
+      readTask: async (wired, taskID) => {
+        const grant = await tasks.readTaskGrant(wired, taskID);
+
+        return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
+      },
+    });
+
+    const tasks = createTasks({
+      taskTools: WORK.filter((name) => name !== 'conversation.quiet').map((operation) => ({
+        name: operation.replace('.', '_'),
+        operation,
+      })),
+      renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
+      ownerName: 'your human',
+      priceAnswer: () => Promise.resolve(prices.dollarsEach),
+      hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
+      wakeLimit: WAKE_LIMIT,
+      rules: {
+        readProposal: (wired, grant) =>
+          rules.readTaskProposal(wired, { ...grant, actorID: ASSISTANT.id }),
+        takeBack: rules.takeBackTask,
+      },
+    });
+
     const service = threads.create({
       actorID: ASSISTANT.id,
       userID: USER.id,
-      operationsFor: () => [
-        'yard.plant',
-        'shed.order',
-        'shed.paint',
-        'threads.read',
-        'time.now',
-        'conversation.quiet',
-      ],
+      operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: 20, tells: 'conversation' },
+      wakeLimit: { times: WAKE_LIMIT, tells: 'conversation' },
       isRecordSearchable: true,
       giveFiles: filing.giveMarked,
     });
@@ -162,7 +240,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       devices,
       filing,
       outbox: service.outbox,
-      features: [chat.feature, time, shed.feature, yard, devices.feature, chores.feature] as const,
+      rules,
+      features: [
+        chat.feature,
+        time,
+        shed.feature,
+        yard,
+        devices.feature,
+        chores.feature,
+        tasks.feature,
+        rules.feature,
+      ] as const,
       services: [
         filing,
         timers.create({ readZone: () => Promise.resolve(ZONE) }),
@@ -173,13 +261,29 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     };
   };
 
-  const policy: Policy = (_wired, input) =>
+  let parts = build();
+
+  const stubPolicy: Policy = (_wired, input) =>
     Promise.resolve({
       kind: options.asks?.includes(input.operation) === true ? 'ask' : 'allow',
       reason: { text: 'The rules say so.', credits: [] },
     });
 
-  let parts = build();
+  const consent = buildNixieConsent(
+    ACTORS,
+    () => ZONE,
+    () => listOperations(parts.features, parts.services),
+    {
+      readShortID: (subject, wired) => {
+        invariant(parts.held.shortIDs !== null, 'nixie has not started');
+
+        return parts.held.shortIDs.readShortID(subject, wired);
+      },
+      isBrought: () => false,
+    },
+  );
+
+  const policy = options.isRuled === true ? parts.rules.policy(consent) : stubPolicy;
 
   let testHost = await startTestHost({
     features: parts.features,
@@ -188,6 +292,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     startMs: START_MS,
     workers: 'running',
     policy,
+    resultsKeptMs: RESULTS_KEPT_MS,
     outbox: (wired, notice) => parts.outbox(wired, notice),
   });
 
@@ -197,18 +302,42 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   await testHost.host.writePorts((wired) => parts.chat.open(wired));
 
+  // Does one action as the user, and returns how it came out.
+  const attempt = async (operation: string, input: unknown, cause: readonly SubjectRef[] = []) => {
+    // A task's own tool shares its name with the one that messages a task.
+    const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(parts, [
+      'tasks.send',
+    ]);
+
+    const capability = testHost.host.capability(USER, reach, { cause });
+
+    const result = await capability.actByName(operation, input);
+
+    await waitForQuiet();
+
+    return result;
+  };
+
   const act = async (
     operation: string,
     input: unknown,
     cause: readonly SubjectRef[] = [],
   ): Promise<unknown> => {
-    const result = await testHost.capability(undefined, { cause }).actByName(operation, input);
+    const result = await attempt(operation, input, cause);
 
     invariant(result.kind === 'done', `${operation} ended ${JSON.stringify(result)}`);
 
-    await waitForQuiet();
-
     return result.value;
+  };
+
+  const readQuestions = async () => {
+    const reader = testHost.host.capability(USER, ['kernel.questions']);
+
+    const open = await reader.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done', 'the questions read was refused');
+
+    return open.value;
   };
 
   return {
@@ -216,8 +345,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     script: scripted.push,
     requests: scripted.requests,
     model,
+    prices,
+    parcels: post,
+    columns,
     clock,
     act,
+    attempt,
     settle: () => waitForQuiet(),
 
     // Moves the time on, and lets nixie finish what came due.
@@ -264,18 +397,30 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     // What each run of a chore heard, by run.
     readChores: () => testHost.read(parts.chores.feature, (tx) => parts.chores.readHeard(tx)),
+
+    // Opens a file as the user, by its short ID, and returns how many bytes it holds.
+    openFile: async (shortID: string) => {
+      const found = await testHost.host.shortIDs.resolve(shortID);
+
+      invariant(found !== null, `nothing has the short ID ${shortID}`);
+
+      await act('files.open', { file: found.id });
+
+      const opened = await parts.filing.web.readOpened(found.id);
+
+      return opened.kind === 'read' ? opened.bytes.length : null;
+    },
+
     readShortID: (subject: SubjectRef) => testHost.host.shortIDs.readShortID(subject),
 
     // What the newest of the model's requests adds: its last message, as the model reads it.
     readLastInput: () => readLastInput(scripted.requests.at(-1)),
 
-    // Answers the one open question as the user.
-    answer: async (choice: 'approve' | 'decline') => {
-      const open = await testHost.capability().act('kernel.questions', { state: 'open' });
+    readQuestions,
 
-      invariant(open.kind === 'done', 'the questions read was refused');
-
-      const [question] = open.value;
+    // Answers the oldest open question as the user.
+    answer: async (choice: 'approve' | 'reject') => {
+      const [question] = await readQuestions();
 
       invariant(question?.description.kind === 'drawn', 'no question is open');
 

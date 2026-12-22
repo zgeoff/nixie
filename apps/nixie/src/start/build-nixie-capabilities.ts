@@ -76,7 +76,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.list': ['you'],
     'rules.history': ['you'],
     'rules.change': ['you'],
-    'rules.propose-job': ['you'],
+    'rules.grant-task': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],

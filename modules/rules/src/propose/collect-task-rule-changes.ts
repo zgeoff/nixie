@@ -3,42 +3,42 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { matchRule } from '../match/match-rule.ts';
 import type { MatchFields, RuleBody, RuledAction, StoredRule } from '../types.ts';
 
-interface JobOperation {
+interface TaskOperation {
   readonly operation: string;
   readonly effects: readonly string[];
 }
 
-export interface JobRuleInput {
+export interface TaskRuleInput {
   readonly rules: readonly StoredRule[];
 
-  // the job's own subject, the subject type of one of its runs, and the actor its runs act as
-  readonly job: SubjectRef;
+  // the task's own subject, the subject type of one of its runs, and the actor its runs act as
+  readonly task: SubjectRef;
   readonly runType: string;
   readonly actorID: string;
-  readonly operations: readonly JobOperation[];
+  readonly operations: readonly TaskOperation[];
   readonly atMs: number;
 }
 
-interface JobRuleChange {
+export interface TaskRuleChange {
   // null for a new rule
   readonly rule: StoredRule | null;
   readonly body: RuleBody;
 }
 
-export interface JobRuleChanges {
-  readonly changes: readonly JobRuleChange[];
+export interface TaskRuleChanges {
+  readonly changes: readonly TaskRuleChange[];
 
   // operations a rule left as it is may still ask about, by its arguments, places or condition
   readonly mayStillAsk: readonly string[];
 
-  // operations a deny refuses in every run, which a yes to the job leaves refused
+  // operations a deny refuses in every run, which a yes to the task leaves refused
   readonly refused: readonly string[];
 }
 
-// A yes to a job: an exception for the job on each ask rule its runs always meet, and an allow for
-// each operation no rule covers, each naming the job's subject and run type. Denies and rules that
+// A yes to a task: an exception for the task on each ask rule its runs always meet, and an allow for
+// each operation no rule covers, each naming the task's subject and run type. Denies and rules that
 // read arguments, places or a condition keep deciding each action.
-export function collectJobRuleChanges(input: JobRuleInput): JobRuleChanges {
+export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   const probes = input.operations.map((operation) => ({
     operation,
     action: buildProbe(input, operation),
@@ -48,11 +48,11 @@ export function collectJobRuleChanges(input: JobRuleInput): JobRuleChanges {
     (rule): rule is StoredRule & { readonly body: RuleBody } => rule.body !== null,
   );
 
-  // an exception covers only the job's own operations, never the rule's other actions
-  const jobFields: MatchFields = {
+  // an exception covers only the task's own operations, never the rule's other actions
+  const taskFields: MatchFields = {
     effects: [...new Set(input.operations.flatMap((operation) => toEffects(operation)))],
     cause: [input.runType],
-    subjects: [input.job],
+    subjects: [input.task],
   };
 
   const excepted = live.filter(
@@ -75,7 +75,7 @@ export function collectJobRuleChanges(input: JobRuleInput): JobRuleChanges {
     changes: [
       ...excepted.map((rule) => ({
         rule,
-        body: { ...rule.body, except: [...(rule.body.except ?? []), jobFields] },
+        body: { ...rule.body, except: [...(rule.body.except ?? []), taskFields] },
       })),
       ...allows.map((probe) => ({
         rule: null,
@@ -107,12 +107,12 @@ export function collectJobRuleChanges(input: JobRuleInput): JobRuleChanges {
 
 // A run's action with no arguments and no places, so a rule that reads them shows as one that may
 // still ask.
-function buildProbe(input: JobRuleInput, operation: JobOperation): RuledAction {
+function buildProbe(input: TaskRuleInput, operation: TaskOperation): RuledAction {
   return {
     operation: operation.operation,
     actorID: input.actorID,
     effects: operation.effects,
-    cause: [input.job, { type: input.runType, id: '' }],
+    cause: [input.task, { type: input.runType, id: '' }],
     impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
     input: {},
     contentArgs: 'all',
@@ -121,7 +121,7 @@ function buildProbe(input: JobRuleInput, operation: JobOperation): RuledAction {
   };
 }
 
-function toEffects(operation: JobOperation): string[] {
+function toEffects(operation: TaskOperation): string[] {
   return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
 }
 
@@ -155,15 +155,15 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   );
 }
 
-function buildAllowRule(input: JobRuleInput, operation: JobOperation): RuleBody {
+function buildAllowRule(input: TaskRuleInput, operation: TaskOperation): RuleBody {
   return {
-    name: `${operation.operation} in the job ${input.job.id}`,
+    name: `${operation.operation} in the task ${input.task.id}`,
     ruling: 'allow',
     effects: toEffects(operation),
     cause: [input.runType],
-    subjects: [input.job],
+    subjects: [input.task],
 
-    // a job's yes never lets its action reach a place outside nixie
+    // a task's yes never lets its action reach a place outside nixie
     impact: { destinations: 'none' },
   };
 }

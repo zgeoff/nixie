@@ -401,6 +401,9 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // setter's commit, as the feature, such as to set a timer for the wait.
   readonly onWaitSet?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
 
+  // When a wait may next fire, where the feature knows that ahead, or null.
+  readonly readNextAtMs?: (tx: ReadTx<S>, wait: Wait) => Promise<number | null>;
+
   // Nobody waits under the wait any more, or it heard its last firing. Runs in the stopper's commit,
   // as the feature.
   readonly onWaitStopped?: (tx: WriteTx<S>, wait: StoppedWait) => Promise<void>;
@@ -534,6 +537,9 @@ export interface WaitView {
   // false while nothing offers the trigger, or the waiter may not wait for it.
   readonly canFire: boolean;
   readonly broken: WaitBreak | null;
+
+  // When it may next fire, or null when what it waits for has no time that is known ahead.
+  readonly nextAtMs: number | null;
 }
 
 export interface Waits {

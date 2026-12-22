@@ -1,0 +1,141 @@
+import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
+import type { z } from 'zod';
+import type { TaskRuleChange, TaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
+import type { RulesScope } from '../schema/rules-tables.ts';
+import type { WrittenRule } from '../types.ts';
+import {
+  TASK_RULE_WRITTEN_KIND,
+  grantTaskInputSchema,
+  grantTaskOutputSchema,
+  grantTaskRefusalSchema,
+} from './constants.ts';
+import { renderTaskChange } from './render-task-change.ts';
+import type { RuledTask } from './types.ts';
+
+export interface GrantTaskDeps {
+  // null for no such task, or one that has ended
+  readonly readTask: WiredReadPort<[taskID: string], RuledTask | null>;
+  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
+  readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
+  readonly readZone: () => string;
+}
+
+type GrantTaskInput = z.output<typeof grantTaskInputSchema>;
+
+type GrantTaskRefusal = z.output<typeof grantTaskRefusalSchema>;
+
+const MISSING: GrantTaskRefusal = {
+  code: 'missing',
+  message: 'No task that is still open has that ID, so no rule changed.',
+};
+
+// One card with every rule change that lets a task run without asking. A yes writes all or none. The
+// card's basis holds the version of each rule it changes, so a yes to a card that a changed rule left
+// behind writes nothing.
+export function buildGrantTask(
+  deps: GrantTaskDeps,
+): Operation<RulesScope, GrantTaskInput, z.output<typeof grantTaskOutputSchema>, GrantTaskRefusal> {
+  const readPlan = async (tx: ReadTx<RulesScope>, input: GrantTaskInput) => {
+    const task = await deps.readTask(tx.wired, input.taskID);
+
+    return task === null ? null : { task, proposed: await deps.readChanges(tx, task) };
+  };
+
+  return {
+    description:
+      'Offers {{ owner.name }} one card with the rules that let a task run without asking at each ' +
+      'run, and writes all of them on a yes. Use it after tasks_create comes back with rule ' +
+      'changes. The rules cover that task and the tools it was given, and nixie takes them back ' +
+      'once the task ends. A rule of {{ owner.name }} that denies an action still denies it.',
+    toolName: 'rules_grant_task',
+    input: grantTaskInputSchema,
+    content: [],
+    output: grantTaskOutputSchema,
+    refusal: grantTaskRefusalSchema,
+    describeRefusal: (refusal) => refusal.message,
+    check: async (input, tx) => {
+      const plan = await readPlan(tx, input);
+
+      const refusal = findRefusal(plan?.proposed ?? null);
+
+      return refusal === null ? undefined : { kind: 'refused', refusal };
+    },
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
+    describe: async (input, tx) => {
+      const plan = await readPlan(tx, input);
+
+      if (plan === null) {
+        return { sentence: 'Let a task that has ended run without asking', fields: [] };
+      }
+
+      const zone = deps.readZone();
+      const changes = plan.proposed.changes;
+      const mayStillAsk = plan.proposed.mayStillAsk;
+      const refused = plan.proposed.refused;
+
+      return {
+        sentence: `Let the task "${plan.task.name}" run without asking`,
+        fields: [
+          { label: 'Tools', value: plan.task.operations.join(', ') },
+          ...changes.map((change, index) => ({
+            label: `Change ${String(index + 1)}`,
+            value: renderTaskChange(change, { task: plan.task.task, zone }),
+          })),
+          ...(mayStillAsk.length === 0
+            ? []
+            : [{ label: 'May still ask', value: mayStillAsk.join(', ') }]),
+          ...(refused.length === 0
+            ? []
+            : [{ label: 'Your rules still deny', value: refused.join(', ') }]),
+        ],
+        basis: JSON.stringify(
+          changes.map((change) => [change.rule?.item.id ?? null, change.rule?.version ?? null]),
+        ),
+      };
+    },
+    apply: async (tx, input) => {
+      const plan = await readPlan(tx, input);
+
+      const refusal = findRefusal(plan?.proposed ?? null);
+
+      if (plan === null || refusal !== null) {
+        return refuse(refusal ?? MISSING);
+      }
+
+      const rules = [];
+
+      for (const change of plan.proposed.changes) {
+        const written = await deps.writeChange(tx, change);
+
+        await tx.append({
+          kind: TASK_RULE_WRITTEN_KIND,
+          subject: { type: 'rules.rule', id: written.item.id },
+          clear: {
+            taskType: plan.task.task.type,
+            taskID: plan.task.task.id,
+            change: change.rule === null ? 'added' : 'excepted',
+            version: written.version,
+          },
+        });
+
+        rules.push(written.shortID);
+      }
+
+      return done({ rules });
+    },
+  };
+}
+
+function findRefusal(proposed: TaskRuleChanges | null): GrantTaskRefusal | null {
+  if (proposed === null) {
+    return MISSING;
+  }
+
+  return proposed.changes.length > 0
+    ? null
+    : {
+        code: 'nothing_to_change',
+        message: 'The rules already let the task do all that a rule can allow ahead.',
+      };
+}

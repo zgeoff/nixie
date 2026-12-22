@@ -1,0 +1,82 @@
+import type { ModelThreads } from '@heynixie/agent';
+import type { SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { Threads, Waits } from '@heynixie/threads';
+import type { PriceAnswer, QuestionFamily, TaskTool } from '../types.ts';
+import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
+
+// What a task's prompt shows of nixie's own context. Each part is on unless the task was created
+// without it.
+export interface TaskContext {
+  readonly persona: boolean;
+  readonly memory: boolean;
+}
+
+// The task a system prompt is rendered for.
+export interface WorkFrame {
+  readonly name: string;
+  readonly brief: string;
+
+  // true for a task that keeps its one thread between runs, and reports at the end of each.
+  readonly isOngoing: boolean;
+  readonly context: TaskContext;
+}
+
+// The rules that would let one task run without asking, in words.
+export interface RuleProposal {
+  readonly changes: readonly string[];
+
+  // Operations that a rule left as it is may still ask about, and those a deny refuses in each run.
+  readonly mayStillAsk: readonly string[];
+  readonly refused: readonly string[];
+}
+
+// A task as the rules read it: its own subject, the type of its runs, and what it was given.
+export interface TaskGrant {
+  readonly name: string;
+  readonly task: SubjectRef;
+  readonly runType: string;
+  readonly operations: readonly string[];
+}
+
+// The rules feature, as far as tasks needs it. The distribution passes its ports.
+export interface TaskRules {
+  readonly readProposal: WiredReadPort<[grant: TaskGrant], RuleProposal>;
+
+  // Takes back what a yes to the task's rules added, once the task has ended.
+  readonly takeBack: WiredPort<[task: SubjectRef], void>;
+}
+
+export interface CreateTasksOptions {
+  // The tools a task may be given, each with the operation it names.
+  readonly taskTools: readonly TaskTool[];
+
+  // Renders a task's system prompt as each step begins.
+  readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
+
+  // The user's configured name, such as your human.
+  readonly ownerName: string;
+  readonly priceAnswer: PriceAnswer;
+
+  // false while no prices are stored for the tasks' model, so no dollar limit can be kept.
+  readonly hasPrices: WiredReadPort<[], boolean>;
+
+  // How many messages in a row threads may wake each other with, as the threads service counts them.
+  readonly wakeLimit: number;
+
+  // Left out, a new task proposes no rules.
+  readonly rules?: TaskRules;
+
+  // The family each operation's question lists under, for each operation that isn't a plain action.
+  readonly family?: Readonly<Record<string, QuestionFamily>>;
+
+  // How many tasks run at once. The rest wait their turn.
+  readonly slots?: number;
+}
+
+// What the feature's own code works through.
+export interface TaskParts {
+  readonly work: ModelThreads;
+  readonly messages: Threads<typeof TASK_MESSAGE_TYPES>;
+  readonly waits: Waits;
+  readonly options: CreateTasksOptions;
+}

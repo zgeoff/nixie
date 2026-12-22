@@ -7,6 +7,7 @@ import type {
   WiredReadPort,
 } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
+import type { WaitBreak } from '@heynixie/threads';
 import type { FeatureTimers, Schedule } from '@heynixie/timers';
 
 export type Parsed<T> =
@@ -267,7 +268,60 @@ export interface TaskMessagesTable {
   delivery_key: string | null;
 }
 
+// A task on a thread of the threads service. Its name, its brief and what it said stay in its
+// sealed events.
+export interface TaskItemRow {
+  task_id: string;
+  created_event_id: string;
+  is_ongoing: 0 | 1;
+
+  // The actions the task was given, as JSON, or null for all that a task may hold.
+  actions: string | null;
+  has_persona: 0 | 1;
+  has_memory: 0 | 1;
+
+  // The limits it asked for. Each null meter takes the user's default as a run opens.
+  limit_turns: number | null;
+  limit_dollars: number | null;
+  created_at_ms: number;
+
+  // The event that says the task ends itself with this turn, or null.
+  ending_event_id: string | null;
+  state: 'open' | TaskEndState;
+  ended_at_ms: number | null;
+
+  // Why its wait can't fire, or null for one that can.
+  wait_break: WaitBreak | null;
+  reply_event_id: string | null;
+}
+
+export interface TaskRunRow {
+  run_id: string;
+  task_id: string;
+  thread_id: string;
+  state: 'open' | RunOutcome;
+  limit_turns: number | null;
+  limit_dollars: number | null;
+  used_turns: number;
+  used_dollars: number;
+
+  // The meter the run reached, or null while each has room.
+  limit_meter: RunMeter | null;
+  reply_event_id: string | null;
+  opened_seq: number;
+}
+
+// How a task ended. ended: it ended itself. skipped: its only time came while it was held.
+export type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+
+type RunOutcome = 'done' | 'failed' | 'stopped';
+
+// no-price: the run has a dollar limit, and its model has no price to count with.
+export type RunMeter = LimitMeter | 'no-price';
+
 export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
+  tasks_tasks: TaskItemRow;
+  tasks_runs: TaskRunRow;
   tasks_items: TaskItemsTable;
   tasks_jobs: TaskJobsTable;
   tasks_forgets: TaskForgetsTable;

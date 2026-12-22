@@ -13,8 +13,18 @@ export { pickMissedRuns } from './schedule/pick-missed-runs.ts';
 export type { MissedRuns, MissedRunsFacts } from './schedule/pick-missed-runs.ts';
 export { parseTaskEvent } from './state/parse-task-event.ts';
 export type { TaskEvent } from './state/parse-task-event.ts';
-export { createTasks } from './create-tasks.ts';
+export { createPolledTasks } from './create-polled-tasks.ts';
+export { createTasks } from './work/create-tasks.ts';
 export { toThreadID } from './to-thread-id.ts';
+
+export type {
+  CreateTasksOptions,
+  RuleProposal,
+  TaskContext,
+  TaskGrant,
+  TaskRules,
+  WorkFrame,
+} from './work/types.ts';
 
 export type {
   AnswerSource,

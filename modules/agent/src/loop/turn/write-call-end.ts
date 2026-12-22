@@ -72,7 +72,12 @@ function buildCallEnd(turnID: string, callID: string, used: EndedUse) {
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
     },
     payload: { text: outcome.text, isError: outcome.isError },
-    references: sources.map((target) => ({ role: 'copies', target })),
+    references: [
+      ...sources.map((target) => ({ role: 'copies', target })),
+      ...(outcome.actionID === undefined
+        ? []
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: outcome.actionID } }]),
+    ],
   };
 }
 

@@ -438,3 +438,27 @@ test('it never fires on a night the user keeps writing, and fires on the next', 
     second: 1,
   });
 });
+
+test('it takes the result of a tool out of the transcript a year on', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'time_now', input: {} }] },
+    { text: 'It is six.' },
+    { text: 'Still here.' },
+  );
+
+  await ctx.post({ text: 'What time is it?' });
+
+  const [before] = ctx.requests.at(-1)?.messages.filter((one) => one.role === 'result') ?? [];
+
+  await ctx.pass(366 * 86_400_000);
+  await ctx.post({ text: 'Hello again.' });
+
+  const [after] = ctx.requests.at(-1)?.messages.filter((one) => one.role === 'result') ?? [];
+
+  expect({ before, after }).toStrictEqual({
+    before: expect.objectContaining({ text: expect.stringContaining('2027-03-02') }),
+    after: undefined,
+  });
+});

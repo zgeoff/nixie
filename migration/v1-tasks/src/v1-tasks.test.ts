@@ -10,7 +10,7 @@ import {
   createTestIDs,
   startTestHost,
 } from '@heynixie/kernel/test-utils';
-import { createTasks } from '@heynixie/tasks';
+import { createPolledTasks } from '@heynixie/tasks';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
 import { buildBenchFeature } from '@heynixie/tasks/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
@@ -64,7 +64,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   runtime.resolve({ eraseTranscript: bench.eraseTranscript });
 
   // The conversion build's tasks feature, which takes the job the importer carries over.
-  const delegating = createTasks({
+  const delegating = createPolledTasks({
     makeCapability,
     runtime,
     ids: createTestIDs(),

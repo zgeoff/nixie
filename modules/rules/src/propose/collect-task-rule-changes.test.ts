@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import type { RuleBody } from '../types.ts';
-import { collectJobRuleChanges } from './collect-job-rule-changes.ts';
+import { collectTaskRuleChanges } from './collect-task-rule-changes.ts';
 
-test('it excepts the job from each fixed ask rule its runs meet', () => {
+test('it excepts the task from each fixed ask rule its runs meet', () => {
   const ask = buildMockStoredRule({ name: 'ask-in-runs', ruling: 'ask', cause: ['tasks.run'] });
 
   const allow = buildMockStoredRule({
@@ -13,9 +13,9 @@ test('it excepts the job from each fixed ask rule its runs meet', () => {
   });
 
   expect(
-    collectJobRuleChanges({
+    collectTaskRuleChanges({
       rules: [ask, allow],
-      job: { type: 'tasks.job', id: 'tidy-notes' },
+      task: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -33,7 +33,7 @@ test('it excepts the job from each fixed ask rule its runs meet', () => {
             {
               effects: ['notebook.write'],
               cause: ['tasks.run'],
-              subjects: [{ type: 'tasks.job', id: 'tidy-notes' }],
+              subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
             },
           ],
         },
@@ -44,11 +44,11 @@ test('it excepts the job from each fixed ask rule its runs meet', () => {
   });
 });
 
-test('it proposes an allow for the job on each operation no standing allow covers', () => {
+test('it proposes an allow for the task on each operation no standing allow covers', () => {
   expect(
-    collectJobRuleChanges({
+    collectTaskRuleChanges({
       rules: [],
-      job: { type: 'tasks.job', id: 'tidy-notes' },
+      task: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -59,11 +59,11 @@ test('it proposes an allow for the job on each operation no standing allow cover
       {
         rule: null,
         body: {
-          name: 'notebook.write in the job tidy-notes',
+          name: 'notebook.write in the task tidy-notes',
           ruling: 'allow',
           effects: ['notebook.write'],
           cause: ['tasks.run'],
-          subjects: [{ type: 'tasks.job', id: 'tidy-notes' }],
+          subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
           impact: { destinations: 'none' },
         },
       },
@@ -86,9 +86,9 @@ test.each<[string, Partial<RuleBody>]>([
     ...extra,
   });
 
-  const proposed = collectJobRuleChanges({
+  const proposed = collectTaskRuleChanges({
     rules: [allow],
-    job: { type: 'tasks.job', id: 'tidy-notes' },
+    task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -115,9 +115,9 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
   const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
 
   expect(
-    collectJobRuleChanges({
+    collectTaskRuleChanges({
       rules: [undo, deny, allow],
-      job: { type: 'tasks.job', id: 'weekly-mail' },
+      task: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
@@ -136,9 +136,9 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
   const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
 
   expect(
-    collectJobRuleChanges({
+    collectTaskRuleChanges({
       rules: [ask, allow],
-      job: { type: 'tasks.job', id: 'weekly-seeds' },
+      task: { type: 'tasks.task', id: 'weekly-seeds' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'wallet.pay', effects: ['wallet.pay'] }],
@@ -150,9 +150,9 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
 test('it leaves a rule that cannot be read out of the changes', () => {
   const damaged = { ...buildMockStoredRule({ name: 'damaged', ruling: 'ask' }), body: null };
 
-  const proposed = collectJobRuleChanges({
+  const proposed = collectTaskRuleChanges({
     rules: [damaged],
-    job: { type: 'tasks.job', id: 'tidy-notes' },
+    task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -162,7 +162,7 @@ test('it leaves a rule that cannot be read out of the changes', () => {
   expect(proposed.changes.map((change) => change.rule)).toStrictEqual([null]);
 });
 
-test('it excepts the job from a fixed ask rule that names the actor its runs act as', () => {
+test('it excepts the task from a fixed ask rule that names the actor its runs act as', () => {
   const ask = buildMockStoredRule({
     name: 'ask-assistant-runs',
     ruling: 'ask',
@@ -172,9 +172,9 @@ test('it excepts the job from a fixed ask rule that names the actor its runs act
 
   const allow = buildMockStoredRule({ name: 'allow-notes', ruling: 'allow' });
 
-  const proposed = collectJobRuleChanges({
+  const proposed = collectTaskRuleChanges({
     rules: [ask, allow],
-    job: { type: 'tasks.job', id: 'tidy-notes' },
+    task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
@@ -188,9 +188,9 @@ test('it lists an operation a fixed deny refuses in every run', () => {
   const deny = buildMockStoredRule({ name: 'no-mail', ruling: 'deny', effects: ['mail.send'] });
 
   expect(
-    collectJobRuleChanges({
+    collectTaskRuleChanges({
       rules: [deny],
-      job: { type: 'tasks.job', id: 'weekly-mail' },
+      task: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
       actorID: 'assistant',
       operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
@@ -201,11 +201,11 @@ test('it lists an operation a fixed deny refuses in every run', () => {
       {
         rule: null,
         body: {
-          name: 'mail.send in the job weekly-mail',
+          name: 'mail.send in the task weekly-mail',
           ruling: 'allow',
           effects: ['mail.send'],
           cause: ['tasks.run'],
-          subjects: [{ type: 'tasks.job', id: 'weekly-mail' }],
+          subjects: [{ type: 'tasks.task', id: 'weekly-mail' }],
           impact: { destinations: 'none' },
         },
       },
@@ -215,19 +215,19 @@ test('it lists an operation a fixed deny refuses in every run', () => {
   });
 });
 
-test('it proposes no second allow for a job whose allow already stands', () => {
+test('it proposes no second allow for a task whose allow already stands', () => {
   const standing = buildMockStoredRule({
-    name: 'notebook.write in the job tidy-notes',
+    name: 'notebook.write in the task tidy-notes',
     ruling: 'allow',
     effects: ['notebook.write'],
     cause: ['tasks.run'],
-    subjects: [{ type: 'tasks.job', id: 'tidy-notes' }],
+    subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
     impact: { destinations: 'none' },
   });
 
-  const proposed = collectJobRuleChanges({
+  const proposed = collectTaskRuleChanges({
     rules: [standing],
-    job: { type: 'tasks.job', id: 'tidy-notes' },
+    task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
     operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],

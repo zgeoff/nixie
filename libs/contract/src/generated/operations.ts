@@ -3012,6 +3012,22 @@ export interface Operations {
         };
   };
 
+  // Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and writes all of them on a yes. Use it after tasks_create comes back with rule changes. The rules cover that task and the tools it was given, and nixie takes them back once the task ends. A rule of {{ owner.name }} that denies an action still denies it.
+  // effects: rules.grant-task
+  readonly 'rules.grant-task': {
+    readonly input: {
+      // field: id of tasks.task
+      readonly taskID: string;
+    };
+    readonly output: {
+      readonly rules: readonly string[];
+    };
+    readonly refusal: {
+      readonly code: 'missing' | 'nothing_to_change';
+      readonly message: string;
+    };
+  };
+
   // Lists every version of one rule, oldest first.
   // effects: rules.history
   readonly 'rules.history': {
@@ -3306,275 +3322,6 @@ export interface Operations {
         readonly name?: string;
         readonly ruling: 'allow' | 'ask';
       }[];
-    };
-    readonly refusal: never;
-  };
-
-  // Builds the rule changes a yes to a job proposes: an exception for the job on each ask rule its runs always meet, and an allow for the job for each operation no rule covers. Changes no rule.
-  // effects: rules.propose-job
-  readonly 'rules.propose-job': {
-    readonly input: {
-      readonly job: {
-        readonly type: string;
-        readonly id: string;
-      };
-      readonly runType: string;
-      readonly actorID: string;
-      readonly operations: readonly string[];
-    };
-    readonly output: {
-      readonly changes: readonly (
-        | {
-            readonly kind: 'write';
-            readonly body: {
-              readonly name: string;
-              readonly ruling: 'allow' | 'ask' | 'deny';
-              readonly effects?: readonly string[];
-              readonly impact?: {
-                readonly changesData?: boolean;
-                readonly undoable?: boolean;
-                readonly widensAccess?: boolean;
-                readonly destinations?:
-                  | 'none'
-                  | readonly {
-                      readonly kind: string;
-                      readonly in?: readonly string[];
-                    }[];
-                readonly price?: {
-                  readonly atMost?: number;
-                  readonly over?: number;
-                };
-              };
-              readonly cause?: readonly string[];
-              readonly subjects?: readonly {
-                readonly type: string;
-                readonly id: string;
-              }[];
-              readonly uses?: readonly {
-                readonly type: string;
-                readonly in?: readonly string[];
-              }[];
-              readonly actors?: readonly string[];
-              readonly checks?: readonly (
-                | {
-                    readonly arg: string;
-                    readonly op: 'eq';
-                    readonly value: string | number | boolean;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'in';
-                    readonly value: readonly (string | number | boolean)[];
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'matches';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'lt';
-                    readonly value: number;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'gt';
-                    readonly value: number;
-                  }
-              )[];
-              readonly except?: readonly {
-                readonly effects?: readonly string[];
-                readonly impact?: {
-                  readonly changesData?: boolean;
-                  readonly undoable?: boolean;
-                  readonly widensAccess?: boolean;
-                  readonly destinations?:
-                    | 'none'
-                    | readonly {
-                        readonly kind: string;
-                        readonly in?: readonly string[];
-                      }[];
-                  readonly price?: {
-                    readonly atMost?: number;
-                    readonly over?: number;
-                  };
-                };
-                readonly cause?: readonly string[];
-                readonly subjects?: readonly {
-                  readonly type: string;
-                  readonly id: string;
-                }[];
-                readonly uses?: readonly {
-                  readonly type: string;
-                  readonly in?: readonly string[];
-                }[];
-                readonly actors?: readonly string[];
-                readonly checks?: readonly (
-                  | {
-                      readonly arg: string;
-                      readonly op: 'eq';
-                      readonly value: string | number | boolean;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'in';
-                      readonly value: readonly (string | number | boolean)[];
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'matches';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'lt';
-                      readonly value: number;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'gt';
-                      readonly value: number;
-                    }
-                )[];
-              }[];
-              readonly expiresAtMs?: number;
-              readonly condition?: string;
-              readonly note?: string;
-            };
-          }
-        | {
-            readonly kind: 'edit';
-            readonly rule: string;
-            readonly base: number;
-            readonly body: {
-              readonly name: string;
-              readonly ruling: 'allow' | 'ask' | 'deny';
-              readonly effects?: readonly string[];
-              readonly impact?: {
-                readonly changesData?: boolean;
-                readonly undoable?: boolean;
-                readonly widensAccess?: boolean;
-                readonly destinations?:
-                  | 'none'
-                  | readonly {
-                      readonly kind: string;
-                      readonly in?: readonly string[];
-                    }[];
-                readonly price?: {
-                  readonly atMost?: number;
-                  readonly over?: number;
-                };
-              };
-              readonly cause?: readonly string[];
-              readonly subjects?: readonly {
-                readonly type: string;
-                readonly id: string;
-              }[];
-              readonly uses?: readonly {
-                readonly type: string;
-                readonly in?: readonly string[];
-              }[];
-              readonly actors?: readonly string[];
-              readonly checks?: readonly (
-                | {
-                    readonly arg: string;
-                    readonly op: 'eq';
-                    readonly value: string | number | boolean;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'in';
-                    readonly value: readonly (string | number | boolean)[];
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'matches';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'lt';
-                    readonly value: number;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'gt';
-                    readonly value: number;
-                  }
-              )[];
-              readonly except?: readonly {
-                readonly effects?: readonly string[];
-                readonly impact?: {
-                  readonly changesData?: boolean;
-                  readonly undoable?: boolean;
-                  readonly widensAccess?: boolean;
-                  readonly destinations?:
-                    | 'none'
-                    | readonly {
-                        readonly kind: string;
-                        readonly in?: readonly string[];
-                      }[];
-                  readonly price?: {
-                    readonly atMost?: number;
-                    readonly over?: number;
-                  };
-                };
-                readonly cause?: readonly string[];
-                readonly subjects?: readonly {
-                  readonly type: string;
-                  readonly id: string;
-                }[];
-                readonly uses?: readonly {
-                  readonly type: string;
-                  readonly in?: readonly string[];
-                }[];
-                readonly actors?: readonly string[];
-                readonly checks?: readonly (
-                  | {
-                      readonly arg: string;
-                      readonly op: 'eq';
-                      readonly value: string | number | boolean;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'in';
-                      readonly value: readonly (string | number | boolean)[];
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'matches';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'lt';
-                      readonly value: number;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'gt';
-                      readonly value: number;
-                    }
-                )[];
-              }[];
-              readonly expiresAtMs?: number;
-              readonly condition?: string;
-              readonly note?: string;
-            };
-          }
-        | {
-            readonly kind: 'retire';
-            readonly rule: string;
-            readonly base: number;
-          }
-        | {
-            readonly kind: 'restore';
-            readonly rule: string;
-            readonly base: number;
-          }
-      )[];
-      readonly mayStillAsk: readonly string[];
-      readonly refused: readonly string[];
     };
     readonly refusal: never;
   };

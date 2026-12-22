@@ -1,0 +1,40 @@
+import type { WaitBreak } from '@heynixie/threads';
+import { match } from 'ts-pattern';
+import type { RunMeter } from '../../types.ts';
+import { renderWaitBreak } from '../triggers/render-wait-break.ts';
+
+export interface TaskProblemFacts {
+  // The limit a run of the task is held at, or null.
+  readonly meter: RunMeter | null;
+  readonly waitBreak: WaitBreak | null;
+}
+
+// What keeps a task from working and what to do about it, or null.
+export function renderTaskProblem(facts: TaskProblemFacts): string | null {
+  const problems = [
+    ...(facts.meter === null ? [] : [renderMeter(facts.meter)]),
+    ...(facts.waitBreak === null
+      ? []
+      : [
+          `It can no longer start on its own: ${renderWaitBreak(facts.waitBreak)}. Set it again, or end it.`,
+        ]),
+  ];
+
+  return problems.length === 0 ? null : problems.join(' ');
+}
+
+function renderMeter(meter: RunMeter): string {
+  return match(meter)
+    .with('turns', () => 'It used all the turns of its limit. Raise the limit to let it go on.')
+    .with('dollars', () => 'It reached its dollar limit. Raise the limit to let it go on.')
+    .with(
+      'unpriced',
+      () =>
+        "It has a dollar limit, and one of its requests couldn't be priced. Raise the limit to let it go on.",
+    )
+    .with(
+      'no-price',
+      () => 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
+    )
+    .exhaustive();
+}

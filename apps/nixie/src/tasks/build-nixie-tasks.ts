@@ -2,7 +2,7 @@ import type { Deliver } from '@heynixie/agent';
 import { createDeferred } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
 import type { ModelRole, PricedAnswer } from '@heynixie/models';
-import { createTasks } from '@heynixie/tasks';
+import { createPolledTasks } from '@heynixie/tasks';
 import type {
   CarriedJob,
   MakeCapability,
@@ -56,7 +56,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
   const makeCapability = createDeferred<MakeCapability>();
   const runtime = createDeferred<TranscriptEraser>();
 
-  const tasked = createTasks({
+  const tasked = createPolledTasks({
     makeCapability,
     runtime,
     deliver: options.deliver,

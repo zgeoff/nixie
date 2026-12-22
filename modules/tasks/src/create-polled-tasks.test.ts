@@ -20,7 +20,7 @@ import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type { TimerLine } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { createTasks } from './create-tasks.ts';
+import { createPolledTasks } from './create-polled-tasks.ts';
 import { buildBenchFeature } from './test-utils/build-bench-feature.ts';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from './types.ts';
 
@@ -81,7 +81,7 @@ async function setupTest() {
 
     runtime.resolve({ eraseTranscript: bench.eraseTranscript });
 
-    const delegating = createTasks({
+    const delegating = createPolledTasks({
       makeCapability,
       runtime,
       ids,
@@ -3016,7 +3016,7 @@ test('it refuses to build the tasks feature when a task tool is missing from the
   const bench = buildBenchFeature();
 
   expect(() =>
-    createTasks({
+    createPolledTasks({
       makeCapability: createDeferred<MakeCapability>(),
       runtime: createDeferred<TranscriptEraser>(),
       ids: createTestIDs(),

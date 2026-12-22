@@ -10,6 +10,13 @@ export type RuleCheck = NonNullable<MatchFields['checks']>[number];
 
 export type RulingKind = RuleBody['ruling'];
 
+// A rule as one change left it.
+export interface WrittenRule {
+  readonly item: SubjectRef;
+  readonly shortID: string;
+  readonly version: number;
+}
+
 // match: the rule applies; error: it might apply and can't be checked, so the action asks.
 export type RuleMatch = 'match' | 'miss' | 'error';
 

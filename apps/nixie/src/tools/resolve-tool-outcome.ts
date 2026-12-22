@@ -68,6 +68,7 @@ export async function resolveToolOutcome(
     sources: pickSources(result),
     isPrivate: isPrivateResult(result),
     ...(marks.length === 0 ? {} : { marks }),
+    ...('actionID' in result ? { actionID: result.actionID } : {}),
     ...(result.kind === 'stopped' ? { hasBegun: result.hasBegun } : {}),
   };
 }
