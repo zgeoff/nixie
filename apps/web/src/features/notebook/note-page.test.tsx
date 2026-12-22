@@ -38,12 +38,9 @@ test('it says that older backups keep the text when you ask to forget a note, be
 
   const asked = rendered.getByRole('group', { name: 'Forget this note' });
 
-  expect({
-    words: asked.textContent,
-    calls: stub.calls.map((call) => call.operation),
-  }).toStrictEqual({
-    words:
-      "Forget this note for good at version 1? It goes with all its versions and links. Backups you've already made keep it until you delete them.Forget for goodKeep",
-    calls: expect.not.arrayContaining(['notebook.forget']),
-  });
+  expect(asked.textContent).toBe(
+    "Forget this note for good at version 1? It goes with all its versions and links. Backups you've already made keep it until you delete them.Forget for goodKeep",
+  );
+
+  expect(stub.calls.map((call) => call.operation)).not.toContain('notebook.forget');
 });
