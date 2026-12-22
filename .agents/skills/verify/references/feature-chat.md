@@ -125,7 +125,8 @@ bun verify browser snapshot --until-text 'forgotten'
 - The tool group goes from the page after a reload. Read the turn's calls in `conversation turn`.
 - Only the user can forget a message or start fresh: the model has no tool for either, so no
   scripted reply can do either.
-- After a fresh start, the model still reads in the first message how long ago the last turn and the
+- After a fresh start, `model input` opens with status lines, and the first says that the user
+  started afresh. The model still reads in the first message how long ago the last turn and the
   user's last message were. When a tool call from before the fresh start ends later, such as one
   that waited for approval, the model still gets the result.
 - On `preview`, wait for the turn to end with

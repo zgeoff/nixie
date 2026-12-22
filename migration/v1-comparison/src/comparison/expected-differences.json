@@ -33,7 +33,10 @@
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
-      "why": { "kind": "step", "step": "10c" },
+      "why": {
+        "kind": "step",
+        "step": "10c"
+      },
       "parts": [
         {
           "side": "v1",
@@ -53,7 +56,10 @@
     },
     {
       "what": "v1 offers the web fetch tool",
-      "why": { "kind": "feature", "feature": "the web" },
+      "why": {
+        "kind": "feature",
+        "feature": "the web"
+      },
       "parts": [
         {
           "side": "v1",
@@ -103,7 +109,10 @@
     },
     {
       "what": "v1 offers log_read_image, and v2 has no file delivery to read an image of the record from",
-      "why": { "kind": "step", "step": "8e" },
+      "why": {
+        "kind": "step",
+        "step": "8e"
+      },
       "parts": [
         {
           "side": "v1",
@@ -147,8 +156,11 @@
       ]
     },
     {
-      "what": "v1 offers turn_end_silently, prompt_read and the forget tools, which v2 lacks",
-      "why": { "kind": "step", "step": "8e" },
+      "what": "v1 offers prompt_read and the forget tools, which v2 lacks",
+      "why": {
+        "kind": "feature",
+        "feature": "reading its own prompt and forgetting a message, until their ports"
+      },
       "parts": [
         {
           "side": "v1",
@@ -177,26 +189,15 @@
           "part": "the tool forget_retry",
           "digest": "ca6051d42e36",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool turn_end_silently",
-          "digest": "8fbc210af553",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool turn_end_silently",
-          "digest": "8fbc210af553",
-          "steps": [6]
         }
       ]
     },
     {
       "what": "v1 and v2 name and describe the skill tools differently",
-      "why": { "kind": "feature", "feature": "skills, until their port" },
+      "why": {
+        "kind": "feature",
+        "feature": "skills, until their port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -258,7 +259,10 @@
     },
     {
       "what": "v1 and v2 name and describe the memory tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -369,7 +373,10 @@
     },
     {
       "what": "v1 offers the moment tools",
-      "why": { "kind": "feature", "feature": "moments" },
+      "why": {
+        "kind": "feature",
+        "feature": "moments"
+      },
       "parts": [
         {
           "side": "v1",
@@ -417,7 +424,10 @@
     },
     {
       "what": "v1 and v2 name and describe the notebook tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "the notebook, until its port" },
+      "why": {
+        "kind": "feature",
+        "feature": "the notebook, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -577,7 +587,10 @@
     },
     {
       "what": "v1 offers the list of models",
-      "why": { "kind": "step", "step": "8d" },
+      "why": {
+        "kind": "step",
+        "step": "8d"
+      },
       "parts": [
         {
           "side": "v1",
@@ -590,7 +603,10 @@
     },
     {
       "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "reminders, until their port" },
+      "why": {
+        "kind": "feature",
+        "feature": "reminders, until their port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -666,7 +682,10 @@
     },
     {
       "what": "v1 offers the contact tool",
-      "why": { "kind": "feature", "feature": "contacts" },
+      "why": {
+        "kind": "feature",
+        "feature": "contacts"
+      },
       "parts": [
         {
           "side": "v1",
@@ -679,7 +698,10 @@
     },
     {
       "what": "v1 offers the place tools",
-      "why": { "kind": "feature", "feature": "places" },
+      "why": {
+        "kind": "feature",
+        "feature": "places"
+      },
       "parts": [
         {
           "side": "v1",
@@ -706,7 +728,10 @@
     },
     {
       "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments",
-      "why": { "kind": "feature", "feature": "places, the vault and memory, until their ports" },
+      "why": {
+        "kind": "feature",
+        "feature": "places, the vault and memory, until their ports"
+      },
       "parts": [
         {
           "side": "v1",
@@ -725,21 +750,41 @@
       ]
     },
     {
-      "what": "v1 opens the conversation's transcript with status lines, one of them on moments, and the pinned memory",
-      "why": { "kind": "feature", "feature": "moments" },
+      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, one on moments. v2 sends the pinned memory in a message of its own, and its test build names another model",
+      "why": {
+        "kind": "feature",
+        "feature": "moments"
+      },
       "parts": [
         {
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "ca360869b60e",
+          "digest": "70af793b8ced",
+          "steps": [1]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "cdcbbb6b668c",
+          "steps": [1]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "481582758c6e",
           "steps": [1]
         }
       ]
     },
     {
-      "what": "v1 opens a task's transcript with status lines and the pinned memory",
-      "why": { "kind": "step", "step": "8e" },
+      "what": "v1 and v2 open a task's transcript with the same status lines and the same words on the pinned memory. v2 sends the pinned memory in a message of its own, under the name it gives all context, and its test build names another model",
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -747,12 +792,29 @@
           "part": "a message",
           "digest": "c82f02dd95e1",
           "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "347259192ded",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "481582758c6e",
+          "steps": [6]
         }
       ]
     },
     {
       "what": "v1 tells the assistant the news since its last turn",
-      "why": { "kind": "feature", "feature": "news since the last turn" },
+      "why": {
+        "kind": "feature",
+        "feature": "news since the last turn"
+      },
       "parts": [
         {
           "side": "v1",
@@ -772,7 +834,10 @@
     },
     {
       "what": "v1 and v2 take and answer memory calls differently",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -834,7 +899,10 @@
     },
     {
       "what": "v1 and v2 name a memory write's effect differently in the sentence that says which rule held it: v1 memory_write, and v2 memory.remember",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -854,7 +922,10 @@
     },
     {
       "what": "v1 and v2 name the memory tool and show its result differently in a late result. For good, v2 also names who approved the action, and leaves out v1's message number, attempt and fence round the user's own data",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -874,7 +945,10 @@
     },
     {
       "what": "v1 and v2 take, answer and deliver a reminder differently",
-      "why": { "kind": "feature", "feature": "reminders, until their port" },
+      "why": {
+        "kind": "feature",
+        "feature": "reminders, until their port"
+      },
       "parts": [
         {
           "side": "v1",
@@ -1580,7 +1654,10 @@
     },
     {
       "what": "v1 and v2 word the task's system prompt differently: v2's names no persona, and says that the task's final answer is its report",
-      "why": { "kind": "step", "step": "10c" },
+      "why": {
+        "kind": "step",
+        "step": "10c"
+      },
       "parts": [
         {
           "side": "v1",
@@ -1599,8 +1676,11 @@
       ]
     },
     {
-      "what": "v1 opens a transcript that a forget or a compaction shortened with status lines, the pinned memory and the memory index, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them",
-      "why": { "kind": "feature", "feature": "moments, and memory until its port" },
+      "what": "v1 opens a transcript that a forget or a compaction shortened with the memory index and a status line on moments, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them",
+      "why": {
+        "kind": "feature",
+        "feature": "moments, and memory until its port"
+      },
       "parts": [
         {
           "side": "v2",
@@ -1683,14 +1763,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "84bfeaab537a",
+          "digest": "409b053b1139",
           "steps": [9]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "620ebb8edaa5",
+          "digest": "0d69e8b37c64",
           "steps": [9]
         },
         {
@@ -1704,7 +1784,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "708ee9cb3041",
+          "digest": "cb3067934ca5",
           "steps": [10]
         },
         {
@@ -1776,12 +1856,36 @@
           "part": "a message",
           "digest": "5373e0352346",
           "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "716287211f26",
+          "steps": [9]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "660002430a2f",
+          "steps": [9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a66053c7d121",
+          "steps": [10]
         }
       ]
     },
     {
       "what": "v1's request for a summary names the persona, the pinned memory and event IDs, which v2's leaves out until it has them",
-      "why": { "kind": "step", "step": "10c" },
+      "why": {
+        "kind": "step",
+        "step": "10c"
+      },
       "parts": [
         {
           "side": "v1",
