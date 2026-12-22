@@ -36,9 +36,9 @@ A package depends only on the layers its tag allows, as [the code layout](code-l
 The kernel holds mechanism and never a consent choice, so a cautious default, such as when to ask
 the user, goes in the distribution's configuration and never in the kernel or a feature. Read
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason. The standard distribution's
-starter rules let reads and undoable changes inside nixie run, allow tasks, skills and the notebook
-by name, and ask before any other action, because no rule allows it. So declare `impact` truthfully,
-and the ask follows from it.
+starter rules allow reads and undoable changes inside nixie, and allow others by name, such as
+cancelling a reminder. nixie asks before any other action, such as forgetting a note, unless the
+user is the one who takes it. Declare `impact` truthfully, because the starter rules match on it.
 
 ## Operations
 

@@ -12,20 +12,21 @@ import invariant from 'tiny-invariant';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
+import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
 
-// Copies the combined v1 import into the test's own folder, with its own outcome, then starts it
-// as nixie start does, on the test's own clock from the import's time, with a scripted model and
-// no prices. The fixture names the v1 data the source holds, so a test can declare what it uses.
-async function setupTest() {
+// Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
+// start does, on the test's own clock from the import's time, with a scripted model and no prices.
+// The fixture names the v1 data the source holds, so a test can declare what it uses.
+async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-import-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const copy = await copyCombinedV1Import(folder);
+  const copy = await copyCombinedV1Import(folder, v1Rules);
 
   const clock = manualClock(copy.fixture.startsAtMs);
   const outcome = copy.outcome;
@@ -200,6 +201,58 @@ async function setupTest() {
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.cancel'])
         .act('reminders.cancel', { reminderID }),
+    retireRule: async (name: string) => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'rules.change']);
+
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find((candidate) => candidate.body?.name === name);
+
+      invariant(rule !== undefined, () => `no rule is named ${name}`);
+
+      return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+
+    // Approves each converted allow, which waits as a question once the import ends.
+    approveImportedRules: async () => {
+      const owner = nixie.host.capability(nixie.actors.owner, [
+        'kernel.questions',
+        'kernel.answer',
+      ]);
+
+      const questions = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+      for (const question of questions.value) {
+        invariant(question.description.kind === 'drawn', 'the held rule has its description');
+
+        const answered = await owner.act('kernel.answer', {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        });
+
+        invariant(answered.kind === 'done', () => `the approval ended ${answered.kind}`);
+      }
+    },
+    writeNoteAsAssistant: async (title: string) => {
+      const written = await nixie.host
+        .capability(nixie.actors.assistant, ['notebook.write'])
+        .act('notebook.write', { title, body: 'Sow in rows.' });
+
+      invariant(written.kind === 'done', () => `the note write ended ${written.kind}`);
+
+      return written.value;
+    },
+    changeNoteAsAssistant: (operation: 'notebook.retire' | 'notebook.forget', input: unknown) =>
+      nixie.host.capability(nixie.actors.assistant, [operation]).actByName(operation, input),
+    readNewestActivity: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['kernel.activity'])
+        .act('kernel.activity', { newestFirst: true }),
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
@@ -588,6 +641,157 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
     )?.state,
   ).toBe('cancelled');
 });
+
+test("it cancels a reminder of the assistant without asking once v1's ask on schedules is retired, and its record says that a cancel cannot be undone", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.rules).toContainEqual({
+    id: 'ask-schedules',
+    outcome: 'ask',
+    effects: ['schedule'],
+  });
+
+  await ctx.retireRule('ask-schedules');
+
+  const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+
+  const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
+  const activity = await ctx.readNewestActivity();
+
+  invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
+
+  const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
+
+  expect({
+    cancelled,
+    reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
+  }).toMatchObject({
+    cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+    reasons: [
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+    ],
+  });
+});
+
+test.each([
+  {
+    case: 'with its phone and image tools',
+    toolEffects: new Map([
+      ['phone.forget', ['delete']],
+      ['image.forget', ['delete']],
+    ]),
+    phone: 'phone.forget: v2 has no such operation',
+    image: 'image.forget: v2 has no such operation',
+  },
+  {
+    case: 'without phone or image tools',
+    toolEffects: null,
+    phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
+    image: "image.forget: the import doesn't know which coarse effects v1 gave it",
+  },
+])(
+  'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
+  async (row) => {
+    const ctx = await setupTest({
+      rules: [
+        {
+          id: 'allow-personal-erasure',
+          outcome: 'allow',
+          tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+          effects: ['delete'],
+        },
+        {
+          id: 'tidying',
+          outcome: 'allow',
+          tools: ['notebook.forget', 'notebook.retire', 'phone.forget'],
+          effects: ['delete', 'write'],
+        },
+      ],
+      toolEffects: row.toolEffects,
+    });
+
+    invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+    await ctx.approveImportedRules();
+
+    const note = await ctx.writeNoteAsAssistant('Garlic');
+
+    const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
+      noteID: note.noteID,
+      version: note.version,
+    });
+
+    const retired = await ctx.changeNoteAsAssistant('notebook.retire', { noteID: note.noteID });
+
+    expect({
+      report: ctx.outcome.manifest.conversions['rules'],
+      forgotten,
+      retired,
+    }).toMatchObject({
+      report: {
+        applied: [],
+        pending: [
+          {
+            what: 'v1 rule tidying',
+            detail: expect.stringContaining(
+              `left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.phone}.`,
+            ),
+          },
+        ],
+        unrepresentable: [
+          {
+            what: 'v1 rule allow-personal-erasure',
+            detail: expect.stringContaining(
+              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+            ),
+          },
+        ],
+      },
+      forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
+      retired: { kind: 'done', value: { kind: 'retired' } },
+    });
+  },
+);
+
+test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
+    toolEffects: null,
+  });
+
+  const note = await ctx.writeNoteAsAssistant('Garlic');
+
+  const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
+    noteID: note.noteID,
+    version: note.version,
+  });
+
+  expect(forgotten).toMatchObject({ kind: 'denied' });
+});
+
+test.each([
+  { outcome: 'ask', result: 'asked' },
+  { outcome: 'deny', result: 'denied' },
+])(
+  "it answers $result to the assistant's cancel of a reminder that an imported v1 $outcome names",
+  async (row) => {
+    const ctx = await setupTest({
+      rules: [{ id: 'cancels', outcome: row.outcome, tools: ['reminder.cancel'] }],
+      toolEffects: null,
+    });
+
+    const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
+
+    invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+
+    const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
+
+    expect(cancelled).toMatchObject({ kind: row.result });
+  },
+);
 
 test('it lets the host issue the first code on an imported store that nobody signed in to', async () => {
   const ctx = await setupTest();

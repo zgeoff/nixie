@@ -1,7 +1,9 @@
 import { checkCondition } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
+import { ASKED_OPERATIONS } from './constants.ts';
 import { collectV2Fields } from './fields/collect-v2-fields.ts';
-import type { ActionScope, FieldsRead, FieldsRole } from './fields/collect-v2-fields.ts';
+import type { FieldsRead } from './fields/collect-v2-fields.ts';
+import type { ActionScope, FieldsRole } from './fields/types.ts';
 import type { ConversionContext } from './types.ts';
 
 export type V2RuleRead =
@@ -32,9 +34,12 @@ const MATCH_KEYS = new Set([
   'cel',
 ]);
 
-// One v1 rule as a v2 rule body for the assistant, the one actor v1's rules decided. An allow keeps
-// only what v2 holds exactly or more narrowly; an ask or a deny keeps what v2 holds exactly or more
-// broadly. An except block reads the other way to its rule.
+// An ask or a deny keeps every operation, and so does an except block of any rule.
+const NOT_ASKED: ReadonlyMap<string, string> = new Map();
+
+// One v1 rule as a v2 rule for the assistant, the one actor v1's rules decided. An allow holds what v1
+// did or less, and lets through no operation nixie asks before; an ask or a deny holds what v1 did or
+// more. An except block reads the other way to its rule.
 export function buildV2Rule(
   v1ID: string,
   v1: Readonly<Record<string, unknown>>,
@@ -56,7 +61,9 @@ export function buildV2Rule(
     };
   }
 
-  const top = collectV2Fields(v1, role, scope, context);
+  const blocks = collectExceptBlocks(v1, role, context);
+  const asked = role === 'grant' ? collectAsked(blocks) : NOT_ASKED;
+  const top = collectV2Fields(v1, { role, scope, context, asked });
 
   if (top.kind !== 'fields') {
     return top;
@@ -67,8 +74,6 @@ export function buildV2Rule(
   if (condition.kind === 'unrepresentable') {
     return condition;
   }
-
-  const blocks = collectExceptBlocks(v1, role, context);
 
   if (blocks.kind === 'unrepresentable') {
     return blocks;
@@ -91,7 +96,13 @@ export function buildV2Rule(
     };
   }
 
-  const except = blocks.blocks;
+  // An allow that names no operation reaches every one, so a block takes out the asked ones.
+  const excepted =
+    top.operations === null
+      ? [...asked].filter(([operation]) => context.effects.has(operation))
+      : [];
+
+  const except = [...blocks.blocks, ...excepted.map(([operation]) => ({ effects: [operation] }))];
   const expiresAtMs = typeof v1['expires'] === 'string' ? Date.parse(v1['expires']) : undefined;
   const note = typeof v1['note'] === 'string' ? v1['note'] : undefined;
 
@@ -109,7 +120,12 @@ export function buildV2Rule(
     },
     operations: top.operations,
     notes: [...top.notes, ...blocks.notes],
-    attention: [...top.attention, ...condition.attention, ...blocks.attention],
+    attention: [
+      ...top.attention,
+      ...condition.attention,
+      ...blocks.attention,
+      ...excepted.map(([operation, reason]) => `left out ${operation}: ${reason}`),
+    ],
   };
 }
 
@@ -128,54 +144,6 @@ function pickScope(contexts: unknown, tasks: unknown): ActionScope {
   }
 
   return contexts.includes('task') ? 'any' : 'conversation';
-}
-
-type ConditionRead =
-  | {
-      readonly kind: 'condition';
-      readonly cel: string | null;
-      readonly attention: readonly string[];
-    }
-  | { readonly kind: 'unrepresentable'; readonly reason: string };
-
-const SHARED_CONDITION_NAMES = new Set(['args', 'now']);
-
-function pickCondition(cel: unknown, role: FieldsRole): ConditionRead {
-  if (typeof cel !== 'string') {
-    return { kind: 'condition', cel: null, attention: [] };
-  }
-
-  const read = collectConditionNames(cel);
-  const foreign = read.filter((name) => !SHARED_CONDITION_NAMES.has(name));
-  const isChecked = checkCondition({ cel, note: 'the import checks the condition' }).ok;
-
-  if (foreign.length === 0 && isChecked) {
-    return { kind: 'condition', cel, attention: [] };
-  }
-
-  const reason =
-    foreign.length > 0
-      ? `its condition reads ${foreign.join(', ')}, which v2 reads differently or not at all`
-      : "its condition fails v2's check";
-
-  return role === 'grant'
-    ? { kind: 'unrepresentable', reason }
-    : {
-        kind: 'condition',
-        cel: null,
-        attention: [`left out its condition, so the rule holds more: ${reason}`],
-      };
-}
-
-const V1_CONDITION_NAMES = ['tool', 'effects', 'context', 'task', 'destinations', 'sources'];
-
-// The v1 names a condition reads, by name outside its quoted text.
-function collectConditionNames(cel: string): readonly string[] {
-  const bare = cel.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '""');
-
-  return V1_CONDITION_NAMES.filter((name) =>
-    new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'u').test(bare),
-  );
 }
 
 type BlocksRead =
@@ -213,7 +181,12 @@ function collectExceptBlocks(
       block['tasks'] ?? v1['tasks'],
     );
 
-    const read = collectV2Fields(block, blockRole, blockScope, context);
+    const read = collectV2Fields(block, {
+      role: blockRole,
+      scope: blockScope,
+      context,
+      asked: NOT_ASKED,
+    });
 
     if (read.kind === 'never') {
       notes.push(`left out ${label}: ${read.reason}`);
@@ -262,4 +235,68 @@ function pickHeldBlock(
     fields: read.fields,
     attention: read.attention,
   };
+}
+
+// The operations to leave out of an allow: each one nixie asks before, unless the allow's own block
+// already holds every call of it, so the allow never let it through.
+function collectAsked(read: BlocksRead): ReadonlyMap<string, string> {
+  const excepted =
+    read.kind === 'blocks' ? read.blocks.flatMap((block) => pickWholeEffects(block)) : [];
+
+  return new Map([...ASKED_OPERATIONS].filter(([operation]) => !excepted.includes(operation)));
+}
+
+// The effects of a block that no other field narrows.
+function pickWholeEffects(block: Readonly<Record<string, unknown>>): readonly unknown[] {
+  const effects = block['effects'];
+
+  return Array.isArray(effects) && Object.keys(block).length === 1 ? effects : [];
+}
+
+type ConditionRead =
+  | {
+      readonly kind: 'condition';
+      readonly cel: string | null;
+      readonly attention: readonly string[];
+    }
+  | { readonly kind: 'unrepresentable'; readonly reason: string };
+
+const SHARED_CONDITION_NAMES = new Set(['args', 'now']);
+
+function pickCondition(cel: unknown, role: FieldsRole): ConditionRead {
+  if (typeof cel !== 'string') {
+    return { kind: 'condition', cel: null, attention: [] };
+  }
+
+  const read = collectConditionNames(cel);
+  const foreign = read.filter((name) => !SHARED_CONDITION_NAMES.has(name));
+  const isChecked = checkCondition({ cel, note: 'the import checks the condition' }).ok;
+
+  if (foreign.length === 0 && isChecked) {
+    return { kind: 'condition', cel, attention: [] };
+  }
+
+  const reason =
+    foreign.length > 0
+      ? `its condition reads ${foreign.join(', ')}, which v2 reads differently or not at all`
+      : "its condition fails v2's check";
+
+  return role === 'grant'
+    ? { kind: 'unrepresentable', reason }
+    : {
+        kind: 'condition',
+        cel: null,
+        attention: [`left out its condition, so the rule holds more: ${reason}`],
+      };
+}
+
+const V1_CONDITION_NAMES = ['tool', 'effects', 'context', 'task', 'destinations', 'sources'];
+
+// The v1 names a condition reads, by name outside its quoted text.
+function collectConditionNames(cel: string): readonly string[] {
+  const bare = cel.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '""');
+
+  return V1_CONDITION_NAMES.filter((name) =>
+    new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'u').test(bare),
+  );
 }

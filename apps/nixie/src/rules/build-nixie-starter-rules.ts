@@ -2,9 +2,9 @@ import type { RuleBody } from '@heynixie/rules';
 import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
-// The generic rules every installation starts with, naming no person: reads and undoable changes
-// inside nixie run, and sign-in and the host's codes run unasked for a fresh install. Anything
-// else asks because no rule allows it, so the user can allow it from its card.
+// The generic rules every installation starts with, naming no person: reads, undoable changes inside
+// nixie and the cancel of a reminder run, and sign-in and the host's codes run unasked for a fresh
+// install. Anything else asks because no rule allows it, so the user can allow it from its card.
 export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   return [
     {
@@ -18,6 +18,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       impact: { undoable: true, destinations: 'none' },
       note: 'A change that stays inside nixie and can be undone never asks.',
+    },
+    {
+      name: 'allow-reminder-cancel',
+      ruling: 'allow',
+      effects: ['reminders.cancel'],
+      impact: { destinations: 'none' },
+      note: "Cancelling a reminder never asks, though it can't be undone.",
     },
     {
       name: 'allow-sign-in',
@@ -65,9 +72,9 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-notebook',
       ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire', 'notebook.forget'],
+      effects: ['notebook.link', 'notebook.retire'],
       impact: { destinations: 'none' },
-      note: 'Linking, retiring and forgetting a note never asks.',
+      note: 'Linking and retiring a note never asks.',
     },
   ];
 }
