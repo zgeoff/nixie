@@ -30,6 +30,13 @@ async function setupTest() {
   });
 
   return {
+    readPostedPayloads: () => testHost.readKindPayloads('conversation.posted'),
+    readThread: () =>
+      testHost.write(inbox.feature, (tx) =>
+        inbox
+          .thread(testHost.host.capability(helper, ['conversation.post']))
+          .read(tx.wired, null, 10),
+      ),
     gives,
     giving,
     owner: testHost.capability(),
@@ -162,6 +169,126 @@ test('it refuses a post that names one file twice, and gives nothing', async () 
       issues: [{ code: 'custom', path: ['files'], message: 'name each file once' }],
     },
     gives: [],
+  });
+});
+
+test('it stores the zone and the written time of a message beside its words', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', {
+    text: 'Prune the figs',
+    zone: 'Europe/Lisbon',
+    writtenAtMs: 1_799_999_000_000,
+  });
+
+  const stored = await ctx.readPostedPayloads();
+
+  expect(stored).toStrictEqual([
+    {
+      kind: 'present',
+      payload: { text: 'Prune the figs', zone: 'Europe/Lisbon', writtenAtMs: 1_799_999_000_000 },
+    },
+  ]);
+});
+
+test('it gives the loop a message with a zone and a written time as it gets one without', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', { text: 'Prune the figs' });
+
+  await ctx.owner.act('conversation.post', {
+    text: 'Prune the vines',
+    zone: 'Europe/Lisbon',
+    writtenAtMs: 1_799_999_000_000,
+  });
+
+  const thread = await ctx.readThread();
+
+  expect(thread).toStrictEqual({
+    kind: 'messages',
+    messages: [
+      {
+        messageID: expect.any(String),
+        atMs: 1_800_000_000_000,
+        from: 'owner',
+        shortID: expect.any(String),
+        text: 'Prune the figs',
+        source: { type: 'conversation.message', id: expect.any(String) },
+      },
+      {
+        messageID: expect.any(String),
+        atMs: 1_800_000_000_000,
+        from: 'owner',
+        shortID: expect.any(String),
+        text: 'Prune the vines',
+        source: { type: 'conversation.message', id: expect.any(String) },
+      },
+    ],
+  });
+});
+
+test.each([
+  ['an empty zone', ''],
+  ['a blank zone', '  '],
+  ['a zone of 101 characters', 'z'.repeat(101)],
+])('it refuses %s, and posts nothing', async (_case, zone) => {
+  const ctx = await setupTest();
+  const posted = await ctx.owner.act('conversation.post', { text: 'Prune the figs', zone });
+  const stored = await ctx.readPostedPayloads();
+
+  expect({ posted, stored }).toStrictEqual({
+    posted: {
+      kind: 'invalid',
+      issues: [
+        expect.objectContaining({
+          path: ['zone'],
+          message:
+            'set zone to a time zone name of 100 characters at most, such as Europe/Lisbon, or leave it out',
+        }),
+      ],
+    },
+    stored: [],
+  });
+});
+
+test('it takes a zone of 100 characters', async () => {
+  const ctx = await setupTest();
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'Prune the figs',
+    zone: 'z'.repeat(100),
+  });
+
+  expect(pickDoneValue(posted)).toStrictEqual({ messageID: expect.any(String) });
+});
+
+test('it answers a repeated key with the first message when only the written time and the zone differ, and keeps the first ones', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.owner.act('conversation.post', {
+    text: 'Prune the figs',
+    key: 'k-6',
+    zone: 'Europe/Lisbon',
+    writtenAtMs: 1_799_999_000_000,
+  });
+
+  const retry = await ctx.owner.act('conversation.post', {
+    text: 'Prune the figs',
+    key: 'k-6',
+    zone: 'Asia/Tokyo',
+    writtenAtMs: 1_799_999_500_000,
+  });
+
+  const stored = await ctx.readPostedPayloads();
+
+  expect({ retry: pickDoneValue(retry), stored }).toStrictEqual({
+    retry: { messageID: pickDoneValue(first).messageID, repeat: 'same-text' },
+    stored: [
+      {
+        kind: 'present',
+        payload: { text: 'Prune the figs', zone: 'Europe/Lisbon', writtenAtMs: 1_799_999_000_000 },
+      },
+    ],
   });
 });
 

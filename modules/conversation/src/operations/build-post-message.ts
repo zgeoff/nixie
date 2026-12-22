@@ -10,6 +10,9 @@ const TEXT_ISSUE = 'set text to the words of the message';
 const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
 const FILES_ISSUE = 'name each file once';
 
+const ZONE_ISSUE =
+  'set zone to a time zone name of 100 characters at most, such as Europe/Lisbon, or leave it out';
+
 const postInput = z.object(
   {
     text: z
@@ -25,6 +28,17 @@ const postInput = z.object(
       .array(field.file())
       .refine((files) => new Set(files).size === files.length, { error: FILES_ISSUE })
       .optional(),
+
+    // The time zone of the device the message was written on. A zone nixie doesn't know is stored as
+    // it came, so whatever reads it checks it.
+    zone: z
+      .string({ error: ZONE_ISSUE })
+      .max(100, { error: ZONE_ISSUE })
+      .refine((zone) => zone.trim() !== '', { error: ZONE_ISSUE })
+      .optional(),
+
+    // When its writer sent the message, by the device's clock, which can be long before it arrives.
+    writtenAtMs: field.time().optional(),
   },
   { error: TEXT_ISSUE },
 );
@@ -72,7 +86,12 @@ export function buildPostMessage(kit: ConversationKit, giveFiles: GiveFiles | nu
       approveLabel: 'Post',
     }),
     apply: async (tx, input) => {
-      const posting = { text: input.text, files: input.files ?? [] };
+      const posting = {
+        text: input.text,
+        files: input.files ?? [],
+        zone: input.zone,
+        writtenAtMs: input.writtenAtMs,
+      };
 
       if (input.key === undefined) {
         return writePosted(tx, giveFiles, posting, null);
@@ -99,6 +118,8 @@ type PostTx = ApplyTx<ConversationScope, NoIntent>;
 interface Posting {
   readonly text: string;
   readonly files: readonly string[];
+  readonly zone: string | undefined;
+  readonly writtenAtMs: number | undefined;
 }
 
 // A refused give rolls the message back with the rest of the action.
@@ -118,10 +139,12 @@ async function writePosted(
   await tx.append({
     kind: POSTED_KIND,
     subject,
-    payload:
-      posting.files.length === 0
-        ? { text: posting.text }
-        : { text: posting.text, files: [...posting.files] },
+    payload: {
+      text: posting.text,
+      ...(posting.files.length === 0 ? {} : { files: [...posting.files] }),
+      ...(posting.zone === undefined ? {} : { zone: posting.zone }),
+      ...(posting.writtenAtMs === undefined ? {} : { writtenAtMs: posting.writtenAtMs }),
+    },
     ...(keyDigest === null ? {} : { clear: { keyDigest } }),
   });
 
@@ -153,7 +176,8 @@ function readKeyedPost(tx: PostTx, keyDigest: string) {
 }
 
 // A forgotten first message can't be compared, so its repeat counts as the same text. Other files
-// with the same words make another message, so they count as other text.
+// with the same words make another message, so they count as other text. Another zone or written time
+// makes no other message.
 async function readRepeat(
   tx: PostTx,
   eventID: string,
