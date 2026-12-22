@@ -24,8 +24,11 @@ export function openBusyReader(path: string): { readonly release: () => void } {
 
       isReleased = true;
 
-      reader.run('ROLLBACK');
-      reader.close();
+      try {
+        reader.run('ROLLBACK');
+      } finally {
+        reader.close();
+      }
     },
   };
 }
