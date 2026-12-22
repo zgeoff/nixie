@@ -111,7 +111,10 @@ test.each([
     { on: 'time.at', match: { at: Date.parse('2027-03-09T14:00:00+11:00') } },
   ],
 ])('it converts %s', (_case, trigger, input) => {
-  const picked = pickWaitInput(trigger, { userZone: 'Australia/Sydney', epochOffsetMinutes: 600 });
+  const picked: unknown = pickWaitInput(trigger, {
+    userZone: 'Australia/Sydney',
+    epochOffsetMinutes: 600,
+  });
 
   expect(picked).toStrictEqual({ kind: 'input', input });
 });
