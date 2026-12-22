@@ -293,6 +293,52 @@ test('it sends the request again after a crash that came before the final answer
   expect(log).toStrictEqual(['said: Kept.', 'turn finished']);
 });
 
+test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
+  const ended: string[] = [];
+
+  const ctx = await setupTest({
+    onRequestEnded: () => {
+      ended.push('request');
+
+      return 'go-on';
+    },
+  });
+
+  const tries: string[] = [];
+
+  ctx.script({ text: 'Hello.' }, { text: 'Paid again.' });
+
+  ctx.hooks.replied = () => {
+    tries.push('reply');
+
+    return Promise.reject(new Error('the shelf is full'));
+  };
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  delete ctx.hooks.replied;
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  expect({
+    count: ctx.requests.length,
+    ended,
+    tries: tries.length,
+    log: await ctx.readLog(),
+  }).toStrictEqual({
+    count: 1,
+    ended: ['request'],
+    tries: 2,
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
 test('it runs both uses of a turn whose answers give their calls one ID, and each hears its own result', async () => {
   const ctx = await setupTest();
 

@@ -12,6 +12,7 @@ import type {
 import type { KeptAction } from '../render/render-task-state.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
+import type { SentRequest } from './run-model-request.ts';
 
 export type Opened =
   | { readonly kind: 'present'; readonly payload: JsonObject }
@@ -103,12 +104,17 @@ export interface ProcessStart {
   readonly outage: { readonly fromMs: number; readonly toMs: number } | null;
 }
 
+export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;
+
 // What this process knows of a thread's open turn, which no record holds.
 export interface KnownTurn {
   readonly turnID: string;
 
   // A restart cut the turn, and the model has yet to read where its actions stand.
   isCut: boolean;
+
+  // The answer that a hook of the feature refused, so its next try commits it and asks for no other.
+  unkept: AnsweredRequest | null;
 
   // When the turn tries its model again, 0 for a wait that began before a restart, or null while it
   // doesn't wait.

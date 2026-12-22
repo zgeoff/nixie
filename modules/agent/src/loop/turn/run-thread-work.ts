@@ -12,6 +12,7 @@ import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcrip
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { OpenTurn, Step } from './pick-step.ts';
+import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { readRecheckAtMs } from './read-recheck-at-ms.ts';
 import { runCall } from './run-call.ts';
@@ -385,6 +386,17 @@ async function runIdle(run: StepRun): Promise<Moved> {
 }
 
 async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null): Promise<Moved> {
+  const known = run.thread.step?.knownTurns.get(run.thread.threadID);
+  const unkept = pickUnkeptAnswer(known?.unkept ?? null, run.records);
+
+  if (known !== undefined && unkept !== null) {
+    known.unkept = null;
+
+    await writeAnswer(run, turnID, unkept, true);
+
+    return 'continue';
+  }
+
   const request = await readModelRequest(run);
   const sent = await runModelRequest(run, turnID, request, { purpose: 'turn', cutBy });
 
@@ -393,7 +405,7 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
     .with({ kind: 'stopped' }, { kind: 'stale' }, () => Promise.resolve<Moved>('recheck'))
     .with({ kind: 'ended' }, () => Promise.resolve<Moved>('continue'))
     .with({ kind: 'answer' }, async (answer) => {
-      await writeAnswer(run, turnID, answer);
+      await writeAnswer(run, turnID, answer, false);
 
       return 'continue';
     })
