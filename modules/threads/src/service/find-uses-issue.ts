@@ -1,5 +1,7 @@
 import type { InstalledUse } from '@heynixie/kernel';
+import { z } from 'zod';
 import { TEXT_TYPE } from '../constants.ts';
+import { hasUnclearFileMark } from '../messages/has-unclear-file-mark.ts';
 import { isRunnable } from '../runners/runner-key.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import { isOffering } from '../triggers/offer-key.ts';
@@ -9,7 +11,7 @@ import { attachKey, pickAttachable } from './attach-key.ts';
 
 // Why the service refuses its uses, or null: a feature runs a kind of thread that the capabilities
 // table lacks, lists two runners, declares one name for two message types, or marks a file that
-// nothing can give, or its triggers or waits don't fit.
+// nothing can give or find, or its triggers or waits don't fit.
 export function findUsesIssue(
   uses: readonly InstalledUse[],
   isKindNamed: (kind: string) => boolean,
@@ -53,9 +55,22 @@ export function findUsesIssue(
   }
 
   return (
+    findUnclearIssue(types) ??
     (ungivenTypes === null ? null : findFilesIssue(ungivenTypes)) ??
     findTriggersIssue(uses, runners)
   );
+}
+
+// Refused at start, because a file that a value doesn't show would reach nobody, with no word to the
+// sender.
+function findUnclearIssue(types: ReadonlyMap<string, AnyMessageType>): string | null {
+  const unclear = [...types].find(([, type]) =>
+    hasUnclearFileMark(z.toJSONSchema(type.value, { unrepresentable: 'any' })),
+  );
+
+  return unclear === undefined
+    ? null
+    : `the message type ${unclear[0]} marks a file under a pattern of keys, or in a field that takes text too; give the file a field of its own`;
 }
 
 // Any feature may deliver a text, so a text that names a file is refused as it is sent.

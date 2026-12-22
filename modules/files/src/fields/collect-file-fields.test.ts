@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { buildMarkedSchema } from './build-marked-schema.ts';
 import { collectFileFields } from './collect-file-fields.ts';
 
 function setupTest() {
@@ -52,7 +51,7 @@ test.each([
   },
 ] as const)('it finds each file in $name, with its limit', (row) => {
   const ctx = setupTest();
-  const schema = buildMarkedSchema(ctx.schemas[row.name]);
+  const schema = z.toJSONSchema(ctx.schemas[row.name], { unrepresentable: 'any' });
   const found = collectFileFields(schema, row.value);
 
   expect(found.map((entry) => [entry.path.join('.'), entry.maxBytes])).toStrictEqual(
@@ -91,7 +90,7 @@ test.each([
   const words = z.tuple([z.literal('words'), z.string()]);
   const pairs = row.isWordsFirst ? [words, photo] : [photo, words];
   const union = z.union([...pairs, z.array(z.number()), z.array(file)]);
-  const schema = buildMarkedSchema(union);
+  const schema = z.toJSONSchema(union, { unrepresentable: 'any' });
   const found = collectFileFields(schema, row.value);
 
   expect(found.map((entry) => entry.path.join('.'))).toStrictEqual([...row.paths]);
@@ -100,7 +99,7 @@ test.each([
 test('it holds a file under two fields at once to the types both take, and shows it when either does', () => {
   const shown = z.object({ cover: field.file({ types: ['image/*'], isShown: true }) });
   const typed = z.object({ cover: field.file({ types: ['image/png', 'text/plain'] }) });
-  const schema = buildMarkedSchema(z.intersection(shown, typed));
+  const schema = z.toJSONSchema(z.intersection(shown, typed));
 
   expect(collectFileFields(schema, { cover: 'a' })).toStrictEqual([
     { path: ['cover'], fileID: 'a', mediaTypes: ['image/png'], maxBytes: null, isShown: true },
@@ -108,44 +107,12 @@ test('it holds a file under two fields at once to the types both take, and shows
 });
 
 test('it reads the types a field takes and whether the model sees it', () => {
-  const schema = buildMarkedSchema(
+  const schema = z.toJSONSchema(
     z.object({ shown: field.file({ types: ['image/*'], isShown: true }), plain: field.file() }),
   );
 
   expect(collectFileFields(schema, { shown: 'a', plain: 'b' })).toStrictEqual([
     { path: ['shown'], fileID: 'a', mediaTypes: ['image/*'], maxBytes: null, isShown: true },
     { path: ['plain'], fileID: 'b', mediaTypes: null, maxBytes: null, isShown: false },
-  ]);
-});
-
-test.each([
-  {
-    name: 'a hyphen escaped without Unicode mode',
-    source: String.raw`^bed\-`,
-    flags: '',
-    key: 'bed-1',
-  },
-  { name: 'a case-insensitive prefix', source: '^BED-', flags: 'iu', key: 'bed-1' },
-  {
-    name: 'a key named on the object prototype',
-    source: '^constructor$',
-    flags: 'u',
-    key: 'constructor',
-  },
-])('it finds loose record files with $name', (row) => {
-  const schema = z
-    .looseRecord(z.string().regex(new RegExp(row.source, row.flags)), field.file())
-    .optional();
-
-  const value = schema.parse({ [row.key]: 'file-1', 'walk-1': 'plain words' });
-
-  expect(collectFileFields(buildMarkedSchema(schema), value)).toStrictEqual([
-    {
-      path: [row.key],
-      fileID: 'file-1',
-      mediaTypes: null,
-      maxBytes: null,
-      isShown: false,
-    },
   ]);
 });

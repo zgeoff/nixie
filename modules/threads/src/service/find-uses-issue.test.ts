@@ -6,21 +6,17 @@ import { threads } from '../threads.ts';
 import type { ThreadsOptions } from './create-threads-service.ts';
 
 function setupTest() {
-  const poster = threads.messages.type({ value: z.object({ picture: field.file().optional() }) });
-
-  const kit = defineFeature<object>()({
-    name: 'shelf',
-    subjects: {},
-    migrations: [],
-    uses: { threads: threads.messages.use({ poster }) },
-  });
-
-  const shelf = kit.feature({ operations: {} });
-
   return {
-    start: (options: Pick<ThreadsOptions, 'giveFiles'>) =>
-      startTestHost({
-        features: [shelf],
+    start: (value: z.ZodType, options: Pick<ThreadsOptions, 'giveFiles'>) => {
+      const kit = defineFeature<object>()({
+        name: 'shelf',
+        subjects: {},
+        migrations: [],
+        uses: { threads: threads.messages.use({ poster: threads.messages.type({ value }) }) },
+      });
+
+      return startTestHost({
+        features: [kit.feature({ operations: {} })],
         services: [
           threads.create({
             actorID: 'assistant',
@@ -31,13 +27,14 @@ function setupTest() {
             ...options,
           }),
         ],
-      }),
+      });
+    },
   };
 }
 
 test('it refuses to start when a message type marks a file and the distribution passes no giveFiles', () => {
   const ctx = setupTest();
-  const starting = ctx.start({});
+  const starting = ctx.start(z.object({ picture: field.file().optional() }), {});
 
   expect(starting).rejects.toThrow(
     'the message type shelf.poster marks a file, and the distribution passes no giveFiles',
@@ -46,7 +43,29 @@ test('it refuses to start when a message type marks a file and the distribution 
 
 test('it starts with a message type that marks a file when the distribution passes giveFiles', () => {
   const ctx = setupTest();
-  const starting = ctx.start({ giveFiles: () => Promise.resolve(null) });
+
+  const starting = ctx.start(z.object({ picture: field.file().optional() }), {
+    giveFiles: () => Promise.resolve(null),
+  });
 
   expect(starting).resolves.toMatchObject({ host: expect.any(Object) });
+});
+
+test('it refuses to start when a message type marks a file under a pattern of keys', () => {
+  const ctx = setupTest();
+  const bedKey = z.string().regex(/^bed-/u);
+
+  const starting = ctx.start(z.looseRecord(bedKey, field.file()), {
+    giveFiles: () => Promise.resolve(null),
+  });
+
+  expect(starting).rejects.toThrow('shelf.poster marks a file under a pattern of keys, or in a');
+});
+
+test('it refuses to start when a message type takes text or a file in one field', () => {
+  const ctx = setupTest();
+  const body = z.union([z.string(), field.file()]);
+  const starting = ctx.start(z.object({ body }), { giveFiles: () => Promise.resolve(null) });
+
+  expect(starting).rejects.toThrow('shelf.poster marks a file under a pattern of keys, or in a');
 });
