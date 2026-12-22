@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { collectLockFaults } from './collect-lock-faults.ts';
-import { collectTagFaults } from './collect-tag-faults.ts';
+import { collectPackageFaults } from './collect-package-faults.ts';
 import { readLockFolders } from './read-lock-folders.ts';
 import { readWorkspacePackages } from './read-workspace-packages.ts';
 
@@ -10,7 +10,7 @@ const packages = await readWorkspacePackages(root);
 const lockFolders = await readLockFolders(root);
 
 const faults = [
-  ...collectTagFaults(packages),
+  ...collectPackageFaults(packages),
   ...collectLockFaults(
     lockFolders,
     packages.map((workspacePackage) => workspacePackage.folder),

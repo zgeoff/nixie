@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { pickTagRules } from './pick-tag-rules.ts';
+import { readImportZones } from './read-import-zones.ts';
 import { readWorkspacePackages } from './read-workspace-packages.ts';
 import { renderPackageMap } from './render-package-map.ts';
 import { replaceGeneratedBlock } from './replace-generated-block.ts';
@@ -14,19 +14,20 @@ export interface PackageMapDoc {
   readonly expected: string | null;
 }
 
-// The code layout doc and what it holds once its package map matches the packages and tag rules.
+// The code layout doc and what it holds once its package map matches the packages and the edges.
 export async function readPackageMap(root: string): Promise<PackageMapDoc> {
-  const [packages, turboText, current] = await Promise.all([
+  const [packages, importZones, current] = await Promise.all([
     readWorkspacePackages(root),
-    Bun.file(join(root, 'turbo.json')).text(),
+    readImportZones(root),
     Bun.file(join(root, codeLayoutPath)).text(),
   ]);
 
-  const map = renderPackageMap(packages, pickTagRules(Bun.JSONC.parse(turboText)));
+  const map = renderPackageMap(packages, importZones);
   const withPackages = replaceGeneratedBlock(current, 'packages', map.packages);
 
   return {
     current,
-    expected: withPackages === null ? null : replaceGeneratedBlock(withPackages, 'tags', map.tags),
+    expected:
+      withPackages === null ? null : replaceGeneratedBlock(withPackages, 'edges', map.edges),
   };
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { renderPackageMap } from './render-package-map.ts';
 
-test('it renders each package by folder kind and tag, with what it holds and its subpaths', () => {
+test('it renders each package by folder and kind, with what it holds and its subpaths', () => {
   const map = renderPackageMap(
     [
       {
@@ -9,7 +9,7 @@ test('it renders each package by folder kind and tag, with what it holds and its
         group: 'modules',
         name: '@heynixie/reminders',
         description: 'reminders',
-        tags: ['feature'],
+        kind: 'feature',
         exportKeys: ['.'],
       },
       {
@@ -17,7 +17,7 @@ test('it renders each package by folder kind and tag, with what it holds and its
         group: 'libs',
         name: '@heynixie/wire',
         description: 'frames',
-        tags: ['lib'],
+        kind: 'lib',
         exportKeys: ['.'],
       },
       {
@@ -25,20 +25,16 @@ test('it renders each package by folder kind and tag, with what it holds and its
         group: 'modules',
         name: '@heynixie/events',
         description: 'the event log',
-        tags: ['core'],
+        kind: 'core',
         exportKeys: ['.', './test-utils'],
       },
     ],
-    [
-      { tag: 'lib', allow: ['lib'] },
-      { tag: 'core', allow: ['core', 'lib'] },
-      { tag: 'feature', allow: ['core', 'lib'] },
-    ],
+    {},
   );
 
   expect(map.packages).toBe(
     [
-      '| Package             | Tag     | Holds         | Subpaths beside `.` |',
+      '| Package             | Kind    | Holds         | Subpaths beside `.` |',
       '| ------------------- | ------- | ------------- | ------------------- |',
       '| `modules/events`    | core    | the event log | `./test-utils`      |',
       '| `modules/reminders` | feature | reminders     |                     |',
@@ -47,21 +43,26 @@ test('it renders each package by folder kind and tag, with what it holds and its
   );
 });
 
-test('it renders each tag with its folders, marking a folder that reserves it', () => {
-  const map = renderPackageMap(
-    [],
-    [
-      { tag: 'lib', allow: ['lib'] },
-      { tag: 'core', allow: ['core', 'lib'] },
+test('it renders each edge that lists what a package may import, with its folders', () => {
+  const map = renderPackageMap([], {
+    zones: {
+      lib: ['libs/**'],
+      core: ['modules/{events,kernel}{,/**}'],
+      files: ['libs/*/src/**'],
+    },
+    edges: [
+      { name: 'lib', from: ['lib'], allow: ['lib'] },
+      { name: 'core', from: ['core'], allow: ['core', 'lib'] },
+      { name: 'by-path', from: ['lib'], to: ['files'] },
     ],
-  );
+  });
 
-  expect(map.tags).toBe(
+  expect(map.edges).toBe(
     [
-      '| Tag    | Folder               | May depend on |',
-      '| ------ | -------------------- | ------------- |',
-      '| `lib`  | `libs/`              | lib           |',
-      '| `core` | `modules/`, reserved | core, lib     |',
+      '| Edge   | Files in                  | May import |',
+      '| ------ | ------------------------- | ---------- |',
+      '| `lib`  | `libs/`                   | lib        |',
+      '| `core` | `modules/{events,kernel}` | core, lib  |',
     ].join('\n'),
   );
 });

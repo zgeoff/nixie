@@ -11,47 +11,7 @@
       "cache": false
     }
   },
-  // turbo checks each package's dependencies, dev dependencies and their dependencies in turn, so
-  // an allow list also bans an indirect path. `bun run boundaries` also fails a package with no
-  // tag, or with a tag that its folder doesn't allow.
-  "boundaries": {
-    "tags": {
-      // a pure library with no state, below everything that uses it
-      "lib": {
-        "dependencies": { "allow": ["lib"] }
-      },
-      // a client runs in the owner's browser and speaks to nixie only through the contract, so it
-      // depends on libs alone and never reaches a feature, an adapter or the store
-      "client": {
-        "dependencies": { "allow": ["lib"] }
-      },
-      // storage, events, the kernel and the packages above it: they never name a feature, an adapter
-      // or a distribution
-      "core": {
-        "dependencies": { "allow": ["core", "lib"] }
-      },
-      // a concrete driver of a core port, such as SQLite; only a distribution or migration depends
-      // on one
-      "adapter": {
-        "dependencies": { "allow": ["core", "lib"] }
-      },
-      // a feature takes the shapes it needs from core and declares the ports it needs itself, and
-      // never depends on another feature or an adapter, so a distribution can leave any one
-      // feature out
-      "feature": {
-        "dependencies": { "allow": ["core", "lib"] }
-      },
-      // a distribution wires plain packages together; nothing depends on it but migration
-      "distribution": {
-        "dependencies": { "allow": ["core", "lib", "adapter", "feature"] }
-      },
-      // the offline import; nothing outside migration/ depends on it, so deleting migration/ leaves
-      // a working build
-      "migration": {
-        "dependencies": {
-          "allow": ["core", "lib", "adapter", "feature", "distribution", "migration"]
-        }
-      }
-    }
-  }
+  // With no tags, turbo refuses an import of a package that the importer doesn't list, and a relative
+  // import that leaves its package. The edges in .oxlintrc.json say which package may import which.
+  "boundaries": {}
 }

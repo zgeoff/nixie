@@ -1,7 +1,9 @@
-// The packages that take a tag other than their folder's. Every other package under modules/ is a
-// feature, so a new feature needs no change here, and a new module can't tag itself core to reach
-// past the feature rules. Add a package here only when the user agrees.
-export const reservedTags: Readonly<Record<string, string>> = {
+import type { PackageKind } from './types.ts';
+
+// The packages of a kind other than their folder's. Every other package under modules/ is a
+// feature, so a new feature needs no change here. A core package also needs its place in the zones
+// of .oxlintrc.json, which decide what it may import.
+export const reservedKinds: Readonly<Record<string, PackageKind>> = {
   'apps/web': 'client',
   'modules/agent': 'core',
   'modules/events': 'core',
