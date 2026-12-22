@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { ConnectionProvider, DatabaseConnection, Dialect, Kysely } from 'kysely';
+import type { ConnectionProvider, DatabaseConnection, Dialect, Kysely, RawBuilder } from 'kysely';
 import { SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler, Transaction, sql } from 'kysely';
 import { transactionBrand } from './constants.ts';
 import { readCopyMark } from './copy/read-copy-mark.ts';
@@ -96,6 +96,10 @@ export function createStore(engine: StoreEngine): Store {
 
         const name = sql.id(`storage_savepoint_${String(life.savepoints)}`);
 
+        // SQLite can end the transaction by itself, and then each of these fails as the store does.
+        const runControl = (statement: RawBuilder<unknown>) =>
+          runStatement(() => runCounted(watch, () => statement.execute(transaction)));
+
         const inner: Frame = {
           hooks: [],
           isEnded: false,
@@ -107,7 +111,7 @@ export function createStore(engine: StoreEngine): Store {
         frame.hasOpenSavepoint = true;
 
         try {
-          await runCounted(watch, () => sql`savepoint ${name}`.execute(transaction));
+          await runControl(sql`savepoint ${name}`);
         } catch (error) {
           frame.hasOpenSavepoint = false;
           throw error;
@@ -118,14 +122,14 @@ export function createStore(engine: StoreEngine): Store {
             work(buildWriteTransaction(transaction, inner, watch)),
           );
 
-          await runCounted(watch, () => sql`release ${name}`.execute(transaction));
+          await runControl(sql`release ${name}`);
 
           frame.hooks.push(...inner.hooks);
 
           return result;
         } catch (error) {
-          await runCounted(watch, () => sql`rollback to ${name}`.execute(transaction));
-          await runCounted(watch, () => sql`release ${name}`.execute(transaction));
+          await runControl(sql`rollback to ${name}`);
+          await runControl(sql`release ${name}`);
 
           throw error;
         } finally {
