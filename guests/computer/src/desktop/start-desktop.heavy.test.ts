@@ -36,6 +36,8 @@ test('it starts the desktop only after the files that the last guest left are go
     locations: ctx.locations,
     processes: [],
     onDisplayExit: () => {},
+    log: () => {},
+    restoreFolder: () => Promise.resolve(),
     runProcesses: async () => {
       const left = await Promise.all([
         readdir(join(ctx.folder, 'run')),
@@ -85,6 +87,8 @@ test('it lets a second guest reach its first frame over the files that the first
     locations: ctx.locations,
     processes: [],
     onDisplayExit: () => {},
+    log: () => {},
+    restoreFolder: () => Promise.resolve(),
     runProcesses: () => Promise.resolve({ stop: () => {} }),
   });
 
