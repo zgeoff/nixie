@@ -1,19 +1,18 @@
 import { onTestFinished } from 'bun:test';
-import type { SandboxAdapter, ToolTargetResolver } from '@heynixie/sandbox';
+import { tmpdir } from 'node:os';
 import { startProcessSandboxes } from './start-process-sandboxes.ts';
+import type { ProcessSandboxes } from './start-process-sandboxes.ts';
 
 // Process sandboxes that the end of the test destroys.
-export function setupProcessSandboxes(toolTarget: ToolTargetResolver): SandboxAdapter {
-  const sandboxes = startProcessSandboxes(toolTarget);
+export function setupProcessSandboxes(): ProcessSandboxes {
+  const sandboxes = startProcessSandboxes(tmpdir());
 
   return {
     ...sandboxes,
-    create: async (spec) => {
-      const sandbox = await sandboxes.create(spec);
+    create: (id, spec, answer) => {
+      onTestFinished(() => sandboxes.destroy(id));
 
-      onTestFinished(() => sandbox.destroy());
-
-      return sandbox;
+      return sandboxes.create(id, spec, answer);
     },
   };
 }

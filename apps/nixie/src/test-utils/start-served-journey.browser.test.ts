@@ -49,9 +49,7 @@ async function setupTest() {
     readTexts: readModelRequestTexts,
 
     // A scripted model whose code runs on a fake runtime, so the test needs no Docker.
-    writeCodeModel: async (turns: readonly JourneyTurn[]): Promise<JourneyModel> => {
-      const model = await writeJourneyModel(folder, turns, { hasCode: true });
-
+    writeCodeModel: (turns: readonly JourneyTurn[]): Promise<JourneyModel> => {
       const fake = createFakeCodeRuntime(runFakeLines);
 
       fake.at = (moment) =>
@@ -59,10 +57,7 @@ async function setupTest() {
           ? Promise.reject(new Error('the runtime is busy'))
           : Promise.resolve();
 
-      return {
-        ...model,
-        ports: { ...model.ports, openRuntime: () => Promise.resolve(fake.runtime) },
-      };
+      return writeJourneyModel(folder, turns, { code: fake.runtime });
     },
 
     // Copies the installed store and restores the copy beside it, with the same root key.

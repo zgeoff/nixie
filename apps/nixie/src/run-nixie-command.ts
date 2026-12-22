@@ -25,9 +25,6 @@ import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
 import type { HostSocket } from './host/serve-host-socket.ts';
 import { makePreviewRelay } from './loop/make-preview-relay.ts';
-import { pickModelHostDeps } from './model-guest/pick-model-host-deps.ts';
-import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
-import type { ModelFromSettings, ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { readOutage } from './outage/read-outage.ts';
 import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
@@ -35,6 +32,8 @@ import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { openCopiedHost } from './start/open-copied-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
+import { openNixieModel } from './start/open-nixie-model.ts';
+import type { NixieModelPorts } from './start/open-nixie-model.ts';
 import { openNixieStore } from './start/open-nixie-store.ts';
 import { pickNixieEncoder } from './start/pick-nixie-encoder.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
@@ -43,7 +42,7 @@ import type { NixieStartDeps } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import type { NixieEnv } from './types.ts';
 
-export interface CommandIO {
+export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGuestScript'> {
   readonly argv: readonly string[];
   readonly env: NixieEnv;
 
@@ -53,10 +52,6 @@ export interface CommandIO {
 
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.
   readonly stopRequested: Promise<void>;
-
-  // Where the model's sandboxes and guest come from. Left out, the operator's impd and the guest
-  // the release build writes.
-  readonly modelPorts?: ModelHostPorts;
 
   // The clock the host and the served API read. Left out, the system clock.
   readonly clock?: Clock;
@@ -287,8 +282,7 @@ async function runStart(
   settings: NixieSettings & { readonly webDir: string | null },
   deps: NixieStartDeps,
 ): Promise<number> {
-  // Hold the store before the model starts, so a refused store never reaches impd and a second
-  // start never meets the running start's model broker.
+  // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
   const opened = await openNixieStore(settings, deps);
 
   if (opened.kind === 'refused') {
@@ -297,7 +291,7 @@ async function runStart(
     return 1;
   }
 
-  const started = await startModel(io, settings);
+  const started = await openModel(io, settings);
 
   if (started.kind === 'failed') {
     await opened.store.close();
@@ -309,7 +303,6 @@ async function runStart(
     return 1;
   }
 
-  const model = started.model;
   const encoder = pickNixieEncoder(settings.encoderDir);
   const previews = makePreviewRelay();
 
@@ -324,7 +317,6 @@ async function runStart(
 
   if (served?.kind === 'failed') {
     await opened.store.close();
-    await model?.stop();
 
     io.print(`start failed at serve: ${served.error}`);
 
@@ -343,21 +335,19 @@ async function runStart(
     onWorkerFailure: (failure) => {
       io.print(`worker warning: ${failure.worker}: ${failure.reason}`);
     },
-    ...pickModelHostDeps(model),
+    ...started.model,
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
       ? {}
       : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
   }).catch(async (error: unknown) => {
     await served?.server.stop();
-    await model?.stop();
 
     throw error;
   });
 
   if (hosted.kind === 'refused') {
     await served?.server.stop();
-    await model?.stop();
 
     io.print(`refused ${hosted.reason}: ${hosted.detail}`);
 
@@ -365,19 +355,6 @@ async function runStart(
   }
 
   const nixie = hosted.nixie;
-
-  const claimed = await claimModel(model, nixie.installationID);
-
-  if (claimed.kind === 'failed') {
-    await served?.server.stop();
-    await nixie.stop();
-    await model?.stop();
-
-    io.print(`start failed at claim: ${claimed.error}`);
-
-    return 1;
-  }
-
   const socketPath = readSocketPath(settings.dataPath);
 
   // A backup copies the store this start holds, and holds its writes while it copies.
@@ -404,7 +381,6 @@ async function runStart(
   if (socket.kind === 'failed') {
     await served?.server.stop();
     await nixie.stop();
-    await model?.stop();
 
     io.print(`start failed at host-socket: ${socket.error}`);
 
@@ -436,8 +412,6 @@ async function runStart(
 
   const report = await nixie.stop();
 
-  await model?.stop();
-
   for (const error of report.errors) {
     io.print(`stop error: ${error}`);
   }
@@ -455,45 +429,26 @@ type Opened<T> =
   | ({ readonly kind: 'open' } & T)
   | { readonly kind: 'failed'; readonly error: string };
 
-// Starts the model from its settings, or none when no model is set. Its failure is the operator's to
+// Opens the model from its settings, or none when no model is set. Its failure is the operator's to
 // fix in the settings or their files, so it comes back as a value with the error's message.
-async function startModel(
+async function openModel(
   io: CommandIO,
   settings: NixieSettings,
-): Promise<Opened<{ model: ModelFromSettings | null }>> {
+): Promise<Opened<{ model: Awaited<ReturnType<typeof openNixieModel>> }>> {
   if (settings.model === null) {
-    return { kind: 'open', model: null };
+    return { kind: 'open', model: {} };
   }
 
   try {
-    const model = await startModelFromSettings(settings.model, settings.dataPath, {
-      onFailure: (failure) => {
-        io.print(
-          `model warning: could not ${failure.action} the guest sandbox ${failure.sessionID}: ${String(failure.error)}`,
-        );
-      },
+    const model = await openNixieModel(settings.model, {
+      openRuntime: io.openRuntime,
+      readGuestScript: io.readGuestScript,
       send: io.fetch,
-      ...(io.modelPorts === undefined ? {} : { ports: io.modelPorts }),
     });
 
     return { kind: 'open', model };
   } catch (error) {
     return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-// Names the installation to the model once the host holds its store, which removes the sandboxes
-// its own last run left.
-async function claimModel(
-  model: ModelFromSettings | null,
-  installationID: string,
-): Promise<Opened<object>> {
-  try {
-    await model?.claim(installationID);
-
-    return { kind: 'open' };
-  } catch (error) {
-    return { kind: 'failed', error: String(error) };
   }
 }
 

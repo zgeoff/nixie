@@ -73,6 +73,9 @@ test.each([
   'https://model.test/v2/messages',
   'https://model.test/v10/messages',
   'http://model.test/v1/messages',
+  'https://model.test:8443/v1/messages',
+  'https://model.test@elsewhere.test/v1/messages',
+  'https://model.test/v1/../admin/messages',
 ])('it refuses to send to %s, outside the base URL', async (url) => {
   const ctx = setupTest('anthropic-messages', { kind: 'api_key' });
   const sent = ctx.send(url, { headers: { 'x-api-key': CREDENTIAL_STAND_IN } });

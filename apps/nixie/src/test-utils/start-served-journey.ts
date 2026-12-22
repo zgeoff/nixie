@@ -4,6 +4,8 @@ import type { Clock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { runNixieCommand } from '../run-nixie-command.ts';
+import { openImpdRuntime } from '../start/open-impd-runtime.ts';
+import { readGuestScript } from '../start/read-guest-script.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyModel } from './write-journey-model.ts';
 
@@ -70,7 +72,8 @@ export async function startServedJourney(
     runNixieCommand({
       argv,
       fetch: model?.fetch ?? fetch,
-      ...(model === undefined ? {} : { modelPorts: model.ports }),
+      openRuntime: model?.ports.openRuntime ?? openImpdRuntime,
+      readGuestScript: model?.ports.readGuestScript ?? readGuestScript,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       env: { ...env, ...extra },
       print: (line) => {

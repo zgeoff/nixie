@@ -3,7 +3,7 @@ import { readStreamOutput } from '../exec/read-stream-output.ts';
 import { runCommand } from '../exec/run-command.ts';
 import type { ProcessIO } from '../exec/start-exec-stream.ts';
 import { parseMemoryEvents } from '../memory/parse-memory-events.ts';
-import type { ExecResult, ExecSpec, FileSpec, MemoryKillRead, Sandbox } from '../types.ts';
+import type { ExecResult, ExecSpec, FileSpec, Guest, MemoryKillRead } from '../types.ts';
 
 export type StartGuestProcess = (command: ExecSpec) => Promise<ProcessIO>;
 
@@ -11,7 +11,7 @@ export interface GuestProcesses {
   readonly startProcess: StartGuestProcess;
 }
 
-export type GuestFiles = Pick<Sandbox, 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'>;
+export type GuestFiles = Pick<Guest, 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'>;
 
 const COPY_IN_SCRIPT = 'mkdir -p "$(dirname "$1")" && cat > "$1"';
 const LIST_SCRIPT = '[ -d "$1" ] || exit 0; cd -- "$1" && shift && find . "$@" -type f -print0';

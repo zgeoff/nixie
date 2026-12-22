@@ -2,6 +2,7 @@ import { onTestFinished } from 'bun:test';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerRuntime } from '../docker/start-docker-runtime.ts';
+import type { ServeAnswer } from '../docker/start-docker-runtime.ts';
 import { readRelayScript } from './read-relay-script.ts';
 
 export interface TestRuntime {
@@ -13,10 +14,14 @@ export interface TestRuntime {
 
 // The Docker sandbox runtime, whose every container the end of the test removes. A root profile
 // runs each sandbox as root, as the code image's VM does.
-export async function setupTestRuntime(root?: RootProfile): Promise<TestRuntime> {
+export async function setupTestRuntime(
+  root?: RootProfile,
+  serve: ServeAnswer = Bun.serve,
+): Promise<TestRuntime> {
   const docker = startDockerRuntime({
     dockerPath: 'docker',
     relayScript: await readRelayScript(),
+    serve,
     ...(root === undefined ? {} : { root }),
   });
 

@@ -12,6 +12,7 @@ import { LOOP_KINDS } from '../constants.ts';
 import type { RequestPurpose } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
@@ -106,6 +107,7 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
     requestID,
     purpose: start.purpose,
     startedAtMs: started.startedAtMs,
+    cacheKey: sending.request.cacheKey,
   };
 
   const ended = await readStream(run, {
@@ -223,6 +225,7 @@ interface RequestEnd {
   readonly requestID: string;
   readonly purpose: RequestPurpose;
   readonly startedAtMs: number;
+  readonly cacheKey: string;
   readonly outcome: 'failed' | 'interrupted';
   readonly error: FailureKind | null;
   readonly detail: string;
@@ -231,7 +234,13 @@ interface RequestEnd {
 }
 
 async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
+  const isGivenUp = isSandboxFailure(end.error);
+
   await run.ctx.write(async (tx) => {
+    if (isGivenUp) {
+      await run.runtime.guests.giveUp(tx.wired, end.cacheKey);
+    }
+
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.requestEnded, {
       clear: {
         turnID: end.turnID,
@@ -254,4 +263,8 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
       source: end.source,
     });
   });
+
+  if (isGivenUp) {
+    await run.runtime.guests.close();
+  }
 }

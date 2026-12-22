@@ -311,19 +311,8 @@
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [
               {
-                "movedBy": "8c",
-                "files": [
-                  "apps/nixie/src/model-guest/start-model-from-settings.ts",
-                  "apps/nixie/src/model-guest/start-model-sandboxes.ts",
-                  "apps/nixie/src/model-guest/start-nixie-model.ts"
-                ]
-              },
-              {
                 "movedBy": "8d",
-                "files": [
-                  "apps/nixie/src/model-guest/pick-model-settings.ts",
-                  "apps/nixie/src/model-guest/serve-model-broker.ts"
-                ]
+                "files": ["apps/nixie/src/model-guest/pick-model-settings.ts"]
               },
               {
                 "movedBy": "9a",

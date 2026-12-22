@@ -890,7 +890,12 @@ test('it shares a persistent sandbox between those who open it, and puts it to s
 
   await second.close();
 
-  expect({ between, after: ctx.listHeld() }).toStrictEqual({
+  expect({
+    isSameSandbox: first.sandboxID === second.sandboxID,
+    between,
+    after: ctx.listHeld(),
+  }).toStrictEqual({
+    isSameSandbox: true,
     between: ['guest:1 awake'],
     after: ['guest:1 asleep'],
   });
@@ -1081,6 +1086,36 @@ test('it keeps the old sandbox when the carry-over fails, and tries again at the
   });
 });
 
+test('it ends a carry-over that never answers at the 120 s limit, and carries over at the next use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  ctx.cut.at = 'carried';
+
+  const reading = Promise.allSettled([ctx.getParts().studio.read('profile')]);
+
+  await ctx.cut.reached.promise;
+
+  ctx.clock.advance(120_000);
+
+  const [failed] = await reading;
+
+  ctx.cut.at = null;
+
+  const profile = await ctx.getParts().studio.read('profile');
+
+  expect({ failed: failed.status, profile, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    profile: 'signed in',
+    held: ['studio:2 awake'],
+  });
+});
+
 test('it puts the old sandbox back to sleep when the runtime refuses the new one', async () => {
   const ctx = await setupTest();
 
@@ -1128,9 +1163,446 @@ test('it puts a sandbox back to sleep when the runtime wakes it and then fails t
 
   const [failed] = await Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
 
-  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+  await waitFor(() => {
+    expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+  });
+
+  expect(failed.status).toBe('rejected');
+});
+
+test('it ends an open whose wake fails though the sleep after it never answers, and gives a key that was given up a new sandbox at once, also after a clean-up', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  await box.close();
+
+  const asleep = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment === 'open') {
+      return Promise.reject(new Error('the answer would not listen'));
+    }
+
+    if (moment !== 'sleep' && moment !== 'destroy') {
+      return Promise.resolve();
+    }
+
+    asleep.resolve();
+
+    return new Promise(() => {});
+  };
+
+  // long enough for the clean-up to want it gone
+  ctx.clock.advance(25 * 60 * 60 * 1000);
+
+  const [failed] = await Promise.allSettled([guest.open('thread-1')]);
+
+  await asleep.promise;
+
+  await ctx.cleanUp();
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().press.feature, (tx) => guest.remove(tx.wired, 'thread-1'));
+
+  const next = await guest.open('thread-1');
+
+  expect({ failed: failed.status, isNew: next.isNew }).toStrictEqual({
     failed: 'rejected',
-    held: ['guest:1 asleep'],
+    isNew: true,
+  });
+});
+
+test('it ends an open that waits for a sleep under way once its caller gives up, and wakes the sandbox for the next only after the sleep', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  await box.close();
+
+  const asleep = Promise.withResolvers<void>();
+  const slept = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment === 'open') {
+      return Promise.reject(new Error('the answer would not listen'));
+    }
+
+    asleep.resolve();
+
+    return slept.promise;
+  };
+
+  await Promise.allSettled([guest.open('thread-1')]);
+
+  await asleep.promise;
+
+  // the runtime's steps after the sleep began
+  const steps: string[] = [];
+
+  ctx.fake.at = (moment) => {
+    steps.push(moment);
+
+    return Promise.resolve();
+  };
+
+  const caller = new AbortController();
+
+  const waiting = Promise.allSettled([guest.open('thread-1', { signal: caller.signal })]);
+
+  await ctx.readNotes();
+
+  caller.abort();
+
+  const [stuck] = await waiting;
+
+  const next = guest.open('thread-1');
+
+  await ctx.readNotes();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const before = [...steps];
+
+  slept.resolve();
+
+  await next;
+
+  expect({ stuck: stuck.status, before, after: steps, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    before: [],
+    after: ['open'],
+    held: ['guest:1 awake'],
+  });
+});
+
+test('it ends an open whose wake never answers at the 120 s limit, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const opening = Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  ctx.clock.advance(120_000);
+
+  const [stuck] = await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    held: ['guest:1 awake'],
+  });
+});
+
+test('it ends an open whose wake never answers once its caller gives up, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  caller.abort();
+
+  const [stuck] = await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    held: ['guest:1 awake'],
+  });
+});
+
+test('it puts a sandbox back to sleep when it wakes after its caller gave up', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+  const woken = Promise.withResolvers<void>();
+  const slept: string[] = [];
+
+  ctx.fake.at = (moment, id) => {
+    if (moment === 'sleep') {
+      slept.push(id);
+    }
+
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return woken.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  caller.abort();
+
+  await opening;
+
+  woken.resolve();
+
+  await waitFor(() => {
+    expect(slept).toHaveLength(1);
+  });
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+});
+
+test('it leaves a sandbox awake for its next caller when the wake that the last one gave up on answers late', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+  const woken = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return woken.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  caller.abort();
+
+  await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  woken.resolve();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  // Opens of one key take turns, so this one comes after whatever the late wake did.
+  await ctx.getParts().guest.open('thread-1');
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 awake']);
+});
+
+test('it gives the next open a new sandbox once a sleep passed its 120 s limit, which stays awake as the late sleep lands, and lets a caller that waits its turn give up', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  const asked = Promise.withResolvers<void>();
+  const slept = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'sleep') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return slept.promise;
+  };
+
+  const closing = box.close();
+
+  await asked.promise;
+
+  const caller = new AbortController();
+
+  const waiting = Promise.allSettled([guest.open('thread-1', { signal: caller.signal })]);
+
+  caller.abort();
+
+  const [left] = await waiting;
+
+  ctx.clock.advance(120_000);
+
+  await closing;
+
+  const next = await guest.open('thread-1');
+
+  slept.resolve();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect({
+    left: left.status,
+    doing: ctx.failures.map((failure) => failure.doing),
+    isNew: next.isNew,
+    isAwake: ctx.fake.held.get(next.sandboxID)?.isAwake,
+  }).toStrictEqual({ left: 'rejected', doing: ['sleep'], isNew: true, isAwake: true });
+});
+
+test('it waits for the late sleep of a sandbox whose files matter, and opens it with them', async () => {
+  const ctx = await setupTest();
+
+  const desktop = ctx.getParts().studio.desktop;
+
+  const box = await desktop.open('main');
+
+  await box.copyIn([{ path: 'profile', content: new TextEncoder().encode('signed in') }]);
+
+  const asked = Promise.withResolvers<void>();
+  const slept = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'sleep') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return slept.promise;
+  };
+
+  const closing = box.close();
+
+  await asked.promise;
+
+  ctx.clock.advance(120_000);
+
+  await closing;
+
+  const opening = desktop.open('main');
+
+  await ctx.readNotes();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  slept.resolve();
+
+  const next = await opening;
+  const [profile] = await next.copyOut(['profile']);
+
+  expect({ isNew: next.isNew, text: new TextDecoder().decode(profile?.content) }).toStrictEqual({
+    isNew: false,
+    text: 'signed in',
+  });
+});
+
+test('it ends an open at the 120 s limit while the runtime answers neither the wake nor the sleep after it, and gives the next open a new sandbox', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  await box.close();
+
+  const asked = { open: Promise.withResolvers<void>(), sleep: Promise.withResolvers<void>() };
+  const woken = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment === 'open') {
+      asked.open.resolve();
+
+      return woken.promise;
+    }
+
+    if (moment !== 'sleep') {
+      return Promise.resolve();
+    }
+
+    asked.sleep.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const opening = Promise.allSettled([guest.open('thread-1')]);
+
+  await asked.open.promise;
+
+  ctx.clock.advance(120_000);
+
+  const [stuck] = await opening;
+
+  woken.resolve();
+
+  await asked.sleep.promise;
+
+  const waiting = guest.open('thread-1');
+
+  await ctx.readNotes();
+
+  ctx.clock.advance(120_000);
+
+  const next = await waiting;
+
+  expect({ stuck: stuck.status, isNew: next.isNew }).toStrictEqual({
+    stuck: 'rejected',
+    isNew: true,
   });
 });
 
@@ -1280,6 +1752,35 @@ test('it destroys a persistent sandbox that was given up, even while it is open,
   const isNew = await ctx.getParts().studio.readIsNew();
 
   expect({ held, isNew }).toStrictEqual({ held: [], isNew: true });
+});
+
+test('it opens a new sandbox at once for a key that was given up, though the old one never answers', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const old = await guest.open('thread-1');
+
+  const slept: string[] = [];
+
+  ctx.fake.at = (moment, id) => {
+    if (moment === 'sleep') {
+      slept.push(id);
+    }
+
+    return moment === 'sleep' || moment === 'destroy' ? new Promise(() => {}) : Promise.resolve();
+  };
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().press.feature, (tx) => guest.remove(tx.wired, 'thread-1'));
+
+  await old.close();
+
+  const next = await guest.open('thread-1');
+
+  // A paused nixie destroys nothing, so the old one still goes to sleep.
+  expect({ isNew: next.isNew, slept: slept.length }).toStrictEqual({ isNew: true, slept: 1 });
 });
 
 test('it gives nobody a sandbox whose key was given up while it was being made', async () => {

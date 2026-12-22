@@ -4,6 +4,7 @@ import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
+import { isSandboxFailure } from './is-sandbox-failure.ts';
 
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
@@ -472,7 +473,7 @@ export function isFailedCompaction(record: LoopRecord): boolean {
 function countTrailingCuts(ends: readonly LoopRecord[]): number {
   const lastOther = ends.findLastIndex(
     (record) =>
-      record.kind === 'request-ended' && record.error !== null && record.error !== 'guest',
+      record.kind === 'request-ended' && record.error !== null && !isSandboxFailure(record.error),
   );
 
   return ends.length - lastOther - 1;

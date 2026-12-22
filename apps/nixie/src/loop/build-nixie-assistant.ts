@@ -6,6 +6,7 @@ import type { Feature, WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createRules } from '@heynixie/rules';
+import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -125,15 +126,18 @@ export function buildNixieAssistant(
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
-    harness: (profile) => {
+    harness: (profile, send, openGuest) => {
       invariant(source !== null, 'a request goes out only on a model that is set');
 
-      return source.makeProvider(profile);
+      return source.harness(profile, send, openGuest);
     },
+    ...(source === null || source.guest === null
+      ? {}
+      : { guest: sandboxes.persistent(source.guest) }),
     readModel: (wired, feature) => {
       const role = feature === TASKS_FEATURE ? 'task' : 'conversation';
 
-      return source === null ? Promise.resolve(null) : readRoleModel(source.readRole, wired, role);
+      return source === null ? Promise.resolve(null) : readRoleModel(source, wired, role);
     },
     readContext,
     contextOperations,

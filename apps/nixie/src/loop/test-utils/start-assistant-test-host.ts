@@ -112,7 +112,8 @@ export async function startAssistantTestHost(
       },
       contextWindow: 200_000,
     },
-    makeProvider: (profile) => ({
+    send: fetch,
+    harness: (profile) => ({
       stream: (request, signal) => {
         usedModels.push(profile.model);
 

@@ -1,7 +1,8 @@
 import type {
   AgentSurface,
-  ModelProvider,
+  Harness,
   Outage,
+  SendOut,
   SurfaceHost,
   ToolSurfaceFor,
   WriteUpdate,
@@ -16,6 +17,7 @@ import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
+import type { PersistentKind } from '@heynixie/sandboxes';
 import { skills } from '@heynixie/skills';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
@@ -34,10 +36,14 @@ import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 
 // Where each request's model comes from: the role's effective profile in the models feature, and
-// a provider built for that profile.
+// how a request on that profile goes out.
 interface NixieModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+  readonly send: SendOut;
+  readonly harness: Harness<ProviderProfile>;
+
+  // The kind of sandbox the harness sends from, or null for a harness that opens none.
+  readonly guest: PersistentKind | null;
 }
 
 // What a one-time import carries over into the task it creates next.

@@ -146,7 +146,7 @@ async function writeAnswer(frame: RequestFrame, plan: AnswerPlan): Promise<void>
     const detail = `the guest failed: ${error instanceof Error ? error.message : String(error)}`;
 
     await plan.writer.write(
-      pickSafeFrame({ kind: 'failed', error: 'guest', detail, request: frame.request }),
+      pickSafeFrame({ kind: 'failed', error: 'sandbox', detail, request: frame.request }),
     );
   }
 }
@@ -160,7 +160,7 @@ function pickSafeFrame(frame: GuestFrame): GuestFrame {
   if (text.includes(CREDENTIAL_STAND_IN)) {
     return {
       kind: 'failed',
-      error: frame.kind === 'failed' ? frame.error : 'guest',
+      error: frame.kind === 'failed' ? frame.error : 'sandbox',
       detail: 'the guest held back an answer that holds the stand-in credential',
       request: frame.request,
     };
@@ -169,7 +169,7 @@ function pickSafeFrame(frame: GuestFrame): GuestFrame {
   if (parseGuestFrame(JSON.parse(text)) === null) {
     return {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the guest built an answer the host would refuse',
       request: frame.request,
     };

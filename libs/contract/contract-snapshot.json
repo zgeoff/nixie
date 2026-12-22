@@ -294,7 +294,8 @@
                             "rate_limit",
                             "overloaded",
                             "server_error",
-                            "guest",
+                            "sandbox",
+                            "out_of_memory",
                             "unknown"
                           ]
                         },

@@ -28,6 +28,10 @@ export interface SandboxLife {
   // The sandboxes this process is making or using, which no clean-up touches. One process holds the
   // store, so memory is enough.
   readonly live: Set<string>;
+
+  // The sleeps that passed their time limit, by sandbox, until each settles. One can still put its
+  // sandbox to sleep, so nobody may use that sandbox before then.
+  readonly lateSleeps: Map<string, Promise<void>>;
 }
 
 // A create that failed or was given up, which the runtime may still be making.

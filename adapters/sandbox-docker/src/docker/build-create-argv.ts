@@ -1,6 +1,4 @@
-import type { SandboxSpec } from '@heynixie/sandbox';
-
-export const OWNER_LABEL = 'nixie.sandbox.owner';
+import type { RuntimeSpec } from '@heynixie/sandbox';
 
 // The uid and gid of every guest process: nobody, which owns nothing in the image.
 const GUEST_USER = '65534:65534';
@@ -16,7 +14,7 @@ export interface RootProfile {
 // it with a signal. Docker grants each by default, and no more of its defaults.
 const ROOT_CAPABILITIES = ['CHOWN', 'SETUID', 'SETGID', 'KILL'] as const;
 
-// The container's name, and the one label, as key=value, that its adapter finds it by.
+// The container's name, and the one label, as key=value, that says whose it is.
 export interface ContainerNames {
   readonly name: string;
   readonly label: string;
@@ -27,7 +25,7 @@ export interface ContainerNames {
 // and every guest command runs as an exec.
 export function buildCreateArgv(
   container: ContainerNames,
-  spec: Pick<SandboxSpec, 'image' | 'limits'>,
+  spec: Pick<RuntimeSpec, 'image' | 'limits'>,
   root: RootProfile | null,
 ): readonly string[] {
   const memory = `${String(spec.limits.memoryMiB)}m`;

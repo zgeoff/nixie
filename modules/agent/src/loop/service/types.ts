@@ -13,6 +13,7 @@ import type { Message, OwnThreads, RunnerOptions } from '@heynixie/threads';
 import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   ContextSource,
+  GuestUse,
   Harness,
   IdleWake,
   RequestEnded,
@@ -58,6 +59,9 @@ export interface ChosenModel<Profile> extends Pick<LoopModel, 'contextWindow' | 
 
 export interface AgentOptions<Profile> {
   readonly harness: Harness<Profile>;
+
+  // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
+  readonly guest?: GuestUse;
 
   // The model for one of the feature's threads now, or null while its turn must wait, such as until
   // the user sets one up.

@@ -12,7 +12,8 @@ export function formatRetryWait(wait: RetryWait): string {
     .with('billing', 'account', () => 'the model provider refused the account')
     .with('model_not_found', () => 'the model provider has no such model')
     .with('invalid_request', 'overflow', () => 'the model provider refused the request')
-    .with('guest', () => 'the sandbox that reaches the model failed')
+    .with('sandbox', () => 'the sandbox that reaches the model failed')
+    .with('out_of_memory', () => 'the sandbox that reaches the model ran out of memory')
     .with('unknown', () => 'the model did not answer')
     .exhaustive();
 

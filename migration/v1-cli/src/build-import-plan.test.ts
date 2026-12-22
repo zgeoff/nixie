@@ -46,7 +46,8 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       },
       contextWindow: 200_000,
     },
-    makeProvider: () => scripted.provider,
+    send: fetch,
+    harness: () => scripted.provider,
   };
 
   // Starts the imported store as nixie start does.

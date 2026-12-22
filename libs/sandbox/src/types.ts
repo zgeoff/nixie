@@ -6,38 +6,6 @@ export interface SandboxLimits {
   readonly diskMiB: number;
 }
 
-export interface SandboxSpec {
-  // the image's name in the runtime, which the runtime adds from a reference pinned by its digest
-  readonly image: string;
-
-  // who the sandbox belongs to, so a restarted host can find and remove what it left: 1 to 63 of
-  // a-z, 0-9, '.', '_' and '-', which impd takes as a label value
-  readonly owner: string;
-  readonly limits: SandboxLimits;
-
-  // whether a port on the guest's loopback reaches the host's tool target; a sandbox without one
-  // has no way out at all
-  readonly toolRoute: boolean;
-}
-
-// Where a sandbox's tool route lands on the host, chosen per sandbox, so a guest reaches only the
-// target of its own sandbox whatever it claims.
-export type ToolTarget =
-  | { readonly path: string }
-  | { readonly host: string; readonly port: number };
-
-export interface SandboxRef {
-  readonly id: string;
-  readonly owner: string;
-}
-
-export type ToolTargetResolver = (sandbox: SandboxRef) => ToolTarget;
-
-export interface ToolRoute {
-  // the URL a guest process dials to reach the tool target
-  readonly url: string;
-}
-
 export interface ExecSpec {
   readonly argv: readonly string[];
 
@@ -98,9 +66,18 @@ export type MemoryKillRead =
   | { readonly kind: 'unsupported' }
   | { readonly kind: 'failed' };
 
-export interface Sandbox {
-  readonly id: string;
-  readonly spec: SandboxSpec;
+// What a guest reaches. A runtime that gives public access refuses the host's own addresses itself.
+export type NetworkAccess = 'none' | 'public' | { readonly hosts: readonly string[] };
+
+export interface RuntimeSpec {
+  // the image's name in the runtime
+  readonly image: string;
+  readonly limits: SandboxLimits;
+  readonly network: NetworkAccess;
+}
+
+// A guest's commands and files, with no say over its sandbox's life.
+export interface Guest {
   readonly exec: (command: RunSpec, signal?: AbortSignal) => Promise<ExecResult>;
   readonly spawn: (command: SpawnSpec) => Promise<ExecStream>;
   readonly copyIn: (files: readonly FileSpec[]) => Promise<void>;
@@ -109,42 +86,10 @@ export interface Sandbox {
     directory: string,
     options?: ReadFilePathsOptions,
   ) => Promise<readonly string[]>;
-  readonly toolRoute: () => Promise<ToolRoute | null>;
 
   // never rejects
   readonly readMemoryKills: (signal?: AbortSignal) => Promise<MemoryKillRead>;
-
-  // ends every process in the sandbox; safe to call twice
-  readonly destroy: () => Promise<void>;
 }
-
-export interface RuntimeReport {
-  readonly isReady: boolean;
-  readonly reason: string | null;
-}
-
-export interface SandboxAdapter {
-  readonly create: (spec: SandboxSpec) => Promise<Sandbox>;
-
-  // removes every sandbox of the owner, such as the ones a stopped host left, and counts them
-  readonly removeOwned: (owner: string) => Promise<number>;
-  readonly checkRuntime: (signal?: AbortSignal) => Promise<RuntimeReport>;
-}
-
-// What a guest reaches. A runtime that gives public access refuses the host's own addresses itself.
-export type NetworkAccess = 'none' | 'public' | { readonly hosts: readonly string[] };
-
-export interface RuntimeSpec {
-  readonly image: string;
-  readonly limits: SandboxLimits;
-  readonly network: NetworkAccess;
-}
-
-// A guest's commands and files, with no say over its sandbox's life.
-export type Guest = Pick<
-  Sandbox,
-  'exec' | 'spawn' | 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'
->;
 
 // Answers what a guest sends to the one port on its own loopback that the runtime gives it. The
 // runtime listens for it for as long as the sandbox is awake.

@@ -11,14 +11,12 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
-import type { ToolTargetResolver } from '@heynixie/sandbox';
-import { startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
+import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
@@ -28,10 +26,10 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { openNodeFolder } from './files/open-node-folder.ts';
 import { requestHostBackup } from './host/request-host-backup.ts';
-import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
 import { createNixieInstallation } from './start/install-nixie-host.ts';
+import { openImpdRuntime } from './start/open-impd-runtime.ts';
 import { openNixieKeyRing } from './start/open-nixie-key-ring.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
@@ -58,7 +56,7 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'modelPorts' | 'stopRequested'>> = {},
+    io: Partial<Pick<CommandIO, 'openRuntime' | 'stopRequested'>> = {},
   ) =>
     runNixieCommand({
       argv,
@@ -68,13 +66,15 @@ function setupTest() {
         lines.push(line);
       },
       stopRequested: Promise.resolve(),
+      openRuntime: openImpdRuntime,
+      readGuestScript: () => Promise.resolve(new Uint8Array(8)),
       ...io,
     });
 
   // runs nixie start in this process until the test stops it or ends
   const startUntilStopped = (
     extraEnv: Readonly<Record<string, string>>,
-    io: Partial<Pick<CommandIO, 'modelPorts'>> = {},
+    io: Partial<Pick<CommandIO, 'openRuntime'>> = {},
   ) => {
     const stop = Promise.withResolvers<void>();
     const exit = run(['start'], extraEnv, { ...io, stopRequested: stop.promise });
@@ -328,28 +328,15 @@ function setupTest() {
     startFakeModel: async () => {
       const imp = await startFakeImp();
 
-      const openSandboxes = (toolTarget: ToolTargetResolver) =>
-        startImpSandboxes({ port: imp.port, toolTarget, guestToolPort: imp.guestToolPort });
-
-      const modelPorts: ModelHostPorts = {
-        openSandboxes: (toolTarget) => Promise.resolve(openSandboxes(toolTarget)),
-        openRuntime: () => startImpRuntime({ port: imp.port }),
-        readGuestScript: () => Promise.resolve(new Uint8Array(8)),
-      };
-
-      return {
-        imp,
-        modelPorts,
-
-        // leaves a guest's sandbox on the fake impd, as a crashed run of that owner does
-        leaveGuest: (owner: string) =>
-          openSandboxes(() => ({ path: join(folder, 'tools.sock') })).create({
-            image: 'nixie-model-guest',
-            owner,
-            limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
-            toolRoute: false,
+      const ports: Pick<CommandIO, 'openRuntime'> = {
+        openRuntime: (_settings, images) =>
+          startImpRuntime({
+            port: imp.port,
+            images: images.code === null ? [images.model] : [images.model, images.code],
           }),
       };
+
+      return { imp, ports };
     },
 
     // starts the host in this process with its files in a folder, as nixie start does with
@@ -375,42 +362,6 @@ function setupTest() {
 
       return started.nixie;
     },
-
-    // the installation's own ID, read by a host that then stops
-    readInstallationID: async () => {
-      const started = await startNixieHost(
-        { dataPath, rootKeyPath, zone: 'UTC' },
-        {
-          clock: systemClock,
-          ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
-        },
-      );
-
-      invariant(started.kind === 'started', 'the host did not start');
-
-      await started.nixie.stop();
-
-      return started.nixie.installationID;
-    },
-
-    // whether anything still listens on the model broker's socket beside a store
-    probeModelBroker: (brokerDataPath: string = dataPath) =>
-      new Promise<'listening' | 'closed'>((resolve) => {
-        const socket = createConnection(`${brokerDataPath}.model.sock`);
-
-        socket.once('connect', () => {
-          socket.destroy();
-
-          resolve('listening');
-        });
-
-        socket.once('error', () => {
-          resolve('closed');
-        });
-      }),
 
     // opens the store as a new host would, and closes it again, so a store left locked shows
     reopenStore: async () => {
@@ -1794,94 +1745,54 @@ test('it backs up the store itself when the socket never answers, once a short w
   });
 });
 
-test("it starts the model from its settings, removes its own installation's leftover guests, and stops it with the host", async () => {
+test.each([
+  { title: 'without a code image', env: {}, images: 'nixie-model-guest-aaaaaaaaaaaa' },
+  {
+    title: 'with a code image',
+    env: { NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` },
+    images: 'nixie-model-guest-aaaaaaaaaaaa nixie-code-bbbbbbbbbbbb',
+  },
+])(
+  'it starts on a model $title, holds each image on impd under the start of its digest, and stops',
+  async (row) => {
+    const ctx = setupTest();
+
+    const model = await ctx.startFakeModel();
+
+    await ctx.run(['install']);
+
+    const code = await ctx.run(['start'], { ...ctx.modelEnv, ...row.env }, model.ports);
+
+    expect({
+      code,
+      images: model.imp.imageAdds.map((image) => image.name).join(' '),
+      lines: ctx.lines.slice(-2),
+    }).toStrictEqual({
+      code: 0,
+      images: row.images,
+      lines: [`running ${ctx.dataPath}`, 'stopped'],
+    });
+  },
+);
+
+test('it leaves the store free when the host refuses the root key', async () => {
   const ctx = setupTest();
-
-  const model = await ctx.startFakeModel();
-
-  await ctx.run(['install']);
-
-  const installationID = await ctx.readInstallationID();
-
-  await model.leaveGuest(`model-guest-${installationID}`);
-
-  const otherGuest = await model.leaveGuest('model-guest-9e41c7b2-0a6d-4f38-8b15-3c7d2e9f1a64');
-
-  const started = ctx.startUntilStopped(ctx.modelEnv, { modelPorts: model.modelPorts });
-
-  await waitFor(() => {
-    expect(ctx.lines).toContain(`running ${ctx.dataPath}`);
-  });
-
-  const imps = await model.imp.impd.client.imps.list();
-  const code = await started.stop();
-
-  expect({
-    code,
-    adds: model.imp.imageAdds.map((image) => [image.name, image.ref]),
-    left: imps.map((row) => row.name),
-    lines: ctx.lines.slice(-1),
-  }).toStrictEqual({
-    code: 0,
-    adds: [['nixie-model-guest', `guest@sha256:${'a'.repeat(64)}`]],
-    left: [otherGuest.id],
-    lines: ['stopped'],
-  });
-});
-
-test('it stops the model and leaves the store free when the host refuses the root key', async () => {
-  const ctx = setupTest();
-
-  const model = await ctx.startFakeModel();
 
   await ctx.run(['install']);
 
   writeFileSync(ctx.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
-  const code = await ctx.run(['start'], ctx.modelEnv, { modelPorts: model.modelPorts });
+  const code = await ctx.run(['start']);
 
-  expect({
-    code,
-    line: ctx.lines.at(-1),
-    broker: await ctx.probeModelBroker(),
-    store: await ctx.reopenStore(),
-  }).toStrictEqual({
+  expect({ code, line: ctx.lines.at(-1), store: await ctx.reopenStore() }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(/^refused key: /u),
-    broker: 'closed',
     store: 'opened',
   });
 });
 
-test('it stops the host and the model when the host socket cannot open', async () => {
+test('it frees the store, before the host starts, when the port is taken', async () => {
   const ctx = setupTest();
-
-  const model = await ctx.startFakeModel();
-
-  await ctx.run(['install']);
-
-  // A folder at the socket's path, which nixie never removes.
-  mkdirSync(ctx.socketPath);
-
-  const code = await ctx.run(['start'], ctx.modelEnv, { modelPorts: model.modelPorts });
-
-  expect({
-    code,
-    line: ctx.lines.at(-1),
-    broker: await ctx.probeModelBroker(),
-    store: await ctx.reopenStore(),
-  }).toStrictEqual({
-    code: 1,
-    line: expect.stringMatching(/^start failed at host-socket: /u),
-    broker: 'closed',
-    store: 'opened',
-  });
-});
-
-test('it stops the model and frees the store, before the host starts, when the port is taken', async () => {
-  const ctx = setupTest();
-
-  const model = await ctx.startFakeModel();
 
   await ctx.run(['install']);
 
@@ -1891,101 +1802,34 @@ test('it stops the model and frees the store, before the host starts, when the p
     await taken.stop(true);
   });
 
-  const code = await ctx.run(
-    ['start'],
-    { ...ctx.modelEnv, NIXIE_PORT: String(taken.port) },
-    { modelPorts: model.modelPorts },
-  );
+  const code = await ctx.run(['start'], { NIXIE_PORT: String(taken.port) });
 
   expect({
     code,
     line: ctx.lines.at(-1),
     hostSocket: existsSync(ctx.socketPath),
-    broker: await ctx.probeModelBroker(),
     store: await ctx.reopenStore(),
   }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(/^start failed at serve: port \d+: /u),
     hostSocket: false,
-    broker: 'closed',
     store: 'opened',
   });
 });
 
-test("it refuses a second start of a running store as store-locked, and leaves the running start's model serving", async () => {
+test('it refuses a second start of a running store as store-locked, before it opens the sandbox runtime', async () => {
   const ctx = setupTest();
 
-  const first = await ctx.startFakeModel();
   const second = await ctx.startFakeModel();
 
   await ctx.run(['install']);
+  await ctx.startRunning();
 
-  ctx.startUntilStopped(ctx.modelEnv, { modelPorts: first.modelPorts });
+  const code = await ctx.run(['start'], ctx.modelEnv, second.ports);
 
-  await waitFor(() => {
-    expect(ctx.lines).toContain(`running ${ctx.dataPath}`);
-  });
-
-  const code = await ctx.run(['start'], ctx.modelEnv, { modelPorts: second.modelPorts });
-
-  expect({ code, line: ctx.lines.at(-1), broker: await ctx.probeModelBroker() }).toStrictEqual({
+  expect({ code, line: ctx.lines.at(-1), adds: second.imp.imageAdds }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(/^refused store-locked: /u),
-    broker: 'listening',
+    adds: [],
   });
-});
-
-test('it stops the host and the model, frees the store and exits 1 when removing its leftover guests fails', async () => {
-  const ctx = setupTest();
-
-  const model = await ctx.startFakeModel();
-
-  await ctx.run(['install']);
-
-  const installationID = await ctx.readInstallationID();
-
-  await model.leaveGuest(`model-guest-${installationID}`);
-
-  model.imp.removalsToRefuse = 1;
-
-  const code = await ctx.run(['start'], ctx.modelEnv, { modelPorts: model.modelPorts });
-
-  expect({
-    code,
-    line: ctx.lines.at(-1),
-    hostSocket: existsSync(ctx.socketPath),
-    broker: await ctx.probeModelBroker(),
-    store: await ctx.reopenStore(),
-  }).toStrictEqual({
-    code: 1,
-    line: 'start failed at claim: Error: the connection to impd dropped',
-    hostSocket: false,
-    broker: 'closed',
-    store: 'opened',
-  });
-});
-
-test('it starts two stores in one folder, each with a model broker of its own', async () => {
-  const ctx = setupTest();
-
-  const first = await ctx.startFakeModel();
-  const second = await ctx.startFakeModel();
-
-  const secondDataPath = join(ctx.folder, 'second.db');
-  const secondEnv = { ...ctx.modelEnv, NIXIE_DATA_PATH: secondDataPath };
-
-  await ctx.run(['install']);
-  await ctx.run(['install'], { NIXIE_DATA_PATH: secondDataPath });
-
-  ctx.startUntilStopped(ctx.modelEnv, { modelPorts: first.modelPorts });
-  ctx.startUntilStopped(secondEnv, { modelPorts: second.modelPorts });
-
-  await waitFor(() => {
-    expect(ctx.lines).toIncludeAllMembers([`running ${ctx.dataPath}`, `running ${secondDataPath}`]);
-  });
-
-  expect({
-    first: await ctx.probeModelBroker(),
-    second: await ctx.probeModelBroker(secondDataPath),
-  }).toStrictEqual({ first: 'listening', second: 'listening' });
 });

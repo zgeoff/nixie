@@ -1,26 +1,31 @@
-import type { ChosenModel } from '@heynixie/agent';
+import type { ChosenModel, SendOut } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 
-type ReadRole = (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
+interface RoleModelSource {
+  readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
+
+  // Sends to the deployment's one provider, whose address every profile shares.
+  readonly send: SendOut;
+}
 
 // The model a role's next request goes to: its effective profile now, or null while the role has
 // none, which leaves the turn waiting. The request goes out only while that profile is still the
 // role's in the transaction that records its start, so it runs and is priced on one profile.
 export async function readRoleModel(
-  readRole: ReadRole,
+  source: RoleModelSource,
   wired: WiredRead,
   role: ModelRole,
 ): Promise<ChosenModel<ProviderProfile> | null> {
-  const picked = await readRole(wired, role);
+  const picked = await source.readRole(wired, role);
 
   if (picked.kind !== 'set') {
     return null;
   }
 
   const readIsCurrent = async (current: WiredRead): Promise<boolean> => {
-    const now = await readRole(current, role);
+    const now = await source.readRole(current, role);
 
     return isSameProfile(picked, now);
   };
@@ -28,7 +33,7 @@ export async function readRoleModel(
   return {
     profile: picked.profile,
     contextWindow: picked.contextWindow,
-    send: sendNothing,
+    send: source.send,
     isCurrent: readIsCurrent,
   };
 }
@@ -43,9 +48,4 @@ function isSameProfile(
     current.profileID === picked.profileID &&
     current.changedAtMs === picked.changedAtMs
   );
-}
-
-// The model runs in a sandbox whose own broker adds the credential, so no harness sends from here.
-function sendNothing(url: string): Promise<Response> {
-  return Promise.reject(new Error(`a request leaves through the model's sandbox, never to ${url}`));
 }

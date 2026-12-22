@@ -36,7 +36,8 @@ export async function startInstalledNixie() {
           : {
               model: {
                 bootstrap: { profile: SCRIPTED_PROFILE, contextWindow: 200_000 },
-                makeProvider: () => scripted.provider,
+                send: fetch,
+                harness: () => scripted.provider,
               },
             }),
       },

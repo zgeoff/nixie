@@ -1,8 +1,8 @@
 import { createConnection } from 'node:net';
 import type { Socket } from 'node:net';
-import type { ExecStream, ToolTarget } from '@heynixie/sandbox';
+import type { ExecStream } from '@heynixie/sandbox';
 import { parseRelayFrame } from './parse-relay-frame.ts';
-import type { HostFrame, RelayFrame } from './types.ts';
+import type { HostFrame, RelayFrame, RelayTarget } from './types.ts';
 
 export interface RelayServer {
   // resolves once the relay listens, and rejects when it ends before that
@@ -12,9 +12,9 @@ export interface RelayServer {
   readonly stop: () => void;
 }
 
-// The host half of a Docker test sandbox's tool route: each connection the relay opens reaches the
-// sandbox's own tool target. A frame in any other shape stops the relay.
-export function serveRelay(stream: ExecStream, target: ToolTarget): RelayServer {
+// The host half of a Docker sandbox's answer port: each connection the relay opens reaches the
+// sandbox's own target. A frame in any other shape stops the relay.
+export function serveRelay(stream: ExecStream, target: RelayTarget): RelayServer {
   const ready = Promise.withResolvers<void>();
 
   const sockets = new Map<number, Socket>();
@@ -25,11 +25,7 @@ export function serveRelay(stream: ExecStream, target: ToolTarget): RelayServer 
   return {
     ready: ready.promise,
     stop: () => {
-      for (const socket of sockets.values()) {
-        socket.destroy();
-      }
-
-      sockets.clear();
+      closeSockets(sockets);
     },
   };
 }
@@ -42,7 +38,7 @@ async function settleQuietly(work: Promise<unknown>): Promise<void> {
 }
 
 interface RelayState {
-  readonly target: ToolTarget;
+  readonly target: RelayTarget;
   readonly sockets: Map<number, Socket>;
   readonly ready: PromiseWithResolvers<void>;
 }
@@ -68,6 +64,8 @@ async function readRelayFrames(stream: ExecStream, state: RelayState): Promise<v
     state.ready.reject(new Error('the relay ended before it listened'));
   } catch (error) {
     state.ready.reject(error);
+  } finally {
+    closeSockets(state.sockets);
   }
 }
 
@@ -99,8 +97,7 @@ function applyRelayFrame(stream: ExecStream, state: RelayState, frame: RelayFram
 const encoder = new TextEncoder();
 
 function openTargetSocket(stream: ExecStream, state: RelayState, id: number): Socket {
-  const socket =
-    'path' in state.target ? createConnection(state.target.path) : createConnection(state.target);
+  const socket = createConnection(state.target);
 
   const send = (frame: HostFrame): void => {
     const message = encoder.encode(JSON.stringify(frame));
@@ -127,4 +124,13 @@ function openTargetSocket(stream: ExecStream, state: RelayState, id: number): So
   });
 
   return socket;
+}
+
+// A sandbox that dies takes its connections with it, as an imp's do.
+function closeSockets(sockets: Map<number, Socket>): void {
+  for (const socket of sockets.values()) {
+    socket.destroy();
+  }
+
+  sockets.clear();
 }

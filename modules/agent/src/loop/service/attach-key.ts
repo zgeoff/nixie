@@ -17,6 +17,9 @@ export interface AgentPorts {
     running: RunningThreads<S>,
   ) => Promise<{ readonly nextAtMs: number } | void>;
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // For a thread that ended, whose requests need no sandbox again.
+  readonly removeGuests: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }

@@ -94,7 +94,13 @@ export function makeDisposableSandboxes(
         throw new Error('the wait for a sandbox was called off');
       }
 
-      return { ...created.guest, isNew: true, close, [Symbol.asyncDispose]: close };
+      return {
+        ...created.guest,
+        sandboxID: created.id,
+        isNew: true,
+        close,
+        [Symbol.asyncDispose]: close,
+      };
     },
   };
 }

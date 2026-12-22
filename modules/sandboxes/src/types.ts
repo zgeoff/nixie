@@ -4,6 +4,9 @@ import type { Guest, NetworkAccess, RuntimeSpec, SandboxLimits } from '@heynixie
 // A sandbox a feature has open. A disposable one goes when it closes; a persistent one sleeps once
 // nobody has it open.
 export interface OpenSandbox extends Guest, AsyncDisposable {
+  // The same for each opening of one sandbox.
+  readonly sandboxID: string;
+
   // Whether it starts from its image, with nothing from an earlier opening.
   readonly isNew: boolean;
 

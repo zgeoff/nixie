@@ -14,23 +14,35 @@ export interface AnswerRegistry {
   readonly hush: (name: string) => Promise<void>;
 }
 
+// impd may take long to listen, or never do, so a stop reaches the forward without that wait.
+interface OpenedForward {
+  readonly forward: ImpForward;
+  readonly listening: Promise<void>;
+}
+
 // One imp's answer: the server that runs it, which outlives an idle sleep, and the reverse forward
 // from the guest's port, which impd ends at each sleep.
 interface Answering {
   readonly server: Bun.Server<undefined>;
-  forward: Promise<ImpForward> | null;
+  opened: OpenedForward | null;
 }
 
 export function buildAnswerRegistry(port: ImpPort, guestPort: number): AnswerRegistry {
   const answering = new Map<string, Answering>();
 
-  const openForward = (name: string, entry: Answering): Promise<ImpForward> => {
-    const opening = startForward(port, name, guestPort, entry.server);
+  const openForward = (name: string, entry: Answering): Promise<void> => {
+    const target = { host: '127.0.0.1', port: entry.server.port ?? 0 };
 
-    entry.forward = opening;
-    void forgetWhenEnded(entry, opening);
+    const forward = port.openReverseForward(name, guestPort, (accept) => {
+      startToolRelay(target, accept);
+    });
 
-    return opening;
+    const opened = { forward, listening: waitUntilListening(forward) };
+
+    entry.opened = opened;
+    void forgetWhenEnded(entry, opened);
+
+    return opened.listening;
   };
 
   return {
@@ -38,14 +50,14 @@ export function buildAnswerRegistry(port: ImpPort, guestPort: number): AnswerReg
       const held = answering.get(name);
 
       if (held !== undefined) {
-        await (held.forward ?? openForward(name, held));
+        await (held.opened?.listening ?? openForward(name, held));
 
         return;
       }
 
       const entry: Answering = {
         server: Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer }),
-        forward: null,
+        opened: null,
       };
 
       answering.set(name, entry);
@@ -56,7 +68,7 @@ export function buildAnswerRegistry(port: ImpPort, guestPort: number): AnswerReg
       const entry = answering.get(name);
 
       if (entry !== undefined) {
-        await (entry.forward ?? openForward(name, entry));
+        await (entry.opened?.listening ?? openForward(name, entry));
       }
     },
     hush: async (name) => {
@@ -68,55 +80,29 @@ export function buildAnswerRegistry(port: ImpPort, guestPort: number): AnswerReg
         return;
       }
 
-      const opening = entry.forward;
-
-      entry.forward = null;
-
-      await stopForward(opening);
+      entry.opened?.forward.stop();
 
       await entry.server.stop(true);
     },
   };
 }
 
-async function startForward(
-  port: ImpPort,
-  name: string,
-  guestPort: number,
-  server: Bun.Server<undefined>,
-): Promise<ImpForward> {
-  const target = { host: '127.0.0.1', port: server.port ?? 0 };
-
-  const forward = port.openReverseForward(name, guestPort, (accept) => {
-    startToolRelay(target, accept);
-  });
-
+async function waitUntilListening(forward: ImpForward): Promise<void> {
   try {
     await forward.listening;
-
-    return forward;
   } catch (error) {
     forward.stop();
     throw error;
   }
 }
 
-async function forgetWhenEnded(entry: Answering, opening: Promise<ImpForward>): Promise<void> {
+async function forgetWhenEnded(entry: Answering, opened: OpenedForward): Promise<void> {
   try {
-    const forward = await opening;
-
-    await forward.ended;
+    await opened.listening;
+    await opened.forward.ended;
   } catch {}
 
-  if (entry.forward === opening) {
-    entry.forward = null;
+  if (entry.opened === opened) {
+    entry.opened = null;
   }
-}
-
-async function stopForward(opening: Promise<ImpForward> | null): Promise<void> {
-  try {
-    const forward = await opening;
-
-    forward?.stop();
-  } catch {}
 }

@@ -1,4 +1,12 @@
-import type { ActionResult, JsonObject, SubjectRef, UntypedCapability } from '@heynixie/kernel';
+import type {
+  ActionResult,
+  JsonObject,
+  SubjectRef,
+  UntypedCapability,
+  WiredTx,
+  useKey,
+} from '@heynixie/kernel';
+import type { Guest } from '@heynixie/sandbox';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
@@ -257,7 +265,8 @@ export type ModelMessage =
     };
 
 export interface ModelRequest {
-  // Stable for one transcript, so a provider can key its prompt cache on it.
+  // Stable for one transcript, so a provider can key its prompt cache on it, and the harness its
+  // sandbox.
   readonly cacheKey: string;
   readonly system: string;
   readonly tools: readonly ToolSpec[];
@@ -285,8 +294,11 @@ export type FailureKind =
   | 'overloaded'
   | 'server_error'
 
-  // The sandbox that runs the request failed, such as a memory kill, so the model never answered.
-  | 'guest'
+  // The sandbox that runs the request failed, so the model never answered.
+  | 'sandbox'
+
+  // The sandbox's memory limit killed the request.
+  | 'out_of_memory'
   | 'unknown';
 
 export type ModelEvent =
@@ -315,6 +327,39 @@ export interface ModelProvider {
 // Sends a harness's request, with the credential added on the way out.
 export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
+// The sandbox a request runs in. A key's next sandbox has another ID, and starts from its image with
+// nothing an earlier request left.
+export interface RequestGuest extends Guest {
+  readonly sandboxID: string;
+}
+
+// Opens the sandbox of a request's transcript, which its cacheKey names. The agent keeps it open for
+// the requests that follow, so a harness never closes it. The signal ends only the wait for it.
+export type OpenGuest = (cacheKey: string, signal: AbortSignal) => Promise<RequestGuest>;
+
 // One adapter per harness; model APIs are settings of a harness. A harness sees no credential, and
 // send is its only way out. It refuses a profile it can't run as it is built, by throwing.
-export type Harness<Profile> = (profile: Profile, send: SendOut) => ModelProvider;
+export type Harness<Profile> = (
+  profile: Profile,
+  send: SendOut,
+  openGuest: OpenGuest,
+) => ModelProvider;
+
+export interface GuestOpenOptions {
+  // Ends a wait, and the sandbox's use: an abort closes it, whatever runs in it.
+  readonly signal?: AbortSignal;
+}
+
+// The kind of sandbox a harness runs its requests in, one sandbox for each key, asleep while nobody
+// has it open. The distribution makes it with the service that runs its sandboxes.
+export interface GuestUse {
+  readonly service: string;
+  readonly [useKey]: { readonly bind: () => () => void };
+  readonly open: (
+    key: string,
+    options?: GuestOpenOptions,
+  ) => Promise<RequestGuest & { readonly close: () => Promise<void> }>;
+
+  // Gives the key's sandbox up with the transaction, even while someone has it open.
+  readonly remove: (wired: WiredTx, key: string) => Promise<void>;
+}

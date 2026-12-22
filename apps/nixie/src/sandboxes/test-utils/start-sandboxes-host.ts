@@ -132,6 +132,7 @@ function startRuntime(runtimeName: RuntimeName): Promise<SandboxRuntime> {
           url: process.env['NIXIE_IMP_TEST_URL'] ?? '',
           token: process.env['NIXIE_IMP_TEST_TOKEN'] ?? '',
         }),
+        images: [],
       }),
     )
     .exhaustive();

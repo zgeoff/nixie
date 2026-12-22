@@ -446,7 +446,10 @@ test.each<{
     title: 'the memory limit once, when the sandbox was killed for memory',
     threadID: 'bed',
     replies: Array.from({ length: 3 }, (): ScriptedReply => ({
-      fail: { error: 'guest', detail: 'the guest ran out of memory in its 512 MiB sandbox' },
+      fail: {
+        error: 'out_of_memory',
+        detail: 'the guest ran out of memory in its 512 MiB sandbox',
+      },
     })),
     failure: {
       text: 'nixie could not answer: the guest ran out of memory in its 512 MiB sandbox. Write again to retry.',
@@ -458,7 +461,7 @@ test.each<{
     threadID: 'bed',
     replies: Array.from({ length: 3 }, (): ScriptedReply => ({
       fail: {
-        error: 'guest',
+        error: 'sandbox',
         detail: 'no guest started: the guest ran out of memory in its 512 MiB sandbox',
       },
     })),
@@ -1612,8 +1615,8 @@ test('it stops a thread that is there for good after a restart cut and two sandb
   const cut = ctx.scriptHeld({ text: 'Half an answer' });
 
   ctx.script(
-    { fail: { error: 'guest', detail: 'the sandbox went away' } },
-    { fail: { error: 'guest', detail: 'the sandbox went away' } },
+    { fail: { error: 'sandbox', detail: 'the sandbox went away' } },
+    { fail: { error: 'sandbox', detail: 'the sandbox went away' } },
     { text: 'Back now.' },
   );
 

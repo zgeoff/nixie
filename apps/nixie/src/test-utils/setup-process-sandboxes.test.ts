@@ -1,69 +1,52 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { expect, test } from 'bun:test';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { SandboxSpec } from '@heynixie/sandbox';
-import { updateEnv } from '@zgeoff/testing';
+import type { RuntimeSpec } from '@heynixie/sandbox';
+import invariant from 'tiny-invariant';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
+import { startProcessSandboxes } from './start-process-sandboxes.ts';
 
-async function setupTest() {
-  const folder = await mkdtemp(join(tmpdir(), 'process-sandboxes-'));
-
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
-
-  // a folder of the test's own, so another process's sandboxes never count here
-  updateEnv('TMPDIR', folder);
-
-  const socketPath = join(folder, 'target.sock');
-  const asked: string[] = [];
-
-  const target = Bun.serve({
-    unix: socketPath,
-    fetch: (request) => {
-      asked.push(new URL(request.url).pathname);
-
-      return new Response('from the target');
-    },
-  });
-
-  onTestFinished(() => target.stop(true));
-
-  const spec: SandboxSpec = {
+function setupTest() {
+  const spec: RuntimeSpec = {
     image: 'unused',
-    owner: 'greenhouse',
     limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
-    toolRoute: true,
+    network: 'none',
   };
 
-  return {
-    asked,
-    spec,
-    sandboxes: setupProcessSandboxes(() => ({ path: socketPath })),
-    readFolders: async () => {
-      const names = await readdir(folder);
-
-      return names.filter((name) => name.startsWith('nixie-process-sandbox-'));
-    },
-  };
+  return { id: crypto.randomUUID(), spec, sandboxes: setupProcessSandboxes() };
 }
 
-test('it runs a copied script whose requests reach the tool target and nothing else', async () => {
-  const ctx = await setupTest();
-  const sandbox = await ctx.sandboxes.create(ctx.spec);
+test('it runs a script copied in before a sleep, whose requests reach the answer and nothing else', async () => {
+  const ctx = setupTest();
+  const asked: string[] = [];
+
+  const answer = async (request: Request) => {
+    asked.push(`${new URL(request.url).pathname} ${await request.text()}`);
+
+    return new Response('from the answer');
+  };
 
   // each message is a frame: its length in 4 bytes, then its text
   const script = `
     for (const url of ['http://127.0.0.1:8901/route', 'http://127.0.0.1:8902/elsewhere']) {
-      const text = await fetch(url).then((response) => response.text(), (error) => error.message);
+      const text = await fetch(url, { method: 'POST', body: 'peas' }).then((response) => response.text(), (error) => error.message);
       const length = Buffer.alloc(4);
       length.writeUInt32BE(Buffer.byteLength(text));
       process.stdout.write(Buffer.concat([length, Buffer.from(text)]));
     }
   `;
 
-  await sandbox.copyIn([{ path: '/tmp/ask.js', content: new TextEncoder().encode(script) }]);
+  const made = await ctx.sandboxes.create(ctx.id, ctx.spec, answer);
 
-  const stream = await sandbox.spawn({
+  await made.copyIn([{ path: '/tmp/ask.js', content: new TextEncoder().encode(script) }]);
+  await ctx.sandboxes.sleep(ctx.id);
+
+  const later = startProcessSandboxes(tmpdir());
+
+  const guest = await later.open(ctx.id, ctx.spec, answer);
+
+  invariant(guest !== null, 'the folder outlives the runtime that made it');
+
+  const stream = await guest.spawn({
     argv: ['bun', '/tmp/ask.js'],
     env: { PATH: '/usr/bin:/bin' },
     maxMessageBytes: 1024,
@@ -73,46 +56,29 @@ test('it runs a copied script whose requests reach the tool target and nothing e
     new TextDecoder().decode(bytes),
   );
 
-  expect({ messages, asked: ctx.asked }).toStrictEqual({
-    messages: ['from the target', 'the sandbox has no route to http://127.0.0.1:8902/elsewhere'],
-    asked: ['/route'],
+  await later.sleep(ctx.id);
+
+  expect({ messages, asked }).toStrictEqual({
+    messages: ['from the answer', 'the sandbox has no route to http://127.0.0.1:8902/elsewhere'],
+    asked: ['/route peas'],
   });
 });
 
-test('it stops a spawned process with SIGTERM', async () => {
-  const ctx = await setupTest();
-  const sandbox = await ctx.sandboxes.create(ctx.spec);
+test('it ends the processes of a sandbox with SIGTERM and holds it no more once it is destroyed', async () => {
+  const ctx = setupTest();
 
-  const stream = await sandbox.spawn({
+  const guest = await ctx.sandboxes.create(ctx.id, ctx.spec, null);
+
+  const stream = await guest.spawn({
     argv: ['sleep', '60'],
     env: { PATH: '/usr/bin:/bin' },
     maxMessageBytes: 1024,
   });
 
-  const exit = await stream.stop();
+  await ctx.sandboxes.destroy(ctx.id);
 
-  expect(exit).toMatchObject({ code: null, signal: 'SIGTERM' });
-});
-
-test("it ends an owner's processes and removes its folders when the owner is removed, and no other's", async () => {
-  const ctx = await setupTest();
-  const left = await ctx.sandboxes.create(ctx.spec);
-
-  await ctx.sandboxes.create({ ...ctx.spec, owner: 'orchard' });
-
-  const stream = await left.spawn({
-    argv: ['sleep', '60'],
-    env: { PATH: '/usr/bin:/bin' },
-    maxMessageBytes: 1024,
-  });
-
-  const removed = await ctx.sandboxes.removeOwned('greenhouse');
   const exit = await stream.exit;
-  const folders = await ctx.readFolders();
+  const opened = await ctx.sandboxes.open(ctx.id, ctx.spec, null);
 
-  expect({ removed, signal: exit.signal, folders: folders.length }).toStrictEqual({
-    removed: 1,
-    signal: 'SIGTERM',
-    folders: 1,
-  });
+  expect({ signal: exit.signal, opened }).toStrictEqual({ signal: 'SIGTERM', opened: null });
 });

@@ -6,6 +6,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
+import { isSandboxFailure } from './is-sandbox-failure.ts';
 import type { StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
@@ -101,7 +102,7 @@ async function readRetried(tx: WriteTx<LoopScope>, records: readonly LoopRecord[
   const retried = collectRetriedTurns(records);
 
   const opened = await tx.readPayloads(
-    retried.flatMap((end) => (end.error === 'guest' ? [end.eventID] : [])),
+    retried.flatMap((end) => (isSandboxFailure(end.error) ? [end.eventID] : [])),
   );
 
   return retried.map((end) => {

@@ -5,6 +5,8 @@ import { AGENT_SERVICE } from '../../constants.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
+import { removeGuests } from '../state/remove-guests.ts';
+import { removeTranscript } from '../state/remove-transcript.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
@@ -15,6 +17,7 @@ import { writeInterrupt } from '../turn/write-interrupt.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
+import { createGuestHolder } from './create-guest-holder.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import type { AgentOptions, AgentService, MessageReader } from './types.ts';
 
@@ -23,20 +26,26 @@ import type { AgentOptions, AgentService, MessageReader } from './types.ts';
 export function createAgentService<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
 
+  const guest = options.guest ?? null;
+
   // The interrupt of each feature whose threads a model runs.
   const interrupts: ((wired: WiredTx, threadID: string) => Promise<boolean>)[] = [];
 
-  const loop = buildLoopFeature(active, async (wired, threadID) => {
-    for (const interrupt of interrupts) {
-      const isPassed = await interrupt(wired, threadID);
+  const loop = buildLoopFeature(
+    active,
+    async (wired, threadID) => {
+      for (const interrupt of interrupts) {
+        const isPassed = await interrupt(wired, threadID);
 
-      if (isPassed) {
-        return true;
+        if (isPassed) {
+          return true;
+        }
       }
-    }
 
-    return false;
-  });
+      return false;
+    },
+    guest,
+  );
 
   const knownTurns = new Map<string, KnownTurn>();
 
@@ -100,6 +109,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           tools: await surface.readTools(wired, threadID),
         }));
 
+        const guests = createGuestHolder(guest);
         const reader: MessageReader = { threadID, findOperation: context.findOperation };
 
         const ctx: WorkContext = {
@@ -119,11 +129,12 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return chosen === null
               ? null
               : {
-                  provider: options.harness(chosen.profile, chosen.send),
+                  provider: options.harness(chosen.profile, chosen.send, guests.open),
                   contextWindow: chosen.contextWindow,
                   ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
                 };
           },
+          guests,
           tools: started.tools,
           system: started.system,
           context: started.sources,
@@ -154,18 +165,25 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           knownTurns,
         });
 
-        const ended = await runUntilHeard({
-          interrupted: step.interrupted,
-          runWork: () => runThreadWork(ctx, runtime, thread),
-          writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
-        });
+        try {
+          const ended = await runUntilHeard({
+            interrupted: step.interrupted,
+            runWork: () => runThreadWork(ctx, runtime, thread),
+            writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
+          });
 
-        return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
+          return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
+        } finally {
+          await guests.close();
+        }
       };
 
       const ports: AgentPorts = {
         runTurns,
-        eraseTranscript: loop.eraseTranscript,
+        eraseTranscript: (wired, threadID) =>
+          loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID)),
+        removeGuests: (wired, threadID) =>
+          loop.runPort(wired, (tx) => removeGuests(tx, guest, threadID)),
         startFresh: loop.startFresh,
         probeInterrupted: loop.probeInterrupted,
       };

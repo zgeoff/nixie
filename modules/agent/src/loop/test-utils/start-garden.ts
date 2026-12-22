@@ -14,6 +14,7 @@ import { buildGarden } from './build-garden.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
 import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
+import { buildGuestHarness } from './create-fake-guests.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -67,8 +68,12 @@ export async function startGarden(options: GardenOptions = {}) {
       wakeLimit: { times: 20, tells: 'bed' },
     });
 
-    const running = agent.create({
-      harness: () => options.provider ?? scripted.provider,
+    const provider = options.provider ?? scripted.provider;
+    const guests = options.guests;
+
+    const running = agent.create<unknown>({
+      harness: guests === undefined ? () => provider : buildGuestHarness(provider),
+      ...(guests === undefined ? {} : { guest: guests.guest }),
       readModel: async () => {
         await hooks.choosing?.();
 
@@ -103,7 +108,7 @@ export async function startGarden(options: GardenOptions = {}) {
       ...garden,
       running,
       outbox: service.outbox,
-      services: [service, running] as const,
+      services: [service, running, ...(guests === undefined ? [] : [guests.service])],
     };
   };
 
@@ -256,6 +261,8 @@ export async function startGarden(options: GardenOptions = {}) {
       ),
     stopRun: (threadID: string) =>
       write((wired) => parts.work.stop(wired, threadID, { leave: 'resting' })),
+    finish: (threadID: string, leave: 'ended' | 'resting') =>
+      write((wired) => parts.work.finish(wired, threadID, { leave })),
     interrupt: () => write((wired) => parts.work.interrupt(wired, 'bed')),
     interruptByName: () => testHost.capability().actByName('agent.interrupt', { threadID: 'bed' }),
     startFresh: () => write((wired) => parts.work.startFresh(wired, 'bed')),

@@ -26,7 +26,7 @@ export async function setupTestRuntime(): Promise<TestRuntime> {
     token: process.env['NIXIE_IMP_TEST_TOKEN'] ?? '',
   });
 
-  const imp = await startImpRuntime({ port });
+  const imp = await startImpRuntime({ port, images: [] });
 
   // impd takes a label value of at most 63 characters, and a test host's ID holds 36.
   const prefix = crypto.randomUUID().replaceAll('-', '').slice(0, 12);

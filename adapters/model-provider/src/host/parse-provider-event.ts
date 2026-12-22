@@ -4,6 +4,7 @@ import type { FailureKind, ModelEvent, ModelUsage, Stop } from '../types.ts';
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 
+// out_of_memory is left out, because only the sandbox's own kill count shows one.
 const FAILURE_KINDS = [
   'overflow',
   'invalid_request',
@@ -15,7 +16,7 @@ const FAILURE_KINDS = [
   'rate_limit',
   'overloaded',
   'server_error',
-  'guest',
+  'sandbox',
   'unknown',
 ] as const satisfies readonly FailureKind[];
 

@@ -76,6 +76,7 @@ export function createSandboxesService(
         onFailure: options.onFailure,
         stopping: stopping.signal,
         live,
+        lateSleeps: new Map(),
         notes: {
           began: (sandbox) =>
             context.write(async (tx) => {

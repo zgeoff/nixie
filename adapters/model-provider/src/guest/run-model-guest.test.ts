@@ -194,7 +194,7 @@ test('it ends a request it cannot route as a guest failure', async () => {
     {
       request: 6,
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail:
         'the guest failed: no route sends a claude_plan credential to the openai-responses API',
     },
@@ -220,7 +220,7 @@ test('it ends a request whose answer the host would refuse as a guest failure', 
     {
       request: 7,
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the guest built an answer the host would refuse',
     },
   ]);
@@ -286,13 +286,13 @@ test('it holds back answer text that holds the stand-in', async () => {
     {
       request: 14,
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the guest held back an answer that holds the stand-in credential',
     },
     {
       request: 14,
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the guest held back an answer that holds the stand-in credential',
     },
   ]);

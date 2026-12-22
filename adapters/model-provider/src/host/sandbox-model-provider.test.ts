@@ -228,7 +228,7 @@ test('it refuses a frame from the guest in a shape the loop does not read', asyn
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest sent a frame the host refused',
     },
   ]);
@@ -245,7 +245,7 @@ test('it fails a request whose guest closes before it answers', async () => {
     { kind: 'text-delta', text: 'Pe' },
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -257,7 +257,7 @@ test('it fails a request whose guest never starts', async () => {
   const events = await ctx.readEvents(() => Promise.reject(new Error('the sandbox is full')));
 
   expect(events).toStrictEqual([
-    { kind: 'failed', error: 'guest', detail: 'no provider guest started: the sandbox is full' },
+    { kind: 'failed', error: 'sandbox', detail: 'no provider guest started: the sandbox is full' },
   ]);
 });
 
@@ -503,7 +503,7 @@ test('it ends the request when the guest refuses the request frame', async () =>
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -542,6 +542,136 @@ test('it ends the request without waiting on a guest whose stop never ends', asy
   expect(ended).toStrictEqual([{ kind: 'failed', error: 'rate_limit', detail: 'slow down' }]);
 });
 
+test.each([
+  { title: 'took the request', takesRequest: true },
+  { title: 'never took the request', takesRequest: false },
+])(
+  'it ends a request as a sandbox failure once the sandbox of a quiet guest that $title stops answering',
+  async (row) => {
+    const ctx = setupTest([]);
+    const requestSeen = Promise.withResolvers<void>();
+
+    const reading = ctx.readStream(() =>
+      Promise.resolve({
+        ...ctx.buildChannel({
+          onSend: () => {
+            requestSeen.resolve();
+
+            return row.takesRequest ? Promise.resolve() : new Promise(() => {});
+          },
+        }),
+        memory: {
+          limitMiB: 512,
+          killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
+          readKills: () => new Promise(() => {}),
+        },
+      }),
+    );
+
+    await requestSeen.promise;
+    await runClockUntil(ctx.clock, () => reading.state.isDone, { maxMs: 90_000 });
+
+    const events = await reading.done;
+
+    expect({ events, stops: ctx.stops.count }).toStrictEqual({
+      events: [
+        {
+          kind: 'failed',
+          error: 'sandbox',
+          detail: 'the sandbox of the provider guest stopped answering',
+        },
+      ],
+      stops: 1,
+    });
+  },
+);
+
+test('it waits on a guest that stays quiet for as long as its sandbox answers', async () => {
+  const ctx = setupTest([]);
+  const requestSeen = Promise.withResolvers<void>();
+  const checks = { count: 0 };
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve({
+      ...ctx.buildChannel({
+        onSend: () => {
+          requestSeen.resolve();
+
+          return Promise.resolve();
+        },
+      }),
+      memory: {
+        limitMiB: 512,
+        killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
+        readKills: () => {
+          checks.count += 1;
+
+          return Promise.resolve({ kind: 'count', kills: 0 });
+        },
+      },
+    }),
+  );
+
+  await requestSeen.promise;
+  await runClockUntil(ctx.clock, () => checks.count === 3, { maxMs: 300_000 });
+
+  await ctx.writeGuestFrame({
+    request: 0,
+    kind: 'failed',
+    error: 'overloaded',
+    detail: 'the API is overloaded',
+  });
+
+  const events = await reading.done;
+
+  expect(events).toStrictEqual([
+    { kind: 'failed', error: 'overloaded', detail: 'the API is overloaded' },
+  ]);
+});
+
+test('it stops asking whether the sandbox works once the request ends', async () => {
+  const ctx = setupTest([]);
+  const requestSeen = Promise.withResolvers<void>();
+  const asked: AbortSignal[] = [];
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve({
+      ...ctx.buildChannel({
+        onSend: () => {
+          requestSeen.resolve();
+
+          return Promise.resolve();
+        },
+      }),
+      memory: {
+        limitMiB: 512,
+        killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
+        readKills: (signal) => {
+          asked.push(signal);
+
+          return new Promise(() => {});
+        },
+      },
+    }),
+  );
+
+  await requestSeen.promise;
+  await runClockUntil(ctx.clock, () => asked.length === 1, { maxMs: 90_000 });
+
+  await ctx.writeGuestFrame({
+    request: 0,
+    kind: 'failed',
+    error: 'overloaded',
+    detail: 'the API is overloaded',
+  });
+
+  await reading.done;
+
+  await waitFor(() => {
+    expect(asked[0]?.aborted).toBe(true);
+  });
+});
+
 test('it names the memory limit when the kill count rose while the guest closed its channel', async () => {
   const ctx = setupTest([]);
 
@@ -560,7 +690,7 @@ test('it names the memory limit when the kill count rose while the guest closed 
     { kind: 'text-delta', text: 'Pe' },
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -631,7 +761,7 @@ test('it keeps the closed-channel failure when the kill count read throws', asyn
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'sandbox',
       detail: 'the provider guest closed its channel before it answered',
     },
   ]);
@@ -655,7 +785,7 @@ test('it names the memory limit when the guest refused the request frame and the
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -678,7 +808,7 @@ test('it names the memory limit when the guest sent a frame the host refused and
   expect(events).toStrictEqual([
     {
       kind: 'failed',
-      error: 'guest',
+      error: 'out_of_memory',
       detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
@@ -788,7 +918,7 @@ test('it sends the request with no baseline once the kill count from before take
     events: [
       {
         kind: 'failed',
-        error: 'guest',
+        error: 'sandbox',
         detail: 'the provider guest closed its channel before it answered',
       },
     ],

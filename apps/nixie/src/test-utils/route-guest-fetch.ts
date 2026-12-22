@@ -1,12 +1,12 @@
-// Each process sandbox preloads this into the Bun process it starts, in place of a tool route. A
-// request to the tool port goes to the host socket that the last argument names, and any other
-// request fails, as it does in a sandbox with no network.
+// Each process sandbox preloads this into the Bun process it starts. A request to the port that a
+// guest asks on goes to the host's port that the last argument names, and any other request fails,
+// as it does in a sandbox with no network.
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 
-const socketPath = process.argv.at(-1) ?? '';
+const answerPort = Number(process.argv.at(-1));
 
-invariant(socketPath !== '', 'the process names no socket for its tool route');
+invariant(Number.isInteger(answerPort), 'the process names no port for its answer');
 
 const send = globalThis.fetch;
 const routeOrigin = `http://127.0.0.1:${String(GUEST_TOOL_PORT)}`;
@@ -17,11 +17,16 @@ function sendThroughRoute(
   input: Parameters<typeof fetch>[0],
   init?: RequestInit,
 ): Promise<Response> {
-  const url = input instanceof Request ? input.url : String(input);
+  const request =
+    input instanceof Request ? new Request(input, init) : new Request(String(input), init);
 
-  if (new URL(url).origin !== routeOrigin) {
-    return Promise.reject(new Error(`the sandbox has no route to ${url}`));
+  const url = new URL(request.url);
+
+  if (url.origin !== routeOrigin) {
+    return Promise.reject(new Error(`the sandbox has no route to ${request.url}`));
   }
 
-  return send(input, { ...init, unix: socketPath });
+  url.port = String(answerPort);
+
+  return send(new Request(url.href, request));
 }
