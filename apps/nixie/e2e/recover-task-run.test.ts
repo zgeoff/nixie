@@ -75,6 +75,7 @@ async function setupTest() {
       );
 
       invariant(opened.kind === 'started', `the start was refused: ${JSON.stringify(opened)}`);
+      registerTestCleanup(() => opened.nixie.stop());
 
       // half a day away from now, so no time of the task comes while the test runs
       const at = new Date(systemClock.now() + dayMs / 2).toISOString().slice(11, 16);
