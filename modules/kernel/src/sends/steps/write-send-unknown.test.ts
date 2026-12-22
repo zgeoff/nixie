@@ -29,6 +29,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    mailbox,
     you,
     readQuestions,
     readSendState: async () => {
@@ -98,6 +99,30 @@ test.each([
     }).toStrictEqual({ state, open: [] });
   },
 );
+
+test('it drops a send with an unknown result, whose action is forgotten, even when its feature cannot record the drop', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.loseMail();
+
+  ctx.mailbox.strike = () => Promise.reject(new Error('the mail archive is full'));
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question !== undefined, 'a question is open');
+
+  await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'drop',
+    seenDescriptionVersion: null,
+  });
+
+  expect({
+    state: await ctx.readSendState(),
+    open: await ctx.readQuestions(),
+  }).toStrictEqual({ state: 'abandoned', open: [] });
+});
 
 test.each([
   ['happened', 'done'],

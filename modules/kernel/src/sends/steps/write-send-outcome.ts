@@ -62,8 +62,7 @@ export function writeOwnerConfirmedOutcome(
   });
 }
 
-// How a send ends. An owner's word stands even when record fails; any other outcome needs record
-// to keep the answer.
+// How a send ends. That a send happened, on the owner's word, stands even when record fails.
 interface Ending {
   readonly outcome: FinalOutcome<unknown>;
   readonly standsWithoutRecord: boolean;
@@ -87,7 +86,12 @@ async function writeOutcome(
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const recording = { kept, isForgotten, began: ending.began };
 
-  const ended = ending.standsWithoutRecord
+  // A send given up on has no answer to keep, so once its action is forgotten a record that fails
+  // stops neither the forget nor the user's answer.
+  const standsWithoutRecord =
+    ending.standsWithoutRecord || (isForgotten && outcome.kind === 'abandoned');
+
+  const ended = standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
 

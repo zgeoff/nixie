@@ -24,6 +24,9 @@ export interface Mailbox {
   deliver: (request: CourierRequest) => Promise<string>;
   look: (key: string) => Promise<ProbeResult<string>>;
   file: (messageID: string | null) => Promise<void>;
+
+  // Runs in the record step of a mail nixie gave up on, so a rejection here is a record that fails.
+  strike?: () => Promise<void>;
   readonly requests: CourierRequest[];
   readonly looks: string[];
 }
@@ -115,12 +118,17 @@ export function buildTestCourier(mailbox: Mailbox) {
 
         return mailbox.look(context.key);
       },
-      record: (_tx, _intent, outcome) =>
-        whenDone(outcome, async (sent) => {
+      record: async (_tx, _intent, outcome) => {
+        if (outcome.kind === 'abandoned') {
+          await mailbox.strike?.();
+        }
+
+        return whenDone(outcome, async (sent) => {
           await mailbox.file(sent);
 
           return sent === null ? undefined : done({ messageID: sent });
-        }),
+        });
+      },
     },
   });
 
