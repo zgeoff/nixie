@@ -1,5 +1,5 @@
 import type { InputOf } from '@heynixie/contract';
-import type { OutboxEntry } from './use-outbox.ts';
+import type { OutboxEntry } from './types.ts';
 
 // Every send of one entry, retries too, posts the same input, so a message that arrives late still
 // carries the time its writer sent it.

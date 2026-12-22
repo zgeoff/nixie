@@ -4,23 +4,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPostInput } from './build-post-input.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
-
-export interface OutboxEntry {
-  readonly clientMessageID: string;
-  readonly text: string;
-
-  // the zone and the clock of the device as the message was sent, which a retry keeps
-  readonly zone: string;
-  readonly writtenAtMs: number;
-  readonly status: 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
-  readonly failures: number;
-
-  // set once nixie took the message
-  readonly messageID?: string;
-  readonly retryAt?: number;
-  readonly reason?: string;
-  readonly isHeld?: boolean;
-}
+import type { OutboxEntry } from './types.ts';
 
 export interface Outbox {
   readonly entries: readonly OutboxEntry[];

@@ -9,8 +9,7 @@ import { MessageItem } from './message-item.tsx';
 import { OutboxItem } from './outbox-item.tsx';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
 import { TurnSummary } from './turn-summary.tsx';
-import type { EndedTurn, Message, TurnPreview } from './types.ts';
-import type { OutboxEntry } from './use-outbox.ts';
+import type { EndedTurn, Message, OutboxEntry, TurnPreview } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];

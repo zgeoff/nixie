@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import type { OutboxEntry } from './use-outbox.ts';
+import type { OutboxEntry } from './types.ts';
 
 export interface OutboxItemProps {
   readonly entry: OutboxEntry;
