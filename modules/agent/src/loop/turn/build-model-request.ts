@@ -30,8 +30,8 @@ export interface RequestLayout extends InputFrame {
 export type RequestPlan = RequestLayout & Definitions;
 
 // The status lines lead every transcript, with the blocks that open it. After a compaction the summary
-// follows, then the recent exchanges before it, then the turn that compacted and everything after. A forgotten answer takes its calls' results
-// with it, since a result needs the call it answers.
+// follows, then the recent exchanges before it, then the turn that compacted and what came after. A
+// forgotten answer takes its calls' results with it.
 export function buildModelRequest(
   allRecords: readonly LoopRecord[],
   payloads: OpenedPayloads,

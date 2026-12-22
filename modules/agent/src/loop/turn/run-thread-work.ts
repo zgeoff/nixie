@@ -201,8 +201,8 @@ function makeDefinitionsReader(
   };
 }
 
-// The digest of the prompt and tools now, or null once the turn opened a transcript or sent a request, so
-// a prompt that differs on each read opens one transcript for the turn, and never another and another.
+// The digest of the prompt and tools now, or null once the turn opened a transcript or sent a
+// request, so a prompt that differs on each read opens one transcript for the turn, and no more.
 async function readTurnDigest(
   ctx: WorkContext,
   turn: OpenTurn,
