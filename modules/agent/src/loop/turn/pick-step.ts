@@ -479,7 +479,7 @@ function countTrailingCuts(ends: readonly LoopRecord[]): number {
 }
 
 // A failed request counts from the model's last answer, and so does each cut after the first, which
-// is free: v1 counted a task step's errors so. A summary's request counts for nothing.
+// is free: v1 counted a task step's errors so. A summary that failed counts for nothing.
 function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
   let errors = 0;
   let cuts = 0;
@@ -494,7 +494,7 @@ function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
       errors += 1;
     }
 
-    if (record.kind === 'request-ended' && record.error === null && record.purpose === 'turn') {
+    if (record.kind === 'request-ended' && record.error === null) {
       cuts += 1;
     }
   }

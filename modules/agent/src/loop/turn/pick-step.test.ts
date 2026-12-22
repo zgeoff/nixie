@@ -390,9 +390,13 @@ test.each([
     },
   },
   {
-    title: 'counts no cut summary',
-    requests: ['failed', 'failed', 'cut-summary', 'cut-summary', 'cut-summary'],
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
+    title: 'ends when restarts cut its summary four times',
+    requests: ['cut-summary', 'cut-summary', 'cut-summary', 'cut-summary'],
+    step: {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
+    },
   },
 ] as const)('it $title, on a thread with a run and a limit of 3', (row) => {
   const ctx = setupTest();
