@@ -1510,7 +1510,7 @@ test('it ends a one-off whose only time came while you had it paused', async () 
   });
 });
 
-test('it tells you once that an ongoing task missed its only start while you had it paused, across a restart, and a message starts it', async () => {
+test('it tells you once that an ongoing task missed its only start while you had it paused, across a restart', async () => {
   const ctx = await startTaskHost();
 
   const taskID = await ctx.createTask({
@@ -1529,40 +1529,80 @@ test('it tells you once that an ongoing task missed its only start while you had
   await ctx.act('kernel.resume', { only });
   await ctx.sleep(60_000);
 
-  const heard = ctx.requests.filter((request) => ctx.isForConversation(request)).length;
-  const told = ctx.readConversationInput();
-
-  const missed = await ctx.readTask(taskID);
-
-  ctx.script(
-    { text: 'Sown.', when: ctx.isFor('Sow') },
-    { text: 'Good.', when: ctx.isForConversation },
-  );
-
-  await ctx.act('tasks.message', { to: taskID, text: 'Start now.' });
-
-  const started = await ctx.readTask(taskID);
+  const task = await ctx.readTask(taskID);
 
   expect({
-    heard,
-    told,
-    missed: { state: missed.state, problem: missed.problem },
-    started: { state: started.state, problem: started.problem, report: started.report },
+    heard: ctx.requests.filter((request) => ctx.isForConversation(request)).length,
+    told: ctx.readConversationInput(),
+    state: task.state,
+    problem: task.problem,
   }).toStrictEqual({
     heard: 1,
     told: expect.stringContaining(
       'The task "Sow" missed its only start time while it was held, so send it a message or set a new time to start it.',
     ),
-    missed: {
-      state: 'waiting',
-      problem:
-        'Its only start time went by while it was held. Send it a message or set a new time to start it.',
-    },
-    started: { state: 'waiting', problem: null, report: 'Sown.' },
+    state: 'waiting',
+    problem:
+      'Its only start time went by while it was held. Send it a message or set a new time to start it.',
   });
 });
 
-test('it keeps the problem of a missed start through a message that wakes nothing, and drops it for a new time', async () => {
+test('it starts an ongoing task that missed its only start with a message, which clears the problem', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('kernel.pause', { only });
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.resume', { only });
+  await ctx.act('tasks.message', { to: taskID, text: 'Start now.' });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, problem: task.problem, report: task.report }).toStrictEqual({
+    state: 'waiting',
+    problem: null,
+    report: 'Sown.',
+  });
+});
+
+test('it keeps the problem of a missed start through a message that wakes nothing', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.message', { to: taskID, text: 'Use the old seed.', wake: false });
+
+  const task = await ctx.readTask(taskID);
+
+  expect(task.problem).toBe(
+    'Its only start time went by while it was held. Send it a message or set a new time to start it.',
+  );
+});
+
+test('it drops the problem of a missed start for a new time', async () => {
   const ctx = await startTaskHost();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', ongoing: true };
@@ -1576,21 +1616,15 @@ test('it keeps the problem of a missed start through a message that wakes nothin
 
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
   await ctx.pass(3_600_000);
-  await ctx.act('tasks.message', { to: taskID, text: 'Use the old seed.', wake: false });
-
-  const left = await ctx.readTask(taskID);
 
   await ctx.createTask({
     ...sow,
     when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
   });
 
-  const set = await ctx.readTask(taskID);
+  const task = await ctx.readTask(taskID);
 
-  expect([left.problem, set.problem]).toStrictEqual([
-    'Its only start time went by while it was held. Send it a message or set a new time to start it.',
-    null,
-  ]);
+  expect(task.problem).toBeNull();
 });
 
 test('it says nothing of a missed start when a message that starts the task already waits', async () => {
@@ -1615,18 +1649,18 @@ test('it says nothing of a missed start when a message that starts the task alre
   });
 });
 
-test('it says that an ongoing task at its limit missed its only start, until the task ends', async () => {
+test('it says that an ongoing task at its limit missed its only start', async () => {
   const ctx = await startTaskHost();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Peas') },
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
   const taskID = await ctx.createTask({
-    name: 'Peas',
-    brief: 'Count peas.',
+    name: 'Sow',
+    brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
     limits: { turns: 1 },
@@ -1635,19 +1669,68 @@ test('it says that an ongoing task at its limit missed its only start, until the
   await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
   await ctx.pass(3_600_000);
 
-  const held = await ctx.readTask(taskID);
+  const task = await ctx.readTask(taskID);
 
+  expect({ state: task.state, problem: task.problem }).toStrictEqual({
+    state: 'limited',
+    problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
+  });
+});
+
+test('it drops the problem of a missed start once a raised limit wakes the task', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    limits: { turns: 1 },
+  });
+
+  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, problem: task.problem, report: task.report }).toStrictEqual({
+    state: 'waiting',
+    problem: null,
+    report: 'Sown.',
+  });
+});
+
+test('it drops the problem of a missed start once you stop the task', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.pass(3_600_000);
   await ctx.act('tasks.stop', { taskID });
 
-  const stopped = await ctx.readTask(taskID);
+  const task = await ctx.readTask(taskID);
 
-  expect([held, stopped]).toStrictEqual([
-    expect.objectContaining({
-      state: 'limited',
-      problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
-    }),
-    expect.objectContaining({ state: 'stopped', problem: null }),
-  ]);
+  expect({ state: task.state, problem: task.problem }).toStrictEqual({
+    state: 'stopped',
+    problem: null,
+  });
 });
 
 test('it skips the time of an ongoing task that is at its limit', async () => {

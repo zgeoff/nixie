@@ -131,7 +131,9 @@ async function readTaskView(
     problem: renderTaskProblem({
       meter,
       isInterrupted: runs.length > 0 && !isAtWork,
-      waitBreak: task.state === 'open' ? task.wait_break : null,
+
+      // An ended task takes no message and no new time, so a missed start is no problem of it.
+      waitBreak: task.state !== 'open' && task.wait_break === 'held' ? null : task.wait_break,
       gone,
     }),
     createdAtMs: task.created_at_ms,

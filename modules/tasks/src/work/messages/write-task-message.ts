@@ -2,7 +2,7 @@ import type { ApplyTx, SubjectRef } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { TASK_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { MessageRefusal } from '../operations/message-refusal.ts';
 import type { MessageSent } from '../operations/message-sent.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
@@ -11,6 +11,7 @@ import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskParts } from '../types.ts';
 import { renderHeldNote } from './render-held-note.ts';
+import { writeTaskWoken } from './write-task-woken.ts';
 
 export interface TaskMessage {
   // The task that sends it, or null for the conversation or the user.
@@ -67,10 +68,8 @@ export async function writeTaskMessage(
     return refuseMessage(reason);
   }
 
-  if (receiver.task?.wait_break === 'held' && delivered.wakes) {
-    const subject = { type: TASK_SUBJECT_TYPE, id: receiver.task.task_id } as const;
-
-    await tx.append({ kind: TASK_KINDS.woken, subject, clear: {} });
+  if (receiver.task !== undefined && delivered.wakes) {
+    await writeTaskWoken(tx, receiver.task);
   }
 
   const isHeld = message.wake && !delivered.wakes;
