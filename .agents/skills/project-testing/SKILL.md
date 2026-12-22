@@ -12,6 +12,10 @@ metadata:
 
 # nixie testing
 
+## References
+
+- [The e2e lane](./references/e2e-lane.md): a test that kills nixie.
+
 ## Facts
 
 | Fact          | Where                                                                                                                              |
@@ -22,9 +26,10 @@ metadata:
 
 ## Departures
 
-- Give a test file the `.heavy` suffix when its tests need a process of their own to be killed, stop
-  on a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by
-  the "Where each test runs" table in the `testing` skill.
+- Put a test that kills the real nixie in `apps/nixie/e2e/`. Give any other test file the `.heavy`
+  suffix when its tests need a process of their own to be killed, stop on a signal, exit or start
+  up, or when they drive a whole nixie. By the "Where each test runs" table in the `testing` skill,
+  you'd make such a file an `e2e` test.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -36,29 +41,28 @@ metadata:
 | the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>`   | 5 s   | every pull request, `main.yml` |
 | every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
 | `*.docker.test.ts`, which need Docker                            | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
+| `apps/nixie/e2e/*.test.ts`, which kill nixie                     | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
 | `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
 | `*.imp.test.ts`, which need a real impd                          | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
-- Before you push, run each heavy, docker and browser file your change reaches, by name. Apart from
-  the boundary proofs, CI runs them only after a merge, so your pull request stays green when you
-  break one.
+- Before you push, run each heavy, e2e, docker and browser file your change reaches, by name. No
+  pull request runs them, apart from the boundary proofs, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
 - Before an imp test, set up its impd and variables as
-  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says. The lane refuses to
-  start while one is unset. Put a test of what a sandbox's guest runs or reaches in the imp lane:
-  `startFakeImp` runs each guest command on the host.
+  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says. Put a test of what a
+  sandbox's guest runs or reaches in the imp lane: `startFakeImp` runs each guest command on the
+  host.
 - Expect one test in
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
-  job built. To run it yourself, set `NIXIE_CODE_IMAGE` to a local build of
+  job built. To run it, set `NIXIE_CODE_IMAGE` to a local build of
   [the code image](../../../guests/code/Dockerfile).
-- Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
-  run `bun run test:related` by hand first. When the hook reports that `origin/main` is missing, run
-  `git fetch origin main` and push again.
+- Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
+  the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
 - Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
-  package fails on a matcher it can't find.
+  package lacks them.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
   test preload refuses a bare `bun test` that names no test file, because the host may have little
   memory. rig runs only files that git tracks, so `git add` a new test file first.
@@ -96,7 +100,6 @@ metadata:
 - Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
   because `turbo boundaries` counts dev dependencies. Neither `startTestHost` nor `createTestStore`
   needs it.
-- Test pure logic beside its module in the package itself, with plain values.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
 
 ## Restarts, crashes and kills
@@ -115,8 +118,9 @@ metadata:
   [these tests](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts) do.
 - End a crashed service's own timers, sockets and child processes in the test. `crash` leaves them
   running.
-- Kill the real program in an end-to-end `.heavy` test to prove that a store file on disk recovers.
-  `crash` can't show that, because its store stays in memory.
+- Kill the real program in `apps/nixie/e2e/`, as [the e2e lane](./references/e2e-lane.md) says, to
+  prove that a store file on disk recovers. `crash` can't show that, because its store stays in
+  memory.
 
 ## Tests that start nixie
 
@@ -155,12 +159,12 @@ metadata:
   clock to the due time, then await `waitForQuiet`.
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
   Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
-- When you change what wakes a worker, run each heavy, docker or browser test file that starts nixie
-  or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them in
-  this list, and count a file whose child process starts the host:
+- When you change what wakes a worker, run each heavy, e2e, docker or browser test file that starts
+  nixie or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them
+  in this list, and count a file whose child starts the host:
 
   ```bash
-  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
+  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/e2e/*.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
   ```
 
 ## The boundary proofs

@@ -13,5 +13,6 @@ scripts:
 slow-tests:
   test-heavy: always
   test-docker: always
+  test-e2e: always
   test-browser: always
   images: always

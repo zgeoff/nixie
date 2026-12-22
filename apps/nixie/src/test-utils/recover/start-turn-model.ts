@@ -1,0 +1,94 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import { startStubServer } from '@zgeoff/testing/server';
+import type { StubServer } from '@zgeoff/testing/server';
+import { readModelToolResult } from '../read-model-tool-result.ts';
+
+export interface ToolCall {
+  readonly name: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+export interface TurnModel extends Pick<StubServer, 'url' | 'requests'> {
+  // The model settings of nixie start, pointed at this server.
+  readonly env: Readonly<Record<string, string>>;
+
+  // Leaves the next request for the last answer open for good, and resolves when it arrives.
+  readonly holdLastAnswer: () => Promise<void>;
+}
+
+const CALL_ID = 'toolu_1';
+
+// Serves the model's API for turns of one tool call, and refuses any other request. It answers by
+// whether a request holds the call's result, so a turn that nixie repeats after a restart gets the
+// same answers. It writes the key files in folder.
+export async function startTurnModel(
+  folder: string,
+  call: ToolCall,
+  lastAnswer: string,
+): Promise<TurnModel> {
+  const hold: { arrived: PromiseWithResolvers<void> | null } = { arrived: null };
+  const keyPath = join(folder, 'model.key');
+  const tokenPath = join(folder, 'impd.token');
+
+  await writeFile(keyPath, 'fern-key');
+  await writeFile(tokenPath, 'unused');
+
+  const server = startStubServer(async (request) => {
+    const path = new URL(request.url).pathname;
+
+    if (request.method !== 'POST' || path !== '/v1/messages') {
+      return new Response(
+        `the turn model answers only POST /v1/messages, and got ${request.method} ${path}`,
+        { status: 404 },
+      );
+    }
+
+    const body = await request.text();
+
+    const hasResult = readModelToolResult(body, CALL_ID) !== null;
+    const arrived = hold.arrived;
+
+    if (hasResult && arrived !== null) {
+      hold.arrived = null;
+
+      arrived.resolve();
+
+      return new Promise<never>(() => {});
+    }
+
+    const answer = hasResult
+      ? { blocks: [{ type: 'text' as const, text: lastAnswer }], stopReason: 'end_turn' }
+      : {
+          blocks: [{ type: 'tool_use' as const, id: CALL_ID, ...call }],
+          stopReason: 'tool_use',
+        };
+
+    return buildScriptedFetch([buildMessagesStream(answer)]).send(request.url, {
+      method: 'POST',
+      body,
+    });
+  });
+
+  return {
+    url: server.url,
+    requests: server.requests,
+    env: {
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: server.url,
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: keyPath,
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: tokenPath,
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+    },
+    holdLastAnswer: () => {
+      hold.arrived = Promise.withResolvers<void>();
+
+      return hold.arrived.promise;
+    },
+  };
+}

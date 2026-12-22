@@ -57,7 +57,7 @@
   "scripts": {
     "audit": "bun audit",
     "boundaries": "turbo boundaries && bun scripts/boundaries/run-tag-check.ts",
-    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run check:name-leaks && bun run test && bun run test:heavy && bun run test:browser && bun run test:docker",
+    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run check:name-leaks && bun run test && bun run test:heavy && bun run test:browser && bun run test:docker && bun run test:e2e",
     "check:docs": "chex prose length links readmes skill",
     "check:name-leaks": "chex name-leaks",
     "ci:images:check-code-image": "rig docker apps/nixie/src/code/build-code-feature.docker.test.ts",
@@ -80,6 +80,7 @@
     "test:boundary-proofs": "rig heavy turbo.heavy.test.ts scripts/boundaries/test-utils/start-boundary-workspace.heavy.test.ts",
     "test:browser": "rig browser",
     "test:docker": "rig docker",
+    "test:e2e": "rig e2e",
     "test:heavy": "rig heavy",
     "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:related": "rig related",
