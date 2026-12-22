@@ -56,16 +56,18 @@ repo's owner accepts it. A difference that traces to no decision is a defect in 
 
 ## Record v1 again
 
-Record v1 only when the script changes. Run the command from the repo root, and name a clean
-checkout of v1, such as a worktree of `main`:
+Record v1 again when you change the script, or when v1 changes what it sends the model. From the
+repo root, run the command with the path of a clean checkout of v1, such as a worktree of `main`.
+Then format `v1-requests.json`, because the formatter rejects the layout that the command writes:
 
 ```sh
 bun run comparison:record-v1 <v1-checkout>
+bunx --no-install oxfmt migration/v1-comparison/src/recording/v1-requests.json
 ```
 
-The command copies the v1 driver, `recorder/v1-recorder.ts`, into the checkout, runs it, then
-removes it. It masks v1's random IDs and writes both files of v1's half. Add `--check` to compare a
-new run with the recording and write nothing.
+`comparison:record-v1` copies the v1 driver, `recorder/v1-recorder.ts`, into the checkout, runs it,
+then removes it. It masks v1's random IDs and writes both files of v1's half. Add `--check` to
+compare a new run with the recording and write nothing.
 
-When you change the script, change both drivers, record v1 again and update the expected differences
-in the same change.
+Update the expected differences in the same change as the recording. When you change the script,
+change both drivers in that change too.
