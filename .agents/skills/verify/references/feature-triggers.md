@@ -56,4 +56,5 @@ For the other triggers, change `when` in the JSON of `--task`:
 - When you move the clock a day, a daily task runs once, whatever the time of day. For a second task
   run, queue more replies and move the clock again.
 - A message you send resets the quiet time.
-- The task's reply waits in the queue until the trigger fires. Queue no other plain reply before it.
+- The task's reply waits in the queue until the trigger fires. Queue no plain reply ahead of the
+  task's, because the task takes the first reply that fits its turn.

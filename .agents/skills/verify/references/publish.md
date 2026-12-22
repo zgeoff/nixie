@@ -19,7 +19,7 @@ reads it.
 3. Expect: `ok: true`, `data.action` of `created`, `replaced` or `unchanged`, and `data.local` of 0.
    Each file that `data.local` counts stayed on your machine, where a reviewer can't open it.
 
-When `publish` fails, do what its row in [Exit codes](exit-codes.md) says.
+When `publish` fails, follow its row in [Exit codes](exit-codes.md).
 
 After a later commit or rebase, publish again, so the report says how far each verdict's commit is
 behind the head. You need not drive the feature again.

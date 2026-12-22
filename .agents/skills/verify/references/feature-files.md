@@ -39,8 +39,8 @@ bun verify browser snapshot
 
 ## Gotchas
 
-- `send` sends the first file the program wrote. A program that writes none fails the turn, and the
-  `scripted-model.refused` record says so.
+- `send` sends the first file the program wrote. When the program writes none, the turn fails. Read
+  why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
 - A user can't attach a file to a message in the web client.

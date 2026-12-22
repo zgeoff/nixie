@@ -3,7 +3,7 @@
 When no rule allows a call the model makes, or a rule asks, nixie holds the call until the user
 answers it on the approvals page. Nothing runs while the call waits. Once the user approves it,
 nixie runs the call, and the model reads its outcome in a turn of its own. No starter rule allows
-the forget of a note, so that call always asks.
+the forget of a note, so nixie always holds that call.
 
 ## Sub-features
 
@@ -20,7 +20,7 @@ the forget of a note, so that call always asks.
 - reject: "Reject" ends the call, and sends the model the note you typed.
 - later: "Ask me later" offers times, and nixie asks again then. The card stays on the page, and you
   can still answer it.
-- mandate: a card for a set of rules, which the [rules map](feature-rules.md) covers.
+- mandate: a card for a set of rules, as the [rules map](feature-rules.md) says.
 
 ## How a user reaches it
 
@@ -89,7 +89,7 @@ queue one more task, and read that it starts with no card.
 ## Gotchas
 
 - Run `up --restart` after you change `allow-tasks` or save a permission. Both last until then, and
-  the other maps need the starter rules.
+  you need the starter rules for the other maps.
 - Each answer, "Ask me later" too, starts a turn of the conversation, so queue its reply before you
   answer.
 - After an answer, the page shows the outcome until you reopen the page.

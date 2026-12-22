@@ -1,10 +1,10 @@
 # rules
 
-A rule says which of the assistant's calls run without asking, which wait for the user, and which
-never run. The rules page lists each rule, and the user changes one there. The assistant can propose
-a mandate, a set of allow rules that lasts until a time, by default the next midnight. Each of its
-rules can hold a condition, a `cel` expression with a note: the rule matches a call only when the
-condition holds. The user starts a mandate from its approval card.
+nixie decides by rules which of the assistant's calls run without asking, which wait for the user,
+and which never run. The rules page lists each rule, and the user changes one there. The assistant
+can propose a mandate, a set of allow rules that lasts until a time, by default the next midnight.
+Each of its rules can hold a condition, a `cel` expression with a note: the rule matches a call only
+when the condition holds. The user starts a mandate from its approval card.
 
 ## Sub-features
 
@@ -63,8 +63,8 @@ bun verify browser snapshot --until-text 'User facts'
 ```
 
 A memory write needs no mandate: a starter rule allows it, so a scripted memory call can't show the
-condition acting. Open the mandate's rule and test a call on it instead. The answer names each rule
-that matched, so change `subject` to `shared` and test again:
+condition acting. Open the mandate's rule and test a call on it instead. Read in the answer which
+rules matched. Then change `subject` to `shared`, and test again:
 
 ```wringer
 bun verify browser click --role link --name 'User facts'
@@ -80,6 +80,6 @@ again.
 
 ## Gotchas
 
-- A saved change lasts until `up --restart`, so another feature's check meets your changed rule.
-- nixie can still allow a call after you change its rule, because another rule allows it. The test's
-  answer names each rule that matched.
+- A saved change lasts until `up --restart`, so run it before you check another feature.
+- nixie can still allow a call after you change its rule, when another rule allows it. Read in the
+  test's answer which rules matched.

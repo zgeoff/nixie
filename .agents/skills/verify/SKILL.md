@@ -2,8 +2,8 @@
 name: verify
 description:
   'Uses nixie the way its user would with `bun verify`, on a local test build with a scripted model,
-  and records the verdict that says what you checked. Load it before you check a change in the
-  running app, drive a feature or put the verdicts in a PR.'
+  and records a verdict of what you checked. Load it before you check a change in the running app,
+  drive a feature or put the verdicts in a PR.'
 metadata:
   wringer-template: 'sha256:e167803bf7f2'
   wringer-command: bun verify
@@ -83,7 +83,7 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `bun verify use --target local`, then `bun verify up`.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
-  containers. Every other map needs no Docker.
+  containers. You need Docker only for these maps.
 - Find a page element by its role and accessible name, and wait for what a user would see next with
   `browser snapshot --until-text`. Wait for a fixed time only to show that nothing happens, such as
   a paused task that doesn't start.
@@ -94,8 +94,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `action script-reply` before the message or the event that starts its turn. An approval's answer,
   a reminder that comes due and a task's report each start a turn of the conversation too.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
-  turn waits until you press "Retry" or send a message. The `scripted-model.refused` record in
-  `conversation turn` says why. When a leftover reply answers the wrong turn, run `up --restart`.
+  turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
+  record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.
 - The test build keeps what each check since `up` left: rows, queued replies, waiting cards and open
   tabs. Find the item your check made, and read it before and after. Run `up --restart` before a
   check whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier
