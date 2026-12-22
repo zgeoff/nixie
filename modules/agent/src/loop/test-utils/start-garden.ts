@@ -14,7 +14,7 @@ import type {
   ToolUse,
 } from '../../types.ts';
 import { agent } from '../service/agent.ts';
-import type { Outage } from '../service/types.ts';
+import type { MessageReader, Outage } from '../service/types.ts';
 import type { LoopUpdate } from '../types.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
 
@@ -42,7 +42,7 @@ export interface GardenOptions extends Partial<GardenStart> {
 // Code that runs at a point of a step, such as one that crashes the host there.
 interface GardenHooks {
   // As a step reads a message, before it keeps the turn that the message opens.
-  reading?: () => Promise<void>;
+  reading?: (reader: MessageReader) => Promise<void>;
 
   // Before the use of a tool begins its action, and after the action is over.
   asking?: () => Promise<void>;
@@ -100,7 +100,7 @@ export async function startGarden(options: GardenOptions = {}) {
           use: makeGardenUse(holder, hooks),
         }),
         wordMessage: async (message, reader) => {
-          await hooks.reading?.();
+          await hooks.reading?.(reader);
 
           return {
             messageID: message.id,

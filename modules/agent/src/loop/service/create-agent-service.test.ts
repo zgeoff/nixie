@@ -131,6 +131,59 @@ test('it gives the model the real result of an action that a crash cut off befor
   });
 });
 
+test('it tells a turn once where its actions stand when a second crash cuts the request that read it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Lost.', gate: new Promise(() => {}) },
+    { text: 'Dug.' },
+  );
+
+  ctx.hooks.acted = () => {
+    delete ctx.hooks.acted;
+
+    return ctx.crash();
+  };
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.waitForStart();
+
+  void ctx.crash();
+
+  await ctx.waitForStart();
+
+  const counts = ctx.requests.map(
+    (_, index) =>
+      ctx.readWords(index).filter((words) => words.includes('where the task stands')).length,
+  );
+
+  expect(counts).toStrictEqual([0, 1, 1]);
+});
+
+test('it words a message with the name of an operation that the thread may not run', async () => {
+  const ctx = await setupTest();
+
+  const found: (string | undefined)[] = [];
+
+  ctx.script({ text: 'Hello.' });
+
+  ctx.hooks.reading = (reader) => {
+    found.push(reader.findOperation('kernel.questions')?.operation);
+
+    return Promise.resolve();
+  };
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect({ found, tools: ctx.requests[0]?.tools.map((tool) => tool.name) }).toStrictEqual({
+    found: ['kernel.questions'],
+    tools: ['garden_dig'],
+  });
+});
+
 test('it only looks up a cut use once the user has ended the turn, and says so when it never ran', async () => {
   const ctx = await setupTest();
 

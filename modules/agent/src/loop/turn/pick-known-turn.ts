@@ -2,8 +2,9 @@ import type { LoopRecord } from '../state/types.ts';
 import { isFailedCompaction } from './pick-step.ts';
 import type { KnownTurn } from './types.ts';
 
-// What the records tell of an open turn that this process meets for the first time. One that has sent
-// a request was open before a restart, which cut it unless it only waited to try its model again.
+// What the records tell of an open turn that this process meets for the first time. One that has an
+// answer was open before a restart, which cut it unless it only waited to try its model again. A
+// turn told where its actions stand isn't told again until a later answer makes calls.
 export function pickKnownTurn(turnID: string, records: readonly LoopRecord[]): KnownTurn {
   const last = records.at(-1);
 
@@ -13,9 +14,12 @@ export function pickKnownTurn(turnID: string, records: readonly LoopRecord[]): K
     last.error !== 'overflow' &&
     !isFailedCompaction(last);
 
+  const toldAt = records.findLastIndex((record) => record.kind === 'task-state');
+  const sinceTold = records.slice(toldAt + 1);
+
   return {
     turnID,
-    isCut: !isWaiting && records.some((record) => record.kind === 'request-started'),
+    isCut: !isWaiting && sinceTold.some((record) => record.kind === 'message'),
     retryAtMs: isWaiting ? 0 : null,
   };
 }
