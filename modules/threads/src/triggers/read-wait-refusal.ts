@@ -39,12 +39,11 @@ async function readSourceRefusal(
     return null;
   }
 
+  const match: unknown = offer.trigger.match.parse(when.match);
+
   const reason = await offer.offering.options.checkWait(
     offer.offering.getBinding().enterRead(tx.wired),
-    {
-      name: when.on.slice(offer.feature.length + 1),
-      match: offer.trigger.match.parse(when.match),
-    },
+    { name: when.on.slice(offer.feature.length + 1), match },
   );
 
   return reason === null ? null : { kind: 'refused', path: 'match', reason };
