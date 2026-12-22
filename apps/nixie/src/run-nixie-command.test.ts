@@ -1057,7 +1057,7 @@ test("it adds each of the backup's files that the files folder lacks, and leaves
   });
 });
 
-test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, though its bytes come back', async () => {
+test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, and removes the bytes that the restore brought back', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1108,6 +1108,10 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
       refusal: { kind: 'no-file' },
       sentence: 'The file is gone.',
     },
+  });
+
+  await waitFor(() => {
+    expect(ctx.readFiles('kept-files')).toStrictEqual([]);
   });
 });
 

@@ -14,7 +14,7 @@ import { buildMP4Bytes } from './test-utils/build-mp4-bytes.ts';
 import { buildOpusBytes } from './test-utils/build-opus-bytes.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
-import { PNG, createOutsideStorage, createShed } from './test-utils/index.ts';
+import { PNG, createOutsideStorage, createShed, readStoredFiles } from './test-utils/index.ts';
 import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
 async function setupTest() {
@@ -30,18 +30,20 @@ async function setupTest() {
 
   // It is rejected at each restart, whether or not anything waits on it.
   void Promise.allSettled([dead.promise]);
-  const place: { storage: FileStorage } = { storage: outside.storage };
+
+  // Opened on the store of the host that runs, since a crash leaves its store to the next host.
+  const place: { open: () => FileStorage } = { open: () => outside.storage };
 
   const createParts = () => ({
     shed: createShed({ at: () => moments.at() }),
     service: files.create({
       storage: {
         get isInStore() {
-          return place.storage.isInStore;
+          return place.open().isInStore;
         },
-        write: (id, sealed) => place.storage.write(id, sealed),
-        read: (id) => place.storage.read(id),
-        remove: (id) => place.storage.remove(id),
+        write: (id, sealed) => place.open().write(id, sealed),
+        read: (id) => place.open().read(id),
+        remove: (id) => place.open().remove(id),
       },
       userID: user.id,
       threadType: 'desk.thread',
@@ -56,14 +58,14 @@ async function setupTest() {
         },
       ],
     }),
+    threadOwner: buildSubjectsService('desk', ['thread']),
   });
 
-  const threadOwner = buildSubjectsService('desk', ['thread']);
   const current = { parts: createParts() };
 
   const first = await startTestHost({
     features: [current.parts.shed.feature],
-    services: [current.parts.service, threadOwner],
+    services: [current.parts.service, current.parts.threadOwner],
     actors: [user, assistant],
     policy: (_wired, input) => {
       const ruling: Ruling =
@@ -76,6 +78,18 @@ async function setupTest() {
   });
 
   const running = { host: first };
+
+  // Ends the running host, and starts the next one on parts that hold nothing in memory.
+  const endHost = (end: 'restart' | 'crash') => {
+    current.parts = createParts();
+    moments.at = () => Promise.resolve();
+    outside.at = () => Promise.resolve();
+
+    return running.host[end](
+      [current.parts.shed.feature],
+      [current.parts.service, current.parts.threadOwner],
+    );
+  };
 
   const capabilityOf = (actor: Actor, cause: readonly SubjectRef[]) =>
     running.host.host.capability(
@@ -186,7 +200,17 @@ async function setupTest() {
       return { questionID: question.id, seenDescriptionVersion: question.description.version };
     },
     useOwnStore: () => {
-      place.storage = createStoreStorage(running.host.store);
+      place.open = () => createStoreStorage(running.host.store);
+    },
+    useOutsideStorage: () => {
+      place.open = () => outside.storage;
+    },
+
+    // Each file that nixie has a note of, and how many files' bytes there are, wherever they are.
+    readKept: async () => {
+      const stored = await readStoredFiles(running.host.store);
+
+      return { files: stored.files, bytes: stored.contents + outside.held.size };
     },
     get host() {
       return running.host;
@@ -223,19 +247,17 @@ async function setupTest() {
         setImmediate(resolve);
       }),
     restart: async () => {
-      current.parts = createParts();
-      moments.at = () => Promise.resolve();
-      outside.at = () => Promise.resolve();
-
-      const restarting = running.host.restart(
-        [current.parts.shed.feature],
-        [current.parts.service, threadOwner],
-      );
+      const restarting = endHost('restart');
 
       // The old host can write nothing now, so what was cut can end without changing anything.
       dead.reject(new Error('the process died'));
 
       running.host = await restarting;
+    },
+
+    // What was cut stays unanswered, since a killed process runs nothing more.
+    crash: async () => {
+      running.host = await endHost('crash');
     },
     cut: (): Promise<void> => dead.promise,
     giveAs: (actor: Actor, cause: readonly SubjectRef[], fileIDs: readonly string[]) =>
@@ -688,30 +710,140 @@ test('it gives no bytes of a file that was forgotten while they came', async () 
   });
 });
 
-test.each(['put', 'stored', 'before-save'] as const)(
-  'it removes what a process that died at %s had staged',
+test.each([
+  ['restart', 'put'],
+  ['restart', 'stored'],
+  ['restart', 'before-save'],
+  ['crash', 'put'],
+  ['crash', 'stored'],
+  ['crash', 'before-save'],
+] as const)('it removes what an action had staged when a %s cut it at %s', async (end, moment) => {
+  const ctx = await setupTest();
+
+  const reached = Promise.withResolvers<void>();
+
+  const stop = (): Promise<void> => {
+    reached.resolve();
+
+    return ctx.cut();
+  };
+
+  if (moment === 'before-save') {
+    ctx.moments.at = stop;
+  } else {
+    ctx.outside.at = (at) => (at === moment ? stop() : Promise.resolve());
+  }
+
+  void ctx.inThread('home', 'shed.paint', { subject: 'beans' });
+
+  await reached.promise;
+
+  await ctx[end]();
+  await ctx.cleanUp();
+
+  const rows = await ctx.host.readKindPayloads('files.removed');
+
+  expect({ held: ctx.outside.held.size, removed: rows.length }).toStrictEqual({
+    held: 0,
+    removed: 1,
+  });
+});
+
+test.each([
+  { title: 'outside nixie', use: 'useOutsideStorage' },
+  { title: "in nixie's own store", use: 'useOwnStore' },
+] as const)(
+  'it keeps a saved file whole $title through a crash right after its action',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx[row.use]();
+
+    const fileID = await ctx.paint('home');
+
+    await ctx.crash();
+    await ctx.cleanUp();
+
+    const read = await ctx.service.readThreadFile.readBytes('home', fileID);
+    const kept = await ctx.readKept();
+
+    invariant(read.kind === 'read', `the saved file reads back: ${read.kind}`);
+
+    expect({ bytes: read.bytes, kept }).toStrictEqual({
+      bytes: PNG,
+      kept: { files: [{ fileID, state: 'saved' }], bytes: 1 },
+    });
+  },
+);
+
+test.each([
+  {
+    title: 'leaves the bytes outside nixie of a file that a restored copy had staged',
+    use: 'useOutsideStorage',
+    bytesLeft: 1,
+  },
+  {
+    title: 'removes from its own store the bytes of a file that a restored copy had staged',
+    use: 'useOwnStore',
+    bytesLeft: 0,
+  },
+] as const)('it $title', async (row) => {
+  const ctx = await setupTest();
+
+  ctx[row.use]();
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.moments.at = () => {
+    reached.resolve();
+
+    return ctx.cut();
+  };
+
+  void ctx.inThread('home', 'shed.paint', { subject: 'beans' });
+
+  await reached.promise;
+
+  await ctx.crash();
+  await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: ctx.host.clock.now() });
+
+  const before = await ctx.readKept();
+
+  await ctx.cleanUp();
+
+  const after = await ctx.readKept();
+
+  expect({ before, after }).toStrictEqual({
+    before: { files: [{ fileID: expect.any(String), state: 'staged' }], bytes: 1 },
+    after: { files: [], bytes: row.bytesLeft },
+  });
+});
+
+test.each(['remove', 'removed'] as const)(
+  'it removes forgotten bytes after a crash at %s',
   async (moment) => {
     const ctx = await setupTest();
 
+    await ctx.paint('home');
+    await ctx.forgetFirstSitting();
+
     const reached = Promise.withResolvers<void>();
 
-    const stop = (): Promise<void> => {
+    ctx.outside.at = (at) => {
+      if (at !== moment) {
+        return Promise.resolve();
+      }
+
       reached.resolve();
 
       return ctx.cut();
     };
 
-    if (moment === 'before-save') {
-      ctx.moments.at = stop;
-    } else {
-      ctx.outside.at = (at) => (at === moment ? stop() : Promise.resolve());
-    }
-
-    void ctx.inThread('home', 'shed.paint', { subject: 'beans' });
+    void ctx.cleanUp();
 
     await reached.promise;
 
-    await ctx.restart();
+    await ctx.crash();
     await ctx.cleanUp();
 
     const rows = await ctx.host.readKindPayloads('files.removed');
@@ -724,7 +856,7 @@ test.each(['put', 'stored', 'before-save'] as const)(
 );
 
 test.each(['remove', 'removed'] as const)(
-  'it removes forgotten bytes after a process died at %s',
+  'it removes forgotten bytes after the storage failed at %s and nixie restarted',
   async (moment) => {
     const ctx = await setupTest();
 
@@ -732,7 +864,7 @@ test.each(['remove', 'removed'] as const)(
     await ctx.forgetFirstSitting();
 
     ctx.outside.at = (at) =>
-      at === moment ? Promise.reject(new Error('the process died')) : Promise.resolve();
+      at === moment ? Promise.reject(new Error('the storage is gone')) : Promise.resolve();
 
     await expect(ctx.cleanUp()).toReject();
 
