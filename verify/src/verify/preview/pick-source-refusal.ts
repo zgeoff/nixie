@@ -1,5 +1,5 @@
 export interface ServedSources {
-  // `git ls-tree -r HEAD` output for the source folders.
+  // `git ls-tree -r -z HEAD` output for the sources.
   readonly committed: string;
 
   // One `<blob id> <path>` line per file in the running container.
@@ -47,7 +47,7 @@ export function collectExtraPaths(committed: string, served: string): string[] {
 function collectCommittedBlobs(committed: string): Map<string, string> {
   const blobs = new Map<string, string>();
 
-  for (const line of committed.split('\n')) {
+  for (const line of committed.split('\0')) {
     const parsed = /^\d+ blob (?<blob>[0-9a-f]+)\t(?<path>.+)$/u.exec(line);
     const blob = parsed?.groups?.['blob'];
     const path = parsed?.groups?.['path'];

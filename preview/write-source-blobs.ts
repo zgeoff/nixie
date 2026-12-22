@@ -6,22 +6,29 @@ const sourceFolders = ['adapters', 'apps', 'libs', 'modules', 'preview'];
 const skippedSegments = new Set(['node_modules', 'dist']);
 
 export async function writeSourceBlobs(root: string): Promise<void> {
+  // the lock file, the package list and the other build inputs at the root
+  await writeBlobs(root, '*');
+
   for (const folder of sourceFolders) {
-    const scan = new Bun.Glob('**').scan({ cwd: `${root}/${folder}`, dot: true, onlyFiles: true });
+    await writeBlobs(root, `${folder}/**`);
+  }
+}
 
-    for await (const path of scan) {
-      if (path.split('/').some((segment) => skippedSegments.has(segment))) {
-        continue;
-      }
+async function writeBlobs(root: string, pattern: string): Promise<void> {
+  const scan = new Bun.Glob(pattern).scan({ cwd: root, dot: true, onlyFiles: true });
 
-      const bytes = await Bun.file(`${root}/${folder}/${path}`).bytes();
-
-      const hasher = new Bun.CryptoHasher('sha1');
-
-      hasher.update(`blob ${bytes.length}\0`);
-      hasher.update(bytes);
-      console.log(`${hasher.digest('hex')} ${folder}/${path}`);
+  for await (const path of scan) {
+    if (path.split('/').some((segment) => skippedSegments.has(segment))) {
+      continue;
     }
+
+    const bytes = await Bun.file(`${root}/${path}`).bytes();
+
+    const hasher = new Bun.CryptoHasher('sha1');
+
+    hasher.update(`blob ${bytes.length}\0`);
+    hasher.update(bytes);
+    console.log(`${hasher.digest('hex')} ${path}`);
   }
 }
 

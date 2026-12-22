@@ -6,7 +6,7 @@ test('#pickSourceRefusal accepts a container that holds every committed file unc
     committed: [
       '100644 blob 1a2b3c4d\tapps/nixie/src/main.ts',
       '100644 blob 5e6f7a8b\tlibs/wire/src/open.ts',
-    ].join('\n'),
+    ].join('\0'),
     served: ['1a2b3c4d apps/nixie/src/main.ts', '5e6f7a8b libs/wire/src/open.ts'].join('\n'),
     ignored: new Set(),
   });
@@ -71,7 +71,7 @@ test('#pickSourceRefusal accepts a container that lacks a committed .env file or
     committed: [
       '100644 blob 1a2b3c4d\tapps/web/.env.example',
       '100644 blob 5e6f7a8b\tlibs/kit/dist/index.js',
-    ].join('\n'),
+    ].join('\0'),
     served: '',
     ignored: new Set(),
   });

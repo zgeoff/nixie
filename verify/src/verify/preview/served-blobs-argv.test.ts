@@ -15,8 +15,10 @@ async function setupTest() {
   return { root, runLister: () => $`${process.execPath} ${lister} ${root}`.quiet().text() };
 }
 
-test('it lists the source folders the doctor compares, with the blob id git gives each file', async () => {
+test('it lists the root files and source folders of the image, with the blob id git gives each file', async () => {
   const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'bun.lock'), 'the lock file\n');
 
   for (const folder of [...servedSourceFolders, 'docs']) {
     await mkdir(join(ctx.root, folder, 'node_modules'), { recursive: true });
@@ -27,11 +29,13 @@ test('it lists the source folders the doctor compares, with the blob id git give
   const listed = await ctx.runLister();
 
   const expected = await Promise.all(
-    servedSourceFolders.map(async (folder) => {
-      const blob = await $`git hash-object ${join(ctx.root, folder, 'notes.txt')}`.quiet().text();
+    ['bun.lock', ...servedSourceFolders.map((folder) => `${folder}/notes.txt`)].map(
+      async (path) => {
+        const blob = await $`git hash-object ${join(ctx.root, path)}`.quiet().text();
 
-      return `${blob.trim()} ${folder}/notes.txt`;
-    }),
+        return `${blob.trim()} ${path}`;
+      },
+    ),
   );
 
   expect(listed.trim().split('\n')).toStrictEqual(expected);

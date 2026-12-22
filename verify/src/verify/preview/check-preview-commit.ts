@@ -3,9 +3,10 @@ import type { Host } from '@wringer/core';
 import { $ } from 'bun';
 import { pickCommitRefusal } from './pick-commit-refusal.ts';
 import { collectExtraPaths, pickSourceRefusal } from './pick-source-refusal.ts';
+import { readCommittedSources } from './read-committed-sources.ts';
 import { readIgnoredPaths } from './read-ignored-paths.ts';
 import { readServedCommit } from './read-served-commit.ts';
-import { servedBlobsArgv, servedSourceFolders } from './served-blobs-argv.ts';
+import { servedBlobsArgv } from './served-blobs-argv.ts';
 
 const previewRefusalHint =
   'Push this commit, open the preview link on the pull request to rebuild the preview, then run `bun verify attach` and `bun verify doctor` again.';
@@ -38,11 +39,13 @@ async function checkServedSources(host: Host): Promise<void> {
     });
   }
 
-  const committed = await $`git ls-tree -r HEAD -- ${servedSourceFolders}`.quiet().text();
+  const root = process.cwd();
+
+  const committed = await readCommittedSources(root);
 
   const extras = collectExtraPaths(committed, listed.stdout);
 
-  const ignored = await readIgnoredPaths(extras);
+  const ignored = await readIgnoredPaths(root, extras);
 
   const refusal = pickSourceRefusal({ committed, served: listed.stdout, ignored });
 
