@@ -3,9 +3,9 @@ name: project-testing
 description:
   "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
   test preload does to requests and temp folders; how to test a feature or core-tier code on a real
-  SQLite store; how to start nixie from a copied installed store; how to wait on the model and on
-  workers that wake on a commit; and the boundary proofs. Load it beside testing before you design,
-  write, run or review a nixie test."
+  SQLite store; when to crash, restart or really kill a host; how to start nixie from a copied
+  installed store; how to wait on the model and on workers that wake on a commit; and the boundary
+  proofs. Load it beside testing before you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -22,9 +22,9 @@ metadata:
 
 ## Departures
 
-- Give a test file the `.heavy` suffix when its tests need a process of their own to crash, stop on
-  a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by the
-  "Where each test runs" table in the `testing` skill.
+- Give a test file the `.heavy` suffix when its tests need a process of their own to be killed, stop
+  on a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by
+  the "Where each test runs" table in the `testing` skill.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -98,6 +98,19 @@ metadata:
   needs it.
 - Test pure logic beside its module in the package itself, with plain values.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
+
+## Restarts, crashes and kills
+
+- Call `restart` on a `startTestHost` host to test a stop in good order: a write in flight commits,
+  and work under way hears the abort.
+- Call `crash` to test what a kill leaves at one point of a write, a send or a worker's round: the
+  write in flight rolls back, and nothing hears an abort. Pass it each feature from a new
+  `defineFeature` call, and each service built again.
+- Never await the crashed host, because its calls stay unanswered. When a feature's code calls
+  `crash` inside a write, hand the promise to the test, as
+  [these tests](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts) do.
+- Kill the real program in an end-to-end `.heavy` test to prove that a store file on disk recovers.
+  `crash` can't show that, because its store stays in memory.
 
 ## Tests that start nixie
 
