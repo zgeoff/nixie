@@ -42,6 +42,11 @@ async function setupTest(
 
         return wait;
       }),
+    listGuestProcesses: async (id: string) => {
+      const table = await Bun.$`docker top nixie-sandboxes-${id} -eo pid,args`.quiet().text();
+
+      return table.split('\n').filter((line) => line.includes('model-guest.js'));
+    },
     killSandbox: async (id: string) => {
       await Bun.$`docker kill nixie-sandboxes-${id}`.quiet();
     },
@@ -94,9 +99,11 @@ test("it answers from a sandbox on the role's profile, and adds the provider's k
     return read;
   });
 
+  const guestsLeft = await Promise.all([...ctx.made].map((id) => ctx.listGuestProcesses(id)));
+
   expect({
     texts,
-    sandboxes: ctx.made.size,
+    guestsLeft,
     requests: ctx.api.requests.map((request) => ({
       url: request.url,
       key: request.headers['x-api-key'],
@@ -109,7 +116,7 @@ test("it answers from a sandbox on the role's profile, and adds the provider's k
       'And the onions?',
       'Plant the onions in April.',
     ],
-    sandboxes: 1,
+    guestsLeft: [[]],
     requests: [
       {
         url: 'https://models.example.test/anthropic/v1/messages?beta=true',
