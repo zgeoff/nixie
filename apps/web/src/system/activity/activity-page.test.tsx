@@ -1,8 +1,47 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { LiveProvider } from '../live/live-provider.tsx';
+import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
+import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { ActivityPage } from './activity-page.tsx';
+
+function setupTest() {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.activity': {
+      records: [
+        buildMockActionRecord({
+          id: 'action-1',
+          summary: { sentence: 'Run a program', fields: [] },
+        }),
+      ],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+    'kernel.result': {
+      result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine\nten' } },
+      input: { kind: 'present', value: { program: 'a = 9\n<b>print</b>(a)' } },
+    },
+  });
+
+  return {
+    stub,
+    nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    user: userEvent.setup(),
+    pushEvent: (eventKind: string, clear: Readonly<Record<string, boolean>> = {}) => {
+      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind, clear }) });
+    },
+    countReads: () => stub.calls.filter((call) => call.operation === 'kernel.result').length,
+  };
+}
 
 test('it lists a send that nixie gave up on, but may have sent, as maybe sent', async () => {
   const stub = buildStubNixie({
@@ -27,4 +66,138 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
   const row = await rendered.findByRole('listitem');
 
   expect(row).toHaveTextContent('Order the bulbs → may have been sent, and no more tries');
+});
+
+test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  const readsBefore = ctx.countReads();
+
+  await ctx.user.click(row);
+
+  const input = await rendered.findByRole('region', { name: 'Input' });
+
+  const result = rendered.getByRole('region', { name: 'Result' });
+
+  expect({
+    readsBefore,
+    input: input.querySelector('pre')?.textContent,
+    result: result.querySelector('pre')?.textContent,
+  }).toStrictEqual({
+    readsBefore: 0,
+    input: 'a = 9\n<b>print</b>(a)',
+    result: 'nine\nten',
+  });
+});
+
+test('it drops what a row held once you close it, and reads it again when you open it', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+  await ctx.user.click(row);
+
+  const gate = ctx.stub.hold('kernel.result');
+
+  await ctx.user.click(row);
+
+  const shownWhileReading = rendered.queryByText('nine', { exact: false });
+
+  gate.resolve();
+
+  await rendered.findByText('nine', { exact: false });
+
+  expect({ shownWhileReading, reads: ctx.countReads() }).toStrictEqual({
+    shownWhileReading: null,
+    reads: 2,
+  });
+});
+
+test('it says that an open row was forgotten as soon as it is', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the result of this action was forgotten',
+    },
+    input: { kind: 'forgotten' },
+  });
+
+  ctx.pushEvent('events.erased');
+
+  await rendered.findByText('This was forgotten.');
+
+  expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
+    'ResultThe result of this action was forgotten.',
+  );
+});
+
+test('it hides what an open row held when nixie fails to read it again after a forget', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  ctx.stub.hold('kernel.result').reject(new Error('the connection dropped'));
+  ctx.pushEvent('events.erased');
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.queryByText('nine', { exact: false })).not.toBeInTheDocument();
+});
+
+test('it reads an open row again when an action ends, and never after its own read', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  const opened = ctx.countReads();
+
+  ctx.pushEvent('kernel.action-settled', { routine: true });
+  ctx.pushEvent('kernel.action-settled');
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBeGreaterThan(opened);
+  });
+
+  expect(ctx.countReads()).toBe(opened + 1);
 });

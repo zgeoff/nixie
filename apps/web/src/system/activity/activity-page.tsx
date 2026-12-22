@@ -53,8 +53,8 @@ export function ActivityPage(): ReactNode {
     <main className={page}>
       <h1 className={heading}>Activity</h1>
       <p className={muted}>
-        Everything nixie did, newest first, with the rule behind each decision. It never shows the
-        words.{' '}
+        Everything nixie did, newest first, with the rule behind each decision. Open one to see what
+        it was given and what came back.{' '}
         <Link className={pageStyles.link} to="/failures">
           What keeps failing
         </Link>

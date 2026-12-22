@@ -1,0 +1,92 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { buildActQuery } from '../act/build-act-query.ts';
+import { describeCallError } from '../errors/describe-call-error.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
+import type { Contents } from './format-action-contents.ts';
+import { formatActionContents } from './format-action-contents.ts';
+
+export interface ActionContentsProps {
+  readonly actionID: string;
+}
+
+const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
+const muted = css({ color: 'textMuted' });
+
+// What one action was given and what came back. It reads as it mounts and keeps nothing once it
+// goes. A failed read hides what came before it, since a forget may have been what set it off.
+export function ActionContents(props: ActionContentsProps): ReactNode {
+  const nixie = useNixieClient();
+
+  const read = useQuery({
+    ...buildActQuery(nixie, 'kernel.result', { actionID: props.actionID }),
+    gcTime: 0,
+  });
+
+  if (read.isError) {
+    return (
+      <p role="alert">
+        This did not load. {describeCallError(read.error)}{' '}
+        <button
+          onClick={() => {
+            void read.refetch();
+          }}
+          type="button"
+        >
+          Load it again
+        </button>
+      </p>
+    );
+  }
+
+  if (read.data === undefined) {
+    return <p className={muted}>Loading…</p>;
+  }
+
+  const shown = formatActionContents(read.data);
+
+  return (
+    <div className={contents}>
+      <ContentsSection contents={shown.input} title="Input" />
+      <ContentsSection contents={shown.result} title="Result" />
+    </div>
+  );
+}
+
+interface ContentsSectionProps {
+  readonly title: string;
+  readonly contents: Contents;
+}
+
+const title = css({ fontWeight: 'semibold' });
+
+const value = css({
+  backgroundColor: 'surface',
+  borderRadius: 'md',
+  fontFamily: 'mono',
+  fontSize: 'xs',
+  maxHeight: '96',
+  overflow: 'auto',
+  overflowWrap: 'anywhere',
+  padding: '2',
+  whiteSpace: 'pre-wrap',
+});
+
+function ContentsSection(props: ContentsSectionProps): ReactNode {
+  return (
+    <section aria-label={props.title}>
+      <p className={title}>{props.title}</p>
+      {props.contents.kind === 'sentence' ? (
+        <p>{props.contents.text}</p>
+      ) : (
+        props.contents.parts.map((part) => (
+          <div key={part.label ?? ''}>
+            {part.label === null ? null : <p className={muted}>{part.label}</p>}
+            <pre className={value}>{part.text}</pre>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}

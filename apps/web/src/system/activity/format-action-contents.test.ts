@@ -1,0 +1,100 @@
+import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
+import { formatActionContents } from './format-action-contents.ts';
+
+type ReadAction = OutputOf<'kernel.result'>;
+
+function setupTest() {
+  return {
+    formatInput: (input: ReadAction['input']) =>
+      formatActionContents({ result: null, input }).input,
+    formatResult: (result: ReadAction['result']) =>
+      formatActionContents({ result, input: { kind: 'forgotten' } }).result,
+  };
+}
+
+test('it keeps each text field of an input as text and puts the rest together as JSON', () => {
+  const ctx = setupTest();
+
+  const contents = ctx.formatInput({
+    kind: 'present',
+    value: {
+      language: 'python',
+      program: 'a = 1\nprint(a)',
+      files: [{ path: 'in.csv' }],
+      limit: 3,
+    },
+  });
+
+  expect(contents).toStrictEqual({
+    kind: 'parts',
+    parts: [
+      { label: 'language', text: 'python' },
+      { label: 'program', text: 'a = 1\nprint(a)' },
+      {
+        label: null,
+        text: '{\n  "files": [\n    {\n      "path": "in.csv"\n    }\n  ],\n  "limit": 3\n}',
+      },
+    ],
+  });
+});
+
+test.each([
+  { kind: 'forgotten', text: 'This was forgotten.' },
+  { kind: 'private', text: 'This may hold words that the assistant marked private.' },
+  { kind: 'damaged', text: 'This record is damaged.' },
+] as const)('it says why a $kind input is not shown', (row) => {
+  const ctx = setupTest();
+
+  expect(ctx.formatInput({ kind: row.kind })).toStrictEqual({ kind: 'sentence', text: row.text });
+});
+
+test.each([
+  { name: 'no value', value: null, text: 'none' },
+  { name: 'a text', value: 'two\nlines', text: 'two\nlines' },
+  { name: 'a list', value: [1], text: '[\n  1\n]' },
+  { name: 'an empty object', value: {}, text: '{}' },
+])('it shows a result of $name whole', (row) => {
+  const ctx = setupTest();
+  const contents = ctx.formatResult({ kind: 'done', actionID: 'action-1', value: row.value });
+
+  expect(contents).toStrictEqual({ kind: 'parts', parts: [{ label: null, text: row.text }] });
+});
+
+test('it gives the reason a result is missing in the words of the result', () => {
+  const ctx = setupTest();
+
+  const contents = ctx.formatResult({
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the result of this action expired',
+  });
+
+  expect(contents).toStrictEqual({ kind: 'sentence', text: 'The result of this action expired.' });
+});
+
+test('it says that an action with no result yet has not finished', () => {
+  const ctx = setupTest();
+
+  expect(ctx.formatResult(null)).toStrictEqual({
+    kind: 'sentence',
+    text: 'This has not finished.',
+  });
+});
+
+test('it leaves out the arguments that a waiting question holds', () => {
+  const ctx = setupTest();
+
+  const contents = ctx.formatResult({
+    kind: 'asked',
+    actionID: 'action-1',
+    questionID: 'question-1',
+    shortID: 'q1',
+    reason: { text: 'ruled', credits: [], detail: { always: { args: { to: 'the shed' } } } },
+  });
+
+  expect(contents).toStrictEqual({
+    kind: 'sentence',
+    text: 'It waits for your approval. Answer it in Approvals.',
+  });
+});
