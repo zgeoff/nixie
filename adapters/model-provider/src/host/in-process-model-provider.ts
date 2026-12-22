@@ -8,6 +8,7 @@ import type {
 } from '../types.ts';
 import { makeBrokerSend } from './make-broker-send.ts';
 import { parseProviderEvent } from './parse-provider-event.ts';
+import { toPriceableEvent } from './to-priceable-event.ts';
 
 export interface ModelProviderPlan {
   readonly profile: ProviderProfile;
@@ -50,7 +51,7 @@ async function* streamFrames(
         return;
       }
 
-      yield frame;
+      yield toPriceableEvent(frame, profile);
     }
   } catch (error) {
     yield {

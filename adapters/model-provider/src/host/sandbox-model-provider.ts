@@ -10,6 +10,7 @@ import type {
 } from '../types.ts';
 import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
+import { toPriceableEvent } from './to-priceable-event.ts';
 
 export interface GuestMemory {
   readonly limitMiB: number;
@@ -43,8 +44,18 @@ export interface SandboxProviderPlan {
 // No wait on the guest outlasts an abort by more than ABORT_WAIT_MS, so a stuck guest holds nothing.
 export function sandboxModelProvider(plan: SandboxProviderPlan): ModelProvider {
   return {
-    stream: (request, signal) => streamFromGuest(plan, request, signal),
+    stream: (request, signal) => streamPriceable(plan, request, signal),
   };
+}
+
+async function* streamPriceable(
+  plan: SandboxProviderPlan,
+  request: ModelRequest,
+  signal: AbortSignal,
+): AsyncGenerator<ModelEvent> {
+  for await (const event of streamFromGuest(plan, request, signal)) {
+    yield toPriceableEvent(event, plan.profile);
+  }
 }
 
 const STOPPED_DETAIL = 'the request was stopped';

@@ -28,7 +28,7 @@ export async function writeRequestMeter(
     return 'limit';
   }
 
-  // A request with no usage or no source was never answered, so it costs nothing.
+  // A failed or interrupted request costs what it reports. One that reports no usage costs nothing.
   const price =
     end.usage === null || end.source === null
       ? 0

@@ -1,6 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type {
   AnswerBlock,
+  AnswerMessage,
   FailureKind,
   ModelEvent,
   ModelProvider,
@@ -21,7 +22,11 @@ export interface ScriptedReply {
   readonly calls?: readonly ScriptedCall[];
   readonly stop?: Stop;
   readonly usage?: ModelUsage;
-  readonly fail?: { readonly error: FailureKind; readonly detail: string };
+  readonly fail?: {
+    readonly error: FailureKind;
+    readonly detail: string;
+    readonly source?: AnswerMessage['source'];
+  };
   readonly gate?: Promise<void>;
 
   // Answers only a request this accepts, so threads that run at once each get their own reply.
@@ -95,6 +100,7 @@ async function* streamScriptedReply(
       kind: 'failed',
       error: reply.fail.error,
       detail: reply.fail.detail,
+      ...(reply.fail.source === undefined ? {} : { source: reply.fail.source }),
       ...(reply.usage === undefined ? {} : { usage: reply.usage }),
     };
 
