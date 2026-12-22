@@ -4,7 +4,10 @@ import { match } from 'ts-pattern';
 import { buildActKey } from '../../system/act/build-act-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  REPEATS_KEEP_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -44,7 +47,7 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">
       <span>
         Forget this note for good at version {props.version}? It goes with all its versions and
-        links. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        links. {REPEATS_KEEP_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
         disabled={forget.isPending}

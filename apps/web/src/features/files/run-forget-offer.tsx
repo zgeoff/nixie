@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  REPEATS_KEEP_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface RunForgetOfferProps {
@@ -41,7 +44,8 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
     <div aria-label="Forget the code run" className={offer} role="group">
       <span>
         A code run sent this message. Forget the run as well? Its output, its files and every
-        message that sent one go for good. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        message that sent one go for good. {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
+        {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
         disabled={forget.isPending}

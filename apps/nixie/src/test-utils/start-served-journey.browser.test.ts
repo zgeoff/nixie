@@ -295,7 +295,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   const asked = await page.waitForText('Forget for good');
 
   expect(asked).toInclude(
-    "Forget this message for good? Its text goes from everywhere nixie keeps it. Backups you've already made keep it until you delete them.",
+    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 });
 
@@ -492,7 +492,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      "Forget this item for good? You cannot undo it. Its text goes from every version. Backups you've already made keep it until you delete them. It applies to version 1.",
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them. It applies to version 1.",
   },
   {
     change: 'Retire',
@@ -572,7 +572,7 @@ test('it says that older backups keep the text when it offers to forget the code
   const offered = await page.waitForText('Forget the code run');
 
   expect(offered).toInclude(
-    "A code run sent this message. Forget the run as well? Its output, its files and every message that sent one go for good. Backups you've already made keep it until you delete them.",
+    "A code run sent this message. Forget the run as well? Its output, its files and every message that sent one go for good. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 });
 

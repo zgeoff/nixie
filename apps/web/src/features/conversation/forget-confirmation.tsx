@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  REPEATS_KEEP_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -41,7 +44,7 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   return (
     <div aria-label="Forget this message" className={confirmation} role="group">
       <span>
-        Forget this message for good? Its text goes from everywhere nixie keeps it.{' '}
+        Forget this message for good? nixie erases its text. {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
         {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
