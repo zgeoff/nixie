@@ -40,7 +40,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   const responsesProfile = (credential: ProviderCredential): ProviderProfile => ({
     api: 'openai-responses',
-    model: 'gpt-5',
+    model: 'gpt-5.5',
     baseURL: `${baseURL}/v1`,
     credential,
     effort: 'medium',
@@ -284,6 +284,31 @@ test("it sends a ChatGPT plan request as plain JSON to the gateway's responses p
     },
     signature: CREDENTIAL_STAND_IN,
     last: { kind: 'answer', stop: 'end' },
+  });
+});
+
+test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const events = await ctx.readEvents({
+    ...ctx.messagesProfile({ kind: 'claude_plan' }),
+    model: 'claude-opus-5-6',
+  });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect({ last: events.at(-1), body }).toMatchObject({
+    last: { kind: 'answer', message: { content: [{ type: 'text', text: 'Kale.' }] } },
+    body: {
+      model: 'claude-opus-5-6',
+      thinking: { type: 'adaptive' },
+      messages: [
+        { role: 'user' },
+        { role: 'system', content: [], output_config: { effort: 'medium' } },
+      ],
+    },
   });
 });
 

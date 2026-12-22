@@ -74,7 +74,7 @@ test('it turns an error the guest throws into one failed event', async () => {
   const provider = inProcessModelProvider({
     profile: {
       api: 'openai-responses',
-      model: 'gpt-5',
+      model: 'gpt-5.5',
       baseURL: 'https://model.test',
       credential: { kind: 'claude_plan' },
       effort: 'medium',
