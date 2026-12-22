@@ -1,7 +1,8 @@
 # Back up and restore a store
 
-Back up the store before you move nixie to another disk, and on a schedule you choose. Run each
-command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
+Back up the store before you move nixie to another disk, and on a schedule you choose. After you
+forget something, [replace your older backups](#after-a-forget), because they still hold it. Run
+each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
 `nixie start`. When a command can't go on, it prints `refused <reason>:` and the cause, and most
 refusals then say what to do.
 
@@ -63,3 +64,49 @@ file there.
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
 after the backup comes back.
+
+## After a forget
+
+A forget erases the text and its keys from the live store only. A backup you made before the forget
+holds both the text and the keys it had then, so your root key still opens the text there. nixie
+can't reach a folder that you copied by hand, so it never deletes a backup. Replace your older
+backups yourself:
+
+1. Make a new backup, as [Back up](#back-up) says.
+2. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a
+   data path and a files folder of its own, so the restore never touches your live store:
+
+   ```bash
+   mkdir <trial_folder>
+   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
+     nixie restore --from <new_backup_folder>
+   ```
+
+   Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
+   When the warning names your live store, stop, and fix the data path.
+
+3. Run the same restore with `--yes`:
+
+   ```bash
+   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
+     nixie restore --from <new_backup_folder> --yes
+   ```
+
+   Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.
+
+4. Start nixie on the restored store, with no model and no port, and with `NIXIE_ROOT_KEY_PATH` as
+   `nixie start` has it. Your live nixie can keep running:
+
+   ```bash
+   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
+     NIXIE_MODEL_API= NIXIE_PORT= nixie start
+   ```
+
+   Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
+   When the command prints `refused` instead, keep your older backups, and make another new one.
+
+5. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
+   of your store and its keys.
+6. You can't restore a deleted backup, so check that you no longer need anything that only an older
+   backup holds. Then delete every backup you made before the forget, with each copy you keep
+   elsewhere, such as on another disk or in offsite storage.
