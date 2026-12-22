@@ -16,6 +16,10 @@ export interface StubNixie {
 
   // Answers the operation with this value from the next call on, as nixie does after a change.
   readonly updateValue: <Name extends OperationName>(name: Name, value: OutputOf<Name>) => void;
+
+  // Holds each answer of the operation until the test resolves the gate, or loses it, as an
+  // unreachable nixie does, once the test rejects the gate.
+  readonly hold: (name: OperationName) => PromiseWithResolvers<void>;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
@@ -26,6 +30,8 @@ export function buildStubNixie(
   results: Readonly<Partial<Record<OperationName, WireActionResult>>> = {},
 ): StubNixie {
   const calls: StubCall[] = [];
+
+  const gates = new Map<unknown, Promise<void>>();
 
   const answers = new Map<unknown, unknown>([
     ...Object.entries(values).map(
@@ -44,6 +50,8 @@ export function buildStubNixie(
 
       calls.push({ operation, input: pickField(body, 'input') });
 
+      await gates.get(operation);
+
       const result = answers.get(operation) ?? { kind: 'unreachable', operation };
 
       return Response.json({ json: result });
@@ -53,6 +61,13 @@ export function buildStubNixie(
   return {
     nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} },
     calls,
+    hold: (name) => {
+      const gate = Promise.withResolvers<void>();
+
+      gates.set(name, gate.promise);
+
+      return gate;
+    },
     updateValue: (name, value) => {
       answers.set(name, { kind: 'done', actionID: 'action-stub', value });
     },

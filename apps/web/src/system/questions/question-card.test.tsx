@@ -16,7 +16,12 @@ function setupTest() {
     'rules.change': { rule: 'rule-1', version: 1 },
   });
 
-  return { calls: stub.calls, nixie: stub.nixie, user: userEvent.setup() };
+  return {
+    calls: stub.calls,
+    nixie: stub.nixie,
+    updateValue: stub.updateValue,
+    user: userEvent.setup(),
+  };
 }
 
 test('it folds the rule in words under the card, with a value as code and no ID', () => {
@@ -24,6 +29,7 @@ test('it folds the rule in words under the card, with a value as code and no ID'
 
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({
@@ -61,6 +67,7 @@ test('it saves the rule as it came, beside the approval', async () => {
 
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({
@@ -101,6 +108,7 @@ test("it saves no rule when you press the card's own approve", async () => {
 
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({
@@ -130,11 +138,57 @@ test("it saves no rule when you press the card's own approve", async () => {
   expect(ctx.calls.map((call) => call.operation)).not.toContain('rules.change');
 });
 
+test('it saves no rule when nixie says the action changed since you saw it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Water every bed', fields: [] },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'always garden.water', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Always allow' }));
+
+  const changed = await rendered.findByRole('alert', { name: 'What changed' });
+
+  expect({
+    words: changed.textContent,
+    writes: ctx.calls.filter((call) => call.operation === 'rules.change'),
+  }).toStrictEqual({
+    words: 'This changed after you opened it. Check it before you answer.',
+    writes: [],
+  });
+});
+
 test('it offers nothing to remember when the rule comes with no words', () => {
   const ctx = setupTest();
 
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({
@@ -160,6 +214,7 @@ test('it lists each condition that failed, with the rule and the error', () => {
 
   const rendered = render(
     <QuestionCard
+      areNamesSettled
       onSettled={() => {}}
       outcome={null}
       question={buildMockQuestion({
@@ -190,7 +245,12 @@ test('it lists no failed conditions when none failed', () => {
   const ctx = setupTest();
 
   const rendered = render(
-    <QuestionCard onSettled={() => {}} outcome={null} question={buildMockQuestion()} />,
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion()}
+    />,
     { nixie: ctx.nixie },
   );
 

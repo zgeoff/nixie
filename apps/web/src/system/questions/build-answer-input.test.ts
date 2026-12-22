@@ -8,7 +8,13 @@ test.each([
 ])('it sends the note with %s only when the choice takes one', (choice, expected) => {
   const question = buildMockQuestion();
 
-  expect(buildAnswerInput(question, { choice }, [], '  Not the bean bed. ')).toStrictEqual({
+  expect(
+    buildAnswerInput(
+      question,
+      { choice },
+      { seenVersion: 'version-1', edits: [], note: '  Not the bean bed. ' },
+    ),
+  ).toStrictEqual({
     questionID: 'question-1',
     choice,
     seenDescriptionVersion: 'version-1',
@@ -23,8 +29,7 @@ test('it sends the time and the note with a later', () => {
     buildAnswerInput(
       question,
       { choice: 'later', laterUntilMs: 1_900_000_000_000 },
-      [],
-      'After the rain.',
+      { seenVersion: 'version-1', edits: [], note: 'After the rain.' },
     ),
   ).toStrictEqual({
     questionID: 'question-1',
@@ -38,7 +43,13 @@ test('it sends the time and the note with a later', () => {
 test('it leaves out an empty note', () => {
   const question = buildMockQuestion();
 
-  expect(buildAnswerInput(question, { choice: 'reject' }, [], '   ')).toStrictEqual({
+  expect(
+    buildAnswerInput(
+      question,
+      { choice: 'reject' },
+      { seenVersion: 'version-1', edits: [], note: '   ' },
+    ),
+  ).toStrictEqual({
     questionID: 'question-1',
     choice: 'reject',
     seenDescriptionVersion: 'version-1',
@@ -57,7 +68,11 @@ test.each([
   });
 
   expect(
-    buildAnswerInput(question, { choice: 'approve' }, [{ path: ['bed'], value: 'Beans' }], ''),
+    buildAnswerInput(
+      question,
+      { choice: 'approve' },
+      { seenVersion: 'version-1', edits: [{ path: ['bed'], value: 'Beans' }], note: '' },
+    ),
   ).toStrictEqual({
     questionID: 'question-1',
     choice: 'approve',
@@ -69,7 +84,9 @@ test.each([
 test('it names no description version when nixie could not draw one', () => {
   const question = buildMockQuestion({ description: { kind: 'failed' } });
 
-  expect(buildAnswerInput(question, { choice: 'reject' }, [], '')).toStrictEqual({
+  expect(
+    buildAnswerInput(question, { choice: 'reject' }, { seenVersion: null, edits: [], note: '' }),
+  ).toStrictEqual({
     questionID: 'question-1',
     choice: 'reject',
     seenDescriptionVersion: null,

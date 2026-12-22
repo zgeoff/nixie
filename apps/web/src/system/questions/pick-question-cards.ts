@@ -13,7 +13,10 @@ export interface TrackedQuestion {
 
 export type CardOutcome =
   | { readonly kind: 'answered'; readonly answer: AnswerResult; readonly choice: string }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'unknown' }
+
+  // it left the list with no answer from this page
+  | { readonly kind: 'gone' };
 
 export interface QuestionCardView {
   readonly question: Question;
@@ -22,44 +25,36 @@ export interface QuestionCardView {
   readonly outcome: CardOutcome | null;
 }
 
-// Each open question, then each one this page answered. A question that leaves the list after a
-// failed answer keeps its card, which says nixie never confirmed how it ended.
+// Every question this page showed, in the order it first showed them, then each new one, so no card
+// moves while the user is about to press it. A question that leaves the list keeps its card, which
+// says how it ended as far as this page knows.
 export function pickQuestionCards(
   open: readonly Question[],
+  seen: readonly Question[],
   tracked: readonly TrackedQuestion[],
 ): QuestionCardView[] {
-  const latest = new Map(tracked.map((entry) => [entry.question.id, entry]));
-  const openIDs = new Set(open.map((question) => question.id));
+  const answered = new Map(tracked.map((entry) => [entry.question.id, entry]));
+  const waiting = new Map(open.map((question) => [question.id, question]));
+  const shown = new Map([...seen, ...open].map((question) => [question.id, question]));
 
-  const waiting = open
-    .filter((question) => {
-      const answer = latest.get(question.id)?.answer;
+  return [...shown.values()].map((question) => {
+    const entry = answered.get(question.id);
+    const answer = entry?.answer;
 
-      return answer === undefined || isAnswerable(answer);
-    })
-    .map((question) => ({ question, outcome: null }));
-
-  const ended = [...latest.values()].flatMap((entry): QuestionCardView[] => {
-    const answer = entry.answer;
-
-    if (answer.kind === 'answered' && !isRetryable(answer.answer)) {
-      return [{ question: entry.question, outcome: answer }];
+    if (entry !== undefined && answer?.kind === 'answered' && !isRetryable(answer.answer)) {
+      return { question: entry.question, outcome: answer };
     }
 
-    return openIDs.has(entry.question.id) || answer.kind !== 'failed'
-      ? []
-      : [{ question: entry.question, outcome: { kind: 'unknown' } }];
+    if (waiting.has(question.id)) {
+      return { question, outcome: null };
+    }
+
+    return { question, outcome: { kind: answer?.kind === 'failed' ? 'unknown' : 'gone' } };
   });
-
-  return [...waiting, ...ended];
 }
 
-// A failed answer, a stale one, one nixie refused and one that ran nothing leave the question open for
-// another answer, unless nixie stopped it after it may have begun.
-function isAnswerable(answer: PageAnswer): boolean {
-  return answer.kind === 'failed' || isRetryable(answer.answer);
-}
-
+// A stale answer, one nixie refused and one that ran nothing leave the question open for another
+// answer, unless nixie stopped it after it may have begun.
 function isRetryable(answer: AnswerResult): boolean {
   return (
     answer.kind === 'stale' ||

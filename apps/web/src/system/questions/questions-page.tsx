@@ -9,6 +9,7 @@ import type { PageAnswer, TrackedQuestion } from './pick-question-cards.ts';
 import { pickQuestionCards } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 import type { Question } from './types.ts';
+import { useSettledCardCount } from './use-settled-card-count.ts';
 
 const page = css({
   display: 'flex',
@@ -26,9 +27,17 @@ export function QuestionsPage(): ReactNode {
   const nixie = useNixieClient();
   const questions = useQuery(buildActQuery(nixie, 'kernel.questions', { state: 'open' }));
 
-  // A question this page answered keeps its card, with how it ended, until the owner leaves.
+  // Each question this page showed keeps its card and its place, with how it ended, until the owner
+  // leaves.
+  const [seen, setSeen] = useState<readonly Question[]>([]);
   const [tracked, setTracked] = useState<readonly TrackedQuestion[]>([]);
-  const cards = pickQuestionCards(questions.data ?? [], tracked);
+  const cards = pickQuestionCards(questions.data ?? [], seen, tracked);
+  const shown = cards.map((card) => card.question);
+  const settledCount = useSettledCardCount(shown);
+
+  if (shown.some((question, index) => question !== seen[index])) {
+    setSeen(shown);
+  }
 
   const onSettled = (question: Question, answer: PageAnswer): void => {
     setTracked((current) => [...current, { question, answer }]);
@@ -54,8 +63,9 @@ export function QuestionsPage(): ReactNode {
       {questions.isSuccess && cards.length === 0 ? (
         <p className={muted}>Nothing waits for your approval.</p>
       ) : null}
-      {cards.map((card) => (
+      {cards.map((card, index) => (
         <QuestionCard
+          areNamesSettled={index < settledCount}
           key={card.question.id}
           onSettled={onSettled}
           outcome={card.outcome}

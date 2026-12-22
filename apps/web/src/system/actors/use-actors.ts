@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { use } from 'react';
 import invariant from 'tiny-invariant';
 import { buildActQuery } from '../act/build-act-query.ts';
+import { hasFirstTryEnded } from '../act/has-first-try-ended.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { YouContext } from './you-context.ts';
 
@@ -10,8 +11,13 @@ export interface Actors {
   readonly labels: ReadonlyMap<string, string>;
 }
 
+export interface ReadActors extends Actors {
+  // whether the labels have loaded or failed
+  readonly isSettled: boolean;
+}
+
 // You, from the session, and every actor's label, which nixie keeps with its installation.
-export function useActors(): Actors {
+export function useActors(): ReadActors {
   const you = use(YouContext);
   const nixie = useNixieClient();
 
@@ -25,5 +31,6 @@ export function useActors(): Actors {
   return {
     youID: you.id,
     labels: new Map((actors.data ?? []).map((actor) => [actor.id, actor.label])),
+    isSettled: hasFirstTryEnded(actors),
   };
 }
