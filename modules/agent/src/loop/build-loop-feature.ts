@@ -8,13 +8,13 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { AGENT_SERVICE } from '../constants.ts';
+import type { GuestUse } from '../types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import type { PassInterrupt } from './operations/build-interrupt.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
 import { probeInterrupted } from './state/probe-interrupted.ts';
-import { removeTranscript } from './state/remove-transcript.ts';
 import type { LoopTables } from './state/types.ts';
 import { writeFreshStart } from './state/write-fresh-start.ts';
 import type { LoopFeature, LoopScope } from './types.ts';
@@ -28,7 +28,6 @@ export interface BuiltLoop {
     wired: WiredRead,
     work: (tx: ReadTx<LoopScope>) => Promise<T>,
   ) => Promise<T>;
-  readonly eraseTranscript: WiredPort<[threadID: string], void>;
   readonly startFresh: WiredPort<[threadID: string], void>;
   readonly probeInterrupted: WiredReadPort<[threadID: string], boolean>;
 }
@@ -38,8 +37,9 @@ export interface BuiltLoop {
 export function buildLoopFeature(
   active: ReadonlyMap<string, AbortController>,
   passInterrupt: PassInterrupt,
+  guest: GuestUse | null,
 ): BuiltLoop {
-  const kit = defineLoopKit();
+  const kit = defineLoopKit(guest);
 
   return {
     feature: kit.feature({
@@ -53,16 +53,16 @@ export function buildLoopFeature(
       kit.port((tx) => work(tx))(wired),
     readPort: <T>(wired: WiredRead, work: (tx: ReadTx<LoopScope>) => Promise<T>) =>
       kit.readPort((tx) => work(tx))(wired),
-    eraseTranscript: kit.port(removeTranscript),
     startFresh: kit.port(writeFreshStart),
     probeInterrupted: kit.readPort(probeInterrupted),
   };
 }
 
-function defineLoopKit() {
+function defineLoopKit(guest: GuestUse | null) {
   return defineFeature<LoopTables>()({
     name: AGENT_SERVICE,
     subjects: { thread: { shortIDPrefix: 'agt' } },
     migrations: [{ name: 'create-records', up: createLoopTables }],
+    uses: guest === null ? {} : { guest },
   });
 }

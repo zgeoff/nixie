@@ -14,6 +14,7 @@ import type {
   TurnEnded,
 } from '../../types.ts';
 import type { KeptAction } from '../render/render-task-state.ts';
+import type { GuestHolder } from '../service/create-guest-holder.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, WriteUpdate } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
@@ -29,6 +30,9 @@ export interface LoopRuntime {
   // Read before each step of an open turn, outside any transaction. null leaves the turn waiting,
   // such as until the user sets up a model for the thread.
   readonly readModel: () => Promise<LoopModel | null>;
+
+  // The sandbox that the step's requests run in.
+  readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
   readonly tools: ToolSurfaceFor;
   readonly system: string;
   readonly context: readonly ContextSource[];

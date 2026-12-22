@@ -4,6 +4,7 @@ import type { LOOP_KINDS } from '../constants.ts';
 import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
+import type { FakeGuests } from './create-fake-guests.ts';
 
 // What a start of the garden may change from the one before it.
 export interface GardenStart {
@@ -27,6 +28,9 @@ export interface GardenOptions extends Partial<GardenStart> {
 
   // Answers the requests in place of the script.
   readonly provider?: ModelProvider;
+
+  // The sandboxes that the requests run in. Left out, they run in none.
+  readonly guests?: FakeGuests;
 
   // Tools that answer from the script and never act, beside the garden's own.
   readonly tools?: readonly ScriptedTool[];

@@ -438,6 +438,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",

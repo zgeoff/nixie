@@ -141,6 +141,8 @@ async function* streamScriptedReply(
 }
 
 async function waitOrAbort(gate: Promise<void>, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+
   const aborted = Promise.withResolvers<void>();
 
   const onAbort = (): void => {

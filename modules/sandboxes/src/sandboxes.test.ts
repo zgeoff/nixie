@@ -1482,6 +1482,35 @@ test('it destroys a persistent sandbox that was given up, even while it is open,
   expect({ held, isNew }).toStrictEqual({ held: [], isNew: true });
 });
 
+test('it opens a new sandbox at once for a key that was given up, though the old one never answers', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const old = await guest.open('thread-1');
+
+  const slept: string[] = [];
+
+  ctx.fake.at = (moment, id) => {
+    if (moment === 'sleep') {
+      slept.push(id);
+    }
+
+    return moment === 'sleep' || moment === 'destroy' ? new Promise(() => {}) : Promise.resolve();
+  };
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().press.feature, (tx) => guest.remove(tx.wired, 'thread-1'));
+
+  await old.close();
+
+  const next = await guest.open('thread-1');
+
+  // A paused nixie destroys nothing, so the old one still goes to sleep.
+  expect({ isNew: next.isNew, slept: slept.length }).toStrictEqual({ isNew: true, slept: 1 });
+});
+
 test('it gives nobody a sandbox whose key was given up while it was being made', async () => {
   const ctx = await setupTest();
 

@@ -1,7 +1,7 @@
 import { useKey } from '@heynixie/kernel';
-import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
+import type { Scope, ServiceUse, UseBinding, WiredTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
-import type { OwnThreads } from '@heynixie/threads';
+import type { Leave, OwnThreads } from '@heynixie/threads';
 import { AGENT_SERVICE } from '../../constants.ts';
 import { attachKey } from './attach-key.ts';
 import type { Attachable } from './attach-key.ts';
@@ -23,11 +23,25 @@ export function createModelThreadsUse<S extends Scope>(
       attachment.getPorts().runTurns(step, { options, binding: attachment.getBinding() }),
   });
 
+  const removeGuestsOfEnded = async (wired: WiredTx, threadID: string, after: Leave) => {
+    if (after.leave === 'ended') {
+      await attachment.getPorts().removeGuests(wired, threadID);
+    }
+  };
+
   return {
     open: running.open,
     begin: running.begin,
-    finish: running.finish,
-    stop: running.stop,
+    finish: async (wired, threadID, after) => {
+      await running.finish(wired, threadID, after);
+
+      await removeGuestsOfEnded(wired, threadID, after);
+    },
+    stop: async (wired, threadID, after) => {
+      await running.stop(wired, threadID, after);
+
+      await removeGuestsOfEnded(wired, threadID, after);
+    },
     interrupt: running.interrupt,
     readWaiting: running.readWaiting,
     readAllowed: running.readAllowed,

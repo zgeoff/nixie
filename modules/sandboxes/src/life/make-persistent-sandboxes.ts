@@ -54,6 +54,12 @@ export function makePersistentSandboxes(
     return held;
   };
 
+  const probeGivenUp = async (key: string, id: string): Promise<boolean> => {
+    const rows = await life.notes.readKeyRows(name, key);
+
+    return !rows.some((row) => row.id === id && row.state === 'ready');
+  };
+
   return {
     readClosedAtMs: (key) => keys.get(key)?.closedAtMs ?? null,
     whileClosed: (key, work) => {
@@ -106,7 +112,7 @@ export function makePersistentSandboxes(
       const closing: { done: Promise<void> | null } = { done: null };
 
       const leave = async (): Promise<void> => {
-        await inTurn(hold, () => closeOne(life, hold, opened));
+        await inTurn(hold, () => closeOne(life, hold, opened, () => probeGivenUp(key, opened.id)));
 
         options.signal?.removeEventListener('abort', onAbort);
       };
@@ -298,7 +304,12 @@ async function sleepLate(life: SandboxLife, hold: KeyHold, late: LateWake): Prom
   });
 }
 
-async function closeOne(life: SandboxLife, hold: KeyHold, opened: Opened): Promise<void> {
+async function closeOne(
+  life: SandboxLife,
+  hold: KeyHold,
+  opened: Opened,
+  probeGivenUp: () => Promise<boolean>,
+): Promise<void> {
   opened.count -= 1;
 
   if (opened.count > 0) {
@@ -310,12 +321,24 @@ async function closeOne(life: SandboxLife, hold: KeyHold, opened: Opened): Promi
     hold.closedAtMs = life.clock.now();
   }
 
+  const sleeping = sleepClosed(life, opened.id);
+
+  const isGivenUp = await probeGivenUp();
+
+  // The key's next open makes a sandbox of its own, so it never waits for the one given up, whose
+  // runtime may hang.
+  if (!isGivenUp) {
+    await sleeping;
+  }
+}
+
+async function sleepClosed(life: SandboxLife, id: string): Promise<void> {
   try {
-    await sleepSandbox(life, opened.id);
+    await sleepSandbox(life, id);
   } catch (error) {
     // It stays awake, which costs only memory.
-    life.onFailure({ sandboxID: opened.id, doing: 'sleep', error });
+    life.onFailure({ sandboxID: id, doing: 'sleep', error });
   } finally {
-    life.live.delete(opened.id);
+    life.live.delete(id);
   }
 }
