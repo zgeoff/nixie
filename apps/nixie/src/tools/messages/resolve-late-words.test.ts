@@ -104,16 +104,28 @@ test('it leaves a private late result out', async () => {
       kind: 'done',
       actionID: toTagged('action-1'),
       sources: [],
-      value: { noteID: 'note-1', reply: 'Sold out', board: 'the private seed list' },
+      value: null,
       isPrivate: true,
     },
     true,
   );
 
-  expect(words).toStrictEqual({
+  const sent = await ctx.readWords(
+    {
+      kind: 'sent',
+      actionID: toTagged('action-1'),
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+      isPrivate: true,
+    },
+    true,
+  );
+
+  const expected = {
     text: 'An action settled: {"actionID":"act_p2m4","tool":"garden_post","status":"done"}\nApproved by Robin, Tue 1 Jun, 08:30, UTC.\nIts result is private, so this message leaves it out.',
     messageType: 'outcome',
-  });
+  };
+
+  expect({ words, sent }).toStrictEqual({ words: expected, sent: expected });
 });
 
 test('it names the failed call and fences what the far side said, and leaves a private reason out', async () => {

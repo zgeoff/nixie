@@ -424,15 +424,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         ['threads.delivered', 'threads.said'].map((kind) => testHost.readKindPayloads(kind)),
       ),
 
-    // The words of every event that the log can still open, as an export would hold them.
-    readLogText: async () => {
+    // The kinds of the events the log can still open that hold the text, as an export would.
+    readKindsHolding: async (text: string) => {
       const kinds = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),
       );
 
       const payloads = await Promise.all(kinds.map((row) => testHost.readKindPayloads(row.kind)));
 
-      return JSON.stringify(payloads);
+      return kinds
+        .filter((_row, index) => JSON.stringify(payloads[index]).includes(text))
+        .map((row) => row.kind);
     },
 
     // Moves the time on, and lets nixie finish what came due.

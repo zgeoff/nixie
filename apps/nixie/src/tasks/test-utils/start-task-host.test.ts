@@ -1814,14 +1814,17 @@ test.each([
 
     await ctx.act('tasks.forget', { taskID });
 
-    const log = await ctx.readLogText();
+    const named = await ctx.readKindsHolding('marker-kettle');
+    const briefed = await ctx.readKindsHolding('marker-lids');
 
     expect({
       state: working.state,
-      held: log.match(/.{0,120}marker-(?:kettle|lids).{0,40}/gu),
+      named,
+      briefed,
     }).toStrictEqual({
       state: 'running',
-      held: null,
+      named: [],
+      briefed: [],
     });
   },
 );
