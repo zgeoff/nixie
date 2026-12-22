@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { MessageItem } from './message-item.tsx';
@@ -46,6 +47,32 @@ test("it puts a message's forget above its files, which can grow as they load", 
   );
 
   expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\.\s*Forget\s*plan\.png$/u);
+});
+
+test.each([
+  { late: 'agent.transcript', isOff: false },
+  { late: 'conversation.read', isOff: true },
+] as const)('it keeps Forget off only while the messages may be old: $late', (row) => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <CatchUpContext value={{ late: [row.late], addWait: () => () => {}, isWaiting: true }}>
+      <MessageItem
+        actors={{ youID: 'actor-you', labels: new Map() }}
+        message={{
+          messageID: 'msg-1',
+          atMs: 1_800_000_000_000,
+          author: { kind: 'sender', sender: 'assistant' },
+          state: 'present',
+          text: 'The bed plan.',
+        }}
+        onForgotten={() => {}}
+      />
+    </CatchUpContext>,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
 });
 
 test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {

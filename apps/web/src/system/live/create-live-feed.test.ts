@@ -256,7 +256,7 @@ test('it follows again after a wake from the head the stream opened at, when it 
   ]);
 });
 
-test('it reports live updates unavailable after 3 failed attempts, and reads every watched read each 60 s meanwhile', async () => {
+test('it reports live updates unavailable after 3 failed attempts, and reads every watched read at once and then each 60 s meanwhile', async () => {
   const ctx = setupTest();
 
   ctx.streams.refuseNext(new Error('no route to nixie'), 10);
@@ -271,7 +271,7 @@ test('it reports live updates unavailable after 3 failed attempts, and reads eve
 
   ctx.timer.advance(liveFallbackMs);
 
-  expect(ctx.invalidate.mock.calls).toStrictEqual([[null]]);
+  expect(ctx.invalidate.mock.calls).toStrictEqual([[null], [null]]);
 });
 
 test('it catches the page up through the reads when a stream neither opens nor fails, and trusts the stream once it opens', async () => {
@@ -502,9 +502,9 @@ test('it stops the 60 s reads while the page is hidden, and after the next faile
   ctx.timer.advance(liveFallbackMs);
 
   expect({ readsHidden, readsOnReturn, reads: ctx.invalidate.mock.calls }).toStrictEqual({
-    readsHidden: 0,
-    readsOnReturn: 1,
-    reads: [[null], [null]],
+    readsHidden: 1,
+    readsOnReturn: 2,
+    reads: [[null], [null], [null]],
   });
 });
 

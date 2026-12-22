@@ -172,9 +172,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     } else {
       state.stopFallback = startFallback(options.startTimer, startRound);
 
-      if (state.isBehind) {
-        startRound();
-      }
+      startRound();
     }
   };
 
