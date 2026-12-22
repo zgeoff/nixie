@@ -1,3 +1,4 @@
+import { isPossibleToken } from '@heynixie/devices';
 import type { DeviceOperations, TokenSession } from '@heynixie/devices';
 import type { Capability } from '@heynixie/kernel';
 import type { CheckedSession, SessionPort } from '../types.ts';
@@ -24,6 +25,10 @@ export interface SessionDeps {
 export function buildSessionPort(deps: SessionDeps): SessionPort {
   return {
     check: async (token) => {
+      if (!isPossibleToken(token)) {
+        return { kind: 'refused' };
+      }
+
       if (deps.isStopping()) {
         return { kind: 'stopped' };
       }
@@ -34,6 +39,10 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
         session = await deps.readTokenSession(token);
       } catch (error) {
         return toUnchecked(deps, 'reading the session failed', error);
+      }
+
+      if (deps.isStopping()) {
+        return { kind: 'stopped' };
       }
 
       if (session.kind === 'refused') {

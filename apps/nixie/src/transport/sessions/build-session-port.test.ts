@@ -111,6 +111,19 @@ test('it answers stopped for a check while the host is stopped', async () => {
   expect(checked).toStrictEqual({ kind: 'stopped' });
 });
 
+test('it answers stopped to a check whose host begins to stop while it reads the session', async () => {
+  const ctx = await setupTest();
+
+  const checking = ctx.sessions.check('unknown-token');
+  const stopping = ctx.stop();
+
+  const checked = await checking;
+
+  await stopping;
+
+  expect(checked).toStrictEqual({ kind: 'stopped' });
+});
+
 test('it records the use of a session its check finds due', async () => {
   const ctx = await setupTest();
   const issued = await ctx.issueOperatorCode();
@@ -195,12 +208,21 @@ test('it answers a code of spaces as an invalid code', async () => {
   expect(enrolled).toStrictEqual({ kind: 'invalid-code' });
 });
 
+test('it refuses a token nixie never issued', async () => {
+  const ctx = await setupTest();
+  const checked = await ctx.sessions.check('unknown-token');
+
+  expect(checked).toStrictEqual({ kind: 'refused' });
+});
+
 test.each([
-  ['nixie never issued', 'unknown-token'],
   ['of spaces', '   '],
   ['longer than any session token', 't'.repeat(201)],
-])('it refuses a token %s', async (_what, token) => {
+])('it refuses a token %s, even when no session can be read', async (_what, token) => {
   const ctx = await setupTest();
+
+  await ctx.breakReads();
+
   const checked = await ctx.sessions.check(token);
 
   expect(checked).toStrictEqual({ kind: 'refused' });
