@@ -69,7 +69,7 @@ export function buildRunCode(
           },
           { label: 'Network', value: 'none' },
           { label: 'Credentials', value: 'none' },
-          ...(files.length === 0 ? [{ label: 'Input files', value: 'None' }] : []),
+          ...(files.length === 0 ? [{ label: 'Input files', value: 'none' }] : []),
           ...files.map((entry) => ({
             label: `Input file ${entry.path}`,
             file: { type: FILE_SUBJECT_TYPE, id: entry.file },

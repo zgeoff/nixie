@@ -1584,7 +1584,7 @@ test('it shows you the program of a code run before you approve it, and keeps it
       },
       { label: 'Network', value: 'none' },
       { label: 'Credentials', value: 'none' },
-      { label: 'Input files', value: 'None' },
+      { label: 'Input files', value: 'none' },
     ],
   };
 

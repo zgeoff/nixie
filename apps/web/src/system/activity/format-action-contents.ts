@@ -57,7 +57,13 @@ function formatValue(value: unknown): Contents {
     ? { kind: 'parts', parts: texts }
     : {
         kind: 'parts',
-        parts: [...texts, { label: null, text: formatWhole(Object.fromEntries(rest)) }],
+        parts: [
+          ...texts,
+          {
+            label: texts.length === 0 ? null : 'Other values',
+            text: formatWhole(Object.fromEntries(rest)),
+          },
+        ],
       };
 }
 

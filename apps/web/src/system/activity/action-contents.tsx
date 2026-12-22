@@ -10,6 +10,9 @@ import { formatActionContents } from './format-action-contents.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
+
+  // An approval card shows the input alone, since the card says how the action ended.
+  readonly shows: 'input' | 'input-and-result';
 }
 
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
@@ -62,7 +65,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   return (
     <div className={contents}>
       <ContentsSection contents={shown.input} title="Input" />
-      <ContentsSection contents={shown.result} title="Result" />
+      {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
     </div>
   );
 }
@@ -96,7 +99,11 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
         props.contents.parts.map((part) => (
           <div key={part.label ?? ''}>
             {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            <pre className={value}>{part.text}</pre>
+            {part.text === '' ? (
+              <p className={muted}>empty</p>
+            ) : (
+              <pre className={value}>{part.text}</pre>
+            )}
           </div>
         ))
       )}

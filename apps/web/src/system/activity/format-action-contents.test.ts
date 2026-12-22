@@ -32,7 +32,7 @@ test('it keeps each text field of an input as text and puts the rest together as
       { label: 'language', text: 'python' },
       { label: 'program', text: 'a = 1\nprint(a)' },
       {
-        label: null,
+        label: 'Other values',
         text: '{\n  "files": [\n    {\n      "path": "in.csv"\n    }\n  ],\n  "limit": 3\n}',
       },
     ],

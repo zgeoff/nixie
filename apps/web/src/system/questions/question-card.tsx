@@ -87,7 +87,7 @@ const fieldList = css({
   padding: '3',
   '& > div': {
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, min(28%, 8rem)) minmax(0, 1fr)',
+    gridTemplateColumns: 'clamp(6rem, 28%, 8rem) minmax(0, 1fr)',
     gap: '2',
   },
   '& dt': { color: 'textMuted', fontWeight: 'medium' },
@@ -439,7 +439,7 @@ function ProgramPart(props: ProgramPartProps): ReactNode {
       }}
     >
       <summary>What nixie will run</summary>
-      {isOpen ? <ActionContents actionID={props.actionID} /> : null}
+      {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
     </details>
   );
 }

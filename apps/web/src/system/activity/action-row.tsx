@@ -71,7 +71,7 @@ export function ActionRow(props: ActionRowProps): ReactNode {
       </span>
       {isOpen ? (
         <div className={opened}>
-          <ActionContents actionID={props.record.id} />
+          <ActionContents actionID={props.record.id} shows="input-and-result" />
         </div>
       ) : null}
     </li>
