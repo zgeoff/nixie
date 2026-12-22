@@ -1011,3 +1011,165 @@ test('it reads the newest page no more when a read fails after the page hides', 
 
   expect(countReads()).toBe(before + 1);
 });
+
+test('it keeps Retry off while the read of how the last turn ended fails, and turns it on once a later try works', async () => {
+  const page = buildStubPage();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'agent.transcript': [
+      buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
+    ],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  await rendered.findByRole('button', { name: 'Retry' });
+
+  act(page.hide);
+
+  const failing = stub.hold('agent.transcript');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  const pendingBefore = timer.countPending();
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  failing.reject(new TypeError('Failed to fetch'));
+
+  // the wait before the next try has begun
+  await waitFor(() => {
+    expect(timer.countPending()).toBeGreaterThan(pendingBefore);
+  });
+
+  const isOffAfterFailure = rendered
+    .getByRole('button', { name: 'Retry' })
+    .hasAttribute('disabled');
+
+  stub.release('agent.transcript');
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(rendered.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+
+  expect(isOffAfterFailure).toBeTrue();
+});
+
+test('it keeps its buttons off while the read of what another tab forgot fails, and drops the words once a later try works', async () => {
+  const page = buildStubPage(false);
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const message = buildMockMessage({ text: 'The spare key is in the shed.' });
+
+  const stub = buildStubNixie({
+    'conversation.read': [message],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  await rendered.findByText('The spare key is in the shed.');
+
+  // nothing new and nothing forgotten yet
+  stub.updateValue('conversation.read', []);
+
+  // keeps the page catching up until the erasure has arrived
+  const transcript = stub.hold('agent.transcript');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  const countForgottenReads = () =>
+    stub.calls.filter((call) => pickField(call.input, 'forgotten') === true).length;
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await waitFor(() => {
+    expect(countForgottenReads()).toBe(1);
+  });
+
+  const failing = stub.hold('conversation.read');
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(countForgottenReads()).toBe(2);
+  });
+
+  failing.reject(new TypeError('Failed to fetch'));
+  transcript.resolve();
+
+  await rendered.findByText('The conversation did not load.', { exact: false });
+
+  const isOffAfterFailure = rendered
+    .getByRole('button', { name: 'Forget' })
+    .hasAttribute('disabled');
+
+  stub.release('conversation.read');
+
+  stub.updateValue('conversation.read', [
+    {
+      messageID: message.messageID,
+      atMs: message.atMs,
+      author: message.author,
+      state: 'forgotten',
+    },
+  ]);
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
+  });
+
+  expect({
+    isOffAfterFailure,
+    words: rendered.queryByText('The spare key is in the shed.'),
+  }).toStrictEqual({ isOffAfterFailure: true, words: null });
+});

@@ -11,7 +11,11 @@ import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
 function setupTest(isShownFirst = true) {
   const timer = buildStubTimer();
   const streams = buildLiveStreams();
-  const invalidate = mock<(eventKind: string | null) => Promise<void>>(() => Promise.resolve());
+
+  const invalidate = mock<(eventKind: string | null) => Promise<boolean>>(() =>
+    Promise.resolve(true),
+  );
+
   const page = buildStubPage(isShownFirst);
   const onRefused = mock<() => void>();
   const wake = { listeners: new Set<() => void>() };
@@ -460,8 +464,8 @@ test('it stops the 60 s reads while the page is hidden, and starts them again af
 
 test('it catches up from a hide until the stream has opened, and both the watched reads and the reads of its listeners have ended', async () => {
   const ctx = setupTest();
-  const watched = Promise.withResolvers<void>();
-  const heard = Promise.withResolvers<void>();
+  const watched = Promise.withResolvers<boolean>();
+  const heard = Promise.withResolvers<boolean>();
   const marks: boolean[] = [];
 
   ctx.invalidate.mockImplementation(() => watched.promise);
@@ -490,7 +494,7 @@ test('it catches up from a hide until the stream has opened, and both the watche
     expect(ctx.invalidate).toHaveBeenCalledOnce();
   });
 
-  watched.resolve();
+  watched.resolve(true);
 
   await new Promise((resolve) => {
     setImmediate(resolve);
@@ -498,7 +502,7 @@ test('it catches up from a hide until the stream has opened, and both the watche
 
   const beforeHeard = ctx.feed.isCatchingUp();
 
-  heard.resolve();
+  heard.resolve(true);
 
   await waitFor(() => {
     expect(ctx.feed.isCatchingUp()).toBeFalse();
@@ -526,7 +530,7 @@ test.each([
   },
 ])('it still catches up when $name before the reads end', async (row) => {
   const ctx = setupTest(false);
-  const watched = Promise.withResolvers<void>();
+  const watched = Promise.withResolvers<boolean>();
 
   ctx.invalidate.mockImplementation(() => watched.promise);
   ctx.holdOpen();
@@ -552,11 +556,78 @@ test.each([
     setImmediate(resolve);
   });
 
-  watched.resolve();
+  watched.resolve(true);
 
   await new Promise((resolve) => {
     setImmediate(resolve);
   });
 
   expect(ctx.feed.isCatchingUp()).toBeTrue();
+});
+
+test('it still catches up after a wake until the replacement stream has opened, when the old reads end first', async () => {
+  const ctx = setupTest(false);
+  const watched = Promise.withResolvers<boolean>();
+
+  ctx.invalidate.mockImplementationOnce(() => watched.promise);
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledOnce();
+  });
+
+  ctx.wake();
+  watched.resolve(true);
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  const beforeOpened = ctx.feed.isCatchingUp();
+
+  ctx.streams.opened[1]?.push({ kind: 'opened', headSeq: 0 });
+
+  await waitFor(() => {
+    expect(ctx.feed.isCatchingUp()).toBeFalse();
+  });
+
+  expect(beforeOpened).toBeTrue();
+});
+
+test('it stops trying a failed read again once the page hides', async () => {
+  const ctx = setupTest(false);
+
+  ctx.invalidate.mockImplementation(() => Promise.resolve(false));
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  const tries = ctx.invalidate.mock.calls.length;
+
+  ctx.page.hide();
+  ctx.timer.advance(120_000);
+
+  expect({
+    tries,
+    triesAfterHide: ctx.invalidate.mock.calls.length,
+    isCatchingUp: ctx.feed.isCatchingUp(),
+  }).toStrictEqual({ tries: 2, triesAfterHide: 2, isCatchingUp: true });
 });

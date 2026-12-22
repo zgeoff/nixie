@@ -39,7 +39,7 @@ export function useTurnTrouble(): TurnTrouble {
 
         return isStale
           ? readAgain(queryClient, buildActKey('agent.transcript'))
-          : Promise.resolve();
+          : Promise.resolve(true);
       }),
     [feed, queryClient],
   );

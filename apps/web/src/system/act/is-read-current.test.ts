@@ -1,0 +1,34 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { isReadCurrent } from './is-read-current.ts';
+
+test.each([
+  { name: 'worked', first: ['approval'], hasFailedSince: false, isCurrent: true },
+  {
+    name: 'failed after an earlier one worked',
+    first: ['approval'],
+    hasFailedSince: true,
+    isCurrent: false,
+  },
+  { name: 'failed and none ever worked', first: undefined, hasFailedSince: true, isCurrent: true },
+])('it answers $isCurrent for a watched read whose last try $name', async (row) => {
+  const queryClient = new QueryClient();
+
+  queryClient.setQueryData(['act', 'kernel.questions'], row.first);
+
+  const observer = new QueryObserver(queryClient, {
+    queryKey: ['act', 'kernel.questions'],
+    queryFn: () =>
+      row.hasFailedSince
+        ? Promise.reject(new Error('out of reach'))
+        : Promise.resolve(['approval']),
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  onTestFinished(observer.subscribe(() => {}));
+
+  await observer.refetch();
+
+  expect(isReadCurrent(queryClient, ['act', 'kernel.questions'])).toBe(row.isCurrent);
+});

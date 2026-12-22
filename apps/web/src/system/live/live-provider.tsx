@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { buildActKey } from '../act/build-act-query.ts';
+import { isReadCurrent } from '../act/is-read-current.ts';
 import { readAgain } from '../act/read-again.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
@@ -72,21 +73,29 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       onRefused: props.onRefused,
       subscribeToWake: subscribeToBrowserWake,
       invalidate: async (eventKind) => {
-        const reads = collectWatchedOperations(watches, eventKind).map((operation) => {
+        const reads = collectWatchedOperations(watches, eventKind).map(async (operation) => {
           if (eventKind !== null && batchedOperations.has(operation)) {
             batcher.schedule(operation);
 
-            return Promise.resolve();
+            return true;
           }
 
           if (eventKind === 'events.erased' && erasableOperations.has(operation)) {
-            return queryClient.resetQueries({ queryKey: buildActKey(operation) });
+            await queryClient.resetQueries({ queryKey: buildActKey(operation) });
+
+            return true;
           }
 
           return readAgain(queryClient, buildActKey(operation));
         });
 
-        await readNamesAfter(queryClient, reads, collectWatchedSubjectTypes(modules, eventKind));
+        const isCurrent = await readNamesAfter(
+          queryClient,
+          reads,
+          collectWatchedSubjectTypes(modules, eventKind),
+        );
+
+        return isCurrent;
       },
     });
   });
@@ -133,15 +142,18 @@ function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
   return true;
 }
 
-// A subject's name reads its module's shared reads, so it reads again only after them.
+// A subject's name reads its module's shared reads, so it reads again only after them. Answers whether
+// the page now shows what nixie holds, of both.
 async function readNamesAfter(
   queryClient: QueryClient,
-  reads: readonly Promise<void>[],
+  reads: readonly Promise<boolean>[],
   types: readonly string[],
-): Promise<void> {
-  await Promise.all(reads);
+): Promise<boolean> {
+  const current = await Promise.all(reads);
 
-  await Promise.all(
-    types.map((type) => queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) })),
-  );
+  const nameKeys = types.map((type) => buildSubjectNameKey(type));
+
+  await Promise.all(nameKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+
+  return current.every(Boolean) && nameKeys.every((key) => isReadCurrent(queryClient, key));
 }

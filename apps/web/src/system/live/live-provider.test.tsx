@@ -7,6 +7,7 @@ import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { LiveProvider } from './live-provider.tsx';
 
@@ -98,4 +99,63 @@ test('it still catches up when the end of your last answer replaces the read it 
   });
 
   expect({ isOffAtOnce, isOffBetween }).toStrictEqual({ isOffAtOnce: true, isOffBetween: true });
+});
+
+test('it keeps the buttons of an old approval off while the read of the approvals fails, and turns them on once a later try works', async () => {
+  const page = buildStubPage();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [buildMockQuestion()] });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const water = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(water).toBeEnabled();
+  });
+
+  act(page.hide);
+
+  const failing = stub.hold('kernel.questions');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  failing.reject(new TypeError('Failed to fetch'));
+
+  await rendered.findByText('What waits for you did not load.', { exact: false });
+
+  // The page turns its buttons on from this queue.
+  await new Promise<void>((resolve) => {
+    notifyManager.schedule(resolve);
+  });
+
+  const isOffAfterFailure = water.hasAttribute('disabled');
+
+  stub.release('kernel.questions');
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(water).toBeEnabled();
+  });
+
+  expect(isOffAfterFailure).toBeTrue();
 });

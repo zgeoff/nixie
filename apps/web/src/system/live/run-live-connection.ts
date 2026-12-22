@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/client';
 import type { LiveEvent, PageView } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { pickReconnectDelay } from './pick-reconnect-delay.ts';
+import { waitForDelay } from './wait-for-delay.ts';
 
 export interface LiveFollowInput {
   readonly afterSeq?: number;
@@ -29,6 +30,10 @@ export interface LiveConnectionOptions {
   // runs on each `opened` event, a reconnect included
   readonly onOpened: () => void;
   readonly onEvent: (event: LiveEvent) => void;
+
+  // runs as each attempt ends, before the next one starts, whether the page, a wake or a failure ended
+  // it, and may run more than once for one attempt
+  readonly onClosed: () => void;
 
   // runs after each attempt that the page did not end, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
@@ -62,11 +67,15 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 
     const attempt = watch.startAttempt();
 
+    attempt.addEventListener('abort', options.onClosed, { once: true });
+
     const connected = await readLiveStream(options, state, attempt);
 
     if (state.isRefused || attempt.aborted) {
       continue;
     }
+
+    options.onClosed();
 
     state.failures = connected ? 0 : state.failures + 1;
 
@@ -187,27 +196,4 @@ async function readLiveStream(
   }
 
   return reading.isConnected;
-}
-
-async function waitForDelay(
-  milliseconds: number,
-  startTimer: StartTimer,
-  signal: AbortSignal,
-): Promise<void> {
-  if (signal.aborted) {
-    return;
-  }
-
-  await new Promise<void>((resolve) => {
-    const stop = startTimer(resolve, milliseconds);
-
-    signal.addEventListener(
-      'abort',
-      () => {
-        stop();
-        resolve();
-      },
-      { once: true },
-    );
-  });
 }

@@ -1,23 +1,26 @@
+import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import type { LiveEvent, PageView } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { isRoutineEvent } from './is-routine-event.ts';
 import type { FollowLive, SubscribeToWake } from './run-live-connection.ts';
 import { runLiveConnection } from './run-live-connection.ts';
+import { waitForDelay } from './wait-for-delay.ts';
 
-type LiveListener = (event: LiveEvent) => Promise<void> | void;
+type LiveListener = (event: LiveEvent) => Promise<boolean> | void;
 
 export interface LiveFeed {
   // keeps the stream open until the returned function runs
   readonly retain: () => () => void;
 
   // sends each event to the listener until the returned function runs. A listener that reads after
-  // an event returns that read, and the page has caught up only once it ends.
+  // an event returns that read, which answers whether the page now shows what nixie holds. While the
+  // page catches up, a listener that answers false hears the event again after a wait.
   readonly subscribe: (onEvent: LiveListener) => () => void;
   readonly isAvailable: () => boolean;
   readonly subscribeToAvailability: (onChange: () => void) => () => void;
 
   // whether the page may show an old state, from when it leaves the screen until it is back, its
-  // stream has opened and every read since has ended
+  // stream has opened and every read since has brought what nixie holds
   readonly isCatchingUp: () => boolean;
   readonly subscribeToCatchUp: (onChange: () => void) => () => void;
 }
@@ -26,9 +29,9 @@ export interface LiveFeedOptions {
   readonly follow: FollowLive;
   readonly startTimer: StartTimer;
 
-  // reads again what watches an event of this kind, or every watched read for null, and settles
-  // once the reads end
-  readonly invalidate: (eventKind: string | null) => Promise<void>;
+  // reads again what watches an event of this kind, or every watched read for null, and answers once
+  // the reads end whether the page now shows what nixie holds
+  readonly invalidate: (eventKind: string | null) => Promise<boolean>;
   readonly page: PageView;
   readonly onRefused: () => void;
   readonly subscribeToWake: SubscribeToWake;
@@ -36,10 +39,12 @@ export interface LiveFeedOptions {
 
 const unavailableAfterFailures = 3;
 
-// One return to the screen: whether its stream is open, and how many reads still run.
+// One stream's part in catching up: whether it is open, and how many reads still run or wait to try
+// again. Its end aborts it, because what came after it broke is known only to the next stream's reads.
 interface CatchUp {
   isOpened: boolean;
   reads: number;
+  readonly controller: AbortController;
 }
 
 interface FeedState {
@@ -59,7 +64,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     controller: null,
     isAvailable: true,
     stopFallback: null,
-    catchUp: options.page.isShown() ? null : { isOpened: false, reads: 0 },
+    catchUp: options.page.isShown() ? null : startCatchUp(),
   };
 
   const listeners = new Set<LiveListener>();
@@ -67,9 +72,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const catchUpListeners = new Set<() => void>();
 
   // A read that starts while the page catches up counts, whatever started it, because it may replace
-  // one that then ends early.
-  const watchRead = async (read: Promise<void> | void): Promise<void> => {
+  // one that then ends early. One that fails tries again, because the page still shows an old state.
+  const watchRead = async (read: () => Promise<boolean> | void): Promise<void> => {
     const catchUp = state.catchUp;
+    const first = read();
 
     if (catchUp === null) {
       return;
@@ -77,7 +83,16 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
     catchUp.reads += 1;
 
-    await Promise.allSettled([read]);
+    const signal = catchUp.controller.signal;
+    let isCurrent = (await first) !== false;
+
+    for (let failures = 0; !isCurrent && !signal.aborted; failures += 1) {
+      await waitForDelay(pickRetryDelay(failures), options.startTimer, signal);
+
+      if (!signal.aborted) {
+        isCurrent = (await read()) !== false;
+      }
+    }
 
     catchUp.reads -= 1;
 
@@ -88,6 +103,11 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         listener();
       }
     }
+  };
+
+  const renewCatchUp = (): void => {
+    state.catchUp?.controller.abort();
+    state.catchUp = startCatchUp();
   };
 
   const setAvailable = (isAvailable: boolean): void => {
@@ -122,7 +142,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       onHidden: () => {
         const wasCatchingUp = state.catchUp !== null;
 
-        state.catchUp = { isOpened: false, reads: 0 };
+        renewCatchUp();
 
         // The fallback reads stop with the page off screen. The next failed attempt after its return
         // starts them again.
@@ -141,23 +161,25 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
           state.catchUp.isOpened = true;
         }
 
-        void watchRead(options.invalidate(null));
+        void watchRead(() => options.invalidate(null));
       },
       onEvent: (event) => {
         if (event.kind === 'event' && !isRoutineEvent(event.event)) {
-          void watchRead(options.invalidate(event.event.eventKind));
+          const eventKind = event.event.eventKind;
+
+          void watchRead(() => options.invalidate(eventKind));
         }
 
         for (const listener of listeners) {
-          void watchRead(listener(event));
+          void watchRead(() => listener(event));
+        }
+      },
+      onClosed: () => {
+        if (state.catchUp !== null) {
+          renewCatchUp();
         }
       },
       onAttempt: (failures) => {
-        // the reads since the stream opened may miss what came after it broke
-        if (state.catchUp !== null) {
-          state.catchUp.isOpened = false;
-        }
-
         if (failures >= unavailableAfterFailures) {
           setAvailable(false);
         }
@@ -222,6 +244,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
   };
+}
+
+function startCatchUp(): CatchUp {
+  return { isOpened: false, reads: 0, controller: new AbortController() };
 }
 
 // While live updates are unavailable, the client reads every watched read again on this period.

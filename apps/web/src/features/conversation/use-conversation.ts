@@ -231,6 +231,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       }
     });
 
+    // A view that ended has nothing old to show, so its failed read needs no other try.
     const unsubscribe = feed.subscribe(async (event) => {
       if (event.kind === 'opened') {
         apply({ kind: 'opened' });
@@ -241,10 +242,16 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
           apply({ kind: 'preview', preview: event.preview });
         }
       } else if (isConversationMessage(event.event)) {
-        await readOn();
+        const hasMessages = await runSafely(catchUpMessages, isOnScreen);
+
+        return hasMessages || state.isStopped;
       } else if (event.event.eventKind === erasedEventKind) {
-        await runSafely(readForgotten, isOnScreen);
+        const hasForgotten = await runSafely(readForgotten, isOnScreen);
+
+        return hasForgotten || state.isStopped;
       }
+
+      return true;
     });
 
     return () => {
