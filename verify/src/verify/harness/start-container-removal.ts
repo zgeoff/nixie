@@ -19,6 +19,7 @@ export interface RemovalPlan {
 export function startContainerRemoval(plan: RemovalPlan): () => Promise<void> {
   const removal = Bun.spawn([process.execPath, import.meta.path, plan.folder, plan.dataPath], {
     detached: true,
+    cwd: plan.folder,
     env: plan.env,
     stdin: 'pipe',
     stdout: 'ignore',
@@ -92,7 +93,11 @@ if (import.meta.main) {
   // ends when the harness closes its side, or dies
   await Bun.stdin.text();
 
-  const isRemoved = await runRemoval(folder, dataPath);
+  // a Docker that never answers holds an attempt open past its own deadline
+  const isRemoved = await Promise.race([
+    runRemoval(folder, dataPath),
+    Bun.sleep(giveUpAfterMs + retryEveryMs).then(() => false),
+  ]);
 
   const exitCode = isRemoved ? 0 : 1;
 
