@@ -424,11 +424,9 @@ export interface ModelProvider {
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 
-export type HarnessCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+// Sends a harness's request, with the credential added on the way out.
+export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
-// One adapter per harness; model APIs are settings of a harness.
-export interface Harness {
-  readonly provider: () => ModelProvider;
-  readonly check: () => Promise<HarnessCheck>;
-  readonly stop: () => Promise<void>;
-}
+// One adapter per harness; model APIs are settings of a harness. A harness sees no credential, and
+// send is its only way out. It refuses a profile it can't run as it is built, by throwing.
+export type Harness<Profile> = (profile: Profile, send: SendOut) => ModelProvider;
