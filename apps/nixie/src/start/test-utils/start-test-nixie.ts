@@ -36,8 +36,8 @@ export interface TestNixiePlan {
   readonly network?: WaysOut;
 }
 
-// Starts the standard distribution as nixie start does, with what the test adds to its plan. A
-// child process can call it too, so nothing here registers a cleanup: the caller stops the host.
+// Starts the standard distribution as nixie start does, with what the test adds to its plan.
+// Nothing here registers a cleanup: the caller stops the host.
 export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
   const network = plan.network;
 
