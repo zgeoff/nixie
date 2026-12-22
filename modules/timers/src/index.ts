@@ -1,6 +1,6 @@
 export { buildTimerSetDraft } from './timers/build-timer-set-draft.ts';
 export { timerSubjectType } from './constants.ts';
-export type { DueResult } from './types.ts';
+export type { DueResult, PostponeRefusal } from './types.ts';
 export { checkSchedule } from './schedule/check-schedule.ts';
 
 export {
@@ -10,6 +10,7 @@ export {
   type SkipReason,
 } from './schedule/pick-due-fire.ts';
 
+export type { ReadZone } from './repeats/write-repeat-armed.ts';
 export { pickNextFire } from './schedule/pick-next-fire.ts';
 export { parseTiming } from './schedule/parse/parse-timing.ts';
 export type { NextFire, Schedule, Timing } from './schedule/types.ts';

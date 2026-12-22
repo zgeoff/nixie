@@ -1,6 +1,7 @@
 import type { ServiceContext } from '@heynixie/kernel';
 import { z } from 'zod';
 import { timerSubjectType } from '../constants.ts';
+import type { TimersOptions } from '../service/create-timers-service.ts';
 import { timers } from '../service/timers.ts';
 
 // One timer as a test reads it. Its key starts with the feature that set it.
@@ -36,8 +37,8 @@ interface TimerHost {
 
 // The real timers service for a feature's tests, with what it keeps in reach. A test moves the
 // clock and then calls run, as the worker would at that time.
-export function buildTimerBench(host: () => TimerHost) {
-  const service = timers.create();
+export function buildTimerBench(host: () => TimerHost, options: TimersOptions = {}) {
+  const service = timers.create(options);
   const owner = service.owner;
 
   if (owner === undefined) {

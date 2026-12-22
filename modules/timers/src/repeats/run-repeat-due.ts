@@ -1,7 +1,8 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { pickDueFire } from '../schedule/pick-due-fire.ts';
+import { readTimer } from '../timers/read-timer.ts';
 import type { HandlerOutcome, TimersScope } from '../types.ts';
-import { readRepeatContent } from './read-repeat.ts';
+import { readRepeat, readRepeatContent } from './read-repeat.ts';
 import type { RepeatRow } from './read-repeat.ts';
 import { writeRepeatArmed } from './write-repeat-armed.ts';
 import type { ReadZone } from './write-repeat-armed.ts';
@@ -17,6 +18,9 @@ export interface RepeatDue {
 
   // The armed timer's time, which the user may have moved.
   readonly dueAtMs: number;
+
+  // The event that armed it, which tells whether the feature changed the repeat as it ran.
+  readonly setEventID: string;
   readonly run: (fired: FiredTime) => Promise<HandlerOutcome>;
 }
 
@@ -38,7 +42,7 @@ export async function runRepeatDue(
   const step = pickDueFire({
     key: repeat.key,
     timing: { schedule: content.schedule },
-    afterMs: repeat.after_ms,
+    afterMs: pickCountedFromMs(repeat),
     zone,
     nowMs: tx.nowMs,
   });
@@ -67,7 +71,13 @@ export async function runRepeatDue(
       })
     : DONE;
 
-  if (outcome.kind === 'returned' && outcome.value.kind === 'done') {
+  if (outcome.kind === 'threw' || outcome.value.kind === 'retry') {
+    return outcome;
+  }
+
+  const isStillArmed = await probeStillArmed(tx, due);
+
+  if (isStillArmed) {
     await writeRepeatArmed(tx, readZone, {
       repeat,
       ...content,
@@ -77,4 +87,24 @@ export async function runRepeatDue(
   }
 
   return outcome;
+}
+
+// Arming passed over each time before the armed one, such as a local date that fired in another zone,
+// so none of them was missed. A time the user moved stays when the zone changes, and then the armed
+// time is one of the old zone's.
+function pickCountedFromMs(repeat: RepeatRow): number {
+  return repeat.slot_ms === null || repeat.is_postponed === 1
+    ? repeat.after_ms
+    : repeat.slot_ms - 1;
+}
+
+// Whether the repeat still holds the timer that came due. A feature that cancelled the repeat, set it
+// again or moved its time as it ran has chosen what comes next.
+async function probeStillArmed(tx: WriteTx<TimersScope>, due: RepeatDue): Promise<boolean> {
+  const repeat = await readRepeat(tx.db, due.repeat.key);
+
+  const timer =
+    typeof repeat?.timer_key === 'string' ? await readTimer(tx.db, repeat.timer_key) : undefined;
+
+  return timer?.setEventID === due.setEventID;
 }

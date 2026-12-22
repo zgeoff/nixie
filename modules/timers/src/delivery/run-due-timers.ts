@@ -110,7 +110,7 @@ async function writeDelivery(
   const outcome =
     repeat === undefined
       ? await runHandler(tx, ports.deliver, handler, due)
-      : await runRepeat(tx, ports, { repeat, handler, due });
+      : await runRepeat(tx, ports, { repeat, handler, due, setEventID: delivered.setEventID });
 
   const after = await readTimer(tx.db, key);
 
@@ -167,6 +167,7 @@ interface DueRepeat {
   readonly repeat: RepeatRow;
   readonly handler: DueHandler;
   readonly due: Due;
+  readonly setEventID: string;
 }
 
 // The repeat arms its next time only when this one is over, so a try that waits is tried again.
@@ -178,6 +179,7 @@ function runRepeat(
   return runRepeatDue(tx, ports.readZone, {
     repeat: dueRepeat.repeat,
     dueAtMs: dueRepeat.due.dueAtMs,
+    setEventID: dueRepeat.setEventID,
     run: (fired) =>
       runHandler(tx, ports.deliver, dueRepeat.handler, { ...dueRepeat.due, ...fired }),
   });

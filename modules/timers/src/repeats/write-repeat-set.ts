@@ -15,6 +15,8 @@ export async function writeRepeatSet(
 ): Promise<NextTime> {
   const existing = await readRepeat(tx.db, draft.key);
 
+  const afterMs = Math.min(draft.afterMs ?? tx.nowMs, tx.nowMs);
+
   if (typeof existing?.timer_key === 'string') {
     await writeTimerCancel(tx, existing.timer_key);
   }
@@ -23,7 +25,7 @@ export async function writeRepeatSet(
     kind: repeatEventKinds.set,
     subject: { type: repeatSubjectType, id: draft.key },
     references: buildTimerReferences(draft.copies),
-    clear: { topic: draft.topic, afterMs: tx.nowMs },
+    clear: { topic: draft.topic, afterMs },
     payload: { schedule: z.json().parse(draft.schedule), payload: draft.payload },
   });
 
@@ -36,7 +38,7 @@ export async function writeRepeatSet(
     },
     schedule: draft.schedule,
     payload: draft.payload,
-    afterMs: tx.nowMs,
+    afterMs,
     reason: 'set',
   });
 }

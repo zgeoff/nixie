@@ -40,6 +40,9 @@ export interface Timers {
   // Moves the next time later, and keeps the ones after it.
   readonly postpone: WiredPort<[key: string, untilMs: number], PostponeResult>;
 
+  // Why postpone would refuse now, or null.
+  readonly checkPostpone: WiredReadPort<[key: string, untilMs: number], PostponeRefusal | null>;
+
   // The next times of a repeat, the soonest first.
   readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
 }
@@ -51,6 +54,10 @@ export interface RepeatDraft {
   readonly schedule: RepeatSchedule;
   readonly payload: JsonObject;
   readonly copies?: SubjectRef;
+
+  // The time the schedule counts from; now when left out, and never later. Only an import passes an
+  // earlier one, so a time missed while the import ran still comes.
+  readonly afterMs?: number;
 }
 
 // null: the schedule has no time left.
@@ -62,10 +69,14 @@ export type SkipResult =
   | ({ readonly kind: 'skipped'; readonly skippedMs: number } & NextTime)
   | { readonly kind: 'not-pending' };
 
-// too-far: at or past the time after it, where skipping says what is meant.
-export type PostponeResult =
-  | { readonly kind: 'postponed' }
-  | { readonly kind: 'not-later' | 'too-far' | 'not-pending' };
+export type PostponeResult = { readonly kind: 'postponed' } | PostponeRefusal;
+
+// not-later: at or before the next time by the schedule, wherever that was moved to. too-far: at or
+// past the time after it, where skipping says what is meant.
+export type PostponeRefusal =
+  | { readonly kind: 'not-pending' | 'past' }
+  | { readonly kind: 'not-later'; readonly nextAtMs: number }
+  | { readonly kind: 'too-far'; readonly followingAtMs: number };
 
 export interface Due {
   readonly key: string;

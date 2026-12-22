@@ -5,6 +5,7 @@ import type {
   Due,
   DueResult,
   NextTime,
+  PostponeRefusal,
   PostponeResult,
   RepeatDraft,
   SetTimer,
@@ -22,6 +23,11 @@ export interface FeatureTimers {
   readonly repeat: (wired: WiredTx, repeat: Omit<RepeatDraft, 'topic'>) => Promise<NextTime>;
   readonly skip: (wired: WiredTx, key: string) => Promise<SkipResult>;
   readonly postpone: (wired: WiredTx, key: string, untilMs: number) => Promise<PostponeResult>;
+  readonly checkPostpone: (
+    wired: WiredRead,
+    key: string,
+    untilMs: number,
+  ) => Promise<PostponeRefusal | null>;
   readonly readNext: (wired: WiredRead, key: string, count: number) => Promise<readonly number[]>;
 }
 
@@ -77,6 +83,8 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
       }),
     skip: (wired, key) => getInstalled().ports.skip(wired, toKey(key)),
     postpone: (wired, key, untilMs) => getInstalled().ports.postpone(wired, toKey(key), untilMs),
+    checkPostpone: (wired, key, untilMs) =>
+      getInstalled().ports.checkPostpone(wired, toKey(key), untilMs),
     readNext: (wired, key, count) => getInstalled().ports.readNext(wired, toKey(key), count),
     [useKey]: {
       bind: (binding) => {
