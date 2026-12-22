@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.179.3](https://github.com/zgeoff/nixie/compare/v0.179.2...v0.179.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update pi-ai to 1.11.0 for claude opus 5.6 ([#2265](https://github.com/zgeoff/nixie/issues/2265)) ([bb06bec](https://github.com/zgeoff/nixie/commit/bb06bec7ba33858836f0dcc4274a0d0dfec07dc0))
+
 ## [0.179.2](https://github.com/zgeoff/nixie/compare/v0.179.1...v0.179.2) (2026-12-17)
 
 
