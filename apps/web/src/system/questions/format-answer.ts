@@ -1,5 +1,6 @@
 import { P, isMatching, match } from 'ts-pattern';
 import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { isBegunStop } from './is-begun-stop.ts';
 import type { AnswerResult, AnsweredResult } from './types.ts';
 
@@ -69,6 +70,10 @@ function formatChoiceResult(result: AnsweredResult, choice: string): string {
 
 function formatResult(result: AnsweredResult): string {
   return match(result)
+    .with(
+      { kind: 'done', value: { mayLeaveQuotes: true } },
+      () => `Approved. nixie ran it. ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}`,
+    )
     .with({ kind: 'done' }, () => 'Approved. nixie ran it.')
     .with({ kind: 'rejected' }, () => 'Rejected. nixie did not run it.')
     .with({ kind: 'sending' }, () => 'Approved. nixie is sending it.')

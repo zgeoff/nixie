@@ -64,7 +64,7 @@ export async function resolveLateWords(
 
   const actionID = await readActionID(options, late.result);
 
-  const isPrivate = 'isPrivate' in late.result && late.result.isPrivate === true;
+  const isPrivate = 'isPrivate' in late.result && late.result.isPrivate;
   const result = isPrivate ? PRIVATE_TEXT : (renderSent(late.result) ?? outcome.text);
 
   const lines = [
