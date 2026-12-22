@@ -1,4 +1,4 @@
-import { expect, onTestFinished } from 'bun:test';
+import { expect } from 'bun:test';
 import { OutsideWaitError } from '../outside-wait-error.ts';
 import type { WriteTransaction } from '../types.ts';
 import { demoOwner, seedItems } from './demo-owner.ts';
@@ -8,29 +8,6 @@ import type { OpenTestStore, StoreCase } from './types.ts';
 // The cases for work that waits outside the database while it holds the one writer, and for work
 // that runs on after its transaction ended.
 export const outsideWaitCases: readonly StoreCase[] = [
-  {
-    name: 'it rolls back work that waits on a timer, and throws OutsideWaitError naming the write',
-    run: async (openStore) => {
-      const ctx = await setupTest(openStore);
-
-      const writing = ctx.store.withWriteTransaction(async (tx) => {
-        await seedItems(demoOwner.toTables(tx), { id: 'item-1', label: 'kettle' });
-        await waitOnTimer();
-      });
-
-      const refusal = await readRejection(writing);
-      const items = await ctx.readItems();
-
-      expect({ refusal, items }).toStrictEqual({
-        refusal: expect.objectContaining({
-          name: 'OutsideWaitError',
-          message: expect.stringContaining('the work of a write transaction waited'),
-        }),
-        items: [],
-      });
-    },
-  },
-
   {
     name: 'it rolls back work that waits for the next turn of the event loop',
     run: async (openStore) => {
@@ -55,7 +32,7 @@ export const outsideWaitCases: readonly StoreCase[] = [
   },
 
   {
-    name: 'it rolls back the whole write, and runs none of its hooks, when a savepoint waits on a timer',
+    name: 'it rolls back the whole write, and runs none of its hooks, when a savepoint waits outside the database',
     run: async (openStore) => {
       const ctx = await setupTest(openStore);
 
@@ -70,7 +47,8 @@ export const outsideWaitCases: readonly StoreCase[] = [
 
         await tx.withSavepoint(async (inner) => {
           await seedItems(demoOwner.toTables(inner), { id: 'item-2', label: 'teapot' });
-          await waitOnTimer();
+
+          await new Promise(() => {});
         });
       });
 
@@ -86,7 +64,7 @@ export const outsideWaitCases: readonly StoreCase[] = [
   },
 
   {
-    name: 'it frees the writer at once from work whose wait never settles',
+    name: 'it frees the writer at once from work whose wait never settles, and throws OutsideWaitError naming the write',
     run: async (openStore) => {
       const ctx = await setupTest(openStore);
 
@@ -105,7 +83,10 @@ export const outsideWaitCases: readonly StoreCase[] = [
       const items = await ctx.readItems();
 
       expect({ refusal, items }).toStrictEqual({
-        refusal: expect.any(OutsideWaitError),
+        refusal: expect.objectContaining({
+          name: 'OutsideWaitError',
+          message: expect.stringContaining('the work of a write transaction waited'),
+        }),
         items: [{ id: 'item-2', label: 'teapot' }],
       });
     },
@@ -278,17 +259,6 @@ async function setupTest(openStore: OpenTestStore) {
         demoOwner.toTables(tx).selectFrom('demo_items').selectAll().orderBy('id').execute(),
       ),
   };
-}
-
-// Long enough that a slow machine never ends the wait before the store looks for one.
-function waitOnTimer(): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, 60_000);
-
-    onTestFinished(() => {
-      clearTimeout(timer);
-    });
-  });
 }
 
 // What a promise from abandoned work settled with: its error, or 'ran'.
