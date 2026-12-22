@@ -33,8 +33,10 @@ bun verify model received --text '42 herons'
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.
 
-To forget a run, first queue one that sends a file, as the [files map](feature-files.md) says. Press
-"Forget" on the file's message by ref, then:
+To forget a run, first queue one that sends a file, as the [files map](feature-files.md) says. Read
+the run's ID with the first query below, and its events in the log with
+`db query "select kind, erased, payload is null as is_empty from events_log where subject_id = '<run ID>'"`.
+Press "Forget" on the file's message by ref, forget the run, and read its events once more:
 
 ```wringer
 bun verify db query "select run_id from code_runs"

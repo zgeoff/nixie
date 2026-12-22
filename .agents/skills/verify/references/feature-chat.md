@@ -8,6 +8,9 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: while a turn runs, a collapsed group such as "Used 1 tool" stands above the reply.
+- stop: while a turn runs, the button "Stop" stands beside "Send". A stopped turn says "You stopped
+  this turn."
+- crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
   an alert with the button "Retry" stands above the composer.
 - forget: each message and reply has a "Forget" button, which asks you to confirm with "Forget for
@@ -51,17 +54,37 @@ bun verify model received --text 'Where did the heron go?'
 
 To see a failed turn, send a message with no reply queued. Then queue a reply, and press "Retry".
 
-To forget a message, press its "Forget" by ref, then "Forget for good". Read the page, then the
-erasure beyond it:
+To stop a turn, make one that lasts. Start the run with `NIXIE_VERIFY_CODE=1`, which needs Docker.
+Queue a program that sleeps, and press "Stop" while it runs:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"sleep 40"}' --text 'The long program is done.'
+bun verify browser type --role textbox --name Message --value 'Run the long program.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'button "Stop"'
+bun verify browser click --role button --name Stop
+bun verify browser snapshot --until-text 'You stopped this turn.'
+bun verify conversation turn
+```
+
+To crash nixie in the middle of a turn, queue and send the same program. While the page shows
+"Stop", end nixie with `kill -9`, as the [sign-in map](feature-sign-in.md) says. The harness starts
+it again. Wait for the closing reply, and read in `conversation turn` how the call that was running
+ended, and that your message was answered once.
+
+To forget a message, find it in `data.records` of `conversation turn`, and read its event in the log
+with
+`db query "select kind, erased, payload is null as is_empty from events_log where seq = <sequence>"`.
+Press the message's "Forget" by ref, then "Forget for good", and read the same event again:
 
 ```wringer
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'forgotten'
-bun verify db query "select kind from events_log where kind like '%erased%' order by seq desc limit 3"
 ```
 
 ## Gotchas
 
 - `conversation turn` reads only the records since `use --feature`, so run `use` before you send.
+- A turn you stop leaves its closing reply in the queue, and your next message takes it.
 - The tool group goes from the page after a reload. Read the turn's calls in `conversation turn`.
 - Only the user can forget a message: the model has no tool for it, so no reply can ask to.

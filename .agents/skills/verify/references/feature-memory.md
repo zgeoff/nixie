@@ -45,13 +45,14 @@ bun verify browser click --role link --name 'a scripted note'
 bun verify browser snapshot --until-text 'The user keeps bees on the allotment.'
 ```
 
-Forget it with the buttons, then search again, and read the erasure beyond the page:
+Read the item's short ID, such as `mem_4k2p`, and its events in the log, with the query for a forget
+in [Drive this app](../SKILL.md#drive-this-app). Forget the item with the buttons, search again, and
+read its events once more:
 
 ```wringer
 bun verify browser click --role button --name Forget
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
-bun verify db query "select operation, state from kernel_actions where operation = 'memory.forget' order by asked_at_ms desc limit 1"
 ```
 
 To undo a save, save another item, open its notice with "View", and press "Undo". The notice then

@@ -104,6 +104,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   1,440 minutes at a time. Only `up --restart` sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
+- To check that a forget erased an item, read the item's events in the log before and after it, by
+  the item's short ID:
+  `db query "select kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where short_id = '<short ID>'"`.
+  An erased event keeps its row and loses its payload, which held the text.
 - Click an entry or one of several buttons with the same name by its ref, from the last
   `browser snapshot`: `browser click --ref <ref>`.
 

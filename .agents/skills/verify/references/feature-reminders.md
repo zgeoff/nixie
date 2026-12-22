@@ -11,6 +11,8 @@ reminder that waits on the reminders page, and can cancel it there.
 - ended: "Show delivered and cancelled reminders" adds the others.
 - due: the conversation shows the reminder's words after "nixie · reminders", with the time it was
   set for.
+- reschedule: the model can move a reminder that still waits to another time. Can't be driven: no
+  flag of `script-reply` calls `reminders_reschedule`, and the page has no button for it.
 - cancel: a cancelled reminder leaves the list and never comes due.
 
 ## How a user reaches it

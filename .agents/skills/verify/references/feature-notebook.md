@@ -45,7 +45,9 @@ bun verify browser click --role checkbox --name 'Show retired notes'
 bun verify browser snapshot --until-text 'Boiler notes'
 ```
 
-Forget the note from its page, and read the erasure beyond it:
+Read the note's events in the log by its ID, with the query for a forget in
+[Drive this app](../SKILL.md#drive-this-app). Forget the note from its page, and read its events
+once more:
 
 ```wringer
 bun verify browser click --role link --name 'Boiler notes'
@@ -53,7 +55,6 @@ bun verify browser click --role button --name 'Forget this note'
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'The note is forgotten.'
-bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
 ```
 
 ## Gotchas
