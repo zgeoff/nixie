@@ -78,37 +78,3 @@ test('it shows the latest reason of a worker within a minute, though no event te
 
   expect(row).not.toHaveTextContent('the disk is full');
 });
-
-test('it reads nothing again each minute while nothing on the list can change its reason', async () => {
-  const timer = buildStubTimer();
-
-  const stub = buildStubNixie({
-    'kernel.status': {
-      holds: [],
-      failing: [
-        {
-          worker: 'garden-beds',
-          times: 1,
-          sinceMs: 0,
-          reason: 'the index is full',
-          untilRestart: true,
-        },
-      ],
-      leftOut: [],
-    },
-  });
-
-  const rendered = render(<FailuresPage />, {
-    nixie: { ...stub.nixie, startTimer: timer.startTimer },
-  });
-
-  await rendered.findByText(/the index is full/u);
-
-  await act(async () => {
-    timer.advance(60_000);
-
-    await Promise.resolve();
-  });
-
-  expect(stub.calls).toStrictEqual([{ operation: 'kernel.status', input: {} }]);
-});

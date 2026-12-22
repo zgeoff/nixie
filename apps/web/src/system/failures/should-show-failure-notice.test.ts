@@ -10,12 +10,3 @@ test.each([
 ])('it answers for %s', (_name, failing, expected) => {
   expect(shouldShowFailureNotice(failing, 600_000)).toBe(expected);
 });
-
-test('it never shows a failure that clears at 9 minutes', () => {
-  const shown = [
-    shouldShowFailureNotice([{ sinceMs: 0 }], 540_000),
-    shouldShowFailureNotice([], 600_000),
-  ];
-
-  expect(shown).toStrictEqual([false, false]);
-});

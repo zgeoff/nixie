@@ -15,11 +15,8 @@ export function FailuresPage(): ReactNode {
   const failing = status.data?.failing ?? [];
 
   // A try that fails for a new reason writes no event, so the page in view reads the list again.
-  // An index that stopped is never tried again, so its reason stays.
   useEachMinute(() => {
-    const canChange = failing.some((entry) => entry.untilRestart !== true);
-
-    if (canChange && globalThis.document.visibilityState === 'visible') {
+    if (globalThis.document.visibilityState === 'visible') {
       void status.refetch();
     }
   });
