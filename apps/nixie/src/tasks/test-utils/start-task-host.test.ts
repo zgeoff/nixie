@@ -677,6 +677,29 @@ test('it offers one card for the rules of a task, and takes them back once the t
   });
 });
 
+test('it offers the rules of a task that was given everything a task may use', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
+
+  await ctx.act('rules.change', { kind: 'write', body: own });
+
+  const created = await ctx.act('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+  });
+
+  expect(created).toMatchObject({
+    rules: {
+      changes: expect.arrayContaining([
+        expect.stringContaining('Add the rule `yard.plant in this task`: **Allow**'),
+        expect.stringContaining('Add the rule `shed.paint in this task`: **Allow**'),
+      ]),
+    },
+  });
+});
+
 test('it tells the conversation when the task can no longer start on its own', async () => {
   const ctx = await startTaskHost();
 
