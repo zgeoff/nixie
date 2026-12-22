@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
+import { OpenTurnContext } from './open-turn-context.ts';
 import { OutboxProvider } from './outbox-provider.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
@@ -283,6 +286,53 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   });
 
   streams.opened[1]?.push(started);
+
+  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+});
+
+test('it shows Stop on a page that opens after the stream told of the turn', async () => {
+  const streams = buildLiveStreams();
+  const page = Promise.withResolvers<{ default: typeof Conversation }>();
+  const Page = lazy(() => page.promise);
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ConversationProvider onSignedOut={() => {}}>
+        <Suspense
+          fallback={
+            <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
+          }
+        >
+          <Page />
+        </Suspense>
+      </ConversationProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await rendered.findByText('none');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  await rendered.findByText('turn-1');
+
+  page.resolve({ default: Conversation });
 
   await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
 });

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import { buildActQuery } from '../../system/act/build-act-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
@@ -12,6 +12,7 @@ import { applyConversationChange, emptyLiveConversation } from './apply-conversa
 import { conversationThreadID, erasedEventKind } from './constants.ts';
 import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
+import { OpenTurnContext } from './open-turn-context.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
 import { readMessagesSince } from './read-messages-since.ts';
 import type { EndedTurn, Message, TurnPreview } from './types.ts';
@@ -52,7 +53,13 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
   const feed = useLiveFeed();
   const isLiveUnavailable = useLiveUnavailable();
   const youID = useActors().youID;
-  const [live, setLive] = useState<LiveConversation>(emptyLiveConversation);
+  const openTurnID = use(OpenTurnContext);
+
+  // The page may show after the stream told of the turn, and the stream tells of it once.
+  const [live, setLive] = useState<LiveConversation>(() => ({
+    ...emptyLiveConversation,
+    turn: openTurnID === null ? null : { turnID: openTurnID, text: '', calls: [] },
+  }));
 
   const [earlier, setEarlier] = useState<Earlier>({
     messages: [],
