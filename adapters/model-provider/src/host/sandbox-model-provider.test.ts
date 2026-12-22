@@ -149,7 +149,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
       return events;
     })();
 
-    return { done, state };
+    return { done, state, events };
   };
 
   return {
@@ -700,14 +700,15 @@ test('it takes the kill count from before the guest from the sandbox, and reads 
   const ctx = setupTest([]);
   const steps: string[] = [];
 
-  await ctx.readEvents(() =>
+  const reading = ctx.readStream(() =>
     Promise.resolve({
-      ...ctx.buildFakeChannel([]),
-      send: () => {
-        steps.push('request');
+      ...ctx.buildChannel({
+        onSend: (type) => {
+          steps.push(type);
 
-        return Promise.resolve();
-      },
+          return Promise.resolve();
+        },
+      }),
       memory: {
         limitMiB: 512,
         killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
@@ -720,7 +721,19 @@ test('it takes the kill count from before the guest from the sandbox, and reads 
     }),
   );
 
-  expect(steps).toStrictEqual(['request', 'read']);
+  await ctx.writeGuestFrame({ request: 0, kind: 'text-delta', text: 'Pe' });
+
+  await waitFor(() => {
+    expect(reading.events).toHaveLength(1);
+  });
+
+  steps.push('closed');
+
+  await ctx.closeGuest();
+
+  await reading.done;
+
+  expect(steps).toStrictEqual(['request', 'closed', 'read']);
 });
 
 test("it keeps the guest's own failure as it is when the kill count rose", async () => {

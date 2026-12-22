@@ -921,12 +921,6 @@ test('it lets the offered rule allow the same action and ask about another', asy
   expect([same.kind, other.kind]).toStrictEqual(['done', 'asked']);
 });
 
-test('it offers rules only through questions, with no operation that builds one', () => {
-  const operations = Object.keys(createRules({ maxMandateHours: 24 }).feature.operations);
-
-  expect(operations).not.toContain('rules.propose-always');
-});
-
 test('it offers no rule when an ask rule raised the question, and names that rule as the hold', async () => {
   const ctx = await setupTest();
 

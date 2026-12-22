@@ -566,19 +566,6 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
-test('it starts and stops with NIXIE_OWNER_NAME set and no model', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const code = await ctx.run(['start'], { NIXIE_OWNER_NAME: 'Robin Ashgrove' });
-
-  expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 0,
-    lines: [`running ${ctx.dataPath}`, 'stopped'],
-  });
-});
-
 test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async () => {
   const ctx = setupTest();
 

@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { SANDBOX_KINDS } from './constants.ts';
@@ -195,7 +195,7 @@ test('it opens no more disposable sandboxes at once than the slots, and the next
 
   const third = runs.open();
 
-  await ctx.readNotes();
+  await waitForQuiet();
 
   const heldBefore = ctx.fake.held.size;
 

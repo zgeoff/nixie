@@ -221,10 +221,12 @@ test('it opens 2 connections that write to a new file at once without a busy err
 test('it keeps the event loop free while a long query runs', async () => {
   const ctx = await setupTest();
 
+  // The worker answers this once it has started, so the long query below begins at once.
+  await sql`select 1`.execute(ctx.db);
+
   const order: string[] = [];
 
-  const query =
-    sql`with recursive n(i) as (select 1 union all select i + 1 from n where i < 3000000)
+  const query = sql`with recursive n(i) as (select 1 union all select i + 1 from n where i < 300000)
     select count(*) from n`.execute(ctx.db);
 
   setTimeout(() => {

@@ -1,5 +1,5 @@
-import { defineFeature, done, refuse } from '@heynixie/kernel';
-import type { Impact, JsonObject, ReadDb } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
+import type { Impact, JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SHORTEST_SCRUBBED_LENGTH } from '../scrub/constants.ts';
@@ -12,34 +12,17 @@ const REF = z.object({ ref: z.string() });
 const ANY_REF = z.object({ ref: z.unknown() });
 const LEAK = REF.extend({ into: z.enum(['result', 'event']) });
 const LINE = z.object({ line: z.string() });
-const SWITCH = REF.extend({ isOn: z.boolean() });
 const DONE = z.boolean();
 const WARNING = z.object({ label: z.string(), warning: z.string().nullable() });
-
-// v1's words
-const OFF = 'Off: you turned it off, and it keeps its grant';
 const INSIDE: Impact = { changesData: true, undoable: true, destinations: [], widensAccess: false };
-
-interface KeyringTables {
-  readonly keyring_off: { ref: string };
-}
 
 // Holds a password for each site, as a vault does, and a sign-in for each server, as MCP does.
 // Neither use has a default, because each secret goes somewhere else.
 export function buildKeyring(fetch: FetchWithSecret) {
-  const kit = defineFeature<KeyringTables>()({
+  const kit = defineFeature<object>()({
     name: 'keyring',
     subjects: { leak: { shortIDPrefix: 'lea' }, server: { shortIDPrefix: 'srv' } },
-    migrations: [
-      {
-        name: 'create-off',
-        up: (db) =>
-          db.schema
-            .createTable('keyring_off')
-            .addColumn('ref', 'text', (column) => column.primaryKey())
-            .execute(),
-      },
-    ],
+    migrations: [],
     uses: {
       passwords: secrets.use({ type: 'password' }),
       servers: secrets.use({ type: 'server' }),
@@ -75,26 +58,6 @@ export function buildKeyring(fetch: FetchWithSecret) {
     servers,
     feature: kit.feature({
       projections: [
-        // The feature's own switch. A server that is off keeps its sign-in, and only this feature
-        // asks.
-        kit.projection({
-          name: 'off',
-          version: '1',
-          kinds: ['keyring.switched'],
-          reset: async (db) => {
-            await db.deleteFrom('keyring_off').execute();
-          },
-          apply: async (db, event) => {
-            const ref = event.subject.id;
-
-            await db.deleteFrom('keyring_off').where('ref', '=', ref).execute();
-
-            if (event.clear['isOn'] === false) {
-              await db.insertInto('keyring_off').values({ ref }).execute();
-            }
-          },
-          forget: () => Promise.resolve(),
-        }),
         kit.projection({
           name: 'leaks',
           version: '1',
@@ -164,36 +127,10 @@ export function buildKeyring(fetch: FetchWithSecret) {
             return done(entries);
           },
         }),
-        'keyring.switch': kit.operation({
-          description: 'Turns a server on or off.',
-          input: SWITCH,
-          output: DONE,
-          impact: () => INSIDE,
-          describe: (input) => ({
-            sentence: input.isOn ? 'Turn a server on' : 'Turn a server off',
-            fields: [],
-          }),
-          apply: async (tx, input) => {
-            await tx.append({
-              kind: 'keyring.switched',
-              subject: { type: 'keyring.server', id: input.ref },
-              clear: { isOn: input.isOn },
-            });
-
-            return done(true);
-          },
-        }),
         'keyring.call': kit.operation({
           description: 'Calls a server.',
           input: SITE,
           output: LINE,
-          refusal: LINE,
-          describeRefusal: (refusal) => refusal.line,
-          check: async (input, tx) => {
-            const isOff = await readIsOff(tx, input.ref);
-
-            return isOff ? refuse({ line: OFF }) : undefined;
-          },
           impact: (input) => ({
             ...INSIDE,
             destinations: [{ kind: 'host', id: new URL(input.site).host }],
@@ -240,12 +177,10 @@ export function buildKeyring(fetch: FetchWithSecret) {
           impact: () => ({ ...INSIDE, changesData: false }),
           describe: () => ({ sentence: 'Read how a disconnect went', fields: [] }),
           apply: async (tx, input) => {
-            const isOff = await readIsOff(tx, input.ref);
             const list = await servers.list(tx);
 
             const removed = list.removed.find((entry) => entry.ref === input.ref);
-            const live = isOff ? OFF : 'Connected.';
-            const line = removed === undefined ? live : formatOutcome(removed.outcome);
+            const line = removed === undefined ? 'Connected.' : formatOutcome(removed.outcome);
 
             return done({ line });
           },
@@ -260,20 +195,6 @@ function toPayload(sealed: object): JsonObject {
   const payload: JsonObject = {};
 
   return Object.assign(payload, { sealed });
-}
-
-interface OffReader {
-  readonly db: ReadDb<KeyringTables>;
-}
-
-async function readIsOff(tx: OffReader, ref: string): Promise<boolean> {
-  const row = await tx.db
-    .selectFrom('keyring_off')
-    .select('ref')
-    .where('ref', '=', ref)
-    .executeTakeFirst();
-
-  return row !== undefined;
 }
 
 export function buildPasswordSites(origins: readonly string[]): Sites {

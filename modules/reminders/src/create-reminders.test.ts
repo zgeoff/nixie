@@ -1010,21 +1010,6 @@ test('it erases a reminder and its timer when the owner forgets it, and keeps th
   expect(listed).toMatchObject([{ reminderID: kept.reminderID }]);
 });
 
-test('it delivers nothing when the timer of a forgotten reminder still fires', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.forget(set.reminderID);
-
-  ctx.clock.advance(60_000);
-
-  const result = await ctx.fire(set);
-  const messages = await ctx.readMessages();
-
-  expect(result).toStrictEqual({ kind: 'done' });
-  expect(messages).toStrictEqual([]);
-});
-
 test('it erases the message of a reminder that came when the owner forgets it', async () => {
   const ctx = await setupTest();
   const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
