@@ -107,6 +107,7 @@ export async function startConversationEndpoint(
     options.context.log,
     () => readTaskNames(options.context),
     tools.logIndex,
+    options.config.web_fetch.imageLongEdge,
   );
 
   const relatedMemory = buildRelatedMemoryLookup(tools.readStore, options.log);
