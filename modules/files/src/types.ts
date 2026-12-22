@@ -1,4 +1,5 @@
 import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { z } from 'zod';
 
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
 // removing what isn't there is fine, because each runs again after a crash. Nothing asks it for a list.
@@ -101,6 +102,19 @@ export interface GiveRefusal {
 // Returns why nothing was given, or null. A refusal rolls back what the give wrote, so the caller
 // delivers nothing of the message.
 export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRefusal | null>;
+
+// Hands on the files that a message's schema marks with field.file(), as a give does.
+export interface GiveMarkedRequest extends Omit<GiveRequest, 'fileIDs'> {
+  // The schema the message was parsed by, and the value it gave.
+  readonly schema: z.ZodType;
+  readonly value: unknown;
+}
+
+// Gives nothing and returns null for a value that names no file.
+export type GiveMarkedFiles = (
+  wired: WiredTx,
+  request: GiveMarkedRequest,
+) => Promise<GiveRefusal | null>;
 
 // What a client may upload: each media type by name, and how big.
 export interface UploadRule {
