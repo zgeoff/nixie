@@ -1,0 +1,72 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
+import { buildActKey } from '../../system/act/build-act-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+
+export interface NoteForgetConfirmationProps {
+  readonly noteID: string;
+
+  // the version shown when the owner opened the confirmation
+  readonly version: number;
+  readonly onClosed: () => void;
+  readonly onForgotten: () => void;
+}
+
+// Forgets the note at the version the owner reads, so nothing written since goes unseen.
+export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): ReactNode {
+  const nixie = useNixieClient();
+  const queryClient = useQueryClient();
+
+  const forget = useMutation({
+    mutationFn: (version: number) =>
+      runRead(nixie, 'notebook.forget', { noteID: props.noteID, version }),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.list') });
+      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.find') });
+
+      match(result)
+        .with({ kind: 'stale' }, () => {
+          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.read') });
+          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.versions') });
+        })
+        .otherwise(() => {
+          props.onForgotten();
+        });
+    },
+  });
+
+  return (
+    <div aria-label="Forget this note" className={pageStyles.confirmation} role="group">
+      <span>
+        Forget this note for good at version {props.version}? It goes with all its versions and
+        links. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+      </span>
+      <button
+        disabled={forget.isPending}
+        onClick={() => {
+          forget.mutate(props.version);
+        }}
+        type="button"
+      >
+        Forget for good
+      </button>
+      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
+        Keep
+      </button>
+      {forget.isError ? (
+        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+      ) : null}
+      {forget.data?.kind === 'stale' ? (
+        <p role="alert">
+          The note changed to version {forget.data.version} since you opened this, so nothing was
+          forgotten. Read it again before you forget it.
+        </p>
+      ) : null}
+    </div>
+  );
+}

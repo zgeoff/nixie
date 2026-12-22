@@ -151,7 +151,8 @@ A copy of the store keeps the key tables, which `KEY_TABLES` lists, in a second 
 joins the copy's data with the newest keys. On the first start after a restore, call
 `log.eraseKeyless(tx, by)` before `syncProjections`. It marks each event whose key is gone as
 erased, takes it out of the projections, and drops each key no event uses, so content forgotten
-after the copy stays forgotten.
+after the copy stays forgotten. With no live store to take newer keys from, the restore uses the
+copy's own keys, and that content comes back.
 
 To store a digest of user text, such as a key for deduplication, call
 `keyRing.fingerprint(purpose, value)`. It returns 32 bytes of HMAC-SHA-256 under a key derived from

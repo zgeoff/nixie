@@ -1,0 +1,89 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
+import { buildActKey } from '../../system/act/build-act-query.ts';
+import { runAct } from '../../system/act/run-act.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import type { MemoryChange } from './types.ts';
+
+const questions = {
+  pin: 'Pin this item? Every session opens with it.',
+  unpin: 'Unpin this item? Sessions stop opening with it.',
+  retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
+  restore: 'Restore this item? Recalls find it again.',
+  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
+} as const satisfies Record<MemoryChange, string>;
+
+const confirmLabels = {
+  pin: 'Pin this item',
+  unpin: 'Unpin this item',
+  retire: 'Retire this item',
+  restore: 'Restore this item',
+  forget: 'Forget for good',
+} as const satisfies Record<MemoryChange, string>;
+
+export interface MemoryChangeConfirmationProps {
+  readonly change: MemoryChange;
+  readonly itemID: string;
+
+  // the version shown when the owner opened the confirmation
+  readonly version: number;
+  readonly onClosed: () => void;
+  readonly onForgotten: () => void;
+}
+
+export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
+  const nixie = useNixieClient();
+  const queryClient = useQueryClient();
+  const reference = { item: props.itemID, version: props.version };
+
+  const write = useMutation({
+    mutationFn: async (change: MemoryChange): Promise<void> => {
+      await match(change)
+        .with('pin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: true }))
+        .with('unpin', () => runAct(nixie, 'memory.pin', { ...reference, isPinned: false }))
+        .with('retire', () => runAct(nixie, 'memory.retire', reference))
+        .with('restore', () => runAct(nixie, 'memory.restore', reference))
+        .with('forget', () => runAct(nixie, 'memory.forget', reference))
+        .exhaustive();
+    },
+    onSuccess: (_result, change) => {
+      if (change === 'forget') {
+        props.onForgotten();
+      }
+
+      props.onClosed();
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: buildActKey('memory.recall') }),
+        queryClient.invalidateQueries({ queryKey: buildActKey('memory.notices') }),
+      ]),
+  });
+
+  return (
+    <div aria-label={confirmLabels[props.change]} className={pageStyles.confirmation} role="group">
+      <span>
+        {questions[props.change]} It applies to version {props.version}.
+      </span>
+      <button
+        disabled={write.isPending}
+        onClick={() => {
+          write.mutate(props.change);
+        }}
+        type="button"
+      >
+        {confirmLabels[props.change]}
+      </button>
+      <button disabled={write.isPending} onClick={props.onClosed} type="button">
+        Keep it as it is
+      </button>
+      {write.isError ? (
+        <p role="alert">The change did not finish. {describeCallError(write.error)}</p>
+      ) : null}
+    </div>
+  );
+}
