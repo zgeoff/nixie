@@ -20,11 +20,12 @@ page, and can stop it there. When a task finishes, its report comes into the con
   only the newest request, and the turn of the task's report replaces it.
 - limits: a task run that reaches its turn or dollar limit waits for the user to raise it. Can't be
   driven: no reply uses up a limit.
-- missed-start: when the only start time of an ongoing task comes while the task is paused or at its
-  limit, a message after "nixie · tasks" says so. The tasks page shows the problem until a message
-  or a raised limit wakes the task, or the task gets a new time. Can't be driven: `--task` creates
-  no ongoing task, "Pause nixie" pauses all of nixie, which makes the time wait, and no reply uses
-  up a limit.
+- missed-start: an ongoing task keeps one thread, and a message wakes it between task runs. When its
+  only start time comes while the task is paused or at its limit, the conversation shows a message
+  about the missed start after "nixie · tasks". The tasks page shows the problem until a message or
+  a raised limit wakes the task, or the task gets a new time. Can't be driven: `--task` creates only
+  tasks that start fresh each time, "Pause nixie" pauses all of nixie, which makes the time wait,
+  and no reply uses up a limit.
 
 ## How a user reaches it
 
