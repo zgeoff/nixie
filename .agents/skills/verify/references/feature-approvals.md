@@ -23,8 +23,8 @@ the forget of a note, so nixie always holds that call.
 - later: "Ask me later" offers times, and nixie asks again then. The card stays on the page, and you
   can still answer it.
 - hidden-tab: when the user comes back to a tab with a card, the card's buttons are off until the
-  page has read what it missed. The [chat map](feature-chat.md) says what the page shows meanwhile.
-  Can't be driven: the chat map says what blocks it.
+  page has read what it missed. Read in the [chat map](feature-chat.md) what the page shows
+  meanwhile. Can't be driven: what blocks it is in the chat map.
 - mandate: a card for a set of rules, as the [rules map](feature-rules.md) says.
 
 ## How a user reaches it
