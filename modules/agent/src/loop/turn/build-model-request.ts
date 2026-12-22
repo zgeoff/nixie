@@ -31,7 +31,7 @@ export function buildModelRequest(
   plan: RequestPlan,
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
-  const inputs = collectCallInputs(records, payloads);
+  const findInput = makeCallInputFinder(records, payloads);
 
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -53,7 +53,7 @@ export function buildModelRequest(
   const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads, inputs, plan));
+    messages.push(...collectMessages(records, payloads, findInput, plan));
 
     return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
   }
@@ -81,20 +81,37 @@ export function buildModelRequest(
       payloads,
       plan,
     ).messages,
-    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs, plan),
+    ...collectMessages(
+      [...current, ...records.slice(compactedIndex + 1)],
+      payloads,
+      findInput,
+      plan,
+    ),
   );
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
 
-// Each call's input from its input record. An input that would not open reads as an empty one.
-function collectCallInputs(
+// Finds the input of an answer's call, by the answer's event and the call's ID.
+type FindCallInput = (answerID: string, callID: string) => JsonObject;
+
+// Each call's input from its input record, which the loop writes right after the answer. A provider
+// may number its calls afresh in each answer, so an ID alone names no call. An input that would not
+// open, or that the log doesn't hold, reads as an empty one.
+function makeCallInputFinder(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-): ReadonlyMap<string, JsonObject> {
-  const inputs = new Map<string, JsonObject>();
+): FindCallInput {
+  const own = new Map<string, JsonObject>();
+  const newest = new Map<string, JsonObject>();
+
+  let answerID = '';
 
   for (const record of records) {
+    if (record.kind === 'message') {
+      answerID = record.eventID;
+    }
+
     if (record.kind !== 'call-input') {
       continue;
     }
@@ -103,10 +120,11 @@ function collectCallInputs(
     const input = opened?.kind === 'present' ? opened.payload['input'] : undefined;
     const readable = isJsonObject(input) ? input : {};
 
-    inputs.set(record.callID, readable);
+    own.set(`${answerID}/${record.callID}`, readable);
+    newest.set(record.callID, readable);
   }
 
-  return inputs;
+  return (answer, callID) => own.get(`${answer}/${callID}`) ?? newest.get(callID) ?? {};
 }
 
 // A renewal opens with the newest summary, which a forget never erases, then the thread's recent
@@ -117,7 +135,7 @@ function buildRenewedMessages(
   openingIndex: number,
   plan: RequestPlan,
 ): ModelMessage[] {
-  const inputs = collectCallInputs(records, payloads);
+  const findInput = makeCallInputFinder(records, payloads);
   const opening = records[openingIndex];
 
   const compacted = records
@@ -137,7 +155,7 @@ function buildRenewedMessages(
     ...collectMessages(
       [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
       payloads,
-      inputs,
+      findInput,
       plan,
     ),
   ];
@@ -190,7 +208,7 @@ function renderRenewalMessage(
 function collectMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  inputs: ReadonlyMap<string, JsonObject>,
+  findInput: FindCallInput,
   plan: RequestPlan,
 ): ModelMessage[] {
   const messages: ModelMessage[] = [];
@@ -235,7 +253,7 @@ function collectMessages(
         callNames.set(call.id, call.name);
       }
 
-      messages.push(restoreCallInputs(message, inputs));
+      messages.push(restoreCallInputs(message, (callID) => findInput(record.eventID, callID)));
     }
 
     if (record.kind === 'call-ended' && record.outcome !== 'stopped') {
@@ -299,12 +317,12 @@ function buildTextAnswer(text: string): AnswerMessage {
 
 function restoreCallInputs(
   message: AnswerMessage,
-  inputs: ReadonlyMap<string, JsonObject>,
+  findInput: (callID: string) => JsonObject,
 ): AnswerMessage {
   return {
     ...message,
     content: message.content.map((block) =>
-      block.type === 'call' ? { ...block, input: inputs.get(block.id) ?? {} } : block,
+      block.type === 'call' ? { ...block, input: findInput(block.id) } : block,
     ),
   };
 }

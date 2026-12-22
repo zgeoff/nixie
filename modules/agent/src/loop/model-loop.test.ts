@@ -285,6 +285,34 @@ test("it runs a tool use through the thread's surface and sends its result back"
   });
 });
 
+test('it sends each answer back with its own call input when two answers of a turn use one call ID', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  ctx.script(
+    { calls: [{ id: 'call-1', name: 'notes_write', input: { text: 'rope' } }] },
+    { calls: [{ id: 'call-1', name: 'notes_write', input: { text: 'twine' } }] },
+    { text: 'Saved both.' },
+  );
+
+  await ctx.say('Note rope, then twine.');
+  await ctx.runWork();
+
+  const sent = ctx.requests[2]?.messages
+    .slice(1)
+    .map((message) =>
+      message.role === 'assistant'
+        ? message.content.flatMap((block) => (block.type === 'call' ? [block.input] : []))
+        : message.text,
+    );
+
+  expect(sent).toStrictEqual([
+    [{ text: 'rope' }],
+    'Saved note n1: {"text":"rope"}',
+    [{ text: 'twine' }],
+    'Saved note n1: {"text":"twine"}',
+  ]);
+});
+
 test("it hands the thread each request's end once, across a restart, and ends the turn at the thread's limit", async () => {
   const ctx = await setupTest({
     tools: [buildNoteTool()],
