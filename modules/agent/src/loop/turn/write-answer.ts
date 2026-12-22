@@ -7,6 +7,7 @@ import type { CallRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
+import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import type { AnswerEvent } from './run-model-request.ts';
@@ -150,11 +151,11 @@ async function readIsStale(
   run: StepRun,
   answer: AnsweredRequest,
 ): Promise<boolean> {
-  const records = await readThreadRecords(tx, run.thread.threadID);
+  const stored = await readThreadRecords(tx, run.thread.threadID);
 
-  const erased = new Set(
-    run.allRecords.flatMap((record) => (record.erased ? [record.eventID] : [])),
-  );
+  const records = pickCurrentTranscript(stored);
+
+  const erased = new Set(run.records.flatMap((record) => (record.erased ? [record.eventID] : [])));
 
   return (
     run.thread.step?.isInterrupted() === true ||
