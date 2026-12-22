@@ -208,6 +208,22 @@ export interface Operations {
                 readonly kind: 'sender';
                 readonly sender: string;
               };
+          readonly state: 'fresh-start';
+        }
+      | {
+          readonly messageID: string;
+
+          // field: time
+          readonly atMs: number;
+          readonly author:
+            | {
+                readonly kind: 'actor';
+                readonly actorID: string;
+              }
+            | {
+                readonly kind: 'sender';
+                readonly sender: string;
+              };
           readonly state: 'forgotten';
         }
       | {
@@ -237,6 +253,16 @@ export interface Operations {
     readonly input: Readonly<Record<string, never>>;
     readonly output: {
       readonly kind: 'retrying';
+    };
+    readonly refusal: never;
+  };
+
+  // Starts the conversation fresh: the next turn knows nothing of what came before, apart from memories. Every message stays, and nothing is erased.
+  // effects: conversation.start-fresh
+  readonly 'conversation.start-fresh': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly kind: 'started';
     };
     readonly refusal: never;
   };

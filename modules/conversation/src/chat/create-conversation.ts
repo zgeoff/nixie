@@ -14,6 +14,7 @@ import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
 import { buildChatRetry } from './operations/build-chat-retry.ts';
+import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
@@ -246,6 +247,7 @@ export function createConversation(options: CreateConversationOptions) {
     open,
     readMessages,
     deliver: kit.uses.messages.deliver,
+    startFresh: (wired: WiredTx) => chat.startFresh(wired, CONVERSATION_THREAD_ID),
     forgetMessage: (wired: WiredTx, messageID: string) =>
       chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),
   };
@@ -256,6 +258,7 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.read': buildChatRead(kit, parts, options),
       'conversation.forget': buildChatForget(kit, parts, options),
       'conversation.retry': buildChatRetry(kit, parts, options),
+      'conversation.start-fresh': buildChatStartFresh(kit, parts),
     },
     projections: [kit.projection(QUIET_PROJECTION)],
   });

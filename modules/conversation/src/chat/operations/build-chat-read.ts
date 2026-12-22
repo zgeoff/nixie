@@ -4,6 +4,7 @@ import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ASSISTANT_SENDER } from '../../constants.ts';
+import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import { messageSchema } from '../schema/message-schema.ts';
 import type { ConversationMessage, MessageAuthor } from '../schema/message-schema.ts';
 import { findReadIssue, readInput } from '../schema/read-input.ts';
@@ -57,6 +58,10 @@ async function readShown(
 ): Promise<ConversationMessage> {
   const author = pickAuthor(message);
   const head = { messageID: message.id, atMs: message.atMs };
+
+  if (CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
+    return { ...head, author, state: 'fresh-start' };
+  }
 
   if (message.state === 'forgotten') {
     return { ...head, author, state: 'forgotten' };

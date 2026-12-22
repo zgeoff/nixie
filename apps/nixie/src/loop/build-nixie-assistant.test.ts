@@ -185,6 +185,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       await writer.act('conversation.post', { text });
     },
+    startFresh: async () => {
+      const started = await readYou().act('conversation.start-fresh', {});
+
+      invariant(started.kind === 'done', `the fresh start ended ${started.kind}`);
+    },
     forget: (messageID: string) => readYou().act('conversation.forget', { messageID }),
     writeCodeFile,
     openFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
@@ -1173,6 +1178,33 @@ test('it brings a pinned memory into a conversation turn', async () => {
   const texts = await ctx.readContextTexts();
 
   expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
+});
+
+test('it brings a pinned memory into the first turn after a fresh start', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Hello.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.post('Good morning!');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toStrictEqual(['Good morning!', 'Noted.']);
+  });
+
+  await ctx.startFresh();
+  await ctx.post('Hi.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const request = JSON.stringify(ctx.requests[1]?.messages);
+
+  expect({
+    hasMemory: request.includes('Allergic to hazelnuts'),
+    hasOldWords: request.includes('Good morning!'),
+  }).toStrictEqual({ hasMemory: true, hasOldWords: false });
 });
 
 test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {

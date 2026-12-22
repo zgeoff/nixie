@@ -286,6 +286,49 @@ test('it tries at once when the user presses Retry while a turn waits for its mo
   });
 });
 
+test('it sends the model nothing from before a fresh start, and keeps every old message to read', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Beans, noted.' },
+    { calls: [{ name: 'log_read', input: { query: 'shed' } }] },
+    { text: 'They are in the shed.' },
+  );
+
+  await ctx.post({ text: 'The beans are in the shed.' });
+  await ctx.act('conversation.start-fresh', {});
+  await ctx.post({ text: 'Hi.' });
+
+  const first = JSON.stringify(ctx.requests[1]?.messages);
+
+  expect({
+    held: ['beans', 'Beans', 'shed'].filter((word) => first.includes(word)),
+    input: first.includes('Hi.'),
+    found: ctx.requests[2]?.messages.at(-1),
+    page: await ctx.read(),
+  }).toStrictEqual({
+    held: [],
+    input: true,
+    found: expect.objectContaining({
+      role: 'result',
+      isError: false,
+      text: expect.stringContaining('The beans are in the shed.'),
+    }),
+    page: [
+      expect.objectContaining({ text: 'The beans are in the shed.' }),
+      expect.objectContaining({ text: 'Beans, noted.' }),
+      {
+        messageID: expect.any(String),
+        atMs: ctx.startMs,
+        author: { kind: 'sender', sender: 'conversation' },
+        state: 'fresh-start',
+      },
+      expect.objectContaining({ text: 'Hi.' }),
+      expect.objectContaining({ text: 'They are in the shed.' }),
+    ],
+  });
+});
+
 test('it shows the user and the model a reminder that came through a pause of nixie', async () => {
   const ctx = await setupTest();
 

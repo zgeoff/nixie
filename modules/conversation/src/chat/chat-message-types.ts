@@ -49,6 +49,12 @@ const retried = threads.messages.type({
   formatWords: (shown) => `${shown.ownerName} asked you to try again`,
 });
 
+// Where the user started the conversation fresh. Only the user sees it, as a line across the page.
+const startedFresh = threads.messages.type({
+  isForUser: true,
+  value: z.object({}),
+});
+
 const wentQuiet = threads.messages.type({
   value: z.object({
     // When the user last wrote, left out when they never did.
@@ -61,4 +67,11 @@ const wentQuiet = threads.messages.type({
 });
 
 // The conversation's own messages, by the name each is delivered under.
-export const CHAT_MESSAGE_TYPES = { posted, failed, forgotten, retried, wentQuiet } as const;
+export const CHAT_MESSAGE_TYPES = {
+  posted,
+  failed,
+  forgotten,
+  retried,
+  startedFresh,
+  wentQuiet,
+} as const;

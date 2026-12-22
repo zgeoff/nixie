@@ -47,3 +47,37 @@ test("it puts a message's forget above its files, which can grow as they load", 
 
   expect(rendered.getByRole('listitem')).toHaveTextContent(/The bed plan\.\s*Forget\s*plan\.png$/u);
 });
+
+test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {
+  const stub = buildStubNixie({});
+  const atMs = 1_800_000_000_000;
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs,
+        author: { kind: 'sender', sender: 'conversation' },
+        state: 'fresh-start',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const time = new Date(atMs).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  expect({
+    item: rendered.getByRole('listitem').textContent,
+    line: rendered.getByRole('note').textContent,
+    buttons: rendered.queryAllByRole('button'),
+  }).toStrictEqual({
+    item: `Started fresh at ${time}`,
+    line: `Started fresh at ${time}`,
+    buttons: [],
+  });
+});
