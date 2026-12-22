@@ -230,7 +230,8 @@ type ToolsResult =
   | { readonly kind: 'never'; readonly reason: string }
   | { readonly kind: 'unrepresentable'; readonly reason: string };
 
-// A grant keeps a tool only when v1's coarse effects let it through; a hold keeps every tool.
+// A grant keeps a tool only when v1's coarse effects are known to let it through; a hold keeps every
+// tool.
 function collectTools(
   tools: readonly unknown[],
   v1Effects: readonly string[] | null,
@@ -238,6 +239,7 @@ function collectTools(
   reading: FieldsReading,
 ): ToolsResult {
   let isBroadened = false;
+  let hasUnknownEffects = false;
   const operations: string[] = [];
   const dropped: string[] = [];
 
@@ -256,13 +258,10 @@ function collectTools(
       v1Effects === null ? null : reading.context.v1ToolEffects.get(tool.split('/')[0] ?? tool);
 
     if (v1Effects !== null && declared === undefined && reading.role === 'grant') {
-      return {
-        kind: 'unrepresentable',
-        reason: [
-          `it names v1's coarse effects, and the import doesn't know which ${tool} declared`,
-          ...describeAsked(tools, reading).map((line) => `nor would it keep ${line}`),
-        ].join('; '),
-      };
+      dropped.push(`${tool}: the import doesn't know which coarse effects v1 gave it`);
+
+      hasUnknownEffects = true;
+      continue;
     }
 
     if (v1Effects !== null && declared === undefined) {
@@ -332,7 +331,7 @@ function collectTools(
     attention.push(...heldToo.attention);
   }
 
-  if (operations.length === 0 && asked.length > 0) {
+  if (operations.length === 0 && (asked.length > 0 || hasUnknownEffects)) {
     return {
       kind: 'unrepresentable',
       reason: `it allows nothing more in v2: ${[...asked, ...dropped].join('; ')}`,
@@ -357,13 +356,6 @@ function collectTools(
   }
 
   return { kind: 'tools', effects, operations: kept, isBroadened, notes, attention };
-}
-
-// Each named operation that nixie asks before, with the reason.
-function describeAsked(names: readonly unknown[], reading: FieldsReading): readonly string[] {
-  return [...reading.asked]
-    .filter(([operation]) => names.includes(operation))
-    .map(([operation, reason]) => `${operation}: ${reason}`);
 }
 
 type ToolPick =
@@ -530,6 +522,13 @@ function pickGoneTool(name: string, gone: GoneTool, reading: FieldsReading): Too
     isBroadened: true,
     attention: [`v2 does what ${name} did with ${successor}, so the rule holds every ${successor}`],
   };
+}
+
+// Each named operation that nixie asks before, with the reason.
+function describeAsked(names: readonly string[], reading: FieldsReading): readonly string[] {
+  return [...reading.asked]
+    .filter(([operation]) => names.includes(operation))
+    .map(([operation, reason]) => `${operation}: ${reason}`);
 }
 
 function pickEffects(operation: string, reading: FieldsReading): readonly string[] {

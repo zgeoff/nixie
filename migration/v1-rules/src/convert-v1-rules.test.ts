@@ -824,7 +824,7 @@ test.each([
   [
     'had no phone or image tools',
     [],
-    "it names v1's coarse effects, and the import doesn't know which phone.forget declared; nor would it keep notebook.forget: nixie asks before it erases a note, whatever v1 allowed",
+    "it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: the import doesn't know which coarse effects v1 gave it; image.forget: the import doesn't know which coarse effects v1 gave it",
   ],
 ])(
   "it leaves out v1's starter allow on erasing notes when v1 %s, and names the forget of a note",
@@ -904,3 +904,136 @@ test.each(['ask', 'deny'] as const)(
     ]);
   },
 );
+
+test("it keeps the tools whose v1 effects it knows in an allow that also names one it doesn't, and says so", () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'tidying',
+      outcome: 'allow',
+      tools: ['notebook.forget', 'notebook.retire', 'phone.forget'],
+      effects: ['delete', 'write'],
+    },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['notebook.forget', ['notebook.forget']],
+      ['notebook.retire', ['notebook.retire']],
+    ]),
+    v1ToolEffects: new Map([
+      ['notebook.forget', ['delete']],
+      ['notebook.retire', ['write']],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toStrictEqual([
+    {
+      v1RuleID: 'tidying',
+      input: {
+        kind: 'write',
+        body: {
+          name: 'tidying',
+          ruling: 'allow',
+          actors: ['assistant'],
+          effects: ['notebook.retire'],
+        },
+      },
+      notes: ['approved by the owner in v1 on 2026-12-01, in the change change-tidying'],
+      attention: [
+        'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+        "left out phone.forget: the import doesn't know which coarse effects v1 gave it",
+      ],
+    },
+  ]);
+});
+
+test("it leaves out an allow, as one v2 can't hold, when it knows the v1 effects of none of its tools", () => {
+  const source = buildMockV1RuleSource([
+    { id: 'texts', outcome: 'allow', tools: ['phone.forget'], effects: ['delete'] },
+  ]);
+
+  const conversion = convertV1Rules(source, buildMockConversionContext());
+
+  expect({
+    changes: conversion.changes,
+    unrepresentable: conversion.unrepresentable,
+    matchesNothing: conversion.matchesNothing,
+  }).toStrictEqual({
+    changes: [],
+    unrepresentable: [
+      {
+        v1RuleID: 'texts',
+        reason:
+          "it allows nothing more in v2: phone.forget: the import doesn't know which coarse effects v1 gave it",
+      },
+    ],
+    matchesNothing: [],
+  });
+});
+
+test.each([
+  { case: 'names no tool', match: { destinations: ['@task'] } },
+  { case: 'names it', match: { tools: ['notebook.retire', 'notebook.forget'] } },
+])(
+  'it keeps the one exception for the forget of a note in an allow that $case and already excepts it, and reports nothing left out',
+  (row) => {
+    const source = buildMockV1RuleSource([
+      { id: 'inside', outcome: 'allow', ...row.match, except: [{ tools: ['notebook.forget'] }] },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([
+        ['notebook.forget', ['notebook.forget']],
+        ['notebook.retire', ['notebook.retire']],
+      ]),
+    });
+
+    const changes = convertV1Rules(source, context).changes;
+
+    expect({
+      excepts: changes.map((change) =>
+        change.input.kind === 'write' ? change.input.body.except : null,
+      ),
+      leftOut: changes
+        .flatMap((change) => change.attention)
+        .filter((line) => line.startsWith('left out')),
+    }).toStrictEqual({ excepts: [[{ effects: ['notebook.forget'] }]], leftOut: [] });
+  },
+);
+
+test('it excepts every forget of a note from an allow that itself excepts only some of them, and says so', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'inside',
+      outcome: 'allow',
+      destinations: ['@task'],
+      except: [
+        { tools: ['notebook.forget'], checks: [{ arg: 'noteID', op: 'eq', value: 'kfern' }] },
+      ],
+    },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([['notebook.forget', ['notebook.forget']]]),
+    arguments: new Map([['notebook.forget', new Set(['noteID', 'version'])]]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    {
+      input: {
+        body: {
+          except: [
+            {
+              effects: ['notebook.forget'],
+              checks: [{ arg: 'noteID', op: 'eq', value: 'kfern' }],
+            },
+            { effects: ['notebook.forget'] },
+          ],
+        },
+      },
+      attention: expect.arrayContaining([
+        'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+      ]),
+    },
+  ]);
+});
