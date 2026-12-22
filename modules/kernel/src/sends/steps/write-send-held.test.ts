@@ -188,39 +188,42 @@ test("it scrubs the service's question before you see it", async () => {
   });
 });
 
-test('it hands what you filled in to the next attempt, after a restart too', async () => {
-  const ctx = await setupTest();
+test.each(['restart', 'crash'] as const)(
+  'it hands what you filled in to the next attempt, after a %s too',
+  async (end) => {
+    const ctx = await setupTest();
 
-  ctx.mailbox.deliver = ctx.askForCode;
+    ctx.mailbox.deliver = ctx.askForCode;
 
-  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+    await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
-  const ask = await ctx.readNextAsk();
+    const ask = await ctx.readNextAsk();
 
-  ctx.mailbox.deliver = ctx.hangUntilCut;
+    ctx.mailbox.deliver = ctx.hangUntilCut;
 
-  await ctx.answer(ask, 'approve', '4521');
+    await ctx.answer(ask, 'approve', '4521');
 
-  await waitFor(() => {
-    expect(ctx.mailbox.requests).toHaveLength(2);
-  });
+    await waitFor(() => {
+      expect(ctx.mailbox.requests).toHaveLength(2);
+    });
 
-  ctx.mailbox.deliver = () => Promise.resolve('msg-1');
+    ctx.mailbox.deliver = () => Promise.resolve('msg-1');
 
-  const restarted = await ctx.restart([ctx.buildCourier()]);
+    const restarted = await ctx[end]([ctx.buildCourier()]);
 
-  restarted.clock.advance(300_000);
+    restarted.clock.advance(300_000);
 
-  await waitFor(() => {
-    expect(ctx.mailbox.requests).toHaveLength(3);
-  });
+    await waitFor(() => {
+      expect(ctx.mailbox.requests).toHaveLength(3);
+    });
 
-  expect(ctx.mailbox.requests.map((request) => request.given)).toStrictEqual([
-    null,
-    { code: '4521' },
-    { code: '4521' },
-  ]);
-});
+    expect(ctx.mailbox.requests.map((request) => request.given)).toStrictEqual([
+      null,
+      { code: '4521' },
+      { code: '4521' },
+    ]);
+  },
+);
 
 test('it erases what you filled in when the action is forgotten', async () => {
   const ctx = await setupTest();

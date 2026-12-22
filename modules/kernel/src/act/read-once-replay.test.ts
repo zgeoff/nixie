@@ -14,11 +14,24 @@ async function setupTest() {
     inspected: () => {},
   };
 
-  const testHost = await startTestHost({ features: [buildTestShed(outside)] });
+  // What runs as the policy rules on a new action, before its prepare begins.
+  const ruling = { onNew: () => {} };
+
+  const testHost = await startTestHost({
+    features: [buildTestShed(outside)],
+    policy: (_wired, input) => {
+      if (input.check.kind === 'new') {
+        ruling.onNew();
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } });
+    },
+  });
 
   return {
     ...testHost,
     outside,
+    ruling,
     you: testHost.capability(),
     job: testHost.capability(['shed.dig'], { cause: [{ type: 'shed.job', id: 'job-1' }] }),
     buildTestShed: () => buildTestShed(outside),
@@ -63,36 +76,67 @@ test('it answers diverged, naming the operation and the key, when a repeat under
   });
 });
 
-test('it never repeats a prepare that a restart cut off, and answers with the sentence that says it may have run', async () => {
+test.each(['restart', 'crash'] as const)(
+  'it never repeats a prepare that a %s cut off, and answers with the sentence that says it may have run',
+  async (end) => {
+    const ctx = await setupTest();
+
+    const started = Promise.withResolvers<undefined>();
+
+    ctx.outside.dig = (signal) => {
+      started.resolve(undefined);
+
+      return waitForAbort(signal);
+    };
+
+    void Promise.allSettled([
+      ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' }),
+    ]);
+
+    await started.promise;
+
+    const restarted = await ctx[end]([ctx.buildTestShed()]);
+
+    const repeat = await restarted
+      .capability()
+      .act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+    expect({ repeat, digs: ctx.outside.digs }).toStrictEqual({
+      repeat: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason:
+          'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      },
+      digs: 1,
+    });
+  },
+);
+
+test('it acts for the first time under a key when nixie crashed before the prepare began', async () => {
   const ctx = await setupTest();
 
-  const started = Promise.withResolvers<undefined>();
+  const next = Promise.withResolvers<Awaited<ReturnType<typeof ctx.crash>>>();
 
-  ctx.outside.dig = (signal) => {
-    started.resolve(undefined);
+  ctx.ruling.onNew = () => {
+    ctx.ruling.onNew = () => {};
 
-    return waitForAbort(signal);
+    next.resolve(ctx.crash([ctx.buildTestShed()]));
   };
 
-  const cut = ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+  void ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
 
-  await started.promise;
+  const second = await next.promise;
 
-  const restarted = await ctx.restart([ctx.buildTestShed()]);
+  const digsBefore = ctx.outside.digs;
 
-  const repeat = await restarted
+  const repeat = await second
     .capability()
     .act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
 
-  await cut;
-
-  expect({ repeat, digs: ctx.outside.digs }).toStrictEqual({
-    repeat: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason:
-        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
-    },
+  expect({ digsBefore, repeat, digs: ctx.outside.digs }).toStrictEqual({
+    digsBefore: 0,
+    repeat: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
     digs: 1,
   });
 });
