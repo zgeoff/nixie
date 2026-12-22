@@ -48,6 +48,9 @@ export function buildChatForget(
     input: forgetInput,
     output: forgetOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+
+    // The answer holds no words, so no later forget may erase the record that the message went.
+    sources: () => [],
     describe: async (input, tx) => {
       const shown = await readShownText(tx, input.messageID);
 
