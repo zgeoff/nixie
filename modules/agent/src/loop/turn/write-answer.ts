@@ -1,11 +1,14 @@
-import type { JsonObject } from '@heynixie/kernel';
+import type { JsonObject, ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
 import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { CallRef } from '../state/types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
+import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
 import type { AnswerEvent } from './run-model-request.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
@@ -15,7 +18,7 @@ import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
 // nor deliver it twice. A rollback still hands the thread the request's end, with its usage, so a
-// repeat of an answer that was not kept counts that usage no more.
+// repeat counts it no more. A repeat that no longer fits what the thread holds is dropped.
 export async function writeAnswer(
   run: StepRun,
   turnID: string,
@@ -30,7 +33,15 @@ export async function writeAnswer(
   const text = collectAnswerText(event.message);
   const isFinal = event.stop !== 'calls';
 
-  const kept = run.ctx.write(async (tx) => {
+  const keeping = run.ctx.write(async (tx) => {
+    if (isRepeat) {
+      const isStale = await readIsStale(tx, run, answer);
+
+      if (isStale) {
+        return false;
+      }
+    }
+
     const receipt =
       text === ''
         ? null
@@ -87,10 +98,14 @@ export async function writeAnswer(
         ...pickOpenedScope(run.records, turnID),
       });
     }
+
+    return true;
   });
 
+  let isKept = false;
+
   try {
-    await kept;
+    isKept = await keeping;
   } catch (error) {
     // The thread's step is over, so nothing more of it is kept, the request's end included.
     if (error instanceof StepOverError) {
@@ -108,7 +123,7 @@ export async function writeAnswer(
     throw error;
   }
 
-  if (isFinal) {
+  if (isKept && isFinal) {
     sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: 'finished' });
   }
 }
@@ -125,6 +140,26 @@ function collectCallInputs(event: AnswerEvent): Map<string, JsonObject> {
     event.message.content.flatMap((block) =>
       block.type === 'call' ? [[block.id, block.input] as const] : [],
     ),
+  );
+}
+
+// Whether a held answer no longer fits what the thread holds now: the user interrupted, something came
+// that the model has yet to read, or a record was erased since the step read them.
+async function readIsStale(
+  tx: ReadTx<LoopScope>,
+  run: StepRun,
+  answer: AnsweredRequest,
+): Promise<boolean> {
+  const records = await readThreadRecords(tx, run.thread.threadID);
+
+  const erased = new Set(
+    run.allRecords.flatMap((record) => (record.erased ? [record.eventID] : [])),
+  );
+
+  return (
+    run.thread.step?.isInterrupted() === true ||
+    pickUnkeptAnswer(answer, records) === null ||
+    records.some((record) => record.erased && !erased.has(record.eventID))
   );
 }
 

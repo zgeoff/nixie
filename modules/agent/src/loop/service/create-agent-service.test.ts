@@ -343,6 +343,90 @@ test('it drops an answer that a hook refused once a message it read is forgotten
   }).toStrictEqual({ count: 2, log: ['said: Hello.', 'turn finished'], copies: [] });
 });
 
+test('it drops an answer that a hook refused when the user interrupts as it is tried again', async () => {
+  const ctx = await setupTest();
+
+  const reached = Promise.withResolvers<void>();
+  const opened = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Lost.' }, { text: 'Paid again.' });
+
+  ctx.hooks.replied = () => Promise.reject(new Error('the shelf is full'));
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  delete ctx.hooks.replied;
+
+  ctx.hooks.choosing = () => {
+    reached.resolve();
+
+    return opened.promise;
+  };
+
+  ctx.clock.advance(300_000);
+
+  await reached.promise;
+
+  // The model is read in a transaction, so the interrupt commits as soon as that one is over.
+  const interrupting = ctx.interrupt();
+
+  opened.resolve();
+
+  await interrupting;
+
+  await ctx.settle();
+
+  expect({
+    count: ctx.requests.length,
+    log: await ctx.readLog(),
+    ends: ctx.updates.flatMap((update) => (update.kind === 'turn-ended' ? [update.outcome] : [])),
+  }).toStrictEqual({ count: 1, log: ['turn interrupted'], ends: ['interrupted'] });
+});
+
+test('it drops an answer that a hook refused when a message it read is forgotten as it is tried again', async () => {
+  const ctx = await setupTest();
+
+  const reached = Promise.withResolvers<void>();
+  const opened = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'The spare key is under the oak.' }, { text: 'Hello.' });
+
+  ctx.hooks.replied = () => Promise.reject(new Error('the shelf is full'));
+
+  await ctx.say('Hi.');
+
+  const forgotten = await ctx.say('The spare key is under the oak.');
+
+  await ctx.settle();
+
+  delete ctx.hooks.replied;
+
+  ctx.hooks.choosing = () => {
+    reached.resolve();
+
+    return opened.promise;
+  };
+
+  ctx.clock.advance(300_000);
+
+  await reached.promise;
+
+  // The model is read in a transaction, so the forget commits as soon as that one is over.
+  const forgetting = ctx.forget(forgotten);
+
+  opened.resolve();
+
+  await forgetting;
+
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    count: 2,
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
 test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
   const ended: string[] = [];
 
