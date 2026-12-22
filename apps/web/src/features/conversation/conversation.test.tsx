@@ -290,6 +290,65 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
 });
 
+test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const box = await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await user.type(box, 'Order the bulbs');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  streams.opened[0]?.fail(new Error('the network went away'));
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
 test('it shows Stop on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof Conversation }>();

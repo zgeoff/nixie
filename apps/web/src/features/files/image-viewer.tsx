@@ -25,6 +25,7 @@ const dialog = css({
 // 5rem holds the dialog's padding, the close button and the gap under it.
 const image = css({
   display: 'block',
+  marginInline: 'auto',
   maxHeight: 'calc(100dvh - token(sizes.appBar) - 5rem)',
   maxWidth: '90vw',
 });

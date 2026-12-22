@@ -6,14 +6,14 @@ export interface WorkingState {
   readonly endedTurns: readonly EndedTurn[];
   readonly hasPendingSend: boolean;
 
-  // the newest message this tab sent, which nixie may not have answered yet
+  // the newest message this tab sent since the stream opened, which nixie may not have answered yet
   readonly sentMessageID: string | null;
   readonly youID: string;
 }
 
 // nixie works while a turn runs, while a send is on its way, and while a message this tab sent
-// waits for a turn to end after it. A message sent before the page loaded never shows as waiting,
-// because nothing on the page could say when its turn ended.
+// waits for a turn to end after it. A message sent before the stream last opened never shows as
+// waiting, because its turn may have ended with nothing on the page to say so.
 export function isWorking(state: WorkingState): boolean {
   if (state.turn !== null || state.hasPendingSend) {
     return true;
