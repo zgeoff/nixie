@@ -311,11 +311,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     () => ZONE,
     () => listOperations(parts.features, parts.services),
     {
-      readShortID: (subject, wired) => {
-        invariant(parts.held.host !== null, 'nixie has not started');
-
-        return parts.held.host.shortIDs.readShortID(subject, wired);
-      },
       isBrought: () => false,
     },
   );

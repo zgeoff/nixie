@@ -1,20 +1,15 @@
 import { checkCondition } from '../condition/check-condition.ts';
 import { PLACE_LIST_NAME } from '../constants.ts';
-import type { RuleBody } from '../types.ts';
+import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 
 // What the client shows about a rule: each effect name no installed feature has, which matches no
-// action until one is installed, each list of places that nothing keeps, and a condition that fails
-// its check. known is null before the rules read the installed effects.
-export function collectRuleIssues(
-  body: RuleBody,
-  known: ReadonlySet<string> | null,
-  placeLists: ReadonlySet<string>,
-): readonly string[] {
-  const patterns = [
-    ...(body.effects ?? []),
-    ...(body.except ?? []).flatMap((block) => block.effects ?? []),
-  ];
+// action until one is installed, each cause type that nothing installed has, each list of places
+// that nothing keeps, and a condition that fails its check.
+export function collectRuleIssues(body: RuleBody, installed: InstalledNames): readonly string[] {
+  const known = installed.effects;
+  const blocks = [body, ...(body.except ?? [])];
+  const patterns = blocks.flatMap((fields) => fields.effects ?? []);
 
   const unknownEffects =
     known === null
@@ -28,7 +23,14 @@ export function collectRuleIssues(
       `it names ${pattern}, which no installed feature has, so that name matches no action until a feature that has it is installed`,
   );
 
-  const places = [body, ...(body.except ?? [])].flatMap((fields) => {
+  issues.push(
+    ...collectUnknownCauses(blocks, installed.causeTypes).map(
+      (type) =>
+        `it names the cause ${type}, which nothing installed has, so that name matches no action until something that has it is installed`,
+    ),
+  );
+
+  const places = blocks.flatMap((fields) => {
     const destinations = fields.impact?.destinations;
 
     return destinations === undefined || destinations === 'none'
@@ -37,7 +39,7 @@ export function collectRuleIssues(
   });
 
   const unkept = [...new Set(places)].filter(
-    (place) => PLACE_LIST_NAME.test(place) && !placeLists.has(place),
+    (place) => PLACE_LIST_NAME.test(place) && !installed.placeLists.has(place),
   );
 
   issues.push(
@@ -56,4 +58,22 @@ export function collectRuleIssues(
   }
 
   return issues;
+}
+
+// A rule names a cause by its type alone or as one exact subject. The kernel's own types are always
+// there, though the distribution doesn't list them.
+function collectUnknownCauses(
+  blocks: readonly MatchFields[],
+  causeTypes: ReadonlySet<string> | null,
+): readonly string[] {
+  if (causeTypes === null) {
+    return [];
+  }
+
+  const named = blocks.flatMap((fields) => [
+    ...(fields.cause ?? []),
+    ...(fields.subjects ?? []).map((subject) => subject.type),
+  ]);
+
+  return [...new Set(named)].filter((type) => !type.startsWith('kernel.') && !causeTypes.has(type));
 }

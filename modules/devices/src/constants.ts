@@ -19,7 +19,7 @@ export const SESSION_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 // A session records its use at most once an hour, so a busy client writes few events.
 export const USED_INTERVAL_MS = 60 * 60 * 1000;
 
-// Reads and checks change nothing the owner sees.
+// Reads change nothing the owner sees.
 export const READ_IMPACT: Impact = {
   changesData: false,
   undoable: true,

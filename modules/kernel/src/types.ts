@@ -261,6 +261,9 @@ export interface ReadTx<S extends Scope> {
   readonly readSubjectState: (subject: SubjectRef) => Promise<SubjectState>;
   readonly nowMs: number;
 
+  // A keyed hex digest of the text, the same for the same text under this host's key ring.
+  readonly fingerprint: (value: string) => string;
+
   // Bytes derived from one of this feature's own events, such as search vectors. Another owner's
   // event throws.
   readonly derived: Pick<DerivedAttachments, 'read'>;
@@ -315,9 +318,6 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
     },
   ) => Promise<EventEnvelope>;
   readonly newID: () => string;
-
-  // A keyed hex digest of the text, the same for the same text under this host's key ring.
-  readonly fingerprint: (value: string) => string;
   readonly newSubject: <const Type extends S['subjects']>(
     type: Type,
   ) => { readonly type: Type; readonly id: SubjectID<Type> };
@@ -560,7 +560,13 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly readPort: <Args extends readonly unknown[], R>(
     impl: (tx: ReadTx<S>, ...args: Args) => Promise<R>,
   ) => WiredReadPort<Args, R>;
-  readonly policy: (impl: (input: PolicyInput, tx: ReadTx<S>) => Promise<Ruling>) => Policy;
+  readonly policy: (impl: (input: PolicyInput, tx: PolicyTx<S>) => Promise<Ruling>) => Policy;
+}
+
+// The policy's own transaction. No other transaction reads a short ID: a rule names a used thing by
+// the short ID you see, while a feature sees only full IDs.
+interface PolicyTx<S extends Scope> extends ReadTx<S> {
+  readonly readShortID: (subject: SubjectRef) => Promise<string | null>;
 }
 
 export interface KitBinding<S extends Scope> {
@@ -569,6 +575,7 @@ export interface KitBinding<S extends Scope> {
     work: (tx: WriteTx<S>) => Promise<R | Declined<R>>,
   ) => Promise<R>;
   readonly enterRead: (wired: WiredRead) => ReadTx<S>;
+  readonly enterPolicy: (wired: WiredRead) => PolicyTx<S>;
 }
 
 export type WiredPort<Args extends readonly unknown[], R> = (

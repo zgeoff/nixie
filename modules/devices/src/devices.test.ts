@@ -26,7 +26,6 @@ async function setupTest() {
         'devices.issue-code',
         'devices.issue-operator-code',
         'devices.enrol',
-        'devices.check',
         'devices.list',
         'devices.revoke',
         'devices.sign-out',
@@ -92,11 +91,9 @@ async function setupTest() {
     enrol,
     issueCode,
     signInCapability: () =>
-      testHost.host.capability(
-        { id: 'system/sign-in', label: 'sign-in' },
-        ['devices.enrol', 'devices.check'],
-        { transport: 'http' },
-      ),
+      testHost.host.capability({ id: 'system/sign-in', label: 'sign-in' }, ['devices.enrol'], {
+        transport: 'http',
+      }),
 
     // Enrols a first device from the operator's code, as a fresh install does.
     enrolFirst: async (deviceName = 'Hallway tablet') =>
@@ -136,6 +133,8 @@ async function setupTest() {
     },
     readDeviceName: (sessionID: string) =>
       testHost.host.writePorts((wired) => device.readDeviceName(wired, sessionID)),
+    readTokenSession: (token: string) =>
+      testHost.host.readPorts((wired) => device.readTokenSession(wired, token)),
     recordUse: (sessionID: string) =>
       testHost.write(device.feature, (tx) => device.recordUse(tx.wired, sessionID)),
     restart: async () => {
@@ -158,12 +157,12 @@ async function setupTest() {
 test('it starts a session from an operator code, and the token checks as that session', async () => {
   const ctx = await setupTest();
   const enrolled = await ctx.enrolFirst();
-  const checked = await ctx.call('devices.check', { token: enrolled.token });
+  const checked = await ctx.readTokenSession(enrolled.token);
 
   expect(checked).toStrictEqual({ kind: 'live', sessionID: enrolled.sessionID, isUseDue: false });
 });
 
-test('it enrols and checks through a capability that reaches only those two operations', async () => {
+test('it enrols through a capability that reaches only that operation', async () => {
   const ctx = await setupTest();
   const code = await ctx.issueOperatorCode();
 
@@ -181,16 +180,11 @@ test('it enrols and checks through a capability that reaches only those two oper
   const token =
     enrolled.kind === 'done' && enrolled.value.kind === 'enrolled' ? enrolled.value.token : '';
 
-  const checked = await signIn.act('devices.check', { token });
+  const checked = await ctx.readTokenSession(token);
   const listed = await signIn.actByName('devices.list', {});
 
   expect({ checked, listed }).toStrictEqual({
-    checked: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: { kind: 'live', sessionID, isUseDue: false },
-      sources: expect.any(Array),
-    },
+    checked: { kind: 'live', sessionID, isUseDue: false },
     listed: { kind: 'unreachable', operation: 'devices.list' },
   });
 });
@@ -282,8 +276,8 @@ test('it answers a retry with the same session and a token that replaces the fir
 
   const enrolled = await ctx.enrol(input);
   const retried = await ctx.enrol(input);
-  const firstToken = await ctx.call('devices.check', { token: enrolled.token });
-  const retriedToken = await ctx.call('devices.check', { token: retried.token });
+  const firstToken = await ctx.readTokenSession(enrolled.token);
+  const retriedToken = await ctx.readTokenSession(retried.token);
   const listed = await ctx.call('devices.list', {});
 
   expect(retried.sessionID).toBe(enrolled.sessionID);
@@ -457,7 +451,7 @@ test('it refuses every later check of a revoked session, and lists it no more', 
     sessionID: caller.sessionID,
   });
 
-  const checked = await ctx.call('devices.check', { token: caller.token });
+  const checked = await ctx.readTokenSession(caller.token);
   const listed = await ctx.call('devices.list', {});
 
   expect(revoked).toStrictEqual({ kind: 'revoked', revokedAtMs: ctx.clock.now() });
@@ -499,7 +493,7 @@ test('it refuses a client action ID that another procedure used first', async ()
     sessionID: caller.sessionID,
   });
 
-  const checked = await ctx.call('devices.check', { token: caller.token });
+  const checked = await ctx.readTokenSession(caller.token);
 
   expect(revoked).toStrictEqual({ kind: 'reused' });
   expect(checked).toMatchObject({ kind: 'live' });
@@ -518,7 +512,7 @@ test('it refuses a revoke whose client action ID first revoked another session',
     sessionID: desk.sessionID,
   });
 
-  const deskChecked = await ctx.call('devices.check', { token: desk.token });
+  const deskChecked = await ctx.readTokenSession(desk.token);
 
   expect(reused).toStrictEqual({ kind: 'reused' });
   expect(deskChecked).toStrictEqual({ kind: 'live', sessionID: desk.sessionID, isUseDue: false });
@@ -541,7 +535,7 @@ test('it signs a session out, and its token checks as refused', async () => {
   const ctx = await setupTest();
   const caller = await ctx.enrolFirst();
   const signedOut = await ctx.call('devices.sign-out', { sessionID: caller.sessionID });
-  const checked = await ctx.call('devices.check', { token: caller.token });
+  const checked = await ctx.readTokenSession(caller.token);
 
   expect(signedOut).toStrictEqual({ kind: 'signed-out', signedOutAtMs: ctx.clock.now() });
   expect(checked).toStrictEqual({ kind: 'refused' });
@@ -553,11 +547,12 @@ test('it checks a token without writing, and says once an hour that its use is d
 
   ctx.clock.advance(USED_INTERVAL_MS - 1);
 
-  const early = await ctx.call('devices.check', { token: caller.token });
+  const kindsBefore = await ctx.readEventKinds();
+  const early = await ctx.readTokenSession(caller.token);
 
   ctx.clock.advance(1);
 
-  const due = await ctx.call('devices.check', { token: caller.token });
+  const due = await ctx.readTokenSession(caller.token);
   const kinds = await ctx.readEventKinds();
 
   expect({ early, due }).toStrictEqual({
@@ -565,10 +560,7 @@ test('it checks a token without writing, and says once an hour that its use is d
     due: { kind: 'live', sessionID: caller.sessionID, isUseDue: true },
   });
 
-  expect(kinds.filter((kind) => kind.startsWith('devices.'))).toStrictEqual([
-    'devices.code-issued',
-    'devices.enrolled',
-  ]);
+  expect(kinds).toStrictEqual(kindsBefore);
 });
 
 test('it records a session as used at most once an hour, and lapses it after 30 days unused', async () => {
@@ -592,7 +584,7 @@ test('it records a session as used at most once an hour, and lapses it after 30 
 
   ctx.clock.advance(SESSION_IDLE_MS + 1);
 
-  const lapsed = await ctx.call('devices.check', { token: caller.token });
+  const lapsed = await ctx.readTokenSession(caller.token);
   const listedAfter = await ctx.call('devices.list', {});
 
   expect(listed).toStrictEqual([
@@ -645,7 +637,6 @@ test('it keeps no session token or enrolment code in any action record', async (
   const token =
     enrolled.kind === 'done' && enrolled.value.kind === 'enrolled' ? enrolled.value.token : '';
 
-  const checked = await capability.act('devices.check', { token });
   const issued = await capability.act('devices.issue-code', { clientActionID: 'i-1' });
 
   const code = issued.kind === 'done' && issued.value.kind === 'issued' ? issued.value.code : '';
@@ -655,7 +646,7 @@ test('it keeps no session token or enrolment code in any action record', async (
   const operatorCode = operatorIssued.kind === 'done' ? operatorIssued.value.code : '';
 
   const payloads = await Promise.all(
-    [firstIssued, enrolled, checked, issued, operatorIssued].map((action) => {
+    [firstIssued, enrolled, issued, operatorIssued].map((action) => {
       const actionID = action.kind === 'done' ? action.actionID : '';
 
       return ctx.readActionPayloads(actionID);
@@ -689,8 +680,8 @@ test('it keeps sessions, revocations and used codes across a restart and a rebui
   await ctx.rebuild();
 
   const afterRebuild = await ctx.call('devices.list', {});
-  const callerChecked = await ctx.call('devices.check', { token: caller.token });
-  const phoneChecked = await ctx.call('devices.check', { token: phone.token });
+  const callerChecked = await ctx.readTokenSession(caller.token);
+  const phoneChecked = await ctx.readTokenSession(phone.token);
   const reenrolled = await ctx.call('devices.enrol', { ...enrolInput, clientActionID: 'a-3' });
 
   expect(afterRestart).toStrictEqual(before);

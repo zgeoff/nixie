@@ -12,10 +12,6 @@ const enrolInput = buildStrictInput({
   deviceName: buildTextField(100, 'set deviceName to a name of 1 to 100 characters'),
 });
 
-const checkTokenInput = buildStrictInput({
-  token: buildTextField(200, 'set token to the session token the request carried'),
-});
-
 const issueCodeInput = buildStrictInput({ clientActionID });
 
 const revokeInput = buildStrictInput({
@@ -31,7 +27,6 @@ const noInput = buildStrictInput({});
 
 export const deviceInputs = {
   enrol: enrolInput,
-  checkToken: checkTokenInput,
   issueCode: issueCodeInput,
   revoke: revokeInput,
   signOut: signOutInput,

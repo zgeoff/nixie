@@ -1,5 +1,4 @@
 import type { Listing, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
-import type { ReadShortID } from './read-uses.ts';
 
 type Place = PolicyInput['impact']['destinations'][number];
 
@@ -24,8 +23,9 @@ export interface RulesPolicyConfig {
   // Read each time, because a feature can bring operations while nixie runs.
   readonly operations: () => readonly Pick<Listing, 'operation' | 'effects' | 'content'>[];
 
-  // the short ID of a thing an action uses, which a rule names it by
-  readonly readShortID: ReadShortID;
+  // Every subject type that an installed feature or service declares, so a rule that names another in
+  // its cause gets a warning. Left out, no cause gets one.
+  readonly causeTypes?: ReadonlySet<string>;
 
   // whether another feature brought the operation, such as a connected server's tool
   readonly isBrought: (operation: string) => boolean;

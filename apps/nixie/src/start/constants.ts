@@ -35,7 +35,7 @@ export const WAKE_LIMIT = 20;
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
 // What sign-in does, as a rule's effects, before a client has a session.
-export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
+export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
 // The longest a mandate the conversation proposes may last, v1's default for
 // policy.mandates.maxHours.

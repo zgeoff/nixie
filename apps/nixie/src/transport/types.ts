@@ -90,8 +90,8 @@ interface EnrolInput {
   readonly deviceName: string;
 }
 
-// Sessions as the distribution keeps them. check records a routine action, which activity leaves
-// out, so following and signing in leave no noise there.
+// Sessions as the distribution keeps them. check records no action, so a client that calls or follows
+// adds nothing to the log by its checks, but for a session's use, once an hour.
 export interface SessionPort {
   readonly check: (token: string) => Promise<CheckedSession>;
   readonly enrol: (input: EnrolInput) => Promise<Enrolled>;

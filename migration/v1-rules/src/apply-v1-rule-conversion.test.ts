@@ -39,7 +39,6 @@ async function setupTest() {
     policy: ruling.policy({
       you: 'owner',
       readZone: () => 'UTC',
-      readShortID: () => Promise.resolve(null),
       isBrought: () => false,
       isFreshTap: () => false,
       widensAccess: 'ask',

@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { listOperations } from '@heynixie/kernel';
-import type { ShortIDs } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createRules } from '../create-rules.ts';
@@ -9,7 +8,6 @@ import type { RuleBody } from '../types.ts';
 async function setupTest() {
   const rules = createRules({ maxMandateHours: 24 });
   const features = [rules.feature] as const;
-  const started: { shortIDs: ShortIDs | null } = { shortIDs: null };
 
   const testHost = await startTestHost({
     features,
@@ -22,11 +20,6 @@ async function setupTest() {
       you: 'owner',
       readZone: () => 'Australia/Sydney',
       operations: () => listOperations(features, []),
-      readShortID: (subject, wired) => {
-        invariant(started.shortIDs !== null, 'the policy ran before the host started');
-
-        return started.shortIDs.readShortID(subject, wired);
-      },
       isBrought: () => false,
       isFreshTap: () => false,
       widensAccess: 'ask',
@@ -39,8 +32,6 @@ async function setupTest() {
     // 11:00 in Sydney, so the next midnight there is 13:00 UTC
     startMs: Date.UTC(2031, 2, 3),
   });
-
-  started.shortIDs = testHost.host.shortIDs;
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.answer',

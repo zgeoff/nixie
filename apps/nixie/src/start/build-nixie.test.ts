@@ -1,13 +1,17 @@
 import { expect, test } from 'bun:test';
-import { listOperations } from '@heynixie/kernel';
+import { defineFeature, done, field, listOperations } from '@heynixie/kernel';
+import { manualClock, startTestHost } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   return {
@@ -18,6 +22,92 @@ function setupTest() {
         ids: systemIDs,
         ...(code === undefined ? {} : { code }),
       }),
+
+    // Starts a host under the distribution's own policy that installs the rules beside one feature,
+    // whose action uses a named thing, and installs no assistant.
+    startRulesAlone: async () => {
+      const actors = buildMockActors();
+
+      const kit = defineFeature<object>()({
+        name: 'shed',
+        subjects: { key: { shortIDPrefix: 'key' } },
+        migrations: [],
+      });
+
+      const keyOutput = z.object({ key: field.id('shed.key') });
+      const unlockedOutput = z.object({ kind: z.literal('unlocked') });
+
+      const addKey = kit.operation({
+        description: 'Adds a key to the shed.',
+        input: z.object({}),
+        output: keyOutput,
+        impact: () => ({
+          changesData: true,
+          undoable: true,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Add a key', fields: [] }),
+        apply: async (tx) => {
+          const key = tx.newSubject('shed.key');
+
+          await tx.append({ kind: 'shed.key-added', subject: key });
+
+          return done({ key: key.id });
+        },
+      });
+
+      const unlock = kit.operation({
+        description: 'Unlocks the shed with one key.',
+        input: z.object({ key: z.string() }),
+        output: unlockedOutput,
+        impact: (input) => ({
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+          uses: [{ type: 'shed.key', id: input.key }],
+        }),
+        describe: () => ({ sentence: 'Unlock the shed', fields: [] }),
+        apply: () => done({ kind: 'unlocked' as const }),
+      });
+
+      const keys = kit.projection({
+        name: 'keys',
+        version: '1',
+        kinds: ['shed.key-added'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      });
+
+      const shed = kit.feature({
+        operations: { 'shed.add-key': addKey, 'shed.unlock': unlock },
+        projections: [keys],
+      });
+
+      const nixie = buildTestNixie(
+        actors,
+        { zone: 'UTC', clock: manualClock(0), ids: systemIDs },
+        () => ({
+          features: [shed],
+          rows: { 'shed.add-key': ['you'], 'shed.unlock': ['conversation'] },
+        }),
+      );
+
+      const testHost = await startTestHost({
+        features: [nixie.built.ruling.feature, shed],
+        policy: nixie.policy,
+        actors: Object.values(actors),
+      });
+
+      return {
+        you: testHost.host.capability(actors.owner, ['rules.change', 'shed.add-key']),
+        assistant: testHost.host.capability(actors.assistant, ['shed.unlock']),
+        readShortID: (key: string) =>
+          testHost.host.shortIDs.readShortID({ type: 'shed.key', id: key }),
+      };
+    },
   };
 }
 
@@ -98,4 +188,36 @@ test('it installs every operation the consent config waits 14 days on', () => {
   );
 
   expect(findConsentIssue(LONG_QUESTION_OPERATIONS, installed)).toBeNull();
+});
+
+test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no assistant', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startRulesAlone();
+  const added = await host.you.act('shed.add-key', {});
+
+  invariant(added.kind === 'done', `the key was not added: ${added.kind}`);
+
+  const shortID = await host.readShortID(added.value.key);
+
+  invariant(shortID !== null, 'a key has a short ID');
+
+  await host.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'this key',
+      ruling: 'allow',
+      effects: ['shed.unlock'],
+      uses: [{ type: 'shed.key', in: [shortID] }],
+    },
+  });
+
+  const unlocked = await host.assistant.act('shed.unlock', { key: added.value.key });
+
+  expect(unlocked).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'unlocked' },
+    sources: [],
+  });
 });

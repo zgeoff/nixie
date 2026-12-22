@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done, listOperations } from '@heynixie/kernel';
-import type { ShortIDs } from '@heynixie/kernel';
 import {
   buildMarket,
   buildSubjectsService,
@@ -88,7 +87,6 @@ async function setupTest() {
     operations: {
       'devices.issue-operator-code': issueSignInCode,
       'devices.enrol': issueSignInCode,
-      'devices.check': issueSignInCode,
     },
   });
 
@@ -114,7 +112,6 @@ async function setupTest() {
 
   // An operation the rules read as absent, as if its feature were not installed.
   const absent: { operation: string | null } = { operation: null };
-  const started: { shortIDs: ShortIDs | null } = { shortIDs: null };
 
   const testHost = await startTestHost({
     features,
@@ -132,11 +129,6 @@ async function setupTest() {
         listOperations(features, services).filter(
           (listed) => listed.operation !== absent.operation,
         ),
-      readShortID: (subject, wired) => {
-        invariant(started.shortIDs !== null, 'the policy ran before the host started');
-
-        return started.shortIDs.readShortID(subject, wired);
-      },
       isBrought: (operation) =>
         features.some((installed) =>
           (installed.features?.() ?? []).some((brought) =>
@@ -158,8 +150,6 @@ async function setupTest() {
     }),
     startMs: Date.UTC(2031, 2, 3),
   });
-
-  started.shortIDs = testHost.host.shortIDs;
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.activity',

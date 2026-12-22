@@ -46,7 +46,7 @@ import type { ChangeInput } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
-import type { RuleBody, RuledAction, StoredRule } from './types.ts';
+import type { InstalledNames, RuleBody, RuledAction, StoredRule } from './types.ts';
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 
@@ -96,6 +96,13 @@ export function createRules(options: RulesOptions) {
   let config: RulesPolicyConfig | null = null;
   const readPlaceLists = (): Readonly<Record<string, ListKeeper>> => config?.placeLists ?? {};
 
+  // What a rule's names are checked against, for the issues you see beside it.
+  const readInstalled = (): InstalledNames => ({
+    effects: readKnown(),
+    placeLists: new Set(Object.keys(readPlaceLists())),
+    causeTypes: config?.causeTypes ?? null,
+  });
+
   const readKnown = (): ReadonlySet<string> | null => {
     if (config === null) {
       return null;
@@ -124,10 +131,7 @@ export function createRules(options: RulesOptions) {
     tx: ReadTx<RulesScope>,
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
-    const known = readKnown();
-
-    const kept = new Set(Object.keys(readPlaceLists()));
-
+    const installed = readInstalled();
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
@@ -150,7 +154,7 @@ export function createRules(options: RulesOptions) {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, known, kept);
+        const issues = collectRuleIssues(read.item.body, installed);
 
         stored.push({
           ...base,
@@ -364,11 +368,8 @@ export function createRules(options: RulesOptions) {
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, 'active');
 
-        const known = readKnown();
-
-        const listNames = new Set(Object.keys(readPlaceLists()));
-
-        const issues = collectRuleIssues(input.draft.body, known, listNames);
+        const installed = readInstalled();
+        const issues = collectRuleIssues(input.draft.body, installed);
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -401,7 +402,7 @@ export function createRules(options: RulesOptions) {
         const condition = toConditionInput(action);
 
         const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          known === null
+          installed.effects === null
             ? {
                 kind: 'ask',
                 text: 'the rules have not read the installed effects yet',
@@ -480,7 +481,7 @@ export function createRules(options: RulesOptions) {
       const known = readKnown();
 
       const places = await readPlaces(tx.wired, input.impact.destinations, readPlaceLists());
-      const uses = await readUses(tx.wired, input.impact.uses ?? [], chosen.readShortID);
+      const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
 
       const action = toRuledAction(input, chosen.readZone(), { places, uses });
       const condition = toConditionInput(action);
