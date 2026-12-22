@@ -24,7 +24,7 @@ async function setupTest() {
   const service: { looked: ProbeResult<null> } = { looked: { kind: 'landed', sent: null } };
 
   // Each call defines the feature again, as a new process does. A rule given here takes the place of
-  // the one post.never-retried, post.repeatable and post.probed each have.
+  // the one each operation has.
   const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
@@ -95,7 +95,7 @@ async function setupTest() {
     return kit.feature({
       projections: [records],
       operations: {
-        'post.with-key': buildDeliver({ kind: 'with-key', windowMs: 60_000 }),
+        'post.with-key': buildDeliver(changedRule ?? { kind: 'with-key', windowMs: 60_000 }),
         'post.repeatable': buildDeliver(changedRule ?? { kind: 'repeatable' }),
         'post.never-retried': buildDeliver(changedRule ?? { kind: 'never' }),
 
@@ -628,51 +628,84 @@ test.each([
   },
 );
 
-test('it asks the owner about a send queued as never to repeat, though its operation may now repeat', async () => {
-  const ctx = await setupTest();
+test.each([
+  { name: 'an attempt was cut', operation: 'post.never-retried', askedAfterMs: 0 },
+  {
+    name: 'the service could not say whether it has the post',
+    operation: 'post.probed',
+    askedAfterMs: 60_000,
+  },
+] as const)(
+  'it asks the owner at once about a send queued as never to repeat when $name, though its operation may now repeat',
+  async (row) => {
+    const ctx = await setupTest();
 
-  await ctx.owner.act('post.never-retried', { text: 'north' });
+    ctx.service.looked = { kind: 'unknown' };
 
-  await waitForQuiet();
+    await ctx.owner.act(row.operation, { text: 'north' });
 
-  const second = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
+    await waitForQuiet();
 
-  second.clock.advance(30_000);
+    const second = await ctx.crash([ctx.buildPost({ kind: 'repeatable' })]);
 
-  await waitForQuiet();
+    second.clock.advance(row.askedAfterMs);
 
-  const questions = await ctx.readOpenQuestions(second);
+    await waitForQuiet();
 
-  expect({
-    questions: questions.map((question) => question.reason),
-    requests: ctx.requests.length,
-  }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
-});
+    // Before the delay after which a send that may repeat goes again.
+    const questions = await ctx.readOpenQuestions(second);
 
-test('it asks the owner, and sends nothing more, when an operation that could repeat no longer may as its send waits to go again', async () => {
-  const ctx = await setupTest();
+    second.clock.advance(30_000);
 
-  await ctx.owner.act('post.repeatable', { text: 'north' });
+    await waitForQuiet();
 
-  await waitForQuiet();
+    expect({
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+  },
+);
 
-  ctx.reply(500);
+test.each([
+  {
+    name: 'an operation that could repeat no longer may',
+    operation: 'post.repeatable',
+    changedRule: { kind: 'never' },
+    claimedAtMs: 30_000,
+  },
+  {
+    name: 'the key window it was queued with closes, though its operation has a longer one,',
+    operation: 'post.with-key',
+    changedRule: { kind: 'with-key', windowMs: 600_000 },
+    claimedAtMs: 70_000,
+  },
+] as const)(
+  'it asks the owner, and sends nothing more, when $name as its send waits to go again',
+  async (row) => {
+    const ctx = await setupTest();
 
-  await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
+    await ctx.owner.act(row.operation, { text: 'north' });
 
-  const second = await ctx.crash([ctx.buildPost({ kind: 'never' })]);
+    await waitForQuiet();
 
-  second.clock.advance(30_000);
+    ctx.reply(500);
 
-  await waitForQuiet();
+    await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
 
-  const questions = await ctx.readOpenQuestions(second);
+    const second = await ctx.crash([ctx.buildPost(row.changedRule)]);
 
-  expect({
-    questions: questions.map((question) => question.reason),
-    requests: ctx.requests.length,
-  }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
-});
+    second.clock.advance(row.claimedAtMs);
+
+    await waitForQuiet();
+
+    const questions = await ctx.readOpenQuestions(second);
+
+    expect({
+      questions: questions.map((question) => question.reason),
+      requests: ctx.requests.length,
+    }).toStrictEqual({ questions: ['unknown-send'], requests: 1 });
+  },
+);
 
 test.each([
   {
