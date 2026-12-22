@@ -192,6 +192,30 @@ test('it tells a message that joins a turn of the outage that cut the turn, thou
   ]).toStrictEqual([[[held]], [[held]]]);
 });
 
+test('it tells a turn of an outage once, though two messages join the turn it held', async () => {
+  const ctx = await setupTest();
+
+  const busy = { fail: { error: 'overloaded', detail: 'the provider is busy' } } as const;
+
+  ctx.script(busy, busy, busy, { text: 'One.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.sleepUntil(7_200_000, { outage: { fromMs: 0, toMs: 7_200_000 } });
+  await ctx.say('Are you there?');
+  await ctx.settle();
+  await ctx.say('Hello?');
+  await ctx.settle();
+
+  const held = '- Thu 1 Jan, 02:00, UTC · You were held from 00:00 to 02:00 (2 h).';
+  const last = ctx.readEvents(ctx.requests.length - 1).flat();
+
+  expect({
+    count: ctx.requests.length,
+    told: last.filter((line) => line === held),
+  }).toStrictEqual({ count: 4, told: [held] });
+});
+
 test('it tells a message that joins a turn of the failures so far, and the next turn of none of them again', async () => {
   const ctx = await setupTest();
 

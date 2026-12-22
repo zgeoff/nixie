@@ -131,6 +131,27 @@ test('it gives the model the real result of an action that a crash cut off befor
   });
 });
 
+test('it gives the model the result of an action whose input reads differently after the crash', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+
+  ctx.hooks.acted = () => {
+    delete ctx.hooks.acted;
+
+    return ctx.crash({ bedSuffix: ' end' });
+  };
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.waitForStart();
+
+  expect({ dug: ctx.dug, result: ctx.readWords(1)[2] }).toStrictEqual({
+    dug: ['north'],
+    result: 'The north bed is dug.',
+  });
+});
+
 test('it tells a turn once where its actions stand when a second crash cuts the request that read it', async () => {
   const ctx = await setupTest();
 
@@ -486,6 +507,32 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
       'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
       expect.stringContaining('Well?'),
     ],
+  });
+});
+
+test('it keeps the result of an action that was over when the user interrupted', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
+
+  ctx.hooks.acted = () => gate.promise;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  gate.resolve();
+
+  await ctx.settle();
+  await ctx.say('Well?');
+  await ctx.settle();
+
+  expect({ log: await ctx.readLog(), result: ctx.readWords(1)[2] }).toStrictEqual({
+    log: ['turn interrupted', 'said: I see.', 'turn finished'],
+    result: 'The north bed is dug.',
   });
 });
 
@@ -976,7 +1023,7 @@ test('it reads context as the thread, with a key of its own for each read', asyn
 
   expect(ctx.readWords(1)).toStrictEqual([
     expect.stringContaining('Your context was rebuilt'),
-    expect.stringContaining('## Garden\n\nThe beans are up. unreachable'),
+    expect.stringContaining('## Garden\n\nThe beans are up, on look 2. unreachable'),
     expect.stringContaining('How are the beans?'),
   ]);
 });

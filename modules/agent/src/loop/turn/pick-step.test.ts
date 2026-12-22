@@ -1347,3 +1347,17 @@ test.each([
     expect(pickStep(records, facts)).toStrictEqual(row.step);
   },
 );
+
+test.each([
+  { title: 'ends', isScopeStrict: true, kind: 'end-turn' },
+  { title: 'goes on with', isScopeStrict: false, kind: 'request' },
+])(
+  'it $title a turn opened under no scope once the thread lists one, with a strict check $isScopeStrict',
+  (row) => {
+    const ctx = setupTest();
+    const facts = { ...ctx.facts, scopeID: 'run-1', isScopeStrict: row.isScopeStrict };
+    const records = ctx.build(ctx.input());
+
+    expect(pickStep(records, facts).kind).toBe(row.kind);
+  },
+);

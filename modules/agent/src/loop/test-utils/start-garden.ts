@@ -26,6 +26,9 @@ export interface GardenStart {
 
   // Whether the garden has the operation that plants, beside the one that digs.
   readonly hasPlanting: boolean;
+
+  // What the surface adds to the name of each bed, as one that reads an input another way does.
+  readonly bedSuffix: string;
 }
 
 export interface GardenOptions extends Partial<GardenStart> {
@@ -60,6 +63,7 @@ export async function startGarden(options: GardenOptions = {}) {
   const scripted = buildScriptedProvider();
   const updates: LoopUpdate[] = [];
   const dug: string[] = [];
+  const looks = { count: 0 };
   const hooks: GardenHooks = {};
   const model = { isSet: true };
 
@@ -68,10 +72,11 @@ export async function startGarden(options: GardenOptions = {}) {
     appVersion: options.appVersion ?? '2.0.0',
     outage: options.outage ?? null,
     hasPlanting: options.hasPlanting ?? false,
+    bedSuffix: options.bedSuffix ?? '',
   };
 
   const build = () => {
-    const garden = buildGarden({ options, hooks, dug, facts });
+    const garden = buildGarden({ options, hooks, dug, looks, facts });
 
     const service = threads.create({
       actorID: 'assistant',
@@ -102,7 +107,7 @@ export async function startGarden(options: GardenOptions = {}) {
               description: listing.description,
               inputSchema: {},
             })),
-          use: makeGardenUse(holder, hooks),
+          use: makeGardenUse(holder, hooks, facts.bedSuffix),
         }),
         wordMessage: async (message, reader) => {
           await hooks.reading?.(reader);
@@ -326,6 +331,7 @@ interface GardenParts {
   readonly options: GardenOptions;
   readonly hooks: GardenHooks;
   readonly dug: string[];
+  readonly looks: { count: number };
   readonly facts: GardenStart;
 }
 
@@ -425,7 +431,11 @@ function buildGarden(parts: GardenParts) {
     output: z.string(),
     impact: pickImpact,
     describe: () => ({ sentence: 'Look over the garden', fields: [] }),
-    apply: () => done('The beans are up.'),
+    apply: () => {
+      parts.looks.count += 1;
+
+      return done(`The beans are up, on look ${String(parts.looks.count)}.`);
+    },
   });
 
   const log = kit.projection({
@@ -467,6 +477,7 @@ function pickImpact() {
 function makeGardenUse(
   holder: ToolHolder,
   hooks: GardenHooks,
+  bedSuffix: string,
 ): (use: ToolUse) => Promise<ToolOutcome> {
   return async (use) => {
     const listing = holder.capability.list().find((candidate) => candidate.toolName === use.name);
@@ -475,7 +486,11 @@ function makeGardenUse(
 
     await hooks.asking?.();
 
-    const result = await holder.capability.actByName(listing.operation, use.input);
+    const input = BED.parse(use.input);
+
+    const result = await holder.capability.actByName(listing.operation, {
+      bed: `${input.bed}${bedSuffix}`,
+    });
 
     await hooks.acted?.();
 
