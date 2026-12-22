@@ -58,6 +58,17 @@ bun verify browser click --role button --name 'Forget for good'
 To undo a save, save another item, open its notice with "View", and press "Undo". The notice then
 says "Undone". "Retire" sits beside it, and an item's page has "Pin" and "Retire".
 
+To pin an item, press "Pin" on its page, then "Pin this item". Send a message, and check that the
+model was told of the pin. Unpin it with "Unpin", then "Unpin this item", and check the same for
+`- Unpinned [mem_`:
+
+```wringer
+bun verify browser click --role button --name Pin
+bun verify browser click --role button --name 'Pin this item'
+bun verify browser snapshot --until-text 'Unpin'
+bun verify model received '--text=- Pinned [mem_'
+```
+
 ## Gotchas
 
 - Each scripted item has the gist "a scripted note", which the search lists in place of its text.
