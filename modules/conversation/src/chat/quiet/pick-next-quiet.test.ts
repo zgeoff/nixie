@@ -85,6 +85,32 @@ test.each<{ name: string; match: QuietMatch; facts: QuietFacts; expected: NextQu
     },
   },
   {
+    name: 'the next window past one that lies whole in the time the clocks skip',
+    match: { from: '01:10', to: '01:20', quietMinutes: 5 },
+    facts: {
+      afterMs: Date.parse('2027-03-27T12:00:00Z'),
+      lastMessageAtMs: null,
+      zone: 'Europe/London',
+    },
+    expected: {
+      atMs: Date.parse('2027-03-29T00:10:00Z'),
+      closesAtMs: Date.parse('2027-03-29T00:20:00Z'),
+    },
+  },
+  {
+    name: 'a window past midnight whose 2 ends both lie in the time the clocks skip',
+    match: { from: '01:20', to: '01:10', quietMinutes: 5 },
+    facts: {
+      afterMs: Date.parse('2027-03-28T00:30:00Z'),
+      lastMessageAtMs: Date.parse('2027-03-28T00:58:00Z'),
+      zone: 'Europe/London',
+    },
+    expected: {
+      atMs: Date.parse('2027-03-28T01:03:00Z'),
+      closesAtMs: Date.parse('2027-03-29T00:10:00Z'),
+    },
+  },
+  {
     name: 'a window an hour longer on the night the clocks go back',
     match: { from: '00:30', to: '05:00', quietMinutes: 30 },
     facts: {

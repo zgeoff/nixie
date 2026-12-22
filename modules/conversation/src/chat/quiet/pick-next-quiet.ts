@@ -36,7 +36,7 @@ export function pickNextQuiet(match: QuietMatch, facts: QuietFacts): NextQuiet |
   let opensAtMs = pickOpening(match, facts.zone, quietAtMs - LONGEST_WINDOW_MS);
 
   while (opensAtMs !== null) {
-    const closesAtMs = pickLocalTime(match.to, facts.zone, opensAtMs);
+    const closesAtMs = pickClosing(match, facts.zone, opensAtMs);
     const atMs = Math.max(opensAtMs, quietAtMs);
 
     if (closesAtMs !== null && atMs < closesAtMs) {
@@ -65,10 +65,14 @@ function pickOpening(match: QuietMatch, zone: string, afterMs: number): number |
   return next?.scheduledFor ?? null;
 }
 
-function pickLocalTime(time: string, zone: string, afterMs: number): number | null {
+// A window that closes the day it opens may lie whole in the time the clocks skip, where both its ends
+// are one instant. Any other window closes after it opens.
+function pickClosing(match: QuietMatch, zone: string, opensAtMs: number): number | null {
+  const afterMs = match.from < match.to ? opensAtMs - 1 : opensAtMs;
+
   const next = pickNextFire(
     'closes',
-    { schedule: { repeat: { frequency: 'daily', at: [time] }, zone, catchUp: 'once' } },
+    { schedule: { repeat: { frequency: 'daily', at: [match.to] }, zone, catchUp: 'once' } },
     afterMs,
     zone,
   );
