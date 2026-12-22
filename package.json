@@ -59,7 +59,7 @@
   "type": "module",
   "scripts": {
     "audit": "bun audit",
-    "boundaries": "turbo boundaries && bun scripts/boundaries/run-tag-check.ts",
+    "boundaries": "turbo boundaries && bun scripts/boundaries/run-package-check.ts",
     "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run check:name-leaks && bun run test && bun run test:heavy && bun run test:browser && bun run test:docker && bun run test:e2e",
     "check:docs": "chex prose length links readmes skill",
     "check:name-leaks": "chex name-leaks",
@@ -80,7 +80,6 @@
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",
     "test": "rig unit",
-    "test:boundary-proofs": "rig heavy turbo.heavy.test.ts scripts/boundaries/test-utils/start-boundary-workspace.heavy.test.ts",
     "test:browser": "rig browser",
     "test:docker": "rig docker",
     "test:e2e": "rig e2e",

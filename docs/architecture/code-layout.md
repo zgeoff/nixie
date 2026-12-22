@@ -2,8 +2,8 @@
 
 nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
 package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. To change
-the package and tag tables below, edit a package's `package.json` and `turbo.json` or the root
-`turbo.json`, then run `bun run package-map`, which writes the tables.
+the package and edge tables below, edit a package's `package.json` or the edges in
+[`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which writes the tables.
 
 ## Folders
 
@@ -18,7 +18,7 @@ the package and tag tables below, edit a package's `package.json` and `turbo.jso
 
 ## Packages
 
-Find what each tag may depend on under [Tags](#tags).
+Find what each package may import under [Edges](#edges).
 
 A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
 helpers, which only tests and other test helpers may import. `./import` holds a package's part of
@@ -27,7 +27,7 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 
 <!-- generated:packages -->
 
-| Package                     | Tag          | Holds                                                                                                                                            | Subpaths beside `.`            |
+| Package                     | Kind         | Holds                                                                                                                                            | Subpaths beside `.`            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
 | `modules/agent`             | core         | the agent: the model loop that runs each thread, and the thread, context, delivery, model tool and harness contracts that features implement     | `./import`, `./test-utils`     |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
@@ -80,33 +80,47 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 
 <!-- end generated:packages -->
 
-## Tags
+## Edges
 
-Each package names one tag in its `turbo.json`. `turbo boundaries` checks every dependency, dev
-dependency and indirect dependency against the rules in the root `turbo.json`.
+The edges of the `zgeoff/import-zones` rule in [`.oxlintrc.json`](../../.oxlintrc.json) say which
+package may import which, and `bun run lint` checks every import against them, type-only imports and
+tests included.
 
-<!-- generated:tags -->
+<!-- generated:edges -->
 
-| Tag            | Folder               | May depend on                                        |
-| -------------- | -------------------- | ---------------------------------------------------- |
-| `lib`          | `libs/`              | lib                                                  |
-| `client`       | `apps/`, reserved    | lib                                                  |
-| `core`         | `modules/`, reserved | core, lib                                            |
-| `adapter`      | `adapters/`          | core, lib                                            |
-| `feature`      | `modules/`           | core, lib                                            |
-| `distribution` | `apps/`              | core, lib, adapter, feature                          |
-| `migration`    | `migration/`         | core, lib, adapter, feature, distribution, migration |
+| Edge            | Files in                                                                  | May import                                    |
+| --------------- | ------------------------------------------------------------------------- | --------------------------------------------- |
+| `lib`           | `libs/`                                                                   | lib                                           |
+| `client`        | `apps/web`                                                                | lib                                           |
+| `module`        | `modules/`                                                                | core, lib                                     |
+| `storage`       | `modules/storage`                                                         | lib                                           |
+| `events`        | `modules/events`                                                          | storage, lib                                  |
+| `kernel`        | `modules/kernel`                                                          | events, storage, lib                          |
+| `core-service`  | `modules/{agent,files,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
+| `threads`       | `modules/threads`                                                         | kernel, events, storage, search, lib          |
+| `threads-tests` | `modules/threads`                                                         | kernel, events, storage, search, timers, lib  |
+| `adapter`       | `adapters/`                                                               | core, lib                                     |
+| `distribution`  | `apps/nixie`                                                              | module, lib, adapter                          |
+| `migration`     | `migration/`                                                              | module, lib, adapter, distribution, migration |
 
-<!-- end generated:tags -->
+<!-- end generated:edges -->
 
-Each folder gives its packages one tag: a package under `libs/` is a lib, under `adapters/` an
-adapter, under `modules/` a feature, and under `apps/` a distribution. A package takes another tag
-only when [`reserved-tags.ts`](../../scripts/boundaries/reserved-tags.ts) names it: the kernel, the
-core tier and the agent layer take `core`, and web takes `client`. A new feature needs only its own
-`turbo.json`. A new core package or client needs an entry in that file too, and the user's
-agreement, so a module can't tag itself out of the feature rules.
+A file must pass every edge that covers it, so a core package passes `module` and its own tighter
+edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
+zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
+package under `modules/`, `distribution` holds `apps/nixie`, and each other zone holds the package
+or folder it is named for. The `threads` edge leaves out tests and test helpers, which
+`threads-tests` covers.
 
-No tag allows `migration` outside `migration/`, so the runtime never reaches the import. A feature
+Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
+adapter, under `modules/` a feature, and under `apps/` a distribution. A package has another kind
+only when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel,
+the core tier and the agent layer are core, and web is a client. A new feature needs no change to
+the lint config. A new core package needs an entry in that file, and a place in the `core` zone and
+in one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a
+new client needs an entry in `reserved-kinds.ts` too.
+
+Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
 feature declares each port it needs, and the distribution wires an implementation in.
 
@@ -116,9 +130,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 
 `bun run boundaries` refuses:
 
-- a dependency that a tag rule bans, or an import of a package the importer doesn't list;
+- an import of a package the importer doesn't list;
 - a relative import that leaves its package;
-- a package with no tag, or with a tag its folder doesn't allow;
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
   through.
@@ -127,6 +140,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 
 `bun run lint` refuses:
 
+- an import that an [edge](#edges) bans, a relative import of another package's source, and a file
+  whose package is in no zone;
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files;
@@ -158,10 +173,10 @@ config for a whole file, or in a disable comment above a single line.
   [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json), or a host
   socket contract that differs from
   [`apps/nixie/src/host/host-contract-snapshot.json`](../../apps/nixie/src/host/host-contract-snapshot.json).
-  Run `bun run contract:snapshot`, and review the diff for a break.
-
-[`turbo.heavy.test.ts`](../../turbo.heavy.test.ts) proves that each boundary and lint rule above
-refuses a real violation, in a scratch copy of the workspace.
+  Run `bun run contract:snapshot`, and review the diff for a break;
+- a change to the edges that lets through an import that
+  [`import-edges.test.ts`](../../import-edges.test.ts) lists as refused;
+- a `core` zone that differs from the core packages in `reserved-kinds.ts`.
 
 ## Removing a feature or the migration
 

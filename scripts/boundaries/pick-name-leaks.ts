@@ -77,14 +77,14 @@ const exceptions = [
 // folder go in.
 export function pickNameLeaks(packages: readonly WorkspacePackage[]): NameLeaksConfig {
   const folders = packages
-    .filter((workspacePackage) => workspacePackage.tags?.includes('core') === true)
+    .filter((workspacePackage) => workspacePackage.kind === 'core')
     .map((workspacePackage) => `${workspacePackage.folder}/src`);
 
   return {
     folders,
     names: [
       ...packages
-        .filter((workspacePackage) => workspacePackage.tags?.includes('feature') === true)
+        .filter((workspacePackage) => workspacePackage.kind === 'feature')
         .map((workspacePackage) => workspacePackage.folder.split('/').at(-1) ?? ''),
       ...serviceNames,
     ],

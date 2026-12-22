@@ -8,7 +8,7 @@ const doc = await readPackageMap(root);
 
 if (doc.expected === null) {
   process.stderr.write(
-    `${codeLayoutPath} lacks a <!-- generated:packages --> or <!-- generated:tags --> block, each closed by its <!-- end generated:… --> marker; add both\n`,
+    `${codeLayoutPath} lacks a <!-- generated:packages --> or <!-- generated:edges --> block, each closed by its <!-- end generated:… --> marker; add both\n`,
   );
 
   process.exitCode = 1;

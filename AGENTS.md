@@ -23,7 +23,8 @@ Aim every design, build and review decision at these goals:
 
 ## Required reading
 
-The rules a task needs are not repeated here. Load the skill for the work before starting it.
+Load the skill for the work before starting it, because this file repeats few of the rules a task
+needs.
 
 | Skill                  | Load before                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------- |
@@ -48,10 +49,10 @@ When you write or edit a skill:
 
 ## Repo structure
 
-nixie is one Bun workspace. Find its folders, the tag each package takes, what each tag may depend
-on, and the check that holds each boundary in the [code layout](docs/architecture/code-layout.md).
-Name every package `@heynixie/<folder>`, keep it private, and say what it holds in its
-`description`. After you add, remove or retag a package, or change a description, run
+nixie is one Bun workspace. Find its folders, what each package holds and may import, and the check
+that holds each boundary in the [code layout](docs/architecture/code-layout.md). Name every package
+`@heynixie/<folder>`, keep it private, and say what it holds in its `description`. After you add or
+remove a package, change a description, or change an edge in `.oxlintrc.json`, run
 `bun run package-map`, which writes the package map into the code layout. Give every package an
 `exports` map whose `.` points at `src/index.ts`, and consume it as source. Each subpath is an entry
 that other packages can import, so add a second one, such as `./test-utils`, only when another
@@ -71,22 +72,19 @@ Boundaries:
 
 - Put each package in the folder for its kind: a domain area with no I/O in `modules/`, code that
   belongs to no domain in `libs/`, one outside system in `adapters/`, and what a person runs in
-  `apps/`. Give it the tag its folder takes, as the code layout lists. Tag a new package under
-  `modules/` as a feature. Reserve another tag for it only when the user agrees, so you can't take a
-  module out of the feature rules by tagging it.
+  `apps/`. A new package under `modules/` is a feature.
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.
-- Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
-  because `turbo boundaries` refuses it there. Load the `project-testing` skill for how to test on a
-  real store.
+- Never import `@heynixie/store-sqlite` in a core or feature package, even in a test, because lint
+  refuses it there. Load the `project-testing` skill for how to test on a real store.
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
   lint rule refuses the word v1 or state in a lib, or `bun run check:name-leaks` finds a feature's
-  name in a core package, move the code to the package that owns it. Loosen a tag or a zone only
-  when the user agrees, because each one records a choice about architecture.
-- When you add or change a tag rule, a lint zone or a `nixie/*` rule in
-  `scripts/oxlint/nixie-plugin.js`, add the violation it refuses to `turbo.heavy.test.ts`, as the
-  `project-testing` skill says.
+  name in a core package, move the code to the package that owns it. When a PR loosens a zone or an
+  edge, or adds a package to the core, give the reason in its body, and let review judge it.
+- When you add or change an edge in `.oxlintrc.json` or a `nixie/*` rule in
+  `scripts/oxlint/nixie-plugin.js`, add a test of what it refuses, as the `project-testing` skill
+  says.
 - When you change the API contract, run `bun run contract:snapshot`, and review the snapshot's diff
   for a break.
 
@@ -141,9 +139,10 @@ a secret value, and never write one to a file in the repo.
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
   skill.
-- Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
-  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
-  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
+- Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
+  pull request, and the heavy, e2e, docker and browser lanes after each merge. Outside CI, rig and
+  the test preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past
+  the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

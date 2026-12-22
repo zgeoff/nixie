@@ -1,14 +1,15 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isRecord } from '@zgeoff/std';
-import { folderTags } from './folder-tags.ts';
+import { folderKinds } from './folder-kinds.ts';
+import { reservedKinds } from './reserved-kinds.ts';
 import type { WorkspaceGroup, WorkspacePackage } from './types.ts';
 
 // Each folder under modules/, libs/, adapters/, apps/ and migration/ that holds a
 // package.json, as the root package.json's workspaces list them.
 export async function readWorkspacePackages(root: string): Promise<WorkspacePackage[]> {
-  const groups = Object.keys(folderTags).filter(
-    (group): group is WorkspaceGroup => group in folderTags,
+  const groups = Object.keys(folderKinds).filter(
+    (group): group is WorkspaceGroup => group in folderKinds,
   );
 
   const found = await Promise.all(groups.map((group) => readGroup(root, group)));
@@ -39,19 +40,16 @@ async function readPackage(
     return null;
   }
 
-  const turbo = await readJSON(join(root, folder, 'turbo.json'));
-
   const name = readString(manifest, 'name');
   const description = readString(manifest, 'description');
   const exportsMap = isRecord(manifest) ? manifest['exports'] : undefined;
-  const tags = isRecord(turbo) && Array.isArray(turbo['tags']) ? turbo['tags'] : null;
 
   return {
     folder,
     group,
+    kind: reservedKinds[folder] ?? folderKinds[group],
     name,
     description,
-    tags: tags === null ? null : tags.map(String),
     exportKeys: isRecord(exportsMap) ? Object.keys(exportsMap) : null,
   };
 }

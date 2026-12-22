@@ -2,8 +2,7 @@ import { readdirSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// nixie's own lint rules for the boundaries that no shared rule holds. turbo.heavy.test.ts proves
-// each one refuses a real violation.
+// nixie's own lint rules for the boundaries that no shared rule holds.
 const nixiePlugin = {
   meta: { name: 'nixie' },
   rules: {

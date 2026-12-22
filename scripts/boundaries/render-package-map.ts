@@ -1,37 +1,35 @@
-import { folderTags } from './folder-tags.ts';
-import { reservedTags } from './reserved-tags.ts';
-import type { TagRule, WorkspacePackage } from './types.ts';
+import { folderKinds } from './folder-kinds.ts';
+import type { ImportZones, WorkspacePackage } from './types.ts';
 
 export interface PackageMap {
-  // the table of every package, with its tag, what it holds and its subpaths
+  // the table of every package, with its kind, what it holds and its subpaths
   readonly packages: string;
 
-  // the table of every tag, with its folders and what it may depend on
-  readonly tags: string;
+  // the table of every edge that lists what a package may import
+  readonly edges: string;
 }
 
-// The package map of the code layout doc, from each package's own files and the tag rules, so the
-// doc can't drift from what bun run boundaries checks. Each table is aligned as oxfmt aligns it.
+// The package map of the code layout doc, from each package's own files and the edges of the lint
+// config, so the doc can't drift from what lint checks. Each table is aligned as oxfmt aligns it.
 export function renderPackageMap(
   packages: readonly WorkspacePackage[],
-  tagRules: readonly TagRule[],
+  importZones: ImportZones,
 ): PackageMap {
-  const groups = Object.keys(folderTags);
-  const tagOrder = tagRules.map((rule) => rule.tag);
+  const groups = Object.keys(folderKinds);
 
   const sorted = packages.toSorted(
     (left, right) =>
       groups.indexOf(left.group) - groups.indexOf(right.group) ||
-      tagOrder.indexOf(left.tags?.[0] ?? '') - tagOrder.indexOf(right.tags?.[0] ?? '') ||
+      left.kind.localeCompare(right.kind) ||
       left.folder.localeCompare(right.folder),
   );
 
   return {
     packages: renderTable(
-      ['Package', 'Tag', 'Holds', 'Subpaths beside `.`'],
+      ['Package', 'Kind', 'Holds', 'Subpaths beside `.`'],
       sorted.map((workspacePackage) => [
         `\`${workspacePackage.folder}\``,
-        (workspacePackage.tags ?? []).join(', '),
+        workspacePackage.kind,
         workspacePackage.description ?? '',
         (workspacePackage.exportKeys ?? [])
           .filter((key) => key !== '.')
@@ -39,9 +37,15 @@ export function renderPackageMap(
           .join(', '),
       ]),
     ),
-    tags: renderTable(
-      ['Tag', 'Folder', 'May depend on'],
-      tagRules.map((rule) => [`\`${rule.tag}\``, renderFolders(rule.tag), rule.allow.join(', ')]),
+    edges: renderTable(
+      ['Edge', 'Files in', 'May import'],
+      importZones.edges
+        .filter((edge) => edge.allow !== undefined)
+        .map((edge) => [
+          `\`${edge.name}\``,
+          renderFolders(edge.from.flatMap((zone) => importZones.zones[zone] ?? [])),
+          (edge.allow ?? []).join(', '),
+        ]),
     ),
   };
 }
@@ -61,24 +65,9 @@ function renderTable(header: readonly string[], rows: readonly (readonly string[
   ].join('\n');
 }
 
-// A folder whose packages all take the tag, or, marked reserved, a folder where only the packages
-// that reserved-tags.ts names take it.
-function renderFolders(tag: string): string {
-  const own = Object.entries(folderTags)
-    .filter(([, tags]) => tags.includes(tag))
-    .map(([group]) => `\`${group}/\``);
-
-  const reserved = [
-    ...new Set(
-      Object.entries(reservedTags)
-        .filter(([, reservedTag]) => reservedTag === tag)
-        .map(([folder]) => `\`${pickGroup(folder)}/\``),
-    ),
-  ];
-
-  return reserved.length === 0 ? own.join(', ') : [...own, ...reserved, 'reserved'].join(', ');
-}
-
-function pickGroup(folder: string): string {
-  return folder.split('/')[0] ?? folder;
+// The folders that a zone's globs hold, such as modules/kernel for modules/kernel{,/**}.
+function renderFolders(globs: readonly string[]): string {
+  return globs
+    .map((glob) => `\`${glob.replace(/\{,\/\*\*\}$/u, '').replace(/\/\*\*$/u, '/')}\``)
+    .join(', ');
 }

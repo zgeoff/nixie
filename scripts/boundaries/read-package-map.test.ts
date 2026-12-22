@@ -22,8 +22,8 @@ test('it finds a stale package map when a package changes what it holds', async 
   const ctx = await setupTest();
 
   await Bun.write(
-    join(ctx.root, 'turbo.json'),
-    JSON.stringify({ boundaries: { tags: { lib: { dependencies: { allow: ['lib'] } } } } }),
+    join(ctx.root, '.oxlintrc.json'),
+    JSON.stringify({ rules: { 'zgeoff/import-zones': ['error', { zones: {}, edges: [] }] } }),
   );
 
   await Bun.write(
@@ -35,20 +35,18 @@ test('it finds a stale package map when a package changes what it holds', async 
     }),
   );
 
-  await Bun.write(join(ctx.root, 'libs/wire/turbo.json'), JSON.stringify({ tags: ['lib'] }));
-
   await Bun.write(
     join(ctx.root, 'docs/architecture/code-layout.md'),
     [
       '<!-- generated:packages -->',
       '',
-      '| Package     | Tag | Holds         | Subpaths beside `.` |',
-      '| ----------- | --- | ------------- | ------------------- |',
-      '| `libs/wire` | lib | old frames    |                     |',
+      '| Package     | Kind | Holds         | Subpaths beside `.` |',
+      '| ----------- | ---- | ------------- | ------------------- |',
+      '| `libs/wire` | lib  | old frames    |                     |',
       '',
       '<!-- end generated:packages -->',
-      '<!-- generated:tags -->',
-      '<!-- end generated:tags -->',
+      '<!-- generated:edges -->',
+      '<!-- end generated:edges -->',
       '',
     ].join('\n'),
   );
@@ -61,7 +59,11 @@ test('it finds a stale package map when a package changes what it holds', async 
 test('it reads no expected doc when the code layout doc lacks a marker', async () => {
   const ctx = await setupTest();
 
-  await Bun.write(join(ctx.root, 'turbo.json'), '{}');
+  await Bun.write(
+    join(ctx.root, '.oxlintrc.json'),
+    JSON.stringify({ rules: { 'zgeoff/import-zones': ['error', { zones: {}, edges: [] }] } }),
+  );
+
   await Bun.write(join(ctx.root, 'docs/architecture/code-layout.md'), '# Code layout\n');
 
   const doc = await ctx.readPackageMap();

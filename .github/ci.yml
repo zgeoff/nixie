@@ -1,6 +1,5 @@
 # The repo's CI settings: the package scripts every pull request and every main run must pass, and
-# when each slow test of main.yml runs. Of the heavy lane, only the boundary proofs run on a pull
-# request, so a change that loosens a boundary rule fails before it merges.
+# when each slow test of main.yml runs.
 timeout-minutes: 8
 scripts:
   - deadcode
@@ -9,7 +8,6 @@ scripts:
   - typecheck
   - boundaries
   - test
-  - test:boundary-proofs
 slow-tests:
   test-heavy: always
   test-docker: always

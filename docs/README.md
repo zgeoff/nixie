@@ -4,8 +4,8 @@
 
 - [Features and operations](architecture/features.md): the layers, what an operation declares, and a
   feature from its definition to the tool the model sees.
-- [Code layout](architecture/code-layout.md): the workspace folders, the package tags and the checks
-  that hold each boundary.
+- [Code layout](architecture/code-layout.md): the workspace folders, what each package may import
+  and the checks that hold each boundary.
 - [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
   imported history.
 

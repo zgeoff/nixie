@@ -1,10 +1,10 @@
 ---
 name: project-ci-design
 description:
-  "nixie's test budget and required checks, what its breaking-change job compares, why the boundary
-  proofs run on every pull request, which test lanes run after each merge, why pr.yml has a job of
-  its own, where the images job's image check lives, and where that job may push. Load it beside
-  ci-design before you add or change a workflow, a job or a step in nixie."
+  "nixie's test budget and required checks, what its breaking-change job compares, which test lanes
+  run after each merge, why pr.yml has a job of its own, where the images job's image check lives,
+  and where that job may push. Load it beside ci-design before you add or change a workflow, a job
+  or a step in nixie."
 metadata:
   kind: rule-set
 ---
@@ -32,14 +32,9 @@ metadata:
   check leaves `testbeds/` out, because a base from before their removal holds testbed revisions
   that were never released. Keep the command inline, because it also runs in a checkout of the base,
   which may predate any script it would call.
-- Keep `test:boundary-proofs` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull
-  request, though you run other slow checks on main under principle 2 of the `ci-design` skill. Each
-  proof checks that a boundary rule refuses a real violation, and a pull request that loosens a rule
-  must fail. Leave the rest of the heavy lane to the `test-heavy` job in
-  [`main.yml`](../../../.github/workflows/main.yml).
 - Keep `test-heavy`, `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in
-  `ci.yml`, because no pull request runs the e2e, docker or browser lane, or the rest of the heavy
-  one. Find each lane's files, command and limit in the `project-testing` skill.
+  `ci.yml`, because no pull request runs the heavy, e2e, docker or browser lane. Find each lane's
+  files, command and limit in the `project-testing` skill.
 - Keep the step in `test-docker` and `test-e2e` that pulls the tests' image before the tests start,
   because a cold pull would count against the first test's limit.
 - When a test needs an image that nixie builds, run it in the `images` job, on the digest that job

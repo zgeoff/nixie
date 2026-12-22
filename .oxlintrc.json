@@ -19,8 +19,8 @@
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
-    // Each outside system has one package that may import it. turbo boundaries holds the rules
-    // between packages, and these zones hold the rules for modules that no package.json names.
+    // The edges say which package may import which. The modules entries give each outside system the
+    // one package that may import it.
     "zgeoff/import-zones": [
       "error",
       {
@@ -50,7 +50,30 @@
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
           // product code: every workspace file but a test or a test helper
-          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"]
+          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+          // An import by name resolves to the package's bare folder, so a zone of named packages
+          // matches the folder and the files in it.
+          "lib": ["libs/**"],
+          "module": ["modules/**"],
+          // the packages that scripts/boundaries/reserved-kinds.ts names as core
+          "core": [
+            "modules/{agent,events,files,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+          ],
+          "storage": ["modules/storage{,/**}"],
+          "events": ["modules/events{,/**}"],
+          "kernel": ["modules/kernel{,/**}"],
+          "core-service": [
+            "modules/{agent,files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
+          ],
+          "threads": ["modules/threads{,/**}"],
+          "search": ["modules/search{,/**}"],
+          "timers": ["modules/timers{,/**}"],
+          "adapter": ["adapters/**"],
+          "client": ["apps/web{,/**}"],
+          "distribution": ["apps/nixie{,/**}"],
+          "migration": ["migration/**"],
+          // only a relative import resolves to a file under src/
+          "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**"]
         },
         "edges": [
           {
@@ -66,6 +89,99 @@
             "to": ["sqlite-store"],
             "ignore": ["apps/**", "migration/**", "adapters/store-sqlite/**"],
             "reason": "only a distribution or migration opens the SQLite store; take a Store from @heynixie/storage, and test on real SQLite with createTestStore from @heynixie/storage/test-utils"
+          },
+          {
+            "name": "lib",
+            "from": ["lib"],
+            "allow": ["lib"],
+            "allowWithin": "*/*",
+            "reason": "a lib sits below everything that uses it; move the code to the package that owns it"
+          },
+          {
+            "name": "client",
+            "from": ["client"],
+            "allow": ["lib"],
+            "allowWithin": "*/*",
+            "reason": "a client speaks to nixie only through the contract"
+          },
+          {
+            "name": "module",
+            "from": ["module"],
+            "allow": ["core", "lib"],
+            "allowWithin": "*/*",
+            "reason": "a module never depends on a feature or an adapter, so a distribution can leave any feature out; declare a port, and wire it in the distribution"
+          },
+          // the tiers inside core, each tighter than the module edge above
+          {
+            "name": "storage",
+            "from": ["storage"],
+            "allow": ["lib"],
+            "allowWithin": "*/*",
+            "reason": "storage is the bottom of core"
+          },
+          {
+            "name": "events",
+            "from": ["events"],
+            "allow": ["storage", "lib"],
+            "allowWithin": "*/*",
+            "reason": "the event log uses storage alone"
+          },
+          {
+            "name": "kernel",
+            "from": ["kernel"],
+            "allow": ["events", "storage", "lib"],
+            "allowWithin": "*/*",
+            "reason": "the kernel sits below every service"
+          },
+          {
+            "name": "core-service",
+            "from": ["core-service"],
+            "allow": ["kernel", "events", "storage", "lib"],
+            "allowWithin": "*/*",
+            "reason": "a core service never depends on another service; the distribution joins them"
+          },
+          {
+            "name": "threads",
+            "from": ["threads"],
+            "allow": ["kernel", "events", "storage", "search", "lib"],
+            "allowWithin": "*/*",
+            "ignore": ["**/*.test.ts", "**/*.test.tsx", "**/test-utils/**"],
+            "reason": "search is the one service that threads uses"
+          },
+          {
+            "name": "threads-tests",
+            "from": ["threads"],
+            "allow": ["kernel", "events", "storage", "search", "timers", "lib"],
+            "allowWithin": "*/*",
+            "reason": "threads' tests also use timers, and no other service"
+          },
+          {
+            "name": "adapter",
+            "from": ["adapter"],
+            "allow": ["core", "lib"],
+            "allowWithin": "*/*",
+            "reason": "an adapter drives a port of core, and never depends on a feature or another adapter"
+          },
+          {
+            "name": "distribution",
+            "from": ["distribution"],
+            "allow": ["module", "lib", "adapter"],
+            "allowWithin": "*/*",
+            "reason": "a distribution wires modules and adapters together, and never depends on a client or the migration"
+          },
+          {
+            "name": "migration",
+            "from": ["migration"],
+            "allow": ["module", "lib", "adapter", "distribution", "migration"],
+            "allowWithin": "*/*",
+            "reason": "the offline import never depends on a client"
+          },
+          {
+            "name": "by-path",
+            "from": ["product"],
+            "to": ["package-files"],
+            "allowWithin": "*/*",
+            "reason": "a relative import never leaves its package; import the other package by its name"
           }
         ],
         "modules": [
@@ -110,6 +226,14 @@
             "modules": ["node:crypto"],
             "allow": ["event-log", "v1-cipher"],
             "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
+          }
+        ],
+        "unzoned": [
+          {
+            "name": "unzoned",
+            "from": ["product"],
+            "zones": ["lib", "module", "adapter", "client", "distribution", "migration"],
+            "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone"
           }
         ],
         "unresolved": [
