@@ -676,3 +676,149 @@ test('it stops trying to catch up once the page hides again', async () => {
 
   expect(countReads()).toBe(before);
 });
+
+test('it posts no message written while it catches up before the one ahead has its answer, when the tab hides and comes back meanwhile', async () => {
+  const user = userEvent.setup();
+  const page = buildStubPage(false);
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ messageID: 'msg-0', text: 'Is the hose on?' })],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+      },
+    },
+  );
+
+  const readPosts = () =>
+    stub.calls
+      .filter((call) => call.operation === 'conversation.post')
+      .map((call) => pickField(call.input, 'text'));
+
+  const box = await rendered.findByLabelText('Message');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  await user.type(box, 'Order the bulbs{Enter}');
+  await user.type(box, 'And the compost{Enter}');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await waitFor(() => {
+    expect(readPosts()).toStrictEqual(['Order the bulbs']);
+  });
+
+  act(page.hide);
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+
+  // the button turns on once the page has caught up again
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
+  });
+
+  const beforeAnswer = readPosts();
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(rendered.getAllByText('Sent')).toHaveLength(2);
+  });
+
+  expect({ beforeAnswer, posts: readPosts() }).toStrictEqual({
+    beforeAnswer: ['Order the bulbs'],
+    posts: ['Order the bulbs', 'And the compost'],
+  });
+});
+
+test('it posts a message written after it caught up only once the last one that waited has its answer', async () => {
+  const user = userEvent.setup();
+  const page = buildStubPage(false);
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        page: page.view,
+      },
+    },
+  );
+
+  const readPosts = () =>
+    stub.calls
+      .filter((call) => call.operation === 'conversation.post')
+      .map((call) => pickField(call.input, 'text'));
+
+  const box = await rendered.findByLabelText('Message');
+
+  page.show();
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  await user.type(box, 'Order the bulbs{Enter}');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await waitFor(() => {
+    expect(readPosts()).toStrictEqual(['Order the bulbs']);
+  });
+
+  await user.type(box, 'And the compost{Enter}');
+
+  const beforeAnswer = readPosts();
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(rendered.getAllByText('Sent')).toHaveLength(2);
+  });
+
+  expect({ beforeAnswer, posts: readPosts() }).toStrictEqual({
+    beforeAnswer: ['Order the bulbs'],
+    posts: ['Order the bulbs', 'And the compost'],
+  });
+});

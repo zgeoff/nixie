@@ -33,6 +33,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   const isCatchingUp = useCatchingUp();
   const isHeld = useRef(isCatchingUp);
   const waiting = useRef<OutboxEntry[]>([]);
+  const isDraining = useRef(false);
   const openings = useRef(0);
   const retries = useRef(new Map<string, () => void>());
   const latest = useRef(entries);
@@ -112,21 +113,26 @@ export function useOutbox(onSignedOut: () => void): Outbox {
 
   sendRef.current = send;
 
-  // The messages written while the page caught up go one at a time, so they keep their order.
+  // The messages written while the page caught up go one at a time, so they keep their order. A page
+  // that hides and comes back during a send leaves the rest to the drain that still runs.
   useEffect(() => {
     const drainWaiting = async (): Promise<void> => {
+      isDraining.current = true;
+
       while (!isHeld.current) {
         const next = waiting.current.shift();
 
         if (next === undefined) {
-          return;
+          break;
         }
 
         await sendRef.current(next);
       }
+
+      isDraining.current = false;
     };
 
-    if (!isCatchingUp) {
+    if (!isCatchingUp && !isDraining.current) {
       void drainWaiting();
     }
   }, [isCatchingUp]);
@@ -205,7 +211,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     draft,
     setDraft,
     add: (text) => {
-      const isWaiting = isCatchingUp || waiting.current.length > 0;
+      const isWaiting = isCatchingUp || isDraining.current || waiting.current.length > 0;
 
       const entry: OutboxEntry = {
         clientMessageID: crypto.randomUUID(),
