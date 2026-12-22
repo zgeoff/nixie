@@ -166,6 +166,49 @@ test('it closes the guest’s port while the sandbox sleeps', async () => {
   expect(answer).toBe('ECONNREFUSED');
 });
 
+test('it pauses a sandbox only once its port has closed, also when another call is closing it', async () => {
+  const steps: string[] = [];
+  const closing = Promise.withResolvers<void>();
+
+  const ctx = await setupTest((options) => {
+    const server = Bun.serve(options);
+    const stop = server.stop.bind(server);
+
+    server.stop = async (isForced) => {
+      await closing.promise;
+
+      steps.push('closed');
+
+      await stop(isForced);
+    };
+
+    return server;
+  });
+
+  const id = crypto.randomUUID();
+
+  const guest = await ctx.runtime.create(id, ctx.spec, () =>
+    Promise.resolve(new Response('awake')),
+  );
+
+  const sleepOnce = async () => {
+    await ctx.runtime.sleep(id);
+
+    steps.push('slept');
+  };
+
+  const first = sleepOnce();
+  const second = sleepOnce();
+
+  await Promise.race([second, guest.exec({ argv: ['sleep', '0.5'] })]);
+
+  closing.resolve();
+
+  await Promise.allSettled([first, second]);
+
+  expect(steps[0]).toBe('closed');
+});
+
 test('it answers the guest again once a slept sandbox opens', async () => {
   const ctx = await setupTest();
 

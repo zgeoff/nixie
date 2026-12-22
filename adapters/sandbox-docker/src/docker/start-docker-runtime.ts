@@ -43,6 +43,7 @@ interface Listener {
 // nixie that dies and a sleep, and are lost when the Docker daemon restarts.
 export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntime {
   const listeners = new Map<string, Promise<Listener>>();
+  const closings = new Map<string, Promise<void>>();
 
   const listen = async (id: string, guest: Guest, answer: AnswerGuest | null): Promise<void> => {
     if (answer === null || listeners.has(id)) {
@@ -61,8 +62,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
     }
   };
 
-  // Ends the port before the sandbox pauses or goes, so a frozen relay never holds it.
-  const hush = async (id: string): Promise<void> => {
+  const closePort = async (id: string): Promise<void> => {
     const listening = listeners.get(id);
 
     listeners.delete(id);
@@ -71,6 +71,21 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
     if (settled.status === 'fulfilled' && settled.value !== undefined) {
       await stopListener(settled.value);
+    }
+  };
+
+  // Ends the port before the sandbox pauses or goes, so a frozen relay never holds it. A call that
+  // meets another one closing the port waits for it: an exec that stops the relay never ends in a
+  // paused container.
+  const hush = async (id: string): Promise<void> => {
+    const closing = closings.get(id) ?? closePort(id);
+
+    closings.set(id, closing);
+
+    try {
+      await closing;
+    } finally {
+      closings.delete(id);
     }
   };
 
