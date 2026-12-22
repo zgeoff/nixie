@@ -119,6 +119,7 @@ export function buildNixieAssistantFeatures(
 
     // Gets each code run that broke partway.
     readonly onCodeFailure: CodeWiring['onFailure'];
+    readonly scrubText: CodeWiring['scrubText'];
   },
 ) {
   const held: HeldAssistant = { host: null, features: [] };
@@ -208,6 +209,7 @@ export function buildNixieAssistantFeatures(
     threadID: CONVERSATION_THREAD_ID,
     clock: options.clock,
     onFailure: options.onCodeFailure,
+    scrubText: options.scrubText,
   });
 
   // What a thread reads and does through: the regular tools, with each trigger the thread may wait

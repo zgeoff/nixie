@@ -65,6 +65,9 @@ export interface CodeOptions {
   // Gets each code run that broke partway, for the operator. A sandbox that could not start is the
   // sandboxes service's to report.
   readonly onFailure: (failure: CodeFailure) => void;
+
+  // Takes every known secret out of a text, before a failure's reason loses what it quotes.
+  readonly scrubText: (text: string) => string;
 }
 
 // State. The tables hold IDs only: the program's output stays in a sealed event, and each file it

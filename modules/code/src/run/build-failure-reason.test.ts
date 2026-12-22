@@ -27,11 +27,46 @@ test.each([
     reason: 'it said [cut]',
   },
   {
+    title: 'cuts a program and a line of 3 characters or fewer, each quoted whole',
+    error: new Error('lost "pwd" after "42"'),
+    held: ['pwd', '42\n'],
+    reason: 'lost "[cut]" after "[cut]"',
+  },
+  {
+    title: 'keeps the words that only hold a line of 3 characters or fewer',
+    error: new Error('it hit the limit of x64'),
+    held: ['mit\n64\n}'],
+    reason: 'it hit the limit of x64',
+  },
+  {
+    title: 'removes a whole secret before it cuts a program that holds part of it',
+    error: new Error('failed with garden-prefix-private-suffix'),
+    held: ['echo garden-prefix'],
+    reason: 'failed with [secret removed]',
+  },
+  {
+    title: 'cuts a program that holds a whole secret',
+    error: new Error('exec of cat garden-prefix-private-suffix failed'),
+    held: ['cat garden-prefix-private-suffix'],
+    reason: 'exec of [cut] failed',
+  },
+  {
+    // The time limit fails a cut whose time grows with the square of the length.
+    title: 'cuts a program of 100,000 characters, quoted whole',
+    error: new Error('dig '.repeat(25_000)),
+    held: ['dig '.repeat(25_000)],
+    reason: '[cut]',
+  },
+  {
     title: 'describes a thrown value that is no error',
     error: 'the socket closed',
     held: [],
     reason: 'the socket closed',
   },
 ])('it $title', (row) => {
-  expect(buildFailureReason(row.error, row.held)).toBe(row.reason);
+  const reason = buildFailureReason(row.error, row.held, (text) =>
+    text.replaceAll('garden-prefix-private-suffix', '[secret removed]'),
+  );
+
+  expect(reason).toBe(row.reason);
 });

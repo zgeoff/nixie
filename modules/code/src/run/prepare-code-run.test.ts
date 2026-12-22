@@ -102,6 +102,7 @@ async function setupTest() {
     clock,
     threadID: 'conversation',
     onFailure: () => {},
+    scrubText: (text) => text,
   });
 
   const store = await startTestHost({
@@ -143,6 +144,7 @@ async function setupTest() {
     onFailure: (failure) => {
       runFailures.push(failure);
     },
+    scrubText: (text) => text,
   };
 
   return {

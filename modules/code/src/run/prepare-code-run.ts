@@ -29,6 +29,7 @@ export interface CodeRunPlan {
   readonly clock: Clock;
   readonly files: Pick<Files, 'readInfo' | 'readBytes' | 'stage'>;
   readonly onFailure: CodeOptions['onFailure'];
+  readonly scrubText: CodeOptions['scrubText'];
 }
 
 // Checks the inputs' total size from their facts, reads the inputs the caller may open, then runs
@@ -274,7 +275,9 @@ function writeRunFailure(
   const held = [run.input.program, ...trace.outputs.map((output) => decoder.decode(output.bytes))];
 
   try {
-    plan.onFailure({ sandboxID: trace.sandboxID, reason: buildFailureReason(error, held) });
+    const reason = buildFailureReason(error, held, plan.scrubText);
+
+    plan.onFailure({ sandboxID: trace.sandboxID, reason });
   } catch {
     // The report is lost, and the run still answers.
   }

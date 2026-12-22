@@ -108,7 +108,8 @@ test('it prints the kind, the sandbox and the reason of a create that failed', a
 test('it prints a code run that broke, without the program, its output and a secret that the error quotes', async () => {
   const ctx = await setupTest();
 
-  const program = 'grep --count heron ponds.txt';
+  // It holds part of the secret, and the rest must not stay behind once the program is cut.
+  const program = 'grep --count shed-door-4417 ponds.txt';
 
   await ctx.putSecret('shed-door-4417-secret');
 
@@ -135,7 +136,7 @@ test('it prints a code run that broke, without the program, its output and a sec
     },
     lines: [
       expect.stringMatching(
-        /^sandbox warning: a code run broke in the code\.run sandbox [\da-f-]{36}: lost "\[cut\]" after "\[cut\]" with (?!.*shed-door-4417-secret).+$/u,
+        /^sandbox warning: a code run broke in the code\.run sandbox [\da-f-]{36}: lost "\[cut\]" after "\[cut\]" with \[secret removed\]$/u,
       ),
     ],
   });

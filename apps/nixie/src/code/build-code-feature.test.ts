@@ -13,6 +13,7 @@ async function setupTest() {
     threadID: 'conversation',
     clock: createFakeClock(),
     onFailure: () => {},
+    scrubText: (text) => text,
   });
 
   const filing = files.create({
