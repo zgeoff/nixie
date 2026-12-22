@@ -750,10 +750,10 @@
       ]
     },
     {
-      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, one on moments. v2 sends the pinned memory in a message of its own, under the name it gives all context",
+      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, on moments and on company",
       "why": {
         "kind": "feature",
-        "feature": "moments"
+        "feature": "moments and company"
       },
       "parts": [
         {
@@ -767,14 +767,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "f2a427fcc9c4",
-          "steps": [1]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "481582758c6e",
+          "digest": "02c5d52455fc",
           "steps": [1]
         }
       ]
@@ -787,10 +780,17 @@
       },
       "parts": [
         {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "485c3bba7fb4",
+          "steps": [6]
+        },
+        {
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "481582758c6e",
+          "digest": "a6cf7e5dbf8f",
           "steps": [6]
         }
       ]
@@ -1847,21 +1847,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "51e470b0b848",
+          "digest": "be8152dfea9f",
           "steps": [9]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "660002430a2f",
-          "steps": [9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "03d1ab0ed01f",
+          "digest": "af5fb0386dfa",
           "steps": [10]
         }
       ]

@@ -23,6 +23,11 @@ test.each([
     ],
   },
   {
+    name: 'the words of one item would not open',
+    marks: ['memory-pinned:all@0', 'memory-pinned:a@1', 'memory-pinned-unread:a@1'],
+    told: [{ itemID: 'a', version: 1, isUnread: true }],
+  },
+  {
     name: 'an item was unpinned last',
     marks: ['memory-pinned:all@0', 'memory-pinned:a@1', 'memory-pinned:a@0'],
     told: [],

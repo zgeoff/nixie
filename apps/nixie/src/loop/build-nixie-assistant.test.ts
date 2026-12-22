@@ -1298,14 +1298,13 @@ test('it opens the conversation with its status lines, then what is pinned, then
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const [status, pinned, ...rest] = ctx.readUserTexts(0);
+  const [opening, ...rest] = ctx.readUserTexts(0);
 
   expect({
-    status: status?.split('\n'),
-    pinned: pinned?.split('\n'),
+    opening: opening?.split('\n'),
     rest,
   }).toStrictEqual({
-    status: [
+    opening: [
       expect.stringMatching(/^<system-message type="status" /u),
       '- Start: a new session. Earlier history is in the event log.',
       expect.stringMatching(/^- Session started: .+, UTC\. Each message carries its own time\.$/u),
@@ -1314,11 +1313,8 @@ test('it opens the conversation with its status lines, then what is pinned, then
       '- Pinned memory: 1 item',
       '- Pinned memory tokens: 6 of 2000',
       expect.stringMatching(/^<\/system-message /u),
-    ],
-    pinned: [
-      expect.stringMatching(/^<system-message type="context" /u),
-      '## Pinned memory',
       '',
+      expect.stringMatching(/^<system-message type="pinned-memory" /u),
       "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
       expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about the owner\] Allergic to hazelnuts$/u),
       expect.stringMatching(/^<\/system-message /u),
@@ -1406,7 +1402,13 @@ test('it leaves out an unpinned memory that shares only one word with your messa
 
   expect(texts).toStrictEqual([
     JSON.stringify({
-      blocks: [{ title: 'Pinned memory', text: 'Nothing is pinned in your memory.' }],
+      blocks: [
+        {
+          title: 'Pinned memory',
+          text: 'Nothing is pinned in your memory.',
+          opensAs: 'pinned-memory',
+        },
+      ],
     }),
   ]);
 });

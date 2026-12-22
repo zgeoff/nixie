@@ -3,10 +3,13 @@ import { MAX_GIVEN_MARKS, MAX_ID_LENGTH, MAX_QUERY_LENGTH } from '../constants.t
 
 const itemID = z.string().min(1).max(MAX_ID_LENGTH);
 const version = z.int().min(1);
-const toldPin = z.strictObject({ itemID, version });
+
+// isUnread: the thread was told that the item's words would not open, and reads none of them.
+const toldPin = z.strictObject({ itemID, version, isUnread: z.literal(true).optional() });
 
 // A turn's text longer than a query keeps its end, which is the newest part of the turn. given
-// holds the marks of every memory line the model's next request still carries.
+// holds the marks of every memory line the model's next request still carries. told has no limit, since
+// a pin left out of it would be told again on every turn.
 export const contextInput = z.strictObject({
   threadID: z.string().min(1).describe('The thread the turn belongs to.'),
   text: z
@@ -19,7 +22,6 @@ export const contextInput = z.strictObject({
     .describe('The marks of the memory the next request still carries.'),
   told: z
     .array(toldPin)
-    .max(MAX_GIVEN_MARKS)
     .optional()
     .describe('The pinned items the next request says are pinned, each at the version it shows.'),
 });

@@ -10,7 +10,7 @@ import {
 } from '../../constants.ts';
 import { toContextMark } from '../../context/to-context-mark.ts';
 import { contextInput } from '../../inputs/context-input.ts';
-import type { ContextInput } from '../../inputs/context-input.ts';
+import type { ContextInput, ToldPin } from '../../inputs/context-input.ts';
 import { countTokens } from '../../items/count-tokens.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
@@ -46,7 +46,7 @@ export type ContextOutput = z.infer<typeof contextOutput>;
 
 // Its match floors sit above recall's, so a loose match stays out of a turn that never asked for
 // memory. A pinned item told at its version is left out, so a pin comes once per window and again only
-// when it changes. So is a match whose version the next request still carries.
+// when it changes, or when its words stop or start to open. So is a match whose version the next request still carries.
 export function buildContext(
   parts: MemoryParts,
 ): Operation<MemoryScope, ContextInput, ContextOutput, never, QueryVector> {
@@ -74,7 +74,7 @@ export function buildContext(
     prepare: (input) => parts.phrases.encodeQuery(input.text),
     apply: async (tx, input, vector) => {
       const given = new Set(input.given);
-      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin.version]));
+      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin]));
 
       const pins = await readPinnedItems(tx, parts);
 
@@ -108,9 +108,9 @@ export function buildContext(
       const unpinnedIDs = [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID));
 
       return done({
-        pinned: pinned.filter((item) => told.get(item.itemID) !== item.version),
+        pinned: pinned.filter((item) => !isTold(told.get(item.itemID), item.version, false)),
         unpinned: await readUnpinnedNames(tx, parts, new Set(unpinnedIDs)),
-        unread: unread.filter((item) => told.get(item.itemID) !== item.version),
+        unread: unread.filter((item) => !isTold(told.get(item.itemID), item.version, true)),
         core: {
           items: pinnedIDs.size,
           tokens: pinned.reduce((total, item) => total + countTokens(item.text), 0),
@@ -171,6 +171,11 @@ async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pro
   );
 
   return { pinned, unread };
+}
+
+// Whether the thread was told of the version as it reads now: with its words, or that they won't open.
+function isTold(pin: ToldPin | undefined, version: number, isUnread: boolean): boolean {
+  return pin?.version === version && (pin.isUnread === true) === isUnread;
 }
 
 async function readUnpinnedNames(

@@ -60,6 +60,7 @@ test("it hands the model loop a pinned block whose marks match the loop's mark f
   expect(blocks).toStrictEqual([
     {
       title: 'Pinned memory',
+      opensAs: 'pinned-memory',
       text: expect.stringMatching(/ v1 · 8 May, about the owner\] Name is Robin$/u),
       sources: [{ type: 'memory.item', id: pinned.itemID }],
       marks: [
@@ -160,16 +161,34 @@ test('it never says that an item whose words would not open was unpinned, and sa
   });
 });
 
-test('it keeps quiet about a told item whose words no longer open', async () => {
+test('it says once that the words of a told item no longer open, and gives them again when they do', async () => {
   const ctx = await setupTest();
   const pinned = await ctx.pin('Name is Robin');
   const opened = await ctx.readContext([]);
 
   await ctx.damage(pinned.itemID);
 
-  const after = await ctx.readContext(opened);
+  const unread = await ctx.readContext(opened);
+  const quiet = await ctx.readContext([...opened, ...unread]);
 
-  expect(after).toStrictEqual([]);
+  // The damage flips one bit, so a second one mends the words.
+  await ctx.damage(pinned.itemID);
+
+  const mended = await ctx.readContext([...opened, ...unread]);
+
+  expect({
+    unread: unread.map((block) => block.text),
+    quiet,
+    mended: mended.map((block) => block.text),
+  }).toStrictEqual({
+    unread: [
+      expect.stringContaining(
+        `\n- [${pinned.shortID}] is pinned, and its words could not be read.`,
+      ),
+    ],
+    quiet: [],
+    mended: [expect.stringContaining('Name is Robin')],
+  });
 });
 
 test('it fails when the pinned memory could not be read, and the next read still names what was unpinned', async () => {
@@ -237,8 +256,10 @@ test("it keeps reading memory for a thread that carries more marks than the cap,
     `memory:old-${index}@1`,
   ]);
 
+  const pins = Array.from({ length: 1500 }, (_unused, index) => `memory-pinned:old-${index}@1`);
+
   const blocks = await ctx.readContext([], {
-    givenMarks: [...carried.flat(), ...opened.flatMap((block) => block.marks ?? [])],
+    givenMarks: [...carried.flat(), ...opened.flatMap((block) => block.marks ?? []), ...pins],
   });
 
   expect(blocks).toStrictEqual([]);

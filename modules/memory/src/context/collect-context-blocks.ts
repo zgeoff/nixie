@@ -6,6 +6,7 @@ import type { MemorySubject, RecalledItem } from '../types.ts';
 import { formatItemCount } from './format-item-count.ts';
 import { toContextMark } from './to-context-mark.ts';
 import { toPinMark } from './to-pin-mark.ts';
+import { toUnreadPinMark } from './to-unread-pin-mark.ts';
 
 export type ContextItems = Omit<ContextOutput, 'searchMode' | 'fallback'>;
 
@@ -14,6 +15,9 @@ export interface MemoryContextBlock {
   readonly text: string;
   readonly sources: readonly SubjectRef[];
   readonly marks: readonly string[];
+
+  // The type that the block takes in a transcript that it opens.
+  readonly opensAs?: string;
 }
 
 export interface ContextView {
@@ -44,6 +48,7 @@ export function collectContextBlocks(
           {
             title: 'Pinned memory',
             text: pins,
+            ...(told === null ? { opensAs: 'pinned-memory' } : {}),
             sources: toSources(pinned),
             marks: [
               ...(told === null ? [PINS_TOLD_MARK] : []),
@@ -51,7 +56,7 @@ export function collectContextBlocks(
                 toContextMark(item.itemID, item.version),
                 toPinMark(item.itemID, item.version),
               ]),
-              ...output.unread.map((item) => toPinMark(item.itemID, item.version)),
+              ...output.unread.map((item) => toUnreadPinMark(item.itemID, item.version)),
               ...output.unpinned.map((item) => toPinMark(item.itemID, 0)),
             ],
           },

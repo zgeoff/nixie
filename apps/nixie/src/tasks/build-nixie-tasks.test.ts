@@ -296,7 +296,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     // The context messages of a model request, by the system-message type the loop gives them.
     readContextTexts: (request: ModelRequest | undefined) =>
       (request?.messages ?? []).flatMap((message) =>
-        message.role === 'user' && message.text.includes('type="context"') ? [message.text] : [],
+        message.role === 'user' && /type="(?:context|pinned-memory)"/u.test(message.text)
+          ? [message.text]
+          : [],
       ),
     readConversationRequests: () =>
       testHost.scripted.requests.filter((request) => !isTaskRequest(request)),

@@ -1720,6 +1720,7 @@ export interface Operations {
       readonly told?: readonly {
         readonly itemID: string;
         readonly version: number;
+        readonly isUnread?: true;
       }[];
     };
     readonly output: {

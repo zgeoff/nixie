@@ -16,6 +16,9 @@ export const CONTEXT_MARK_NAMESPACE = 'memory';
 // item is pinned no more.
 export const PIN_MARK_NAMESPACE = 'memory-pinned';
 
+// The namespace of the marks that say which pinned items a thread was told would not open.
+export const UNREAD_PIN_MARK_NAMESPACE = 'memory-pinned-unread';
+
 // The mark of a block that told of every pinned item, so the marks after it hold the changes since.
 export const PINS_TOLD_MARK = 'memory-pinned:all@0';
 
