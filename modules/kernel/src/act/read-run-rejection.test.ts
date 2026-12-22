@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { pick } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -69,10 +70,13 @@ async function setupTest() {
     return asked.value;
   };
 
-  const readCard = async () => {
-    const [question] = await readOpenQuestions();
+  // The card with a short ID, or the first open one.
+  const readCard = async (shortID?: string) => {
+    const questions = await readOpenQuestions();
 
-    invariant(question?.description.kind === 'drawn', 'a question is open');
+    const question = questions.find((open) => shortID === undefined || open.shortID === shortID);
+
+    invariant(question?.description.kind === 'drawn', 'the question is open');
 
     return {
       shortID: question.shortID,
@@ -109,12 +113,21 @@ async function setupTest() {
 
       return questions.length;
     },
-    reject: async () => {
-      const { shortID, ...card } = await readCard();
+    reject: async (asked?: string) => {
+      const { shortID, ...card } = await readCard(asked);
 
       await running.host.capability().act('kernel.answer', { ...card, choice: 'reject' });
 
       return shortID;
+    },
+    readSowRecords: async () => {
+      const activity = await running.host.capability().act('kernel.activity', {});
+
+      invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+      return activity.value.records
+        .filter((record) => record.operation === 'pump.sow')
+        .map((record) => pick(record, ['result', 'earlierShortID']));
     },
     putOff: async (laterUntilMs: number) => {
       const { shortID: _, ...card } = await readCard();
@@ -160,6 +173,46 @@ test('it rejects each repeat of a call the user rejected in the run, names that 
     third: rejected,
     openCount: 0,
   });
+});
+
+test.each([
+  { name: 'newer', order: [0, 1] },
+  { name: 'older', order: [1, 0] },
+] as const)(
+  'it names the $name of two questions rejected at one time when that one came last',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const asked = [await ctx.sow('run-1', 'peas'), await ctx.sow('run-1', 'peas')].map((result) => {
+      invariant(result.kind === 'asked', `the call ended ${result.kind}`);
+
+      return result.shortID;
+    });
+
+    await ctx.reject(asked[row.order[0]]);
+
+    const last = await ctx.reject(asked[row.order[1]]);
+    const result = await ctx.sow('run-1', 'peas');
+
+    expect(result).toMatchObject({ kind: 'rejected', earlierShortID: last });
+  },
+);
+
+test('it gives the activity the question that a repeat was rejected for, and none for the first call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.sow('run-1', 'peas');
+
+  const shortID = await ctx.reject();
+
+  await ctx.sow('run-1', 'peas');
+
+  const records = await ctx.readSowRecords();
+
+  expect(records).toStrictEqual([
+    { result: 'rejected' },
+    { result: 'rejected', earlierShortID: shortID },
+  ]);
 });
 
 test.each([

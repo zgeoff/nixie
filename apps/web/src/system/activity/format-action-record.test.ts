@@ -54,6 +54,30 @@ test('it shows each ruling with the items it credits', () => {
   });
 });
 
+test('it says which earlier question a rejection came from, and that this call asked nothing', () => {
+  const record = buildMockActionRecord({
+    result: 'rejected',
+    earlierShortID: 'qst_7k2m',
+    rulings: [
+      {
+        check: 'new',
+        phase: 'before-prepare',
+        atMs: 1_800_000_000_000,
+        ruling: { kind: 'ask', reason: { text: 'watering the lawn asks first', credits: [] } },
+      },
+    ],
+  });
+
+  expect(
+    formatActionRecord(record, 'actor-owner', new Map([['actor-assistant', 'nixie']])),
+  ).toStrictEqual({
+    who: 'nixie',
+    what: 'garden.water → rejected, as you declined this same action earlier in this run (qst_7k2m)',
+    rulings: [{ verdict: 'would ask you', text: 'watering the lawn asks first', credits: [] }],
+    marks: [],
+  });
+});
+
 test.each([
   [['done'], 'sent'],
   [['done', 'unknown'], 'unknown whether it went through'],

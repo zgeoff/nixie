@@ -1,7 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { EventEnvelope, PayloadRead, SubjectRef } from '../../core-tier/types.ts';
+import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
@@ -331,6 +331,11 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
   const reads = parts.reads.get(row.action_id) ?? [];
   const sends = parts.sends.get(row.action_id) ?? [];
 
+  const settledEnvelope =
+    row.settled_event_id === null ? undefined : parts.settled.get(row.settled_event_id);
+
+  const settled = parseSettledClear(settledEnvelope);
+
   return {
     actionID: toTagged<ActionID>(row.action_id),
     shortID: row.short_id,
@@ -351,12 +356,19 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
       reason: parseRulingReason(parts.reasons.get(ruling.event_id)),
     })),
     reads: reads.map((read) => ({ type: read.subject_type, id: read.subject_id })),
-    sources:
-      row.settled_event_id === null
-        ? null
-        : parseSettledSources(parts.settled.get(row.settled_event_id)),
+    sources: settled.sources ?? null,
+    earlierShortID: settled.earlierShortID ?? null,
     sends: sends.map((send) => ({ sendID: toTagged<SendID>(send.send_id), state: send.state })),
   };
+}
+
+const SETTLED_CLEAR = z.object({
+  sources: SUBJECTS.optional(),
+  earlierShortID: z.string().optional(),
+});
+
+function parseSettledClear(envelope: EventEnvelope | undefined): z.infer<typeof SETTLED_CLEAR> {
+  return envelope === undefined ? {} : SETTLED_CLEAR.parse(envelope.clear);
 }
 
 const CREDIT = z.object({
@@ -377,10 +389,4 @@ function parseRulingReason(read: PayloadRead | undefined): StoredReason {
     })
     .with({ kind: 'erased' }, () => ({ kind: 'erased' as const }))
     .otherwise(() => ({ kind: 'unreadable' as const }));
-}
-
-const SETTLED_SOURCES = z.object({ sources: SUBJECTS.optional() });
-
-function parseSettledSources(envelope: EventEnvelope | undefined): SubjectRef[] | null {
-  return envelope === undefined ? null : (SETTLED_SOURCES.parse(envelope.clear).sources ?? null);
 }

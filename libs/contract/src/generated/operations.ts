@@ -530,6 +530,7 @@ export interface Operations {
           | 'failed'
           | 'stopped'
           | 'diverged';
+        readonly earlierShortID?: string;
         readonly sends: readonly {
           readonly sendID: string;
           readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';

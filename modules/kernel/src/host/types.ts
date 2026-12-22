@@ -305,6 +305,9 @@ export interface ActionRecord {
   readonly reads: readonly SubjectRef[];
   readonly sources: readonly SubjectRef[] | 'untraced';
   readonly result: ActionResult['kind'];
+
+  // The question the user rejected earlier in the same work, when nixie asked nothing this time.
+  readonly earlierShortID?: string;
   readonly sends: readonly {
     readonly sendID: SendID;
     readonly outcome: Outcome<unknown>['kind'] | 'pending';

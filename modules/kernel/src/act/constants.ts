@@ -56,6 +56,9 @@ export const ACTION_SETTLED_CLEAR = z.object({
   ]),
   reads: z.array(subjectRef),
   sources: z.array(subjectRef).optional(),
+
+  // The short ID of the question whose rejection settled this action too.
+  earlierShortID: z.string().optional(),
   routine: z.literal(true).optional(),
 });
 

@@ -16,9 +16,9 @@ export interface ActionLine {
   readonly marks: readonly string[];
 }
 
-// One action as plain words, from what the kernel recorded in the clear: who acted, the operation,
-// how it ended, and each rule's ruling with the items it credits. A send whose outcome is unknown
-// never reads as sent.
+// One action as plain words, from what the kernel recorded in the clear. A send whose outcome is
+// unknown never reads as sent, and a call rejected for an earlier answer names that question and
+// never reads as asked again.
 export function formatActionRecord(
   record: ActionRecord,
   youID: string,
@@ -32,7 +32,7 @@ export function formatActionRecord(
         verdict: match(entry.ruling.kind)
           .with('allow', () => 'allowed')
           .with('deny', () => 'denied')
-          .with('ask', () => 'asked you')
+          .with('ask', () => (record.earlierShortID === undefined ? 'asked you' : 'would ask you'))
           .exhaustive(),
         text: entry.ruling.reason.text,
         credits: entry.ruling.reason.credits.map((credit) => credit.item),
@@ -43,6 +43,10 @@ export function formatActionRecord(
 }
 
 function pickOutcome(record: ActionRecord): string {
+  if (record.earlierShortID !== undefined) {
+    return `rejected, as you declined this same action earlier in this run (${record.earlierShortID})`;
+  }
+
   if (record.result !== 'sent' && record.result !== 'sending') {
     return record.result;
   }
