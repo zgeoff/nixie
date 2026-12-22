@@ -1134,6 +1134,206 @@ test('it puts a sandbox back to sleep when the runtime wakes it and then fails t
   });
 });
 
+test('it ends an open whose wake never answers at the 120 s limit, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const opening = Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  ctx.clock.advance(120_000);
+
+  const [stuck] = await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    held: ['guest:1 awake'],
+  });
+});
+
+test('it ends an open whose wake never answers once its caller gives up, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  caller.abort();
+
+  const [stuck] = await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  expect({ stuck: stuck.status, held: ctx.listHeld() }).toStrictEqual({
+    stuck: 'rejected',
+    held: ['guest:1 awake'],
+  });
+});
+
+test('it puts a sandbox back to sleep when it wakes after its caller gave up', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+  const woken = Promise.withResolvers<void>();
+  const slept: string[] = [];
+
+  ctx.fake.at = (moment, id) => {
+    if (moment === 'sleep') {
+      slept.push(id);
+    }
+
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return woken.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  caller.abort();
+
+  await opening;
+
+  woken.resolve();
+
+  await waitFor(() => {
+    expect(slept).toHaveLength(1);
+  });
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+});
+
+test('it leaves a sandbox awake for its next caller when the wake that the last one gave up on answers late', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  const asked = Promise.withResolvers<void>();
+  const woken = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return woken.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([
+    ctx.getParts().guest.open('thread-1', { signal: caller.signal }),
+  ]);
+
+  await asked.promise;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  caller.abort();
+
+  await opening;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  woken.resolve();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  // Opens of one key take turns, so this one comes after whatever the late wake did.
+  await ctx.getParts().guest.open('thread-1');
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 awake']);
+});
+
+test('it ends a close whose sleep never answers at the 120 s limit, and the next open of the key goes on', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'sleep') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const closing = box.close();
+
+  await asked.promise;
+
+  ctx.clock.advance(120_000);
+
+  await closing;
+
+  await ctx.getParts().guest.open('thread-1');
+
+  expect({
+    doing: ctx.failures.map((failure) => failure.doing),
+    held: ctx.listHeld(),
+  }).toStrictEqual({ doing: ['sleep'], held: ['guest:1 awake'] });
+});
+
 test('it never touches a sandbox that it has no note of', async () => {
   const ctx = await setupTest();
 

@@ -1,10 +1,14 @@
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
+import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { OpenOptions, OpenSandbox, PersistentKind } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import type { CreatedSandbox } from './create-sandbox.ts';
+import { markSettled } from './mark-settled.ts';
+import type { PendingWork } from './mark-settled.ts';
 import { removeSandbox } from './remove-sandbox.ts';
 import { sleepSandbox } from './sleep-sandbox.ts';
 import type { SandboxLife } from './types.ts';
+import { waitWithin } from './wait-within.ts';
 
 export interface PersistentLife {
   readonly open: (key: string, options?: OpenOptions) => Promise<OpenSandbox>;
@@ -86,6 +90,9 @@ export function makePersistentSandboxes(
           current,
           answer,
           fresh,
+          giveUpWake: (id, waking) => {
+            void sleepLate(life, hold, { id, waking });
+          },
           ...(options.signal === undefined ? {} : { signal: options.signal }),
         });
 
@@ -152,6 +159,9 @@ interface ReadyRequest {
   readonly current: NotedSandbox | null;
   readonly answer: AnswerGuest | null;
   readonly fresh: Parameters<typeof createSandbox>[1];
+
+  // Takes over a wake that was given up, which the runtime may still finish.
+  readonly giveUpWake: (id: string, waking: Promise<Guest | null>) => void;
   readonly signal?: AbortSignal;
 }
 
@@ -160,7 +170,7 @@ async function readySandbox(
   request: ReadyRequest,
 ): Promise<Omit<Opened, 'count'>> {
   const current = request.current;
-  const old = current === null ? null : await wakeSandbox(life, current, request.answer);
+  const old = current === null ? null : await wakeSandbox(life, current, request);
 
   if (current !== null && old !== null && isSameSpec(current.spec, request.fresh.spec)) {
     return { id: current.id, guest: old, isNew: false };
@@ -213,10 +223,19 @@ async function readySandbox(
 async function wakeSandbox(
   life: SandboxLife,
   current: NotedSandbox,
-  answer: AnswerGuest | null,
+  request: ReadyRequest,
 ): Promise<Guest | null> {
+  const waking = life.runtime.open(current.id, current.spec, request.answer);
+  const outcome: PendingWork = { isPending: true };
+
+  void markSettled(waking, outcome);
+
   try {
-    const guest = await life.runtime.open(current.id, current.spec, answer);
+    const guest = await waitWithin(waking, {
+      clock: life.clock,
+      limitMs: RUNTIME_WAIT_MS,
+      signal: request.signal,
+    });
 
     if (guest !== null) {
       await life.notes.woken(current.id);
@@ -225,7 +244,11 @@ async function wakeSandbox(
     return guest;
   } catch (error) {
     // A runtime may wake the sandbox before the open fails, and nobody would hold it.
-    await Promise.allSettled([sleepSandbox(life, current.id)]);
+    if (outcome.isPending) {
+      request.giveUpWake(current.id, waking);
+    } else {
+      await Promise.allSettled([sleepSandbox(life, current.id)]);
+    }
 
     throw error;
   }
@@ -251,6 +274,28 @@ async function removeLate(life: SandboxLife, id: string, creating: Promise<Guest
   await Promise.allSettled([creating]);
 
   await removeSandbox(life, id);
+}
+
+interface LateWake {
+  readonly id: string;
+  readonly waking: Promise<Guest | null>;
+}
+
+// Waits outside the key's turn, so a wake that never answers holds up nobody.
+async function sleepLate(life: SandboxLife, hold: KeyHold, late: LateWake): Promise<void> {
+  await Promise.allSettled([late.waking]);
+
+  await inTurn(hold, async () => {
+    if (hold.opened?.id === late.id) {
+      return;
+    }
+
+    try {
+      await sleepSandbox(life, late.id);
+    } catch (error) {
+      life.onFailure({ sandboxID: late.id, doing: 'sleep', error });
+    }
+  });
 }
 
 async function closeOne(life: SandboxLife, hold: KeyHold, opened: Opened): Promise<void> {

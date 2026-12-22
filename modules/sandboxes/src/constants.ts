@@ -11,7 +11,8 @@ export const SANDBOX_KINDS = {
   gone: 'sandboxes.gone',
 } as const;
 
-// The longest the service waits for the runtime to make or destroy a sandbox.
+// The longest the service waits for the runtime to make, wake, put to sleep or
+// destroy a sandbox.
 export const RUNTIME_WAIT_MS = 120_000;
 
 // How long a disposable sandbox whose destroy failed waits before the next try, holding its slot.
