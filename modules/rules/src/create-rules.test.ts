@@ -698,8 +698,15 @@ test('it stops matching an allow rule once it expires', async () => {
   expect([before.kind, after.kind]).toStrictEqual(['done', 'asked']);
 });
 
-test('it asks before the assistant writes an allow rule, since that widens access', async () => {
+test('it asks before the assistant writes an allow rule, even under a rule that allows everything', async () => {
   const ctx = await setupTest();
+
+  const everything = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'everything', ruling: 'allow', effects: ['*.*'] },
+  });
+
+  invariant(everything.kind === 'done', 'the user writes the rule');
 
   const result = await ctx.assistant.act('rules.change', {
     kind: 'write',
@@ -708,9 +715,11 @@ test('it asks before the assistant writes an allow rule, since that widens acces
 
   const listed = await ctx.owner.act('rules.list', {});
 
-  expect({ result: result.kind, listed }).toStrictEqual({
+  invariant(listed.kind === 'done', 'the user lists the rules');
+
+  expect({ result: result.kind, rules: listed.value.map((rule) => rule.rule) }).toStrictEqual({
     result: 'asked',
-    listed: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
+    rules: [everything.value.rule],
   });
 });
 
