@@ -6,8 +6,8 @@ export interface OpeningFacts {
   // The name of the thread's model, or null while it has none.
   readonly model: string | null;
 
-  // The digest of the thread's prompt and tools now, or null once the turn sent a request, since a
-  // turn keeps those it began with.
+  // The digest of the thread's prompt and tools now, or null once the turn opened a transcript or sent a
+  // request, since a turn keeps those it began with.
   readonly digest: string | null;
 }
 

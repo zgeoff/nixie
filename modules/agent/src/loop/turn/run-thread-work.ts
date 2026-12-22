@@ -201,13 +201,18 @@ function makeDefinitionsReader(
   };
 }
 
-// The digest of the prompt and tools now, or null once the turn sent a request.
+// The digest of the prompt and tools now, or null once the turn opened a transcript or sent a request, so
+// a prompt that differs on each read opens one transcript for the turn, and never another and another.
 async function readTurnDigest(
   ctx: WorkContext,
   turn: OpenTurn,
   readDefinitions: () => Promise<Definitions>,
 ): Promise<string | null> {
-  if (turn.records.some((record) => record.kind === 'request-started')) {
+  const isSettled = turn.records.some(
+    (record) => record.kind === 'opened' || record.kind === 'request-started',
+  );
+
+  if (isSettled) {
     return null;
   }
 

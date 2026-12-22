@@ -108,6 +108,39 @@ test('it opens a new transcript for a changed prompt at the start of the next tu
   });
 });
 
+test('it opens one transcript in each turn for a prompt that differs on each read', async () => {
+  const ctx = await setupTest();
+
+  const reads = { count: 0 };
+
+  Object.defineProperty(ctx.hooks, 'persona', {
+    get: () => {
+      reads.count += 1;
+
+      return `You tend garden ${String(reads.count)}.`;
+    },
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Still here.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Are you there?');
+  await ctx.settle();
+
+  const kinds = await ctx.readRecordKinds();
+
+  expect({
+    openings: kinds.filter((kind) => kind === 'opened' || kind === 'renewed'),
+    ends: ctx.turnEnds.map((end) => end.outcome),
+    status: ctx.readLeads().map((lead) => lead.status),
+  }).toStrictEqual({
+    openings: ['opened', 'renewed', 'opened'],
+    ends: ['finished', 'finished'],
+    status: ['- first on greenhouse-1', '- definitions on greenhouse-1'],
+  });
+});
+
 test('it opens a new transcript for a changed model at the start of the next turn', async () => {
   const ctx = await setupTest();
 
