@@ -292,6 +292,107 @@ test.each([
     facts: { nowMs: 1000, input: 'present', current: 'drawn' },
     expected: { kind: 'later', untilMs: 1000 + 30 * 24 * 60 * 60 * 1000 },
   },
+  {
+    name: 'unknown-send for a send that happened once its input is erased',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [
+        { choice: 'happened', label: 'It happened' },
+        { choice: 'drop', label: 'Drop it' },
+      ],
+    },
+    answer: { choice: 'happened', seenDescriptionVersion: null },
+    facts: { nowMs: 1000, input: 'erased', current: 'none' },
+    expected: { kind: 'unknown-send', choice: 'happened' },
+  },
+  {
+    name: 'unknown-send for a send that happened once its operation has gone',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [
+        { choice: 'retry', label: 'Send it again' },
+        { choice: 'happened', label: 'It happened' },
+      ],
+    },
+    answer: { choice: 'happened', seenDescriptionVersion: 'kept/e-1' },
+    facts: {
+      nowMs: 1000,
+      input: { unreadable: 'garden.plant is not installed in this host' },
+      current: 'none',
+    },
+    expected: { kind: 'unknown-send', choice: 'happened' },
+  },
+  {
+    name: 'unknown-send for a send that happened once its description fails to draw',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [{ choice: 'happened', label: 'It happened' }],
+    },
+    answer: { choice: 'happened', seenDescriptionVersion: null },
+    facts: { nowMs: 1000, input: 'present', current: 'failed' },
+    expected: { kind: 'unknown-send', choice: 'happened' },
+  },
+  {
+    name: 'stale for a send that happened when the redraw differs from the version seen',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [{ choice: 'happened', label: 'It happened' }],
+    },
+    answer: { choice: 'happened', seenDescriptionVersion: 'v0' },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'stale', current: { sentence: 'Fetch the page', fields: [] } },
+  },
+  {
+    name: 'invalid for sending again once the input is erased',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [
+        { choice: 'retry', label: 'Send it again' },
+        { choice: 'happened', label: 'It happened' },
+      ],
+    },
+    answer: { choice: 'retry', seenDescriptionVersion: null },
+    facts: { nowMs: 1000, input: 'erased', current: 'none' },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['choice'],
+          message:
+            'the action was forgotten, so its send can only be marked as happened or dropped',
+        },
+      ],
+    },
+  },
+  {
+    name: 'invalid for sending again once the operation has gone, naming why',
+    question: {
+      expiry: null,
+      target: 'unknown-send',
+      choices: [{ choice: 'retry', label: 'Send it again' }],
+    },
+    answer: { choice: 'retry', seenDescriptionVersion: 'kept/e-1' },
+    facts: {
+      nowMs: 1000,
+      input: { unreadable: 'garden.plant is not installed in this host' },
+      current: 'none',
+    },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['choice'],
+          message:
+            'garden.plant is not installed in this host, so its send can only be marked as happened or dropped',
+        },
+      ],
+    },
+  },
 ] as const)('#pickAnswerStep gives $name', (row) => {
   const ctx = setupTest();
 
