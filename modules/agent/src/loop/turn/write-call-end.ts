@@ -11,13 +11,24 @@ import { writeLoopEvent } from './write-loop-event.ts';
 
 type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
 
-// Keeps a call's result.
+// Keeps a call's result. Its marks sit in the clear, which a forget keeps, so a result with a mark that
+// could hold words is never kept.
 export async function writeCallEnd(
   run: StepRun,
   turnID: string,
   call: CallRef,
   used: EndedUse,
 ): Promise<Moved> {
+  const issue = pickMarkIssue(used.outcome.marks ?? []);
+
+  // A repeat of the use would bring the same mark, so the call ends here and the turn goes on.
+  if (issue !== null) {
+    return writeCallText(run, turnID, call, {
+      outcome: 'unknown',
+      text: `This call ran, and nixie could not keep its result: ${issue}.`,
+    });
+  }
+
   await run.ctx.write(async (tx) => {
     const outcome = await readCurrentOutcome(tx, used.outcome);
 
@@ -48,17 +59,11 @@ async function readCurrentOutcome(
     : outcome;
 }
 
-// The result copies its sources, so forgetting one erases it and the next request renews. Its
-// marks sit in the clear, so a mark that could hold words fails the work, and the call ends unknown.
+// The result copies its sources, so forgetting one erases it and the next request renews.
 function buildCallEnd(turnID: string, callID: string, used: EndedUse) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const marks = outcome.marks ?? [];
-  const issue = pickMarkIssue(marks);
-
-  if (issue !== null) {
-    throw new TypeError(`the tool result of call ${callID} has a bad mark: ${issue}`);
-  }
 
   return {
     clear: {

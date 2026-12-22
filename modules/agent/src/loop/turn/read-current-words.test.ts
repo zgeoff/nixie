@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ContextSource } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
-import type { GardenOptions } from '../test-utils/start-garden.ts';
+import type { GardenOptions } from '../test-utils/types.ts';
 
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
