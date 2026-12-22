@@ -37,13 +37,15 @@ export async function writeTurnEnded(
 
   invariant(task !== null, 'a run goes with its task');
 
+  const questions = await tx.readOpenQuestions({ type: RUN_SUBJECT_TYPE, id: run.run_id });
+
   if (task.ending_event_id !== null) {
-    await writeOwnEnd(tx, parts, task, run);
+    await writeEndReason(tx, parts, task, run);
+    await writeQuestionsClosed(tx, run, questions.length);
+    await writeRunEnded(tx, parts, run, 'done');
 
     return;
   }
-
-  const questions = await tx.readOpenQuestions({ type: RUN_SUBJECT_TYPE, id: run.run_id });
 
   const picked = pickRunEnd({
     outcome: end.outcome,
@@ -63,14 +65,14 @@ export async function writeTurnEnded(
       const failure = failed === 'cut' ? CUT : end.failure;
 
       await writeFailure(tx, parts, { task, run, failure });
-      await writeQuestionsClosed(tx, run);
+      await writeQuestionsClosed(tx, run, questions.length);
       await writeRunEnded(tx, parts, run, 'failed');
     })
     .exhaustive();
 }
 
 // The task ended itself during the turn. Its reason is its last message, in place of a report.
-async function writeOwnEnd(
+async function writeEndReason(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   task: TaskItemRow,
@@ -86,19 +88,16 @@ async function writeOwnEnd(
     wake: true,
     from: { thread: run.thread_id },
   });
-
-  await writeQuestionsClosed(tx, run);
-  await writeRunEnded(tx, parts, run, 'done');
 }
 
 // Nobody waits for what an ended run asked, so no answer runs it.
-async function writeQuestionsClosed(tx: WriteTx<TasksScope>, run: TaskRunRow): Promise<void> {
-  const subject = { type: RUN_SUBJECT_TYPE, id: run.run_id } as const;
-
-  const questions = await tx.readOpenQuestions(subject);
-
-  if (questions.length > 0) {
-    await tx.stopCause(subject);
+async function writeQuestionsClosed(
+  tx: WriteTx<TasksScope>,
+  run: TaskRunRow,
+  openQuestions: number,
+): Promise<void> {
+  if (openQuestions > 0) {
+    await tx.stopCause({ type: RUN_SUBJECT_TYPE, id: run.run_id });
   }
 }
 
