@@ -283,8 +283,8 @@ export interface OwnThreads {
   readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
 
   // Ends the turn now running, and keeps the run. A thread that neither steps nor waits keeps
-  // nothing of it. Returns false, and changes nothing, for a thread that the feature didn't open, so
-  // a service that only knows the thread can ask each feature in turn.
+  // nothing of it. Returns true when the feature opened the thread, even if nothing was kept, and
+  // false for any other, so a service that only knows the thread can ask each feature in turn.
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<boolean>;
 
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
