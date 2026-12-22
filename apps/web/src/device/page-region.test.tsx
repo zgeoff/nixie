@@ -1,5 +1,5 @@
 import { expect, jest, onTestFinished, test } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import invariant from 'tiny-invariant';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { render } from '../test-utils/render';
@@ -50,9 +50,14 @@ test('it asks the mounted page for a fresh report every 40 seconds', async () =>
     jest.advanceTimersByTime(80_100);
   });
 
-  expect(reports).toStrictEqual([
-    { nixie: true, type: 'inputs', data: {}, inputKey: page.inputKey },
-    { nixie: true, type: 'inspect' },
-    { nixie: true, type: 'inspect' },
-  ]);
+  // happy-dom posts a message on the timer it saved at start-up, which the fake clock never moves
+  jest.useRealTimers();
+
+  await waitFor(() => {
+    expect(reports).toStrictEqual([
+      { nixie: true, type: 'inputs', data: {}, inputKey: page.inputKey },
+      { nixie: true, type: 'inspect' },
+      { nixie: true, type: 'inspect' },
+    ]);
+  });
 });
