@@ -47,7 +47,10 @@ export async function writeInputs(
         ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...pickDeviceFacts(message),
       },
-      references: [{ role: 'copies', target: message.source }],
+      references: [
+        { role: 'copies', target: message.source },
+        { role: 'quotes', target: message.source },
+      ],
     });
   }
 }
