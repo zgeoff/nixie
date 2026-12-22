@@ -10,6 +10,9 @@ import { removeContainer } from './remove-container.ts';
 import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
 
+// Opens the server on this host that runs one sandbox's answer.
+export type ServeAnswer = (options: Bun.Serve.Options<undefined>) => Bun.Server<undefined>;
+
 export interface DockerRuntimeOptions {
   // the docker CLI, which reaches the daemon the test host is set up for
   readonly dockerPath: string;
@@ -20,6 +23,9 @@ export interface DockerRuntimeOptions {
   // Runs each sandbox as root with these folders writable, as the code image's VM does. Left out,
   // each runs as an unprivileged user.
   readonly root?: RootProfile;
+
+  // Left out, Bun's own.
+  readonly serve?: ServeAnswer;
 }
 
 // Names a container's sandbox ID, so a person can tell which containers are nixie's.
@@ -43,7 +49,7 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
       return;
     }
 
-    const starting = startListener(guest, options.relayScript, answer);
+    const starting = startListener(guest, options, answer);
 
     listeners.set(id, starting);
 
@@ -126,15 +132,19 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
 
 async function startListener(
   guest: Guest,
-  relayScript: string,
+  options: Pick<DockerRuntimeOptions, 'relayScript' | 'serve'>,
   answer: AnswerGuest,
 ): Promise<Listener> {
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer });
+  const serve = options.serve ?? Bun.serve;
+  const server = serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answer });
 
   try {
     invariant(server.port !== undefined, 'a server on a TCP port has its port');
 
-    const relay = await startRelay(guest, relayScript, { host: '127.0.0.1', port: server.port });
+    const relay = await startRelay(guest, options.relayScript, {
+      host: '127.0.0.1',
+      port: server.port,
+    });
 
     return { server, relay };
   } catch (error) {

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { networkInterfaces } from 'node:os';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -10,9 +10,10 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { TEST_IMAGE } from '../test-utils/constants.ts';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
+import type { ServeAnswer } from './start-docker-runtime.ts';
 
-async function setupTest() {
-  const docker = await setupTestRuntime();
+async function setupTest(serve?: ServeAnswer) {
+  const docker = await setupTestRuntime(undefined, serve);
 
   const decoder = new TextDecoder();
 
@@ -326,17 +327,7 @@ test('it streams a long answer to the guest in order', async () => {
 test("it streams an answer that goes quiet for longer than the server's default idle limit", async () => {
   // Bun's own default is 10 s, and it cuts a quiet connection only on a tick every 4 s, so this
   // default cuts one after 4 s, unless the runtime sets its own limit
-  const serve = Bun.serve;
-
-  const serving = spyOn(Bun, 'serve').mockImplementation((options) =>
-    serve({ idleTimeout: 1, ...options }),
-  );
-
-  onTestFinished(() => {
-    serving.mockRestore();
-  });
-
-  const ctx = await setupTest();
+  const ctx = await setupTest((options) => Bun.serve({ idleTimeout: 1, ...options }));
 
   const guest = await ctx.create(() => {
     const body = new ReadableStream<Uint8Array>({
