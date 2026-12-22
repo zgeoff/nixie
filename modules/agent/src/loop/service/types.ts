@@ -154,4 +154,8 @@ export interface ModelThreads extends OwnThreads {
   // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
   // forget still erases it.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // Whether the thread's last turn was interrupted, and none has opened since. A message that waits
+  // opens the next one.
+  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }

@@ -8,6 +8,9 @@ import type { TaskAction } from '../types.ts';
 export interface TaskProblemFacts {
   // The limit a run of the task is held at, or null.
   readonly meter: RunMeter | null;
+
+  // Its run was interrupted, and waits for a message.
+  readonly isInterrupted: boolean;
   readonly waitBreak: WaitBreak | null;
 
   // What it was given that has gone.
@@ -18,6 +21,7 @@ export interface TaskProblemFacts {
 export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   const problems = [
     ...(facts.meter === null ? [] : [renderMeter(facts.meter)]),
+    ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
     ...(facts.waitBreak === null
       ? []
       : [

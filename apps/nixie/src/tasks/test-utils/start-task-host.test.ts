@@ -1165,11 +1165,65 @@ test('it keeps an interrupted task waiting, and goes on with your next message',
 
   const after = await ctx.readTask(taskID);
 
-  expect({ interrupted: interrupted.state, requests, after: after.state }).toStrictEqual({
-    interrupted: 'running',
+  expect({
+    interrupted: [interrupted.state, interrupted.problem],
+    requests,
+    after: [after.state, after.problem],
+  }).toStrictEqual({
+    interrupted: ['waiting', 'It was interrupted. Send it a message to let it go on.'],
     requests: 1,
-    after: 'waiting',
+    after: ['waiting', null],
   });
+});
+
+test('it shows an interrupted task at work again as soon as it reads your next message', async () => {
+  const ctx = await startTaskHost();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script(
+    { text: 'one two', gate: never, when: ctx.isFor('Sow') },
+    { text: 'three', gate: never, when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+
+  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
+  await ctx.act('tasks.message', { to: taskID, text: 'Go on.' });
+
+  const task = await ctx.readTask(taskID);
+
+  expect([task.state, task.problem]).toStrictEqual(['running', null]);
+});
+
+test('it goes on with an interrupted task when its next time comes', async () => {
+  const ctx = await startTaskHost();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script({ text: 'one two', gate: never, when: ctx.isFor('Sow') });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect([ctx.countTaskRequests('Sow'), task.report]).toStrictEqual([2, 'Sown.']);
 });
 
 test('it ends a one-off whose only time came while you had it paused', async () => {

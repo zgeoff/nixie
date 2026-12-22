@@ -10,6 +10,7 @@ import { parseChoice } from '../choice/parse-choice.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
 import { pickGoneActions } from '../choice/pick-gone-actions.ts';
 import { readTaskTools } from '../read-task-tools.ts';
+import { probeAtWork } from '../state/probe-at-work.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import type { TaskParts } from '../types.ts';
 import { pickTaskStatus, taskStatus } from './pick-task-status.ts';
@@ -106,6 +107,7 @@ async function readTaskView(
   const gone = pickGoneActions(parseChoice(task.actions), tools);
 
   const runs = await readOpenRuns(tx, taskID);
+  const isAtWork = await probeAtWork(tx, parts, runs);
   const wait = await parts.waits.read(tx.wired, taskID);
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
@@ -120,13 +122,18 @@ async function readTaskView(
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
       isAtLimit: meter !== null,
-      isRunning: runs.length > 0,
+      isRunning: isAtWork,
     }),
     tools: pickGivenTools(tools, parseActions(task.actions)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     nextAtMs: wait?.nextAtMs ?? null,
     report: endingID === null ? reply : reason,
-    problem: renderTaskProblem({ meter, waitBreak: task.wait_break, gone }),
+    problem: renderTaskProblem({
+      meter,
+      isInterrupted: runs.length > 0 && !isAtWork,
+      waitBreak: task.wait_break,
+      gone,
+    }),
     createdAtMs: task.created_at_ms,
     endedAtMs: task.ended_at_ms,
   };

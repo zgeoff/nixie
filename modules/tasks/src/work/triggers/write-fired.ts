@@ -4,6 +4,7 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
+import { probeAtWork } from '../state/probe-at-work.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
@@ -36,7 +37,7 @@ export async function writeFired(
 
   const reason = pickSkip({
     heldBy: state.held?.scope ?? null,
-    isRunning: runs.length > 0,
+    isRunning: await probeAtWork(tx, parts, runs),
     whileRunning: fired.whileRunning,
   });
 

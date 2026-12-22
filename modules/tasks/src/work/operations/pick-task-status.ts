@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { TaskItemRow } from '../../types.ts';
 
-// running: a run works, or waits for an answer. waiting: it rests until what starts it comes, or a
-// message does. paused: the user holds it. limited: its run is at a limit. The rest have ended.
+// running: a run works, or waits for an answer. waiting: it rests, or was interrupted, until what starts
+// it comes, or a message does. paused: the user holds it. limited: its run is at a limit. The rest have
+// ended.
 export const taskStatus = z.enum([
   'running',
   'waiting',

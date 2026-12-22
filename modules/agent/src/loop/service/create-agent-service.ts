@@ -148,6 +148,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         runTurns,
         eraseTranscript: loop.eraseTranscript,
         startFresh: loop.startFresh,
+        probeInterrupted: loop.probeInterrupted,
       };
 
       interrupts.length = 0;
