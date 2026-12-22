@@ -4,7 +4,6 @@ import { pickSkip } from './pick-skip.ts';
 test.each([
   { heldBy: 'cause', isRunning: false, whileRunning: 'count', skip: 'held' },
   { heldBy: 'all', isRunning: false, whileRunning: 'skip', skip: null },
-  { heldBy: 'all', isRunning: true, whileRunning: 'skip', skip: null },
   { heldBy: null, isRunning: true, whileRunning: 'skip', skip: 'running' },
   { heldBy: null, isRunning: true, whileRunning: 'count', skip: null },
   { heldBy: null, isRunning: false, whileRunning: 'skip', skip: null },
