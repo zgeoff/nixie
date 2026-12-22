@@ -22,6 +22,8 @@ the forget of a note, so nixie always holds that call.
 - reject: "Reject" ends the call, and sends the model the note you typed.
 - later: "Ask me later" offers times, and nixie asks again then. The card stays on the page, and you
   can still answer it.
+- hidden-tab: when the user comes back to a tab with a card, the card's buttons are off while the
+  header says "Catching up…". Can't be driven: the [chat map](feature-chat.md) says what blocks it.
 - mandate: a card for a set of rules, as the [rules map](feature-rules.md) says.
 
 ## How a user reaches it

@@ -22,6 +22,11 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   none of the messages before it. The button is off with no messages, right after a fresh start, and
   while "Stop" shows.
 - composer: the textbox "Message" and the button "Send".
+- hidden-tab: a tab gets live updates only while it is on screen. When the user comes back to it, or
+  returns to the page with Back, the header says "Catching up…" until the page has read what it
+  missed. Until then "Start fresh", "Forget", "Stop" and "Retry" are off, and a message the user
+  sends waits. Can't be driven: the commands can't take a tab off screen, and the browser they drive
+  keeps no page for Back.
 
 ## How a user reaches it
 
