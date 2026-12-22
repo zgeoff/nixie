@@ -148,11 +148,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
         if (ended.nextAtMs === null) {
           steppers.delete(threadID);
-
-          return;
         }
 
-        return { nextAtMs: ended.nextAtMs };
+        return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
       };
 
       const ports: AgentPorts = {
