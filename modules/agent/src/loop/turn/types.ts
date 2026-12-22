@@ -10,8 +10,6 @@ import type {
   ToolHolder,
   ToolOutcome,
   ToolSpec,
-  ToolSurface,
-  ToolSurfaceFor,
   ToolUse,
   TurnEnded,
 } from '../../types.ts';
@@ -46,7 +44,6 @@ export interface LoopRuntime {
 
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
-  readonly tools: ToolSurfaceFor;
 
   // The thread's prompt and tools now, read outside any transaction.
   readonly readDefinitions: (holder: ToolHolder) => Promise<Definitions>;
@@ -218,7 +215,6 @@ export interface StepRun {
   readonly ctx: WorkContext;
   readonly runtime: StepRuntime;
   readonly thread: LoopThread;
-  readonly surface: ToolSurface;
 
   // The thread's prompt and tools now, read once for the step.
   readonly readDefinitions: () => Promise<Definitions>;

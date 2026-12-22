@@ -10,7 +10,9 @@ import { pickRequestRecords } from './pick-request-records.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
 import type { OpenedPayloads, StepRun } from './types.ts';
 
-export async function readModelRequest(run: StepRun): Promise<ModelRequest> {
+// The thread's next request, or null when the transcript's opening would not open, since nothing else
+// holds the prompt and tools it began with.
+export async function readModelRequest(run: StepRun): Promise<ModelRequest | null> {
   const layout: RequestLayout = {
     threadID: run.thread.threadID,
     settings: run.runtime.settings,
@@ -21,12 +23,16 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest> {
   const payloads = await run.ctx.read((tx) => readRequestPayloads(tx, run.records, layout));
 
   const opened = findOpened(run.records);
-  const kept = opened === undefined ? null : pickDefinitions(payloads.get(opened.eventID));
 
   // A turn that an earlier version of nixie began goes on with no opening.
-  const definitions = kept === null ? await run.readDefinitions() : kept;
+  const definitions =
+    opened === undefined
+      ? await run.readDefinitions()
+      : pickDefinitions(payloads.get(opened.eventID));
 
-  return buildModelRequest(run.records, payloads, { ...layout, ...definitions });
+  return definitions === null
+    ? null
+    : buildModelRequest(run.records, payloads, { ...layout, ...definitions });
 }
 
 const RECENT_PAGE = 50;

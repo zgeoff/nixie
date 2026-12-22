@@ -8,6 +8,7 @@ import { collectAnswerText } from './build-model-request.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
+import { runRenewal } from './run-renewal.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
@@ -21,6 +22,10 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
       (record) => !(record.kind === 'input' && record.wake && record.turnID === turnID),
     ),
   });
+
+  if (built === null) {
+    return runRenewal(run, 'definitions');
+  }
 
   const settings = run.runtime.settings;
 

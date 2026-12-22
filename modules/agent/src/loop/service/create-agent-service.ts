@@ -137,7 +137,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                 };
           },
           guests,
-          tools: started.tools,
 
           // Read for each turn, since a step may run several, and the user may change either between them.
           readDefinitions: async (holder) => {

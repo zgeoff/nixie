@@ -69,7 +69,6 @@ export async function runThreadWork(
   runtime: LoopRuntime,
   thread: LoopThread,
 ): Promise<ThreadWorkEnd> {
-  const surface = runtime.tools(thread);
   const threadStep = thread.step;
 
   while (!ctx.signal.aborted) {
@@ -102,7 +101,6 @@ export async function runThreadWork(
       ctx,
       runtime: stepRuntime,
       thread,
-      surface,
       readDefinitions,
       records,
       allRecords: read.records,
@@ -366,6 +364,11 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
   }
 
   const request = await readModelRequest(run);
+
+  if (request === null) {
+    return runRenewal(run, 'definitions');
+  }
+
   const sent = await runModelRequest(run, turnID, request, { purpose: 'turn', cutBy });
 
   return match(sent)
