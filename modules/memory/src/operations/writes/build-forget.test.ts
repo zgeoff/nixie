@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
+import {
+  seedDamagedClear,
+  seedDamagedPayload,
+  seedStaleProjections,
+} from '@heynixie/events/test-utils';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
@@ -168,4 +172,30 @@ test.each([
     forgotten: { kind: 'forgotten', itemID: written.itemID, ...row.warning },
     left: events.map((event) => ({ event_id: event.event_id, erased: 1, payload: null })),
   });
+});
+
+test('it shows a forgotten item with damaged clear fields as missing, before and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const [event] = await ctx.readItemEvents(written.itemID);
+
+  await seedDamagedClear(ctx.store, event?.event_id ?? 'missing');
+
+  await ctx.owner.act('memory.forget', { item: written.itemID, version: 1 });
+
+  const live = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+
+  await seedStaleProjections(ctx.store);
+
+  const restarted = await ctx.restart();
+  const rebuilt = await restarted.owner.act('memory.recall', { items: [written.itemID] });
+
+  expect([readDone(live), readDone(rebuilt)]).toStrictEqual([
+    { kind: 'recalled', items: [], missing: [written.itemID] },
+    { kind: 'recalled', items: [], missing: [written.itemID] },
+  ]);
 });

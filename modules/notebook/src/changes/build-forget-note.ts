@@ -30,8 +30,7 @@ export function buildForgetNote(context: NotebookContext) {
       'for a note you no longer need. To keep a note out of the way, use notebook_retire. Give ' +
       'the version you read, so you never erase a version you have not seen: a forget from an ' +
       'older version comes back stale and erases nothing. The note is erased at once, and it ' +
-      'cannot be undone. When mayLeaveQuotes is true, a record of the note was damaged, so ' +
-      'something that quotes it may stay.',
+      'cannot be undone.',
     input: forgetNoteInput,
     output: forgetOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
