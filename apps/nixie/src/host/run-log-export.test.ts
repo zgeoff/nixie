@@ -345,6 +345,44 @@ test('it is out of reach of a signed-in browser', async () => {
   });
 });
 
+test('it leaves no file when nixie stops once the file is in place and before the export commits', async () => {
+  const ctx = await setupTest();
+
+  const isWritten = Promise.withResolvers<readonly string[]>();
+  const isStopped = Promise.withResolvers<void>();
+
+  const nixie = await ctx.startWriting((writeFile) => async (file) => {
+    const answer = await writeFile(file);
+
+    file.signal.addEventListener('abort', () => {
+      isStopped.resolve();
+    });
+
+    isWritten.resolve(ctx.readNames());
+
+    await isStopped.promise;
+
+    return answer;
+  });
+
+  const exporting = ctx.exportLog(nixie);
+
+  const namesBefore = await isWritten.promise;
+  const report = await nixie.stop();
+  const answer = await exporting;
+
+  expect({ namesBefore, report, answer, names: ctx.readNames() }).toStrictEqual({
+    namesBefore: ['log.db'],
+    report: { errors: [], abandoned: [] },
+    answer: {
+      kind: 'refused',
+      reason: 'failed',
+      detail: 'nixie stopped before the export ended, so it left no file',
+    },
+    names: [],
+  });
+});
+
 test('it leaves no file and no partial file when nixie stops during the export', async () => {
   const ctx = await setupTest();
 

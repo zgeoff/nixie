@@ -3,6 +3,7 @@ import type { FeatureKit } from '@heynixie/kernel';
 import { z } from 'zod';
 import { EXPORT_COLUMNS, EXPORT_TABLE } from './constants.ts';
 import { exportRefusalSchema } from './export-refusal-schema.ts';
+import { holdWrittenFile } from './file/hold-written-file.ts';
 import { readExportRows } from './read-export-rows.ts';
 import type { ExportCounts, LogExportOptions } from './types.ts';
 
@@ -67,11 +68,23 @@ export function buildExportLog(kit: FeatureKit<LogScope>, options: LogExportOpti
         signal: context.signal,
       });
 
-      return { answer, counts: counted.counts };
+      if (answer.kind === 'refused') {
+        return answer;
+      }
+
+      return {
+        kind: 'written' as const,
+        counts: counted.counts,
+        held: holdWrittenFile(answer.remove, context.signal),
+      };
     },
     apply: (_tx, input, prepared) => {
-      if (prepared.answer.kind === 'refused') {
-        return refuse(prepared.answer.refusal);
+      if (prepared.kind === 'refused') {
+        return refuse(prepared.refusal);
+      }
+
+      if (!prepared.held.keep()) {
+        throw new Error('nixie stopped before the export ended, so it left no file');
       }
 
       return done({ path: input.path, ...prepared.counts });

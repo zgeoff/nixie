@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { AppendDraft, OwnedProjections } from '@heynixie/events';
 import { seedDamagedPayload, seedLostAttachment } from '@heynixie/events/test-utils';
+import type { Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -49,6 +50,7 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
   const written: Written[] = [];
+  const removed: string[] = [];
 
   // Reads every row, as the real writer does, and keeps the file only once it has them all.
   const keepFile = async (file: ExportFile): Promise<ExportFileAnswer> => {
@@ -64,15 +66,27 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
 
     written.push({ path: file.path, table: file.table, rows });
 
-    return { kind: 'written' };
+    return {
+      kind: 'written',
+      remove: () => {
+        removed.push(file.path);
+      },
+    };
   };
 
-  const ports: { store: Pick<Store, 'withReadTransaction'>; writeFile: typeof keepFile } = {
+  const ports: {
+    store: Pick<Store, 'withReadTransaction'>;
+    writeFile: typeof keepFile;
+    policy: Policy;
+  } = {
     store,
     writeFile: keepFile,
+    policy: () =>
+      Promise.resolve({ kind: 'allow', reason: { text: 'the test allows it', credits: [] } }),
   };
 
   const testHost = await startTestHost({
+    policy: (wired, input) => ports.policy(wired, input),
     features: [
       createLogExport({
         ports: {
@@ -110,6 +124,7 @@ async function setupTest(rules: Partial<ExportRules> = {}) {
     ports,
     keepFile,
     written,
+    removed,
     plant,
     host: testHost.host,
     exportLog: () => testHost.capability().act('log.export', { path: '/exports/log.db' }),
@@ -342,7 +357,7 @@ test('it reads no further page once nixie stops, and keeps no file', async () =>
 
     ended.push(outcome);
 
-    return { kind: 'written' };
+    return { kind: 'written', remove: () => {} };
   };
 
   const exporting = ctx.exportLog();
@@ -356,6 +371,44 @@ test('it reads no further page once nixie stops, and keeps no file', async () =>
     ended: [expect.stringContaining('AbortError')],
     written: [],
   });
+});
+
+test('it removes the written file when nixie stops before the export commits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([{}]);
+
+  const stops: Promise<unknown>[] = [];
+
+  // The policy rules a second time as the export commits, once the file is in place.
+  ctx.ports.policy = () => {
+    if (ctx.written.length > 0) {
+      stops.push(ctx.host.stop());
+    }
+
+    return Promise.resolve({
+      kind: 'allow',
+      reason: { text: 'the test allows it', credits: [] },
+    });
+  };
+
+  const result = await ctx.exportLog();
+
+  await Promise.all(stops);
+
+  expect({ result, removed: ctx.removed }).toStrictEqual({
+    result: { kind: 'stopped', hasBegun: true },
+    removed: ['/exports/log.db'],
+  });
+});
+
+test('it keeps the file of a finished export when nixie stops later', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.exportLog();
+
+  await ctx.host.stop();
+
+  expect({ kind: result.kind, removed: ctx.removed }).toStrictEqual({ kind: 'done', removed: [] });
 });
 
 test("it refuses with the writer's reason", async () => {

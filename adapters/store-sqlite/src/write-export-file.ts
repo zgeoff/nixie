@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite';
+import { lstatSync, unlinkSync } from 'node:fs';
 import { link, lstat, open, rm } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -23,7 +24,9 @@ export type CreateNewFile = (
 ) => Promise<Pick<FileHandle, 'chmod' | 'close'>>;
 
 export type ExportFileResult =
-  | { readonly kind: 'written' }
+  // The remove takes the file away before it returns, for a caller whose own work then fails. It
+  // leaves a file that someone changed or put there since.
+  | { readonly kind: 'written'; readonly remove: () => void }
 
   // Something is at the path, or at the .partial name beside it.
   | { readonly kind: 'path-exists'; readonly path: string }
@@ -69,7 +72,7 @@ export async function writeExportFile(
 
     request.signal.throwIfAborted();
 
-    return { kind: 'written' };
+    return { kind: 'written', remove: makeRemove(request.path) };
   } catch (error) {
     await rm(partial, { force: true });
 
@@ -187,4 +190,25 @@ async function syncPath(path: string): Promise<void> {
       await handle.close();
     }
   });
+}
+
+function makeRemove(path: string): () => void {
+  const written = readIdentity(path);
+
+  return () => {
+    try {
+      if (readIdentity(path) === written) {
+        unlinkSync(path);
+      }
+    } catch {
+      // The file is gone or its folder is closed, and a throw in a stop's listener would end nixie.
+    }
+  };
+}
+
+// The write time is part of it, because a disk gives a removed file's number to a new file.
+function readIdentity(path: string): string {
+  const stats = lstatSync(path, { bigint: true });
+
+  return [stats.dev, stats.ino, stats.mtimeNs].join('/');
 }

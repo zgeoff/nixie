@@ -44,19 +44,19 @@ function setupTest(result: ExportFileResult) {
 }
 
 test('it writes to a new path in a folder that exists', async () => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
   const path = join(ctx.folder, 'log.db');
 
   const answer = await ctx.write(path);
 
   expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
-    answer: { kind: 'written' },
+    answer: { kind: 'written', remove: expect.any(Function) },
     writtenPaths: [path],
   });
 });
 
 test("it refuses a relative path, so nixie's working folder never decides where the log goes", async () => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   const answer = await ctx.write('log.db');
 
@@ -73,7 +73,7 @@ test("it refuses a relative path, so nixie's working folder never decides where 
 });
 
 test('it refuses a file in a folder that does not exist', async () => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   const answer = await ctx.write(join(ctx.folder, 'absent', 'log.db'));
 
@@ -97,7 +97,7 @@ test.each([
   'nixie.db-lock-journal',
   'nixie.db.last-backup',
 ])('it refuses %s, a name nixie keeps beside the store', async (name) => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
   const path = join(ctx.folder, name);
 
   const answer = await ctx.write(path);
@@ -115,7 +115,7 @@ test.each([
 });
 
 test('it refuses a kept name reached through a link to the folder', async () => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
   const linked = join(ctx.folder, 'linked');
 
   symlinkSync(ctx.folder, linked);
@@ -130,7 +130,7 @@ test.each([
   ['a folder inside the web folder', 'web/assets'],
   ['the web folder reached through a link', 'linked'],
 ])('it refuses a file in %s, which nixie serves with no sign-in', async (_case, name) => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   mkdirSync(join(ctx.webDir, 'assets'), { recursive: true });
   symlinkSync(ctx.webDir, join(ctx.folder, 'linked'));
@@ -152,7 +152,7 @@ test.each([
 });
 
 test("it writes into a folder whose name only starts with the web folder's", async () => {
-  const ctx = setupTest({ kind: 'written' });
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   mkdirSync(ctx.webDir);
   mkdirSync(join(ctx.folder, 'web-exports'));
@@ -162,7 +162,7 @@ test("it writes into a folder whose name only starts with the web folder's", asy
   const answer = await ctx.write(path);
 
   expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
-    answer: { kind: 'written' },
+    answer: { kind: 'written', remove: expect.any(Function) },
     writtenPaths: [path],
   });
 });

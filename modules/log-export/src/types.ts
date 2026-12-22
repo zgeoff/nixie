@@ -26,7 +26,8 @@ export interface ExportFile {
 export type ExportRefusal = z.output<typeof exportRefusalSchema>;
 
 export type ExportFileAnswer =
-  | { readonly kind: 'written' }
+  // The remove takes the file away before it returns, and only while the path still holds that file.
+  | { readonly kind: 'written'; readonly remove: () => void }
   | { readonly kind: 'refused'; readonly refusal: ExportRefusal };
 
 // The store, and a reader of its whole log. A feature reads only its own events, so the

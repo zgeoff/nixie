@@ -13,6 +13,7 @@ import {
 import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { listSteps } from './test-utils/list-steps.ts';
 import { readTableRows } from './test-utils/read-table-rows.ts';
 import { writeExportFile } from './write-export-file.ts';
@@ -68,7 +69,7 @@ test('it writes every row into a table of a new file, and leaves nothing beside 
     rows: readTableRows(ctx.path, 'beds'),
     names: ctx.readNames(),
   }).toStrictEqual({
-    result: { kind: 'written' },
+    result: { kind: 'written', remove: expect.any(Function) },
     rows: [
       { id: 1, name: 'north' },
       { id: 2, name: null },
@@ -242,6 +243,32 @@ test('it throws the error of the rows as it is, and leaves no file', async () =>
 
   expect(write).rejects.toBe(failure);
   expect(ctx.readNames()).toStrictEqual([]);
+});
+
+test('it removes the file it wrote when the caller asks', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.write([[1, 'north']]);
+
+  invariant(result.kind === 'written', `the write ended ${result.kind}`);
+
+  result.remove();
+
+  expect(ctx.readNames()).toStrictEqual([]);
+});
+
+test('it leaves a file that took the place of the one it wrote', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.write([[1, 'north']]);
+
+  invariant(result.kind === 'written', `the write ended ${result.kind}`);
+  rmSync(ctx.path);
+  writeFileSync(ctx.path, 'precious');
+
+  result.remove();
+
+  expect(readFileSync(ctx.path, 'utf8')).toBe('precious');
 });
 
 test('it leaves no file when it is aborted after its last row', async () => {

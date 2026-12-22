@@ -30,7 +30,7 @@ export function makeLogFileWriter(
 
     return match(written)
       .returnType<ExportFileAnswer>()
-      .with({ kind: 'written' }, () => ({ kind: 'written' }))
+      .with({ kind: 'written' }, (whole) => whole)
       .with({ kind: 'path-exists' }, (taken) => ({
         kind: 'refused',
         refusal: { reason: 'path-exists', detail: formatTaken(file.path, taken.path) },
