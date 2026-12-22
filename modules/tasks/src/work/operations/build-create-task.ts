@@ -217,7 +217,9 @@ async function writeFirstThread(
   }
 }
 
-// The rules that would let a task run without asking, for one that runs more than once.
+// The rules that would let a task run without asking, for one that runs more than once and was given
+// tools by name. The starter rules already let any other task read and make changes that can be undone,
+// and a yes to every other tool at once would go unread.
 async function readRules(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -227,7 +229,7 @@ async function readRules(
   const rules = parts.options.rules;
   const runsAgain = task.is_ongoing === 1 || facts.hasWait;
 
-  if (rules === undefined || !runsAgain) {
+  if (rules === undefined || task.actions === null || !runsAgain) {
     return null;
   }
 

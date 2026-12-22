@@ -20,7 +20,8 @@ export async function readTaskGrant(
     return null;
   }
 
-  const tools = pickGivenTools(readTaskTools(parts), parseActions(task.actions));
+  const actions = parseActions(task.actions);
+  const tools = actions === null ? [] : pickGivenTools(readTaskTools(parts), actions);
 
   return {
     name: await readTaskName(tx, task),

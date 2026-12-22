@@ -831,7 +831,12 @@ test('it offers one card for the rules of a task, and takes them back once the t
       calls: [
         {
           name: 'tasks_create',
-          input: { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] },
+          input: {
+            name: 'Sow',
+            brief: 'Sow peas.',
+            when: ctx.daily,
+            actions: ['yard_plant', 'shed_paint'],
+          },
         },
       ],
     },
@@ -867,47 +872,66 @@ test('it offers one card for the rules of a task, and takes them back once the t
 
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
+  const again = await ctx.attempt('rules.grant-task', { taskID: task?.taskID });
 
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
   const left = await ctx.act('rules.list', {});
 
-  const added = expect.objectContaining({ effects: ['yard.plant'] });
+  const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
 
-  expect({ created, cards, asked, granted, left }).toStrictEqual({
+  expect({ created, cards, asked, granted, again, left }).toStrictEqual({
     created: expect.objectContaining({
-      text: expect.stringContaining('Add the rule `yard.plant in this task`: **Allow**'),
+      text: expect.stringContaining(
+        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
+      ),
     }),
     cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'assistant' })],
     asked: [],
-    granted: expect.arrayContaining([
+    granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),
       expect.objectContaining({ body: added }),
     ]),
+    again: expect.objectContaining({
+      kind: 'refused',
+      refusal: expect.objectContaining({ code: 'nothing_to_change' }),
+    }),
     left: [expect.objectContaining({ body: own })],
   });
 });
 
-test('it offers the rules of a task that was given everything a task may use', async () => {
+test('it offers no rules for a task that was given everything a task may use', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
 
   await ctx.act('rules.change', { kind: 'write', body: own });
 
-  const created = await ctx.act('tasks.create', {
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-  });
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
-  expect(created).toMatchObject({
-    rules: {
-      changes: expect.arrayContaining([
-        expect.stringContaining('Add the rule `yard.plant in this task`: **Allow**'),
-        expect.stringContaining('Add the rule `shed.paint in this task`: **Allow**'),
-      ]),
-    },
+  const taskID = await ctx.createTask(sow);
+  const again = await ctx.act('tasks.create', sow);
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.script(
+    { calls: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { text: 'There is none to offer.' },
+  );
+
+  await ctx.post({ text: 'Let it.' });
+
+  expect({
+    again,
+    asked: await ctx.readQuestions(),
+    told: ctx.requests.at(-1)?.messages.at(-1),
+  }).toStrictEqual({
+    again: expect.objectContaining({ rules: null }),
+    asked: [],
+    told: expect.objectContaining({
+      text: expect.stringContaining(
+        'No tool was named for that task that it can use now, so there is no rule to offer.',
+      ),
+    }),
   });
 });
 

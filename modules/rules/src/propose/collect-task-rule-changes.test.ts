@@ -44,14 +44,25 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
   });
 });
 
-test('it proposes an allow for the task on each operation no standing allow covers', () => {
+test('it proposes one allow for the task that lists each operation no standing allow covers', () => {
+  const allow = buildMockStoredRule({
+    name: 'allow-reads',
+    ruling: 'allow',
+    effects: ['notebook.read'],
+  });
+
   expect(
     collectTaskRuleChanges({
-      rules: [],
+      rules: [allow],
       task: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
       actorID: 'assistant',
-      operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      operations: [
+        { operation: 'notebook.write', effects: ['notebook.write', 'notebook.touch'] },
+        { operation: 'notebook.read', effects: ['notebook.read'] },
+        { operation: 'web.get', effects: [] },
+        { operation: 'notebook.edit', effects: ['notebook.write'] },
+      ],
       atMs: 0,
     }),
   ).toStrictEqual({
@@ -59,9 +70,9 @@ test('it proposes an allow for the task on each operation no standing allow cove
       {
         rule: null,
         body: {
-          name: 'notebook.write in the task tidy-notes',
+          name: 'tools of the task tidy-notes',
           ruling: 'allow',
-          effects: ['notebook.write'],
+          effects: ['notebook.write', 'notebook.touch', 'web.get'],
           cause: ['tasks.run'],
           subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
           impact: { destinations: 'none' },
@@ -201,7 +212,7 @@ test('it lists an operation a fixed deny refuses in every run', () => {
       {
         rule: null,
         body: {
-          name: 'mail.send in the task weekly-mail',
+          name: 'tools of the task weekly-mail',
           ruling: 'allow',
           effects: ['mail.send'],
           cause: ['tasks.run'],
@@ -215,11 +226,11 @@ test('it lists an operation a fixed deny refuses in every run', () => {
   });
 });
 
-test('it proposes no second allow for a task whose allow already stands', () => {
+test('it proposes an allow only for what the allow that stands for the task does not list', () => {
   const standing = buildMockStoredRule({
-    name: 'notebook.write in the task tidy-notes',
+    name: 'tidying',
     ruling: 'allow',
-    effects: ['notebook.write'],
+    effects: ['notebook.write', 'web.get'],
     cause: ['tasks.run'],
     subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
     impact: { destinations: 'none' },
@@ -230,9 +241,12 @@ test('it proposes no second allow for a task whose allow already stands', () => 
     task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
     actorID: 'assistant',
-    operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    operations: [
+      { operation: 'notebook.write', effects: ['notebook.write'] },
+      { operation: 'mail.send', effects: ['mail.send'] },
+    ],
     atMs: 0,
   });
 
-  expect(proposed.changes).toStrictEqual([]);
+  expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
 });

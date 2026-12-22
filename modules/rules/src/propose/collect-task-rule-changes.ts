@@ -35,8 +35,8 @@ export interface TaskRuleChanges {
   readonly refused: readonly string[];
 }
 
-// A yes to a task: an exception for the task on each ask rule its runs always meet, and an allow for
-// each operation no rule covers, each naming the task's subject and run type. Denies and rules that
+// A yes to a task: an exception for the task on each ask rule its runs always meet, and one allow that
+// lists every operation no rule covers, each naming the task's subject and run type. Denies and rules that
 // read arguments, places or a condition keep deciding each action.
 export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   const probes = input.operations.map((operation) => ({
@@ -62,12 +62,12 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
       probes.some((probe) => isMatch(rule.body, probe.action)),
   );
 
-  const allows = probes.filter(
+  const uncovered = probes.filter(
     (probe) =>
       !live.some(
         (rule) =>
           isCoveringAllow(rule.body, probe.action) ||
-          isDeepStrictEqual(rule.body, buildAllowRule(input, probe.operation)),
+          (isTaskAllow(rule.body, input) && isMatch(rule.body, probe.action)),
       ),
   );
 
@@ -77,10 +77,17 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
         rule,
         body: { ...rule.body, except: [...(rule.body.except ?? []), taskFields] },
       })),
-      ...allows.map((probe) => ({
-        rule: null,
-        body: buildAllowRule(input, probe.operation),
-      })),
+      ...(uncovered.length === 0
+        ? []
+        : [
+            {
+              rule: null,
+              body: buildAllowRule(
+                input,
+                uncovered.map((probe) => probe.operation),
+              ),
+            },
+          ]),
     ],
     mayStillAsk: probes
       .filter((probe) =>
@@ -155,11 +162,18 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   );
 }
 
-function buildAllowRule(input: TaskRuleInput, operation: TaskOperation): RuleBody {
+// The allow a yes to this task wrote, whatever it is called and lists by now.
+function isTaskAllow(body: RuleBody, input: TaskRuleInput): boolean {
+  const written = buildAllowRule(input, []);
+
+  return isDeepStrictEqual({ ...body, name: written.name, effects: written.effects }, written);
+}
+
+function buildAllowRule(input: TaskRuleInput, operations: readonly TaskOperation[]): RuleBody {
   return {
-    name: `${operation.operation} in the task ${input.task.id}`,
+    name: `tools of the task ${input.task.id}`,
     ruling: 'allow',
-    effects: toEffects(operation),
+    effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
     cause: [input.runType],
     subjects: [input.task],
 

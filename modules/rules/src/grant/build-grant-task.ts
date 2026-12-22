@@ -57,7 +57,7 @@ export function buildGrantTask(
     check: async (input, tx) => {
       const plan = await readPlan(tx, input);
 
-      const refusal = findRefusal(plan?.proposed ?? null);
+      const refusal = findRefusal(plan);
 
       return refusal === null ? undefined : { kind: 'refused', refusal };
     },
@@ -97,7 +97,7 @@ export function buildGrantTask(
     apply: async (tx, input) => {
       const plan = await readPlan(tx, input);
 
-      const refusal = findRefusal(plan?.proposed ?? null);
+      const refusal = findRefusal(plan);
 
       if (plan === null || refusal !== null) {
         return refuse(refusal ?? MISSING);
@@ -127,12 +127,27 @@ export function buildGrantTask(
   };
 }
 
-function findRefusal(proposed: TaskRuleChanges | null): GrantTaskRefusal | null {
-  if (proposed === null) {
+interface GrantPlan {
+  readonly task: RuledTask;
+  readonly proposed: TaskRuleChanges;
+}
+
+const NOTHING_NAMED: GrantTaskRefusal = {
+  code: 'nothing_to_change',
+  message:
+    'No tool was named for that task that it can use now, so there is no rule to offer. The rules decide each action it takes.',
+};
+
+function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
+  if (plan === null) {
     return MISSING;
   }
 
-  return proposed.changes.length > 0
+  if (plan.task.operations.length === 0) {
+    return NOTHING_NAMED;
+  }
+
+  return plan.proposed.changes.length > 0
     ? null
     : {
         code: 'nothing_to_change',

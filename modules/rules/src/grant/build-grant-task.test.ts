@@ -28,21 +28,26 @@ async function setupTest() {
     operations: { 'garden.sow': kit.operation(work), 'garden.dig': kit.operation(work) },
   });
 
-  // The tasks that have not ended, each given garden.sow alone.
-  const open = new Set(['tidy', 'other']);
+  // The tasks that have not ended, each with what it was given by name.
+  const open = new Map([
+    ['tidy', ['garden.sow']],
+    ['other', ['garden.sow']],
+    ['anything', []],
+  ]);
 
   const rules = createRules({
     maxMandateHours: 24,
     readTask: (_wired, taskID): Promise<RuledTask | null> => {
+      const operations = open.get(taskID);
+
       const task = {
         name: `The ${taskID} task`,
         task: { type: 'tasks.task', id: taskID },
         runType: 'tasks.run',
         actorID: 'assistant',
-        operations: ['garden.sow'],
       };
 
-      const found = open.has(taskID) ? task : null;
+      const found = operations === undefined ? null : { ...task, operations };
 
       return Promise.resolve(found);
     },
@@ -188,7 +193,7 @@ test("it shows every change in full, an exception on the user's own rule include
       {
         label: 'Change 2',
         value:
-          'Add the rule `garden.sow in this task`: **Allow** `garden.sow` when it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
+          'Add the rule `tools of this task`: **Allow** `garden.sow` when it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
       },
     ],
   });
@@ -341,4 +346,18 @@ test('it opens no card when the rules already let the task run', async () => {
   const granted = await ctx.grant('tidy');
 
   expect(granted).toMatchObject({ kind: 'refused', refusal: { code: 'nothing_to_change' } });
+});
+
+test('it opens no card for a task that was given no tool by name', async () => {
+  const ctx = await setupTest();
+  const granted = await ctx.grant('anything');
+
+  expect({ granted, cards: await ctx.readCards() }).toStrictEqual({
+    granted: expect.objectContaining({
+      kind: 'refused',
+      sentence:
+        'No tool was named for that task that it can use now, so there is no rule to offer. The rules decide each action it takes.',
+    }),
+    cards: [],
+  });
 });

@@ -30,7 +30,8 @@ export interface RuleProposal {
   readonly refused: readonly string[];
 }
 
-// A task as the rules read it: its own subject, the type of its runs, and what it was given.
+// A task as the rules read it: its own subject, the type of its runs, and the operations it was given
+// by name, which are none for a task that was given everything.
 export interface TaskGrant {
   readonly name: string;
   readonly task: SubjectRef;

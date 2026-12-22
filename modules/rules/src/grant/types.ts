@@ -9,7 +9,7 @@ export interface RuledTask {
   readonly runType: string;
   readonly actorID: string;
 
-  // every operation the task was given
+  // each operation the task was given by name; none for a task that was given everything
   readonly operations: readonly string[];
 }
 
