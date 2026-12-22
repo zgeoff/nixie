@@ -1,5 +1,6 @@
 import { EVENTS_TYPE } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
+import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
@@ -13,6 +14,7 @@ import { writeWakeTurn } from './write-wake-turn.ts';
 // and keeping it as the turn's input are one commit.
 export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   const step = run.thread.step;
+  const scopeID = run.thread.scopeID;
 
   const unread = await step.readUnread();
 
@@ -34,6 +36,11 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
     if (plan.kind !== 'leave') {
       await step.take(tx.wired, plan.messages);
+    }
+
+    // No turn will end this run now, so its feature hears here that it is over.
+    if (plan.kind === 'take' && scopeID !== undefined && isRunOver(run.allRecords, scopeID)) {
+      await run.thread.turnEnded?.(tx.wired, { turnID: tx.newID(), outcome: 'finished', scopeID });
     }
 
     if (plan.kind !== 'open') {

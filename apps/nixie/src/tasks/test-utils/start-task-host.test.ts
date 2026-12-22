@@ -683,6 +683,57 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
   });
 });
 
+test('it starts an ongoing task at its next time after you forgot the message that had woken it while it was held', async () => {
+  const ctx = await startTaskHost();
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    limits: { dollars: 5 },
+    when: ctx.daily,
+  });
+
+  ctx.prices.dollarsEach = null;
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_message', input: { to: keeper, text: 'Oil the hinges.' } }],
+      when: ctx.isFor('Helper'),
+    },
+    { text: 'Told.', when: ctx.isFor('Helper') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Kept.', when: ctx.isFor('Keeper') },
+  );
+
+  const helper = await ctx.createTask({ name: 'Helper', brief: 'Tell the keeper.' });
+  const held = await ctx.readTask(keeper);
+
+  await ctx.act('tasks.forget', { taskID: helper });
+
+  ctx.prices.dollarsEach = 0.01;
+
+  await ctx.pass(2 * 60_000);
+
+  const released = await ctx.readTask(keeper);
+
+  await ctx.pass(25 * 60 * 60_000);
+
+  const later = await ctx.readTask(keeper);
+
+  expect({
+    held: held.state,
+    released: released.state,
+    later: { state: later.state, report: later.report },
+  }).toStrictEqual({
+    held: 'limited',
+    released: 'waiting',
+    later: { state: 'waiting', report: 'Kept.' },
+  });
+});
+
 test('it skips the time of a task you paused, and starts at the next one once you resume it', async () => {
   const ctx = await startTaskHost();
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
