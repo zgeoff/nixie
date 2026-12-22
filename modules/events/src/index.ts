@@ -39,6 +39,7 @@ export type {
   Projection,
   ProjectionSync,
   Reference,
+  StoppedProjection,
   SubjectRef,
   SubjectState,
 } from './types.ts';

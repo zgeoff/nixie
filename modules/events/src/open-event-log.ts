@@ -41,6 +41,7 @@ import type {
   MemoryProjection,
   OwnedProjections,
   PayloadRead,
+  StoppedProjection,
 } from './types.ts';
 
 export interface EventLogOptions {
@@ -48,6 +49,10 @@ export interface EventLogOptions {
   readonly ids: IDSource;
   readonly projections: readonly OwnedProjections[];
   readonly inMemory: readonly MemoryProjection[];
+
+  // Runs once for each projection in memory that throws, inside the commit hook that fed it, so it
+  // only changes memory and never throws.
+  readonly onProjectionStopped?: (stopped: StoppedProjection) => void;
 }
 
 const RESERVED_PREFIX = 'events.';
@@ -57,7 +62,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
   const keyRing = options.keyRing;
   const ids = options.ids;
   const projections = options.projections.flatMap((owned) => owned.projections);
-  const memory = createMemoryFeed(options.inMemory, keyRing);
+  const memory = createMemoryFeed(options.inMemory, keyRing, options.onProjectionStopped);
 
   const listedKinds = new Set([
     ...projections.flatMap((projection) => projection.kinds),

@@ -44,6 +44,7 @@ export async function readSettledOutcome(
     .with({ kind: 'abandoned' }, (abandoned) => ({
       kind: 'abandoned',
       by: abandoned.by ?? 'owner',
+      ...(abandoned.mayHaveGone === true ? { mayHaveGone: true } : {}),
     }))
     .exhaustive();
 }

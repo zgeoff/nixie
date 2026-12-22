@@ -46,12 +46,13 @@ const withdrawnBy = z.discriminatedUnion('kind', [
 
 const expirySource = z.enum(['operation', 'policy']);
 const abandonedBy = z.enum(['owner', 'forget', 'ruling', 'stop']);
+const mayHaveGone = z.literal(true).exactOptional();
 
 const outcome = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), sent: z.unknown(), confirmedBy: z.string().nullable() }),
   z.object({ kind: z.literal('failed'), reason: z.string() }),
   z.object({ kind: z.literal('unknown'), attempts: z.number() }),
-  z.object({ kind: z.literal('abandoned'), by: abandonedBy }),
+  z.object({ kind: z.literal('abandoned'), by: abandonedBy, mayHaveGone }),
 ]);
 
 const optionalReason = rulingReason.exactOptional();
@@ -135,14 +136,22 @@ const description = z.object({
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
 
-const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
+const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const leftOut = z.object({ name: z.string(), reason: z.string() });
 
+// An error can quote what came from outside, so the assistant reads the reason as text from there.
 const failingWorker = z.object({
   worker: z.string(),
   times: z.int().min(1),
-  sinceMs: atMs,
-  reason: z.string(),
+  sinceMs: field.time(),
+  reason: field.outsideText(),
+  send: z
+    .object({
+      actionID: actionID.meta({ field: 'id', subjectType: 'kernel.action' }),
+      operation: z.string(),
+    })
+    .exactOptional(),
+  untilRestart: z.literal(true).exactOptional(),
 });
 
 const closedState = z.discriminatedUnion('kind', [
@@ -238,6 +247,7 @@ const resultKind = z.enum([
 const recordSend = z.object({
   sendID,
   outcome: z.enum(['done', 'failed', 'unknown', 'abandoned', 'pending']),
+  mayHaveGone,
   sources: subjectRefs,
 });
 

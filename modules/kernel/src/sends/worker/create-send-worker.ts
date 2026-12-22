@@ -1,5 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import { describeError } from '../../act/describe-error.ts';
+import { PolicyFaultError } from '../../act/policy-fault-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
@@ -7,6 +8,8 @@ import type { ActionID, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from '../constants.ts';
+import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
+import { pickFaultRetryAt } from '../decide/pick-fault-retry-at.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
@@ -22,20 +25,72 @@ export interface SendWorker {
   readonly stop: () => Promise<void>;
 }
 
+// The name its failures show under, beside the workers' names.
+const SEND_WORKER = 'kernel.sends';
+
 // Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
 // transaction. A probe runs the same way for an unknown send whose probe time has come.
 export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const running = new Map<string, Promise<void>>();
   const backoffUntilMs = new Map<string, number>();
+
+  // How often in a row the policy broke on each send. A restart forgets it, and asks again at once.
+  const policyFaults = new Map<string, number>();
+
+  // Each send nixie could not work on, and the round when it could not read them. One failure of
+  // the worker stands for them all, so it clears only once none is left.
+  const brokenWork = new Set<string>();
   const stopping = new AbortController();
 
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
   let loop: Promise<void> | null = null;
 
-  const runAttempt = async (sendID: string): Promise<void> => {
+  const recordBroken = async (work: string, error: unknown): Promise<void> => {
+    // A stop cuts work off, which is no failure of it.
+    if (signal.aborted) {
+      return;
+    }
+
+    brokenWork.add(work);
+
+    await deps.context.failures.recordFailure({
+      worker: SEND_WORKER,
+      reason: describeError(error),
+    });
+  };
+
+  const clearBroken = (work: string): void => {
+    if (brokenWork.delete(work) && brokenWork.size === 0) {
+      deps.context.failures.clearWorker(SEND_WORKER);
+    }
+  };
+
+  const recordWaiting = async (row: SendRow, fault: PolicyFaultError): Promise<void> => {
+    if (signal.aborted) {
+      return;
+    }
+
+    await deps.context.failures.recordFailure({
+      worker: SEND_WORKER,
+      reason: fault.message,
+      send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
+    });
+  };
+
+  const runAttempt = async (row: SendRow): Promise<void> => {
+    const sendID = row.send_id;
+
     const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
       writeClaim(ktx, deps, marks, sendID),
     );
+
+    // Nothing asked the rules about it, so a send that waits for them still does.
+    if (claim === 'unchecked') {
+      return;
+    }
+
+    // The rules were checked, so the send no longer waits for them, however long its attempt takes.
+    deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
     if (claim === null) {
       return;
@@ -132,11 +187,30 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   const runOne = async (row: SendRow): Promise<void> => {
     try {
-      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row.send_id));
+      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row));
 
       backoffUntilMs.delete(row.send_id);
-    } catch {
-      backoffUntilMs.set(row.send_id, deps.context.clock.now() + failedWorkBackoffMs);
+      policyFaults.delete(row.send_id);
+
+      clearBroken(row.send_id);
+    } catch (error) {
+      const nowMs = deps.context.clock.now();
+
+      if (error instanceof PolicyFaultError) {
+        const faults = (policyFaults.get(row.send_id) ?? 0) + 1;
+
+        policyFaults.set(row.send_id, faults);
+        backoffUntilMs.set(row.send_id, pickFaultRetryAt(nowMs, faults));
+
+        await recordWaiting(row, error);
+
+        // The policy ran inside a write, so the store works again.
+        clearBroken(row.send_id);
+      } else {
+        backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
+
+        await recordBroken(row.send_id, error);
+      }
     } finally {
       running.delete(row.send_id);
       deps.wake();
@@ -145,7 +219,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   // Starts each due send not already running, and returns when the next one falls due.
   const runWork = async (): Promise<number | null> => {
-    const rows = await deps.context.read(async (ktx) => {
+    const sends = await deps.context.read(async (ktx) => {
       const due = await ktx.db
         .selectFrom('kernel_sends')
         .selectAll()
@@ -166,13 +240,25 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         }
       }
 
-      return free;
+      return { due, free };
     });
+
+    const endedIDs = collectEndedWaits(backoffUntilMs.keys(), {
+      open: new Set(sends.due.map((row) => row.send_id)),
+      running: new Set(running.keys()),
+    });
+
+    for (const sendID of endedIDs) {
+      backoffUntilMs.delete(sendID);
+      policyFaults.delete(sendID);
+
+      clearBroken(sendID);
+    }
 
     const nowMs = deps.context.clock.now();
     const waitingAtMs: number[] = [];
 
-    for (const row of rows) {
+    for (const row of sends.free) {
       const dueAtMs = Math.max(
         row.next_attempt_at_ms ?? nowMs,
         backoffUntilMs.get(row.send_id) ?? 0,
@@ -202,8 +288,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       try {
         nextAtMs = await runWork();
-      } catch {
+
+        clearBroken(SEND_WORKER);
+      } catch (error) {
         nextAtMs = deps.context.clock.now() + failedWorkBackoffMs;
+
+        await recordBroken(SEND_WORKER, error);
       }
 
       const sleepMs =

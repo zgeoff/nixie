@@ -6,6 +6,7 @@ import type {
   MemoryProjection,
   MemoryReplay,
   ProjectedEvent,
+  StoppedProjection,
 } from '../types.ts';
 import { openReplayPayload } from './open-replay-payload.ts';
 import { ReplayError } from './replay-error.ts';
@@ -33,16 +34,30 @@ interface ProjectionSteps {
   readonly steps: readonly FeedStep[];
 }
 
+interface FeedStops {
+  readonly isStopped: (name: string) => boolean;
+  readonly markStopped: (stopped: StoppedProjection) => void;
+}
+
 // Feeds memory projections through commit hooks, which run in commit order and never after a
 // rollback. Until a replay commits, hooks feed nothing and the replay reads those events instead.
 // A replay that rolled back never applies, so it can run again.
 export function createMemoryFeed(
   projections: readonly MemoryProjection[],
   keyRing: KeyRing,
+  onStopped: (stopped: StoppedProjection) => void = () => {},
 ): MemoryFeed {
   let state: FeedState = { kind: 'waiting' };
 
   const stopped = new Set<string>();
+
+  const markStopped = (projection: StoppedProjection): void => {
+    stopped.add(projection.name);
+
+    onStopped(projection);
+  };
+
+  const stops: FeedStops = { isStopped: (name) => stopped.has(name), markStopped };
 
   const queueFor = (
     tx: WriteTransaction,
@@ -61,7 +76,7 @@ export function createMemoryFeed(
       }
 
       runProjectionSteps(
-        stopped,
+        stops,
         listening.map((projection) => ({
           projection,
           steps: [
@@ -124,7 +139,7 @@ export function createMemoryFeed(
 
         state = { kind: 'live' };
 
-        runProjectionSteps(stopped, batches);
+        runProjectionSteps(stops, batches);
       });
 
       return {
@@ -138,9 +153,9 @@ export function createMemoryFeed(
 // A projection that throws has state the log can no longer vouch for, so it gets no later event
 // until a restart replays it. The others keep going, and the hook throws one error naming each
 // stopped projection, which the store hands to the host.
-function runProjectionSteps(stopped: Set<string>, batches: readonly ProjectionSteps[]): void {
+function runProjectionSteps(stops: FeedStops, batches: readonly ProjectionSteps[]): void {
   const failures = batches
-    .map((batch) => runSteps(stopped, batch))
+    .map((batch) => runSteps(stops, batch))
     .filter((failure) => failure !== undefined);
 
   if (failures.length > 0) {
@@ -148,18 +163,18 @@ function runProjectionSteps(stopped: Set<string>, batches: readonly ProjectionSt
   }
 }
 
-function runSteps(stopped: Set<string>, batch: ProjectionSteps): string | undefined {
+function runSteps(stops: FeedStops, batch: ProjectionSteps): string | undefined {
   for (const step of batch.steps) {
-    if (stopped.has(batch.projection.name)) {
+    if (stops.isStopped(batch.projection.name)) {
       return undefined;
     }
 
     try {
       step.run();
     } catch (error) {
-      stopped.add(batch.projection.name);
-
       const detail = error instanceof Error ? error.message : String(error);
+
+      stops.markStopped({ name: batch.projection.name, reason: detail });
 
       return `in-memory projection ${batch.projection.name} stopped at event ${step.eventID}: ${detail}`;
     }

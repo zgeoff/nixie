@@ -117,9 +117,44 @@ function NoteView(props: NoteViewProps): ReactNode {
           </ul>
         </section>
       )}
-      <NoteVersions noteID={note.noteID} />
       <NoteForgetControl note={note} onForgotten={props.onForgotten} />
+      <NoteVersions noteID={note.noteID} />
     </article>
+  );
+}
+
+interface NoteForgetControlProps {
+  readonly note: Note;
+  readonly onForgotten: () => void;
+}
+
+function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
+  // the version shown when the owner opened the confirmation, which the forget names
+  const [openVersion, setOpenVersion] = useState<number | null>(null);
+
+  if (openVersion === null) {
+    return (
+      <button
+        className={pageStyles.button}
+        onClick={() => {
+          setOpenVersion(props.note.version);
+        }}
+        type="button"
+      >
+        Forget this note
+      </button>
+    );
+  }
+
+  return (
+    <NoteForgetConfirmation
+      noteID={props.note.noteID}
+      onClosed={() => {
+        setOpenVersion(null);
+      }}
+      onForgotten={props.onForgotten}
+      version={openVersion}
+    />
   );
 }
 
@@ -161,40 +196,5 @@ function NoteVersions(props: NoteVersionsProps): ReactNode {
         ))}
       </ol>
     </section>
-  );
-}
-
-interface NoteForgetControlProps {
-  readonly note: Note;
-  readonly onForgotten: () => void;
-}
-
-function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
-  // the version shown when the owner opened the confirmation, which the forget names
-  const [openVersion, setOpenVersion] = useState<number | null>(null);
-
-  if (openVersion === null) {
-    return (
-      <button
-        className={pageStyles.button}
-        onClick={() => {
-          setOpenVersion(props.note.version);
-        }}
-        type="button"
-      >
-        Forget this note
-      </button>
-    );
-  }
-
-  return (
-    <NoteForgetConfirmation
-      noteID={props.note.noteID}
-      onClosed={() => {
-        setOpenVersion(null);
-      }}
-      onForgotten={props.onForgotten}
-      version={openVersion}
-    />
   );
 }

@@ -19,9 +19,14 @@ export async function writeForget(
   const actionIDs = await readSourcedActions(ktx, subjects);
   const readers = await readReadingActions(ktx, subjects);
 
+  // An action forgotten by name has a send of its own, which nothing else here finds.
+  const forgotten = subjects
+    .filter((subject) => subject.type === 'kernel.action')
+    .map((subject) => toTagged<ActionID>(subject.id));
+
   const abandonedSends = await deps
     .parts()
-    .sends.abandonForForget(ktx, [...new Set([...actionIDs, ...readers])]);
+    .sends.abandonForForget(ktx, [...new Set([...forgotten, ...actionIDs, ...readers])]);
 
   let erasedResults = 0;
 

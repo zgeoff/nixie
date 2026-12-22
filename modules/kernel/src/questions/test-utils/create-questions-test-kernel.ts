@@ -17,6 +17,7 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from '../../core-tier/types.ts';
+import { createFailureRecorder } from '../../failures/create-failure-recorder.ts';
 import { wiredKey } from '../../feature-kit/wired-key.ts';
 import { createInstalledOperations } from '../../host/create-installed-operations.ts';
 import type {
@@ -252,7 +253,11 @@ function startKernel(
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
-    failing: new Map(),
+    failures: createFailureRecorder({
+      clock: { now: () => clock.nowMs, sleep: async () => {} },
+      scrubText: (text) => text,
+      onFailure: () => {},
+    }),
     write,
     read,
   };

@@ -1,5 +1,6 @@
 import { readErrorStatus } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
+import { match } from 'ts-pattern';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { SendEndingError } from '../../system/act/send-ending-error.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -44,9 +45,13 @@ function isMaybePosted(error: unknown): boolean {
     return true;
   }
 
-  return (
-    error instanceof ActionFailureError &&
-    (error.result.kind === 'stopped' ||
-      (error.result.kind === 'sent' && error.result.outcome.kind === 'unknown'))
-  );
+  if (!(error instanceof ActionFailureError)) {
+    return false;
+  }
+
+  return match(error.result)
+    .with({ kind: 'stopped' }, () => true)
+    .with({ kind: 'sent', outcome: { kind: 'unknown' } }, () => true)
+    .with({ kind: 'sent', outcome: { kind: 'abandoned', mayHaveGone: true } }, () => true)
+    .otherwise(() => false);
 }

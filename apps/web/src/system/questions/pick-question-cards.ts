@@ -13,57 +13,79 @@ export interface TrackedQuestion {
 
 export type CardOutcome =
   | { readonly kind: 'answered'; readonly answer: AnswerResult; readonly choice: string }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'unknown' }
+
+  // it left the list with no answer from this page
+  | { readonly kind: 'gone' };
 
 export interface QuestionCardView {
   readonly question: Question;
 
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
+
+  // nixie refused the drawing on this card as stale, and the list doesn't hold the new one yet
+  readonly isRedrawDue?: true;
 }
 
-// Each open question, then each one this page answered. A question that leaves the list after a
-// failed answer keeps its card, which says nixie never confirmed how it ended.
+// Every question this page showed, in the order it first showed them, then each new one. A card
+// changes nothing while the user is about to press it: it takes a new drawing only once nixie
+// refuses the one it shows as stale, and it stays when its question leaves the list.
 export function pickQuestionCards(
   open: readonly Question[],
+  seen: readonly Question[],
   tracked: readonly TrackedQuestion[],
 ): QuestionCardView[] {
-  const latest = new Map(tracked.map((entry) => [entry.question.id, entry]));
-  const openIDs = new Set(open.map((question) => question.id));
+  const answered = new Map(tracked.map((entry) => [entry.question.id, entry]));
+  const waiting = new Map(open.map((question) => [question.id, question]));
+  const seenIDs = new Set(seen.map((question) => question.id));
 
-  const waiting = open
-    .filter((question) => {
-      const answer = latest.get(question.id)?.answer;
+  const added = open.filter((question) => !seenIDs.has(question.id));
 
-      return answer === undefined || isAnswerable(answer);
-    })
-    .map((question) => ({ question, outcome: null }));
+  return [...seen, ...added].map((question) => {
+    const entry = answered.get(question.id);
+    const answer = entry?.answer;
 
-  const ended = [...latest.values()].flatMap((entry): QuestionCardView[] => {
-    const answer = entry.answer;
-
-    if (answer.kind === 'answered' && !isRetryable(answer.answer)) {
-      return [{ question: entry.question, outcome: answer }];
+    if (entry !== undefined && answer?.kind === 'answered' && !isRetryable(answer.answer)) {
+      return { question: entry.question, outcome: answer };
     }
 
-    return openIDs.has(entry.question.id) || answer.kind !== 'failed'
-      ? []
-      : [{ question: entry.question, outcome: { kind: 'unknown' } }];
+    const drawn = waiting.get(question.id);
+
+    if (drawn !== undefined) {
+      if (!isRefused(question, entry)) {
+        return { question, outcome: null };
+      }
+
+      return pickVersion(drawn) === pickVersion(question)
+        ? { question, outcome: null, isRedrawDue: true }
+        : { question: drawn, outcome: null };
+    }
+
+    return { question, outcome: { kind: answer?.kind === 'failed' ? 'unknown' : 'gone' } };
   });
-
-  return [...waiting, ...ended];
 }
 
-// A failed answer, a stale one, one nixie refused and one that ran nothing leave the question open for
-// another answer, unless nixie stopped it after it may have begun.
-function isAnswerable(answer: PageAnswer): boolean {
-  return answer.kind === 'failed' || isRetryable(answer.answer);
-}
-
+// A stale answer, one nixie refused and one that ran nothing leave the question open for another
+// answer, unless nixie stopped it after it may have begun.
 function isRetryable(answer: AnswerResult): boolean {
   return (
     answer.kind === 'stale' ||
     answer.kind === 'invalid-edit' ||
     (answer.kind === 'not-run' && !isBegunStop(answer.result))
   );
+}
+
+// Whether nixie said that the drawing on this card is stale, which it can say before the list holds
+// the new one.
+function isRefused(shown: Question, entry: TrackedQuestion | undefined): boolean {
+  return (
+    entry?.answer.kind === 'answered' &&
+    entry.answer.answer.kind === 'stale' &&
+    pickVersion(entry.question) === pickVersion(shown)
+  );
+}
+
+function pickVersion(question: Question): string | null {
+  return question.description.kind === 'drawn' ? question.description.version : null;
 }

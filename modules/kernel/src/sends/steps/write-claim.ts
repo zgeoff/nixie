@@ -36,22 +36,23 @@ export interface ClaimedAttempt {
   readonly given: JsonObject | null;
 }
 
-// Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
-// when the send is no longer due, is held, has ended, or waits on the owner.
+// Marks the attempt started once the policy allows it. Returns unchecked for a queued send that is
+// held or not yet due, before it asks the policy, and null for one that ended or waits on the owner.
+// Throws, which leaves the send queued as it was, when a stop or a fault kept the policy from ruling.
 export async function writeClaim(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   marks: WaitMarks,
   sendID: string,
-): Promise<ClaimedAttempt | null> {
+): Promise<ClaimedAttempt | 'unchecked' | null> {
   const row = await readSendRow(ktx, sendID);
 
-  if (
-    row?.state !== 'queued' ||
-    row.next_attempt_at_ms === null ||
-    row.next_attempt_at_ms > ktx.nowMs
-  ) {
+  if (row?.state !== 'queued' || row.next_attempt_at_ms === null) {
     return null;
+  }
+
+  if (row.next_attempt_at_ms > ktx.nowMs) {
+    return 'unchecked';
   }
 
   // Read where the attempt is marked as started, so a hold that commits first always wins.
@@ -59,7 +60,7 @@ export async function writeClaim(
   const holds = await readSendHolds(ktx, facts, row);
 
   if (holds.length > 0) {
-    return null;
+    return 'unchecked';
   }
 
   const installed = deps.context.operations.get(row.operation);
@@ -118,6 +119,17 @@ export async function writeClaim(
       answeredAtMs: row.answered_at_ms,
     },
   });
+
+  if (ruling.kind === 'unusable-input') {
+    await (hasOnlyRefusals(row)
+      ? writeSendOutcome(ktx, deps, row, {
+          kind: 'failed',
+          reason: `${ruling.reason}, so nothing was sent`,
+        })
+      : writeUnknownForOwner(ktx, deps, row, 'intent-missing'));
+
+    return null;
+  }
 
   const step = pickAttemptCheckStep(ruling.kind, {
     askedAtMs: row.asked_at_ms,

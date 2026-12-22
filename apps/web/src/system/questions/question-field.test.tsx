@@ -52,7 +52,7 @@ test.each<[string, Field, string | null, RegExp]>([
   ],
 ])('it shows %s as v1 showed that line', (_name, field, draft, expected) => {
   const markup = renderToStaticMarkup(
-    <QuestionField draft={draft} field={field} onDraft={() => {}} />,
+    <QuestionField draft={draft} field={field} isReadOnly={false} onDraft={() => {}} />,
   );
 
   expect(markup).toMatch(expected);

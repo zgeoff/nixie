@@ -1,4 +1,4 @@
-import type { OperationName, OutputOf } from '@heynixie/contract';
+import type { OperationName, OutputOf, WireActionResult } from '@heynixie/contract';
 import { buildNixieClient } from '@heynixie/contract';
 import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
@@ -13,17 +13,32 @@ export interface StubNixie {
 
   // Every operation the page ran, in order.
   readonly calls: readonly StubCall[];
+
+  // Answers the operation with this value from the next call on, as nixie does after a change.
+  readonly updateValue: <Name extends OperationName>(name: Name, value: OutputOf<Name>) => void;
+
+  // Holds each answer of the operation until the test resolves the gate, or loses it, as an
+  // unreachable nixie does, once the test rejects the gate.
+  readonly hold: (name: OperationName) => PromiseWithResolvers<void>;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done
-// with its value. An operation with no value ends as unreachable, as it does for an actor that may
-// not reach it.
-export function buildStubNixie(values: {
-  readonly [Name in OperationName]?: OutputOf<Name>;
-}): StubNixie {
+// with its value, or with the whole result given for it. An operation with neither ends as
+// unreachable, as it does for an actor that may not reach it.
+export function buildStubNixie(
+  values: { readonly [Name in OperationName]?: OutputOf<Name> },
+  results: Readonly<Partial<Record<OperationName, WireActionResult>>> = {},
+): StubNixie {
   const calls: StubCall[] = [];
 
-  const answers = new Map<unknown, unknown>(Object.entries(values));
+  const gates = new Map<unknown, Promise<void>>();
+
+  const answers = new Map<unknown, unknown>([
+    ...Object.entries(values).map(
+      ([name, value]) => [name, { kind: 'done', actionID: 'action-stub', value }] as const,
+    ),
+    ...Object.entries(results),
+  ]);
 
   const client = buildNixieClient({
     baseURL: 'http://127.0.0.1',
@@ -35,13 +50,26 @@ export function buildStubNixie(values: {
 
       calls.push({ operation, input: pickField(body, 'input') });
 
-      const result = answers.has(operation)
-        ? { kind: 'done', actionID: 'action-stub', value: answers.get(operation) }
-        : { kind: 'unreachable', operation };
+      await gates.get(operation);
+
+      const result = answers.get(operation) ?? { kind: 'unreachable', operation };
 
       return Response.json({ json: result });
     },
   });
 
-  return { nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} }, calls };
+  return {
+    nixie: { client, now: () => 1_800_000_000_000, startTimer: () => () => {} },
+    calls,
+    hold: (name) => {
+      const gate = Promise.withResolvers<void>();
+
+      gates.set(name, gate.promise);
+
+      return gate;
+    },
+    updateValue: (name, value) => {
+      answers.set(name, { kind: 'done', actionID: 'action-stub', value });
+    },
+  };
 }

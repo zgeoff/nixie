@@ -154,7 +154,7 @@ test.each([
   },
 );
 
-test("it runs a worker that wakes on worker subjects again once the kernel records another worker's first failure, and not for the next", async () => {
+test("it runs a worker that wakes on worker subjects again as the kernel logs another worker's first failure and that it keeps failing, and not for the next", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(
@@ -168,8 +168,9 @@ test("it runs a worker that wakes on worker subjects again once the kernel recor
   );
 
   await started.advance(10);
+  await started.advance(10);
 
-  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 10]);
 });
 
 test.each([

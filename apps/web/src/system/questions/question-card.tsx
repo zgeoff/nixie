@@ -1,17 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
 import { runRead } from '../act/run-read.ts';
-import { formatAsker } from '../actors/format-actor.ts';
-import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
@@ -28,13 +25,23 @@ import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { RuleSentence } from './rule-sentence.tsx';
 import type { Question } from './types.ts';
+import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
+import { useHeldHeight } from './use-held-height.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
 
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
+
+  // whether each name on this card and the cards above it has loaded or failed, so none can still
+  // come and move the buttons
+  readonly areNamesSettled: boolean;
+
+  // whether nixie refused the drawing on this card, and the new one is still to come, which would
+  // change the card under a press
+  readonly isRedrawDue?: boolean;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
 }
 
@@ -148,24 +155,17 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 
 // One question as a card. Its words come from the operation that drew the description, the rule
 // that asked and the API's answer, never from a model's reply, and never the raw input. The answer
-// names the description the owner saw, and the card says so when nixie drew a new one since.
+// names the description the card shows, and the card says so once nixie refuses that one as stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const modules = useWebModules();
-  const actors = useActors();
   const question = props.question;
-  const version = question.description.kind === 'drawn' ? question.description.version : null;
-  const [shownVersion] = useState(version);
-  const isChanged = version !== shownVersion;
-  const credits = question.reason.kind === 'ruling' ? question.reason.reason.credits : [];
-  const causeNames = useSubjectNames(question.cause);
-  const creditNames = useSubjectNames(credits.map((credit) => credit.item));
+  const names = useCardNames(question, props.areNamesSettled);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
-  const seenRef = useCardSeen(question.id, props.outcome === null);
   const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
   const edits = collectEdits(fields, drafts);
   const offer = findRuleOffer(question, edits);
@@ -205,21 +205,43 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     },
   });
 
+  // The list can drop a question before the reply to this page's answer lands, and the reply says
+  // how it ended.
+  const outcome = props.outcome?.kind === 'gone' && answer.isPending ? null : props.outcome;
+  const cardRef = useCardSeen(question.id, outcome === null);
+
+  // A reply can add lines above the buttons, so the card keeps its height from the press on.
+  useHeldHeight(cardRef, outcome !== null || !answer.isIdle);
+
   const isStale = answer.data?.kind === 'stale';
+  const changedRef = useRef<HTMLDivElement>(null);
+
+  // The card can be taller than the screen, and the press was at its end.
+  useEffect(() => {
+    if (isStale) {
+      changedRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isStale]);
+
+  const areChoicesOff = answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
   const isApprovable = canApproveQuestion(question);
   const description = question.description.kind === 'drawn' ? question.description.value : null;
 
   return (
-    <section aria-label={`Question ${question.operation}`} className={card} ref={seenRef}>
+    <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
+      {outcome === null && isStale ? (
+        <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
+          <p>This changed after you opened it. Check it before you answer.</p>
+        </div>
+      ) : null}
       <div>
         <p className={title}>{description?.sentence ?? question.operation}</p>
         <p className={meta}>
-          {formatQuestionReason(question.reason)}.{' '}
-          {formatAsker(question.actorID, actors.youID, actors.labels)} at{' '}
+          {formatQuestionReason(question.reason)}. {names.asker} at{' '}
           <time dateTime={new Date(question.raisedAtMs).toISOString()}>
             {formatTime(question.raisedAtMs)}
           </time>
-          .{causeNames.length === 0 ? null : <> It came from {causeNames.join(', then ')}.</>}
+          .{names.causes.length === 0 ? null : <> It came from {names.causes.join(', then ')}.</>}
           {question.laterUntilMs === null ? null : (
             <>
               {' '}
@@ -246,8 +268,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         ) : (
           <p className={meta}>{question.operation}</p>
         )}
-        {creditNames.length === 0 ? null : (
-          <p className={meta}>Asked because of {creditNames.join(', ')}.</p>
+        {names.credits.length === 0 ? null : (
+          <p className={meta}>Asked because of {names.credits.join(', ')}.</p>
         )}
         {failedConditions.length === 0 ? null : (
           <ul aria-label="Conditions that failed" className={meta}>
@@ -269,6 +291,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                 <QuestionField
                   draft={pickFieldDraft(field, drafts, isEditing)}
                   field={field}
+                  isReadOnly={props.outcome !== null || answer.isPending}
                   onDraft={(value) => {
                     setDrafts(new Map(drafts).set(field.label, value));
                   }}
@@ -278,26 +301,21 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ))}
         </dl>
       )}
-      {props.outcome === null && isErasing && isApprovable ? (
+      {outcome === null && isErasing && isApprovable ? (
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
-      {props.outcome === null && (isChanged || isStale) ? (
-        <div aria-label="What changed" className={changed} role="alert">
-          <p>This changed after you opened it. Check it before you answer.</p>
-        </div>
-      ) : null}
-      {props.outcome === null ? null : renderOutcome(props.outcome)}
+      {outcome === null ? null : renderOutcome(outcome)}
       {ruleError === null ? null : (
         <p role="alert">Approved, but nixie did not save the rule. {ruleError}</p>
       )}
-      {props.outcome === null &&
+      {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
-      {props.outcome === null && answer.isError ? (
+      {outcome === null && answer.isError ? (
         <p role="alert">{describeCallError(answer.error)}</p>
       ) : null}
-      {props.outcome === null && !isApprovable ? (
+      {outcome === null && !isApprovable ? (
         <p role="status">
           Approving this changes nothing, so approve is off. Reject it to dismiss it.
         </p>
@@ -308,7 +326,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             .filter((choice) => choice.choice !== 'later')
             .map((choice) => (
               <button
-                disabled={answer.isPending || (choice.choice === 'approve' && !isApprovable)}
+                disabled={areChoicesOff || (choice.choice === 'approve' && !isApprovable)}
                 key={choice.choice}
                 name={choice.choice}
                 onClick={() => {
@@ -322,6 +340,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             ))}
           {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
+              disabled={answer.isPending}
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);
@@ -344,7 +363,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             .map((choice) => (
               <QuestionLaterMenu
                 deadlineMs={question.expiry?.source === 'operation' ? question.expiry.atMs : null}
-                isDisabled={answer.isPending}
+                isDisabled={areChoicesOff}
                 key={choice.choice}
                 label={choice.label}
                 onLater={(untilMs) => {
@@ -375,7 +394,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   <RuleSentence sentence={offer.words} />
                 </p>
                 <button
-                  disabled={answer.isPending || !isApprovable}
+                  disabled={areChoicesOff || !isApprovable}
                   name="always-allow"
                   onClick={() => {
                     answer.mutate({ choice: 'approve', rule: offer.rule });
@@ -410,6 +429,15 @@ function renderOutcome(outcome: CardOutcome): ReactNode {
         <Link className={link} to="/activity">
           See Activity for how it ended.
         </Link>
+      </p>
+    ))
+    .with({ kind: 'gone' }, () => (
+      <p role="status">
+        This no longer waits: it was answered elsewhere, withdrawn, or it expired.{' '}
+        <Link className={link} to="/activity">
+          Activity
+        </Link>{' '}
+        shows which.
       </p>
     ))
     .exhaustive();

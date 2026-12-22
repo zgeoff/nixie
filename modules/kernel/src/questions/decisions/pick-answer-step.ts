@@ -56,7 +56,8 @@ export function pickAnswerStep(
     return { kind: 'expire', source: question.expiry.source };
   }
 
-  if (facts.input === 'erased') {
+  // The send of a forgotten action may have gone, so its question stays until the user settles it.
+  if (facts.input === 'erased' && question.target !== 'unknown-send') {
     return { kind: 'withdraw-erased' };
   }
 
@@ -81,7 +82,7 @@ export function pickAnswerStep(
     return pickLater(question, answer, facts.nowMs);
   }
 
-  const described = pickDescriptionStep(answer, facts);
+  const described = pickDescriptionStep(question.target, answer, facts);
 
   return described ?? pickRoute(question.target, answer.choice);
 }
@@ -116,10 +117,25 @@ function pickLater(question: AnswerSnapshot, answer: AnswerChoice, nowMs: number
 const CHOICES_THAT_RUN = new Set(['approve', 'retry', 'happened']);
 
 // A choice that runs something needs the description the answerer saw to be the one drawn now, so
-// nothing runs that the owner never read.
-function pickDescriptionStep(answer: AnswerChoice, facts: AnswerFacts): AnswerStep | null {
+// nothing runs that the owner never read. A send that happened runs nothing once its action can't be
+// described, so only then does that answer need no description.
+function pickDescriptionStep(
+  target: QuestionTarget,
+  answer: AnswerChoice,
+  facts: AnswerFacts,
+): AnswerStep | null {
   if (!CHOICES_THAT_RUN.has(answer.choice)) {
     return null;
+  }
+
+  if (target === 'unknown-send') {
+    const obstacle = pickDescriptionObstacle(facts);
+
+    if (obstacle !== null) {
+      return answer.choice === 'happened'
+        ? null
+        : invalid(['choice'], `${obstacle}, so its send can only be marked as happened or dropped`);
+    }
   }
 
   if (typeof facts.input === 'object') {
@@ -141,6 +157,19 @@ function pickDescriptionStep(answer: AnswerChoice, facts: AnswerFacts): AnswerSt
   return current.version === answer.seenDescriptionVersion
     ? null
     : { kind: 'stale', current: current.value };
+}
+
+// Why the action can't be described now, or null when it can.
+function pickDescriptionObstacle(facts: AnswerFacts): string | null {
+  if (facts.input === 'erased') {
+    return 'the action was forgotten';
+  }
+
+  if (typeof facts.input === 'object') {
+    return facts.input.unreadable;
+  }
+
+  return facts.current?.kind === 'drawn' ? null : 'the action can no longer be described';
 }
 
 function pickRoute(target: QuestionTarget, choice: string): AnswerStep {

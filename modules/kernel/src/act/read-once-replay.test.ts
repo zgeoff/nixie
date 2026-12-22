@@ -14,11 +14,24 @@ async function setupTest() {
     inspected: () => {},
   };
 
-  const testHost = await startTestHost({ features: [buildTestShed(outside)] });
+  // What runs as the policy rules on a new action, before its prepare begins.
+  const ruling = { onNew: () => {} };
+
+  const testHost = await startTestHost({
+    features: [buildTestShed(outside)],
+    policy: (_wired, input) => {
+      if (input.check.kind === 'new') {
+        ruling.onNew();
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } });
+    },
+  });
 
   return {
     ...testHost,
     outside,
+    ruling,
     you: testHost.capability(),
     job: testHost.capability(['shed.dig'], { cause: [{ type: 'shed.job', id: 'job-1' }] }),
     buildTestShed: () => buildTestShed(outside),
@@ -93,6 +106,66 @@ test('it never repeats a prepare that a restart cut off, and answers with the se
       reason:
         'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
     },
+    digs: 1,
+  });
+});
+
+test('it never repeats a prepare that a crash cut off, and answers with the sentence that says it may have run', async () => {
+  const ctx = await setupTest();
+
+  const started = Promise.withResolvers<undefined>();
+
+  ctx.outside.dig = (signal) => {
+    started.resolve(undefined);
+
+    return waitForAbort(signal);
+  };
+
+  void ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  await started.promise;
+
+  const restarted = await ctx.crash([ctx.buildTestShed()]);
+
+  const repeat = await restarted
+    .capability()
+    .act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  expect({ repeat, digs: ctx.outside.digs }).toStrictEqual({
+    repeat: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason:
+        'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+    },
+    digs: 1,
+  });
+});
+
+test('it acts for the first time under a key when nixie crashed before the prepare began', async () => {
+  const ctx = await setupTest();
+
+  const next = Promise.withResolvers<Awaited<ReturnType<typeof ctx.crash>>>();
+
+  ctx.ruling.onNew = () => {
+    ctx.ruling.onNew = () => {};
+
+    next.resolve(ctx.crash([ctx.buildTestShed()]));
+  };
+
+  void ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  const second = await next.promise;
+
+  const digsBefore = ctx.outside.digs;
+
+  const repeat = await second
+    .capability()
+    .act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
+
+  expect({ digsBefore, repeat, digs: ctx.outside.digs }).toStrictEqual({
+    digsBefore: 0,
+    repeat: { kind: 'done', actionID: expect.any(String), value: 'dug', sources: [] },
     digs: 1,
   });
 });

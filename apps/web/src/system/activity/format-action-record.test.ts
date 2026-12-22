@@ -95,6 +95,17 @@ test.each([
   );
 });
 
+test('it reads an abandoned send that may have gone as maybe sent', () => {
+  const record = buildMockActionRecord({
+    result: 'sent',
+    sends: [{ sendID: 'send-1', outcome: 'abandoned', mayHaveGone: true, sources: [] }],
+  });
+
+  expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
+    'garden.water → may have been sent, and no more tries',
+  );
+});
+
 test('it marks an action whose sources nixie could not trace', () => {
   const record = buildMockActionRecord({ sources: 'untraced' });
 

@@ -1,0 +1,290 @@
+import { expect, test } from 'bun:test';
+import { render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { WebModule } from '../modules/types.ts';
+import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { SignedInApp } from './signed-in-app.tsx';
+
+test('it opens the list of what keeps failing from the line on the home page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': {
+      holds: [],
+      failing: [{ worker: 'kernel.due', times: 9, sinceMs: 0, reason: 'the disk is full' }],
+      leftOut: [],
+    },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'See what fails' });
+
+  await user.click(link);
+
+  const row = await rendered.findByText(/kernel\.due keeps failing/u);
+
+  expect(row).toHaveTextContent('the disk is full. nixie keeps trying.');
+});
+
+test('it opens the list of what keeps failing from the activity page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+  });
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const activity = await rendered.findByRole('link', { name: 'Activity' });
+
+  await user.click(activity);
+
+  const link = await rendered.findByRole('link', { name: 'What keeps failing' });
+
+  await user.click(link);
+
+  const page = await rendered.findByText('Nothing keeps failing.');
+
+  expect(page).toBeInTheDocument();
+});
+
+test('it shows a page only once it knows what the lines above it say', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const gate = stub.hold('kernel.status');
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+  await rendered.findByRole('link', { name: 'Approvals', current: 'page' });
+
+  const early = rendered.queryByRole('heading', { name: 'Approvals' });
+
+  gate.resolve();
+
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(rendered.getByRole('button', { name: 'Pause nixie' })).toBeInTheDocument();
+  expect(early).toBeNull();
+});
+
+test('it shows a page at once when the first read of the status fails, while that read tries again', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'kernel.questions': [] });
+  const gate = stub.hold('kernel.status');
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+  await rendered.findByRole('link', { name: 'Approvals', current: 'page' });
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('nixie is out of reach.');
+});
+
+test('it keeps the page you are on while it reads the status again after a failed first read', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const stub = buildStubNixie({ 'kernel.questions': [] });
+  const gate = stub.hold('kernel.status');
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      modules={[]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  const page = await rendered.findByRole('heading', { name: 'Approvals' });
+
+  const readTries = () => stub.calls.filter((call) => call.operation === 'kernel.status').length;
+  const before = readTries();
+
+  // the next read never ends
+  stub.hold('kernel.status');
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.held' }),
+  });
+
+  await waitFor(() => {
+    expect(readTries()).toBeGreaterThan(before);
+    expect(rendered.queryByText(/nixie is out of reach/u)).toBeNull();
+  });
+
+  expect(page).toBeInTheDocument();
+});
+
+test('it turns the buttons of a card on when the read behind a name fails once, while it tries again', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
+  });
+
+  const gate = stub.hold('tasks.list');
+
+  const garden: WebModule = {
+    name: 'garden',
+    subjects: {
+      types: ['garden.bed'],
+      name: async (_subject, read) => {
+        const listed = await read('tasks.list', { include: 'all' });
+
+        return `one of ${listed.tasks.length} beds`;
+      },
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  const isOffWhileLoading = approve.hasAttribute('disabled');
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  expect(isOffWhileLoading).toBe(true);
+});
+
+test('it keeps the buttons of a card off when a live event cancels the read behind a name', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+    'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
+  });
+
+  stub.hold('tasks.list');
+
+  const garden: WebModule = {
+    name: 'garden',
+    watches: [{ eventKindPrefix: 'garden.', operations: ['tasks.list'] }],
+    subjects: {
+      types: ['garden.bed'],
+      name: async (_subject, read) => {
+        const listed = await read('tasks.list', { include: 'all' });
+
+        return `one of ${listed.tasks.length} beds`;
+      },
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: streams.clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  const countReads = () => stub.calls.filter((call) => call.operation === 'tasks.list').length;
+  const before = countReads();
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'garden.watered' }),
+  });
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  expect(approve).toBeDisabled();
+});

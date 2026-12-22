@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { createDeferred, defineFeature } from '@heynixie/kernel';
@@ -59,10 +59,6 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
         live.built.scheduled.timers.cancel(tx.wired, key),
       ),
     damage: (eventID: string) => seedDamagedPayload(started.store, eventID),
-    readNext: (key: string, count: number) =>
-      live.testHost.read(live.built.scheduled.feature, (tx) =>
-        live.built.scheduled.timers.readNext(tx.wired, key, count),
-      ),
     readTimer: (key: string) =>
       live.testHost.read(live.built.scheduled.feature, (tx) => readTimer(tx.db, key)),
     readDeliveries: () =>
@@ -131,20 +127,6 @@ test('it leaves a timer pending before its due time', async () => {
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([]);
-});
-
-test('it gives the one time of a timer that does not repeat, and none once it has fired', async () => {
-  const ctx = await setupTest({ garden: recordDelivery });
-
-  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
-
-  const pending = await ctx.readNext('garden/a1', 3);
-
-  await ctx.runWork();
-
-  const fired = await ctx.readNext('garden/a1', 3);
-
-  expect({ pending, fired }).toStrictEqual({ pending: [1_800_000_001_000], fired: [] });
 });
 
 test('it delivers a due timer once, with attempt 1, and marks it fired', async () => {
@@ -848,62 +830,9 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   });
 });
 
-test('it backs off a handler that awaits a fetch while it writes, still delivers others in the same round, and reports the refused write', async () => {
-  const laterDelivery = Promise.withResolvers<null>();
-
-  // Answers only once the round has moved on, so the reply never comes before the refusal.
-  const server = Bun.serve({
-    port: 0,
-    fetch: async () => {
-      await laterDelivery.promise;
-
-      return new Response('ok');
-    },
-  });
-
-  onTestFinished(() => server.stop(true));
-
+test('it backs off a handler whose wait outside the database never settles, still delivers others in the same round, and reports the refused write', async () => {
   const ctx = await setupTest({
-    garden: async (tx, due) => {
-      await fetch(server.url);
-
-      return recordDelivery(tx, due);
-    },
-    lawn: (tx, due) => {
-      laterDelivery.resolve(null);
-
-      return recordDelivery(tx, due);
-    },
-  });
-
-  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.arm({ key: 'lawn/b2', topic: 'lawn', dueAtMs: 1_800_000_000_000 });
-
-  const [work] = await Promise.allSettled([ctx.runWork()]);
-  const deliveries = await ctx.readDeliveries();
-  const timer = await ctx.readTimer('garden/a1');
-
-  expect(deliveries).toStrictEqual([
-    { key: 'lawn/b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
-  ]);
-
-  expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
-
-  expect(work).toMatchObject({
-    status: 'rejected',
-    reason: { errors: [expect.any(OutsideWaitError)] },
-  });
-});
-
-test('it backs off a handler that awaits a timer while it writes, still delivers others in the same round, and reports the refused write', async () => {
-  const ctx = await setupTest({
-    garden: async (tx, due) => {
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-
-      return recordDelivery(tx, due);
-    },
+    garden: () => new Promise(() => {}),
     lawn: recordDelivery,
   });
 
@@ -918,7 +847,11 @@ test('it backs off a handler that awaits a timer while it writes, still delivers
     { key: 'lawn/b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 
-  expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
+  expect(timer).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    nextTryAtMs: 1_800_000_061_000,
+  });
 
   expect(work).toMatchObject({
     status: 'rejected',

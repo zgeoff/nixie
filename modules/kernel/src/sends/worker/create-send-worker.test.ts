@@ -1,106 +1,154 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
+import type { ProbeResult, RetryRule } from '../../types.ts';
 
 async function setupTest() {
-  const requests: { key: string | null; text: string }[] = [];
-  const replies: PromiseWithResolvers<Response>[] = [];
-  const arrivals: { count: number; resolve: () => void }[] = [];
+  const requests: { key: string; text: string }[] = [];
+  const replies: PromiseWithResolvers<number>[] = [];
 
-  const answerRequest = async (request: Request): Promise<Response> => {
-    const json: unknown = await request.json();
+  // What runs once a post's action has committed, and inside the write that records its outcome.
+  const moments = { committed: () => {}, recording: () => {} };
 
-    const body = z.object({ text: z.string() }).parse(json);
-    const reply = Promise.withResolvers<Response>();
+  // The policy allows everything unless the test sets one of these. It then breaks before each
+  // attempt, or asks before each new post.
+  const policy = { isBroken: false, asksBeforeNew: false };
 
-    requests.push({ key: request.headers.get('idempotency-key'), text: body.text });
-    replies.push(reply);
+  // Each call defines the feature again, as a new process does.
+  const buildPost = () => {
+    const kit = defineFeature<object>()({
+      name: 'post',
+      subjects: { record: { shortIDPrefix: 'rec' } },
+      migrations: [],
+    });
 
-    for (const arrival of arrivals.filter((waiting) => requests.length >= waiting.count)) {
-      arrival.resolve();
-    }
+    const buildDeliver = (retry: RetryRule, probe?: () => Promise<ProbeResult<null>>) =>
+      kit.operation({
+        description: 'Posts a note to the test service.',
+        input: z.object({ text: z.string() }),
+        output: z.null(),
+        impact: () => ({
+          changesData: false,
+          undoable: false,
+          destinations: [{ kind: 'service', id: 'test-service' }],
+          widensAccess: false,
+        }),
+        describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
+        apply: (tx, input) => {
+          tx.afterCommit(() => {
+            moments.committed();
+          });
 
-    return reply.promise;
+          return tx.send({ text: input.text });
+        },
+        send: {
+          intent: z.object({ text: z.string() }),
+          retry,
+          ...(probe === undefined ? {} : { probe }),
+          attempt: async (intent, context) => {
+            const reply = Promise.withResolvers<number>();
+
+            requests.push({ key: context.key, text: intent.text });
+            replies.push(reply);
+
+            context.signal.addEventListener('abort', () => {
+              reply.reject(new Error('cut off'));
+            });
+
+            const status = await reply.promise;
+
+            if (status !== 200) {
+              throw new Error(`the service answered ${status}`);
+            }
+
+            return null;
+          },
+          record: async (tx, _intent, outcome) => {
+            if (outcome.kind === 'done') {
+              await tx.append({ kind: 'post.recorded', subject: tx.newSubject('post.record') });
+            }
+
+            moments.recording();
+          },
+        },
+      });
+
+    const records = kit.projection({
+      name: 'records',
+      version: '1',
+      kinds: ['post.recorded'],
+      reset: () => Promise.resolve(),
+      apply: () => Promise.resolve(),
+      forget: () => Promise.resolve(),
+    });
+
+    return kit.feature({
+      projections: [records],
+      operations: {
+        'post.with-key': buildDeliver({ kind: 'with-key', windowMs: 60_000 }),
+        'post.repeatable': buildDeliver({ kind: 'repeatable' }),
+        'post.never-retried': buildDeliver({ kind: 'never' }),
+
+        // The service has every post that nixie asks it about.
+        'post.probed': buildDeliver({ kind: 'never' }, () =>
+          Promise.resolve({ kind: 'landed', sent: null }),
+        ),
+      },
+    });
   };
 
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
-  const kit = defineFeature<object>()({ name: 'post', subjects: {}, migrations: [] });
+  const testHost = await startTestHost({
+    features: [buildPost()],
+    policy: (_wired, input) => {
+      if (policy.isBroken && input.check.kind === 'attempt') {
+        return Promise.reject(new Error('the rules table was busy'));
+      }
 
-  const deliver = kit.operation({
-    description: 'Posts a note to the test service.',
-    input: z.object({ text: z.string() }),
-    output: z.null(),
-    impact: () => ({
-      changesData: false,
-      undoable: false,
-      destinations: [{ kind: 'service', id: 'test-service' }],
-      widensAccess: false,
-    }),
-    describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
-    apply: (tx, input) => tx.send({ text: input.text }),
-    send: {
-      intent: z.object({ text: z.string() }),
-      retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: async (intent, context) => {
-        const response = await fetch(new URL('/notes', server.url), {
-          method: 'POST',
-          headers: { 'idempotency-key': context.key },
-          body: JSON.stringify(intent),
-          signal: context.signal,
-        });
+      const asks =
+        policy.asksBeforeNew && input.check.kind === 'new' && input.operation.startsWith('post.');
 
-        if (!response.ok) {
-          throw new Error(`the service answered ${response.status}`);
-        }
-
-        return null;
-      },
-      record: () => Promise.resolve(),
+      return Promise.resolve({
+        kind: asks ? 'ask' : 'allow',
+        reason: { text: 'as set', credits: [] },
+      });
     },
-  });
-
-  const post = kit.feature({ operations: { 'post.deliver': deliver } });
-
-  const testHost = await startTestHost({ features: [post] });
-
-  // After the host's own stop, so the host aborts its attempts before the service goes.
-  onTestFinished(async () => {
-    await server.stop(true);
   });
 
   const owner = testHost.capability();
 
-  const readSend = () =>
-    testHost.store.withReadTransaction((tx) =>
+  const readSend = (host: Pick<typeof testHost, 'store'> = testHost) =>
+    host.store.withReadTransaction((tx) =>
       KERNEL_OWNER.toTables(tx).selectFrom('kernel_sends').selectAll().executeTakeFirstOrThrow(),
     );
 
   return {
     ...testHost,
+    buildPost,
+    policy,
     requests,
+    owner,
     post: (text: string, waitForOutcomeMs: number) =>
-      owner.act('post.deliver', { text }, { waitForOutcomeMs }),
+      owner.act('post.with-key', { text }, { waitForOutcomeMs }),
     reply: (status: number) => {
-      replies.shift()?.resolve(new Response(null, { status }));
+      replies.shift()?.resolve(status);
     },
-    requestArrived: (count: number) => {
-      const arrived = Promise.withResolvers<undefined>();
 
-      arrivals.push({
-        count,
-        resolve: () => {
-          arrived.resolve(undefined);
-        },
-      });
+    // Crashes the host the first time it reaches the moment, and returns the host that starts next.
+    crashAt: (moment: keyof typeof moments) => {
+      const next = Promise.withResolvers<typeof testHost>();
 
-      if (requests.length >= count) {
-        arrived.resolve(undefined);
-      }
+      moments[moment] = () => {
+        moments[moment] = () => {};
 
-      return arrived.promise;
+        next.resolve(testHost.crash([buildPost()]));
+      };
+
+      return next.promise;
     },
     readSend,
 
@@ -127,7 +175,7 @@ test("it sends a committed send once to the service, under a key from its action
 
   const acting = ctx.post('north', 5000);
 
-  await ctx.requestArrived(1);
+  await waitForQuiet();
 
   ctx.reply(200);
 
@@ -139,7 +187,7 @@ test("it sends a committed send once to the service, under a key from its action
       kind: 'sent',
       actionID: expect.any(String),
       outcome: { kind: 'done', sent: null, confirmedBy: null },
-      sources: [],
+      sources: [{ type: 'post.record', id: expect.any(String) }],
     },
     state: 'done',
     requests: [{ key: `${send.action_id}.0`, text: 'north' }],
@@ -150,7 +198,8 @@ test('it asks the owner, and sends nothing, when a retry is claimed after the ke
   const ctx = await setupTest();
 
   await ctx.post('north', 0);
-  await ctx.requestArrived(1);
+
+  await waitForQuiet();
 
   ctx.reply(500);
 
@@ -174,7 +223,8 @@ test('it asks the owner at once when the retry delay would land past the key win
   const ctx = await setupTest();
 
   await ctx.post('north', 0);
-  await ctx.requestArrived(1);
+
+  await waitForQuiet();
 
   ctx.clock.advance(40_000);
   ctx.reply(500);
@@ -194,3 +244,318 @@ test('it asks the owner at once when the retry delay would land past the key win
     questions: [{ reason: 'unknown-send', send_id: send.send_id, state: 'open' }],
   });
 });
+
+test('it asks the owner once the key window closes on a retry that waits for a broken policy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.post('north', 0);
+
+  await waitForQuiet();
+
+  ctx.policy.isBroken = true;
+
+  ctx.reply(500);
+
+  await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  const waiting = await ctx.readSend();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+
+  expect({ waited: waiting.state, requests: ctx.requests.length }).toStrictEqual({
+    waited: 'queued',
+    requests: 1,
+  });
+});
+
+test.each([
+  {
+    title: 'sends again under the same key, and records the answer once,',
+    operation: 'post.repeatable',
+    requests: 2,
+    recorded: 1,
+    atRestart: { kind: 'sending', sendID: expect.any(String), sources: [] },
+    outcome: { kind: 'done', sent: null, confirmedBy: null },
+    sources: [{ type: 'post.record', id: expect.any(String) }],
+  },
+  {
+    title: 'sends once, and answers a repeat as unknown,',
+    operation: 'post.never-retried',
+    requests: 1,
+    recorded: 0,
+    atRestart: { kind: 'sent', outcome: { kind: 'unknown', attempts: 1 }, sources: [] },
+    outcome: { kind: 'unknown', attempts: 1 },
+    sources: [],
+  },
+  {
+    title: 'sends once, and records the post that the service says it has,',
+    operation: 'post.probed',
+    requests: 1,
+    recorded: 1,
+    atRestart: { kind: 'sending', sendID: expect.any(String), sources: [] },
+    outcome: { kind: 'done', sent: null, confirmedBy: 'probe' },
+    sources: [{ type: 'post.record', id: expect.any(String) }],
+  },
+] as const)(
+  'it $title when nixie crashes before it records the answer to $operation',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const crashed = ctx.crashAt('recording');
+
+    await ctx.owner.act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    const second = await crashed;
+
+    const atRestart = await second
+      .capability()
+      .act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
+
+    // Past the retry delay, and past the time before nixie asks the service about a post.
+    second.clock.advance(60_000);
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    await waitForQuiet();
+
+    const repeat = await second
+      .capability()
+      .act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
+
+    await waitForQuiet();
+
+    const recorded = await second.readKindPayloads('post.recorded');
+
+    invariant(repeat.kind === 'sent', `the repeat ended ${repeat.kind}`);
+
+    expect({
+      atRestart,
+      repeat,
+      recorded: recorded.length,
+      requests: ctx.requests,
+    }).toStrictEqual({
+      atRestart: { ...row.atRestart, actionID: repeat.actionID },
+      repeat: {
+        kind: 'sent',
+        actionID: repeat.actionID,
+        outcome: { ...row.outcome },
+        sources: [...row.sources],
+      },
+      recorded: row.recorded,
+      requests: Array.from({ length: row.requests }, () => ({
+        key: `${repeat.actionID}.0`,
+        text: 'north',
+      })),
+    });
+  },
+);
+
+test('it asks the owner, and sends nothing more, at the third unknown outcome in a row, counting one that a crash cut', async () => {
+  const ctx = await setupTest();
+
+  const crashed = ctx.crashAt('recording');
+
+  await ctx.owner.act('post.repeatable', { text: 'north' });
+
+  await waitForQuiet();
+
+  ctx.reply(200);
+
+  const second = await crashed;
+
+  second.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  ctx.reply(500);
+
+  await waitForQuiet();
+
+  second.clock.advance(120_000);
+
+  await waitForQuiet();
+
+  ctx.reply(500);
+
+  await waitForQuiet();
+
+  second.clock.advance(3_600_000);
+
+  await waitForQuiet();
+
+  const listed = await second.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+  expect({
+    questions: listed.value.map((question) => question.reason.kind),
+    requests: ctx.requests.length,
+  }).toStrictEqual({ questions: ['unknown-send'], requests: 3 });
+});
+
+type TestContext = Awaited<ReturnType<typeof setupTest>>;
+
+type HostSeed = (ctx: TestContext) => Promise<Pick<TestContext, 'crash'>>;
+
+test.each([
+  {
+    name: 'during the attempt',
+    startLast: ((ctx) => Promise.resolve(ctx)) satisfies HostSeed,
+  },
+  {
+    name: 'after a restart set when the post goes again',
+    startLast: (async (ctx) => {
+      const second = await ctx.crash([ctx.buildPost()]);
+
+      await waitForQuiet();
+
+      const send = await ctx.readSend(second);
+
+      invariant(send.state === 'queued', `the restart left the send ${send.state}`);
+
+      return second;
+    }) satisfies HostSeed,
+  },
+])(
+  'it asks the owner, and sends nothing more, when nixie crashes $name and starts past the key window',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('post.with-key', { text: 'north' }, { once: 'thread-1/call-1' });
+
+    await waitForQuiet();
+
+    const last = await row.startLast(ctx);
+
+    const starting = last.crash([ctx.buildPost()]);
+
+    // Before the next host first reads the clock, as time passes while nixie is down.
+    ctx.clock.advance(70_000);
+
+    const next = await starting;
+
+    await waitForQuiet();
+
+    const you = next.capability();
+
+    const repeat = await you.act('post.with-key', { text: 'north' }, { once: 'thread-1/call-1' });
+    const listed = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(repeat.kind === 'sent', `the repeat ended ${repeat.kind}`);
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    expect({
+      repeat,
+      questions: listed.value.map((question) => question.reason.kind),
+      requests: ctx.requests,
+    }).toStrictEqual({
+      repeat: {
+        kind: 'sent',
+        actionID: repeat.actionID,
+        outcome: { kind: 'unknown', attempts: 1 },
+        sources: [],
+      },
+      questions: ['unknown-send'],
+      requests: [{ key: `${repeat.actionID}.0`, text: 'north' }],
+    });
+  },
+);
+
+type PostSeed = (ctx: TestContext) => Promise<unknown>;
+
+test.each([
+  {
+    name: 'a rule allowed',
+    begin: ((ctx) =>
+      ctx.owner.act(
+        'post.never-retried',
+        { text: 'north' },
+        { once: 'thread-1/call-1' },
+      )) satisfies PostSeed,
+    questions: [],
+  },
+  {
+    name: 'you approved',
+    begin: (async (ctx) => {
+      ctx.policy.asksBeforeNew = true;
+
+      await ctx.owner.act('post.never-retried', { text: 'north' }, { once: 'thread-1/call-1' });
+
+      const listed = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const [question] = listed.value;
+
+      invariant(question?.description.kind === 'drawn', 'the post asked a readable question');
+
+      return ctx.owner.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    }) satisfies PostSeed,
+    questions: ['answered'],
+  },
+])(
+  'it sends once a post that $name, and a repeat sends and asks nothing more, when nixie crashes after the action commits and before the claim',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const crashed = ctx.crashAt('committed');
+
+    void row.begin(ctx);
+
+    const second = await crashed;
+
+    await waitForQuiet();
+
+    ctx.reply(200);
+
+    await waitForQuiet();
+
+    const you = second.capability();
+
+    const repeat = await you.act(
+      'post.never-retried',
+      { text: 'north' },
+      { once: 'thread-1/call-1' },
+    );
+
+    await waitForQuiet();
+
+    const listed = await you.act('kernel.questions', {});
+
+    invariant(repeat.kind === 'sent', `the repeat ended ${repeat.kind}`);
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    expect({
+      repeat,
+      requests: ctx.requests,
+      questions: listed.value.map((question) => question.state.kind),
+    }).toStrictEqual({
+      repeat: {
+        kind: 'sent',
+        actionID: repeat.actionID,
+        outcome: { kind: 'done', sent: null, confirmedBy: null },
+        sources: [{ type: 'post.record', id: expect.any(String) }],
+      },
+      requests: [{ key: `${repeat.actionID}.0`, text: 'north' }],
+      questions: [...row.questions],
+    });
+  },
+);

@@ -1,10 +1,12 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
 import { collectLatestRecords } from './collect-latest-records.ts';
@@ -52,7 +54,10 @@ export function ActivityPage(): ReactNode {
       <h1 className={heading}>Activity</h1>
       <p className={muted}>
         Everything nixie did, newest first, with the rule behind each decision. It never shows the
-        words.
+        words.{' '}
+        <Link className={pageStyles.link} to="/failures">
+          What keeps failing
+        </Link>
       </p>
       {activity.isPending ? <p className={muted}>Loading the activity…</p> : null}
       {activity.isError ? (

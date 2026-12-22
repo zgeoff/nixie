@@ -43,18 +43,15 @@ test('it returns the ruling the policy gives in time', async () => {
   expect(ruling).toStrictEqual({ kind: 'allow', reason: { text: 'fine', credits: [] } });
 });
 
-test('it denies when the policy throws', async () => {
+test('it gives a fault when the policy throws', async () => {
   const ctx = setupTest();
 
   const ruling = await ctx.run(() => Promise.reject(new Error('rules unreadable')));
 
-  expect(ruling).toStrictEqual({
-    kind: 'deny',
-    reason: { text: 'the policy failed: rules unreadable', credits: [] },
-  });
+  expect(ruling).toStrictEqual({ kind: 'fault', reason: 'the policy failed: rules unreadable' });
 });
 
-test('it denies when the policy has not answered by the timeout', async () => {
+test('it gives a fault when the policy has not answered by the timeout', async () => {
   const ctx = setupTest();
   const never = Promise.withResolvers<never>();
   const pending = ctx.run(() => never.promise);
@@ -64,12 +61,12 @@ test('it denies when the policy has not answered by the timeout', async () => {
   const ruling = await pending;
 
   expect(ruling).toStrictEqual({
-    kind: 'deny',
-    reason: { text: 'the policy took longer than 1000 ms', credits: [] },
+    kind: 'fault',
+    reason: 'the policy took longer than 1000 ms',
   });
 });
 
-test('it denies an allow that came back after the timeout', async () => {
+test('it gives a fault for an allow that came back after the timeout', async () => {
   const ctx = setupTest();
 
   const ruling = await ctx.run(() => {
@@ -79,8 +76,8 @@ test('it denies an allow that came back after the timeout', async () => {
   });
 
   expect(ruling).toStrictEqual({
-    kind: 'deny',
-    reason: { text: 'the policy took longer than 1000 ms', credits: [] },
+    kind: 'fault',
+    reason: 'the policy took longer than 1000 ms',
   });
 });
 

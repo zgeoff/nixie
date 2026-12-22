@@ -549,6 +549,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'code_run',
       'file_send',
       'kernel_activity',
+      'kernel_status',
       'log_read',
       'memory_edit',
       'memory_pin',

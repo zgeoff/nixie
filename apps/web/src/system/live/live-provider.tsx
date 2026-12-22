@@ -21,11 +21,14 @@ export interface LiveProviderProps {
 }
 
 // The system views' own reads: open questions change with each question event, the pause with each
-// hold or release, and activity with any event, since every action writes one.
+// hold or release, what keeps failing as an entry comes or goes, and activity with any event, since
+// every action writes one.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.worker-recovered', operations: ['kernel.status'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 

@@ -50,9 +50,9 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   // pay, so a probe after a crash can tell whether it got that far. Wait for it before you go on.
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
 
-  // Asks the policy about a place the attempt found, such as where a redirect leads, and records the
-  // ruling. An approval of the action never covers it. Contact the place only on an allow. On an ask
-  // or a deny, refuse and name the place, so the caller can start a new action there.
+  // Records the ruling on a place the attempt found, such as where a redirect leads; no approval
+  // covers it. Contact it only on an allow, and otherwise refuse and name it, so the caller can start
+  // a new action there. Let a throw through: nobody could rule, and the outcome is then unknown.
   readonly checkDestination: (destination: Destination) => Promise<DestinationRuling>;
 }
 
@@ -71,7 +71,13 @@ export type Outcome<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent | null; readonly confirmedBy: string | null }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'unknown'; readonly attempts: number }
-  | { readonly kind: 'abandoned'; readonly by: 'owner' | 'forget' | 'ruling' | 'stop' };
+  | {
+      readonly kind: 'abandoned';
+      readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+
+      // An attempt began that the service never plainly refused, so what it sent may have arrived.
+      readonly mayHaveGone?: true;
+    };
 
 export type FinalOutcome<Sent> = Exclude<Outcome<Sent>, { kind: 'unknown' }>;
 
@@ -223,6 +229,7 @@ export interface SendClears {
     readonly kind: 'done' | 'failed' | 'abandoned';
     readonly by: AbandonedBy | null;
     readonly confirmedBy: string | null;
+    readonly mayHaveGone?: true;
   };
 }
 

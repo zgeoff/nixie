@@ -12,6 +12,7 @@ import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
+import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import { createInstalledOperations } from '../host/create-installed-operations.ts';
 import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../kernel-parts.ts';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
@@ -145,7 +146,7 @@ async function setupTest() {
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
-      failing: new Map(),
+      failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>
@@ -405,6 +406,26 @@ test('#waitForOutcome gives the reason of a failed send from its sealed outcome'
 
   expect(outcome).toStrictEqual({ kind: 'failed', reason: 'the bed is flooded' });
 });
+
+test.each([
+  [{}, { kind: 'abandoned', by: 'ruling' }],
+  [{ mayHaveGone: true }, { kind: 'abandoned', by: 'ruling', mayHaveGone: true }],
+] as const)(
+  '#waitForOutcome reads an abandoned send whose outcome event also says %o',
+  async (said, outcome) => {
+    const ctx = await setupTest();
+    const sendID = await ctx.queueSend('a-1', { bed: 'north' });
+
+    await ctx.appendSendEvent(sendID, {
+      kind: 'kernel.send-outcome',
+      clear: { kind: 'abandoned', by: 'ruling', confirmedBy: null, ...said },
+    });
+
+    const read = await ctx.sends.waitForOutcome(sendID, 5000);
+
+    expect(read).toStrictEqual(outcome);
+  },
+);
 
 test('#waitForOutcome reads a failed send whose outcome was erased as failed, with no reason', async () => {
   const ctx = await setupTest();

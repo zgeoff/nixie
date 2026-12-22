@@ -7,6 +7,7 @@ import { readActions } from '../act/read-actions.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
 import type { EventLog, KeyRing, Store, WriteTransaction } from '../core-tier/types.ts';
+import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { readStoreHolds } from '../holds/read-store-holds.ts';
 import { writeHold } from '../holds/write-hold.ts';
 import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
@@ -48,6 +49,7 @@ export interface KernelOpening {
   readonly policyTimeoutMs: number;
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
+  readonly failures: FailureRecorder;
   readonly outbox: Deferred<Outbox>;
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
@@ -126,7 +128,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
-    failing: new Map(),
+    failures: opening.failures,
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>
         work(enterWrite(tx, 'kernel', opening.clock.now())),

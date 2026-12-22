@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Ruling } from '../types.ts';
 import { parseRuling } from './parse-ruling.ts';
+import type { PolicyFault } from './types.ts';
 
 test.each([
   [
@@ -74,32 +75,16 @@ test.each([
       },
     },
   ],
-  [
-    'undefined',
-    undefined,
-    { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } },
-  ],
-  ['true', true, { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } }],
-  [
-    'the string allow',
-    'allow',
-    { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } },
-  ],
-  [
-    'an unknown kind',
-    { kind: 'maybe' },
-    { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } },
-  ],
-  [
-    'an uppercase allow',
-    { kind: 'ALLOW' },
-    { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } },
-  ],
+  ['undefined', undefined, { kind: 'fault', reason: 'the policy gave no ruling' }],
+  ['true', true, { kind: 'fault', reason: 'the policy gave no ruling' }],
+  ['the string allow', 'allow', { kind: 'fault', reason: 'the policy gave no ruling' }],
+  ['an unknown kind', { kind: 'maybe' }, { kind: 'fault', reason: 'the policy gave no ruling' }],
+  ['an uppercase allow', { kind: 'ALLOW' }, { kind: 'fault', reason: 'the policy gave no ruling' }],
   [
     'a hold from the old shape',
     { kind: 'hold', reason: 'ask' },
-    { kind: 'deny', reason: { text: 'the policy gave no ruling', credits: [] } },
+    { kind: 'fault', reason: 'the policy gave no ruling' },
   ],
-] satisfies [string, unknown, Ruling][])('it reads %s', (_name, value, ruling) => {
+] satisfies [string, unknown, Ruling | PolicyFault][])('it reads %s', (_name, value, ruling) => {
   expect(parseRuling(value)).toStrictEqual(ruling);
 });

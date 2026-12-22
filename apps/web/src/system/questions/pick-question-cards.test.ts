@@ -5,7 +5,7 @@ import { pickQuestionCards } from './pick-question-cards.ts';
 test('it shows every open question as waiting when the page answered none', () => {
   const question = buildMockQuestion();
 
-  expect(pickQuestionCards([question], [])).toStrictEqual([{ question, outcome: null }]);
+  expect(pickQuestionCards([question], [], [])).toStrictEqual([{ question, outcome: null }]);
 });
 
 test('it keeps the card of a question this page answered after it leaves the list', () => {
@@ -17,7 +17,11 @@ test('it keeps the card of a question this page answered after it leaves the lis
   } as const;
 
   expect(
-    pickQuestionCards([], [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }]),
+    pickQuestionCards(
+      [],
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
@@ -37,19 +41,23 @@ test('it keeps the card of a question answered elsewhere with what nixie said', 
   } as const;
 
   expect(
-    pickQuestionCards([], [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }]),
+    pickQuestionCards(
+      [],
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
 test('it leaves a question answerable while it is still open after a failed answer', () => {
   const question = buildMockQuestion();
 
-  expect(pickQuestionCards([question], [{ question, answer: { kind: 'failed' } }])).toStrictEqual([
-    { question, outcome: null },
-  ]);
+  expect(
+    pickQuestionCards([question], [question], [{ question, answer: { kind: 'failed' } }]),
+  ).toStrictEqual([{ question, outcome: null }]);
 });
 
-test('it leaves a question answerable while it is still open after a stale answer', () => {
+test('it says a new drawing is due after a stale answer, while the list still holds the refused one', () => {
   const question = buildMockQuestion();
 
   const answer = {
@@ -60,9 +68,10 @@ test('it leaves a question answerable while it is still open after a stale answe
   expect(
     pickQuestionCards(
       [question],
+      [question],
       [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
     ),
-  ).toStrictEqual([{ question, outcome: null }]);
+  ).toStrictEqual([{ question, outcome: null, isRedrawDue: true }]);
 });
 
 test('it leaves a question answerable while it is still open after an answer that ran nothing', () => {
@@ -71,6 +80,7 @@ test('it leaves a question answerable while it is still open after an answer tha
 
   expect(
     pickQuestionCards(
+      [question],
       [question],
       [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
     ),
@@ -93,6 +103,7 @@ test('it leaves a question answerable while it is still open after nixie refused
   expect(
     pickQuestionCards(
       [question],
+      [question],
       [{ question, answer: { kind: 'answered', answer, choice: 'later' } }],
     ),
   ).toStrictEqual([{ question, outcome: null }]);
@@ -105,6 +116,7 @@ test('it ends the card of a question still open after an approval that stopped o
   expect(
     pickQuestionCards(
       [question],
+      [question],
       [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
     ),
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
@@ -113,9 +125,9 @@ test('it ends the card of a question still open after an approval that stopped o
 test('it marks the outcome unknown when a question leaves the list after a failed answer', () => {
   const question = buildMockQuestion();
 
-  expect(pickQuestionCards([], [{ question, answer: { kind: 'failed' } }])).toStrictEqual([
-    { question, outcome: { kind: 'unknown' } },
-  ]);
+  expect(
+    pickQuestionCards([], [question], [{ question, answer: { kind: 'failed' } }]),
+  ).toStrictEqual([{ question, outcome: { kind: 'unknown' } }]);
 });
 
 test('it takes the latest answer when the owner retried a failed one', () => {
@@ -129,10 +141,148 @@ test('it takes the latest answer when the owner retried a failed one', () => {
   expect(
     pickQuestionCards(
       [],
+      [question],
       [
         { question, answer: { kind: 'failed' } },
         { question, answer: { kind: 'answered', answer, choice: 'approve' } },
       ],
     ),
   ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
+});
+
+test('it keeps the order of the cards when the page answered the first one', () => {
+  const first = buildMockQuestion({ id: 'question-1' });
+  const second = buildMockQuestion({ id: 'question-2' });
+
+  const answer = {
+    kind: 'answered',
+    result: { kind: 'done', actionID: 'action-1', value: {} },
+  } as const;
+
+  expect(
+    pickQuestionCards(
+      [second],
+      [first, second],
+      [{ question: first, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([
+    { question: first, outcome: { kind: 'answered', answer, choice: 'approve' } },
+    { question: second, outcome: null },
+  ]);
+});
+
+test('it keeps the card of a question that left the list with no answer here, in its place', () => {
+  const first = buildMockQuestion({ id: 'question-1' });
+  const second = buildMockQuestion({ id: 'question-2' });
+
+  expect(pickQuestionCards([second], [first, second], [])).toStrictEqual([
+    { question: first, outcome: { kind: 'gone' } },
+    { question: second, outcome: null },
+  ]);
+});
+
+test('it says a question is gone when it leaves the list after an answer here that was stale', () => {
+  const question = buildMockQuestion();
+
+  const answer = {
+    kind: 'stale',
+    current: { sentence: 'Water the bean bed', fields: [] },
+  } as const;
+
+  expect(
+    pickQuestionCards(
+      [],
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question, outcome: { kind: 'gone' } }]);
+});
+
+test('it adds a new question below the cards already shown, wherever the list has it', () => {
+  const added = buildMockQuestion({ id: 'question-1' });
+  const shown = buildMockQuestion({ id: 'question-2' });
+
+  expect(pickQuestionCards([added, shown], [shown], [])).toStrictEqual([
+    { question: shown, outcome: null },
+    { question: added, outcome: null },
+  ]);
+});
+
+test('it keeps the drawing the user first saw when nixie draws an open question again', () => {
+  const shown = buildMockQuestion();
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  expect(pickQuestionCards([redrawn], [shown], [])).toStrictEqual([
+    { question: shown, outcome: null },
+  ]);
+});
+
+test('it takes the new drawing once nixie refuses the one on the card as stale', () => {
+  const shown = buildMockQuestion();
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  const answer = { kind: 'stale', current: { sentence: 'Water every bed', fields: [] } } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [shown],
+      [{ question: shown, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: redrawn, outcome: null }]);
+});
+
+test('it keeps the drawing it took after a stale answer when nixie draws the question once more', () => {
+  const refused = buildMockQuestion();
+
+  const shown = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water every bed', fields: [] },
+      version: 'version-2',
+    },
+  });
+
+  const redrawn = buildMockQuestion({
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water the bean bed', fields: [] },
+      version: 'version-3',
+    },
+  });
+
+  const answer = { kind: 'stale', current: { sentence: 'Water every bed', fields: [] } } as const;
+
+  expect(
+    pickQuestionCards(
+      [redrawn],
+      [shown],
+      [{ question: refused, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question: shown, outcome: null }]);
+});
+
+test('it opens a card again in its place, as the user last saw it, when its question comes back', () => {
+  const first = buildMockQuestion({ id: 'question-1' });
+  const second = buildMockQuestion({ id: 'question-2' });
+  const back = buildMockQuestion({ id: 'question-1', laterUntilMs: 1_800_000_600_000 });
+
+  expect(pickQuestionCards([second, back], [first, second], [])).toStrictEqual([
+    { question: first, outcome: null },
+    { question: second, outcome: null },
+  ]);
 });

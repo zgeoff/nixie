@@ -41,19 +41,17 @@ export interface JudgeRequest {
   readonly marks: WaitMarks | null;
 }
 
-// A policy that waited outside the database at the commit check denies, as one that took too long.
-const POLICY_WAITED: Ruling = {
-  kind: 'deny',
-  reason: {
-    text: 'the policy waited on something outside the database, so it could not rule at the commit check',
-    credits: [],
-  },
-};
+// A policy that waited outside the database at the commit check is a fault, like one that is late.
+const POLICY_WAITED =
+  'the policy waited on something outside the database, so it could not rule at the commit check';
 
 export type Judgement =
   | {
       readonly kind: 'ruled';
       readonly ruling: Ruling;
+
+      // The policy broke and nobody ruled, so the ruling is a deny that stands in for one.
+      readonly isFault: boolean;
       readonly atMs: number;
       readonly impact: Impact;
     }
@@ -157,17 +155,23 @@ export async function judgeAction(
   const broughtBy = installed.broughtBy;
 
   if (broughtBy !== null && !isBroughtAllowed(request.onlyUses, { ...installed, broughtBy })) {
-    return { kind: 'ruled', ruling: buildDenial(installed.name), atMs, impact };
+    return { kind: 'ruled', ruling: buildDenial(installed.name), isFault: false, atMs, impact };
   }
 
   const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
 
   if (refused !== undefined) {
-    return { kind: 'ruled', ruling: buildDenial(`that ${refused.type}`), atMs, impact };
+    return {
+      kind: 'ruled',
+      ruling: buildDenial(`that ${refused.type}`),
+      isFault: false,
+      atMs,
+      impact,
+    };
   }
 
   if (marks?.waited === 'policy') {
-    return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
+    return { kind: 'ruled', ruling: buildFaultDenial(POLICY_WAITED), isFault: true, atMs, impact };
   }
 
   if (request.destination !== undefined) {
@@ -203,9 +207,17 @@ export async function judgeAction(
     return POLICY_STOPPED;
   }
 
-  return { kind: 'ruled', ruling, atMs, impact };
+  if (ruling.kind === 'fault') {
+    return { kind: 'ruled', ruling: buildFaultDenial(ruling.reason), isFault: true, atMs, impact };
+  }
+
+  return { kind: 'ruled', ruling, isFault: false, atMs, impact };
 }
 
 function buildDenial(what: string): Ruling {
   return { kind: 'deny', reason: { text: `this work was not given ${what}`, credits: [] } };
+}
+
+function buildFaultDenial(text: string): Ruling {
+  return { kind: 'deny', reason: { text, credits: [] } };
 }

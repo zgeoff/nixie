@@ -1,0 +1,80 @@
+import { expect, test } from 'bun:test';
+import { act } from '@testing-library/react';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { render } from '../test-utils/render.tsx';
+import { FailuresPage } from './failures-page.tsx';
+
+test('it says what each kind of failure means for you', async () => {
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [
+        { worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' },
+        {
+          worker: 'kernel.sends',
+          times: 3,
+          sinceMs: 0,
+          reason: 'the rules were busy',
+          send: { actionID: 'action-1', operation: 'courier.mail' },
+        },
+        {
+          worker: 'garden-beds',
+          times: 1,
+          sinceMs: 0,
+          reason: 'the index is full',
+          untilRestart: true,
+        },
+      ],
+      leftOut: [],
+    },
+  });
+
+  const rendered = render(<FailuresPage />, { nixie: stub.nixie });
+
+  const rows = await rendered.findAllByRole('listitem');
+
+  expect(rows.map((row) => row.textContent)).toStrictEqual([
+    expect.stringMatching(
+      /^kernel\.due keeps failing since .*1970.*: the disk is full\. nixie keeps trying\.$/u,
+    ),
+    expect.stringMatching(
+      /^courier\.mail is waiting to go out since .*1970.*, because nixie could not check your rules: the rules were busy\. nixie keeps trying\.$/u,
+    ),
+    expect.stringMatching(
+      /^garden-beds stopped at .*1970.*: the index is full\. It misses anything newer until nixie restarts\.$/u,
+    ),
+  ]);
+});
+
+test('it shows the latest reason of a worker within a minute, though no event tells of it', async () => {
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
+      leftOut: [],
+    },
+  });
+
+  const rendered = render(<FailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/the disk is full/u);
+
+  stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [{ worker: 'kernel.due', times: 3, sinceMs: 0, reason: 'the key is lost' }],
+    leftOut: [],
+  });
+
+  act(() => {
+    timer.advance(60_000);
+  });
+
+  const row = await rendered.findByText(/the key is lost/u);
+
+  expect(row).not.toHaveTextContent('the disk is full');
+});

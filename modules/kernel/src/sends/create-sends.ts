@@ -207,6 +207,13 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     abandonForForget: async (ktx, actionIDs) => {
       const forgotten = new Set<string>(actionIDs);
 
+      // Why a send waits can quote its action, so the list drops it even for a send that goes on.
+      ktx.afterCommit(() => {
+        for (const actionID of actionIDs) {
+          context.failures.clearSend(actionID);
+        }
+      });
+
       const rows = await readQueued(ktx);
 
       return writeAbandoned(

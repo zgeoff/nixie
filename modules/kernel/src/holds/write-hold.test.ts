@@ -106,6 +106,9 @@ async function setupTest() {
     restart: async () => {
       running.host = await running.host.restart([build()]);
     },
+    crash: async () => {
+      running.host = await running.host.crash([build()]);
+    },
   };
 }
 
@@ -126,6 +129,27 @@ test('it keeps a send of held work waiting, and sends it once the hold is lifted
   });
 
   expect(before).toStrictEqual([]);
+});
+
+test('it keeps a send queued under a pause waiting after a crash, and sends it once when resumed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.pause();
+  await ctx.act('pump.water', 'peas');
+  await ctx.crash();
+
+  await waitForQuiet();
+
+  const before = [...ctx.outside.watered];
+
+  await ctx.resume();
+
+  await waitForQuiet();
+
+  expect({ before, watered: ctx.outside.watered }).toStrictEqual({
+    before: [],
+    watered: ['peas'],
+  });
 });
 
 test('it waits for the last of two holds', async () => {
