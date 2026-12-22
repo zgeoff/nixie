@@ -117,3 +117,35 @@ test('it reads the types a field takes and whether the model sees it', () => {
     { path: ['plain'], fileID: 'b', mediaTypes: null, maxBytes: null, isShown: false },
   ]);
 });
+
+test.each([
+  {
+    name: 'a hyphen escaped without Unicode mode',
+    source: String.raw`^bed\-`,
+    flags: '',
+    key: 'bed-1',
+  },
+  { name: 'a case-insensitive prefix', source: '^BED-', flags: 'iu', key: 'bed-1' },
+  {
+    name: 'a key named on the object prototype',
+    source: '^constructor$',
+    flags: 'u',
+    key: 'constructor',
+  },
+])('it finds loose record files with $name', (row) => {
+  const schema = z
+    .looseRecord(z.string().regex(new RegExp(row.source, row.flags)), field.file())
+    .optional();
+
+  const value = schema.parse({ [row.key]: 'file-1', 'walk-1': 'plain words' });
+
+  expect(collectFileFields(buildMarkedSchema(schema), value)).toStrictEqual([
+    {
+      path: [row.key],
+      fileID: 'file-1',
+      mediaTypes: null,
+      maxBytes: null,
+      isShown: false,
+    },
+  ]);
+});

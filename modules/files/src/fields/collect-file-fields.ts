@@ -1,6 +1,6 @@
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
-import { SOURCE_KEY } from './build-marked-schema.ts';
+import { RECORD_KEY_SOURCE, SOURCE_KEY } from './build-marked-schema.ts';
 import type { MarkedSchema } from './build-marked-schema.ts';
 import { isMatchingNode, pickTarget } from './is-matching-node.ts';
 
@@ -143,6 +143,11 @@ function pickBranches(
 function isParsed(branch: unknown, value: unknown, marked: MarkedSchema): boolean {
   const target = pickTarget(branch, marked.root);
   const place = isRecord(target) ? target[SOURCE_KEY] : undefined;
+
+  return isAcceptedBySource(place, value, marked);
+}
+
+function isAcceptedBySource(place: unknown, value: unknown, marked: MarkedSchema): boolean {
   const source = typeof place === 'number' ? marked.sources[place] : undefined;
 
   return source !== undefined && z.safeParse(source, value).success;
@@ -170,18 +175,19 @@ function collectChildren(
 
   const properties = isRecord(schema['properties']) ? schema['properties'] : {};
 
-  const patterns = isRecord(schema['patternProperties'])
-    ? Object.entries(schema['patternProperties'])
+  // Zod writes the same value schema under each pattern and drops the regex flags.
+  const [patternValue] = isRecord(schema['patternProperties'])
+    ? Object.values(schema['patternProperties'])
     : [];
 
   return Object.entries(value).flatMap(([name, child]) => {
-    const matching = patterns.filter(([pattern]) => new RegExp(pattern, 'u').test(name));
+    const recordValue =
+      patternValue !== undefined && isAcceptedBySource(schema[RECORD_KEY_SOURCE], name, marked)
+        ? patternValue
+        : schema['additionalProperties'];
 
-    const parts = [
-      properties[name] ?? (matching.length === 0 ? schema['additionalProperties'] : undefined),
-      ...matching.map(([, part]) => part),
-    ];
+    const property = Object.hasOwn(properties, name) ? properties[name] : recordValue;
 
-    return parts.flatMap((part) => collectFields(part, child, [...path, name], marked));
+    return collectFields(property, child, [...path, name], marked);
   });
 }

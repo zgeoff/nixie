@@ -10,6 +10,7 @@ export interface MarkedSchema {
 
 // The key of a node that holds its place in the sources.
 export const SOURCE_KEY = 'source';
+export const RECORD_KEY_SOURCE = 'recordKeySource';
 
 export function buildMarkedSchema(schema: z.ZodType): MarkedSchema {
   const sources: z.core.$ZodType[] = [];
@@ -19,6 +20,10 @@ export function buildMarkedSchema(schema: z.ZodType): MarkedSchema {
     metadata: fieldMarks,
     override: (made) => {
       made.jsonSchema[SOURCE_KEY] = sources.push(made.zodSchema) - 1;
+
+      if (made.zodSchema instanceof z.ZodRecord && made.zodSchema.def.mode === 'loose') {
+        made.jsonSchema[RECORD_KEY_SOURCE] = sources.push(made.zodSchema.keyType) - 1;
+      }
     },
   });
 
