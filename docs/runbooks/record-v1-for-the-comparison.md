@@ -27,8 +27,8 @@ checkout.
    Expect: `Wrote`, with the paths of `v1-transcript.txt` and `v1-requests.json`.
 
    Then run the same command with `--check` after the path. On a busy machine v1 can log its events
-   in another order, so keep the recording only when a second run gives the same text. When the
-   check reports a difference, record again.
+   in another order, so keep the recording only when the check reports no difference. When it
+   reports one, record again.
 
    Expect: `v1 gives the recorded text.`
 
@@ -63,7 +63,7 @@ Check that v1 still gives the recorded text at the commit it was recorded from:
    ```
 
 2. Check out that commit in a worktree of its own, and install its dependencies. At any other commit
-   the check reports a difference, because the recording names its commit:
+   the check reports a difference, because the commit's hash is part of the recorded text:
 
    ```bash
    git worktree add --detach <v1_checkout> <recorded_commit>
@@ -78,8 +78,8 @@ Check that v1 still gives the recorded text at the commit it was recorded from:
    ```
 
    Expect: `v1 gives the recorded text.` On a busy machine v1 can log its events in another order,
-   and the check then reports a difference. Run it again. A difference that every run reports is
-   real.
+   and the check then reports a difference. Run it again. A difference that the check reports every
+   time is real.
 
 4. Remove the worktree:
 

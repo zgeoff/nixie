@@ -59,8 +59,8 @@ repo's owner accepts it. A difference that traces to no decision is a defect in 
 v1's half is a recording, so it goes out of date when the script changes or when v1 changes what it
 sends the model. Either change calls for a new recording, which the
 [runbook for recording v1](../runbooks/record-v1-for-the-comparison.md) makes. The recorder masks
-v1's random IDs, so two recordings of the same v1 commit match.
+v1's random IDs, which would otherwise differ between two recordings of the same v1 commit.
 
-Two drivers hold the script, one for v1 and one for v2, so a change to the script changes both
-drivers, the recording and the expected differences together. Without that, the comparison lines up
-two different conversations.
+Two drivers hold the script, one for v1 and one for v2. A change to the script needs a change to
+both drivers, the recording and the expected differences together. Without that, the comparison
+lines up two different conversations.
