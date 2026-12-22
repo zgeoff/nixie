@@ -65,6 +65,9 @@ export interface Message<V = unknown> {
   // null once something it copies was forgotten.
   readonly value: V | null;
   readonly atMs: number;
+
+  // The earliest time it may start a step, or null when it starts none.
+  readonly wakesAtMs: number | null;
   readonly from: Sender;
   readonly answers: string | null;
 
