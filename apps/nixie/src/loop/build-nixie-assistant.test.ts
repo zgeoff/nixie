@@ -522,6 +522,7 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
 test('it shows the model a skill fenced as outside text before the first call to a tool it covers', async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
+    { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
     { text: 'It is morning.' },
   ]);
 
@@ -534,12 +535,23 @@ test('it shows the model a skill fenced as outside text before the first call to
   await ctx.post('Is it time to water?');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.requests).toHaveLength(3);
   });
 
-  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
-    /<tool-result source=\\"untrusted\\" fence=\\"[0-9a-f]{12}\\">[^]*Water before nine\./u,
-  );
+  expect({
+    shown: JSON.stringify(ctx.requests[1]?.messages.at(-1)),
+    retried: ctx.requests[2]?.messages.at(-1),
+  }).toStrictEqual({
+    shown: expect.stringMatching(
+      /<tool-result source=\\"untrusted\\" fence=\\"[0-9a-f]{12}\\">[^]*Water before nine\./u,
+    ),
+    retried: expect.objectContaining({
+      role: 'result',
+      name: 'time_now',
+      isError: false,
+      text: expect.stringContaining('"nowMs"'),
+    }),
+  });
 });
 
 test('it tells the model a call that waited for you ran once you approve it, and lets it reply', async () => {
