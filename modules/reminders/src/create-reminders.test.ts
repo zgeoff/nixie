@@ -5,8 +5,8 @@ import type { Policy, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
+import { createReminders } from './create-reminders.ts';
 import { reminderIDInput } from './inputs/reminder-id-input.ts';
-import { reminders } from './reminders.ts';
 import { buildBenchFeature } from './test-utils/build-bench-feature.ts';
 import type { BenchReply } from './test-utils/build-bench-feature.ts';
 
@@ -25,7 +25,7 @@ async function setupTest() {
   const bench = buildBenchFeature();
   const timing = buildTimerBench(() => testHost);
 
-  const remind = reminders({
+  const remind = createReminders({
     deliver: (wired, item) => bench.receive(wired, bench.reply, item),
     readZone: () => 'Australia/Sydney',
     seesAll: (actor) => actor.id === 'owner',

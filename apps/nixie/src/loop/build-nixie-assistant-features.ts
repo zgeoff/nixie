@@ -14,7 +14,7 @@ import type {
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
-import { reminders } from '@heynixie/reminders';
+import { createReminders } from '@heynixie/reminders';
 import { skills } from '@heynixie/skills';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
@@ -102,7 +102,7 @@ export function buildNixieAssistantFeatures(
 
   const instructing = instructions(SESSION_PARTS);
 
-  const reminding = reminders({
+  const reminding = createReminders({
     deliver: inbox.deliverFrom('reminders'),
     readZone: options.zone,
     seesAll: (actor) => actor.id === actors.owner.id,

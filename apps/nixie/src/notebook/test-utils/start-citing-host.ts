@@ -2,7 +2,7 @@ import { conversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { reminders } from '@heynixie/reminders';
+import { createReminders } from '@heynixie/reminders';
 import { createRules } from '@heynixie/rules';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { buildNixieServices } from '../../start/build-nixie-services.ts';
@@ -19,7 +19,7 @@ export interface CitingHostOptions {
 export async function startCitingHost(options: CitingHostOptions) {
   const inbox = conversation();
 
-  const reminding = reminders({
+  const reminding = createReminders({
     deliver: inbox.deliverFrom('reminders'),
     readZone: () => 'UTC',
     seesAll: (actor) => actor.id === 'owner',

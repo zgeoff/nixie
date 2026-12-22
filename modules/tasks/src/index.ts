@@ -13,7 +13,7 @@ export { pickMissedRuns } from './schedule/pick-missed-runs.ts';
 export type { MissedRuns, MissedRunsFacts } from './schedule/pick-missed-runs.ts';
 export { parseTaskEvent } from './state/parse-task-event.ts';
 export type { TaskEvent } from './state/parse-task-event.ts';
-export { tasks } from './tasks.ts';
+export { createTasks } from './create-tasks.ts';
 export { toThreadID } from './to-thread-id.ts';
 
 export type {

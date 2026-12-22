@@ -2,14 +2,14 @@ import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
-import { reminders } from '../reminders.ts';
+import { createReminders } from '../create-reminders.ts';
 import { buildBenchFeature } from '../test-utils/build-bench-feature.ts';
 
 async function setupTest() {
   const bench = buildBenchFeature();
   const timing = buildTimerBench(() => testHost);
 
-  const remind = reminders({
+  const remind = createReminders({
     deliver: (wired, item) => bench.receive(wired, bench.reply, item),
     readZone: () => 'UTC',
     seesAll: () => true,

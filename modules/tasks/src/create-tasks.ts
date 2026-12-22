@@ -54,7 +54,7 @@ import type { TasksOptions, TasksScope, TasksTables } from './types.ts';
 
 // Background tasks, each a model loop thread whose capability reaches only the tools its start
 // names. A started task reports its final reply and ends; a job's task reports each run and rests.
-export function tasks(options: TasksOptions) {
+export function createTasks(options: TasksOptions) {
   const grantableTools = options.grantableTools ?? options.taskTools;
 
   const ungrantable = options.taskTools.filter(
