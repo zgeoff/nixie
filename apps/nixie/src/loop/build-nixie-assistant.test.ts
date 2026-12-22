@@ -1761,16 +1761,18 @@ test('it keeps no result with the words of a subject that was forgotten, written
 
   await ctx.forgetSubject('models.settings', rewrittenID);
 
+  const kept = await ctx.readTranscript();
+
   expect({
     isSameSubject: rewrittenID === settingsID,
     first: first.includes('"operation":"models.set-profile"'),
     second: second.includes('marker-quince'),
-    kept: await ctx.readTranscript(),
+    hasMarker: kept.includes('marker-'),
   }).toStrictEqual({
     isSameSubject: true,
     first: true,
     second: true,
-    kept: expect.not.stringMatching(/marker-/u),
+    hasMarker: false,
   });
 });
 
