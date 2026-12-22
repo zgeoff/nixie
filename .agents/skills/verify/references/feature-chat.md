@@ -128,3 +128,7 @@ bun verify browser snapshot --until-text 'forgotten'
 - After a fresh start, the model still reads in the first message how long ago the last turn and the
   user's last message were. When a tool call from before the fresh start ends later, such as one
   that waited for approval, the model still gets the result.
+- On `preview`, wait for the turn to end with
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`, and judge the reply by reading
+  it. When no reply stands under your message yet, run the command again. A preview runs no code, so
+  drive "Stop" with a program on `local` only.

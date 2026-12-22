@@ -99,6 +99,7 @@ function setupTest() {
   return {
     calls,
     page,
+    run: ctx,
     signIn: (reset: boolean) => runSignIn(ctx, { device: 'hallway tablet', reset }),
   };
 }
@@ -159,6 +160,29 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'hover Message',
       'snapshot',
       'GET /control/devices',
+    ],
+  });
+});
+
+test('#runSignIn takes the signed-in page as the proof on a preview, which has no harness', async () => {
+  const ctx = setupTest();
+
+  ctx.run.target = 'preview';
+
+  const signedIn = await ctx.signIn(false);
+
+  expect({ signedIn, calls: ctx.calls }).toStrictEqual({
+    signedIn: { enrolled: true, device: 'hallway tablet' },
+    calls: [
+      'goto /',
+      'snapshot',
+      'nixie enrol-code',
+      'type Device name=hallway tablet',
+      'type Enrolment code=K7Q2M-X9P4R',
+      'click Enrol',
+      'hover Message',
+      'hover Message',
+      'snapshot',
     ],
   });
 });
