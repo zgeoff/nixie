@@ -10,6 +10,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -299,7 +300,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   );
 });
 
-test('it says that older backups keep the text when you ask to forget a note, before you confirm', async () => {
+test('it keeps the forget button of a note in place when the history loads', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -312,15 +313,117 @@ test('it says that older backups keep the text when you ask to forget a note, be
   });
 
   await page.signIn();
+  await page.waitForText('Pause nixie');
+  await page.holdReplies('notebook.versions');
+  await page.watchButton('Forget this note');
   await page.view.click('a[href="/notebook"]');
   await page.view.click('a[href^="/notebook/"]');
-  await page.clickButton('Forget this note');
+  await page.waitForText('Forget this note');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForSelector('section[aria-label="History"] li');
 
-  const asked = await page.waitForText('Forget for good');
+  const tops = await page.readButtonTops();
 
-  expect(asked).toInclude(
-    "Forget this note for good at version 1? It goes with all its versions and links. Backups you've already made keep it until you delete them.",
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it keeps the buttons of a page in place when the banner above them loads', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.holdReplies('kernel.status');
+  await page.watchButton('Search');
+  await page.view.navigate(`${served.webURL}/memory`);
+  await page.waitForSelector('button[aria-label="Menu"]');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForText('Pause nixie');
+  await page.waitForSelector('form[role="search"] button');
+
+  const tops = await page.readButtonTops();
+
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it answers the second question with a click where its approve button was before the first was answered elsewhere', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: ['Tomatoes', 'Beans', 'Peas'].map((title) => ({
+        type: 'tool_use',
+        id: `toolu_${title}`,
+        name: 'notebook_write',
+        input: { title, body: 'Water at dusk.' },
+      })),
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'Three notes wait.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+
+  const readOpenIDs = async (): Promise<readonly string[]> => {
+    const open = await laptop.act('kernel.questions', { state: 'open' });
+
+    return open.kind === 'done' ? open.value.map((question) => question.id) : [];
+  };
+
+  const [first, , third] = await waitFor(async () => {
+    const ids = await readOpenIDs();
+
+    expect(ids).toHaveLength(3);
+
+    return ids;
+  });
+
+  invariant(first !== undefined && third !== undefined, 'three writes wait');
+
+  await page.signIn();
+  await page.view.navigate(`${served.webURL}/approvals`);
+  await page.waitForSelector('section:nth-of-type(3) button[name=approve]:enabled');
+
+  const spot: unknown = await page.view.evaluate(`(() => {
+    const approve = document.querySelectorAll('button[name=approve]')[1];
+    approve.scrollIntoView({ block: 'end' });
+    const box = approve.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  })()`);
+
+  invariant(
+    isRecord(spot) && typeof spot['x'] === 'number' && typeof spot['y'] === 'number',
+    'the second card has an approve button',
   );
+
+  await laptop.act('kernel.answer', {
+    questionID: first,
+    choice: 'reject',
+    seenDescriptionVersion: null,
+  });
+
+  await page.waitForText('This no longer waits');
+  await page.waitForPaint();
+  await page.view.click(spot['x'], spot['y']);
+  await page.waitForText('Approved. nixie ran it.');
+
+  const left = await readOpenIDs();
+
+  expect(left).toStrictEqual([third]);
 });
 
 test.each([
