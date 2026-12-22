@@ -95,6 +95,17 @@ async function setupTest() {
           payload: { text: 'the count said 3' },
         }),
       ),
+
+    // A shed log entry that keeps what an action returned for longer than the action does.
+    keep: (actionID: string) =>
+      testHost.write(shed, (tx) =>
+        tx.append({
+          kind: 'shed.log-written',
+          subject: tx.newSubject('shed.log'),
+          references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          payload: { text: 'the count said 3' },
+        }),
+      ),
     readExpired: (eventIDs: readonly string[]) =>
       testHost.read(shed, (tx) => tx.readExpired(eventIDs)),
     forget: (subject: SubjectRef) =>
@@ -181,6 +192,28 @@ test('it erases what quotes an expired result', async () => {
   const quotes = await ctx.readKindPayloads('shed.log-written');
 
   expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+});
+
+test('it leaves a copy that a feature kept of an expired result, until a forget of the action', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.count('north');
+
+  await ctx.keep(actionID);
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const expired = await ctx.readKindPayloads('shed.log-written');
+
+  await ctx.capability().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const forgotten = await ctx.readKindPayloads('shed.log-written');
+
+  expect({ expired, forgotten }).toStrictEqual({
+    expired: [{ kind: 'present', payload: { text: 'the count said 3' } }],
+    forgotten: [{ kind: 'erased', erasedAtMs: expect.any(Number) }],
+  });
 });
 
 test('it tells an event that quoted an expired result from one that was forgotten', async () => {
