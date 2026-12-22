@@ -36,18 +36,21 @@ test.each([
   expect(removed.status).toBe('fulfilled');
 });
 
-test('it names each container that Docker keeps, with the reason', async () => {
-  const ctx = setupTest();
+test.each([['the daemon is down'], ['a daemon upgrade is already in progress']])(
+  'it names each container that Docker keeps when %s',
+  async (reason) => {
+    const ctx = setupTest();
 
-  await ctx.writeDocker('echo "the daemon is down" >&2; exit 1');
+    await ctx.writeDocker(`echo "${reason}" >&2; exit 1`);
 
-  const [removed] = await Promise.allSettled([removeContainers(['ferns'], ctx.dockerPath)]);
+    const [removed] = await Promise.allSettled([removeContainers(['ferns'], ctx.dockerPath)]);
 
-  expect(removed).toMatchObject({
-    status: 'rejected',
-    reason: { message: expect.stringContaining('docker rm left ferns: the daemon is down') },
-  });
-});
+    expect(removed).toMatchObject({
+      status: 'rejected',
+      reason: { message: expect.stringContaining(`docker rm left ferns: ${reason}`) },
+    });
+  },
+);
 
 test('it gives up on a Docker that never answers', async () => {
   const ctx = setupTest();

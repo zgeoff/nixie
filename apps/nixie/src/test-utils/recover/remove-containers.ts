@@ -15,7 +15,10 @@ export async function removeContainers(
       const removed = await run([dockerPath, 'rm', '--force', name], { timeoutMs });
 
       invariant(
-        removed.exitCode === 0 || /no such container|is already in progress/iu.test(removed.stderr),
+        removed.exitCode === 0 ||
+          /no such container|removal of container \S+ is already in progress/iu.test(
+            removed.stderr,
+          ),
         `docker rm left ${name}: ${removed.stderr}`,
       );
     }),

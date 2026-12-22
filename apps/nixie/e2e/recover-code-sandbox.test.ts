@@ -125,10 +125,11 @@ test.each([
 
   const token = await ctx.nixie.enrol(first);
 
-  await Promise.all([
-    waitForKill(first, row.faultPoint),
-    ctx.post(ctx.nixie.connect(first, token)),
-  ]);
+  // the kill can cut the post too, and its own failure names the fault point
+  const posting = Promise.allSettled([ctx.post(ctx.nixie.connect(first, token))]);
+
+  await waitForKill(first, row.faultPoint);
+  await posting;
 
   await using second = await ctx.start(null);
 
