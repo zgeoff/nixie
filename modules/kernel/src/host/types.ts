@@ -1,6 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
-import type { EventEnvelope, JsonValue, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -13,7 +13,6 @@ import type {
   ForgetResult,
   Hold,
   IDSource,
-  Impact,
   InputOf,
   Issue,
   Operation,
@@ -32,56 +31,11 @@ import type {
 } from '../types.ts';
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
 import type { Outbox } from './outbox/types.ts';
+import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
 
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
-
-// ---------------------------------------------------------------------------------------------
-// Policy and rulings.
-export type Check =
-  | { readonly kind: 'new' }
-  | {
-      readonly kind: 'answer';
-      readonly questionID: QuestionID;
-      readonly answeredBy: Actor;
-      readonly presence: Presence | null;
-      readonly atMs: number;
-    }
-  | {
-      readonly kind: 'attempt';
-      readonly sendID: SendID;
-      readonly attempt: number;
-      readonly answeredAtMs: number | null;
-    };
-
-export interface PolicyInput {
-  readonly check: Check;
-  readonly actor: Actor;
-  readonly operation: string;
-  readonly input: unknown;
-  readonly inputDigest: string;
-
-  // The input fields the operation marks as content, or null when it marks none.
-  readonly contentArgs: readonly string[] | null;
-  readonly impact: Impact;
-  readonly effects: readonly Effect[];
-  readonly cause: readonly SubjectRef[];
-  readonly presence: Presence | null;
-  readonly atMs: number;
-}
-
-export interface RulingReason {
-  readonly text: string;
-  readonly credits: readonly { readonly item: SubjectRef; readonly version: number }[];
-  readonly detail?: JsonValue;
-}
-
-export type Ruling =
-  | { readonly kind: 'allow'; readonly reason: RulingReason }
-  | { readonly kind: 'deny'; readonly reason: RulingReason }
-  | { readonly kind: 'ask'; readonly reason: RulingReason; readonly expiresAtMs?: number };
-
-export type Policy = WiredReadPort<[input: PolicyInput], Ruling>;
+export type * from './policy/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Action results. One shape for every surface.
@@ -98,6 +52,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly refusal: Refusal;
       readonly sentence?: string;
+      readonly isPrivate?: true;
     }
   | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
   | {
@@ -139,7 +94,12 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
   | { readonly kind: 'unreachable'; readonly operation: string }
   | { readonly kind: 'revoked'; readonly cause: SubjectRef }
-  | { readonly kind: 'failed'; readonly actionID: ActionID; readonly reason: string }
+  | {
+      readonly kind: 'failed';
+      readonly actionID: ActionID;
+      readonly reason: string;
+      readonly isPrivate?: true;
+    }
 
   // The host stopped the action before it committed. hasBegun is true once prepare had started,
   // so work it did outside the store may have run; false means nothing of the action ran.

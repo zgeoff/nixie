@@ -327,13 +327,19 @@ function buildPost(broken: BrokenWait[]) {
   const feature = post.feature({
     operations: {
       'post.collect': post.operation({
-        description: 'Collects the kept pictures.',
+        description: 'Collects the kept pictures, and fails when it is given none.',
         input: collectInput,
         output: collected,
         impact: () => impact,
         describe: () => ({ sentence: 'Collect the pictures', fields: [] }),
         isPrivate: (input) => input.isPrivate,
-        apply: (_tx, input) => Promise.resolve(done({ pictures: input.pictures })),
+        apply: (_tx, input) => {
+          if (input.pictures.length === 0) {
+            throw new Error('the shelf at the harbour is bare');
+          }
+
+          return Promise.resolve(done({ pictures: input.pictures }));
+        },
       }),
     },
   });

@@ -74,7 +74,9 @@ function isPrivateResult(result: ActionResult): boolean {
       { kind: 'done' },
       { kind: 'sending' },
       { kind: 'sent' },
-      (valued) => valued.isPrivate === true,
+      { kind: 'refused' },
+      { kind: 'failed' },
+      (marked) => marked.isPrivate === true,
     )
     .otherwise(() => false);
 }

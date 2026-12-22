@@ -153,6 +153,62 @@ test('it keeps what a private late result returned out of the message, and opens
   });
 });
 
+test('it keeps why a private call failed once you approved it out of the message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveLate([], true);
+
+  const stored = await ctx.readStoredMessages();
+
+  expect(stored).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        type: 'threads.lateResult',
+        value: {
+          key: null,
+          operation: 'post.collect',
+          result: {
+            kind: 'failed',
+            actionID: expect.any(String),
+            reason: 'The reason is private.',
+            isPrivate: true,
+          },
+          question: { shortID: expect.any(String), approvedAtMs: expect.any(Number) },
+        },
+      },
+    },
+  ]);
+});
+
+test('it keeps why a private call was refused out of the message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tellLate({
+    kind: 'refused',
+    actionID: toTagged('action-1'),
+    refusal: { note: 'the harbour key is bent' },
+    sentence: 'The harbour key is bent.',
+    isPrivate: true,
+  });
+
+  const stored = await ctx.readStoredMessages();
+
+  expect(stored).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        type: 'threads.lateResult',
+        value: {
+          key: null,
+          operation: 'post.collect',
+          result: { kind: 'refused', actionID: 'action-1', refusal: null, isPrivate: true },
+        },
+      },
+    },
+  ]);
+});
+
 test('it keeps why a private send failed out of the message', async () => {
   const ctx = await setupTest();
 

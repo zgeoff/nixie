@@ -117,6 +117,13 @@ function toSharedResult(result: ActionResult): ActionResult {
       ...sent,
       outcome: { ...sent.outcome, reason: PRIVATE_REASON },
     }))
+    .with({ kind: 'refused', isPrivate: true }, (refused) => ({
+      kind: 'refused',
+      actionID: refused.actionID,
+      refusal: null,
+      isPrivate: true,
+    }))
+    .with({ kind: 'failed', isPrivate: true }, (failed) => ({ ...failed, reason: PRIVATE_REASON }))
     .otherwise(() => result);
 }
 

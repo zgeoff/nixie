@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { toTagged } from '@zgeoff/std';
-import type { ActionID, AnswerResult, QuestionID } from '../../types.ts';
+import type { ActionID, ActionResult, AnswerResult, QuestionID } from '../../types.ts';
 import { buildSharedAnswerResult } from './build-shared-answer-result.ts';
 
 test('it withholds the value of a private result the answer ran', () => {
@@ -49,6 +49,55 @@ test("it withholds a private value in a closed question's result", () => {
       outcome: { kind: 'done', sent: null, confirmedBy: null },
       isPrivate: true,
     },
+  });
+});
+
+test.each<[string, ActionResult, ActionResult]>([
+  [
+    'failed',
+    {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('a-1'),
+      reason: 'the gate key is bent',
+      isPrivate: true,
+    },
+    {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('a-1'),
+      reason: 'The reason is private.',
+      isPrivate: true,
+    },
+  ],
+  [
+    'was refused',
+    {
+      kind: 'refused',
+      actionID: toTagged<ActionID>('a-1'),
+      refusal: { note: 'the gate key is bent' },
+      sentence: 'The gate key is bent.',
+      isPrivate: true,
+    },
+    { kind: 'refused', actionID: toTagged<ActionID>('a-1'), refusal: null, isPrivate: true },
+  ],
+  [
+    'failed to send',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a-1'),
+      outcome: { kind: 'failed', reason: 'the gate key is bent' },
+      isPrivate: true,
+    },
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a-1'),
+      outcome: { kind: 'failed', reason: 'The reason is private.' },
+      isPrivate: true,
+    },
+  ],
+])('it withholds why a private action %s', (_, result, shown) => {
+  expect(buildSharedAnswerResult({ kind: 'answered', result })).toStrictEqual({
+    kind: 'answered',
+    result: shown,
   });
 });
 

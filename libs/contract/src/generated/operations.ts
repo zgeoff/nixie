@@ -631,6 +631,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -766,6 +767,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -795,6 +797,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -930,6 +933,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -1081,6 +1085,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly refusal: unknown;
                 readonly sentence?: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'denied';
@@ -1216,6 +1221,7 @@ export interface Operations {
                 readonly kind: 'failed';
                 readonly actionID: string;
                 readonly reason: string;
+                readonly isPrivate?: true;
               }
             | {
                 readonly kind: 'stopped';
@@ -1483,6 +1489,7 @@ export interface Operations {
             readonly actionID: string;
             readonly refusal: unknown;
             readonly sentence?: string;
+            readonly isPrivate?: true;
           }
         | {
             readonly kind: 'denied';
@@ -1618,6 +1625,7 @@ export interface Operations {
             readonly kind: 'failed';
             readonly actionID: string;
             readonly reason: string;
+            readonly isPrivate?: true;
           }
         | {
             readonly kind: 'stopped';
