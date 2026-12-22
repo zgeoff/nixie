@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 import { pickRunOperations } from './pick-run-operations.ts';
 
+test('it keeps what the context of a task runs, beside its choice', () => {
+  const picked = pickRunOperations(
+    { actions: ['web.get'], isOngoing: false, kept: ['memory.context'] },
+    ['web.get', 'notebook.read', 'memory.context'],
+  );
+
+  expect(picked).toStrictEqual(['web.get', 'memory.context']);
+});
+
 test.each([
   {
     title: 'everything but its own end to a one-off that was given everything',

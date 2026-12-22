@@ -64,6 +64,10 @@ export interface CreateTasksOptions {
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
 
+  // The operations a task's context sources run, such as the one that reads memory. A task keeps them
+  // whatever it was given.
+  readonly contextOperations?: readonly string[];
+
   // The user's configured name, such as your human.
   readonly ownerName: string;
   readonly priceAnswer: PriceAnswer;

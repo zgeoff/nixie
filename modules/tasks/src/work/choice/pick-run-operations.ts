@@ -6,8 +6,9 @@ export interface RunChoice {
   readonly actions: readonly string[] | null;
   readonly isOngoing: boolean;
 
-  // What the column calls the servers' tools it was given some of.
-  readonly brought?: readonly string[];
+  // What it keeps beside its choice: what its context sources run, and what the column calls the
+  // servers' tools it was given some of.
+  readonly kept?: readonly string[];
 }
 
 // The exact operations and triggers one run gets, out of those its thread may have. Time's and tasks'
@@ -19,7 +20,7 @@ export function pickRunOperations(choice: RunChoice, allowed: readonly string[])
     return allowed.filter((name) => choice.isOngoing || name !== END_TASK_OPERATION);
   }
 
-  const kept = [...actions, ...KEPT_AREAS, ...(choice.brought ?? [])];
+  const kept = [...actions, ...KEPT_AREAS, ...(choice.kept ?? [])];
 
   return allowed.filter(
     (name) => (choice.isOngoing || name !== END_TASK_OPERATION) && isCovered(kept, name),

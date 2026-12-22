@@ -39,7 +39,10 @@ export async function writeRunOpened(
     {
       actions,
       isOngoing: task.is_ongoing === 1,
-      brought: onlyUses.map((limit) => toBroughtReach(limit.type)),
+      kept: [
+        ...(parts.options.contextOperations ?? []),
+        ...onlyUses.map((limit) => toBroughtReach(limit.type)),
+      ],
     },
     [...allowed.operations, ...allowed.triggers],
   );
