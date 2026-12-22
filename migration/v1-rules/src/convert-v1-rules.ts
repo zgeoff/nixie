@@ -30,9 +30,9 @@ type RuleRead =
     }
   | Exclude<V2RuleRead, { kind: 'rule' }>;
 
-// Converts each v1 rule in force to a rules.change write for the assistant, denies first, then
-// asks, then allows. v1 takes the strictest matching rule whatever their order, and so does v2. An
-// ask or a deny v2 can't hold refuses the import, since the starter rules would allow what it stopped.
+// Converts each v1 rule in force to rules.change writes, for the assistant and the host's log export,
+// denies first, then asks, then allows; v1 and v2 both take the strictest match in any order. An ask
+// or a deny v2 can't hold refuses the import, since the starter rules would allow what it stopped.
 export function convertV1Rules(source: V1RuleSource, context: ConversionContext): V1RuleConversion {
   const read: { readonly id: string; readonly ruling: string; readonly result: RuleRead }[] = [];
   const refusals: Refusal[] = [];
