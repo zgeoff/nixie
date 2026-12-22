@@ -48,9 +48,9 @@ metadata:
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
 - Put the image check, which the images job in `main.yml` runs, and the check of the preview recipe
-  in `apps/nixie/src/image/`, though `ci-design` puts step scripts under `scripts/<job>/`. Each
-  check signs a device in and reads its operations through the distribution's own API, and a root
-  script that imported a package's source would cross a package boundary.
+  in `apps/nixie/src/image/`, though under `ci-design` you'd put step scripts in `scripts/<job>/`.
+  Each check signs a device in and reads its operations through the distribution's own API, and a
+  root script that imported a package's source would cross a package boundary.
 
 ## Releases
 

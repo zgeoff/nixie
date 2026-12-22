@@ -23,10 +23,10 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
 1. Run `bun verify use --target preview`.
 2. Run `bun verify attach`. Expect: `ok: true`.
 3. When `attach` fails with `error.code` `environment`, read its message:
-   - No preview comment yet, or a link that is not ready: the preview is building. Run `attach`
-     again each minute. After 15 minutes from the first `attach`, tell your caller the preview never
-     built.
-   - A missing variable: go back to [Set it up](#set-it-up).
+   - When there is no preview comment yet, or its link is not ready, the preview is building. Run
+     `attach` again each minute. After 15 minutes from the first `attach`, tell your caller the
+     preview never built.
+   - When a variable is missing, go back to [Set it up](#set-it-up).
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
    and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
