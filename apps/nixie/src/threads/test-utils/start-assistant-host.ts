@@ -388,6 +388,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     attempt,
     settle: () => waitForQuiet(),
 
+    // Every byte of the store, as text.
+    readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
+
     // Moves the time on, and lets nixie finish what came due.
     pass: async (durationMs: number) => {
       clock.advance(durationMs);

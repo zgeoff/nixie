@@ -25,8 +25,8 @@ A package imports only the layers its edges allow, as [the code layout](code-lay
 | Layer        | Kind         | Holds                                                                                                                                          |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit |
-| Core tier    | core         | storage, the event log, search, versions, settings and secrets, each a mechanism that names no feature                                         |
-| Agent layer  | core         | the model loop that runs each thread, and the contracts between a thread, the loop and the model's tools                                       |
+| Core tier    | core         | storage, the event log, threads, timers, files, sandboxes, search, versions, settings and secrets, each a mechanism that names no feature      |
+| Agent layer  | core         | the model loop that runs a feature's threads, and its contracts for context, the model's tools and harnesses                                   |
 | Feature      | feature      | one domain's operations, tables, projections and workers                                                                                       |
 | Adapter      | adapter      | one outside system behind a port that a feature or the core tier declares                                                                      |
 | Distribution | distribution | the features it installs, the wiring between them, its policy, its configuration, and what it serves to the model and to clients               |
@@ -227,6 +227,15 @@ kernel rolls back only those writes and hands the declined value to the caller.
 To bring outside input into a feature that has no operation for it, give the feature a write port,
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
 and records no action, so no capability and no model tool reaches it.
+
+To send a message to a thread that another feature owns, such as a reminder's into the conversation,
+list `threads.messages.use` from `@heynixie/threads` in the feature's `uses`, with each message type
+it sends, and call the use's `deliver` in the transaction that has something to say. The threads
+service keeps the message, wakes the thread and brings each message to it once, across a crash too.
+To have a model run a feature's own threads, as the conversation and tasks do, list
+`agent.modelThreads.use` from `@heynixie/agent`, with the hooks that hear each reply and each end of
+a turn. To start work at a time or on another feature's news, list `threads.triggers.use`, which
+waits on a trigger by its name.
 
 To make a feature's records searchable, list `search.use({ declarations })` from `@heynixie/search`
 in the feature's `uses`, naming its event kinds and the text each gives for keywords and meaning.

@@ -126,9 +126,6 @@ export type LoopRecord = RecordBase &
         // The call ended the turn, as the silent end does.
         readonly endsTurn: boolean;
 
-        // A stopped call that the host stopped before any of it ran, so it may run again.
-        readonly isUnstarted: boolean;
-
         // The short ID of the question that the user was asked first, left out when none was.
         readonly questionShortID?: string;
       }
@@ -148,9 +145,6 @@ export type LoopRecord = RecordBase &
 
         // The turn leaves the model's transcript: it only woke, and ended silently with no word.
         readonly omitted: boolean;
-
-        // The message that told the user why the turn failed, left out when none did.
-        readonly noticeID?: string;
       }
     | {
         readonly kind: 'compacted';

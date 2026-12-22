@@ -15,7 +15,7 @@ test.each([
     'an alias that keeps a task tool name apart',
     [
       { operation: 'tasks.send', toolName: 'tasks_message' },
-      { operation: 'tasks.start', toolName: undefined },
+      { operation: 'tasks.create', toolName: undefined },
     ],
     [],
   ],

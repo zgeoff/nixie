@@ -55,8 +55,8 @@ export const LOST_RESULT_TEXTS = [
 ] as const;
 
 export const DEFAULT_LOOP_SETTINGS = {
-  everyMs: 60_000,
-  backOffMs: 500,
+  minRecheckMs: 500,
+  maxRecheckMs: 60_000,
   contextWindow: 200_000,
   compactionThreshold: 0.8,
   headsUp: 0.7,

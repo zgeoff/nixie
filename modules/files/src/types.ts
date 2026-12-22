@@ -99,18 +99,15 @@ export interface GiveRefusal {
   readonly fileID: string;
 }
 
-// Returns why nothing was given, or null. A refusal rolls back what the give wrote, so the caller
-// delivers nothing of the message.
-export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRefusal | null>;
-
-// Hands on the files that a message's schema marks with field.file(), as a give does.
+// Hands on the files that a message's schema marks with field.file().
 export interface GiveMarkedRequest extends Omit<GiveRequest, 'fileIDs'> {
   // The schema the message was parsed by, and the value it gave.
   readonly schema: z.ZodType;
   readonly value: unknown;
 }
 
-// Gives nothing and returns null for a value that names no file.
+// Returns why nothing was given, or null, as for a value that names no file. A refusal rolls back what
+// was written, so the caller delivers nothing of the message.
 export type GiveMarkedFiles = (
   wired: WiredTx,
   request: GiveMarkedRequest,

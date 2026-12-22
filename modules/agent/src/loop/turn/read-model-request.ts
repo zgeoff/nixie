@@ -12,10 +12,10 @@ import type { OpenedPayloads, StepRun } from './types.ts';
 export async function readModelRequest(run: StepRun): Promise<ModelRequest> {
   const plan: RequestPlan = {
     threadID: run.thread.threadID,
-    system: run.thread.system ?? run.runtime.system,
+    system: run.runtime.system,
     tools: [
       ...run.surface.specs(),
-      ...(run.thread.canEndSilently === true ? [SILENT_END_TOOL] : []),
+      ...(run.thread.idleWake === undefined ? [] : [SILENT_END_TOOL]),
     ],
     settings: run.runtime.settings,
     timeZone: run.runtime.timeZone,

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { GateDecision, GateQuery, Thread, ToolUse } from '@heynixie/agent';
+import type { GateDecision, GateQuery, ToolHolder, ToolUse } from '@heynixie/agent';
 import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Policy, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -316,12 +316,9 @@ async function setupTest() {
 
   const controller = new AbortController();
 
-  const openThread = (reach: readonly (keyof typeof garden.operations)[]): Thread => ({
+  const openThread = (reach: readonly (keyof typeof garden.operations)[]): ToolHolder => ({
     threadID: 'thread-1',
     capability: testHost.capability(reach),
-    read: () => Promise.reject(new Error('a tool surface reads no messages')),
-    deliver: () => Promise.reject(new Error('a tool surface delivers nothing')),
-    receiptType: 'garden.receipt',
   });
 
   const outcomeOptions = {
@@ -877,7 +874,6 @@ test('it returns stopped and runs nothing when the use is stopped first', async 
     isError: true,
     sources: [],
     isPrivate: false,
-    hasBegun: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);

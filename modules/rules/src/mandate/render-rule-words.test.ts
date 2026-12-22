@@ -43,11 +43,11 @@ test.each<[string, WordedRule, string]>([
     {
       ruling: 'allow',
       cause: ['tasks.run'],
-      subjects: [{ type: 'tasks.job', id: 'job-1' }],
+      subjects: [{ type: 'tasks.task', id: 'job-1' }],
       uses: [{ type: 'skills.skill', in: ['skl_ab12'] }],
       actors: ['assistant'],
     },
-    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.job job-1`, every thing it uses is `skills.skill` `skl_ab12` and the actor is `assistant`.',
+    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1`, every thing it uses is `skills.skill` `skl_ab12` and the actor is `assistant`.',
   ],
   [
     'checks',

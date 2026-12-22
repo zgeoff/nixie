@@ -3,7 +3,7 @@ import type { ThreadMessage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { threads } from '@heynixie/threads';
-import type { Message } from '@heynixie/threads';
+import type { GiveFiles, Message } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createConversation } from '../chat/create-conversation.ts';
 import { pickMessageText } from '../chat/operations/pick-message-text.ts';
@@ -21,6 +21,9 @@ export interface TestConversationOptions {
 
   // The user's zone. Left out, UTC.
   readonly zone?: string;
+
+  // Gives a message's files to the thread it goes to. Left out, each is given.
+  readonly giveFiles?: GiveFiles;
 
   // The time a wait counts from, while an import sets it.
   readonly readCarriedAfterMs?: () => number | null;
@@ -85,7 +88,7 @@ export function createTestConversation(options: TestConversationOptions) {
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,
     wakeLimit: { times: 20, tells: CONVERSATION_THREAD_ID },
-    giveFiles: () => Promise.resolve(null),
+    giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 
   return {

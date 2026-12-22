@@ -7,7 +7,6 @@ import type { LoopRecord } from '../state/types.ts';
 import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { findCursor } from './find-cursor.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
@@ -20,7 +19,6 @@ import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runCutCall } from './run-cut-call.ts';
 import { runFreshUnread } from './run-fresh-unread.ts';
-import { runInboxRead } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runSkippedCall } from './run-skipped-call.ts';
@@ -35,15 +33,12 @@ import type {
   Moved,
   StepRun,
   StepRuntime,
-  ThreadStep,
   WorkContext,
 } from './types.ts';
 import { writeAnswer } from './write-answer.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 import { writeTurnEnd } from './write-turn-end.ts';
-
-const MAX_STEPS_PER_ROUND = 100;
 
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
@@ -58,29 +53,22 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'wait',
 ]);
 
-export interface ThreadRoundEnd {
+export interface ThreadWorkEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
-
-  // Whether the work moved the thread on, so what it committed may let another thread go on. False
-  // when an open turn needs a recheck, so a stopped tool use never runs again before its back-off.
-  readonly hasMoved: boolean;
 }
 
-// Runs steps on one thread until it waits: for a new message, for a retry, or for the host to stop.
+// Runs one thread until it waits: for a new message, for a retry, or for the host to stop.
 // Each step reads the records again, so it goes on from whatever the step before it committed.
 export async function runThreadWork(
   ctx: WorkContext,
   runtime: LoopRuntime,
   thread: LoopThread,
-): Promise<ThreadRoundEnd> {
+): Promise<ThreadWorkEnd> {
   const surface = runtime.tools(thread);
   const threadStep = thread.step;
 
-  // A step of the threads service lasts until its thread waits.
-  const maxSteps = threadStep === undefined ? MAX_STEPS_PER_ROUND : Infinity;
-
-  for (let count = 0; count < maxSteps && !ctx.signal.aborted; count += 1) {
+  while (!ctx.signal.aborted) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
       nowMs: tx.nowMs,
@@ -88,34 +76,18 @@ export async function runThreadWork(
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
-    const model = turn === null ? null : await runtime.modelFor(thread);
+    const model = turn === null ? null : await runtime.readModel();
     const stepRuntime = buildStepRuntime(runtime, model);
 
-    const facts = {
+    let step = pickStep(records, {
       settings: stepRuntime.settings,
       hasContext: runtime.context.length > 0,
-      hasHeadsUp: thread.hasHeadsUp === true,
-      keepsRetrying: thread.keepsRetrying === true,
-      newMessageID: threadStep === undefined ? null : findJoinedMessageID(turn?.records ?? []),
-      requestLimit:
-        thread.requestLimit === undefined
-          ? stepRuntime.settings.maxRequestsPerTurn
-          : thread.requestLimit,
+      isLasting: threadStep.isLasting,
+      newMessageID: findJoinedMessageID(turn?.records ?? []),
+      requestLimit: threadStep.isLasting ? null : stepRuntime.settings.maxRequestsPerTurn,
       scopeID: thread.scopeID ?? null,
-      isScopeStrict: threadStep !== undefined,
       nowMs: read.nowMs,
-    };
-
-    const first = pickStep(records, facts);
-
-    // Only a wait in an open turn asks whether a message waits, so idle work reads nothing more.
-    let step =
-      threadStep === undefined && first.kind === 'wait' && facts.keepsRetrying && model !== null
-        ? pickStep(records, {
-            ...facts,
-            newMessageID: await readNewestMessageID(ctx, thread, records),
-          })
-        : first;
+    });
 
     const run: StepRun = {
       ctx,
@@ -128,10 +100,10 @@ export async function runThreadWork(
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
 
-    if (threadStep !== undefined && turn !== null && JOINED_STEPS.has(step.kind)) {
+    if (turn !== null && JOINED_STEPS.has(step.kind)) {
       const isFresh = hasStartedFresh(turn.records);
 
-      const isMoved = await runJoiningUnread(run, threadStep, turn, { isFresh, isStuck });
+      const isMoved = await runJoiningUnread(run, turn, { isFresh, isStuck });
 
       if (isMoved && !isFresh) {
         continue;
@@ -143,8 +115,8 @@ export async function runThreadWork(
       }
     }
 
-    if (threadStep !== undefined && turn !== null) {
-      const known = resolveKnownTurn(threadStep, thread.threadID, turn);
+    if (turn !== null) {
+      const known = resolveKnownTurn(thread, turn);
 
       sendRetryUpdate(run, known, step, turn.records);
 
@@ -154,17 +126,14 @@ export async function runThreadWork(
       }
 
       if (step.kind === 'request' && known.isCut) {
-        await runTaskState(run, threadStep, turn);
+        await runTaskState(run, turn);
 
         known.isCut = false;
         continue;
       }
     }
 
-    const recheckMs =
-      threadStep === undefined
-        ? runtime.settings.backOffMs
-        : pickRecheckMs(records, read.nowMs, runtime.settings);
+    const recheckMs = pickRecheckMs(records, read.nowMs, runtime.settings);
 
     // A thread with no model may get one with no commit, even while its turn waits to retry.
     if (model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind))) {
@@ -174,27 +143,24 @@ export async function runThreadWork(
     const moved = await runStep(run, step);
 
     if (moved === 'recheck') {
-      const ended = await endForRecheck(ctx, recheckMs);
-
-      // A task's thread is unavailable right after the turn that ended the task.
-      return { ...ended, hasMoved: step.kind === 'idle' && count > 0 };
+      return endForRecheck(ctx, recheckMs);
     }
 
     if (moved === 'wait') {
       // An interrupted step opens no turn, so the next one looks at once at what came since.
-      if (step.kind !== 'wait' && threadStep?.isInterrupted() === true) {
-        return { nextAtMs: read.nowMs, hasMoved: count > 0 };
+      if (step.kind !== 'wait' && threadStep.isInterrupted()) {
+        return { nextAtMs: read.nowMs };
       }
 
       const nextAtMs =
         step.kind === 'wait' ? step.untilMs : pickIdleWakeAtMs(read.records, thread.idleWake);
 
-      return { nextAtMs, hasMoved: count > 0 };
+      return { nextAtMs };
     }
   }
 
-  // Steps may be left over, so the thread is due now.
-  return { nextAtMs: ctx.atMs, hasMoved: true };
+  // The work was cut short, so the thread is due now.
+  return { nextAtMs: ctx.atMs };
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
@@ -218,43 +184,6 @@ function findJoinedMessageID(turn: readonly LoopRecord[]): string | null {
   return joined?.kind === 'input' && !joined.wake ? joined.messageID : null;
 }
 
-const NEW_MESSAGE_PAGE = 100;
-
-// Pages the thread's messages past the turn's cursor for the newest one the turn can answer, in
-// the thread's own order. The assistant's own replies sit past the cursor too, and count for none.
-async function readNewestMessageID(
-  ctx: WorkContext,
-  thread: LoopThread,
-  records: readonly LoopRecord[],
-): Promise<string | null> {
-  let after = findCursor(records);
-  let newest: string | null = null;
-
-  while (true) {
-    const pageAfter = after;
-
-    const page = await ctx.write((tx) => thread.read(tx.wired, pageAfter, NEW_MESSAGE_PAGE));
-
-    if (page.kind === 'unavailable') {
-      return newest;
-    }
-
-    const inputs = page.messages.filter(
-      (message) => message.from !== 'assistant' && message.text !== null,
-    );
-
-    newest = inputs.at(-1)?.messageID ?? newest;
-
-    const last = page.messages.at(-1);
-
-    if (last === undefined || page.messages.length < NEW_MESSAGE_PAGE) {
-      return newest;
-    }
-
-    after = last.messageID;
-  }
-}
-
 interface JoinFacts {
   readonly isFresh: boolean;
   readonly isStuck: boolean;
@@ -262,21 +191,18 @@ interface JoinFacts {
 
 // Reads what came since the turn opened, and returns whether it changes what the turn does next. A
 // message for the next transcript changes nothing while the turn goes on.
-function runJoiningUnread(
-  run: StepRun,
-  step: ThreadStep,
-  turn: OpenTurn,
-  facts: JoinFacts,
-): Promise<boolean> {
+function runJoiningUnread(run: StepRun, turn: OpenTurn, facts: JoinFacts): Promise<boolean> {
   if (!facts.isFresh) {
-    return runUnreadJoin(run, step, turn.turnID);
+    return runUnreadJoin(run, turn.turnID);
   }
 
-  return facts.isStuck ? runFreshUnread(run, step) : Promise.resolve(false);
+  return facts.isStuck ? runFreshUnread(run) : Promise.resolve(false);
 }
 
 // What this process knows of the open turn, from the records when it meets the turn first.
-function resolveKnownTurn(step: ThreadStep, threadID: string, turn: OpenTurn): KnownTurn {
+function resolveKnownTurn(thread: LoopThread, turn: OpenTurn): KnownTurn {
+  const threadID = thread.threadID;
+  const step = thread.step;
   const known = step.knownTurns.get(threadID);
 
   if (known?.turnID === turn.turnID) {
@@ -291,21 +217,21 @@ function resolveKnownTurn(step: ThreadStep, threadID: string, turn: OpenTurn): K
 }
 
 // How long until the next look at a turn that waits for a model: as long as it has waited so far,
-// within the back-off and the polling interval.
+// between the shortest and the longest wait.
 function pickRecheckMs(
   records: readonly LoopRecord[],
   nowMs: number,
-  settings: Pick<LoopSettings, 'backOffMs' | 'everyMs'>,
+  settings: Pick<LoopSettings, 'minRecheckMs' | 'maxRecheckMs'>,
 ): number {
   const waitedMs = nowMs - (records.at(-1)?.atMs ?? nowMs);
 
-  return Math.min(Math.max(waitedMs, settings.backOffMs), settings.everyMs);
+  return Math.min(Math.max(waitedMs, settings.minRecheckMs), settings.maxRecheckMs);
 }
 
-async function endForRecheck(ctx: WorkContext, backOffMs: number): Promise<ThreadRoundEnd> {
-  const nextAtMs = await readRecheckAtMs(ctx, backOffMs);
+async function endForRecheck(ctx: WorkContext, recheckMs: number): Promise<ThreadWorkEnd> {
+  const nextAtMs = await readRecheckAtMs(ctx, recheckMs);
 
-  return { nextAtMs, hasMoved: false };
+  return { nextAtMs };
 }
 
 function runStep(run: StepRun, step: Step): Promise<Moved> {
@@ -364,29 +290,25 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 }
 
 // With no turn open, a thread that has idled past its wait gets a wake first, and the next step
-// reads the records again, so its inbox read opens the woken turn.
+// reads the records again and opens the woken turn.
 async function runIdle(run: StepRun): Promise<Moved> {
   const idleWake = run.thread.idleWake;
-  const threadStep = run.thread.step;
 
-  if (threadStep?.isInterrupted() === true) {
+  if (run.thread.step.isInterrupted()) {
     return 'wait';
   }
 
-  const runInbox = () =>
-    threadStep === undefined ? runInboxRead(run) : runUnreadTurn(run, threadStep);
-
   if (idleWake === undefined) {
-    return runInbox();
+    return runUnreadTurn(run);
   }
 
   const isWoken = await run.ctx.write((tx) => writeIdleWake(tx, run.thread.threadID, idleWake));
 
-  return isWoken ? 'continue' : runInbox();
+  return isWoken ? 'continue' : runUnreadTurn(run);
 }
 
 async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null): Promise<Moved> {
-  const known = run.thread.step?.knownTurns.get(run.thread.threadID);
+  const known = run.thread.step.knownTurns.get(run.thread.threadID);
   const unkept = pickUnkeptAnswer(known?.unkept ?? null, run.records);
 
   if (known !== undefined && unkept !== null) {

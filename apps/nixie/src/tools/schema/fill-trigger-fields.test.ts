@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Thread } from '@heynixie/agent';
+import type { ToolHolder } from '@heynixie/agent';
 import { defineFeature, done, field } from '@heynixie/kernel';
 import type { Feature, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -189,12 +189,9 @@ async function setupTest() {
     triggers: (threadID) => listed.get(threadID) ?? [],
   });
 
-  const thread: Thread = {
+  const thread: ToolHolder = {
     threadID: 'home/1',
     capability: first.capability(['home.plan']),
-    read: () => Promise.reject(new Error('a tool surface reads no messages')),
-    deliver: () => Promise.reject(new Error('a tool surface delivers nothing')),
-    receiptType: 'home.receipt',
   };
 
   const tools = surface(thread);

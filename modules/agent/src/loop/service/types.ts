@@ -24,7 +24,7 @@ import type {
   TurnFailure,
 } from '../../types.ts';
 import type { Outage } from '../turn/types.ts';
-import type { LoopModel, ModelLoop, ModelRetry, WriteUpdate } from '../types.ts';
+import type { LoopFeature, LoopModel, ModelRetry, WriteUpdate } from '../types.ts';
 
 // The thread that reads a message.
 export interface MessageReader {
@@ -92,8 +92,8 @@ export interface AgentOptions<Profile> {
   readonly outage: Outage | null;
 }
 
-export interface AgentService extends Service<typeof AGENT_SERVICE, ModelLoop['feature']> {
-  readonly owner: ModelLoop['feature'];
+export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature> {
+  readonly owner: LoopFeature;
 
   // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
   readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;

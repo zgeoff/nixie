@@ -24,8 +24,10 @@ Each entry of the expected differences lists its parts. Each part pins its exact
 `digest`, the start of the text's SHA-256, and lists in `steps` the step of each time it differs. A
 part that differs once more than its `steps` say fails the comparison.
 
-v2's short IDs after the task starts change from one run to the next, so the comparison masks every
-short ID in v2's half. It can't tell whether v2 cites the right record.
+v2 draws its short IDs in an order that changes from one run to the next, so the comparison masks
+every short ID in v2's half, and every record that a call cites. It can't tell whether v2 cites the
+right record. It masks the seconds of each time on both sides, because v2's test clock runs on
+through a step.
 
 The comparison strips the `mcp__nixie__` prefix from v1's tool names, because v1's harness added
 that prefix and the model was told nothing about it.

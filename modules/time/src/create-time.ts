@@ -157,7 +157,7 @@ export function createTime(options: CreateTimeOptions) {
 
   return kit.feature({
     operations: {
-      'time.now': kit.operation(buildTimeNow<TimeScope>(options.readZone)),
+      'time.now': kit.operation(buildTimeNow(options.readZone)),
       'time.skip': kit.operation(buildSkipTime(moves)),
       'time.postpone': kit.operation(buildPostponeTime(moves)),
     },

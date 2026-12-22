@@ -4,9 +4,9 @@ import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { FILES_ISSUE, postInput, postOutput, postRefusal } from '../../operations/post-input.ts';
-import type { PostOutput } from '../../operations/post-input.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
+import { FILES_ISSUE, postInput, postOutput, postRefusal } from '../schema/post-input.ts';
+import type { PostOutput } from '../schema/post-input.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
 

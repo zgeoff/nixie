@@ -30,9 +30,5 @@ function hasMessage(record: LoopRecord, messageID: string): boolean {
     return !record.wake && record.messageID === messageID;
   }
 
-  if (record.kind === 'message') {
-    return record.reply?.id === messageID;
-  }
-
-  return record.kind === 'turn-ended' && record.noticeID === messageID;
+  return record.kind === 'message' && record.reply?.id === messageID;
 }

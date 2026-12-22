@@ -1,8 +1,8 @@
-import type { ThreadRoundEnd } from '../turn/run-thread-work.ts';
+import type { ThreadWorkEnd } from '../turn/run-thread-work.ts';
 
 export interface HeardWork {
   readonly interrupted: AbortSignal;
-  readonly runWork: () => Promise<ThreadRoundEnd>;
+  readonly runWork: () => Promise<ThreadWorkEnd>;
 
   // Records the interrupt, and returns false when no turn is open.
   readonly writeHeard: () => Promise<boolean>;
@@ -10,7 +10,7 @@ export interface HeardWork {
 
 // Runs the work, and records an interrupt as soon as the step hears it. Work that ended before the
 // record was kept runs once more, so the turn ends now and not at its next try.
-export async function runUntilHeard(work: HeardWork): Promise<ThreadRoundEnd> {
+export async function runUntilHeard(work: HeardWork): Promise<ThreadWorkEnd> {
   if (work.interrupted.aborted) {
     await work.writeHeard();
 

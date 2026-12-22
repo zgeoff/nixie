@@ -3,15 +3,17 @@ import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
-import { writeWakeTurn } from './run-inbox-read.ts';
 import { sendUpdate } from './send-update.ts';
-import type { Moved, StepRun, ThreadStep } from './types.ts';
+import type { Moved, StepRun } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
+import { writeWakeTurn } from './write-wake-turn.ts';
 
 // Opens a turn with the thread's unread messages, or else with the queued wakes. Reading a message
 // and keeping it as the turn's input are one commit.
-export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Moved> {
+export async function runUnreadTurn(run: StepRun): Promise<Moved> {
+  const step = run.thread.step;
+
   const unread = await step.readUnread();
 
   if (unread.length === 0) {
@@ -44,7 +46,7 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(tx, run, step, { turnID: id, messages: plan.messages });
+    await writeNews(tx, run, { turnID: id, messages: plan.messages });
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 

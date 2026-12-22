@@ -11,33 +11,20 @@ import { readPayloads } from './read-payloads.ts';
 import { renderTurnFailure } from './render-turn-failure.ts';
 import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
-import { writeReply } from './write-reply.ts';
 
-// A failed turn tells the thread's reader why, in the same transaction as its end, so the notice comes
-// once. The feature of a step tells its own reader, so the model never reads the notice as words that
-// it said.
+// A failed turn tells the feature why, in the same transaction as its end, so it hears once. The feature
+// tells its own reader, so the model never reads the failure as words that it said.
 export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): Promise<void> {
   const threadID = run.thread.threadID;
   const isSilent = end.outcome === 'finished' && end.silent === true;
   const failure = end.outcome === 'failed' ? await readFailure(run, turnID, end.reason) : null;
-  const isToldByFeature = run.thread.step !== undefined;
 
   await run.ctx.write(async (tx) => {
-    const noticeID =
-      failure === null || isToldByFeature
-        ? null
-        : await writeReply(tx, run.thread, {
-            key: `${turnID}:failed`,
-            text: run.thread.renderFailure?.(failure) ?? failure.text,
-            final: true,
-          });
-
     await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
       clear: {
         turnID,
         outcome: end.outcome,
         ...(end.outcome === 'failed' ? { reason: end.reason.kind } : {}),
-        ...(noticeID === null ? {} : { noticeID }),
         ...(isSilent ? { silent: true } : {}),
         ...(isSilent && isOmittedTurn(run.records, turnID) ? { omitted: true } : {}),
       },
@@ -47,7 +34,7 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
     await run.thread.turnEnded?.(tx.wired, {
       turnID,
       outcome: end.outcome,
-      ...(failure !== null && isToldByFeature ? { failure } : {}),
+      ...(failure === null ? {} : { failure }),
       ...pickOpenedScope(run.records, turnID),
     });
   });
@@ -60,12 +47,10 @@ async function readFailure(
   turnID: string,
   reason: FailureReason,
 ): Promise<TurnFailure> {
-  const thread = run.thread;
   const outOfMemory = reason.kind === 'unanswered' ? await readLimitKill(run, turnID) : null;
 
-  // Nobody can write again to a thread that words its own failures, or to one that works for a run.
-  const canWriteAgain =
-    thread.step === undefined ? thread.renderFailure === undefined : thread.step.isLasting;
+  // Nobody can write again to a thread that works for a run.
+  const canWriteAgain = run.thread.step.isLasting;
 
   return {
     text: renderTurnFailure(reason, { outOfMemory, canWriteAgain }),

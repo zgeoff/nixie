@@ -2,11 +2,10 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
-  "description": "tasks and their scheduled jobs",
+  "description": "tasks, each on a thread of its own that a model works in runs, with its limits, its waits and what it may do",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
@@ -16,13 +15,9 @@
     "@heynixie/kernel": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@heynixie/threads": "workspace:*",
-    "@heynixie/timers": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@heynixie/events": "workspace:*"
   }
 }

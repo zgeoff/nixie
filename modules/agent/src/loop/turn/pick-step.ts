@@ -69,22 +69,23 @@ export interface StepFacts {
 
   // Whether any context reader is wired, so the turn reads context for its messages before a request.
   readonly hasContext: boolean;
-  readonly hasHeadsUp: boolean;
-  readonly keepsRetrying: boolean;
 
-  // The newest message that waits behind the open turn, or null. On a thread that keeps retrying it
-  // cuts one retry's wait short, as a message to v1's conversation did, and never a second.
+  // The thread is there for good, as v1's conversation was. It is warned before compaction, and it
+  // retries a passing failure with no limit. A thread that works for a run is told of no compaction,
+  // and each of its failed requests counts toward the limit, as a v1 task's did.
+  readonly isLasting: boolean;
+
+  // The newest message that waits behind the open turn, or null. On a lasting thread it cuts one
+  // retry's wait short, as a message to v1's conversation did, and never a second.
   readonly newMessageID: string | null;
 
   // How many requests a turn may send, or null for no limit.
   readonly requestLimit: number | null;
 
-  // The scope the thread lists now; a turn opened under another one stops.
+  // The run the thread works for now, or null; a turn opened under another one stops, so a run's work
+  // never joins a turn that isn't its own.
   readonly scopeID: string | null;
 
-  // Whether a turn opened under no scope stops once the thread lists one, so a run's work never joins
-  // a turn that isn't its own.
-  readonly isScopeStrict: boolean;
   readonly nowMs: number;
 }
 
@@ -210,19 +211,10 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
       continue;
     }
 
-    // Only a stop that says nothing of the action ran lets the call go again. Any other stopped
-    // end, one from a log written before stops said so included, ends as unknown, like a start a
-    // crash cut.
-    const isRetry = ended !== undefined && ended.kind === 'call-ended' && ended.isUnstarted;
-
+    // A stop of the host has no result to keep, so the call ends as one that a crash cut does.
     const isStarted =
-      (ended !== undefined && !isRetry) ||
-      later.some(
-        (record) =>
-          record.kind === 'call-started' &&
-          record.callID === call.id &&
-          (ended === undefined || record.seq > ended.seq),
-      );
+      ended !== undefined ||
+      later.some((record) => record.kind === 'call-started' && record.callID === call.id);
 
     return { kind: isStarted ? 'end-call' : 'call', turnID, call };
   }
@@ -241,9 +233,7 @@ function findTurnStop(
 ): TurnStop | null {
   const opening = records.find((record) => record.kind === 'input');
   const openedScopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
-
-  const isOtherScope =
-    openedScopeID !== facts.scopeID && (openedScopeID !== null || facts.isScopeStrict);
+  const isOtherScope = openedScopeID !== facts.scopeID;
 
   if (
     isOtherScope ||
@@ -393,13 +383,12 @@ function pickRequestStep(
     lastEnd !== undefined &&
     lastEnd.kind === 'request-ended' &&
     lastEnd.error !== null &&
-    (FINAL_FAILURES.has(lastEnd.error) ||
-      (facts.keepsRetrying && OWNER_FAILURES.has(lastEnd.error)))
+    (FINAL_FAILURES.has(lastEnd.error) || (facts.isLasting && OWNER_FAILURES.has(lastEnd.error)))
   ) {
     return failTurn(turnID, { kind: 'model', error: lastEnd.error });
   }
 
-  const unanswered = facts.keepsRetrying ? countTrailingCuts(ends) : countTurnFailures(turn);
+  const unanswered = facts.isLasting ? countTrailingCuts(ends) : countTurnFailures(turn);
 
   if (unanswered >= settings.unansweredLimit) {
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
@@ -445,7 +434,7 @@ function pickRequestStep(
     return { kind: 'context', turnID };
   }
 
-  const tokensLeft = requests === 0 && facts.hasHeadsUp ? findHeadsUp(records, settings) : null;
+  const tokensLeft = requests === 0 && facts.isLasting ? findHeadsUp(records, settings) : null;
 
   if (tokensLeft !== null && !turn.some((record) => record.kind === 'heads-up')) {
     return { kind: 'heads-up', turnID, tokensLeft };
@@ -516,7 +505,7 @@ function countTurnFailures(turn: readonly LoopRecord[]): number {
 function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number {
   const settings = facts.settings;
 
-  if (!facts.keepsRetrying) {
+  if (!facts.isLasting) {
     return settings.retryDelayMs;
   }
 
@@ -533,7 +522,7 @@ function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number
 function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | null {
   const messageID = facts.newMessageID;
 
-  if (!facts.keepsRetrying || messageID === null) {
+  if (!facts.isLasting || messageID === null) {
     return null;
   }
 

@@ -1354,3 +1354,155 @@ test('it starts an ongoing task whose tool nixie no longer has, and says so', as
     expect.any(String),
   ]);
 });
+
+test('it lists the questions of the conversation and of the tasks it started, and none to another thread', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  const conversation = [{ type: 'threads.thread', id: 'conversation' }] as const;
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
+    { text: 'I asked.', when: ctx.isForConversation },
+    { calls: [{ name: 'yard_plant', input: { seed: 'beans' } }], when: ctx.isFor('Beans') },
+    { text: 'I asked.', when: ctx.isFor('Beans') },
+  );
+
+  await ctx.post({ text: 'Sow peas.' });
+  await ctx.pass(1000);
+  await ctx.act('tasks.create', { name: 'Beans', brief: 'Sow beans.' }, conversation);
+
+  const listed = await ctx.act('tasks.questions', {}, conversation);
+  const skills = await ctx.act('tasks.questions', { family: 'skill' }, conversation);
+
+  const elsewhere = await ctx.act('tasks.questions', {}, [
+    { type: 'threads.thread', id: 'tasks/kale' },
+  ]);
+
+  const waiting = {
+    shortID: expect.any(String),
+    family: 'action',
+    state: 'pending',
+    lapsesAt: null,
+    seen: 'not seen yet',
+  };
+
+  expect({ listed, skills, elsewhere }).toStrictEqual({
+    listed: {
+      proposals: [
+        { ...waiting, task: null, sentence: 'Plant peas' },
+        { ...waiting, task: 'Beans', sentence: 'Plant beans' },
+      ],
+    },
+    skills: { proposals: [] },
+    elsewhere: { proposals: [] },
+  });
+});
+
+test('it lists a question you put off as deferred, and when you first saw it', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
+    { text: 'I asked.', when: ctx.isForConversation },
+  );
+
+  await ctx.post({ text: 'Sow peas.' });
+
+  const [question] = await ctx.readQuestions();
+
+  const questionID = question?.id;
+
+  await ctx.act('kernel.mark-seen', { questionID });
+  await ctx.pass(60_000);
+  await ctx.act('kernel.mark-seen', { questionID });
+
+  await ctx.act('kernel.answer', {
+    questionID,
+    choice: 'later',
+    seenDescriptionVersion: null,
+    laterUntilMs: ctx.startMs + 60 * 60_000,
+  });
+
+  const listed = await ctx.act('tasks.questions', {}, [
+    { type: 'threads.thread', id: 'conversation' },
+  ]);
+
+  expect(listed).toMatchObject({
+    proposals: [{ state: 'deferred', seen: `seen ${new Date(ctx.startMs).toISOString()}` }],
+  });
+});
+
+test("it keeps the conversation's question open when a task it started asks the same", async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  const call = { name: 'yard_plant', input: { seed: 'peas' } };
+
+  ctx.script(
+    { calls: [call], when: ctx.isForConversation },
+    { text: 'I asked.', when: ctx.isForConversation },
+    { calls: [call], when: ctx.isFor('Peas') },
+    { text: 'I asked.', when: ctx.isFor('Peas') },
+  );
+
+  await ctx.post({ text: 'Sow peas.' });
+
+  await ctx.act('tasks.create', { name: 'Peas', brief: 'Sow peas.' }, [
+    { type: 'threads.thread', id: 'conversation' },
+  ]);
+
+  const open = await ctx.readQuestions();
+
+  expect(open).toHaveLength(2);
+});
+
+test('it refuses a default above its maximum and a change made from older limits, and keeps the limits', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { default: { turns: 40 }, max: { turns: 100 } });
+
+  const over = await ctx.attempt('tasks.set-limits', { default: { turns: 200 } });
+  const stale = await ctx.attempt('tasks.set-limits', { default: { turns: 10 }, base: 0 });
+  const kept = await ctx.act('tasks.limits', {});
+
+  expect({ over, stale, kept }).toMatchObject({
+    over: { kind: 'refused', refusal: { kind: 'over-max', limit: 'turns', max: 100 } },
+    stale: { kind: 'refused', refusal: { kind: 'stale', current: 1 } },
+    kept: { limits: { default: { turns: 40 }, max: { turns: 100 } }, version: 1 },
+  });
+});
+
+test('it refuses to raise the limits of a task that is not held at one', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count.',
+    when: ctx.daily,
+    ongoing: true,
+  });
+
+  const raised = await ctx.attempt('tasks.raise-limits', { taskID, turns: 50 });
+
+  expect(raised).toMatchObject({ kind: 'refused', refusal: { kind: 'not-held' } });
+});
+
+test('it keeps the name of a forgotten task out of every data file', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'marker-kettle-3048',
+    brief: 'Count.',
+    ongoing: true,
+  });
+
+  await ctx.act('tasks.stop', { taskID });
+  await ctx.attempt('tasks.message', { to: taskID, text: 'Hello?' });
+  await ctx.act('tasks.forget', { taskID });
+
+  const tasks = await ctx.readTasks();
+
+  expect({ tasks, holdsName: ctx.readStoredText().includes('marker-kettle-3048') }).toStrictEqual({
+    tasks: [],
+    holdsName: false,
+  });
+});

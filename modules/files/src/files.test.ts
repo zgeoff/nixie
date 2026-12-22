@@ -113,6 +113,9 @@ async function setupTest() {
   const inThread = (threadID: string, operation: string, input: unknown) =>
     actAs(assistant, [{ type: 'desk.thread', id: threadID }], operation, input);
 
+  const givenFile = field.file();
+  const given = z.object({ files: z.array(givenFile) });
+
   return {
     outside,
     asks,
@@ -296,8 +299,9 @@ async function setupTest() {
     },
     giveAs: (actor: Actor, cause: readonly SubjectRef[], fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
-        current.parts.service.give(wired, {
-          fileIDs,
+        current.parts.service.giveMarked(wired, {
+          schema: given,
+          value: { files: fileIDs },
           threadID: 'home',
           message: { type: 'shed.sitting', id: 'message-home' },
           from: { kind: 'action', action: { actor, cause } },
@@ -305,8 +309,9 @@ async function setupTest() {
       ),
     give: (from: string, threadID: string, fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
-        current.parts.service.give(wired, {
-          fileIDs,
+        current.parts.service.giveMarked(wired, {
+          schema: given,
+          value: { files: fileIDs },
           threadID,
           message: { type: 'shed.sitting', id: `message-${threadID}` },
           from: { kind: 'thread', threadID: from },

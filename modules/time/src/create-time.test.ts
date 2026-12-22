@@ -70,6 +70,7 @@ async function setupTest(startAt: string) {
     );
 
   return {
+    listTools: () => running.host.capability().list(),
     place,
     row,
     script,
@@ -908,14 +909,61 @@ test.each([
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-wait' } });
 });
 
-test('#time.now answers in the zone the user is in now', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
+test('#time.now answers with the time on the clock, in UTC and in the zone the user is in now', async () => {
+  const ctx = await setupTest('2026-06-11T10:01:30Z');
 
-  ctx.place.zone = 'Europe/Berlin';
+  ctx.place.zone = 'Europe/London';
 
   const now = await ctx.act('time.now', {});
 
-  expect(now).toMatchObject({ kind: 'done', value: { local: '2027-06-01T02:00:00+02:00' } });
+  expect(now).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      utc: '2026-06-11T10:01:30.000Z',
+      local: '2026-06-11T11:01:30+01:00',
+      weekday: 'Thursday',
+      timeZone: 'Europe/London',
+      nowMs: Date.UTC(2026, 5, 11, 10, 1, 30),
+    },
+  });
+});
+
+test('#time.now refuses an input with a field, since it takes none', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+  const result = await ctx.act('time.now', { zone: 'UTC' });
+
+  expect(result).toMatchObject({ kind: 'invalid' });
+});
+
+test('#time.now is offered with its description and a closed empty input', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const listing = ctx.listTools().find((candidate) => candidate.operation === 'time.now');
+
+  expect(listing).toMatchObject({
+    toolName: 'time_now',
+    description:
+      'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. local uses the configured zone, which may not be where the owner is.',
+    input: { type: 'object', additionalProperties: false, properties: {} },
+  });
+});
+
+test('#time.now refuses and names the zone when the zone setting stops being an IANA zone', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  ctx.place.zone = 'Mars/Olympus';
+
+  const result = await ctx.act('time.now', {});
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { code: 'unknown-zone', zone: 'Mars/Olympus' },
+    sentence:
+      'The time zone setting is Mars/Olympus, which is not an IANA zone, such as Australia/Sydney.',
+  });
 });
 
 test.each([

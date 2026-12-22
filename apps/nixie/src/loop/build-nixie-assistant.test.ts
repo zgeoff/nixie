@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
@@ -82,6 +83,20 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     });
 
   return {
+    // The names of the data files, and of those that hold the text.
+    readDataFiles: (text: string) => {
+      const files = readdirSync(testHost.folder, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.startsWith('nixie.db'))
+        .map((entry) => entry.name);
+
+      return {
+        names: files,
+        holding: files.filter((name) =>
+          readFileSync(join(testHost.folder, name)).toString('latin1').includes(text),
+        ),
+      };
+    },
+
     // A store read runs on the thread the host's own work waits for, so a test waits on these in
     // memory before it polls the store. The context of a request is stored by the time it is here.
     requests: testHost.scripted.requests,
@@ -1408,6 +1423,44 @@ test('it runs a task and a reminder due at the same moment on the timers service
     ],
     texts: ['Call the plumber'],
   });
+});
+
+test('it keeps the words of a message and of its answer out of every data file while nixie runs', async () => {
+  const ctx = await setupTest([{ text: 'marker-maple-kettle-3048' }]);
+
+  await ctx.post('marker-quartz-lantern-7710');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toStrictEqual(['marker-quartz-lantern-7710', 'marker-maple-kettle-3048']);
+  });
+
+  expect({
+    asked: ctx.readDataFiles('marker-quartz-lantern-7710'),
+    answered: ctx.readDataFiles('marker-maple-kettle-3048'),
+    kind: ctx.readDataFiles('threads.delivered').holding,
+  }).toStrictEqual({
+    asked: { names: expect.arrayContaining(['nixie.db', 'nixie.db-wal']), holding: [] },
+    answered: { names: expect.any(Array), holding: [] },
+    kind: expect.arrayContaining([expect.any(String)]),
+  });
+});
+
+test('it leaves no trace of a forgotten message in the data files once nixie starts again', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const messageID = await ctx.post('marker-copper-teapot-5821');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toStrictEqual(['marker-copper-teapot-5821', 'Noted.']);
+  });
+
+  await ctx.forget(messageID);
+  await ctx.restart();
+
+  expect(ctx.readDataFiles('marker-copper-teapot-5821').holding).toStrictEqual([]);
 });
 
 test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {

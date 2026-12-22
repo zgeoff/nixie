@@ -3,8 +3,8 @@ import type { CallRef } from '../state/types.ts';
 import { getUseKey } from './get-use-key.ts';
 import { runSkippedCall } from './run-skipped-call.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
-import type { Moved, StepRun, ThreadStep } from './types.ts';
-import { writeKeyedEnd } from './write-call-end.ts';
+import type { Moved, StepRun } from './types.ts';
+import { writeKeyedEnd } from './write-keyed-end.ts';
 
 export interface KeyedCall {
   readonly turnID: string;
@@ -14,11 +14,8 @@ export interface KeyedCall {
 
 // Runs a call's use under its key and keeps what it came to. An interrupt ends the call at once, so
 // an action that is stuck never holds the turn open.
-export async function runKeyedCall(
-  run: StepRun,
-  step: ThreadStep,
-  keyed: KeyedCall,
-): Promise<Moved> {
+export async function runKeyedCall(run: StepRun, keyed: KeyedCall): Promise<Moved> {
+  const step = run.thread.step;
   const turnID = keyed.turnID;
   const call = keyed.call;
   const key = getUseKey(run.records, call.id);

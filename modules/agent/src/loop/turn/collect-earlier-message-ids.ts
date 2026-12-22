@@ -16,13 +16,7 @@ export function collectEarlierMessageIDs(
           return record.wake ? [] : [record.messageID];
         }
 
-        if (record.kind === 'message') {
-          return record.reply === null ? [] : [record.reply.id];
-        }
-
-        return record.kind === 'turn-ended' && record.noticeID !== undefined
-          ? [record.noticeID]
-          : [];
+        return record.kind === 'message' && record.reply !== null ? [record.reply.id] : [];
       }),
   );
 }

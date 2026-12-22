@@ -70,9 +70,6 @@ export function createTasks(options: CreateTasksOptions) {
       task: { shortIDPrefix: 'tsk' },
       run: { shortIDPrefix: 'trn' },
       settings: { shortIDPrefix: 'tse' },
-
-      // Only the scope that today's jobs share names it.
-      job: { shortIDPrefix: 'job' },
     },
     migrations: WORK_MIGRATIONS,
     uses: {

@@ -205,7 +205,6 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       isPrivate: open['private'] === true,
       isUntraced: open['untraced'] === true,
       endsTurn: open['endsTurn'] === true,
-      isUnstarted: open['unstarted'] === true,
       ...(typeof open['questionShortID'] === 'string'
         ? { questionShortID: open['questionShortID'] }
         : {}),
@@ -234,7 +233,6 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       outcome: pickLiteral(field('outcome'), TURN_OUTCOMES, eventID),
       silent: open['silent'] === true,
       omitted: open['omitted'] === true,
-      ...(typeof open['noticeID'] === 'string' ? { noticeID: open['noticeID'] } : {}),
     };
   }
 

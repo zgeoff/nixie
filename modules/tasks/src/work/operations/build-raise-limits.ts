@@ -84,7 +84,6 @@ export function buildRaiseLimits(
 
       const plan = pickLimitRaise(
         {
-          state: 'limited',
           limits: { turns: run.limit_turns, dollars: run.limit_dollars },
           max: settings.max,
         },

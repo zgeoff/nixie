@@ -313,7 +313,7 @@ async function setupTest() {
         {
           cause: [
             { type: 'tasks.run', id: `run-${jobID}` },
-            { type: 'tasks.job', id: jobID },
+            { type: 'tasks.task', id: jobID },
           ],
         },
       ),

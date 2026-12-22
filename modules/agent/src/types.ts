@@ -1,14 +1,6 @@
-import type {
-  ActionResult,
-  JsonObject,
-  LateNotice,
-  SubjectRef,
-  UntypedCapability,
-  WiredPort,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { ActionResult, JsonObject, SubjectRef, UntypedCapability } from '@heynixie/kernel';
 
-// Threads. Conversation supplies one; tasks supplies a pool. The loop reads, replies and ends turns.
+// Threads, as the model reads them and as a feature hears of their turns.
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
 
@@ -45,19 +37,6 @@ export interface ThreadMessage {
   // The marks of what the text shows the model, such as a skill's version, which the loop counts as
   // seen while the message stays in the model's window.
   readonly marks?: readonly string[];
-}
-
-export type ThreadRead =
-  | { readonly kind: 'messages'; readonly messages: readonly ThreadMessage[] }
-  | { readonly kind: 'unavailable'; readonly reason: string };
-
-export interface ReplyItem {
-  // Stable per reply: a repeat of the key delivers nothing new.
-  readonly key: string;
-  readonly text: string;
-
-  // true for the text that ends the turn, false for progress text beside a call.
-  readonly final: boolean;
 }
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
@@ -124,60 +103,6 @@ export interface IdleWake {
 export interface ToolHolder {
   readonly threadID: string;
   readonly capability: Pick<UntypedCapability, 'actByName' | 'cause' | 'list' | 'onlyUses'>;
-}
-
-export interface Thread extends ToolHolder {
-  // Messages after the one named, oldest first, at most limit of them. A read port, so polling the
-  // thread writes nothing to the action log.
-  readonly read: WiredReadPort<[afterMessageID: string | null, limit: number], ThreadRead>;
-
-  // The receipt names the delivered message, which the transcript copy then copies. A thread that
-  // waits returns declined({ kind: 'wait', reason }) from its port, so its writes roll back.
-  readonly deliver: WiredPort<[item: ReplyItem], Received>;
-
-  // The subject type of a receipt, so forgetting the delivered reply erases the transcript copy.
-  readonly receiptType: SubjectRef['type'];
-
-  // The thread's own system prompt; a thread that leaves it out uses the loop's.
-  readonly system?: string;
-  readonly canEndSilently?: boolean;
-  readonly idleWake?: IdleWake;
-
-  // Warns the model before compaction, as v1 warned only the conversation.
-  readonly hasHeadsUp?: boolean;
-
-  // Retries a transient model failure, such as a rate limit, with no limit, as v1's conversation did.
-  // Left out, every failed or cut request counts toward the unanswered limit, as a v1 task's did.
-  readonly keepsRetrying?: boolean;
-
-  // How many model requests one turn may send, so a model that loops on tool calls stops. null sets
-  // none, as v1's conversation had; left out, the loop's own setting holds, as for a v1 task.
-  readonly requestLimit?: number | null;
-
-  // What the thread's turns act for, such as a task's run, as a token. A turn opened under one
-  // scope ends as interrupted once the thread lists another, so it never acts for the next one.
-  readonly scopeID?: string;
-
-  // The reply a failed turn delivers, for a thread whose reader can't retry by writing again, such as a
-  // task's. Left out, the loop says how to retry.
-  readonly renderFailure?: (failure: TurnFailure) => string;
-
-  // Runs in the transaction that records the turn's end, after any final reply.
-  readonly turnEnded?: WiredPort<[end: TurnEnded], void>;
-
-  // Runs in the transaction that records each request's end, before the loop sends another.
-  readonly requestEnded?: WiredPort<[end: RequestEnded], RequestVerdict>;
-}
-
-export interface ThreadPool {
-  readonly name: string;
-  readonly slots: number;
-
-  // The threads to run now. A read port, so an idle poll writes nothing to the action log.
-  readonly list: WiredReadPort<[], readonly Thread[]>;
-
-  // The subject types whose commits can give a thread of the pool work, such as a task's events.
-  readonly wakesOn: { readonly subjectTypes: readonly string[] };
 }
 
 // Context sources, such as memory and the skill catalog.
@@ -250,56 +175,6 @@ export type GateDecision =
 
 export type InstructionGate = (query: GateQuery, signal: AbortSignal) => Promise<GateDecision>;
 
-// Delivery into a thread's inbox, in the sender's transaction. A receiver that waits returns
-// declined({ kind: 'wait', reason }) from its port, so only the receiver's writes roll back.
-
-export interface DeliveryItem {
-  // Stable per item and sender: a repeat of the key delivers nothing new.
-  readonly key: string;
-  readonly text: string;
-
-  // The subject the text is copied from, so erasing it erases the copy too.
-  readonly source: SubjectRef;
-
-  // The marks of what the text shows, which the receiver hands on with the message it posts.
-  readonly marks?: readonly string[];
-}
-
-export type Received =
-  | { readonly kind: 'accepted'; readonly receipt: string }
-  | { readonly kind: 'wait'; readonly reason: string };
-
-// A sender's port into the one receiver the distribution bound it to, such as the conversation.
-export type Deliver = WiredPort<[item: DeliveryItem], Received>;
-
-// The inbox of every thread one feature owns, such as each task's thread. The distribution routes
-// a late notice to the inbox that owns the thread its resolver names.
-export interface ThreadInbox {
-  readonly owns: (threadID: string) => boolean;
-  readonly deliver: WiredPort<[threadID: string, item: DeliveryItem], Received>;
-}
-
-// The thread a late notice goes to, or null when no thread should hear of it.
-export type ResolveNoticeThread = WiredReadPort<[notice: LateNotice], string | null>;
-
-// What features ask of whichever loop runs.
-
-export interface WakeItem {
-  readonly threadID: string;
-
-  // Names the wake, such as the idle period it ends.
-  readonly key: string;
-  readonly text: string;
-}
-
-export interface AgentRuntime {
-  readonly wake: WiredPort<[item: WakeItem], void>;
-
-  // When the thread last finished a turn, or null while it is busy.
-  readonly readIdleSinceMs: WiredReadPort<[threadID: string], number | null>;
-  readonly eraseTranscript: WiredPort<[threadID: string], void>;
-}
-
 // The model's tool surface for one thread, built by the distribution from the thread's capability.
 
 export interface ToolSpec {
@@ -336,10 +211,6 @@ export interface ToolOutcome {
   // One mark per item the result delivers, in a context block's mark form, such as skills:k3f9@4.
   // The loop stores them with the result and gives them back while the next request carries it.
   readonly marks?: readonly string[];
-
-  // On a stopped use: false only when nothing of the action ran, so the use may run again. When it
-  // is true or missing, work outside the store may have run.
-  readonly hasBegun?: boolean;
 }
 
 export interface ToolSurface {

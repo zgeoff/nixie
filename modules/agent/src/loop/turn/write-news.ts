@@ -6,7 +6,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
-import type { StepRun, ThreadStep, UnreadMessage } from './types.ts';
+import type { StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
   readonly turnID: string;
@@ -19,15 +19,15 @@ export interface NewTurn {
 export async function writeNews(
   tx: WriteTx<LoopScope>,
   run: StepRun,
-  step: ThreadStep,
   turn: NewTurn,
 ): Promise<void> {
+  const step = run.thread.step;
   const start = step.start;
 
   const told = await readToldNews(tx, run.allRecords);
 
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
-  const persona = tx.fingerprint(run.thread.system ?? run.runtime.system);
+  const persona = tx.fingerprint(run.runtime.system);
   const tools = run.surface.specs().map((spec) => spec.name);
   const dueAtMs = collectDueTimes(run.records, turn);
   const events = turn.messages.filter((message) => message.messageType === EVENTS_TYPE);

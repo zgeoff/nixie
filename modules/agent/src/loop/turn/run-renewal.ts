@@ -1,5 +1,5 @@
 import type { JsonObject } from '@heynixie/kernel';
-import type { ThreadMessage, ThreadRead } from '../../types.ts';
+import type { ThreadMessage } from '../../types.ts';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
@@ -25,11 +25,6 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
   const read = end === null ? [] : await readThreadMessages(run, anchor, end);
-
-  if (read === null) {
-    return 'recheck';
-  }
-
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
 
   // The transcript tells of an event as news, and never as a message.
@@ -71,47 +66,32 @@ async function readLossReason(run: StepRun): Promise<RenewalReason> {
 
 const PAGE_LIMIT = 100;
 
-// Pages after the anchor until a page holds the end or the thread runs out. Null while the thread
-// is unavailable.
+// Pages after the anchor until a page holds the end or the thread runs out.
 async function readThreadMessages(
   run: StepRun,
   anchor: string | null,
   end: HistoryEnd,
-): Promise<ThreadMessage[] | null> {
+): Promise<ThreadMessage[]> {
   const messages: ThreadMessage[] = [];
   let after = anchor;
   let isDone = false;
 
   while (!isDone) {
-    const pageAfter = after;
+    const page = await run.thread.step.readPast(after, PAGE_LIMIT);
 
-    const page = await readThreadPage(run, pageAfter);
+    messages.push(...page);
 
-    if (page.kind === 'unavailable') {
-      return null;
-    }
-
-    messages.push(...page.messages);
-
-    const last = page.messages.at(-1);
+    const last = page.at(-1);
 
     isDone =
       last === undefined ||
-      page.messages.length < PAGE_LIMIT ||
-      page.messages.some((message) => message.messageID === end.messageID);
+      page.length < PAGE_LIMIT ||
+      page.some((message) => message.messageID === end.messageID);
 
     after = last?.messageID ?? after;
   }
 
   return messages;
-}
-
-async function readThreadPage(run: StepRun, afterMessageID: string | null): Promise<ThreadRead> {
-  const step = run.thread.step;
-
-  return step === undefined
-    ? run.ctx.write((tx) => run.thread.read(tx.wired, afterMessageID, PAGE_LIMIT))
-    : { kind: 'messages', messages: await step.readPast(afterMessageID, PAGE_LIMIT) };
 }
 
 async function readReplayedNews(

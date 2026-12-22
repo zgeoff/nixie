@@ -445,9 +445,6 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
-      },
     },
     "modules/code": {
       "name": "@heynixie/code",
@@ -734,14 +731,10 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
-        "@heynixie/timers": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/events": "workspace:*",
       },
     },
     "modules/threads": {
