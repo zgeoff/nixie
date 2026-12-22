@@ -1,5 +1,6 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { StartTimer } from '../utils/start-platform-timer';
@@ -29,7 +30,10 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       startTimer,
       invalidate: (topics) => {
         for (const topic of topics) {
-          void readTopicAgain(queryClient, nixie.queryUtils[topic].key());
+          ignoreRejection(
+            readTopicAgain(queryClient, nixie.queryUtils[topic].key()),
+            'the query client keeps the error of a failed read',
+          );
         }
       },
     }),

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildHostHeldName } from '@heynixie/credentials';
+import { buildHostHeldName, buildLegacyHostHeldName } from '@heynixie/credentials';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
 import { buildMockLoopProfile } from '../test-utils/build-mock-loop-profile';
@@ -13,23 +13,51 @@ async function setupTest() {
 
   const added: SecretSpec[] = [];
 
+  const held = new Set<string>();
+
   const profile = buildMockLoopProfile({
     id: 'opus',
     baseURL: 'https://api.anthropic.com',
     api: 'openai-responses',
+    credential: 'deployment:anthropic',
   });
 
+  const request = {
+    profileID: 'opus',
+    credential: 'deployment:anthropic',
+    heldBy: 'credential',
+    header: 'bearer',
+    host: 'api.anthropic.com',
+  } as const;
+
   return {
+    request,
     credentials,
     added,
+    held,
     profile,
     harness: bindHarness(profile),
-    sandboxes: { addSecret: (secret: SecretSpec) => Promise.resolve(void added.push(secret)) },
+    sandboxes: {
+      probeSecret: (name: string) => Promise.resolve(held.has(name)),
+
+      // like the broker adapter: a secret with no value must already be held
+      addSecret: (secret: SecretSpec) => {
+        if (secret.value === null && !held.has(secret.name)) {
+          return Promise.reject(new Error(`impd holds no secret ${secret.name}`));
+        }
+
+        added.push(secret);
+
+        return Promise.resolve();
+      },
+    },
   };
 }
 
-test('it grants a credential the sandbox host holds under the name its profile always gave', async () => {
+test('it grants a credential the sandbox host holds under the name of its credential', async () => {
   const ctx = await setupTest();
+
+  ctx.held.add(buildHostHeldName(ctx.request));
 
   const secret = await grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
     store: ctx.credentials.store,
@@ -37,12 +65,116 @@ test('it grants a credential the sandbox host holds under the name its profile a
   });
 
   expect(secret).toStrictEqual({
-    name: buildHostHeldName({ profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' }),
+    name: buildHostHeldName(ctx.request),
     host: 'api.anthropic.com',
     header: 'bearer',
   });
 
   expect(ctx.added).toMatchObject([{ value: null }]);
+});
+
+test('it grants the credential name when the sandbox host holds both names', async () => {
+  const ctx = await setupTest();
+
+  ctx.held.add(buildHostHeldName(ctx.request));
+  ctx.held.add(buildLegacyHostHeldName(ctx.request));
+
+  const secret = await grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
+    store: ctx.credentials.store,
+    sandboxes: ctx.sandboxes,
+  });
+
+  expect(secret.name).toBe(buildHostHeldName(ctx.request));
+});
+
+test('it fails naming the credential name when the sandbox host holds neither name', async () => {
+  const ctx = await setupTest();
+
+  await expect(
+    grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
+      store: ctx.credentials.store,
+      sandboxes: ctx.sandboxes,
+    }),
+  ).rejects.toThrow(`impd holds no secret ${buildHostHeldName(ctx.request)}`);
+});
+
+test('it grants the profile name when the sandbox host holds only that name', async () => {
+  const ctx = await setupTest();
+
+  ctx.held.add(buildLegacyHostHeldName(ctx.request));
+
+  const secret = await grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
+    store: ctx.credentials.store,
+    sandboxes: ctx.sandboxes,
+  });
+
+  expect(secret.name).toBe(buildLegacyHostHeldName(ctx.request));
+});
+
+test('it grants a plan profile under the name of its profile, since its secret is the route key', async () => {
+  const ctx = await setupTest();
+
+  ctx.held.add(
+    buildLegacyHostHeldName({
+      profileID: 'plan',
+      credential: 'deployment:plan',
+      heldBy: 'profile',
+      header: 'bearer',
+      host: 'chatgpt.com',
+    }),
+  );
+
+  const profile = buildMockLoopProfile({
+    id: 'plan',
+    baseURL: 'https://chatgpt.com',
+    api: 'openai-responses',
+    credential: 'deployment:plan',
+    planLogin: true,
+  });
+
+  const secret = await grantModelSecret({ profile, credential: null }, bindHarness(profile), {
+    store: ctx.credentials.store,
+    sandboxes: ctx.sandboxes,
+  });
+
+  expect(secret.name).toBe(
+    buildLegacyHostHeldName({
+      profileID: 'plan',
+      credential: 'deployment:plan',
+      heldBy: 'profile',
+      header: 'bearer',
+      host: 'chatgpt.com',
+    }),
+  );
+});
+
+test('it gives two profiles on one credential, header and host one secret name', async () => {
+  const ctx = await setupTest();
+
+  ctx.held.add(buildHostHeldName(ctx.request));
+
+  const other = buildMockLoopProfile({
+    id: 'sonnet',
+    baseURL: 'https://api.anthropic.com',
+    api: 'openai-responses',
+    credential: ctx.profile.credential,
+  });
+
+  const options = { store: ctx.credentials.store, sandboxes: ctx.sandboxes };
+
+  const first = await grantModelSecret(
+    { profile: ctx.profile, credential: null },
+    ctx.harness,
+    options,
+  );
+
+  const second = await grantModelSecret(
+    { profile: other, credential: null },
+    bindHarness(other),
+    options,
+  );
+
+  expect(second.name).toBe(first.name);
 });
 
 test('it grants a credential nixie holds with its reference and keyed fingerprint', async () => {
@@ -85,7 +217,8 @@ test('it refuses a stored credential that holds no key, and grants nothing to th
     { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
   );
 
-  expect(granting).rejects.toThrow(/holds no key yet/u);
+  await expect(granting).rejects.toThrow(/holds no key yet/u);
+
   expect(ctx.added).toStrictEqual([]);
 });
 

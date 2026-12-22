@@ -42,10 +42,6 @@
         "prompts": {
           "type": "object",
           "properties": {
-            "writer": {},
-            "consolidator": {},
-            "content-checker": {},
-            "retirement-checker": {},
             "session": {
               "type": "object",
               "properties": {

@@ -16,7 +16,7 @@ test('it clears the failing mark on the turns after a turn that succeeds', async
   expect(state.read().turns).toStrictEqual({ isReady: true, reason: null });
 });
 
-test('it keeps the mark and rethrows when a turn fails', () => {
+test('it keeps the mark and rethrows when a turn fails', async () => {
   const state = buildStartState({ isReady: true, reason: null });
 
   const failure = new Error('the provider is overloaded');
@@ -25,7 +25,7 @@ test('it keeps the mark and rethrows when a turn fails', () => {
 
   const step = makeConversationReadinessStep(state, () => Promise.reject(failure));
 
-  expect(step(buildMockStepInput())).rejects.toBe(failure);
+  await expect(step(buildMockStepInput())).rejects.toBe(failure);
 
   expect(state.read().turns).toStrictEqual({
     isReady: false,

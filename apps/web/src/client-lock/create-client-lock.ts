@@ -1,5 +1,7 @@
 import type { ContractClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import { askAssertion } from '../passkey/ask-assertion';
 import type { LockState, LockView } from './client-lock-context';
 
@@ -7,6 +9,7 @@ const pendingKey = 'nixie-pending-lock';
 const changedKey = 'nixie-lock-changed';
 
 interface LockOptions {
+  readonly clock: Clock;
   readonly sessions: ContractClient['sessions'];
   readonly onCover: () => void;
   readonly onReopen: () => Promise<void>;
@@ -19,7 +22,7 @@ export function createClientLock(options: LockOptions) {
 
   let view: LockView = { phase: 'checking', state: null, pending: false };
   let deadlineMs: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancelTimer: (() => void) | undefined;
   let revision = 0;
   let lastActivityMs = 0;
   let stopped = false;
@@ -47,13 +50,12 @@ export function createClientLock(options: LockOptions) {
   };
 
   const check = () => {
-    void readStatus(false);
+    ignoreRejection(readStatus(false), 'readStatus turns each failure into a lock state');
   };
 
   const cover = () => {
     revision += 1;
-
-    clearTimeout(timer);
+    cancelTimer?.();
     publish({ ...view, phase: 'checking' });
   };
 
@@ -61,7 +63,7 @@ export function createClientLock(options: LockOptions) {
     cover();
     publish({ ...view, phase: 'offline' });
 
-    timer = setTimeout(check, 5000);
+    cancelTimer = options.clock.schedule(check, 5000);
   };
 
   const pending = () => localPending ?? globalThis.localStorage.getItem(pendingKey);
@@ -71,7 +73,7 @@ export function createClientLock(options: LockOptions) {
       return;
     }
 
-    clearTimeout(timer);
+    cancelTimer?.();
 
     if (state.locked) {
       deadlineMs = null;
@@ -95,19 +97,22 @@ export function createClientLock(options: LockOptions) {
       mustRefresh = false;
     }
 
-    if (pending() === state.sessionID || (deadlineMs !== null && deadlineMs <= Date.now())) {
+    if (
+      pending() === state.sessionID ||
+      (deadlineMs !== null && deadlineMs <= options.clock.now())
+    ) {
       cover();
 
-      timer = setTimeout(check, 100);
+      cancelTimer = options.clock.schedule(check, 100);
 
       return;
     }
 
     if (deadlineMs !== null) {
-      timer = setTimeout(() => {
+      cancelTimer = options.clock.schedule(() => {
         cover();
         check();
-      }, deadlineMs - Date.now());
+      }, deadlineMs - options.clock.now());
     }
 
     publish({ phase: 'open', state, pending: false });
@@ -115,7 +120,7 @@ export function createClientLock(options: LockOptions) {
 
   const readStatus = async (activity: boolean) => {
     const mine = ++revision;
-    const startMs = Date.now();
+    const startMs = options.clock.now();
 
     try {
       const state =
@@ -202,9 +207,7 @@ export function createClientLock(options: LockOptions) {
 
     cover();
     publish({ ...view, pending: true });
-
-    globalThis.localStorage.setItem(pendingKey, localPending);
-
+    writeForOtherTabs(pendingKey, localPending);
     check();
   };
 
@@ -238,7 +241,7 @@ export function createClientLock(options: LockOptions) {
     }
 
     if (
-      (deadlineMs !== null && Date.now() >= deadlineMs) ||
+      (deadlineMs !== null && options.clock.now() >= deadlineMs) ||
       view.phase !== 'open' ||
       (view.state !== null && pending() === view.state.sessionID)
     ) {
@@ -253,7 +256,7 @@ export function createClientLock(options: LockOptions) {
       return;
     }
 
-    const nowMs = Date.now();
+    const nowMs = options.clock.now();
 
     if (nowMs >= deadlineMs) {
       cover();
@@ -267,7 +270,8 @@ export function createClientLock(options: LockOptions) {
     }
 
     lastActivityMs = nowMs;
-    void readStatus(true);
+
+    ignoreRejection(readStatus(true), 'readStatus turns each failure into a lock state');
   };
 
   const onStorage = (event: StorageEvent) => {
@@ -275,7 +279,7 @@ export function createClientLock(options: LockOptions) {
       cover();
       publish({ ...view, pending: true });
 
-      timer = setTimeout(check, 5000);
+      cancelTimer = options.clock.schedule(check, 5000);
 
       return;
     }
@@ -330,8 +334,7 @@ export function createClientLock(options: LockOptions) {
       revision += 1;
 
       lifetime.abort();
-
-      clearTimeout(timer);
+      cancelTimer?.();
     };
   };
 
@@ -364,5 +367,13 @@ export function createClientLock(options: LockOptions) {
 }
 
 function notify() {
-  globalThis.localStorage.setItem(changedKey, crypto.randomUUID());
+  writeForOtherTabs(changedKey, crypto.randomUUID());
+}
+
+function writeForOtherTabs(key: string, value: string) {
+  try {
+    globalThis.localStorage.setItem(key, value);
+  } catch {
+    // with full storage, the other tabs hear of the change at their next check
+  }
 }

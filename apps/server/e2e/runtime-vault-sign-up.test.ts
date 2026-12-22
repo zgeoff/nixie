@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createTestClient, makeHasTool, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
@@ -80,10 +81,13 @@ test('it signs up on the page, and the made password reaches no model request, r
     { when: ctx.isTurn, text: 'I am signed up.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Sign up for the garden forum in your browser.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Sign up for the garden forum in your browser.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   // The turn opens the browser before it asks to sign up, which took over 5 s on a busy CI runner.
   await waitFor(

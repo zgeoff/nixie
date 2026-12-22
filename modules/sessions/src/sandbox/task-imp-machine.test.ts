@@ -93,7 +93,7 @@ test('it starts the endpoint again on the acquire after a start that failed', as
 
   const failed = task.acquire();
 
-  expect(failed).rejects.toThrow('the tool socket could not bind');
+  await expect(failed).rejects.toThrow('the tool socket could not bind');
 
   await task.acquire();
 
@@ -199,7 +199,7 @@ test('it never sleeps or reads an abandoned sandbox, and creates a new one on th
   expect({ sandbox: held.sandbox.id, events }).toStrictEqual({ sandbox: 'imp-b', events: [] });
 });
 
-test('it refuses a remove while an acquire is in flight', () => {
+test('it refuses a remove while an acquire is in flight', async () => {
   const ctx = setupTest();
   const tools = buildStubToolEndpoint();
   const creating = Promise.withResolvers<{ sandbox: Sandbox; isKept: boolean }>();
@@ -218,8 +218,8 @@ test('it refuses a remove while an acquire is in flight', () => {
 
   creating.resolve({ sandbox: buildMockSandbox(), isKept: false });
 
-  expect(removed).rejects.toThrow("the task's imp is busy with another change");
-  expect(acquired).resolves.toBeObject();
+  await expect(removed).rejects.toThrow("the task's imp is busy with another change");
+  await expect(acquired).resolves.toBeObject();
 });
 
 test('it tries a removal again after one that failed', async () => {
@@ -240,7 +240,7 @@ test('it tries a removal again after one that failed', async () => {
     onSleepFailed: () => {},
   });
 
-  expect(task.remove()).rejects.toThrow('the imp would not stop');
+  await expect(task.remove()).rejects.toThrow('the imp would not stop');
 
   const removed = await task.remove();
 

@@ -72,7 +72,7 @@ function useRefreshTasksOnRead(readAt: number): void {
     }
 
     if (previous.current !== null && previous.current !== readAt) {
-      void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
+      queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
     }
 
     previous.current = readAt;

@@ -1,12 +1,15 @@
 import { expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import { z } from 'zod';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
+import { vaultStore } from '../test-utils/mocks/vault-store';
 import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer';
 import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { render } from '../test-utils/render';
@@ -46,7 +49,7 @@ function setupTest() {
     }),
   );
 
-  const show = (overrides: Partial<ApprovalRead>) => {
+  const show = (overrides: Partial<ApprovalRead>, clock: Clock = systemClock) => {
     const item: ApprovalRead = {
       proposal: {
         proposalID: 'proposal-1',
@@ -90,6 +93,7 @@ function setupTest() {
         onRefresh={() => {}}
         startTimer={timer.startTimer}
       />,
+      { clock },
     );
   };
 
@@ -607,4 +611,26 @@ test('it offers no job rules Undo on a card of another cause', () => {
   ctx.show({});
 
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+test('it says how long a proposal has left by the clock it is given', () => {
+  const ctx = setupTest();
+  const clock = createFakeClock({ startMs: Date.parse('2026-11-30T00:00:00Z') });
+  const rendered = ctx.show({}, clock);
+
+  expect(rendered.getByText('Lapses in 24 hours')).toBeInTheDocument();
+});
+
+test('it offers a custom deferral that lies ahead of the clock it is given', () => {
+  const ctx = setupTest();
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T04:00:00Z') });
+  const rendered = ctx.show({}, clock);
+
+  fireEvent.click(rendered.getByRole('button', { name: 'Defer' }));
+
+  fireEvent.change(rendered.getByLabelText('Custom time'), {
+    target: { value: '2031-02-05T04:00' },
+  });
+
+  expect(rendered.getByRole('button', { name: 'Defer until then' })).toBeEnabled();
 });

@@ -16,6 +16,7 @@
     "@heynixie/log": "workspace:*",
     "@heynixie/tasks": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

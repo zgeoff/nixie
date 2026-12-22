@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { useLiveUnavailable } from '../live/use-live-unavailable';
@@ -28,7 +29,7 @@ const link = css({ color: 'link', textDecoration: 'underline' });
 export function EndedTasks(): ReactNode {
   const nixie = useNixieClient();
   const isHydrated = useIsHydrated();
-  const since = isHydrated ? buildReportSince(new Date()) : undefined;
+  const since = isHydrated ? buildReportSince(new Date(nixie.clock.now())) : undefined;
   const isUnavailable = useLiveUnavailable();
 
   const ended = useInfiniteQuery(
@@ -82,7 +83,7 @@ export function EndedTasks(): ReactNode {
             The ended runs did not load.{' '}
             <button
               onClick={() => {
-                void ended.refetch();
+                ignoreRejection(ended.refetch(), 'the query keeps its own error');
               }}
               type="button"
             >
@@ -114,7 +115,7 @@ export function EndedTasks(): ReactNode {
           <button
             disabled={ended.isFetchingNextPage}
             onClick={() => {
-              void ended.fetchNextPage();
+              ignoreRejection(ended.fetchNextPage(), 'the query keeps its own error');
             }}
             type="button"
           >

@@ -1,5 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import type { AskResult, CancelResult, Handover, HandoverClose, HandoverRecords } from './types';
 
 export interface HandoverDependencies {
@@ -82,7 +83,11 @@ function openAsk(
   const open: OpenAsk = { askedAtMs, expiry: new AbortController(), closing: null };
 
   state.open = open;
-  void expireAsk(dependencies, state, open);
+
+  ignoreRejection(
+    expireAsk(dependencies, state, open),
+    'a failed expiry is logged and tried again',
+  );
 }
 
 // how long a failed expiry waits before it writes its record again

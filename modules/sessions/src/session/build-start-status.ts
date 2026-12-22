@@ -21,6 +21,8 @@ const rebuildLines: Readonly<Record<RebuildReason, string>> = {
   lost: 'Your context was rebuilt.',
   persona: 'Start: a rebuild, because the persona changed after the earlier session opened.',
   forget: 'Your context was rebuilt after a forget.',
+  overflow:
+    "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn.",
 };
 
 function renderStartLine(start: SessionStart): string {

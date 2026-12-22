@@ -68,7 +68,5 @@ test('#end refuses an ID that no mandate has', async () => {
 
   const ended = ctx.client.end({ mandateID: 'missing' });
 
-  await Promise.allSettled([ended]);
-
-  expect(ended).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ended).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

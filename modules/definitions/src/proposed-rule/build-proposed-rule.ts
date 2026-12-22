@@ -1,4 +1,5 @@
 import type { Rule, RuleCheck, RuleContext, RuleSource } from '@heynixie/policy/rules';
+import { isTemporaryTarget } from '@heynixie/policy/rules';
 
 export interface ProposedRuleCall {
   readonly tool: string;
@@ -20,7 +21,10 @@ export function buildProposedRule(
 ): Omit<Rule, 'id'> | null {
   const [first] = calls;
 
-  if (calls.some((call) => call.destinations.some((destination) => destination.includes('*')))) {
+  if (
+    isTemporaryTarget(first.tool) ||
+    calls.some((call) => call.destinations.some((destination) => destination.includes('*')))
+  ) {
     return null;
   }
 

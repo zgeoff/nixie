@@ -1,11 +1,15 @@
 import { checkCondition } from '../condition/check-condition';
 import type { Rule } from '../types';
-import { ruleBodySchema } from './rule-body-schema';
+import { ruleBodySchema, storedRuleBodySchema } from './rule-body-schema';
 
 // No migration reaches a sealed body, so a reader treats null as an erased body. The condition
 // check catches a body whose only retired name is a condition variable, which the schema passes.
-export function parseSealedRule(value: unknown): Omit<Rule, 'id'> | null {
-  const parsed = ruleBodySchema.safeParse(value);
+export function parseSealedRule(
+  value: unknown,
+  use: 'approval' | 'history' = 'approval',
+): Omit<Rule, 'id'> | null {
+  const schema = use === 'history' ? storedRuleBodySchema : ruleBodySchema;
+  const parsed = schema.safeParse(value);
 
   if (!parsed.success) {
     return null;

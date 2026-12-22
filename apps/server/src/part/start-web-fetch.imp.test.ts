@@ -4,6 +4,7 @@ import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import type { SecretFinder } from '@heynixie/secret-scan';
 import { waitForCondition } from '@heynixie/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildConnectProbe } from '../test-utils/build-connect-probe';
 import { checkIsolationTargets } from '../test-utils/check-isolation-targets';
 import { isClearIsolationLine } from '../test-utils/is-clear-isolation-line';
@@ -56,6 +57,7 @@ async function setupTest() {
     };
 
     const webFetch = startWebFetch({
+      clock: createFakeClock(),
       adapter,
       image: process.env['NIXIE_IMP_TEST_FETCH_IMAGE'] ?? '',
       argv: fetchImageArgv,
@@ -116,6 +118,7 @@ test.skipIf(!hasImpHost)(
     });
 
     const webFetch = startWebFetch({
+      clock: createFakeClock(),
       adapter,
       image: process.env['NIXIE_IMP_TEST_FETCH_IMAGE'] ?? '',
       argv: fetchImageArgv,

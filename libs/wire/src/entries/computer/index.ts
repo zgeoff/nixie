@@ -2,10 +2,12 @@ export type {
   ClickedElement,
   ComputerFailureReason,
   ComputerFocus,
+  ComputerChallenge,
   ComputerReply,
   FillRefusalReason,
   FillReply,
   FillReport,
+  FillStage,
   PageDump,
   TakeoverNow,
   TakeoverTab,
@@ -15,6 +17,7 @@ export {
   computerFailureReasons,
   computerReplySchema,
   fillRefusalReasons,
+  fillStages,
 } from '../../computer/computer-reply';
 
 export type {
@@ -57,6 +60,14 @@ export { vncChunkLimitBytes } from '../../computer/vnc-frame';
 export { decodeVNCFrame } from '../../computer/decode-vnc-frame';
 export { encodeVNCFrame } from '../../computer/encode-vnc-frame';
 export type { MoneyTotal } from '../../computer/build-money-total';
-export { buildMoneyTotal, isSameMoney, parseMoneyTotal } from '../../computer/build-money-total';
+
+export {
+  buildMoneyTotal,
+  collectSameMarkCurrencies,
+  dollarMark,
+  isSameMoney,
+  parseMoneyTotal,
+} from '../../computer/build-money-total';
+
 export { parseMoneyAmount } from '../../computer/parse-money-amount';
 export { findCurrencyDigits } from '../../computer/find-currency-digits';

@@ -81,37 +81,43 @@ ended tasks and invalid timing. Refuse cancellation once a rule is no longer liv
 
 Keep the mailbox index and local read state derived from mail records. List only mail with readable
 erasable fields, and search those fields, including HTML source. `mail.read` opens an incoming or
-sent message by ID and refuses missing or forgotten mail. See [the event log](../core/event-log.md)
-and [forgetting](../core/forgetting.md).
+sent message by ID and refuses missing or forgotten mail. It returns the body in parts of the web
+fetch text size, as `gmail.read` does: the `part` input picks one, and the result gives `part` and
+`parts`. It lists the first 50 addresses of `to` and of `cc`, with `toTotal` and `ccTotal`, and the
+first 50 attachments, with `attachmentsTotal`; `mail.save_attachment` takes the number of any
+attachment. See [the event log](../core/event-log.md) and [forgetting](../core/forgetting.md).
 
 Extract HTML in the fetch sandbox without contacting the sender's site. If extraction fails, use the
 plain-text part when present. If extraction fails on an HTML-only message, keep the message's read
-state. Mark mail as read only after obtaining body text and registering links. Wrap incoming text as
-untrusted and use session link IDs to open tagged links through web fetch. Keep attachment details
-even when the storage limit cuts off the bytes, so the assistant can tell which attachments exist
-and which it can save. `mail.save_attachment` saves readable bytes as an untrusted file in the
-calling task or conversation. It refuses unknown attachments and attachments whose bytes are
-unavailable. See [outbound requests](./outbound-requests.md).
+state. Mark mail as read only after obtaining body text, registering links and finding the part that
+the call asks for. Wrap incoming text as untrusted and use session link IDs to open tagged links
+through web fetch. Keep attachment details even when the storage limit cuts off the bytes, so the
+assistant can tell which attachments exist and which it can save. `mail.save_attachment` saves
+readable bytes as an untrusted file in the calling task or conversation. It refuses unknown
+attachments and attachments whose bytes are unavailable. See
+[outbound requests](./outbound-requests.md).
 
 ## Sends and replies
 
 Resolve recipients before policy checks the call. `mail.reply` keeps the original mail thread. It
 addresses the stored sender for incoming mail or the first recipient for sent mail. That address is
-the call's destination, which the rules decide as they decide
+the call's destination, and policy checks it as it checks the destination of
 [any send](../policy/decision-point.md#destinations). Refuse a reply attempt if the original is
 unavailable, and refuse a send or reply with an address or Message-ID that cannot go in a header.
 Validate attachments against the calling task or conversation before queueing and read their bytes
 again when the action runs. See [the decision point](../policy/decision-point.md).
 
-Derive the outgoing Message-ID from the action ID and the mailbox domain so a retry can find the
-original submission. Check for the exact header ID. To avoid sending twice, treat a submitted
-Fastmail draft as sent even when filing in Sent fails. If Fastmail imported the draft without
-submitting it, reuse the draft on the next attempt. Once the host confirms a send, nixie can record
-it even if the original message or attachment bytes are gone.
+Derive the outgoing Message-ID from the action ID and the mailbox domain. After a send or reply with
+an unknown outcome, check for that exact Message-ID. If the host finds no match, ask the user before
+retrying. The recipient may already have the message.
+
+To avoid sending twice, treat a submitted Fastmail draft as sent even when filing in Sent fails. If
+Fastmail imported the draft without submitting it, reuse the draft on the next attempt. Once the
+host confirms a send, nixie can record it even if the original message or attachment bytes are gone.
 
 Use the same host lock for polling, sending and checking a send. Commit any reply rule with the sent
 record so both are visible when the poller threads a fast reply. A reply rule targets the caller and
 matches the sent mail's thread. After an unknown outcome, keep the same attempt time for reply
 expiry when retrying. The caller can override the default expiry or turn the rule off. If sending
 throws after the host accepts the mail, try to recover the sent record and rule while still holding
-the lock. The action queue can check again if that lookup fails.
+the lock. If that recovery fails, the action queue can check again.

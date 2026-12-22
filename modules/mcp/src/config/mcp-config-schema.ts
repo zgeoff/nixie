@@ -5,6 +5,7 @@ import { reservedServerIDs } from './reserved-server-ids';
 
 export const serverIDPattern = /^[a-z][a-z0-9]{1,15}$/u;
 const defaultListingTimeoutSeconds = 10;
+const defaultResultTextChars = 100_000;
 
 export type McpServerConfig = z.output<ReturnType<typeof buildServerSchema>>;
 
@@ -13,15 +14,16 @@ export type McpServerConfig = z.output<ReturnType<typeof buildServerSchema>>;
 export function buildMcpConfigSchema(isTestBuild: boolean) {
   return z.strictObject({
     listingTimeoutSeconds: z.number().int().positive().default(defaultListingTimeoutSeconds),
+    resultTextChars: z.number().int().positive().default(defaultResultTextChars),
     servers: z
       .record(
         z
           .string()
           .refine((id) => serverIDPattern.test(id), {
-            message: 'a server ID matches ^[a-z][a-z0-9]{1,15}$',
+            error: 'a server ID matches ^[a-z][a-z0-9]{1,15}$',
           })
           .refine((id) => !reservedServerIDs.includes(id), {
-            message: 'a server ID is not the first segment of a tool nixie registers, such as web',
+            error: 'a server ID is not the first segment of a tool nixie registers, such as web',
           }),
         buildServerSchema(isTestBuild),
       )
@@ -48,7 +50,7 @@ function buildServerSchema(isTestBuild: boolean) {
         .string()
         .min(1)
         .max(200)
-        .regex(/^[^\r\n]+$/u, { message: 'a description is one line' })
+        .regex(/^[^\r\n]+$/u, { error: 'a description is one line' })
         .optional(),
     })
     .superRefine((server, issues) => {

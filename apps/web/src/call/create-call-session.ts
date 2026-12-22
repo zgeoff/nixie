@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import type { StartTimer } from '../utils/start-platform-timer';
 import type { CallEnvironment, CallMicrophone, CallPeer } from './call-environment';
@@ -156,7 +157,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       }
 
       if (state === 'failed') {
-        void reconnect();
+        ignoreRejection(
+          reconnect(),
+          'the reconnect tries again until its limit, and then ends the call',
+        );
       }
     });
 
@@ -207,7 +211,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     // the limit counts from the first loss, so a connection that fails again keeps the same one
     stopDeadline ??= dependencies.startTimer(() => {
       if (epoch === mine) {
-        void giveUp(callID);
+        ignoreRejection(giveUp(callID), 'the call has already ended on this page');
       }
     }, reconnectLimitMs);
 
@@ -367,7 +371,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
     stopTone?.();
     stopTone = undefined;
-    log = createCallLog();
+    log = createCallLog({ now: dependencies.now, schedule: dependencies.startTimer });
 
     change({ phase: 'connecting', callID: started.callID, thread: started.thread });
 
@@ -519,7 +523,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
         })
         .with({ state: 'live', reconnect: P.not(null) }, () => {
           if (snapshot.phase === 'live' && !hasHungUp) {
-            void reconnect();
+            ignoreRejection(
+              reconnect(),
+              'the reconnect tries again until its limit, and then ends the call',
+            );
           }
         })
         .otherwise(() => {});

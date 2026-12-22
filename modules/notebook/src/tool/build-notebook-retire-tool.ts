@@ -40,7 +40,7 @@ export function buildNotebookRetireTool(
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

@@ -42,6 +42,7 @@ export function createServerMail(options: ServerMailOptions): ServerMail | null 
     mail,
     options.config.wake_rules,
     options.config.web_fetch.linkPathChars,
+    options.config.web_fetch.limits.textBytes,
   );
 
   if (mail.host === 'fastmail') {

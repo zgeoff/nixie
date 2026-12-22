@@ -1,7 +1,7 @@
 import { findPlace } from './find-place';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlace } from './parse-place';
-import type { DerivedLevel, PlaceRuleLists } from './pick-place-level';
+import type { DerivedLevel } from './pick-place-level';
 import { pickPlaceLevel } from './pick-place-level';
 import type { StoredPlace } from './read-places';
 import type { PlaceKey } from './types';
@@ -51,11 +51,11 @@ const defaultLimit = 50;
 
 // The places that match every filter, in the order they were added, one page of them. `total`
 // counts every match, whatever the limit and the page. A place's trust is the level that its mark
-// and the place rules give it.
+// and the blocked places give it.
 export function collectPlacesList(
   places: readonly StoredPlace[],
   input: PlacesListInput,
-  lists: PlaceRuleLists,
+  blocked: readonly string[],
 ): PlacesList {
   const live = places.filter((place) => !place.isRemoved);
 
@@ -69,7 +69,7 @@ export function collectPlacesList(
   const matches = live
     .filter(
       (place) =>
-        (input.trust === undefined || pickPlaceLevel(place, lists) === input.trust) &&
+        (input.trust === undefined || pickPlaceLevel(place, blocked) === input.trust) &&
         (input.kind === undefined || place.key.kind === input.kind) &&
         (covering === null ? input.place === undefined : place.placeID === covering.placeID) &&
         (query === undefined ||
@@ -90,7 +90,7 @@ export function collectPlacesList(
   return {
     status: 'ok',
     total: matches.length,
-    places: page.map((place) => toListedPlace(place, input.detail === true, lists)),
+    places: page.map((place) => toListedPlace(place, input.detail === true, blocked)),
     nextAfter: end < matches.length ? (page.at(-1)?.shortID ?? null) : null,
   };
 }
@@ -108,12 +108,12 @@ function pickStart(matches: readonly StoredPlace[], after: string | undefined): 
 function toListedPlace(
   place: StoredPlace,
   isDetailed: boolean,
-  lists: PlaceRuleLists,
+  blocked: readonly string[],
 ): ListedPlace {
   return {
     place: place.shortID,
     key: formatPlaceKey(place.key),
-    trust: pickPlaceLevel(place, lists),
+    trust: pickPlaceLevel(place, blocked),
     name: place.name,
     ...(isDetailed ? { addedBy: place.addedBy } : {}),
   };

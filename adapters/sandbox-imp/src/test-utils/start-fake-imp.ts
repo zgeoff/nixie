@@ -1,9 +1,9 @@
 import { onTestFinished } from 'bun:test';
 import type { Socket } from 'node:net';
 import { createServer } from 'node:net';
-import { waitForSettled } from '@heynixie/async';
 import type { TestGuest } from '@impz/testing';
 import { TEST_TOKEN } from '@impz/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { memoryKillsArgv } from '../memory/memory-kills-argv';
 import { buildImpPort } from '../sandbox/build-imp-port';
@@ -151,7 +151,10 @@ async function startToolBridge(
       sockets.delete(socket);
     });
 
-    void bridgeToGuest(getGuest, state, socket, port);
+    ignoreRejection(
+      bridgeToGuest(getGuest, state, socket, port),
+      'a failed bridge destroys its socket',
+    );
   });
 
   const listening = Promise.withResolvers<void>();
@@ -216,7 +219,7 @@ async function connectWithin(guest: TestGuest, port: number, limitMs: number) {
   const timer = setTimeout(timeout.reject, limitMs, new Error('no forward paired the connection'));
   const connecting = guest.connect(port);
 
-  void waitForSettled(timeout.promise);
+  ignoreRejection(timeout.promise, 'the race below gets the timeout');
 
   try {
     return await Promise.race([connecting, timeout.promise]);
@@ -328,7 +331,7 @@ function startFakeMemoryKillsExec(memoryKills: FakeImp['memoryKills']): ImpExec 
     exit.resolve({ code: 0, signal: null });
   }
 
-  void waitForSettled(exit.promise);
+  ignoreRejection(exit.promise, 'whoever waits for the exit gets the failure');
 
   return {
     started: Promise.resolve(),

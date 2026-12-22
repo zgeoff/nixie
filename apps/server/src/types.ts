@@ -14,6 +14,7 @@ import type { SpendContext } from '@heynixie/spend';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { TurnInputs } from '@heynixie/turn-inputs';
+import type { BackgroundWork } from '@zgeoff/std';
 import type { HeldSlot } from './credential/create-held-slot';
 import type { DeploymentConfig } from './deployment/deployment-config-schema';
 import type { Tools } from './part/tools';
@@ -54,6 +55,7 @@ export interface ServerParts {
   readonly images: SandboxImages;
   readonly log: Logger;
   readonly cleanup: Cleanup;
+  readonly background: BackgroundWork;
   readonly state: StartState;
   readonly context: TasksContext;
   readonly apiContext: APIContext;
@@ -85,11 +87,20 @@ export interface ServerParts {
 // A crash harness brings the clock it advances, so a test passes either a harness or a clock of its
 // own, and the server never runs on 2 clocks.
 export type ServerClock =
+  | { readonly harness: CrashHarness; readonly clock?: never }
+  | { readonly harness?: never; readonly clock: Clock };
+
+// what the CLI carries before a command picks the server's clock: main passes the system clock, and
+// a command that never starts the server needs none
+export type CLIClock =
   | { readonly harness?: CrashHarness; readonly clock?: never }
   | { readonly harness?: never; readonly clock?: Clock };
 
-export type CLIIO = ServerClock & {
+export type CLIIO = CLIClock & {
   readonly log: Logger;
+
+  // the fetch that every request leaves the server by, which main passes and serve requires
+  readonly fetch?: typeof fetch;
 
   readonly print: (text: string) => void;
 
@@ -233,9 +244,10 @@ interface NameException {
   readonly reason: string;
 }
 
-// The paths that belong to one feature, keyed by its ID. A feature's own name is no leak inside them:
-// they are the feature's own code that a core package hosts.
-type OwnedPaths = Readonly<Partial<Record<FeatureID, readonly string[]>>>;
+// The paths that belong to one feature, keyed by its ID, or to one adapter, keyed by its system
+// name. A feature's own name is no leak inside its paths: they are its own code that a core
+// package hosts, and an adapter's system name is no leak in the config that names it.
+type OwnedPaths = Readonly<Partial<Record<FeatureID | 'capsolver', readonly string[]>>>;
 
 export interface LeakExceptions {
   readonly owned: OwnedPaths;

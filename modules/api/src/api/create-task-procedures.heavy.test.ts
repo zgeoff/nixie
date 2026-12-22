@@ -356,6 +356,88 @@ test('#tasks.read gives a task that the list leaves out past its cap', async () 
   expect(oldest.name).toBe('Garden bed 0');
 });
 
+test('#tasks.read gives the requested withdrawn job when another has a newer open run', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'count-the-beds',
+    definitionHash: 'beds-version',
+    version: { name: 'Count the beds', brief: 'Check the garden.' },
+  });
+
+  await ctx.seed.openDefinitionRun({
+    taskID,
+    definitionID: 'count-the-beds',
+    definitionHash: 'beds-version',
+  });
+
+  await seedDefinitionTask(ctx, { definitionID: 'count-the-beds', definitionHash: null });
+
+  const otherID = await seedDefinitionTask(ctx, {
+    definitionID: 'check-the-soil',
+    definitionHash: 'soil-version',
+    version: { name: 'Check the soil', brief: 'Check the soil.' },
+  });
+
+  await ctx.seed.openDefinitionRun({
+    taskID: otherID,
+    definitionID: 'check-the-soil',
+    definitionHash: 'soil-version',
+  });
+
+  await seedDefinitionTask(ctx, { definitionID: 'check-the-soil', definitionHash: null });
+
+  const job = await ctx.client.tasks.read({ taskID });
+
+  expect(job).toStrictEqual({
+    actions: { cancelled: 0, queued: 0, started: 0 },
+    brief: 'Check the garden.',
+    controls: ['pause', 'resume', 'stop', 'restart', 'close', 'interrupt'],
+    definitionID: 'count-the-beds',
+    disposable: null,
+    fire: {
+      firedAt: '2027-03-11T21:00:00.000Z',
+      isCatchUp: false,
+      scheduledFor: '2027-03-11T21:00:00.000Z',
+    },
+    isPauseRequested: false,
+    isPausedByNixie: false,
+    isTakingMessages: false,
+    lastActivityAt: expect.toBeValidDate(),
+    listedState: 'running',
+    name: 'Count the beds',
+    runner: 'sandbox',
+    state: 'running',
+    taskID,
+    wakeable: false,
+  });
+});
+
+test('#tasks.read refuses a missing task while a withdrawn job has an open run', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'count-the-beds',
+    definitionHash: 'beds-version',
+    version: { name: 'Count the beds', brief: 'Check the garden.' },
+  });
+
+  await ctx.seed.openDefinitionRun({
+    taskID,
+    definitionID: 'count-the-beds',
+    definitionHash: 'beds-version',
+  });
+
+  await seedDefinitionTask(ctx, { definitionID: 'count-the-beds', definitionHash: null });
+
+  const [result] = await Promise.allSettled([ctx.client.tasks.read({ taskID: 'k3x9m2p7qa' })]);
+
+  expect(result).toMatchObject({
+    status: 'rejected',
+    reason: { code: 'TASK_NOT_FOUND' },
+  });
+});
+
 test('#tasks.read refuses a task that does not exist', async () => {
   const api = await startTestAPI();
   const laptop = await createDeviceSession(api.context, 'laptop');
@@ -449,7 +531,7 @@ test('#tasks.readActions refuses a caller with no session', async () => {
 
   const stranger = buildTestClient(api.url);
 
-  expect(stranger.tasks.readActions({ taskID: 'conversation' })).rejects.toMatchObject({
+  await expect(stranger.tasks.readActions({ taskID: 'conversation' })).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
   });
 });
@@ -515,7 +597,7 @@ test('#tasks.list refuses a caller with no session', async () => {
 
   const stranger = buildTestClient(api.url);
 
-  expect(stranger.tasks.list({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(stranger.tasks.list({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#tasks.pause pauses a waiting task and records the pause', async () => {

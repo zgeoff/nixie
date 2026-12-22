@@ -1,5 +1,6 @@
 import type { CrashHarness, FaultPointArrival } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import type { SpawnedNixie } from './start-spawned-nixie';
 import type { MatchRecord, TestRecord } from './types';
 
@@ -53,8 +54,7 @@ async function runAdvance<T>(advances: Advances<T>): Promise<T | null> {
   const advance = advances.harness.advance(advances.stepMs, { settle: true, settleTimeoutMs });
   const found: { value: T | null } = { value: null };
 
-  // A found record ends the wait before the advance does, and its later failure must not surface.
-  void Promise.allSettled([advance]);
+  ignoreRejection(advance, 'a record that is found ends the wait before the advance does');
 
   // A runner that waits on a reply the test holds back, such as a gated provider call, never
   // settles, so what the advance brings ends the wait too. The advance itself always ends: nixie

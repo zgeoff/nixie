@@ -1,7 +1,7 @@
 import { deriveWrapKey } from '../lock/derive-wrap-key';
 import { wrapLockCopy } from '../lock/wrap-lock-copy';
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
+import { store } from './mocks/store';
+import { vaultStore } from './mocks/vault-store';
 
 interface MockLockHolder {
   readonly credentialID: string;

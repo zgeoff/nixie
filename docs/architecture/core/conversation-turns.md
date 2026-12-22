@@ -57,19 +57,86 @@ wait or delay for a ready or waiting conversation with a recorded step error.
 
 The host can start a turn by asking for a summary when the latest reported context reaches the
 configured share of the model's context window. It counts cached and uncached input and the answer,
-so tokens the provider reports for images count too. If a turn request overflows the context window,
-the host can ask for a summary before trying the turn request again.
+so tokens the provider reports for images count too.
 
-When asking for a summary, the host replaces images with text and sends no tools. On success the
-host commits the model's answer, the summary and a fresh transcript opening together. Only then can
-it discard the superseded transcript's keys. The model keeps the same prompt and tools through
-compaction and can reuse loaded tools without another search. The host checks for changes to the
-prompt and tools together at the start of the next turn.
+The summary request is the transcript as the last request sent it, with that request's answer and
+the compaction instruction appended. It keeps the same cache key, system prompt, tools and messages,
+so the provider reads the transcript from its prompt cache. The instruction is a user message after
+the last message, or one more text block when the last message is already a user message. The host
+has not yet stored the new messages that started the turn, so the summary leaves them out, and the
+transcript that the compaction opens takes them after the summary.
 
-A step can ask for one summary. When a threshold summary fails, the turn can continue on the
-existing transcript. When the host needs a summary to recover from overflow, failure stops the step.
-If the first turn request after compaction still overflows, nixie waits for help because a second
-summary would have no more history to compress.
+Tools stay in the request so that the cached prefix matches, and an answer that calls a tool fails
+the compaction. The model keeps the same prompt and tools through compaction and can reuse loaded
+tools without another search. The host checks for changes to the prompt and tools together at the
+start of the next turn.
+
+On success the host commits the model's answer, the summary and a fresh transcript opening in one
+transaction, so a stop at any point leaves either the old transcript or the whole new one. Only then
+does it discard the superseded transcript's keys.
+
+A step asks for at most one summary. A summary request that the instruction pushes past the frame
+the guest reads fails the compaction too. When a summary fails, the turn continues on the existing
+transcript, and the next turn start tries again. The host checks the threshold only at the start of
+a turn, so a summary never cuts into a turn's tool rounds. A turn that grows past the window between
+tool rounds overflows, and the host recovers as [Overflow](#overflow) says.
+
+Once per session, when the latest context reaches `heads_up`, the host tells the model that
+compaction is near and how many tokens are left before it, so the model can save what it wants to
+keep.
+
+The transcript that a compaction opens holds, in order:
+
+1. the status and the pinned memory;
+2. the memory index and the blocks of the open tasks;
+3. the pinned brief;
+4. the summary, followed by a cue to check each decision's note or event ID before relying on it;
+5. the newest messages and replies, word for word, up to `recent_tokens`.
+
+The newest exchanges can repeat what the summary covers, and the host does not trim the summary to
+avoid that. The opening replays no note of the events in that span, because the summary holds the
+events that still matter. The summary instruction tells the model that its newest exchanges may
+follow the summary word for word, which stays true when `recent_tokens` is 0 or no exchange fits.
+
+Set each limit in the `compaction` section of the config:
+
+| Field            | Default | Sets                                                                        |
+| ---------------- | ------- | --------------------------------------------------------------------------- |
+| `threshold`      | 0.8     | the share of the context window at which a turn starts with a summary       |
+| `heads_up`       | 0.7     | the share at which the model is told that compaction is near                |
+| `summary_tokens` | 2000    | the length of the summary the instruction asks for                          |
+| `recent_tokens`  | 20,000  | the most tokens of recent messages and replies after a compaction's summary |
+
+Older event logs can hold `model.compacted` records, and the web shows them as compaction markers.
+
+## Overflow
+
+When the model API refuses a turn request for its size, the host asks for no summary. It opens a new
+transcript from the log, as it does when a [forget](./loop-records.md#lifetime-of-a-copy) replaces
+one. The new transcript holds the status, pinned memory, open tasks and brief, the newest stored
+summary, and the recent messages and replies after it, up to `rebuild_tokens` in the `memory`
+section of the config. It keeps the prompt and tools of the transcript it replaces, and it holds no
+tool result.
+
+The session records a `model.session_opened` notice with the reason `overflow`. The host then sends
+the turn's request again on the new transcript, with the unread inbox. The new transcript also
+carries, whole and with their images, the turn's messages that an earlier step already read, so the
+model still sees the request it is answering. A turn that overflowed after earlier tool rounds can
+redo work, and the event log still holds each result.
+
+A retry counts against a task's request limit, so a task that has sent its last allowed request ends
+with the limit outcome and does not rebuild. A rebuild keeps the newest summary and the turns after
+it, so it drops the recent exchanges that a compaction repeats after its summary. When an overflow
+hits a transcript old enough for the result retention rule to replace it, the host still records the
+reason `overflow` and carries the turn's inputs.
+
+The first request on a rebuilt transcript holds no earlier tool result. If it overflows too, the
+turn's own input is larger than the model's window, such as a long message, its images, or an
+approved action's result in the inbox. A second rebuild would hold the same input, so nixie waits
+for help. The step error and the conversation's error notice name the profile and its
+`context_window`, and say that the newest message or tool result is larger than the model's window.
+To get past it, choose a model with a larger window or forget the oversized record. A new model for
+the profile opens a new transcript at the next step, and the turn goes on.
 
 ## Turn input capture
 

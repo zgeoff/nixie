@@ -4,10 +4,15 @@ import type { SecretFinder } from '@heynixie/secret-scan';
 import type { IsOwnerTyped } from '../page/secret-scan';
 import type { SecretGuard } from '../utils/secret-guard';
 import type { WebFetchConfig } from '../web/web-fetch-defaults';
+import type { CaptchaSolver } from './captcha-solver';
 import type { Computer } from './start-computer';
 
 export interface ComputerToolOptions {
   readonly computer: Computer;
+
+  // answers a widget a page shows, such as a reCAPTCHA, in place of a person. Without one, a
+  // tab that shows a challenge reaches the assistant, which hands the computer to the user
+  readonly solver?: CaptchaSolver;
 
   // the log whose writer holds the stored pages and the files an export leaves
   readonly log: Pick<Log, 'writer'>;
@@ -15,7 +20,7 @@ export interface ComputerToolOptions {
   // the scan that refuses a URL that holds a secret
   readonly findSecret: SecretFinder;
 
-  // the scan of a request's Cookie header, which finds only the owner's own secret values
+  // the scan of browser traffic for known server values
   readonly findOwnSecret: SecretFinder;
   readonly isOwnerTyped: IsOwnerTyped;
   readonly logger: Logger;

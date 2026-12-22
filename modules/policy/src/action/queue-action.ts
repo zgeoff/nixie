@@ -1,4 +1,4 @@
-import type { JSONObject, LogRecord } from '@heynixie/log/records';
+import type { JSONObject, LogRecord, LogTables } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
 import type { ProposalRefusal, SharedProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
@@ -65,7 +65,7 @@ export async function queueAction(
     callSequence: payload.callSequence,
     riskClass: row.riskClass,
     deadlineAt: payload.deadlineAt ?? null,
-    runsInStep: !hasQueuedEffect(payload.effects, payload.tool),
+    runsInStep: await probeInStep(tx, payload),
   });
 
   return { actionID };
@@ -106,6 +106,31 @@ function toCalledTool(proposed: string): string {
   const slash = proposed.indexOf('/');
 
   return slash === -1 ? proposed : proposed.slice(0, slash);
+}
+
+// Only a built-in can claim a direct write or delete by name. A pinned tool can share
+// that name when the built-in isn't installed.
+async function probeInStep(
+  tx: Transaction<unknown>,
+  payload: QueueRequest['payload'],
+): Promise<boolean> {
+  if (hasQueuedEffect(payload.effects, payload.tool)) {
+    return false;
+  }
+
+  if (!hasQueuedEffect(payload.effects)) {
+    return true;
+  }
+
+  const call = await tx
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select('payload')
+    .where('sequence', '=', payload.callSequence)
+    .where('kind', '=', 'tool_called')
+    .executeTakeFirst();
+
+  return call !== undefined && parseJSONObject(call.payload)['pinHash'] === undefined;
 }
 
 interface HeldCheck {

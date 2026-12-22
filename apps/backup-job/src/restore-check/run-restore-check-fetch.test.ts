@@ -12,6 +12,7 @@ import {
 import { localFetchFiles } from '../fetch/local-fetch-files';
 import { localJobFiles } from '../local-job-files';
 import { buildResticClient } from '../restic/build-restic-client';
+import { startRestic } from '../start-restic';
 import { createStubRestic } from '../test-utils/create-stub-restic';
 import { runRestoreCheckFetch } from './run-restore-check-fetch';
 
@@ -26,8 +27,8 @@ async function setupTest() {
   const keyRepository = { repository: join(directory, 'repos', 'keys'), password: 'key-pass' };
 
   const repos = {
-    data: buildResticClient({ restic, backendEnv: {} }, dataRepository, 'data'),
-    keys: buildResticClient({ restic, backendEnv: {} }, keyRepository, 'key'),
+    data: buildResticClient({ restic, backendEnv: {}, startRestic }, dataRepository, 'data'),
+    keys: buildResticClient({ restic, backendEnv: {}, startRestic }, keyRepository, 'key'),
   };
 
   await repos.data.createRepository();

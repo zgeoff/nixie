@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { Clock } from '@heynixie/clock';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import {
   buildComputerTools,
@@ -19,16 +20,20 @@ import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
 import { makePageGuard } from './make-page-guard';
+import { readCaptchaSolver } from './read-captcha-solver';
 
 export interface ComputerPartInputs {
   readonly options: Pick<
     ServerPartsOptions,
-    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot'
+    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot' | 'fetch'
   > & {
-    readonly secrets: Pick<Secrets, 'ownValues'>;
+    readonly secrets: Pick<Secrets, 'ownValues' | 'readSetting'>;
   };
   readonly adapter: SandboxAdapter;
   readonly log: Log;
+
+  // the clock of the server, which the CAPTCHA solver and the computer both read
+  readonly clock: Clock;
   readonly definitions: () => Definitions;
 }
 
@@ -76,6 +81,12 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     logger: options.log,
   });
 
+  const solver = readCaptchaSolver(computerConfig.captcha_solver, {
+    secrets: options.secrets,
+    fetch: options.fetch,
+    clock: inputs.clock,
+  });
+
   const computer = startComputer({
     adapter: inputs.adapter,
     image: getSandboxImage(options.images, 'computer').name,
@@ -83,6 +94,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(isTest ? {} : { homeEnv: imageHomeEnv, legacyHomeEnv: legacyImageHomeEnv }),
     deniedRanges,
     timeZone: options.config.time.default_zone,
+    ...(computerConfig.locale === undefined ? {} : { locale: computerConfig.locale }),
     scans: makeUnexemptScans({
       findSecret,
       findOwnSecret,
@@ -90,7 +102,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
       readGuard: () => options.vaultSlot.readGuard(),
     }),
     logger: options.log,
-    ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
+    clock: inputs.clock,
     onWatchChange: watches.onWatchChange,
     takeover: { idleMs: computerConfig.idle_hand_back_minutes * 60_000, records },
     handover: {
@@ -106,6 +118,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
 
   return buildComputerTools({
     computer,
+    ...(solver === undefined ? {} : { solver }),
     log: inputs.log,
     findSecret,
     findOwnSecret,

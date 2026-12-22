@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../styled-system/css';
@@ -92,7 +93,7 @@ export function FileGallery(props: FileGalleryProps): ReactNode {
                 (earlier) => new Set([...earlier, `${file.thread}:${String(file.sequence)}`]),
               );
 
-              void listed.refetch();
+              ignoreRejection(listed.refetch(), 'the query keeps its own error');
             }}
           />
         ))}
@@ -102,7 +103,7 @@ export function FileGallery(props: FileGalleryProps): ReactNode {
           key={listed.data?.pages.length}
           isLoading={listed.isFetchingNextPage}
           onLoad={() => {
-            void listed.fetchNextPage();
+            ignoreRejection(listed.fetchNextPage(), 'the query keeps its own error');
           }}
         />
       ) : null}

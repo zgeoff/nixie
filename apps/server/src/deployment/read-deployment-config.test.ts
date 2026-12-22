@@ -152,7 +152,7 @@ test.each(['web', 'coding'])(
       ].join('\n'),
     );
 
-    expect(readDeploymentConfig(ctx.path)).rejects.toThrow(
+    await expect(readDeploymentConfig(ctx.path)).rejects.toThrow(
       new RegExp(`mcp\\.servers\\.${id}`, 'u'),
     );
   },
@@ -185,7 +185,7 @@ test('it refuses a ChatGPT plan migrated to loop with the retired login key', as
     ].join('\n'),
   );
 
-  expect(readDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(readDeploymentConfig(ctx.path)).rejects.toThrow(
     'models.profiles.voyage.chatgpt_login: replace chatgpt_login with plan_login',
   );
 });

@@ -7,8 +7,10 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { systemClock } from '@zgeoff/std';
 import { renderToString } from 'react-dom/server';
 import { buildBrowserClient } from '../client/build-browser-client';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { NixieClientContext } from '../utils/nixie-client-context';
 import { AppShell } from './app-shell';
 
@@ -20,7 +22,7 @@ async function setupTest() {
 
   await router.load();
 
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const queryClient = new QueryClient();
 
@@ -28,7 +30,9 @@ async function setupTest() {
     renderServerMarkup: () =>
       renderToString(
         <QueryClientProvider client={queryClient}>
-          <NixieClientContext value={{ client, queryUtils: buildQueryUtils(client) }}>
+          <NixieClientContext
+            value={{ client, clock: systemClock, queryUtils: buildQueryUtils(client) }}
+          >
             <RouterProvider router={router} />
           </NixieClientContext>
         </QueryClientProvider>,

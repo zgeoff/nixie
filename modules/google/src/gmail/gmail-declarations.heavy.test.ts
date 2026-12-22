@@ -58,7 +58,7 @@ test.each([
     results: { rule: 'owner_data', expiresAt: 'owner_data' },
   },
   { tool: 'gmail.wake_list', effects: ['read'], results: { rules: 'owner_data' } },
-  { tool: 'gmail.wake_cancel', effects: ['note'], results: { rule: 'owner_data' } },
+  { tool: 'gmail.wake_cancel', effects: ['schedule'], results: { rule: 'owner_data' } },
 ])('it declares the effects and result sources of $tool', async (row) => {
   const ctx = await startGmailTools();
 

@@ -109,7 +109,7 @@ async function setupTest() {
   };
 }
 
-test('it queues one actions.log action under the step that a wake starts, allowed by the starter write rule', async () => {
+test('it queues one actions.log action under the step that a wake starts, allowed by its fixed rule', async () => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);
   const inbox = await ctx.wake(step.taskID);
@@ -141,7 +141,7 @@ test('it queues one actions.log action under the step that a wake starts, allowe
   expect(called[0]?.record.decision).toMatchObject({
     outcome: 'allow',
     stage: 7,
-    rule: { id: 'allow-service-writes', revision: 1 },
+    rule: { id: 'slice1.queue-check', revision: 1 },
   });
 
   expect(result).toStrictEqual({

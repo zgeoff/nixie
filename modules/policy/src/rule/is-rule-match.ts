@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition';
-import { isPlaceRuleID } from '../place/place-rule-ids';
+import { isLegacyPlaceRuleID, isPlaceRuleID } from '../place/place-rule-ids';
 import type { Rule, RuleCall, RuleCheck, RuleExceptBlock } from '../types';
 import { toolShapes } from '../utils/tool-shapes';
 import { findArgument } from './find-argument';
@@ -59,7 +59,7 @@ function isFixedMatch(rule: Rule, call: RuleCall): boolean {
   const read: FieldsRead = {
     isCovering: isAllow,
     matcher: rule,
-    isVacuous: isAllow && !isPlaceRuleID(rule.id),
+    isVacuous: isAllow && !isPlaceRuleID(rule.id) && !isLegacyPlaceRuleID(rule.id),
   };
 
   const blockRead: FieldsRead = {
@@ -81,7 +81,8 @@ interface FieldsRead {
   // the rule whose outcome and ID pick the matcher that reads a destination pattern
   readonly matcher: Pick<Rule, 'id' | 'outcome'>;
 
-  // an allow rule with destinations covers a call that declares none
+  // an allow rule with destinations covers a call that declares none, except a place rule and an
+  // older release's place-read and place-act rules
   readonly isVacuous: boolean;
 }
 

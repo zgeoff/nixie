@@ -25,7 +25,7 @@ test('it fails an event stream that sends nothing for the idle period', async ()
 
   ctx.timer.advance(100);
 
-  expect(response.text()).rejects.toThrowWithMessage(
+  await expect(response.text()).rejects.toThrowWithMessage(
     Error,
     'the event stream sent nothing for 100 ms',
   );
@@ -82,7 +82,7 @@ test('it passes a response that is not an event stream through unwatched', async
   expect(ctx.timer.countPending()).toBe(0);
 });
 
-test('it fails an event stream request that gets no response headers within the idle period', () => {
+test('it fails an event stream request that gets no response headers within the idle period', async () => {
   const ctx = setupTest();
 
   const watchedFetch = makeWatchedFetch({
@@ -96,7 +96,10 @@ test('it fails an event stream request that gets no response headers within the 
 
   ctx.timer.advance(100);
 
-  expect(sending).rejects.toThrowWithMessage(Error, 'the event stream sent no response for 100 ms');
+  await expect(sending).rejects.toThrowWithMessage(
+    Error,
+    'the event stream sent no response for 100 ms',
+  );
 });
 
 test('it stops the header timer once the response of an event stream request arrives', async () => {

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { use, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCallWhenOn } from '../call/call-context';
@@ -75,7 +76,10 @@ export function ClientCover(props: ClientCoverProps): ReactNode {
             name="unlock"
             disabled={busy}
             onClick={() => {
-              void run(() => lock.confirm(), 'The passkey check did not finish. Try again.');
+              ignoreRejection(
+                run(() => lock.confirm(), 'The passkey check did not finish. Try again.'),
+                'a failed check shows its message on the cover',
+              );
             }}
           >
             Unlock with a passkey
@@ -102,7 +106,10 @@ export function ClientCover(props: ClientCoverProps): ReactNode {
               name="sign-out"
               disabled={busy}
               onClick={() => {
-                void run(lock.signOut, 'Could not sign out. Try again.');
+                ignoreRejection(
+                  run(lock.signOut, 'Could not sign out. Try again.'),
+                  'a failed sign-out shows its message on the cover',
+                );
               }}
             >
               Sign out

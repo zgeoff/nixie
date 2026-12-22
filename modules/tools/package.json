@@ -33,6 +33,7 @@
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@modelcontextprotocol/server": "catalog:",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

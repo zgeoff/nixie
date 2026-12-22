@@ -317,9 +317,7 @@ test('it refuses a runtime change that is not a mandate over the ID of a mandate
     reason: 'a stand-in change',
   });
 
-  await Promise.allSettled([change]);
-
-  expect(change).rejects.toThrow('belongs to a mandate');
+  await expect(change).rejects.toThrow('belongs to a mandate');
 });
 
 test('it gives a mandate that lets an always-ask effect through the lifting risk class', async () => {

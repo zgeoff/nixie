@@ -38,7 +38,7 @@ export function TaskMark(props: TaskMarkProps): ReactNode {
   const task = props.task;
 
   const refreshList = (): void => {
-    void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
+    queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
   };
 
   const sent = useMutation({

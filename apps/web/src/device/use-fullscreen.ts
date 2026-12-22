@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect, useState } from 'react';
 
 export interface Fullscreen {
@@ -29,7 +30,7 @@ export function useFullscreen(): Fullscreen {
     isAvailable: globalThis.document.fullscreenEnabled,
     isFullscreen,
     toggle: () => {
-      void switchFullscreen();
+      ignoreRejection(switchFullscreen(), 'a refused request leaves the page at its size');
     },
   };
 }

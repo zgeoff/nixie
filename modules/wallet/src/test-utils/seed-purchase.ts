@@ -10,6 +10,7 @@ export interface SeededPurchase {
   readonly repeats: 'monthly' | 'yearly' | null;
   readonly allowedBy: AllowedBy;
   readonly status: 'paid' | 'unconfirmed';
+  readonly merchant: string;
 
   // the fingerprint of the card that paid
   readonly card: string;
@@ -24,6 +25,7 @@ const defaults = {
   repeats: null,
   allowedBy: { kind: 'rule', rule: 'allow-spending', revision: 1 },
   status: 'paid',
+  merchant: 'fonts.example.com',
   card: 'fingerprint-of-a-card',
   chargedMicros: 8_980_000,
 } as const satisfies SeededPurchase;
@@ -49,7 +51,7 @@ export async function seedPurchase(
         pageTotalMicros: 8_000_000,
         chargedMicros: fields.chargedMicros,
         rate: '1.09 on 2026-12-04',
-        merchant: 'fonts.example.com',
+        merchant: fields.merchant,
         status: fields.status,
         allowedBy: fields.allowedBy,
         card: fields.card,

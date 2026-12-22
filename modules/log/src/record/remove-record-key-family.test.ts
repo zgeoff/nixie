@@ -77,9 +77,7 @@ test('it refuses under a stale writer epoch and keeps every key', async () => {
 
   const remove = removeRecordKeyFamily(ctx.log, root);
 
-  await remove.catch(() => {});
-
-  expect(remove).rejects.toMatchObject({ name: 'StaleWriterError' });
+  await expect(remove).rejects.toMatchObject({ name: 'StaleWriterError' });
 
   const keyIDs = await ctx.readKeyIDs();
 

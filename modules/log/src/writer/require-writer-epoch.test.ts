@@ -44,9 +44,7 @@ test('it refuses an epoch older than the one the database holds', async () => {
 
   const check = ctx.db.transaction().execute((tx) => requireWriterEpoch(tx, epoch));
 
-  await check.catch(() => {});
-
-  expect(check).rejects.toThrowWithMessage(
+  await expect(check).rejects.toThrowWithMessage(
     Error,
     'writer epoch 1 is stale: the database holds writer epoch 2',
   );
@@ -61,9 +59,7 @@ test('it refuses any epoch when the database holds no writer epoch row', async (
 
   const check = ctx.db.transaction().execute((tx) => requireWriterEpoch(tx, 1));
 
-  await check.catch(() => {});
-
-  expect(check).rejects.toThrowWithMessage(
+  await expect(check).rejects.toThrowWithMessage(
     Error,
     'writer epoch 1 is stale: the database holds writer epoch none',
   );

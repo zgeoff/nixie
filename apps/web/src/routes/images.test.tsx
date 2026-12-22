@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockViewStore } from '../mocks/mock-view-store';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockViewStore } from '../test-utils/mocks/mock-view-store';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
 
 test('it lists only the pinned images until Show all is ticked', async () => {

@@ -3,6 +3,7 @@ import type { CheckedTables } from '@heynixie/db/migration';
 // The kinds of sandbox that nixie builds in every deployment.
 export type CoreSandboxKind =
   | 'conversation'
+  | 'activity'
   | 'worker'
   | 'code_run'
   | 'fetch'
@@ -79,6 +80,10 @@ export interface SandboxAdapter {
   readonly read: (id: string) => Promise<Sandbox | null>;
 
   readonly list: (owner: string) => Promise<readonly Sandbox[]>;
+
+  // whether the broker holds a secret under the name that nixie may grant; an adapter with no broker
+  // holds every name
+  readonly probeSecret: (name: string) => Promise<boolean>;
 
   readonly addSecret: (secret: SecretSpec) => Promise<void>;
 

@@ -39,7 +39,10 @@ test('it sorts the memory tools into the ones that only read and the rest', () =
     buildMockModelsConfig(),
     [
       buildMockToolDefinition({ name: 'memory.recall', declaration: { effects: ['read'] } }),
-      buildMockToolDefinition({ name: 'memory.remember', declaration: { effects: ['note'] } }),
+      buildMockToolDefinition({
+        name: 'memory.remember',
+        declaration: { effects: ['memory_write'] },
+      }),
       buildMockToolDefinition({ name: 'moment.read', declaration: { effects: ['read'] } }),
     ],
     [],

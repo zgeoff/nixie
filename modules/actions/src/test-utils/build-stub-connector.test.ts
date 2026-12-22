@@ -33,7 +33,7 @@ test('it answers each call with the response the test set, and records the call'
   ]);
 });
 
-test('it rejects the call when the response throws, as a dropped connection does', () => {
+test('it rejects the call when the response throws, as a dropped connection does', async () => {
   const stub = buildStubConnector(() => {
     throw new Error('socket hang up');
   });
@@ -50,7 +50,7 @@ test('it rejects the call when the response throws, as a dropped connection does
     deadlineAt: null,
   });
 
-  expect(call).rejects.toThrowWithMessage(Error, 'socket hang up');
+  await expect(call).rejects.toThrowWithMessage(Error, 'socket hang up');
 });
 
 test('it declares how an unknown outcome settles, and answers and records each check', async () => {

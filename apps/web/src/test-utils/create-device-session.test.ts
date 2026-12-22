@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { browserCookies } from '../mocks/browser-cookies';
-import { store } from '../mocks/store';
 import { createDeviceSession } from './create-device-session';
+import { browserCookies } from './mocks/browser-cookies';
+import { store } from './mocks/store';
 
 test('it creates a live session in the mock API', async () => {
   const session = await createDeviceSession();

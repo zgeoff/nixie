@@ -11,20 +11,21 @@ export interface ThreadApprovalToastsProps {
   readonly approvals: ThreadApprovals;
 }
 
-// Below the app bar, which sits at 10, and short enough to stop under it on a small screen.
+// Grow downwards so opening the permission choices never moves one under the pointer.
 const toast = css({
   backgroundColor: 'canvas',
   borderRadius: 'md',
   borderWidth: '1px',
-  bottom: '24',
+  top: 'calc(token(sizes.appBar) + token(spacing.3))',
   boxShadow: 'lg',
-  maxHeight: 'min(50dvh, calc(100dvh - token(sizes.appBar) - token(spacing.24)))',
-  maxWidth: 'sm',
+  maxHeight: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
+  maxWidth: 'md',
   overflowY: 'auto',
-  padding: '3',
+  overscrollBehavior: 'contain',
+  '& > div > section': { borderTopLeftRadius: '0', borderTopRightRadius: '0' },
   position: 'fixed',
   right: '4',
-  width: 'full',
+  width: 'calc(100% - token(spacing.8))',
   zIndex: '5',
 });
 
@@ -34,7 +35,10 @@ const toastBar = css({
   fontSize: 'sm',
   gap: '3',
   justifyContent: 'space-between',
-  marginBottom: '2',
+  backgroundColor: 'surface',
+  paddingInline: '4',
+  '& a': { fontWeight: 'semibold', color: 'link' },
+  '& button': { cursor: 'pointer', minHeight: '11' },
 });
 
 // Every card stays mounted, so a draft survives while another card shows. The card in front stays

@@ -69,7 +69,7 @@ export function buildPromptEditTool(context: PromptToolsContext): ToolDefinition
       message: z.string(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['body', 'changes', 'append', 'reason'],

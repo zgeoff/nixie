@@ -1,10 +1,8 @@
 import { healthReportSchema } from '@heynixie/ops';
-import { listImageNeeds } from '../part/list-image-needs';
-import { serverPartDeclarations } from '../part/server-part-declarations';
 import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
 import { printSandboxManifest } from '../sandbox/print-sandbox-manifest';
 import type { CLIFlags, CLIIO, Command } from '../types';
-import { loadDeploymentConfig } from './load-deployment-config';
+import { readHealthAddress } from './read-health-address';
 
 export function createDeploymentCommands(): readonly (readonly [string, Command])[] {
   return [
@@ -14,14 +12,11 @@ export function createDeploymentCommands(): readonly (readonly [string, Command]
 }
 
 async function runHealth(configPath: string, isLive: boolean, io: CLIIO): Promise<number> {
-  const config = await loadDeploymentConfig(configPath);
+  const address = await readHealthAddress(configPath);
 
-  // A server on a wildcard address answers on loopback inside its container.
-  const isWildcard = ['0.0.0.0', '::'].includes(config.server.hostname);
-  const host = isWildcard ? '127.0.0.1' : config.server.hostname;
   const path = isLive ? 'live' : 'ready';
 
-  const response = await Bun.fetch(`http://${host}:${config.server.port}/health/${path}`);
+  const response = await Bun.fetch(`http://${address.host}:${address.port}/health/${path}`);
   const report = await response.text();
 
   io.print(report);
@@ -32,10 +27,23 @@ async function runHealth(configPath: string, isLive: boolean, io: CLIIO): Promis
 async function runSandboxManifest(flags: CLIFlags, io: CLIIO): Promise<number> {
   const images = await loadSandboxManifest(flags.manifest);
 
-  const config = flags.needed ? await loadDeploymentConfig(flags.config) : null;
-  const needs = config === null ? null : listImageNeeds(config, serverPartDeclarations);
+  const needs = flags.needed ? await readImageNeeds(flags.config) : null;
 
   io.print(printSandboxManifest(images, needs));
 
   return 0;
+}
+
+// The part declarations load every module's schemas, so only the command that lists the images a
+// configuration needs pays for them, and the health probe does not.
+async function readImageNeeds(configPath: string) {
+  const [needs, declarations, loader] = await Promise.all([
+    import('../part/list-image-needs'),
+    import('../part/server-part-declarations'),
+    import('./load-deployment-config'),
+  ]);
+
+  const config = await loader.loadDeploymentConfig(configPath);
+
+  return needs.listImageNeeds(config, declarations.serverPartDeclarations);
 }

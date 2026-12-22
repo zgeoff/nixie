@@ -36,7 +36,7 @@ export function buildTaskCloseTool(
       wasClosed: z.boolean().describe('true when the task was already closed'),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

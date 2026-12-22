@@ -27,6 +27,7 @@
     "@heynixie/tools": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

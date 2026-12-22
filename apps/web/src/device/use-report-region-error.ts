@@ -1,5 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
 import { pageErrorMessageLimit } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { useNixieClient } from '../utils/use-nixie-client';
 
 export interface RegionErrorReport {
@@ -17,7 +18,10 @@ export function useReportRegionError(): (report: RegionErrorReport) => void {
   const nixie = useNixieClient();
 
   return (report) => {
-    void sendReport(nixie.client, report);
+    ignoreRejection(
+      sendReport(nixie.client, report),
+      'a lost report is replaced by the next error',
+    );
   };
 }
 

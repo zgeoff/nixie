@@ -153,7 +153,7 @@ test('#approvals.answerUnknownOutcome refuses a second answer with NOT_ALLOWED',
     clientActionID: crypto.randomUUID(),
   });
 
-  expect(second).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  await expect(second).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 });
 
 test('#approvals.answerUnknownOutcome settles a repeated client action ID once', async () => {
@@ -186,7 +186,7 @@ test('#approvals.answerUnknownOutcome asks for a passkey to retry an always-ask 
     clientActionID: crypto.randomUUID(),
   });
 
-  expect(retry).rejects.toMatchObject({ code: 'PASSKEY_REQUIRED' });
+  await expect(retry).rejects.toMatchObject({ code: 'PASSKEY_REQUIRED' });
 });
 
 test('#approvals.answerUnknownOutcome retries an always-ask action on a passkey assertion', async () => {

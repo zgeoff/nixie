@@ -10,7 +10,7 @@ test('it blocks a key store checkpoint while it holds its read', async () => {
   await seedMemoryProposal(memory, { text: 'Likes jazz' });
   await startKeyStoreReader(memory.dataDir);
 
-  expect(writeKeyStoreCheckpoint(memory.log, null)).rejects.toBeInstanceOf(KeyStoreBusyError);
+  await expect(writeKeyStoreCheckpoint(memory.log, null)).rejects.toBeInstanceOf(KeyStoreBusyError);
 });
 
 test('it lets a key store checkpoint finish once released', async () => {

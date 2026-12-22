@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie({ isLoopGuestScripted: true });
@@ -67,7 +68,10 @@ test('it queues one action for an equal queued call 2 steps after a host kill be
   await first.request('arm', { point: 'queue.commit.after', times: 1 });
   await first.request('addLoopReplies', { replies: [sendAnswer] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('queue.commit.after');
   await first.kill();
@@ -198,7 +202,10 @@ test("it queues a second action for an equal call in a turn's first step after t
     replies: [sendAnswer, textAnswer, sendAnswer, textAnswer],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const firstTurn = await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -206,7 +213,10 @@ test("it queues a second action for an equal call in a turn's first step after t
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
   );
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'Send them again.' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'Send them again.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.advanceUntilRecord(
     10_000,

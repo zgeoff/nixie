@@ -5,7 +5,7 @@ description:
   preview, and records the verdict that says what you checked. Load it before you check a change in
   the running app, drive a feature, put the verdicts in a PR, or check prod after a release."
 metadata:
-  wringer-template: 'sha256:30ce0ee0904c'
+  wringer-template: 'sha256:e167803bf7f2'
   wringer-command: bun verify
 ---
 

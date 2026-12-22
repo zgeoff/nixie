@@ -370,8 +370,8 @@ test('it streams each record of a live follow as one event', () => {
   ).toStrictEqual({ value: { kind: 'record', record } });
 });
 
-test('it generates an OpenAPI document with one operation for each procedure', () => {
-  expect(buildOpenAPIDocument()).resolves.toMatchObject({
+test('it generates an OpenAPI document with one operation for each procedure', async () => {
+  await expect(buildOpenAPIDocument()).resolves.toMatchObject({
     paths: {
       '/conversation/forget': { post: { operationId: 'conversation.forget' } },
       '/conversation/read': { post: { operationId: 'conversation.read' } },

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import type { EventTapLimits } from './build-event-tap';
 import { buildEventTap } from './build-event-tap';
 
@@ -83,7 +84,10 @@ test('it collects an event as the CR at the end of its chunk ends it', async () 
   const writer = source.writable.getWriter();
   const reader = source.readable.pipeThrough(ctx.tap).getReader();
 
-  void writer.write(new TextEncoder().encode('data: {"type":"error"}\r\r'));
+  ignoreRejection(
+    writer.write(new TextEncoder().encode('data: {"type":"error"}\r\r')),
+    'the read below gets the failure of the stream',
+  );
 
   await reader.read();
 

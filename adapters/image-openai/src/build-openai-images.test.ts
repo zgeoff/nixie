@@ -258,7 +258,7 @@ test('it returns an unreachable host as an unbilled failure', async () => {
   expect(reply).toMatchObject({ kind: 'failed', isBilled: false });
 });
 
-test('it throws when the time limit aborts the call, so the tool can tell a timeout from a failure', () => {
+test('it throws when the time limit aborts the call, so the tool can tell a timeout from a failure', async () => {
   const ctx = setupTest();
 
   const controller = new AbortController();
@@ -274,10 +274,10 @@ test('it throws when the time limit aborts the call, so the tool can tell a time
     signal: controller.signal,
   });
 
-  expect(drawn).rejects.toThrow('time limit');
+  await expect(drawn).rejects.toThrow('time limit');
 });
 
-test('it throws a refusal of the fetcher, so the call fails with an error and no reply', () => {
+test('it throws a refusal of the fetcher, so the call fails with an error and no reply', async () => {
   const refusal = new CredentialRefusalError('the request sets the cookie header');
 
   const refuse = () => Promise.reject(refusal);
@@ -287,7 +287,7 @@ test('it throws a refusal of the fetcher, so the call fails with an error and no
     apiURL: openAIImagesAPIURL,
   });
 
-  expect(
+  await expect(
     provider.draw({
       model: 'model-a',
       prompt: 'a scene',

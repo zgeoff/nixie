@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestClient, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
 async function setupTest(bytes: number) {
@@ -36,10 +37,13 @@ test.each([
     { text: 'Saved the kettle.' },
   );
 
-  void ctx.child.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Draw a copper kettle.',
-  });
+  ignoreRejection(
+    ctx.child.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Draw a copper kettle.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const end = await ctx.nixie.waitForRecord(
     (record) =>

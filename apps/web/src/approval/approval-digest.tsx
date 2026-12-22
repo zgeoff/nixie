@@ -25,7 +25,14 @@ const layout = css({
   paddingInline: '4',
 });
 
-const header = css({ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' });
+const header = css({
+  alignItems: 'baseline',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '4',
+  '& > h1': { marginInlineEnd: 'auto' },
+});
+
 const heading = css({ fontSize: 'lg', fontWeight: 'bold', marginTop: '4' });
 
 const fallbackDefer: DeferSettings = {
@@ -149,7 +156,26 @@ function toggle(
 }
 
 const taskHeading = css({ fontSize: 'sm', fontWeight: 'semibold', marginTop: '2' });
-const bar = css({ display: 'flex', flexWrap: 'wrap', gap: '2', marginBlock: '2' });
+
+const bar = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+  marginBlock: '3',
+  '& button': {
+    borderColor: 'borderStrong',
+    borderRadius: 'md',
+    borderWidth: '1px',
+    cursor: 'pointer',
+    fontSize: 'sm',
+    fontWeight: 'medium',
+    minHeight: '11',
+    paddingInline: '3',
+    _disabled: { cursor: 'not-allowed', opacity: '0.55' },
+    _focusVisible: { outline: '2px solid', outlineColor: 'link', outlineOffset: '2px' },
+    _hover: { backgroundColor: 'surface' },
+  },
+});
 
 interface RoutineSectionProps {
   readonly entries: readonly SeenApproval[];

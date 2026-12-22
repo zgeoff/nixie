@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
@@ -36,10 +37,13 @@ test('it applies the edit of a started task that reads memory, made by the task,
     { text: 'Saved it.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'My dentist is on Marsh Lane',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'My dentist is on Marsh Lane',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'memory.version_added');
 
@@ -86,7 +90,10 @@ test('it applies the edit of a started task that reads memory, made by the task,
     },
   );
 
-  void process.request('sendMessage', { thread: 'conversation', text: 'Now fix the dentist.' });
+  ignoreRejection(
+    process.request('sendMessage', { thread: 'conversation', text: 'Now fix the dentist.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const edited = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'memory.version_added' && record.payload['origin'] === 'task',
@@ -112,7 +119,10 @@ test('it applies the edit of a started task that reads memory, made by the task,
     },
   );
 
-  void process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' });
+  ignoreRejection(
+    process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   // the task's last step can ask after the edit, with its own recall in its transcript, and the
   // conversation's request can carry a status message after the recall's result

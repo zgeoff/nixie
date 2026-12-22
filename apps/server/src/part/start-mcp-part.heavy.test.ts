@@ -13,6 +13,7 @@ import {
   seedDefinitionTask,
   seedOpenDefinitionRun,
 } from '@heynixie/tasks/test-utils';
+import { createBackgroundWork } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startMcpPart } from './start-mcp-part';
 
@@ -43,12 +44,19 @@ async function setupTest() {
     readDefinitionNextFire: definitionStore.readDefinitionNextFire,
   };
 
+  const background = createBackgroundWork({ onError: () => {} });
+
+  onTestFinished(async () => {
+    await background.stop(1000);
+  });
+
   const part = await startMcpPart(
     {
       context,
       credentials: { store: standIn.held.store },
       heldSlot: { read: () => ({ backend: standIn.held.backend }) },
       config: { time: { default_zone: 'UTC' } },
+      background,
       cleanup: {
         defer: (stop) => {
           onTestFinished(stop);
@@ -60,6 +68,7 @@ async function setupTest() {
     },
     {
       listingTimeoutSeconds: 5,
+      resultTextChars: 100_000,
       servers: { tracker: standIn.facts },
     },
     { find: () => null },

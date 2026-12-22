@@ -22,7 +22,7 @@ export function buildMandateDescription(maxHours: number): string {
     'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
     'full authority over calendar invites today, and returns its ID, its expiry and each ' +
     'rule in words. Use it when {{ owner.name }} wants you to act without asking for a ' +
-    'while. To trust a website or an address for good, use place.propose. Check rule.list ' +
+    'while. To mark a website or an address known or blocked for good, use place.propose. Check rule.list ' +
     'first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} ' +
     'approves it on a card before any rule takes effect. A mandate lasts at most ' +
     `${String(maxHours)} hours, and ends at the next midnight when expires is left out. ` +
@@ -52,8 +52,7 @@ const outputSchema = z.strictObject({
   sentences: z.array(z.string()),
 });
 
-// Declares note, because its call only writes a proposal that the owner answers on a card. The
-// conversation holds it alone, so no task or job can call it.
+// Only the conversation can propose a mandate. The owner answers the proposal on a card.
 export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
   const context = options.context;
 
@@ -63,7 +62,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
     input: mandateInputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

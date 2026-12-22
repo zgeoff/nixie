@@ -11,11 +11,11 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/async": "workspace:*",
     "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

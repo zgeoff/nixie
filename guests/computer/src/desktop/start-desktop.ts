@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { DesktopProcess } from './build-desktop-processes';
 import type { StaleFileLocations } from './build-stale-file-paths';
 import { display } from './constants';
 import { removeDesktopStaleFiles } from './remove-desktop-stale-files';
+import type { ProcessSupervision } from './supervise-process';
+import { spawnProcess, superviseProcess } from './supervise-process';
 
 export interface Desktop {
   readonly stop: () => void;
@@ -13,6 +16,8 @@ export interface DesktopStart {
   readonly locations: StaleFileLocations;
   readonly processes: readonly DesktopProcess[];
   readonly onDisplayExit: () => void;
+  readonly log: ProcessSupervision['log'];
+  readonly restoreFolder: ProcessSupervision['restoreFolder'];
 
   // runs the desktop's processes once the files of the last guest are gone
   readonly runProcesses?: typeof runDesktopProcesses;
@@ -25,35 +30,40 @@ export async function startDesktop(start: DesktopStart): Promise<Desktop> {
 
   const runProcesses = start.runProcesses ?? runDesktopProcesses;
 
-  return runProcesses(start.processes, start.onDisplayExit);
-}
-
-interface Supervision {
-  readonly running: Set<Bun.Subprocess>;
-  isStopped: boolean;
+  return runProcesses(start);
 }
 
 // Starts the display, waits until it listens, then starts the rest. A supervised process starts again
 // after it exits, such as a terminal the user closed. The display's own exit is the guest's, because
 // every window goes with it.
-async function runDesktopProcesses(
-  processes: readonly DesktopProcess[],
-  onDisplayExit: () => void,
-): Promise<Desktop> {
-  const [displayProcess, ...rest] = processes;
+async function runDesktopProcesses(start: DesktopStart): Promise<Desktop> {
+  const [displayProcess, ...rest] = start.processes;
 
   invariant(displayProcess !== undefined, 'the desktop starts a display first');
 
-  const supervision: Supervision = { running: new Set(), isStopped: false };
+  const supervision: ProcessSupervision = {
+    running: new Set(),
+    isStopped: false,
+    log: start.log,
+    restoreFolder: start.restoreFolder,
+  };
+
   const displayChild = spawnProcess(displayProcess);
 
   supervision.running.add(displayChild);
-  void watchDisplay(displayChild, supervision, onDisplayExit);
+
+  ignoreRejection(
+    watchDisplay(displayChild, supervision, start.onDisplayExit),
+    'the exit of a child never rejects',
+  );
 
   await waitForDisplay();
 
   for (const process of rest) {
-    void superviseProcess(process, supervision);
+    ignoreRejection(
+      superviseProcess(process, supervision),
+      'each failed start is logged and tried again',
+    );
   }
 
   return {
@@ -67,19 +77,9 @@ async function runDesktopProcesses(
   };
 }
 
-function spawnProcess(process: DesktopProcess): Bun.Subprocess {
-  return Bun.spawn([...process.argv], {
-    env: process.env,
-    ...(process.cwd === undefined ? {} : { cwd: process.cwd }),
-    stdin: 'ignore',
-    stdout: 'ignore',
-    stderr: process.stderr,
-  });
-}
-
 async function watchDisplay(
   child: Bun.Subprocess,
-  supervision: Supervision,
+  supervision: ProcessSupervision,
   onDisplayExit: () => void,
 ): Promise<void> {
   await child.exited;
@@ -107,24 +107,4 @@ async function waitForDisplay(): Promise<void> {
   }
 
   throw new Error(`the display ${display} did not start listening`);
-}
-
-const restartDelayMs = 1000;
-
-async function superviseProcess(process: DesktopProcess, supervision: Supervision): Promise<void> {
-  while (!supervision.isStopped) {
-    const child = spawnProcess(process);
-
-    supervision.running.add(child);
-
-    await child.exited;
-
-    supervision.running.delete(child);
-
-    if (!process.isSupervised) {
-      return;
-    }
-
-    await Bun.sleep(restartDelayMs);
-  }
 }

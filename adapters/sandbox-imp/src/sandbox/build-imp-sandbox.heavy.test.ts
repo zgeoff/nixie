@@ -8,6 +8,7 @@ import {
   startStubToolEndpoint,
 } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startFakeImp } from '../test-utils/start-fake-imp';
 import { startSharedImpd } from '../test-utils/start-impd';
@@ -42,7 +43,10 @@ test('it lets a turn that starts during an idle sleep reach the tool endpoint on
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.imp.startIdleSleep(sandbox.id, snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep(sandbox.id, snapshot.promise),
+    'the exec and the read wait for the same sleep',
+  );
 
   const turn = sandbox.exec({
     argv: [
@@ -114,14 +118,14 @@ test('it reads the count of memory kills the guest holds', async () => {
 
   ctx.imp.memoryKills = 3;
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 3 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 3 });
 });
 
 test('it reads a count of 0 from a guest that was never killed for memory', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
 });
 
 test('it reads no count from a guest with no memory.events file', async () => {
@@ -130,7 +134,7 @@ test('it reads no count from a guest with no memory.events file', async () => {
 
   ctx.imp.memoryKills = 'missing';
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'unsupported' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'unsupported' });
 });
 
 test('it fails the memory kill read when the connection drops', async () => {
@@ -139,7 +143,7 @@ test('it fails the memory kill read when the connection drops', async () => {
 
   ctx.imp.memoryKills = 'lost';
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it wakes a sleeping imp for the memory kill read and records the wake', async () => {
@@ -167,7 +171,10 @@ test('it fails the memory kill read of an aborted signal and starts no exec', as
   const ctx = await setupTest();
   const sandbox = await ctx.adapter.create(buildMockSandboxSpec());
 
-  expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({
+    kind: 'failed',
+  });
+
   expect(ctx.imp.execs).toStrictEqual([]);
   expect(ctx.imp.memoryKillReads).toStrictEqual([]);
 });
@@ -180,7 +187,11 @@ test('it fails the memory kill read on an abort while an idle sleep holds the ex
 
   const controller = new AbortController();
 
-  void ctx.imp.startIdleSleep(sandbox.id, snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep(sandbox.id, snapshot.promise),
+    'the exec and the read wait for the same sleep',
+  );
+
   const read = sandbox.readMemoryKills(controller.signal);
 
   await waitForCondition(() => ctx.imp.events.some((event) => event.startsWith('wait ')));

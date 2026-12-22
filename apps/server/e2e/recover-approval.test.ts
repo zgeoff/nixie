@@ -5,6 +5,7 @@ import {
   runOracle,
   startE2ENixie,
 } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -24,7 +25,10 @@ async function setupTest() {
       { text: 'I asked first.' },
     );
 
-    void process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+    ignoreRejection(
+      process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     // the call and the reply after it take a step each
     await nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
@@ -65,7 +69,10 @@ async function setupTest() {
       { text: 'Noted.' },
     );
 
-    void process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+    ignoreRejection(
+      process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const created = await nixie.waitForRecord(
       (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',
@@ -81,7 +88,10 @@ async function setupTest() {
       { text: 'I asked first.' },
     );
 
-    void process.request('sendMessage', { thread: taskID, text: 'Send it now.' });
+    ignoreRejection(
+      process.request('sendMessage', { thread: taskID, text: 'Send it now.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     // the call and the reply after it take a step each, and the task waits once both commit
     await nixie.waitForRecord(
@@ -121,7 +131,10 @@ test('it asks once when nixie dies after the ask commits and the rerun makes the
     toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } },
   });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('proposal.commit.after', 'conversation');
   await first.kill();
@@ -199,7 +212,7 @@ test('it leaves an approval unconsumed when nixie dies before the answer commits
     clientActionID,
   });
 
-  void Promise.allSettled([answering]);
+  ignoreRejection(answering, 'the test kills nixie, which can end the request with no answer');
 
   await asked.process.waitForArrival('consume.commit.before', asked.proposal.proposalID);
   await asked.process.kill();
@@ -275,7 +288,7 @@ test('it keeps a deferred proposal across a crash after the defer commits, and r
     clientActionID: crypto.randomUUID(),
   });
 
-  void Promise.allSettled([answering]);
+  ignoreRejection(answering, 'the test kills nixie, which can end the request with no answer');
 
   await asked.process.waitForArrival('defer.commit.after', asked.proposal.proposalID);
   await asked.process.kill();
@@ -341,7 +354,11 @@ test('it holds a retried action once when nixie dies after the policy recheck as
   );
 
   ctx.nixie.provider.addReplies({ kind: 'refused_retryable', reason: 'rate limited' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const retry = await ctx.nixie.waitForRecord((record) => record.kind === 'action.retry_scheduled');
 
@@ -485,7 +502,7 @@ test('it suppresses the return of an older defer generation after a crash, and r
     clientActionID: crypto.randomUUID(),
   });
 
-  void Promise.allSettled([answering]);
+  ignoreRejection(answering, 'the test kills nixie, which can end the request with no answer');
 
   await asked.process.waitForArrival('defer.commit.after', asked.proposal.proposalID);
   await asked.process.kill();

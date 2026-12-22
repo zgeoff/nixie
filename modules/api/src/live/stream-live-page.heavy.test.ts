@@ -5,6 +5,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
@@ -85,6 +86,68 @@ async function setupTest() {
       }),
   };
 }
+
+test('it attaches each proposal to its own record when replaying one thread', async () => {
+  const ctx = await setupTest();
+  const before = await readHeadSequence(ctx.context);
+
+  const [first, , last] = await writeRecords(
+    ctx.context.log,
+    [
+      { thread: 'conversation', proposalID: 'first', shortID: 'a3f7k5n2pq' },
+      { thread: 'garden', proposalID: 'other', shortID: 'g3f7k5n2pq' },
+      { thread: 'conversation', proposalID: 'last', shortID: 'z3f7k5n2pq' },
+    ].map((proposal) => ({
+      kind: 'proposals.proposed' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: proposal.thread,
+      payload: {
+        ...proposal,
+        family: 'action',
+        kind: 'action',
+        riskClass: 'routine',
+        actionHash: 'sha256:test',
+        ruleHash: null,
+        cause: 'no_rule',
+        taskID: null,
+        lapsesAt: 100_000,
+        deadlineAt: null,
+        replaces: null,
+      },
+    })),
+  );
+
+  invariant(first && last);
+
+  const seen = [];
+
+  for await (const event of ctx.follow(last.sequence, 'conversation', before)) {
+    if (event.kind === 'record') {
+      seen.push(event.record);
+
+      if (event.record.sequence === last.sequence) {
+        break;
+      }
+    }
+  }
+
+  expect(seen).toStrictEqual([
+    {
+      kind: 'proposals.proposed',
+      sequence: first.sequence,
+      recordedAt: first.recordedAt,
+      thread: 'conversation',
+      proposal: { proposalID: 'first', shortID: 'a3f7k5n2pq' },
+    },
+    {
+      kind: 'proposals.proposed',
+      sequence: last.sequence,
+      recordedAt: last.recordedAt,
+      thread: 'conversation',
+      proposal: { proposalID: 'last', shortID: 'z3f7k5n2pq' },
+    },
+  ]);
+});
 
 test('it sends a topic between the records of a replay that fills its batches', async () => {
   const ctx = await setupTest();
@@ -174,12 +237,15 @@ test('it sends a saved reply that arrives while a thread on screen waits', async
 
   const seen: unknown[] = [];
 
-  void (async () => {
-    for await (const event of events) {
-      // a record event is a proxy that carries its event ID, which a strict match refuses
-      seen.push({ ...event });
-    }
-  })();
+  ignoreRejection(
+    (async () => {
+      for await (const event of events) {
+        // a record event is a proxy that carries its event ID, which a strict match refuses
+        seen.push({ ...event });
+      }
+    })(),
+    'a failed stream leaves the test without the events it waits for',
+  );
 
   await waitFor(() => {
     invariant(seen.length === 1, 'the first read came back empty, and the stream waits');

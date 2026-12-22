@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { HttpResponse, http } from 'msw';
 import { Conversation } from '../components/conversation';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { createDeviceSession } from './create-device-session';
+import { server } from './mocks/server';
+import { store } from './mocks/store';
 import { render } from './render';
 
 test('it gives the view a client that reaches the mock API', async () => {

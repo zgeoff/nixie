@@ -161,7 +161,7 @@ test.each([
 
   const spec = buildMockSandboxSpec({ kind, egress, grants: [buildMockGrantSpec()] });
 
-  expect(ctx.adapter.create(spec)).rejects.toThrow(new SandboxSpecRefusedError(reason));
+  await expect(ctx.adapter.create(spec)).rejects.toThrow(new SandboxSpecRefusedError(reason));
 
   const records = await ctx.readSandboxRecords();
 
@@ -173,7 +173,7 @@ test("it fails the create of a disk smaller than a built image's filesystem", as
 
   const spec = buildMockSandboxSpec({ limits: { diskMiB: 4095 } });
 
-  expect(ctx.adapter.create(spec)).rejects.toThrow(
+  await expect(ctx.adapter.create(spec)).rejects.toThrow(
     new Error("a disk of 4095 MiB is smaller than the image's filesystem (4096 MiB)"),
   );
 
@@ -283,11 +283,11 @@ test('it ends a spawn stream whose message passes the caller limit', async () =>
 
   await stream.send(new TextEncoder().encode('too long'));
 
-  expect(stream.messages[Symbol.asyncIterator]().next()).rejects.toThrow(
+  await expect(stream.messages[Symbol.asyncIterator]().next()).rejects.toThrow(
     'a frame of 8 bytes is past the limit of 4 bytes per message',
   );
 
-  expect(stream.exit).resolves.toMatchObject({ code: null, signal: 'SIGTERM' });
+  await expect(stream.exit).resolves.toMatchObject({ code: null, signal: 'SIGTERM' });
 });
 
 test('it kills the whole group when SIGTERM leaves it running', async () => {
@@ -413,7 +413,7 @@ test('it gives a sandbox without the tool route no route', async () => {
     buildMockSandboxSpec({ kind: 'code_run', grants: [], toolRoute: false }),
   );
 
-  expect(sandbox.toolRoute()).resolves.toBeNull();
+  await expect(sandbox.toolRoute()).resolves.toBeNull();
 });
 
 test('it copies a file in, and back out after the guest changed it', async () => {
@@ -432,18 +432,18 @@ test('it refuses to copy in a path that leaves the sandbox', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.copyIn([{ path: '/../escape.txt', content: new Uint8Array() }])).rejects.toThrow(
-    'a guest path must stay inside the sandbox: /../escape.txt',
-  );
+  await expect(
+    sandbox.copyIn([{ path: '/../escape.txt', content: new Uint8Array() }]),
+  ).rejects.toThrow('a guest path must stay inside the sandbox: /../escape.txt');
 });
 
 test('it refuses to copy in a relative path', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.copyIn([{ path: 'work/in.txt', content: new Uint8Array() }])).rejects.toThrow(
-    'a guest path must be absolute: work/in.txt',
-  );
+  await expect(
+    sandbox.copyIn([{ path: 'work/in.txt', content: new Uint8Array() }]),
+  ).rejects.toThrow('a guest path must be absolute: work/in.txt');
 });
 
 test("it gives the sandbox's own directory as the home of a guest whose command sets no HOME", async () => {
@@ -523,7 +523,7 @@ test("it refuses a HOME named through the symlink of the root but outside the sa
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec(), linked);
   const realRoot = await realpath(ctx.rootDir);
 
-  expect(sandbox.resolveHome({ HOME: join(linkDir, 'root', 'other/fs') })).rejects.toThrow(
+  await expect(sandbox.resolveHome({ HOME: join(linkDir, 'root', 'other/fs') })).rejects.toThrow(
     `HOME ${join(linkDir, 'root', 'other/fs')} is outside the guest root ${join(realRoot, sandbox.id, 'fs')}`,
   );
 });
@@ -546,7 +546,7 @@ test("it refuses a HOME outside the sandbox's directory", async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.resolveHome({ HOME: ctx.rootDir })).rejects.toThrow(
+  await expect(sandbox.resolveHome({ HOME: ctx.rootDir })).rejects.toThrow(
     `HOME ${ctx.rootDir} is outside the guest root ${join(ctx.rootDir, sandbox.id, 'fs')}`,
   );
 });
@@ -636,7 +636,7 @@ test('it refuses to move a file out of the sandbox', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.applyMove('/work/a.txt', '/../a.txt')).rejects.toThrow(
+  await expect(sandbox.applyMove('/work/a.txt', '/../a.txt')).rejects.toThrow(
     'a guest path must stay inside the sandbox: /../a.txt',
   );
 });
@@ -649,7 +649,7 @@ test('it refuses an exec while the sandbox sleeps', async () => {
 
   await sandbox.suspension.sleep();
 
-  expect(sandbox.exec({ argv: ['true'] })).rejects.toThrow(`sandbox ${sandbox.id} is asleep`);
+  await expect(sandbox.exec({ argv: ['true'] })).rejects.toThrow(`sandbox ${sandbox.id} is asleep`);
 });
 
 test('it resumes a sleeping process on the wake', async () => {
@@ -699,7 +699,7 @@ test('it reads a count of 0 from a test sandbox with no memory kill file', async
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
 });
 
 test('it reads the count that writeMemoryKills copied into a test sandbox', async () => {
@@ -708,7 +708,7 @@ test('it reads the count that writeMemoryKills copied into a test sandbox', asyn
 
   await writeMemoryKills(sandbox, 2);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 2 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 2 });
 });
 
 test('it reads back the largest count that writeMemoryKills copies into a test sandbox', async () => {
@@ -717,7 +717,7 @@ test('it reads back the largest count that writeMemoryKills copies into a test s
 
   await writeMemoryKills(sandbox, Number.MAX_SAFE_INTEGER);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({
     kind: 'count',
     kills: Number.MAX_SAFE_INTEGER,
   });
@@ -733,7 +733,7 @@ test('it reads a count from a sandbox that a restarted adapter lists', async () 
 
   invariant(listed !== undefined);
 
-  expect(listed.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 5 });
+  await expect(listed.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 5 });
 });
 
 test('it fails the read of memory kill content that is not a whole number', async () => {
@@ -742,7 +742,7 @@ test('it fails the read of memory kill content that is not a whole number', asyn
 
   await sandbox.copyIn([{ path: memoryKillsPath, content: new TextEncoder().encode('1.5') }]);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it fails the read of a destroyed test sandbox', async () => {
@@ -751,14 +751,16 @@ test('it fails the read of a destroyed test sandbox', async () => {
 
   await sandbox.destroy();
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it fails the read of an aborted signal without reading', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.createSandbox(buildMockSandboxSpec());
 
-  expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({
+    kind: 'failed',
+  });
 });
 
 test('it reads the count of a sleeping test sandbox', async () => {
@@ -771,5 +773,5 @@ test('it reads the count of a sleeping test sandbox', async () => {
 
   await sandbox.suspension.sleep();
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 4 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 4 });
 });

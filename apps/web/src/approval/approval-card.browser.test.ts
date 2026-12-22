@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { z } from 'zod';
-import { closeMockPasskeyWindow } from '../mocks/close-mock-passkey-window';
-import { mockPasskeyCode } from '../mocks/passkey-rows';
-import { store } from '../mocks/store';
+import { closeMockPasskeyWindow } from '../test-utils/mocks/close-mock-passkey-window';
+import { mockPasskeyCode } from '../test-utils/mocks/passkey-rows';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';
@@ -465,6 +465,11 @@ test('it asks no passkey for a defer', async () => {
   await ctx.waitForPage(`document.querySelector('button[name="defer"]') !== null`);
   await ctx.view.click('button[name="defer"]');
   await ctx.waitForPage(`document.querySelector('button[name="defer-default"]') !== null`);
+
+  await ctx.view.evaluate(
+    `document.querySelector('button[name="defer-default"]').scrollIntoView({ block: 'center' })`,
+  );
+
   await ctx.view.click('button[name="defer-default"]');
 
   await waitFor(
@@ -549,7 +554,7 @@ test('it shows the title, each rule and the end of a mandate on its card', async
   expect(shown).toStrictEqual([true, true, true, true]);
 });
 
-test('it shows the marks of a rule sentence as bold and code, in the line and on the card', async () => {
+test('it shows the rule once in the summary and once in the rule field with bold and code', async () => {
   const ctx = await setupTest();
 
   await store.approvalRows.create({
@@ -576,14 +581,7 @@ test('it shows the marks of a rule sentence as bold and code, in the line and on
 
   expect(shown).toStrictEqual({
     summary: 'Allow calendar.respond, until 2026-11-14T13:00:00Z.',
-    marks: [
-      'STRONG Allow',
-      'CODE calendar.respond',
-      'STRONG Allow',
-      'CODE calendar.respond',
-      'STRONG Allow',
-      'CODE calendar.respond',
-    ],
+    marks: ['STRONG Allow', 'CODE calendar.respond', 'STRONG Allow', 'CODE calendar.respond'],
     hasStars: false,
   });
 });

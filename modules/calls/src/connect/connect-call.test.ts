@@ -322,9 +322,7 @@ test('it closes the speech session when the charge transaction throws', async ()
     probeCaller: probeStubbedCaller,
   });
 
-  await Promise.allSettled([connecting]);
-
-  expect(connecting).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
+  await expect(connecting).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
 
   expect({
     methods: ctx.speech.calls.map((entry) => entry.method),
@@ -419,7 +417,7 @@ test('it moves a live call to a new session on a reconnect request after the spe
 
   const signal = ctx.listenForCallsChange();
 
-  ctx.speech.emit('fake-session-1', { kind: 'dropped' });
+  ctx.speech.emit('fake-session-1', { kind: 'dropped', reason: 'the socket closed' });
 
   // the device reads the call on the signal, and sends its reconnect request only to a call that waits
   const waiting = await signal.then(() => readCallView(ctx.context, callID));

@@ -8,6 +8,7 @@ import {
   startTestActions,
 } from '@heynixie/actions/test-utils';
 import { codingActionDeclarations, codingDeclarations } from '@heynixie/coding';
+import { buildDeviceTools, createDeviceStreams } from '@heynixie/devices';
 import {
   parseJSONObject,
   readRecords,
@@ -18,7 +19,7 @@ import { actionProposedCodec, buildActionProposalInput } from '@heynixie/policy/
 import type { PolicyPlace } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
-import { readStarterRules } from '@heynixie/policy/test-utils';
+import { buildRuleEntry, readStarterRules } from '@heynixie/policy/test-utils';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
@@ -41,7 +42,7 @@ interface RunnerActionInput {
   stepKey?: string;
 }
 
-async function setupTest() {
+async function setupTest(pinnedName = 'board.pin') {
   const actions = await startTestActions();
 
   const tool: ToolDefinition = defineTool({
@@ -93,7 +94,7 @@ async function setupTest() {
   });
 
   const pinned: ToolDefinition = defineTool({
-    name: 'board.pin',
+    name: pinnedName,
     description: 'Pins a note to the shared board.',
     input: z.looseObject({ text: z.string() }),
     output: z.looseObject({}),
@@ -107,7 +108,7 @@ async function setupTest() {
     },
     pinHash: 'pin-2',
     definitionsHash: 'snapshot-2',
-    run: () => Promise.reject(new Error('board.pin runs as an action, never inside the turn')),
+    run: () => Promise.reject(new Error('A pinned send runs as an action, never inside the turn')),
   });
 
   const rules: RuleEntry[] = [];
@@ -115,6 +116,8 @@ async function setupTest() {
 
   const snapshotTools = new Map<string, EffectDeclaration>();
   const taskDestinations = new Map<string, readonly string[]>();
+
+  const streams = createDeviceStreams({ clock: actions.clock });
 
   const check = makeAttemptCheck({
     log: actions.context.log,
@@ -127,6 +130,16 @@ async function setupTest() {
         pinned,
         reader,
         mailer,
+        ...buildDeviceTools({
+          log: actions.context.log,
+          definitions: actions.context.definitions,
+          clock: actions.clock,
+          streams,
+          readCallSession: () => Promise.resolve(null),
+          readProjects: () => {
+            throw new Error('An attempt must check the hosts the user approved.');
+          },
+        }).filter((entry) => entry.name !== pinnedName),
         buildMockVariantToolDefinition({
           execution: 'queued',
           declaration: { effects: ['send'] },
@@ -240,7 +253,7 @@ async function setupTest() {
             callID: 'call-pin',
             runID: 'run-1',
             toolUseID: 'toolu_1',
-            tool: 'board.pin',
+            tool: pinnedName,
             model: 'claude-test-1',
             profile: 'chat-direct',
             pinHash: version.pinHash,
@@ -253,14 +266,17 @@ async function setupTest() {
             stage: 9,
             rule: { id: 'allow-board', revision: 1 },
             inputs: {
-              toolList: ['board.pin'],
+              toolList: [pinnedName],
               context: 'task',
               definitionID: 'board-notes',
               sources: ['task'],
               turnMessageSequence: null,
             },
           },
-          erasable: { input: { text: 'Boat is ready' }, destinations: [] },
+          erasable: {
+            input: { text: 'Boat is ready' },
+            destinations: [{ value: 'board.example' }],
+          },
         },
       ]);
 
@@ -268,7 +284,7 @@ async function setupTest() {
 
       const queued = await queueTestAction(actions.context, {
         step,
-        tool: 'board.pin',
+        tool: pinnedName,
         actionHash: 'sha256:pin-1',
         arguments: { text: 'Boat is ready' },
         decision: { outcome: 'allow', stage: 9, rule: { id: 'allow-board', revision: 1 } },
@@ -280,7 +296,7 @@ async function setupTest() {
       rules.push({
         id: 'allow-board',
         revision: 1,
-        rule: { id: 'allow-board', outcome: 'allow', tools: ['board.pin'] },
+        rule: { id: 'allow-board', outcome: 'allow', tools: [pinnedName] },
       });
 
       const answered = covered ?? version;
@@ -476,7 +492,64 @@ test('it denies an allowed variant call when a rule now denies that variant', as
   });
 });
 
-test('it fails an approved in-step call rule_denied, and runs no call, when a rule added after the approval denies it', async () => {
+test.each([
+  {
+    tool: 'notes.read',
+    input: { board: 'harbour' },
+    destinations: [],
+    inputs: {},
+    blocked: 'read',
+    expected: ['read'],
+  },
+  {
+    tool: 'device.preview',
+    input: { device: 'desk' },
+    destinations: [],
+    inputs: {},
+    blocked: 'read',
+    expected: ['read'],
+  },
+  {
+    tool: 'device.preview',
+    input: { device: 'desk', save: true },
+    destinations: [],
+    inputs: {},
+    blocked: 'write',
+    expected: ['read', 'write'],
+  },
+  {
+    tool: 'device.region',
+    input: { device: 'desk', region: 'left', instance: 'clock' },
+    destinations: [],
+    inputs: {},
+    blocked: 'write',
+    expected: ['write'],
+  },
+  {
+    tool: 'device.region',
+    input: { device: 'desk', region: 'left', instance: 'weather' },
+    destinations: [{ value: 'weather.test' }],
+    inputs: { effects: ['note', 'read'] },
+    blocked: 'fetch',
+    expected: ['write', 'fetch'],
+  },
+  {
+    tool: 'device.layout_restore',
+    input: { device: 'desk', name: 'morning' },
+    destinations: [{ value: 'weather.test' }],
+    inputs: { effects: ['note', 'read'] },
+    blocked: 'fetch',
+    expected: ['write', 'fetch'],
+  },
+  {
+    tool: 'widget.publish',
+    input: { widget: 'weather' },
+    destinations: [{ value: 'weather.test' }],
+    inputs: { effects: ['note', 'read'] },
+    blocked: 'fetch',
+    expected: ['write', 'fetch'],
+  },
+] as const)('it checks current effects before running a previously approved $tool', async (row) => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);
 
@@ -489,7 +562,7 @@ test('it fails an approved in-step call rule_denied, and runs no call, when a ru
         callID: 'call-1',
         runID: 'run-1',
         toolUseID: 'toolu_1',
-        tool: 'notes.read',
+        tool: row.tool,
         model: 'claude-test-1',
         profile: 'chat-direct',
       }),
@@ -499,14 +572,15 @@ test('it fails an approved in-step call rule_denied, and runs no call, when a ru
         rule: null,
         cause: 'no_rule',
         inputs: {
-          toolList: ['notes.read'],
+          toolList: [row.tool],
+          ...row.inputs,
           context: 'task',
           definitionID: 'board-notes',
           sources: ['task'],
           turnMessageSequence: null,
         },
       },
-      erasable: { input: { board: 'harbour' }, destinations: [] },
+      erasable: { input: row.input, destinations: [...row.destinations] },
     },
   ]);
 
@@ -514,16 +588,24 @@ test('it fails an approved in-step call rule_denied, and runs no call, when a ru
 
   const queued = await buildActionSeeder({ context: ctx.context }).inStepAction({
     step,
-    tool: 'notes.read',
+    tool: row.tool,
     callSequence: called.sequence,
-    arguments: { board: 'harbour' },
+    arguments: row.input,
   });
 
-  ctx.rules.push({
-    id: 'deny-board-reads',
-    revision: 1,
-    rule: { id: 'deny-board-reads', outcome: 'deny', tools: ['notes.read'] },
+  const verdict = await ctx.check({
+    action: queued,
+    arguments: row.input,
+    proposalID: queued.action_id,
+    version: {},
   });
+
+  invariant(verdict.kind === 'ask');
+
+  expect(verdict.proposal.effects).toStrictEqual(row.expected);
+  expect(verdict.proposal.destinations).toStrictEqual(row.destinations);
+
+  ctx.rules.push(buildRuleEntry('new-denial', { outcome: 'deny', effects: [row.blocked] }));
 
   const calls: ApprovedCallRequest[] = [];
 
@@ -544,7 +626,12 @@ test('it fails an approved in-step call rule_denied, and runs no call, when a ru
   const action = await readTestAction(ctx.writer, queued.action_id);
 
   expect(calls).toStrictEqual([]);
-  expect(action).toMatchObject({ status: 'failed', reason: 'rule_denied', attempt_count: 0 });
+
+  expect([action.status, action.reason, action.attempt_count]).toStrictEqual([
+    'failed',
+    'rule_denied',
+    0,
+  ]);
 });
 
 test('it decides a runner action under its own tool with the task as caller, and asks under an ask rule with the record that caused it', async () => {
@@ -824,6 +911,16 @@ test('it denies an attempt on the queued arguments, which an approval edited, wh
     rule: { id: 'deny-banned', revision: 1 },
     message: 'rule deny-banned (r1)',
   });
+});
+
+test('it applies the pinned send declaration even when the tool shares a display name', async () => {
+  const ctx = await setupTest('widget.publish');
+
+  ctx.rules.push(buildRuleEntry('deny-send', { outcome: 'deny', effects: ['send'] }));
+
+  const verdict = await ctx.queuePinnedCall({ pinHash: 'pin-2', definitionsHash: 'snapshot-2' });
+
+  expect(verdict.kind).toBe('deny');
 });
 
 test('it lets a call run that its rule allowed, when its tool still has the pin and declaration it loaded', async () => {

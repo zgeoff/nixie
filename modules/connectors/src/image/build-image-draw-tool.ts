@@ -14,11 +14,11 @@ import { buildImageOutput } from './build-image-output';
 import { buildListedRefusal } from './build-listed-refusal';
 import { convertToPng } from './convert-to-png';
 import { drawArguments } from './draw-arguments';
+import { imageDeclaration } from './image-declaration';
 import { imageIDInput } from './image-id-input';
 import { imageLimits } from './image-limits';
 import { formatImageSize, imageSizes } from './image-size';
 import type { ImageSize } from './image-size';
-import { noteDeclaration } from './note-declaration';
 import { padPng } from './pad-png';
 import { pickImageProfile } from './pick-image-profile';
 import type { PickedProfile } from './pick-image-profile';
@@ -101,7 +101,7 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
     description: drawDescription,
     input: drawInput,
     output: drawOutput.output,
-    declaration: { ...noteDeclaration, effects: ['fetch'], results: drawOutput.results },
+    declaration: { ...imageDeclaration, effects: ['fetch'], results: drawOutput.results },
     execution: 'direct',
 
     // The endpoint retries a rate limit, or a failure the provider never billed, within one
@@ -329,6 +329,7 @@ async function writeDraw(
     },
     images,
     attachments: [png.bytes],
+    areAttachmentsReencoded: true,
     hidden: {
       costUSD: sources.priceMicros / 1_000_000,
       model: sources.picked.profile.model,

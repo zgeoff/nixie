@@ -59,11 +59,14 @@ test('it answers device registration and listing with FEATURE_OFF', async () => 
     name: 'kitchen tab',
   });
 
-  expect(registered).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
+  await expect(registered).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'devices' },
+  });
 
   const listed = ctx.api.client.devices.list();
 
-  expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
+  await expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
 });
 
 test('it refuses a code for a device session', async () => {
@@ -74,7 +77,7 @@ test('it refuses a code for a device session', async () => {
     scope: 'device',
   });
 
-  expect(issued).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
+  await expect(issued).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
 });
 
 test('it serves no page frame route, so a frame request falls through to the API checks', async () => {

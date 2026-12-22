@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildStubHarnessChannel } from '../test-utils/build-stub-harness-channel';
 import { waitForCondition } from '../wait/wait-for-condition';
@@ -58,7 +59,10 @@ test('it holds an arm only as many times as it names', async () => {
     stub.channel,
   );
 
-  void link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'task-1' });
+  ignoreRejection(
+    link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'task-1' }),
+    'the held point stays closed for the whole test',
+  );
 
   await link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'task-2' });
 
@@ -76,7 +80,10 @@ test('it holds only the work of the kind and the ID an arm names', async () => {
   await link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'action-1' });
   await link.waitAtFaultPoint('claim.after', { kind: 'action', id: 'action-2' });
 
-  void link.waitAtFaultPoint('claim.after', { kind: 'action', id: 'action-1' });
+  ignoreRejection(
+    link.waitAtFaultPoint('claim.after', { kind: 'action', id: 'action-1' }),
+    'the held point stays closed for the whole test',
+  );
 
   expect(stub.sent).toStrictEqual([
     {
@@ -101,7 +108,10 @@ test('it holds a fault point the harness arms after start', async () => {
 
   await waitForCondition(() => stub.sent.length === 1);
 
-  void link.waitAtFaultPoint('renew.after', { kind: 'task', id: 'task-1' });
+  ignoreRejection(
+    link.waitAtFaultPoint('renew.after', { kind: 'task', id: 'task-1' }),
+    'the held point stays closed for the whole test',
+  );
 
   expect(stub.sent).toStrictEqual([
     { type: 'reply', requestID: 1, result: null },
@@ -132,17 +142,20 @@ test('it reports an advance settled only once the work of the runner it woke end
   const claim = Promise.withResolvers<void>();
   const progress = { started: false, sentBeforeEnd: -1 };
 
-  void (async () => {
-    await link.clock.sleep(1000);
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(1000);
 
-    await link.workTracker.runWork(async () => {
-      progress.started = true;
+      await link.workTracker.runWork(async () => {
+        progress.started = true;
 
-      await claim.promise;
+        await claim.promise;
 
-      progress.sentBeforeEnd = stub.sent.length;
-    });
-  })();
+        progress.sentBeforeEnd = stub.sent.length;
+      });
+    })(),
+    'work that fails leaves its mark out of what the test reads',
+  );
 
   stub.sendToLink({
     type: 'request',
@@ -173,33 +186,42 @@ test('it reports an advance settled only once a runner that another woke before 
 
   const progress = { firstEnded: false, secondStarted: false, sentBeforeSecondEnd: -1 };
 
-  void (async () => {
-    await link.clock.sleep(1000);
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(1000);
 
-    await link.workTracker.runWork(() => {
-      void link.workTracker.runWork(async () => {
-        await read.promise;
+      await link.workTracker.runWork(() => {
+        ignoreRejection(
+          link.workTracker.runWork(async () => {
+            await read.promise;
 
-        wake.abort();
+            wake.abort();
+          }),
+          'work that fails leaves its mark out of what the test reads',
+        );
+
+        return Promise.resolve();
       });
 
-      return Promise.resolve();
-    });
+      progress.firstEnded = true;
+    })(),
+    'work that fails leaves its mark out of what the test reads',
+  );
 
-    progress.firstEnded = true;
-  })();
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(60_000, wake.signal);
 
-  void (async () => {
-    await link.clock.sleep(60_000, wake.signal);
+      await link.workTracker.runWork(async () => {
+        progress.secondStarted = true;
 
-    await link.workTracker.runWork(async () => {
-      progress.secondStarted = true;
+        await secondClaim.promise;
 
-      await secondClaim.promise;
-
-      progress.sentBeforeSecondEnd = stub.sent.length;
-    });
-  })();
+        progress.sentBeforeSecondEnd = stub.sent.length;
+      });
+    })(),
+    'work that fails leaves its mark out of what the test reads',
+  );
 
   stub.sendToLink({
     type: 'request',
@@ -232,13 +254,16 @@ test('it reports an advance settled while the runner it woke waits at an armed f
     stub.channel,
   );
 
-  void (async () => {
-    await link.clock.sleep(1000);
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(1000);
 
-    await link.workTracker.runWork(() =>
-      link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'task-1' }),
-    );
-  })();
+      await link.workTracker.runWork(() =>
+        link.waitAtFaultPoint('claim.after', { kind: 'task', id: 'task-1' }),
+      );
+    })(),
+    'work that fails leaves its mark out of what the test reads',
+  );
 
   stub.sendToLink({
     type: 'request',
@@ -264,10 +289,13 @@ test('it reports an advance unsettled when the work of a runner it woke outlasts
     claim.resolve();
   });
 
-  void (async () => {
-    await link.clock.sleep(1000);
-    await link.workTracker.runWork(() => claim.promise);
-  })();
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(1000);
+      await link.workTracker.runWork(() => claim.promise);
+    })(),
+    'work that fails leaves its mark out of what the test reads',
+  );
 
   stub.sendToLink({
     type: 'request',

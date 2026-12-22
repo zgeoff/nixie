@@ -391,7 +391,7 @@ test.each([
       ...fields,
     });
 
-    expect(outcome).rejects.toThrow(message);
+    await expect(outcome).rejects.toThrow(message);
   },
 );
 

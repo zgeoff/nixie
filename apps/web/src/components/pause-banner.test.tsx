@@ -4,11 +4,11 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { LiveConnection } from '../live/live-connection';
-import { mockLive } from '../mocks/mock-live';
-import { pauseStore } from '../mocks/pause-store';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive } from '../test-utils/mocks/mock-live';
+import { pauseStore } from '../test-utils/mocks/pause-store';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { PauseBanner } from './pause-banner';
@@ -138,7 +138,7 @@ test('it shows each task as paused when the pause begins after the list loaded',
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
         }}
         type="button"
       >
@@ -182,7 +182,7 @@ test('it shows a task as running again when another client resumed it alone', as
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
         }}
         type="button"
       >

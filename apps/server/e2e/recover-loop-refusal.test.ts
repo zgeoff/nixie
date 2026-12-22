@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -30,7 +31,10 @@ test('it holds the conversation for you on a refused input, keeps the reason out
     ],
   });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.request.failed');
   await first.kill();
@@ -122,7 +126,10 @@ test.each(['refusal', 'output_cap'] as const)(
       ],
     });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival('loop.message.stored');
     await first.kill();

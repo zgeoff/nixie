@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect } from 'react';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { startPlatformTimer } from '../utils/start-platform-timer';
@@ -16,7 +17,7 @@ export function useShownBeat(startTimer: StartTimer = startPlatformTimer): void 
     const beat = { stop: (): void => {}, isStopped: false };
 
     const send = (): void => {
-      void sendShown(client);
+      ignoreRejection(sendShown(client), 'the next beat replaces a lost one');
     };
 
     const arm = (): void => {

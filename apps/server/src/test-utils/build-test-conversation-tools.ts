@@ -1,4 +1,5 @@
 import { buildProposalCoreDeps } from '@heynixie/api';
+import { cropImage } from '@heynixie/connectors/image';
 import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildWebFetchTool, makeFetchBackoff, webFetchDefaults } from '@heynixie/connectors/web';
 import type { MemoryToolStore } from '@heynixie/memory';
@@ -48,7 +49,7 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
           }),
           logReaders: [
             buildLogReadTool(context.log, () => readTaskNames(context), null),
-            buildLogReadImageTool(context.log),
+            buildLogReadImageTool(context.log, (bytes, region) => cropImage(bytes, region, 1568)),
           ],
           skills: [],
           prompts: [],

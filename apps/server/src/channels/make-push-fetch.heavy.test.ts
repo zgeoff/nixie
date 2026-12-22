@@ -44,7 +44,7 @@ async function setupTest() {
     received,
     ca: certificate.cert,
     pushURL: `https://localhost:${String(pushService.port)}/send/browser-one`,
-    fetch: makePushFetch(`http://127.0.0.1:${String(proxy.port)}`),
+    fetch: makePushFetch(`http://127.0.0.1:${String(proxy.port)}`, fetch),
   };
 }
 

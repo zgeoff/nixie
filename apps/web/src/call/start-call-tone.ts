@@ -1,3 +1,5 @@
+import { ignoreRejection } from '@zgeoff/std';
+
 // The tone stays on the speaker. It is never mixed into the stream we send to speech.
 export function startCallTone(): () => void {
   if (typeof AudioContext === 'undefined') {
@@ -31,6 +33,10 @@ export function startCallTone(): () => void {
 
   return () => {
     clearInterval(interval);
-    void audio.close();
+
+    ignoreRejection(
+      audio.close(),
+      'the tone has stopped, so its audio context has nothing left to play',
+    );
   };
 }

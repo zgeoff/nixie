@@ -109,17 +109,22 @@ async function readPageWindow(context: APIContext, bounds: PageBounds): Promise<
 
   const first = await readCallReach(context, bounds, oldest);
 
-  const counts = await db
+  const earlier = db
     .selectFrom('records')
-    .select((eb) => [
-      eb.fn.countAll<number>().filterWhere('sequence', '>=', first).as('inPage'),
-      eb.fn.countAll<number>().filterWhere('sequence', '<', first).as('earlier'),
-    ])
+    .select('sequence')
     .where('thread', '=', bounds.thread)
+    .where('sequence', '<', first)
+    .limit(1);
+
+  const page = await db
+    .selectFrom('records')
+    .select((eb) => [eb.fn.countAll<number>().as('count'), earlier.as('earlier')])
+    .where('thread', '=', bounds.thread)
+    .where('sequence', '>=', first)
     .where('sequence', '<', bounds.before)
     .executeTakeFirstOrThrow();
 
-  return { afterSequence: first - 1, count: counts.inPage, hasEarlier: counts.earlier > 0 };
+  return { afterSequence: first - 1, count: page.count, hasEarlier: page.earlier !== null };
 }
 
 // Each reach can take in the result of an earlier call, so the page reaches again until every

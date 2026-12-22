@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import type { CredentialEvent, HeldToken } from '../held/types';
 import { createInMemoryHeldBackend } from './create-in-memory-held-backend';
 
@@ -192,11 +193,14 @@ test('it writes the record that a crash left owed when the backend settles', asy
     afterTokenSaved: () => new Promise<void>(() => {}),
   });
 
-  void first.writeToken(
-    'credential',
-    ctx.token,
-    { expectedCounter: 0, client: ctx.client },
-    ctx.savedRecord,
+  ignoreRejection(
+    first.writeToken(
+      'credential',
+      ctx.token,
+      { expectedCounter: 0, client: ctx.client },
+      ctx.savedRecord,
+    ),
+    'the write stops after it saves the token, as a crash would',
   );
 
   const open = [
@@ -227,11 +231,14 @@ test('it writes no record at settle for a refresh the log already closed', async
     afterTokenSaved: () => new Promise<void>(() => {}),
   });
 
-  void first.writeToken(
-    'credential',
-    ctx.token,
-    { expectedCounter: 0, client: ctx.client },
-    ctx.savedRecord,
+  ignoreRejection(
+    first.writeToken(
+      'credential',
+      ctx.token,
+      { expectedCounter: 0, client: ctx.client },
+      ctx.savedRecord,
+    ),
+    'the write stops after it saves the token, as a crash would',
   );
 
   const second = createInMemoryHeldBackend({ recorder: ctx.recorder, file });

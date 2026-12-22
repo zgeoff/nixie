@@ -29,7 +29,7 @@ export const backupSetManifestSchema = z
         (copies) =>
           copies.length === backupSetFiles.length &&
           backupSetFiles.every((file) => copies.some((copy) => copy.name === file)),
-        { message: 'a set holds one copy of nixie.db and one of keys.db' },
+        { error: 'a set holds one copy of nixie.db and one of keys.db' },
       ),
   })
   .readonly();

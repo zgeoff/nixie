@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { runHostCommand, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -25,7 +26,11 @@ test('it refuses a second process while the first holds the writer lock, and let
   const recordsAfterRefusal = await ctx.nixie.readRecords();
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await processA.kill();
@@ -85,7 +90,11 @@ test('it refuses a second process while the first is frozen, and the first resum
 
   processA.signal('SIGCONT');
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await processA.kill();
@@ -122,7 +131,11 @@ test('it refuses a restore while the first process holds the writer lock, and le
   const backup = await runHostCommand(ctx.nixie.configPath, ['backup', '--to', target]);
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
 
@@ -141,7 +154,11 @@ test('it refuses a restore while the first process holds the writer lock, and le
   const marker = await Bun.file(join(ctx.nixie.dataDir, 'restore-incomplete')).exists();
 
   ctx.nixie.model.addReplies({ text: 'Still here.' });
-  void processA.request('sendMessage', { thread: 'conversation', text: 'Are you there?' });
+
+  ignoreRejection(
+    processA.request('sendMessage', { thread: 'conversation', text: 'Are you there?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
   await processA.kill();

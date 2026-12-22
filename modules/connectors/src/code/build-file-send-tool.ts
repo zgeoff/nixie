@@ -51,7 +51,7 @@ export function buildFileSendTool(options: FileSendToolOptions): ToolDefinition 
     input: fileSendInput,
     output: fileSendOutput,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['caption'],

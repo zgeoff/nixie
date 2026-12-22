@@ -38,7 +38,7 @@ export function buildNotebookEditChecklistTool(readStore: () => NotebookToolStor
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['changes'],

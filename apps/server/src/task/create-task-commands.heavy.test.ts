@@ -97,9 +97,7 @@ test('it fails a raise of a task that its limit does not hold, with the reason',
   const io = { log: mock(), print: mock(), waitForSignal: mock() };
   const raised = run(parsed.flags, io, parsed.args);
 
-  await raised.catch(() => {});
-
-  expect(raised).rejects.toThrow('the task is not paused at its limit');
+  await expect(raised).rejects.toThrow('the task is not paused at its limit');
 });
 
 test('it stops the task it names over the host transport and prints the task state', async () => {

@@ -84,7 +84,7 @@ test.skipIf(isModelMissing)(
 test.skipIf(isModelMissing)('it encodes nothing for no texts', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.encoder.encode([], 'query')).resolves.toStrictEqual([]);
+  await expect(ctx.encoder.encode([], 'query')).resolves.toStrictEqual([]);
 });
 
 test.skipIf(isModelMissing)('it encodes a text longer than the model reads', async () => {
@@ -221,5 +221,5 @@ test('it refuses a folder that holds no model', async () => {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  expect(startONNXEncoder(directory)).rejects.toThrow();
+  await expect(startONNXEncoder(directory)).rejects.toThrow();
 });

@@ -4,6 +4,7 @@ import { fillRoleSchema, screenBindingSchema } from './computer-request';
 export const computerFailureReasons = [
   'stale_element',
   'page_changed',
+  'navigation_refused',
   'cross_origin_submit',
   'tab_gone',
   'tab_limit',
@@ -35,6 +36,21 @@ const pageBodySchema = z.strictObject({
   links: z.array(textSchema),
 });
 
+// One CAPTCHA or human check a tab shows. A widget is one a solving service can answer, with the
+// family the service names it, its sitekey and the address of the page it sits on; everything
+// else, such as a full-page interstitial, is other.
+const challengeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('widget'),
+    family: z.enum(['recaptcha_v2', 'turnstile']),
+    siteKey: textSchema,
+    pageURL: textSchema,
+  }),
+  z.strictObject({ kind: z.literal('other') }),
+]);
+
+export type ComputerChallenge = z.infer<typeof challengeSchema>;
+
 const pageReplySchema = z.strictObject({
   kind: z.literal('page'),
   ok: isOk,
@@ -42,8 +58,9 @@ const pageReplySchema = z.strictObject({
   page: pageBodySchema,
   isDiskNew: z.boolean(),
 
-  // true when the tab shows a CAPTCHA or human check, found from its frames and markers alone
-  hasChallenge: z.boolean(),
+  // the CAPTCHA or human check the tab shows, found from its frames and markers alone, or null
+  // when it shows none
+  challenge: challengeSchema.nullable(),
 
   // why the page is a bot protection's answer in place of the site's, or null; the guest finds it
   // from the status, headers and body of the navigation that loaded the page
@@ -58,7 +75,12 @@ const screenshotReplySchema = z.strictObject({
   width: numberSchema,
   height: numberSchema,
   base64: textSchema,
-  hasChallenge: z.boolean(),
+  challenge: challengeSchema.nullable(),
+});
+
+const injectedReplySchema = z.strictObject({
+  kind: z.literal('injected'),
+  tab: textSchema,
 });
 
 const scrollReplySchema = z.strictObject({
@@ -248,6 +270,8 @@ const filledReplySchema = z.strictObject({
   report: fillReportSchema.nullable(),
 });
 
+export const fillStages = ['checks', 'typing', 'click', 'after_click'] as const;
+
 export const fillRefusalReasons = [
   'origin_mismatch',
   'no_field',
@@ -265,8 +289,12 @@ const fillRefusedReplySchema = z.strictObject({
   reason: z.enum(fillRefusalReasons),
   origin: textSchema.nullable(),
 
-  // true once the browser began to type a value into any field, so the page may hold it
+  // true once a value may have reached a field, so the page may hold it
   hasFilled: z.boolean(),
+
+  // where the fill stopped: in its checks before any value, while typing the values, at the guarded
+  // press of the submit control, or after the press
+  stoppedAt: z.enum(fillStages),
 
   // set for no_field, cross_origin_submit and failed
   report: fillReportSchema.nullable(),
@@ -311,6 +339,7 @@ const failedReplySchema = z.strictObject({
 export const computerReplySchema = z.discriminatedUnion('kind', [
   pageReplySchema,
   screenshotReplySchema,
+  injectedReplySchema,
   scrollReplySchema,
   tabURLReplySchema,
   elementReplySchema,
@@ -352,3 +381,5 @@ export type PageDump = z.infer<typeof dumpSchema>;
 export type FillReply = z.infer<typeof filledReplySchema> | z.infer<typeof fillRefusedReplySchema>;
 
 export type FillRefusalReason = (typeof fillRefusalReasons)[number];
+
+export type FillStage = (typeof fillStages)[number];

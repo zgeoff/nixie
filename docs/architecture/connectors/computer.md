@@ -65,12 +65,16 @@ failure blocks the request. When the user gets a URL scan exemption by typing a 
 keep the exemption out of queued actions and scans outside an active call. See
 [outbound requests](./outbound-requests.md) for the address checks.
 
-The browser sends a request's Cookie header to the server apart from the rest of the request. The
-server runs every secret rule on the URL, the body and each other header. On the Cookie header it
-refuses only nixie's own secret values and vault secrets of any shape that reach the guard's minimum
-length, because the public pattern rules match ordinary cookies, such as a shop's cart cookie, and
-would block every later request to that site. For a request from the terminal, the server runs every
-rule on every part, the Cookie header included.
+Check the addresses the assistant asks to open and the text it asks to type against public secret
+patterns. Check every part of a terminal request against the same patterns. Sites generate values
+that match those patterns in redirects, forms and cookies, so applying the patterns to Chromium's
+traffic can prevent a page from loading. Check that traffic for nixie's own values and known vault
+secrets instead. Check cookies separately so permission to submit a password in a form does not
+extend to sending it in a cookie.
+
+When nixie blocks the main document, report the refusal on the affected tab. A page can start
+another navigation after it loads, so Chromium can show an error even if the first request
+succeeded. A blocked image alone does not mean the page failed.
 
 Keep account and payment fills on the guest's guarded form path. The guest checks the live page,
 control and permitted origins before filling secrets, and rechecks any bound total before clicking
@@ -124,6 +128,19 @@ the full header. It forwards the bounded message only after receiving the whole 
 confirming that the session still holds control. Keep encoding negotiation within what the relay can
 parse. If framing fails, the relay closes the stream because unknown bytes could contain clipboard
 text.
+
+## Captcha solving
+
+When a tab shows a widget a solving service can answer, the connector asks the configured service,
+sends the guest the token to inject, and reads the page again, so the tool result shows the answered
+page with no challenge line. The composition root reads the service's key from the deployment's
+settings, and the key never enters the sandbox. The service's prepaid balance is the only spend
+limit; nixie keeps none of its own.
+
+The solver is on when the `computer.captcha_solver` config section is present. CapSolver answers
+reCAPTCHA v2 and Turnstile widgets; every other challenge a tab shows counts as other. When no
+solver is configured, the challenge is not a widget, or the service returns no token, the result
+carries the challenge line with the reason it went unsolved. Handover stays the fallback.
 
 ## Take-over and handover
 

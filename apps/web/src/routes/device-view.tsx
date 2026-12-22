@@ -18,7 +18,7 @@ function DeviceViewRoute(): ReactNode {
     <SignedInPage
       isDeviceView
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >

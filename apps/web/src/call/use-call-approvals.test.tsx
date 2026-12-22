@@ -9,10 +9,11 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { act, fireEvent, within } from '@testing-library/react';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { ApprovalCard } from '../approval/approval-card';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { CallProvider } from './call-provider';
@@ -58,7 +59,12 @@ function setupTest() {
         return (
           <div>
             <p>{`Open items: ${listed.data?.items.length ?? 'unknown'}`}</p>
-            <button type="button" onClick={() => void listed.refetch()}>
+            <button
+              type="button"
+              onClick={() => {
+                ignoreRejection(listed.refetch(), 'the query keeps its own error');
+              }}
+            >
               Refresh
             </button>
           </div>

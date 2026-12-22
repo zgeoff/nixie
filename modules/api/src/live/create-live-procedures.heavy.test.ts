@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { registerFaultPointAction } from '@heynixie/memory/test-utils';
 import { claimTask, createConversationTask, createTask } from '@heynixie/tasks/task';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -10,10 +11,90 @@ import { readRecordEvents } from '../test-utils/read-record-events';
 import { startTestAPI } from '../test-utils/start-test-api';
 
 async function setupTest() {
-  const api = await startTestAPI();
+  const viewers = new Map<string, () => void>();
 
-  return { ...api, seed: buildSeeder(api) };
+  const subscriptions: string[] = [];
+
+  const lines = new Map<string, string>();
+
+  const api = await startTestAPI(undefined, {
+    extend: () => ({
+      activity: {
+        subscribe: (thread, onChange) => {
+          subscriptions.push(thread);
+          viewers.set(thread, onChange);
+
+          return () => {
+            viewers.delete(thread);
+          };
+        },
+        read: (thread) => lines.get(thread) ?? null,
+      },
+    }),
+  });
+
+  return { ...api, seed: buildSeeder(api), viewers, lines, subscriptions };
 }
+
+test('#live.follow sends the current line after replay and clears it without a log write', async () => {
+  const ctx = await setupTest();
+
+  const thread = 'conversation';
+
+  await createConversationTask(ctx.context);
+
+  ctx.lines.set(thread, 'Comparing ferry timetables…');
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const stream = await client.live.follow({ afterSequence: 0, thread, activity: true });
+
+  await stream.next();
+
+  const replay = await stream.next();
+  const current = await stream.next();
+
+  ctx.lines.delete(thread);
+  ctx.viewers.get(thread)?.();
+
+  const cleared = await stream.next();
+
+  await stream.return(undefined);
+
+  expect(replay.value).toMatchObject({ kind: 'record' });
+
+  expect(current.value).toStrictEqual({
+    kind: 'activity',
+    thread,
+    text: 'Comparing ferry timetables…',
+  });
+
+  expect(cleared.value).toStrictEqual({ kind: 'activity', thread, text: null });
+
+  await waitFor(() => {
+    expect(ctx.viewers.size).toBe(0);
+  });
+});
+
+test('#live.follow leaves pages without an activity request or a thread out of the viewer count', async () => {
+  const ctx = await setupTest();
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const page = await client.live.follow({ thread: 'conversation' });
+  const background = await client.live.follow({ activity: true });
+
+  await page.next();
+  await background.next();
+
+  expect(ctx.subscriptions).toStrictEqual([]);
+
+  await page.return(undefined);
+  await background.return(undefined);
+});
 
 test('#live.follow streams the records of the thread after the sequence asked for', async () => {
   const ctx = await setupTest();
@@ -351,10 +432,11 @@ test('#live.follow ends with UNAUTHORIZED when the session is revoked right afte
     }),
   );
 
-  const stream = await laptopClient.live.follow({});
+  const stream = await laptopClient.live.follow({ thread: 'conversation', activity: true });
   const [settled] = await Promise.allSettled([readRecordEvents(stream, Number.POSITIVE_INFINITY)]);
 
   expect(settled).toMatchObject({ status: 'rejected', reason: { code: 'UNAUTHORIZED' } });
+  expect(ctx.subscriptions).toStrictEqual([]);
 });
 
 test('#live.follow refuses a revoked session before the stream opens', async () => {
@@ -368,7 +450,7 @@ test('#live.follow refuses a revoked session before the stream opens', async () 
     sessionID: laptop.sessionID,
   });
 
-  expect(
+  await expect(
     laptopClient.live.follow({ afterSequence: 0, thread: 'conversation' }),
   ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

@@ -3,9 +3,9 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { resolveScreenImages } from './resolve-screen-images';
 import { screenContentInput } from './screen-content-input';
@@ -41,7 +41,8 @@ export function buildDeviceSetIdleTool(options: DeviceToolOptions): ToolDefiniti
     input: setIdleInput,
     output: setIdleOutput,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       content: ['scene'],
       results: { idle: 'owner_data', refused: 'owner_data', message: 'owner_data' },
     },

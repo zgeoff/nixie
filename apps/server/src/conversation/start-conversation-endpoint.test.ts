@@ -1589,3 +1589,46 @@ test("it cuts Kagi's message to the length that the deployment sets", async () =
     ],
   });
 });
+
+test('it stops while it restores device packages, and asks the stopped fetch sandbox for none', async () => {
+  const ctx = setupTest();
+  const asked = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+
+  const nixie = await ctx.startNixie({
+    features: ['devices'],
+    beforeStart: (_files, seed) => seed.lostDevicePackages(['chart.js@4.4.6', 'dayjs@1.11.19']),
+    fetchPages: [
+      {
+        url: 'https://registry.npmjs.org/chart.js/-/chart.js-4.4.6.tgz',
+        text: '',
+        gate: () => {
+          asked.resolve();
+
+          return answered.promise;
+        },
+      },
+    ],
+  });
+
+  await asked.promise;
+
+  const api = await createTestClient(nixie);
+
+  nixie.signalStop();
+
+  // the server closes before the background work and the fetch sandbox stop
+  await waitFor(async () => {
+    await expect(fetch(api.url)).rejects.toThrow();
+  });
+
+  answered.resolve();
+
+  await nixie.exited;
+
+  const failures = nixie
+    .readLogEvents()
+    .filter((logged) => logged.event === 'devices.package_restore_failed');
+
+  expect(JSON.stringify(failures)).not.toInclude('the fetch sandbox is stopped');
+});

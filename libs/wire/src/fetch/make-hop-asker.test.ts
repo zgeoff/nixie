@@ -55,7 +55,7 @@ test('it writes a hop frame and resolves on a hop-pass frame', async () => {
   ]);
 });
 
-test('it rejects when the signal aborts while it waits', () => {
+test('it rejects when the signal aborts while it waits', async () => {
   const ctx = setupTest([]);
 
   const controller = new AbortController();
@@ -64,10 +64,10 @@ test('it rejects when the signal aborts while it waits', () => {
 
   controller.abort(new Error('time is up'));
 
-  expect(asked).rejects.toThrowWithMessage(Error, 'time is up');
+  await expect(asked).rejects.toThrowWithMessage(Error, 'time is up');
 });
 
-test('it rejects when the signal aborts while the write is still in flight', () => {
+test('it rejects when the signal aborts while the write is still in flight', async () => {
   const ctx = setupTest([encodeFetchMessage({ kind: 'hop-pass' })]);
   const stalled = ctx.stallWrites();
 
@@ -77,26 +77,27 @@ test('it rejects when the signal aborts while the write is still in flight', () 
 
   controller.abort(new Error('time is up'));
 
-  expect(asked).rejects.toThrowWithMessage(Error, 'time is up');
+  await expect(asked).rejects.toThrowWithMessage(Error, 'time is up');
 
   stalled.resolve();
 });
 
-test('it rejects without writing when the signal aborted before the ask', () => {
+test('it rejects without writing when the signal aborted before the ask', async () => {
   const ctx = setupTest([encodeFetchMessage({ kind: 'hop-pass' })]);
   const asked = ctx.askHop('https://example.com/next', AbortSignal.abort(new Error('early')));
 
-  expect(asked).rejects.toThrowWithMessage(Error, 'early');
+  await expect(asked).rejects.toThrowWithMessage(Error, 'early');
+
   expect(ctx.written).toStrictEqual([]);
 });
 
-test('it rejects when the frames end before a pass', () => {
+test('it rejects when the frames end before a pass', async () => {
   const ctx = setupTest([]);
   const asked = ctx.askHop('https://example.com/next', new AbortController().signal);
 
   ctx.closeFrames();
 
-  expect(asked).rejects.toThrowWithMessage(Error, /input closed/u);
+  await expect(asked).rejects.toThrowWithMessage(Error, /input closed/u);
 });
 
 test.each([

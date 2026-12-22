@@ -166,7 +166,8 @@ test('#memory.keepMoment refuses a span that is not on the thread, and records n
     title: 'The night the boiler gave out',
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'BAD_SPAN' });
+  await expect(refused).rejects.toMatchObject({ code: 'BAD_SPAN' });
+
   expect(kept.shortID).toBeString();
 });
 
@@ -209,7 +210,8 @@ test('#memory.keepMoment refuses a client action ID that another change used, an
     kinds: ['moment_kept'],
   });
 
-  expect(keep).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(keep).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -246,7 +248,8 @@ test.each([
     kinds: ['moment_kept'],
   });
 
-  expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -286,7 +289,8 @@ test('#memory.keepMoment refuses a caller whose session another device revoked, 
     kinds: ['moment_kept'],
   });
 
-  expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(keep).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(records).toStrictEqual([]);
 });
 
@@ -302,9 +306,7 @@ test('#memory.keepMoment answers a signed-in caller with MEMORY_NOT_STARTED befo
     title: 'The night the boiler gave out',
   });
 
-  await keep.catch(() => {});
-
-  expect(keep).rejects.toMatchObject({
+  await expect(keep).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
     cause: { response: { status: 503 } },
   });
@@ -411,9 +413,7 @@ test('#memory.previewMomentDestroy refuses a version the moment moved past', asy
 
   const preview = client.memory.previewMomentDestroy({ momentID: kept.momentID, version: 1 });
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
 test("#memory.previewMomentDestroy refuses a caller with no session, and shows none of the moment's text", async () => {
@@ -445,9 +445,7 @@ test("#memory.previewMomentDestroy refuses a caller with no session, and shows n
     version: 1,
   });
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.previewMomentDestroy answers a signed-in caller with MEMORY_NOT_STARTED before the store starts', async () => {
@@ -459,9 +457,7 @@ test('#memory.previewMomentDestroy answers a signed-in caller with MEMORY_NOT_ST
     version: 1,
   });
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({
+  await expect(preview).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
     cause: { response: { status: 503 } },
   });
@@ -476,9 +472,7 @@ test('#memory.previewMomentDestroy refuses a moment that does not exist', async 
     version: 1,
   });
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
+  await expect(preview).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });
 
 test('#memory.destroyMoment answers a signed-in caller with MEMORY_NOT_STARTED before the store starts', async () => {
@@ -491,9 +485,7 @@ test('#memory.destroyMoment answers a signed-in caller with MEMORY_NOT_STARTED b
     version: 1,
   });
 
-  await destroy.catch(() => {});
-
-  expect(destroy).rejects.toMatchObject({
+  await expect(destroy).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
     cause: { response: { status: 503 } },
   });
@@ -667,7 +659,8 @@ test('#memory.destroyMoment rejects while its session cleanup fails, and finishe
     kinds: ['erasure.started', 'erasure.finished'],
   });
 
-  expect(failed).rejects.toBeDefined();
+  await expect(failed).rejects.toBeDefined();
+
   expect(unfinished.map((entry) => entry.record.kind)).toStrictEqual(['erasure.started']);
   expect(retried).toStrictEqual({ momentID: kept.momentID, backup: { state: 'pending' } });
 
@@ -824,7 +817,8 @@ test('#memory.destroyMoment refuses a destroy confirmed after the moment changed
     version: 2,
   });
 
-  expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(stale).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(current).toStrictEqual({ momentID: kept.momentID, backup: { state: 'pending' } });
 });
 
@@ -838,9 +832,7 @@ test('#memory.destroyMoment refuses a moment that does not exist', async () => {
     version: 1,
   });
 
-  await destroy.catch(() => {});
-
-  expect(destroy).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
+  await expect(destroy).rejects.toMatchObject({ code: 'MOMENT_NOT_FOUND' });
 });
 
 test('#memory.destroyMoment refuses a client action ID that another change used, and destroys nothing', async () => {
@@ -892,7 +884,8 @@ test('#memory.destroyMoment refuses a client action ID that another change used,
     records: 'all',
   });
 
-  expect(destroy).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(destroy).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+
   expect(read?.title).toBe('The quince tree');
 });
 
@@ -939,6 +932,7 @@ test.each([
     records: 'all',
   });
 
-  expect(destroy).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(destroy).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(read?.title).toBe('The quince tree');
 });

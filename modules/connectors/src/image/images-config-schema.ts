@@ -23,7 +23,7 @@ export const imagesConfigSchema = z
     profiles: z.record(z.string().min(1), imageProfileSchema),
   })
   .refine((images) => Object.hasOwn(images.profiles, images.default), {
-    message: 'images.default must name a key of images.profiles',
+    error: 'images.default must name a key of images.profiles',
     path: ['default'],
   });
 

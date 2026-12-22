@@ -91,9 +91,7 @@ test('#makeHostResponder answers 500 with the reason when a procedure fails', as
   const client = buildHostTestClient(respond);
   const reset = client.reset();
 
-  await reset.catch(() => {});
-
-  expect(reset).rejects.toMatchObject({
+  await expect(reset).rejects.toMatchObject({
     code: 'INTERNAL_SERVER_ERROR',
     cause: { response: { status: 500 } },
     message: 'the database is locked',
@@ -121,9 +119,7 @@ test('#makeHostResponder answers 503 to a memory procedure before the memory sto
   const client = buildHostTestClient(respond);
   const listed = client.memory.subjects();
 
-  await listed.catch(() => {});
-
-  expect(listed).rejects.toMatchObject({
+  await expect(listed).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
     cause: { response: { status: 503 } },
   });
@@ -156,7 +152,7 @@ test('#makeHostResponder refuses a session, memory, skill or prompt procedure wi
     client.prompts.proposals.list(),
   ];
 
-  expect(Promise.allSettled(calls)).resolves.toMatchObject([
+  await expect(Promise.allSettled(calls)).resolves.toMatchObject([
     {
       status: 'rejected',
       reason: {

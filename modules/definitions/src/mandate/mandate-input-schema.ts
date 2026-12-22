@@ -15,7 +15,7 @@ const vaultGroupNamesSchema = z
 const mandateExceptBlockSchema = ruleExceptFieldsSchema
   .extend({ vaultGroups: vaultGroupNamesSchema })
   .refine((block) => isBlockHeld(block), {
-    message: 'an except block needs at least one field, or it would skip every call',
+    error: 'an except block needs at least one field, or it would skip every call',
   })
   .meta({ minProperties: 1 })
   .describe("Calls the rule leaves to ask, in the rule's own match fields.");

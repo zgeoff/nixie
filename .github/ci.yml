@@ -24,7 +24,9 @@ slow-tests:
       - guests/**
       - libs/**
       - modules/**
+      - preview/**
       - scripts/**
+      - testing/**
   test-e2e:
     run-when-changed:
       - .dockerignore
@@ -38,6 +40,7 @@ slow-tests:
       - libs/**
       - modules/**
       - scripts/**
+      - testing/**
   test-browser:
     run-when-changed:
       - .dockerignore
@@ -51,6 +54,7 @@ slow-tests:
       - libs/**
       - modules/**
       - scripts/**
+      - testing/**
   e2e-browser:
     run-when-changed:
       - .dockerignore
@@ -64,11 +68,13 @@ slow-tests:
       - libs/**
       - modules/**
       - scripts/**
+      - testing/**
   shell-namespaces:
     run-when-changed:
       - guests/computer/**
       - libs/**
       - scripts/test-utils/**
+      - testing/**
       - bunfig.toml
       - package.json
       - rig.config.ts
@@ -89,6 +95,7 @@ slow-tests:
       - preview/**
       - scripts/compose/**
       - scripts/lib/**
+      - testing/**
   preview:
     run-when-changed:
       - .dockerignore
@@ -104,6 +111,7 @@ slow-tests:
       - preview/**
       - scripts/compose/**
       - scripts/lib/**
+      - testing/**
   pack: always
   images: always
   model-gateway: always

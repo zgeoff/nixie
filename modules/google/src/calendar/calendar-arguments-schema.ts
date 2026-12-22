@@ -40,7 +40,7 @@ const change = z
 
       return hasStart === hasEnd;
     },
-    { message: 'start and end change together' },
+    { error: 'start and end change together' },
   );
 
 // The arguments of each Calendar tool that takes some, as the queue stores them.

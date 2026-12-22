@@ -53,10 +53,12 @@ test('it answers null, so search falls back to keywords, while the first rebuild
   expect(matches).toBeNull();
 });
 
-test('it answers null before any rebuild starts', () => {
+test('it answers null before any rebuild starts', async () => {
   const ctx = setupTest(buildStubEncoder([['sister', 'sibling']]));
 
-  expect(ctx.index.readMatches('my sibling', { limit: 5, minSimilarity: 0.5 })).resolves.toBeNull();
+  await expect(
+    ctx.index.readMatches('my sibling', { limit: 5, minSimilarity: 0.5 }),
+  ).resolves.toBeNull();
 });
 
 test('it leaves out a match below the floor and an excluded item', async () => {
@@ -99,7 +101,9 @@ test('it finds no match for a blank query', async () => {
 
   await ctx.index.rebuild([{ itemID: 'item-sister', text: 'Ana is my sister' }]);
 
-  expect(ctx.index.readMatches('  ', { limit: 5, minSimilarity: -1 })).resolves.toStrictEqual([]);
+  await expect(ctx.index.readMatches('  ', { limit: 5, minSimilarity: -1 })).resolves.toStrictEqual(
+    [],
+  );
 });
 
 test('it scores an item by the best of the chunks its encoder splits it into', async () => {
@@ -149,7 +153,7 @@ test('it drops a removed item', async () => {
 
   ctx.index.remove('item-sister');
 
-  expect(
+  await expect(
     ctx.index.readMatches('my sibling', { limit: 5, minSimilarity: 0.5 }),
   ).resolves.toStrictEqual([]);
 });
@@ -212,9 +216,9 @@ test('it counts only the first 256 numbers of each vector', async () => {
 
   await ctx.index.rebuild([{ itemID: 'item-1', text: 'Ana is my sister' }]);
 
-  expect(ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 })).resolves.toStrictEqual(
-    [{ itemID: 'item-1', similarity: expect.toBeWithin(0.95, 1.01) }],
-  );
+  await expect(
+    ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 }),
+  ).resolves.toStrictEqual([{ itemID: 'item-1', similarity: expect.toBeWithin(0.95, 1.01) }]);
 });
 
 test('it reports a failed rebuild and stays on keywords', async () => {
@@ -242,7 +246,9 @@ test('it rejects with the encoder error when the encoder fails on the query', as
 
   await ctx.index.rebuild([{ itemID: 'item-1', text: 'Ana is my sister' }]);
 
-  expect(ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 })).rejects.toBe(failure);
+  await expect(ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 })).rejects.toBe(
+    failure,
+  );
 });
 
 test('it answers an encoder-failed fallback and reports the error when the encoder fails on the query', async () => {
@@ -304,5 +310,7 @@ test('it answers null after it stops', async () => {
   await ctx.index.rebuild([{ itemID: 'item-1', text: 'Ana is my sister' }]);
   await ctx.index.stop();
 
-  expect(ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 })).resolves.toBeNull();
+  await expect(
+    ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 }),
+  ).resolves.toBeNull();
 });

@@ -4,7 +4,7 @@ import { startPlatformTimer } from '../utils/start-platform-timer';
 export interface WatchedFetchOptions {
   readonly idleMs: number;
 
-  readonly send?: (url: string, init: RequestInit) => Promise<Response>;
+  readonly send: (url: string, init: RequestInit) => Promise<Response>;
 
   // true for a request that opens an event stream, which the server answers with its headers at
   // once, so a request that is still waiting for them after the idle period died on the way
@@ -16,7 +16,7 @@ export interface WatchedFetchOptions {
 // The API writes keepalives into a quiet stream, so a stream with no byte for several keepalive
 // periods died on the way, and the browser never sees it close.
 export function makeWatchedFetch(options: WatchedFetchOptions) {
-  const send = options.send ?? ((url, init) => fetch(url, init));
+  const send = options.send;
   const startTimer = options.startTimer ?? startPlatformTimer;
   const isStreamRequest = options.isStreamRequest ?? (() => false);
 

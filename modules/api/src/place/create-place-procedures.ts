@@ -1,4 +1,4 @@
-import { readPlaceRuleLists } from '@heynixie/definitions';
+import { readBlockedPlaces } from '@heynixie/definitions';
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { PlaceContext } from '@heynixie/policy/place';
 import { readPlaces } from '@heynixie/policy/place';
@@ -48,10 +48,10 @@ export function createPlaceProcedures(
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const stored = await readPlaces(context.log);
-      const lists = await readPlaceRuleLists(context.log.writer.db);
-      const own = await readOwnPlaceEntries(context.log, stored, lists);
+      const blocked = await readBlockedPlaces(context.log.writer.db);
+      const own = await readOwnPlaceEntries(context.log, stored, blocked);
 
-      return { places: [...stored.map((place) => toPlaceEntry(place, lists)), ...own] };
+      return { places: [...stored.map((place) => toPlaceEntry(place, blocked)), ...own] };
     }),
 
     add: places.add.handler(async (options) => {

@@ -1,5 +1,177 @@
 # Changelog
 
+## [0.180.1](https://github.com/zgeoff/nixie/compare/v0.180.0...v0.180.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **images:** keep pictures whole when a card code matches by chance ([612420e](https://github.com/zgeoff/nixie/commit/612420ea744c5eb386992ee25f875d67430d45f0))
+* **images:** keep pictures whole when they match a card code ([#2278](https://github.com/zgeoff/nixie/issues/2278)) ([612420e](https://github.com/zgeoff/nixie/commit/612420ea744c5eb386992ee25f875d67430d45f0))
+
+## [0.180.0](https://github.com/zgeoff/nixie/compare/v0.179.3...v0.180.0) (2026-12-22)
+
+
+### Features
+
+* **images:** let the assistant enlarge part of a picture ([#2267](https://github.com/zgeoff/nixie/issues/2267)) ([46b9fa3](https://github.com/zgeoff/nixie/commit/46b9fa30341e71dc4f6326bd35809f3c6db0619a))
+
+## [0.179.3](https://github.com/zgeoff/nixie/compare/v0.179.2...v0.179.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update pi-ai to 1.11.0 for claude opus 5.6 ([#2265](https://github.com/zgeoff/nixie/issues/2265)) ([bb06bec](https://github.com/zgeoff/nixie/commit/bb06bec7ba33858836f0dcc4274a0d0dfec07dc0))
+
+## [0.179.2](https://github.com/zgeoff/nixie/compare/v0.179.1...v0.179.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sessions:** name a memory kill in the loop step error ([#2187](https://github.com/zgeoff/nixie/issues/2187)) ([d977d02](https://github.com/zgeoff/nixie/commit/d977d02dbb68df3a8e3db7217ea7142528cb2572))
+
+## [0.179.1](https://github.com/zgeoff/nixie/compare/v0.179.0...v0.179.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tasks:** say that a kept task stays open after its report ([#2186](https://github.com/zgeoff/nixie/issues/2186)) ([4c51887](https://github.com/zgeoff/nixie/commit/4c51887803e14bbb006aba0ef5c5f042ad0c7edc))
+
+## [0.179.0](https://github.com/zgeoff/nixie/compare/v0.178.1...v0.179.0) (2026-12-16)
+
+
+### Features
+
+* **computer:** keep browser prompts off the page ([#2149](https://github.com/zgeoff/nixie/issues/2149)) ([47e72bf](https://github.com/zgeoff/nixie/commit/47e72bf4796e05205413875a752b34d55bcced77))
+* **credentials:** name a host-held model secret after its credential ([#2133](https://github.com/zgeoff/nixie/issues/2133)) ([bf679ce](https://github.com/zgeoff/nixie/commit/bf679ce36d3dfe02219488b69c5d5e4009013b83))
+
+
+### Bug Fixes
+
+* **computer:** stop the browser offering to restore pages ([#2148](https://github.com/zgeoff/nixie/issues/2148)) ([3a4de21](https://github.com/zgeoff/nixie/commit/3a4de2143f98915f5842ce1f06513e5360e2658e))
+* pass the clock, fetch and spawn in from each app's entry file ([#2141](https://github.com/zgeoff/nixie/issues/2141)) ([c9fe657](https://github.com/zgeoff/nixie/commit/c9fe657789811d9d6a8d60a7f2012bf88e6e7d65))
+* **wallet:** stop a page redraw from cancelling a card payment ([#2150](https://github.com/zgeoff/nixie/issues/2150)) ([9378379](https://github.com/zgeoff/nixie/commit/9378379c831265d57943dbc196f83f0151c5eff3))
+
+## [0.178.1](https://github.com/zgeoff/nixie/compare/v0.178.0...v0.178.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** give the web client its clock from the entry ([#2137](https://github.com/zgeoff/nixie/issues/2137)) ([e089a1d](https://github.com/zgeoff/nixie/commit/e089a1ddc0f75ebd2cf3e1293753dfc983225b94))
+
+## [0.178.0](https://github.com/zgeoff/nixie/compare/v0.177.0...v0.178.0) (2026-12-15)
+
+
+### Features
+
+* **computer:** solve captcha widgets through capsolver ([#2130](https://github.com/zgeoff/nixie/issues/2130)) ([e64cfea](https://github.com/zgeoff/nixie/commit/e64cfeaee5922dd5f664ce22a18b8fcc2155e584))
+
+## [0.177.0](https://github.com/zgeoff/nixie/compare/v0.176.0...v0.177.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sessions:** summarise in the live conversation, rebuild on overflow ([#2106](https://github.com/zgeoff/nixie/issues/2106))
+
+### Bug Fixes
+
+* **server:** make the health check finish within its timeout ([#2129](https://github.com/zgeoff/nixie/issues/2129)) ([e35ec07](https://github.com/zgeoff/nixie/commit/e35ec07fc4ac5e927975a44c7185b6e68d0559ac))
+* **sessions:** summarise in the live conversation, rebuild on overflow ([#2106](https://github.com/zgeoff/nixie/issues/2106)) ([1b09b31](https://github.com/zgeoff/nixie/commit/1b09b31c76845c39c7c8e1cd533c01f691a7fe0f))
+
+## [0.176.0](https://github.com/zgeoff/nixie/compare/v0.175.0...v0.176.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **chat:** show an optional activity line during tool use ([#2115](https://github.com/zgeoff/nixie/issues/2115))
+
+### Features
+
+* **chat:** show an optional activity line during tool use ([#2115](https://github.com/zgeoff/nixie/issues/2115)) ([4793e41](https://github.com/zgeoff/nixie/commit/4793e413a3e2eb1a47e72e6c44d8225190ad90aa))
+* **computer:** set the browser's locale and hide its automation flag ([#2124](https://github.com/zgeoff/nixie/issues/2124)) ([a66a773](https://github.com/zgeoff/nixie/commit/a66a7733bc7e9470b544a57c6037feb85ca380d2))
+
+## [0.175.0](https://github.com/zgeoff/nixie/compare/v0.174.3...v0.175.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **policy:** remove the read and act levels of places ([#2113](https://github.com/zgeoff/nixie/issues/2113))
+
+### Features
+
+* **policy:** remove the read and act levels of places ([#2113](https://github.com/zgeoff/nixie/issues/2113)) ([27f83a6](https://github.com/zgeoff/nixie/commit/27f83a65c8eaebaac244ab02a58467141e853ce5))
+
+
+### Bug Fixes
+
+* **api:** return only the requested task when a job is withdrawn ([#2116](https://github.com/zgeoff/nixie/issues/2116)) ([858c1cf](https://github.com/zgeoff/nixie/commit/858c1cf67811597eb351810cc42e931fb3ccca67))
+
+
+### Performance Improvements
+
+* **api:** batch proposal lookups during live replay ([#2118](https://github.com/zgeoff/nixie/issues/2118)) ([013467b](https://github.com/zgeoff/nixie/commit/013467bb81ce29344d2a8ccebe36bb629e12d324))
+* **api:** count only the records in a thread page ([#2111](https://github.com/zgeoff/nixie/issues/2111)) ([f09b1fe](https://github.com/zgeoff/nixie/commit/f09b1fea8edb717e2a8d9b0870be62e6dec53bea))
+* **api:** read only the task profiles named in messages ([#2114](https://github.com/zgeoff/nixie/issues/2114)) ([69593cb](https://github.com/zgeoff/nixie/commit/69593cb61e3ecbcca3c2cca0847c0d3e90af1418))
+* **memory:** count recall usage without rescanning every call ([#2119](https://github.com/zgeoff/nixie/issues/2119)) ([4788896](https://github.com/zgeoff/nixie/commit/4788896b435c6e26e27b99769b90f91235176870))
+* **memory:** read recalled versions in batches ([#2117](https://github.com/zgeoff/nixie/issues/2117)) ([f3c1586](https://github.com/zgeoff/nixie/commit/f3c1586c86232e6c1eae80d08e3013dadbb52925))
+* **memory:** read saved dates directly from creation records ([#2123](https://github.com/zgeoff/nixie/issues/2123)) ([5b6f57b](https://github.com/zgeoff/nixie/commit/5b6f57b6c9e61db68bb5d9acf225100968cd1ddc))
+* **tasks:** batch runner and mark reads for task lists ([#2110](https://github.com/zgeoff/nixie/issues/2110)) ([3cbeb4d](https://github.com/zgeoff/nixie/commit/3cbeb4d05aced52794f61e719dcc809402594fe0))
+* **tasks:** limit ended run lookups to the tasks on the page ([#2120](https://github.com/zgeoff/nixie/issues/2120)) ([23e2730](https://github.com/zgeoff/nixie/commit/23e273043d93e3a3c4823d1795e0555d24e9717f))
+* **tasks:** read only the newest run for each listed task ([#2122](https://github.com/zgeoff/nixie/issues/2122)) ([035a84d](https://github.com/zgeoff/nixie/commit/035a84d3a48889a802c63c8ecb31f2b731ee8df1))
+* **tasks:** reuse creation records when reading task briefs ([#2121](https://github.com/zgeoff/nixie/issues/2121)) ([2091ff4](https://github.com/zgeoff/nixie/commit/2091ff4b9590c14acb90f578e336be82ca2f7fd7))
+
+## [0.174.3](https://github.com/zgeoff/nixie/compare/v0.174.2...v0.174.3) (2026-12-15)
+
+
+### Performance Improvements
+
+* **backup:** reduce startup cost for each test command ([#2102](https://github.com/zgeoff/nixie/issues/2102)) ([244dfef](https://github.com/zgeoff/nixie/commit/244dfef2679e404b135a319190f5cb28c9b0ebbd))
+
+## [0.174.2](https://github.com/zgeoff/nixie/compare/v0.174.1...v0.174.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update playwright-core to v1.65.2 ([#1897](https://github.com/zgeoff/nixie/issues/1897)) ([897b864](https://github.com/zgeoff/nixie/commit/897b8646f79301ad49bea738d998c77b781a570b))
+* **deps:** update weekly updates ([#1849](https://github.com/zgeoff/nixie/issues/1849)) ([22dd26b](https://github.com/zgeoff/nixie/commit/22dd26bc8ea8e2b955498d9b7e95a14300254c60))
+
+## [0.174.1](https://github.com/zgeoff/nixie/compare/v0.174.0...v0.174.1) (2026-12-15)
+
+
+### Performance Improvements
+
+* **server:** avoid retaining bundle text in test workers ([#2075](https://github.com/zgeoff/nixie/issues/2075)) ([929be65](https://github.com/zgeoff/nixie/commit/929be65a3de1fe1da9e12bfdce7c0b6848bb4b5b))
+
+## [0.174.0](https://github.com/zgeoff/nixie/compare/v0.173.2...v0.174.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087))
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089))
+
+### Features
+
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089)) ([f626b6b](https://github.com/zgeoff/nixie/commit/f626b6b8fcb57a083c5b05f5eaddfa7af7b17920))
+
+
+### Code Refactoring
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087)) ([d468159](https://github.com/zgeoff/nixie/commit/d4681591554c79b8870cc5defe46d467f011d634))
+
+## [0.173.2](https://github.com/zgeoff/nixie/compare/v0.173.1...v0.173.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **computer:** allow site tokens and report blocked browser requests ([#2086](https://github.com/zgeoff/nixie/issues/2086)) ([a0aa49b](https://github.com/zgeoff/nixie/commit/a0aa49b29aa93fdc5f84c97bda894ddd57a8374d))
+
+## [0.173.1](https://github.com/zgeoff/nixie/compare/v0.173.0...v0.173.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **mail:** ask before retrying an unconfirmed send or reply ([#2069](https://github.com/zgeoff/nixie/issues/2069)) ([acb5170](https://github.com/zgeoff/nixie/commit/acb51709541dbc41b5faeec8d17e826a68469f88))
+
 ## [0.173.0](https://github.com/zgeoff/nixie/compare/v0.172.0...v0.173.0) (2026-12-14)
 
 

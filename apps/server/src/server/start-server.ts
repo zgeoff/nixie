@@ -7,9 +7,12 @@ import type { Secrets } from '@heynixie/credentials';
 import type { Writer } from '@heynixie/log/storage';
 import { removePurgedRecordKeys, startWriter } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
+import { toErrorFields } from '@heynixie/logger';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { writeMissedTurns } from '@heynixie/spend';
+import type { BackgroundWork } from '@zgeoff/std';
+import { createBackgroundWork } from '@zgeoff/std';
 import { fillComputerLists } from '../computer/fill-computer-lists';
 import type { HeldSlot } from '../credential/create-held-slot';
 import type { DefinitionsExportSettings } from '../definition/resolve-definitions-export';
@@ -41,6 +44,7 @@ import type { ImageSettings } from './create-image-settings';
 import type { ListenSettings } from './create-listen-settings';
 import type { SearchSettings } from './create-search-settings';
 import { loadServerInputs } from './load-server-inputs';
+import { readServerClock } from './read-server-clock';
 import { startServerWork } from './start-server-work';
 
 export type ServerOptions = ServerClock & {
@@ -52,6 +56,9 @@ export type ServerOptions = ServerClock & {
 
   readonly encoderDir?: string;
   readonly log: Logger;
+
+  // the fetch that every request the server makes leaves by
+  readonly fetch: typeof fetch;
 
   readonly createSandboxAdapter?: (options: SandboxAdapterOptions) => SandboxAdapter;
 
@@ -100,6 +107,10 @@ export type ServerPartsOptions = ServerOptions & {
   readonly writer: Writer;
   readonly cleanup: Cleanup;
 
+  // the work that nothing waits for, which stops before the writer, and earlier when a part that
+  // its work uses stops first
+  readonly background: BackgroundWork;
+
   readonly encoder: ServerParts['encoder'];
 };
 
@@ -126,14 +137,26 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     await cleanup.defer(() => encoder.stop());
   }
 
-  const writerClock = options.clock ?? options.harness?.link.clock;
-
   try {
     const writer = await startLoggedWriter(inputs.config.server.dataDir, {
       log: inputs.log,
       features: listFeaturesOn(inputs.config),
       cleanup,
-      ...(writerClock === undefined ? {} : { clock: writerClock }),
+      clock: readServerClock(options),
+    });
+
+    const background = createBackgroundWork({
+      onError: (error, label) => {
+        inputs.log('background.failed', { label, ...toErrorFields(error) }, 'error');
+      },
+    });
+
+    await cleanup.defer(async () => {
+      const stopped = await background.stop(5000);
+
+      if (stopped.unfinished.length > 0) {
+        inputs.log('background.unfinished', { labels: stopped.unfinished.join(', ') }, 'warn');
+      }
     });
 
     // the release before writes turn records with no fold, so each start counts the ones it left
@@ -147,6 +170,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
       isSpendUnanswered: spendStart === 'unanswered',
       writer,
       cleanup,
+      background,
     });
   } catch (error) {
     await cleanup.stop();
@@ -160,14 +184,14 @@ interface LoggedWriterOptions {
   readonly features: readonly FeatureID[];
   readonly cleanup: Cleanup;
 
-  readonly clock?: Clock;
+  readonly clock: Clock;
 }
 
 async function startLoggedWriter(dataDir: string, options: LoggedWriterOptions): Promise<Writer> {
   const writer = await startWriter({
     dataDir,
     installsRestorePause: true,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    clock: options.clock,
   });
 
   registerServerRecordTopics(writer, options.features);

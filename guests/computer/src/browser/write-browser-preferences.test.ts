@@ -72,3 +72,29 @@ test('it starts over from a preferences file it cannot read', async () => {
 
   expect(written).toMatchObject({ autofill: { profile_enabled: false } });
 });
+
+test('it sets the profile to open a new tab on start, not the last session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePreferences(JSON.stringify({ session: { restore_on_startup: 1 } }));
+
+  await writeBrowserPreferences(ctx.profile);
+
+  const written = await ctx.readPreferences();
+
+  expect(written).toMatchObject({ session: { restore_on_startup: 5 } });
+});
+
+test('it turns off the offer to translate a page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePreferences(
+    JSON.stringify({ translate: { enabled: true, blocked_languages: ['fr'] } }),
+  );
+
+  await writeBrowserPreferences(ctx.profile);
+
+  const written = await ctx.readPreferences();
+
+  expect(written).toMatchObject({ translate: { enabled: false, blocked_languages: ['fr'] } });
+});

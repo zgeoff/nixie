@@ -123,6 +123,9 @@ export interface MailSettings {
 
   // the most characters of a link's path that its tag shows, as the web fetch tool sets it
   readonly linkPathChars: number;
+
+  // the most bytes of one part of a mail's text, as the web fetch tool sets it
+  readonly textBytes: number;
 }
 
 // A file of a code run, which a mail sends or a received attachment becomes.
@@ -212,6 +215,15 @@ export interface MailPorts extends MailFileReader {
   // numbers each link of a text the fetcher read, and returns the text with each mark replaced by
   // its tag, or null when the session ended
   readonly writeLinkedText: (run: ToolRun, request: LinkedTextRequest) => Promise<string | null>;
+
+  // cuts a text into parts of at most limitBytes, and never inside a link tag of the text
+  readonly collectParts: (linked: PartedText, limitBytes: number) => string[];
+}
+
+// a text with the place of each link tag in it, in UTF-16 code units
+export interface PartedText {
+  readonly text: string;
+  readonly tags: readonly { readonly start: number; readonly end: number }[];
 }
 
 export interface MailActionAttempt {
@@ -235,7 +247,7 @@ export interface MailActionConnector {
   readonly reconcile: {
     readonly kind: 'check';
     readonly tool: string;
-    readonly onNotFound: 'retry';
+    readonly onNotFound: 'ask';
   };
   readonly check: (attempt: MailActionAttempt) => Promise<MailCheckResponse>;
 }

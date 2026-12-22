@@ -53,7 +53,7 @@ test('it refuses a route that is not a slug and writes no copy', async () => {
     previewRouteCommand,
   );
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     "NIXIE_PREVIEW_MODEL_ROUTE must be a lowercase slug, not 'Preview-A'",
   );

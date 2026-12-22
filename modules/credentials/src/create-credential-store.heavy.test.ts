@@ -184,7 +184,8 @@ test('it refuses a request to an origin the caller did not pass, and sends nothi
   const binding = ctx.store.register(ctx.ref, ctx.spec([ctx.origin, ctx.otherOrigin]));
   const fetchWith = ctx.store.fetcher(binding, [ctx.origin]);
 
-  expect(fetchWith(`${ctx.otherOrigin}/x`)).rejects.toThrow(CredentialRefusalError);
+  await expect(fetchWith(`${ctx.otherOrigin}/x`)).rejects.toThrow(CredentialRefusalError);
+
   expect(ctx.site.requests).toStrictEqual([]);
 });
 
@@ -203,7 +204,7 @@ test('it refuses http for a service that is not the deployment own', async () =>
 
   const binding = ctx.store.register(ctx.ref, ctx.spec(['http://service.test:80']));
 
-  expect(
+  await expect(
     ctx.store.fetcher(binding, ['http://service.test:80'])('http://service.test/'),
   ).rejects.toThrow(CredentialRefusalError);
 });
@@ -231,7 +232,7 @@ test('it refuses http to a host that a pairing names when the host is not loopba
     pairing: { host: 'paired.example.test', range: '127.0.0.0/8' },
   });
 
-  expect(fetchWith('http://paired.example.test/x')).rejects.toThrowWithMessage(
+  await expect(fetchWith('http://paired.example.test/x')).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'http://paired.example.test is not an https origin',
   );
@@ -245,9 +246,9 @@ test.each(['Authorization', 'proxy-authorization', 'Cookie', 'X-Api-Key'])(
     const binding = ctx.store.register(ctx.ref, ctx.spec([ctx.origin], { header: 'x-api-key' }));
     const fetchWith = ctx.store.fetcher(binding, [ctx.origin]);
 
-    expect(fetchWith(`${ctx.origin}/x`, { headers: { [header]: 'caller-value' } })).rejects.toThrow(
-      CredentialRefusalError,
-    );
+    await expect(
+      fetchWith(`${ctx.origin}/x`, { headers: { [header]: 'caller-value' } }),
+    ).rejects.toThrow(CredentialRefusalError);
 
     expect(ctx.site.requests).toStrictEqual([]);
   },
@@ -259,7 +260,9 @@ test('it refuses a URL that holds a user name or a password', async () => {
   const binding = ctx.store.register(ctx.ref, ctx.spec([ctx.origin]));
   const fetchWith = ctx.store.fetcher(binding, [ctx.origin]);
 
-  expect(fetchWith(`https://name:word@service.test:${ctx.site.port}/x`)).rejects.toThrowWithMessage(
+  await expect(
+    fetchWith(`https://name:word@service.test:${ctx.site.port}/x`),
+  ).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'the request URL holds a user name or a password',
   );
@@ -281,7 +284,7 @@ test('it refuses a redirect to a URL that holds a user name or a password', asyn
   const origin = `https://service.test:${site.port}`;
   const fetchWith = store.fetcher(store.register(ctx.ref, ctx.spec([origin])), [origin]);
 
-  expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
+  await expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'the redirect holds a user name or a password',
   );
@@ -359,7 +362,7 @@ test('it refuses a redirect to an origin the caller did not pass', async () => {
   const origin = `https://service.test:${site.port}`;
   const binding = store.register(ctx.ref, ctx.spec([origin]));
 
-  expect(store.fetcher(binding, [origin])(`${origin}/start`)).rejects.toThrow(
+  await expect(store.fetcher(binding, [origin])(`${origin}/start`)).rejects.toThrow(
     'https://stray.test is not an origin this credential may reach',
   );
 });
@@ -412,7 +415,7 @@ test.each([
     hostSuffixes: ['.api.service.test'],
   });
 
-  expect(store.fetcher(binding, [ctx.origin])(url)).rejects.toThrowWithMessage(
+  await expect(store.fetcher(binding, [ctx.origin])(url)).rejects.toThrowWithMessage(
     CredentialRefusalError,
     `${new URL(url).origin} is not an origin this credential may reach`,
   );
@@ -457,7 +460,7 @@ test('it refuses a host that resolves to a non-public address, and connects to n
 
   const binding = ctx.production.register(ctx.ref, ctx.spec([ctx.origin]));
 
-  expect(ctx.production.fetcher(binding, [ctx.origin])(`${ctx.origin}/x`)).rejects.toThrow(
+  await expect(ctx.production.fetcher(binding, [ctx.origin])(`${ctx.origin}/x`)).rejects.toThrow(
     'service.test resolves to 10.0.0.5, which is not a public address',
   );
 
@@ -485,9 +488,9 @@ test('it checks the address of every hop, so a redirect into a private host is r
   const origin = `https://service.test:${site.port}`;
   const binding = store.register(ctx.ref, ctx.spec([origin, 'https://other.test']));
 
-  expect(store.fetcher(binding, [origin, 'https://other.test'])(`${origin}/x`)).rejects.toThrow(
-    'other.test resolves to 169.254.169.254, which is not a public address',
-  );
+  await expect(
+    store.fetcher(binding, [origin, 'https://other.test'])(`${origin}/x`),
+  ).rejects.toThrow('other.test resolves to 169.254.169.254, which is not a public address');
 });
 
 test('it lets a deployment service use http and a private address', async () => {
@@ -614,7 +617,7 @@ test('it removes the value from an error message', async () => {
   const origin = `https://service.test:${site.port}`;
   const fetchWith = store.fetcher(store.register(ctx.ref, ctx.spec([origin])), [origin]);
 
-  expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
+  await expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'https://[secret removed].test is not an origin this credential may reach',
   );
@@ -631,7 +634,7 @@ test('it refuses a response larger than 32 MiB', async () => {
     deploymentService: true,
   });
 
-  expect(fetchWith(`${origin}/x`)).rejects.toThrow(CredentialRefusalError);
+  await expect(fetchWith(`${origin}/x`)).rejects.toThrow(CredentialRefusalError);
 });
 
 test('it removes a mixed-case value from the name of a response header', async () => {
@@ -746,7 +749,7 @@ test('it refuses a compressed response that expands past 32 MiB', async () => {
     deploymentService: true,
   });
 
-  expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
+  await expect(fetchWith(`${origin}/x`)).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'the response is larger than the 32 MiB the fetcher buffers',
   );
@@ -790,7 +793,7 @@ test('it plans the address of each hop before a test transport sends it', async 
   const binding = store.register(ctx.ref, ctx.spec(['https://service.test']));
   const fetchWith = store.fetcher(binding, ['https://service.test']);
 
-  expect(fetchWith('https://service.test/x')).rejects.toThrowWithMessage(
+  await expect(fetchWith('https://service.test/x')).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'service.test resolves to 10.0.0.7, which is not a public address',
   );
@@ -813,7 +816,7 @@ test('it refuses a test transport response larger than 32 MiB', async () => {
   const binding = store.register(ctx.ref, ctx.spec(['https://service.test']));
   const fetchWith = store.fetcher(binding, ['https://service.test']);
 
-  expect(fetchWith('https://service.test/x')).rejects.toThrowWithMessage(
+  await expect(fetchWith('https://service.test/x')).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'the response is larger than the 32 MiB the fetcher buffers',
   );
@@ -839,22 +842,35 @@ test('it reuses the binding of one reference and one spec', async () => {
   );
 });
 
-test('it grants a host-held credential under the name its profile always gave', async () => {
+test('it grants a host-held credential under the name of its credential', async () => {
   const ctx = await setupTest();
 
   const added: SecretSpec[] = [];
 
   const granted = await ctx.store.grant(
     { hostHeld: true },
-    { addSecret: (secret) => Promise.resolve(void added.push(secret)) },
-    { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' },
+    {
+      probeSecret: () => Promise.resolve(false),
+      addSecret: (secret) => {
+        added.push(secret);
+
+        return Promise.resolve();
+      },
+    },
+    {
+      profileID: 'opus',
+      credential: 'deployment:anthropic',
+      heldBy: 'credential',
+      header: 'bearer',
+      host: 'api.anthropic.com',
+    },
   );
 
-  expect(granted).toStrictEqual({ secret: 'nixie-model-528d8dae09a6d4f1e0e' });
+  expect(granted).toStrictEqual({ secret: 'nixie-model-dff366a9c212bbaa9b0' });
 
   expect(added).toStrictEqual([
     {
-      name: 'nixie-model-528d8dae09a6d4f1e0e',
+      name: 'nixie-model-dff366a9c212bbaa9b0',
       value: null,
       host: 'api.anthropic.com',
       header: 'bearer',
@@ -862,16 +878,52 @@ test('it grants a host-held credential under the name its profile always gave', 
   ]);
 });
 
+test('it grants a host-held credential under the profile name that earlier releases gave, when only that is held', async () => {
+  const ctx = await setupTest();
+
+  const granted = await ctx.store.grant(
+    { hostHeld: true },
+    {
+      probeSecret: (name) => Promise.resolve(name === 'nixie-model-528d8dae09a6d4f1e0e'),
+      addSecret: () => Promise.resolve(),
+    },
+    {
+      profileID: 'opus',
+      credential: 'deployment:anthropic',
+      heldBy: 'credential',
+      header: 'bearer',
+      host: 'api.anthropic.com',
+    },
+  );
+
+  expect(granted).toStrictEqual({ secret: 'nixie-model-528d8dae09a6d4f1e0e' });
+});
+
 test('it names a held credential by a keyed digest and records its reference and fingerprint', async () => {
   const ctx = await setupTest();
 
   const added: SecretSpec[] = [];
-  const request = { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' } as const;
+
+  const request = {
+    profileID: 'opus',
+    credential: 'deployment:anthropic',
+    heldBy: 'credential',
+    header: 'bearer',
+    host: 'api.anthropic.com',
+  } as const;
+
   const binding = ctx.store.register(ctx.ref, { ...ctx.spec([ctx.origin]), kind: 'model' });
 
   const granted = await ctx.store.grant(
     binding,
-    { addSecret: (secret) => Promise.resolve(void added.push(secret)) },
+    {
+      probeSecret: () => Promise.resolve(false),
+      addSecret: (secret) => {
+        added.push(secret);
+
+        return Promise.resolve();
+      },
+    },
     request,
   );
 
@@ -898,8 +950,19 @@ test('it names a held credential by a keyed digest and records its reference and
 test('it gives a rotated value a new broker name', async () => {
   const ctx = await setupTest();
 
-  const sandboxes = { addSecret: () => Promise.resolve() };
-  const request = { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' } as const;
+  const sandboxes = {
+    probeSecret: () => Promise.resolve(false),
+    addSecret: () => Promise.resolve(),
+  };
+
+  const request = {
+    profileID: 'opus',
+    credential: 'deployment:anthropic',
+    heldBy: 'credential',
+    header: 'bearer',
+    host: 'api.anthropic.com',
+  } as const;
+
   const binding = ctx.store.register(ctx.ref, ctx.spec([ctx.origin]));
 
   const before = await ctx.store.grant(binding, sandboxes, request);
@@ -940,7 +1003,7 @@ test('it opens a socket with the credential in the handshake, and refuses an ori
 test('it refuses a socket on a fetcher with no credential', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.store.fetcher(null, ['https://service.test']).openSocket('wss://service.test/live'),
   ).rejects.toThrow('a socket takes a file credential');
 });

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
-import { mockComputerStream } from '../mocks/mock-computer-stream';
-import { store } from '../mocks/store';
+import { mockComputerStream } from '../test-utils/mocks/mock-computer-stream';
+import { store } from '../test-utils/mocks/store';
 import { pasteIntoScreen } from '../test-utils/paste-into-screen';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';

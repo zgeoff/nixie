@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import invariant from 'tiny-invariant';
-import { deviceStore } from '../mocks/device-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { deviceStore } from '../test-utils/mocks/device-store';
 import { renderHook } from '../test-utils/render-hook';
 import { usePageStatus } from './use-page-status';
 

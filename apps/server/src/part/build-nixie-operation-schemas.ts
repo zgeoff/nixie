@@ -133,8 +133,8 @@ export function buildNixieOperationSchemas() {
       code: z.string(),
     }),
 
-    // a site that the owner trusts, which the places page will add when it exists
-    trustPlace: z.object({ domain: z.string(), trust: z.enum(['read', 'act']) }),
+    // a site that the card's Mark known answer marks known
+    markPlaceKnown: z.object({ domain: z.string() }),
 
     // a mail that arrives at the assistant's own mailbox, on the in-memory host of a test build
     deliverMail: z.object({

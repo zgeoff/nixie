@@ -524,7 +524,8 @@ test('it counts the purge as done only after the key store checkpoint has cleare
 
   expect(finished).toBe('purged');
   expect(afterRelease).toMatchObject([{ purged_sequence: expect.toBeNumber() }]);
-  expect(stat(keysWAL)).resolves.toMatchObject({ size: 0 });
+
+  await expect(stat(keysWAL)).resolves.toMatchObject({ size: 0 });
 });
 
 test('it does not count the purge of a pending proposal for a new item as done while the key store checkpoint is blocked', async () => {

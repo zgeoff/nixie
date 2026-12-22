@@ -11,19 +11,18 @@ import {
   formatPlaceKey,
   pickLevelMove,
   pickPlaceLevel,
-  planPlaceLevel,
   readPlaces,
   writePlaceAddedInTransaction,
   writePlaceChangedInTransaction,
 } from '@heynixie/policy/place';
 import type { ProposalContext } from '@heynixie/proposals';
-import { readPlaceRuleLists } from './read-place-rule-lists';
-import { writePlaceRulePattern } from './write-place-rule-pattern';
+import { readBlockedPlaces } from './read-blocked-places';
+import { writeBlockedPlace } from './write-blocked-place';
 
 export type PlaceLevelContext = PlaceWriteContext;
 
-// Gives the place of a key the level: it adds or marks the entry and lists the key in the place
-// rules that give the level, in the caller's transaction. A level never lowers unless the write
+// Marks the place of a key known or blocked: it adds or marks the entry and lists or unlists the key
+// in the place-blocked rule, in the caller's transaction. A level never lowers unless the write
 // says so, and a block never lifts unless it says so.
 export async function writePlaceLevelInTransaction(
   tx: WriteTransaction,
@@ -41,9 +40,9 @@ export async function writePlaceLevelInTransaction(
       formatPlaceKey(place.key) === keyText,
   );
 
-  const lists = await readPlaceRuleLists(tx);
+  const blocked = await readBlockedPlaces(tx);
 
-  const current: DerivedLevel = entry === undefined ? 'none' : pickPlaceLevel(entry, lists);
+  const current: DerivedLevel = entry === undefined ? 'none' : pickPlaceLevel(entry, blocked);
 
   if (current === 'blocked' && !write.isUnblocking) {
     return { status: 'blocked' };
@@ -62,8 +61,7 @@ export async function writePlaceLevelInTransaction(
     return { status: 'refused', fault };
   }
 
-  const plan = planPlaceLevel(write.level);
-  const mark = plan.isMarked ? 'known' : null;
+  const mark = write.level === 'known' ? 'known' : null;
   let placeID = entry?.placeID ?? null;
 
   if (entry === undefined) {
@@ -85,13 +83,7 @@ export async function writePlaceLevelInTransaction(
 
   const ruleContext = toRuleContext(context);
 
-  for (const base of ['blocked', 'read', 'act'] as const) {
-    await writePlaceRulePattern(tx, ruleContext, {
-      base,
-      key: write.key,
-      isListed: plan.lists[base],
-    });
-  }
+  await writeBlockedPlace(tx, ruleContext, { key: write.key, isListed: write.level === 'blocked' });
 
   await context.runInForce(tx);
 
@@ -108,7 +100,7 @@ function toRuleContext(context: PlaceLevelContext): ProposalContext {
   };
 }
 
-// Takes the key out of every place rule, for a place that leaves the directory. The caller runs
+// Takes the key out of the place-blocked rule, for a place that leaves the directory. The caller runs
 // the in-force seed.
 export async function removePlaceFromRules(
   tx: WriteTransaction,
@@ -117,7 +109,5 @@ export async function removePlaceFromRules(
 ): Promise<void> {
   const ruleContext = toRuleContext(context);
 
-  for (const base of ['blocked', 'read', 'act'] as const) {
-    await writePlaceRulePattern(tx, ruleContext, { base, key, isListed: false });
-  }
+  await writeBlockedPlace(tx, ruleContext, { key, isListed: false });
 }

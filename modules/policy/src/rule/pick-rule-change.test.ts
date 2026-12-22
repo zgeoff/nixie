@@ -12,10 +12,16 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'unchanged',
   ],
   [
-    'a place rule that starts covering the assistant mailbox',
+    'a stored place-act rule that narrows to the assistant mailbox, like any allow rule',
     { id: 'place-act', outcome: 'allow', destinations: ['*'] },
     { id: 'place-act', outcome: 'allow', destinations: ['@assistant'] },
-    'widening',
+    'narrowing',
+  ],
+  [
+    'a place-blocked rule that starts covering the assistant mailbox',
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example'] },
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example', '@assistant'] },
+    'narrowing',
   ],
   [
     'an allow that drops its vault groups',
@@ -391,15 +397,15 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'narrowing',
   ],
   [
-    'an allow on the note effect that comes to name skill.write',
-    { id: 'allow-notes', outcome: 'allow', effects: ['note'] },
-    { id: 'allow-notes', outcome: 'allow', effects: ['note'], tools: ['skill.write'] },
+    'an allow on the write effect that comes to name skill.write',
+    { id: 'allow-writes', outcome: 'allow', effects: ['write'] },
+    { id: 'allow-writes', outcome: 'allow', effects: ['write'], tools: ['skill.write'] },
     'narrowing',
   ],
   [
-    'an allow on skill.write that comes to cover the whole note effect',
-    { id: 'allow-notes', outcome: 'allow', effects: ['note'], tools: ['skill.write'] },
-    { id: 'allow-notes', outcome: 'allow', effects: ['note'] },
+    'an allow on skill.write that comes to cover the whole write effect',
+    { id: 'allow-writes', outcome: 'allow', effects: ['write'], tools: ['skill.write'] },
+    { id: 'allow-writes', outcome: 'allow', effects: ['write'] },
     'widening',
   ],
   [

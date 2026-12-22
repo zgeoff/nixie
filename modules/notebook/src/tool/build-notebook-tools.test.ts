@@ -37,12 +37,12 @@ test.each([
   'notebook.unlink',
   'notebook.retire',
   'notebook.unretire',
-])('it declares the note effect and a direct run for %s', async (name) => {
+])('it declares the write effect and a direct run for %s', async (name) => {
   const ctx = await startTestNotebook();
 
   const tool = buildNotebookTools(() => ctx.notebook).find((entry) => entry.name === name);
 
-  expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([['note'], 'direct']);
+  expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([['write'], 'direct']);
 });
 
 test('it treats a permanent note forget as a delete in the calling step', async () => {

@@ -1,16 +1,24 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import { createBackgroundWork } from '@zgeoff/std';
 import { startTestDevices } from '../test-utils';
 import { startWaitingShows } from './start-waiting-shows';
 
 async function setupTest() {
   const devices = await startTestDevices();
 
+  const background = createBackgroundWork({ onError: () => {} });
+
+  onTestFinished(async () => {
+    await background.stop(1000);
+  });
+
   const stop = startWaitingShows({
     log: devices.log,
     definitions: devices.definitions,
     clock: devices.clock,
     streams: devices.streams,
+    background,
     onFailure: (error) => {
       throw error;
     },

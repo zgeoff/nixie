@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProposalCoreDeps } from '@heynixie/api';
+import { cropImage } from '@heynixie/connectors/image';
 import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -50,7 +51,7 @@ async function setupTest() {
     },
     logReaders: [
       buildLogReadTool(log, () => Promise.resolve(new Map()), null),
-      buildLogReadImageTool(log),
+      buildLogReadImageTool(log, (bytes, region) => cropImage(bytes, region, 1568)),
     ],
   };
 }
@@ -171,7 +172,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
 
   const recall = definitions.find((definition) => definition.name === 'memory.recall');
 
-  expect(
+  await expect(
     recall?.run(
       { callID: 'call-1', tool: 'memory.recall', input: {}, toolUseID: null },
       {
@@ -187,7 +188,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
   ).rejects.toThrowWithMessage(Error, 'a tool call ran before the memory store started');
 });
 
-test('it allows the time tool, the log reader, each memory tool but export, the 4 memory writes and a write tool under the starter rules', async () => {
+test('it allows the named memory tools and asks for an unrelated write under the starter rules', async () => {
   const ctx = await setupTest();
 
   const registry = buildToolRegistry(
@@ -287,7 +288,7 @@ test('it allows the time tool, the log reader, each memory tool but export, the 
   const written = await decide(buildPolicyCall({ tool: 'files.write', toolList }));
 
   expect(written).toMatchObject({
-    decision: { outcome: 'allow', stage: 7, rule: { id: 'allow-service-writes' } },
+    decision: { outcome: 'ask', stage: 9, cause: 'no_rule' },
   });
 });
 

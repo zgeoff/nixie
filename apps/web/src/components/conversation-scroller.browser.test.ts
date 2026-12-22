@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { runInPage } from '@zgeoff/rig';
 import { z } from 'zod';
-import { store } from '../mocks/store';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';

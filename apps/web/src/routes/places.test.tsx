@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
 
 async function setupTest() {
@@ -32,7 +32,7 @@ test('it lists each place with its kind, key, level, name and who added it', asy
   await store.places.create({
     key: 'library.example.org',
     kind: 'site',
-    trust: 'read',
+    trust: 'known',
     name: 'Library',
     addedBy: 'card',
   });
@@ -44,7 +44,7 @@ test('it lists each place with its kind, key, level, name and who added it', asy
   expect({
     text: entry.textContent,
     level: within(entry).getByRole<HTMLInputElement>('radio', {
-      name: 'Read for library.example.org',
+      name: 'Known for library.example.org',
     }).checked,
     name: within(entry).getByRole<HTMLInputElement>('textbox', {
       name: 'Name of library.example.org',
@@ -58,11 +58,10 @@ test('it lists each place with its kind, key, level, name and who added it', asy
   expect(entry.textContent).toInclude('Added by an approval card');
 });
 
-test('it lists the widest level first', async () => {
+test('it lists the known places before the blocked ones', async () => {
   await setupTest();
 
   await store.places.create({ key: 'blocked.example.org', trust: 'blocked' });
-  await store.places.create({ key: 'acts.example.org', trust: 'act' });
   await store.places.create({ key: 'known.example.org', trust: 'known' });
 
   const rendered = renderRoute('/places');
@@ -73,7 +72,7 @@ test('it lists the widest level first', async () => {
     .getAllByRole('listitem')
     .map((item) => item.getAttribute('aria-label'));
 
-  expect(keys).toStrictEqual(['acts.example.org', 'known.example.org', 'blocked.example.org']);
+  expect(keys).toStrictEqual(['known.example.org', 'blocked.example.org']);
 });
 
 test('it says that nixie holds no places when the directory is empty', async () => {
@@ -86,7 +85,7 @@ test('it says that nixie holds no places when the directory is empty', async () 
   expect(empty).toBeTruthy();
 });
 
-test('it adds a place at read with a name, which the list then shows', async () => {
+test('it adds a known place with a name, which the list then shows', async () => {
   const ctx = await setupTest();
 
   const rendered = renderRoute('/places');
@@ -100,7 +99,7 @@ test('it adds a place at read with a name, which the list then shows', async () 
   });
 
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Place' }), 'Library.Example.org');
-  await ctx.user.click(rendered.getByRole('radio', { name: 'Add at Read' }));
+  await ctx.user.click(rendered.getByRole('radio', { name: 'Add at Known' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Library');
   await ctx.user.click(add);
 
@@ -109,9 +108,9 @@ test('it adds a place at read with a name, which the list then shows', async () 
   expect({
     stored: store.places.all().map((place) => [place.key, place.trust, place.name]),
     level: within(entry).getByRole<HTMLInputElement>('radio', {
-      name: 'Read for library.example.org',
+      name: 'Known for library.example.org',
     }).checked,
-  }).toStrictEqual({ stored: [['library.example.org', 'read', 'Library']], level: true });
+  }).toStrictEqual({ stored: [['library.example.org', 'known', 'Library']], level: true });
 });
 
 test('it refuses text that names no place and keeps the form text', async () => {
@@ -136,10 +135,10 @@ test('it refuses text that names no place and keeps the form text', async () => 
   });
 });
 
-test('it lowers a place to blocked with no passkey', async () => {
+test('it blocks a known place with no passkey', async () => {
   const ctx = await setupTest();
 
-  await store.places.create({ key: 'example.org', trust: 'act' });
+  await store.places.create({ key: 'example.org', trust: 'known' });
 
   const rendered = renderRoute('/places');
 
@@ -201,15 +200,15 @@ test('it removes a place', async () => {
   expect(store.places.all()).toStrictEqual([]);
 });
 
-test('it raises a place to act when the passkey window is open, with no prompt', async () => {
+test('it unblocks a place when the passkey window is open, with no prompt', async () => {
   const ctx = await setupTest();
 
   await ctx.openPasskeyWindow();
-  await store.places.create({ key: 'example.org', trust: 'known' });
+  await store.places.create({ key: 'example.org', trust: 'blocked' });
 
   const rendered = renderRoute('/places');
 
-  const level = await rendered.findByRole('radio', { name: 'Act for example.org' });
+  const level = await rendered.findByRole('radio', { name: 'Known for example.org' });
 
   await waitFor(() => {
     expect(level).toBeEnabled();
@@ -218,19 +217,19 @@ test('it raises a place to act when the passkey window is open, with no prompt',
   await ctx.user.click(level);
 
   await waitFor(() => {
-    expect(store.places.all().map((place) => place.trust)).toStrictEqual(['act']);
+    expect(store.places.all().map((place) => place.trust)).toStrictEqual(['known']);
   });
 });
 
-test('it keeps the level and says so when the passkey prompt for a raise to act fails', async () => {
+test('it keeps the level and says so when the passkey prompt for an unblock fails', async () => {
   const ctx = await setupTest();
 
   await ctx.registerPasskey();
-  await store.places.create({ key: 'example.org', trust: 'known' });
+  await store.places.create({ key: 'example.org', trust: 'blocked' });
 
   const rendered = renderRoute('/places');
 
-  const level = await rendered.findByRole('radio', { name: 'Act for example.org' });
+  const level = await rendered.findByRole('radio', { name: 'Known for example.org' });
 
   await waitFor(() => {
     expect(level).toBeEnabled();
@@ -245,7 +244,7 @@ test('it keeps the level and says so when the passkey prompt for a raise to act 
     trusts: store.places.all().map((place) => place.trust),
   }).toStrictEqual({
     alert: expect.toInclude('nothing changed'),
-    trusts: ['known'],
+    trusts: ['blocked'],
   });
 });
 

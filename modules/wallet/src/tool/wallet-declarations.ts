@@ -1,10 +1,9 @@
 import type { EffectDeclaration } from '@heynixie/policy/rules';
 
-// The effect declaration of each tool of the wallet module. wallet.read and wallet.cancel only note:
-// the first reads nixie's own records, and the second marks one of them. wallet.pay spends.
+// wallet.cancel marks a purchase in the wallet. Only wallet.pay spends money.
 export const walletDeclarations = {
   read: {
-    effects: ['note'],
+    effects: ['read'],
     destinations: [],
     amount: null,
     content: [],
@@ -35,7 +34,7 @@ export const walletDeclarations = {
     },
   },
   cancel: {
-    effects: ['note'],
+    effects: ['write'],
     destinations: [],
     amount: null,
     content: [],

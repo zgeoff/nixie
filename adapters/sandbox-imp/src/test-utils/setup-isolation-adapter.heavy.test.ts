@@ -1,6 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { buildMockGrantSpec, buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { makeGatedCall } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import { seedSecret } from './seed-secret';
 import { setupIsolationAdapter } from './setup-isolation-adapter';
 import { startFakeImp } from './start-fake-imp';
@@ -85,12 +86,14 @@ test('it destroys an imp whose create was still running when the test finished',
     secret: 'nixie-test-a',
   });
 
-  void isolation.createSandbox(
+  const creating = isolation.createSandbox(
     buildMockSandboxSpec({
       kind: 'conversation',
       grants: [buildMockGrantSpec({ secret: 'nixie-test-a', host: 'api.anthropic.com' })],
     }),
   );
+
+  ignoreRejection(creating, 'the check reads the recorded calls after the test ends');
 
   onTestFinished(() => {
     expect(ctx.readCalls().map((call) => call.procedure)).toContain('imps/destroy');
@@ -128,7 +131,7 @@ test('it destroys an imp whose failed create could not roll it back', async () =
     expect(ctx.readInputs('imps/destroy')).toStrictEqual([{ name }, { name }]);
   });
 
-  expect(created).rejects.toThrow('INTERNAL_SERVER_ERROR');
+  await expect(created).rejects.toThrow('INTERNAL_SERVER_ERROR');
 });
 
 test('it removes a secret whose add was still running when the test finished', async () => {
@@ -141,13 +144,16 @@ test('it removes a secret whose add was still running when the test finished', a
     addSecret.release();
   });
 
-  void setupIsolationAdapter({
-    port: { ...ctx.imp.port, addSecret: addSecret.call },
-    removeSecret,
-    publicEgress: null,
-    guestToolPort: ctx.imp.guestToolPort,
-    secret: 'nixie-test-a',
-  });
+  ignoreRejection(
+    setupIsolationAdapter({
+      port: { ...ctx.imp.port, addSecret: addSecret.call },
+      removeSecret,
+      publicEgress: null,
+      guestToolPort: ctx.imp.guestToolPort,
+      secret: 'nixie-test-a',
+    }),
+    'the test checks the calls that the setup made, however it ends',
+  );
 
   await addSecret.started;
 
@@ -161,7 +167,7 @@ test('it refuses a secret name impd holds already', async () => {
 
   await seedSecret(ctx.impd, 'nixie-test-a', ['api.anthropic.com']);
 
-  expect(
+  await expect(
     setupIsolationAdapter({
       port: ctx.imp.port,
       removeSecret: mock(),

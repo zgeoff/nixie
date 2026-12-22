@@ -44,9 +44,9 @@ test('it registers the skill reader and the three tools that change skills', asy
 
   expect(tools.map((tool) => [tool.name, tool.declaration.effects])).toStrictEqual([
     ['skill.read', ['read']],
-    ['skill.write', ['note']],
-    ['skill.edit', ['note']],
-    ['skill.retire', ['note']],
+    ['skill.write', ['write']],
+    ['skill.edit', ['write']],
+    ['skill.retire', ['write']],
   ]);
 
   expect(registry.findTool('skill.write')).not.toBeNull();

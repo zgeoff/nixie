@@ -1,5 +1,5 @@
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
+import { store } from './mocks/store';
+import { vaultStore } from './mocks/vault-store';
 import { seedMockLock } from './seed-mock-lock';
 
 export interface SealedCheckInput {

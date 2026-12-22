@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { makeOwnValueFinder, makeSecretFinder } from '@heynixie/secret-scan';
 import { buildKey } from '@heynixie/secret-scan/test-utils';
-import { makeUnexemptScans } from './run-computer-call';
+import { makeUnexemptScans, sortCallResult } from './run-computer-call';
 
 interface TestSecrets {
   readonly own: readonly string[];
@@ -20,6 +20,8 @@ function setupTest() {
             Promise.resolve((text: string) =>
               secrets.stored.reduce((scrubbed, value) => scrubbed.replaceAll(value, '[S1]'), text),
             ),
+          probeBrowserSecret: (text) =>
+            Promise.resolve(secrets.stored.some((value) => text.includes(value))),
           readURLRefusal: () => Promise.resolve(null),
         }),
       }),
@@ -100,5 +102,69 @@ test.each([
   expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason: 'the request holds a secret (rule github-pat), so it was not sent',
+  });
+});
+
+test.each([
+  { title: 'an address supplied to the tool', browser: false, url: true, kind: 'refuse' },
+  { title: 'terminal content', browser: false, url: false, kind: 'refuse' },
+  { title: 'a browser navigation', browser: true, url: true, kind: 'pass' },
+  { title: 'a browser form', browser: true, url: false, kind: 'pass' },
+])('it returns $kind for a site token in $title', async (row) => {
+  const scans = setupTest().makeScans({ own: [], stored: [] });
+  const token = buildKey('hex', 32);
+  const scan = row.url ? scans.scan : scans.scanText;
+
+  const text = row.url
+    ? `https://studio.test/?token=${token}`
+    : `POST https://studio.test/book\n\ncsrfToken=${token}`;
+
+  const source = row.browser ? 'browser' : undefined;
+
+  const verdict = await scan(text, source);
+
+  if (row.kind === 'pass') {
+    expect(verdict).toStrictEqual({ kind: 'pass' });
+  } else {
+    expect(verdict).toStrictEqual({
+      kind: 'refuse',
+      reason: expect.stringContaining('generic-api-key'),
+    });
+  }
+});
+
+test.each(['own', 'stored'] as const)(
+  'it refuses a browser form holding a known %s secret',
+  async (kind) => {
+    const value = 'rainy-market-square';
+    const scans = setupTest().makeScans({ own: [], stored: [], [kind]: [value] });
+
+    const verdict = await scans.scanText(
+      `POST https://studio.test/book\n\nnote=${value}`,
+      'browser',
+    );
+
+    expect(verdict.kind).toBe('refuse');
+  },
+);
+
+test('it reports the refused navigation even if another resource was refused later', () => {
+  const result = sortCallResult({
+    status: 'reply',
+    reply: {
+      kind: 'failed',
+      ok: false,
+      reason: 'navigation_refused',
+      message: 'blocked navigation',
+    },
+    refusal: 'blocked image',
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    result: {
+      refusalCode: 'SECRET_REFUSED',
+      result: { refused: { code: 'SECRET_REFUSED', message: 'blocked navigation' } },
+    },
   });
 });

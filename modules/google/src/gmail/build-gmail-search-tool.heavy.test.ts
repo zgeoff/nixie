@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { deriveJSONSchema } from '@heynixie/tools/definition';
+import { ignoreRejection } from '@zgeoff/std';
 import { runClockUntil } from '@zgeoff/testing/clock';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
@@ -25,11 +26,14 @@ async function setupTest() {
     callSearch: async (query: string) => {
       const results: Awaited<ReturnType<typeof ctx.callTool>>[] = [];
 
-      void (async () => {
-        const result = await ctx.callTool('gmail.search', { query });
+      ignoreRejection(
+        (async () => {
+          const result = await ctx.callTool('gmail.search', { query });
 
-        results.push(result);
-      })();
+          results.push(result);
+        })(),
+        'a failed call leaves no result, which fails the test',
+      );
 
       await runClockUntil(ctx.clock, () => results.length === 1, { maxMs: 3_600_000, stepMs: 500 });
 

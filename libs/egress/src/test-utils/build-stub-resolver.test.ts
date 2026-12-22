@@ -13,10 +13,10 @@ test('it answers each host with its next scripted answer, then with no address',
   expect(third).toStrictEqual([]);
 });
 
-test('it resolves a host it has no answers for to no address', () => {
+test('it resolves a host it has no answers for to no address', async () => {
   const resolver = buildStubResolver({ answers: {} });
 
-  expect(resolver.resolveHost('other.test')).resolves.toStrictEqual([]);
+  await expect(resolver.resolveHost('other.test')).resolves.toStrictEqual([]);
 });
 
 test('it records each host it was asked for, in order', async () => {

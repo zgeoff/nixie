@@ -1,6 +1,7 @@
 import type { Logger } from '@heynixie/logger';
 import type { Sandbox } from '@heynixie/sandbox';
 import { removeSandboxes } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 
 export interface AbandonedSandboxes {
   // Marks the sandbox at once as one that no step uses or keeps again, then removes it in the
@@ -24,8 +25,10 @@ export function createAbandonedSandboxes(log: Logger): AbandonedSandboxes {
 
       abandoned.add(sandbox.id);
 
-      // removeSandboxes logs each failure and never rejects
-      void removeSandboxes([sandbox], log);
+      ignoreRejection(
+        removeSandboxes([sandbox], log),
+        'each failed destroy is logged as sandbox.remove_failed',
+      );
     },
     isAbandoned: (sandboxID) => abandoned.has(sandboxID),
   };

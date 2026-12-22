@@ -88,7 +88,7 @@ test('it rejects a wait for a log event once nixie exits without it', async () =
 
   await nixie.exited;
 
-  expect(nixie.waitForLogEvent('no-such-event')).rejects.toThrow(
+  await expect(nixie.waitForLogEvent('no-such-event')).rejects.toThrow(
     'nixie exited without the log event no-such-event',
   );
 });
@@ -106,9 +106,9 @@ test('it reads nixie.db and keys.db from the data directory', async () => {
 test('it stops nixie and removes its directory once the test finishes', async () => {
   const nixie = await startInProcessNixie();
 
-  onTestFinished(() => {
-    expect(nixie.exited).resolves.toBe(0);
-    expect(stat(nixie.directory)).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(nixie.exited).resolves.toBe(0);
+    await expect(stat(nixie.directory)).rejects.toThrow();
   });
 
   const listening = await nixie.waitForLogEvent('http.listening');

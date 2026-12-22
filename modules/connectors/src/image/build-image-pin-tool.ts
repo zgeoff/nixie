@@ -3,11 +3,11 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageDeclaration } from './image-declaration';
 import { imageIDInput } from './image-id-input';
 import { imagePinnedCodec } from './image-pinned-codec';
 import type { ImageTables } from './image-tables';
 import { imageUnpinnedCodec } from './image-unpinned-codec';
-import { noteDeclaration } from './note-declaration';
 import { readImageEntry } from './read-image-entry';
 import { refuseImage } from './refuse-image';
 import type { ImageToolOptions } from './types';
@@ -27,7 +27,7 @@ export function buildImagePinTool(options: ImageToolOptions, isPinned: boolean):
         'image.list still shows it without the filter.',
     input: pinInput,
     output: pinOutput.output,
-    declaration: { ...noteDeclaration, results: pinOutput.results },
+    declaration: { ...imageDeclaration, effects: ['write'], results: pinOutput.results },
     execution: 'direct',
     run: async (call, context) => {
       const input = call.input;

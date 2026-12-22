@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { budgetIDPattern } from '../budget/budget-id-pattern';
-import { effectNames } from '../utils/effect-names';
+import { effectNames, storedEffectNames } from '../utils/effect-names';
 import { destinationPatternSchema, ruleDestinationSchema } from './destination-pattern-schema';
 import { ruleContextSchema } from './rule-contexts';
 import { ruleIDPattern } from './rule-id-pattern';
@@ -134,7 +134,7 @@ export const ruleExceptFieldsSchema = z.strictObject(matchFields);
 
 export const ruleExceptBlockSchema = ruleExceptFieldsSchema
   .refine((block) => isBlockHeld(block), {
-    message: 'an except block needs at least one field, or it would skip every call',
+    error: 'an except block needs at least one field, or it would skip every call',
   })
   .meta({ minProperties: 1 })
   .describe(
@@ -187,11 +187,25 @@ export const ruleObjectSchema = z.strictObject({
 });
 
 export const ruleBodySchema = ruleObjectSchema
-  .refine((rule) => rule.mandate === undefined || rule.expires !== undefined, {
-    message: 'a mandate rule needs expires',
+  .refine(hasMandateExpiry, {
+    error: 'a mandate rule needs expires',
     path: ['expires'],
   })
   .meta({ dependentRequired: { mandate: ['expires'] } });
+
+const storedEffects = z.array(z.enum(storedEffectNames)).min(1).optional();
+const storedBlock = ruleExceptFieldsSchema.extend({ effects: storedEffects }).refine(isBlockHeld);
+
+// Only the record readers accept retired effects, including inside exceptions.
+export const storedRuleBodySchema = ruleObjectSchema
+  .extend({ effects: storedEffects, except: z.array(storedBlock).min(1).optional() })
+  .refine(hasMandateExpiry);
+
+type MandateFields = Pick<z.output<typeof ruleObjectSchema>, 'mandate' | 'expires'>;
+
+function hasMandateExpiry(rule: MandateFields): boolean {
+  return rule.mandate === undefined || rule.expires !== undefined;
+}
 
 // True when an except block holds at least one field.
 export function isBlockHeld(block: Readonly<Record<string, unknown>>): boolean {

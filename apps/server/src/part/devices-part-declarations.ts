@@ -54,6 +54,7 @@ export const devicesPartDeclarations: readonly AnyPartDeclaration<ServerPartValu
         log: context.log,
         definitions: context.definitions,
         streams: reader.get('device_streams'),
+        background: parts.background,
         thread: conversationTaskID,
         writeWake: (tx, input) => writeThreadRecordInTransaction(tx, context, input),
         onFailure: (error) => {
@@ -78,6 +79,7 @@ export const devicesPartDeclarations: readonly AnyPartDeclaration<ServerPartValu
         definitions: context.definitions,
         clock: context.clock,
         streams: reader.get('device_streams'),
+        background: parts.background,
         onFailure: (error) => {
           parts.log('devices.show_clock_failed', toErrorFields(error), 'error');
         },

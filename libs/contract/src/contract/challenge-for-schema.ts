@@ -15,7 +15,7 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
     actionHash: z.string().min(1),
     choice: choiceSchema,
     ruleHash: z.string().optional(),
-    trust: z.enum(['read', 'act']).optional(),
+    markKnown: z.literal(true).optional(),
     placeHash: z.string().optional(),
     tickedPlaces: tickedPlacesSchema.optional(),
   }),
@@ -30,7 +30,7 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
 
     // the text of the place for an add, and the place ID for a change or a removal
     target: z.string().min(1).max(500),
-    trust: z.enum(['blocked', 'known', 'read', 'act']).optional(),
+    trust: z.enum(['blocked', 'known']).optional(),
   }),
   z.object({
     kind: z.literal('admin'),
@@ -67,7 +67,7 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
       actionHash: z.string().min(1).optional(),
       actionID: z.string().min(1).max(200).optional(),
     })
-    .refine(isLockedAnswerComplete, { message: 'The op needs its own fields' }),
+    .refine(isLockedAnswerComplete, { error: 'The op needs its own fields' }),
   z.object({ kind: z.literal('register') }),
   z.object({ kind: z.literal('revoke'), passkeyID: z.string().min(1).max(200) }),
 ]);

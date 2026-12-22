@@ -262,9 +262,7 @@ test('it rolls back the ledger change with the record that caused it', async () 
     throw new Error('the write fails after the ledger folds');
   });
 
-  await Promise.allSettled([attempt]);
-
-  expect(attempt).rejects.toThrow('the write fails after the ledger folds');
+  await expect(attempt).rejects.toThrow('the write fails after the ledger folds');
 
   const records =
     await sql`select kind from records where kind = ${budgetChargedCodec.kind}`.execute(

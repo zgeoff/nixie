@@ -24,6 +24,7 @@ import type { ActionOutcome, ActionQueue, ToolSession } from '@heynixie/tools/de
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildActionAttempt } from '../test-utils/build-action-attempt';
@@ -277,7 +278,8 @@ async function setupTest(options: StandInMcpOptions = {}) {
       await stepRan;
     } else {
       aborter.abort();
-      void Promise.allSettled([stepRan]);
+
+      ignoreRejection(stepRan, 'the aborted step never answers');
     }
 
     return { results, actions: await runner.readActions() };

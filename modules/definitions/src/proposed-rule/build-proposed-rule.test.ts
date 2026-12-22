@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { RuleCall } from '@heynixie/policy/rules';
-import { isRuleMatch } from '@heynixie/policy/rules';
+import { isRuleMatch, toolShapes } from '@heynixie/policy/rules';
 import { buildProposedRule } from './build-proposed-rule';
 import type { ProposedRuleCall } from './build-proposed-rule';
 
@@ -35,6 +35,23 @@ function setupTest() {
 
   return { call, toRuleCall };
 }
+
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it skips previously recorded approvals of %s even when every control number matches',
+  (tool) => {
+    toolShapes.set([{ kind: 'temporary', tools: [tool] }]);
+
+    const ctx = setupTest();
+
+    const call = ctx.call({
+      tool,
+      input: { tab: 't4', element: 'E9' },
+      destinations: ['site.test'],
+    });
+
+    expect(buildProposedRule([call, call, call])).toBeNull();
+  },
+);
 
 test('it builds the narrowest rule of 3 identical calls', () => {
   const ctx = setupTest();

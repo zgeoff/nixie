@@ -6,10 +6,19 @@ import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';
 import { noSecretGuard } from '../utils/secret-guard';
 import type { ComputerToolOptions } from './computer-tool-options';
+import type { ChallengeReason } from './finish-challenge';
+import { finishChallenge } from './finish-challenge';
 import type { CallResult, ComputerScan, ScanVerdict } from './types';
 
 export type ComputerOutcome =
-  | { readonly kind: 'reply'; readonly reply: Exclude<ComputerReply, { kind: 'failed' }> }
+  | {
+      readonly kind: 'reply';
+      readonly reply: Exclude<ComputerReply, { kind: 'failed' }>;
+
+      // why a challenge the tab showed reached the result instead of being solved; absent when the
+      // tab showed none or the solver answered it
+      readonly challengeReason?: ChallengeReason;
+    }
   | { readonly kind: 'refused'; readonly result: DirectResult };
 
 export interface ComputerCallInput {
@@ -30,8 +39,18 @@ export function refuseComputer(
   return { result: { refused: { code, message, ...fields } }, refusalCode: code };
 }
 
-// Sends one request to the computer and sorts the answer into a reply or a refusal.
+// Sends one request to the computer and sorts the answer into a reply or a refusal. A tab that
+// shows a widget a solver can answer is solved first, out of the assistant's sight.
 export async function runComputerCall(
+  options: ComputerToolOptions,
+  input: ComputerCallInput,
+): Promise<ComputerOutcome> {
+  const outcome = await sendComputerCall(options, input);
+
+  return finishChallenge(options, input, outcome, sendComputerCall);
+}
+
+async function sendComputerCall(
   options: ComputerToolOptions,
   input: ComputerCallInput,
 ): Promise<ComputerOutcome> {
@@ -52,9 +71,7 @@ export async function runComputerCall(
   const result = await options.computer.call({
     request: input.request,
     timeoutMs: input.timeoutMs,
-    scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan),
-    scanCookies: (text) => scanCookies(text, options),
+    ...makeRequestScans(options, scan),
   });
 
   return sortCallResult(result);
@@ -83,9 +100,35 @@ export function makeUnexemptScans(
     isExempt: () => Promise.resolve(false),
   };
 
+  return makeRequestScans(options, scan);
+}
+
+function makeRequestScans(
+  options: Pick<ComputerToolOptions, 'findOwnSecret' | 'logger' | 'readGuard'>,
+  scan: SecretScan,
+): { scan: ComputerScan; scanText: ComputerScan; scanCookies: ComputerScan } {
+  const browser: SecretScan = {
+    findSecret: options.findOwnSecret,
+    logger: options.logger,
+    isExempt: () => Promise.resolve(false),
+  };
+
   return {
-    scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan),
+    scan: (url, source) => {
+      const checks = source === 'browser' ? browser : scan;
+
+      return scanURL(url, checks, options.readGuard);
+    },
+    scanText: (text, source) => {
+      if (source === 'browser') {
+        return scanBrowserText(text, browser, options.readGuard);
+      }
+
+      // The vault checks the fill's destination, fields and card codes itself.
+      const checks = source === 'fill' ? browser : scan;
+
+      return scanText(text, checks);
+    },
     scanCookies: (text) => scanCookies(text, options),
   };
 }
@@ -125,6 +168,28 @@ async function scanURL(
 }
 
 const contentRefusalEvent = 'computer.secret_refused';
+
+async function scanBrowserText(
+  text: string,
+  scan: SecretScan,
+  readGuard: ComputerToolOptions['readGuard'],
+): Promise<ScanVerdict> {
+  const verdict = await scanText(text, scan);
+
+  if (verdict.kind === 'refuse' || readGuard === undefined) {
+    return verdict;
+  }
+
+  const held = await readGuard().probeBrowserSecret(text);
+
+  if (!held) {
+    return verdict;
+  }
+
+  scan.logger(contentRefusalEvent, { rule: 'stored-secret' });
+
+  return { kind: 'refuse', reason: 'the request holds a stored secret, so it was not sent' };
+}
 
 // The headers and body of a request never hold a URL the owner typed, so no exemption applies.
 function scanText(text: string, scan: SecretScan): Promise<ScanVerdict> {
@@ -199,6 +264,10 @@ export function sortCallResult(result: CallResult): ComputerOutcome {
 
   if (result.reply.kind !== 'failed') {
     return { kind: 'reply', reply: result.reply };
+  }
+
+  if (result.reply.reason === 'navigation_refused') {
+    return refused('SECRET_REFUSED', result.reply.message ?? 'the browser refused the navigation');
   }
 
   if (result.refusal !== null) {

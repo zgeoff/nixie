@@ -14,7 +14,7 @@ const imagesSchema = z.strictObject({
     .int()
     .positive()
     .max(loopImageBytesLimit, {
-      message: `images.bytes is at most ${String(loopImageBytesLimit)}, so a request's frame fits the guest's limit`,
+      error: `images.bytes is at most ${String(loopImageBytesLimit)}, so a request's frame fits the guest's limit`,
     }),
 });
 

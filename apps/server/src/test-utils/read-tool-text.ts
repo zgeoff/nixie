@@ -17,10 +17,12 @@ const listedToolSchema = z.object({
   inputSchema: z.record(z.string(), z.json()),
 });
 
-// Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
-// lists, filled as the registry fills them, with whether the session loads each one. The tools that
-// only a call's thread lists join them, read from a turn of a live call.
-export async function readToolText() {
+interface ToolTextOptions {
+  readonly hasStarterRules: boolean;
+}
+
+// Enable every feature that adds a tool.
+export async function startToolTextNixie(options: ToolTextOptions) {
   const speech = buildFakeSpeechLayer();
 
   // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
@@ -34,8 +36,7 @@ export async function readToolText() {
     features: ['code', 'computer', 'devices', 'google', 'mcp'],
     isLoopToolSearch: true,
 
-    // Listing tools runs no action that needs the starter rules.
-    hasStarterRules: false,
+    hasStarterRules: options.hasStarterRules,
     extraConfig: [
       'coding:',
       '  atc:',
@@ -106,6 +107,16 @@ export async function readToolText() {
       );
     },
   });
+
+  return { nixie, speech };
+}
+
+// Read the tools of a conversation and a live call, including which ones the session loads.
+export async function readToolText() {
+  const startedServer = await startToolTextNixie({ hasStarterRules: false });
+
+  const nixie = startedServer.nixie;
+  const speech = startedServer.speech;
 
   const api = await createTestClient(nixie);
 

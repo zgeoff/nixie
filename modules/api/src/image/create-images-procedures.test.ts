@@ -181,7 +181,7 @@ test('#images.list leaves out a forgotten image', async () => {
 test('#images.read answers UNKNOWN_IMAGE for an ID that names no image', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.client.images.read({ image: 'nosuchimage' })).rejects.toMatchObject({
+  await expect(ctx.client.images.read({ image: 'nosuchimage' })).rejects.toMatchObject({
     code: 'UNKNOWN_IMAGE',
   });
 });
@@ -264,11 +264,11 @@ test('#images.readBytes serves a WebP thumbnail with a long edge of at most 512 
 test('#images.readBytes answers UNKNOWN_IMAGE for an ID that names no image', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.client.images.readBytes({ image: 'nosuchimage', size: 'full' })).rejects.toMatchObject(
-    {
-      code: 'UNKNOWN_IMAGE',
-    },
-  );
+  await expect(
+    ctx.client.images.readBytes({ image: 'nosuchimage', size: 'full' }),
+  ).rejects.toMatchObject({
+    code: 'UNKNOWN_IMAGE',
+  });
 });
 
 test.each(['thumbnail', 'full'] as const)(
@@ -283,7 +283,7 @@ test.each(['thumbnail', 'full'] as const)(
       image: 'k3x9m2p7qa',
     });
 
-    expect(ctx.client.images.readBytes({ image: 'k3x9m2p7qa', size })).rejects.toMatchObject({
+    await expect(ctx.client.images.readBytes({ image: 'k3x9m2p7qa', size })).rejects.toMatchObject({
       code: 'IMAGE_FORGOTTEN',
     });
   },
@@ -773,7 +773,7 @@ test('#images.forget answers CLIENT_ACTION_ID_REUSED when the ID belongs to anot
     image: 'k3x9m2p7qa',
   });
 
-  expect(
+  await expect(
     ctx.client.images.forget({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       image: 'n8w2c5r4tz',
@@ -784,7 +784,7 @@ test('#images.forget answers CLIENT_ACTION_ID_REUSED when the ID belongs to anot
 test('#images.forget answers UNKNOWN_IMAGE for an ID that names no image', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.client.images.forget({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       image: 'nosuchimage',
@@ -810,8 +810,9 @@ test.each(['list', 'read', 'readBytes', 'forget'] as const)(
 
     const answer = answers[procedure]();
 
-    await Promise.allSettled([answer]);
-
-    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'images' } });
+    await expect(answer).rejects.toMatchObject({
+      code: 'FEATURE_OFF',
+      data: { feature: 'images' },
+    });
   },
 );

@@ -42,7 +42,7 @@ export function NotebookCheckView(props: NotebookCheckViewProps): ReactNode {
     return (
       <EnrolForm
         onEnrolled={() => {
-          void queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
+          queryClient.resetQueries({ queryKey: nixie.queryUtils.notebook.key() });
         }}
       />
     );

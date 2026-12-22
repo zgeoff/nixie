@@ -47,7 +47,18 @@ test.each([
   ]);
 });
 
-test('it lists a mandate whose sealed rule holds tasks with its title and rule', () => {
+test.each([
+  {
+    title: 'a task filter',
+    rule: { id: 'mandate-m1-1', outcome: 'allow', tools: ['test.send'], tasks: ['inbox-triage'] },
+    sentence: '**Allow** `test.send` when it runs as a task of the definition `inbox-triage`.',
+  },
+  {
+    title: 'a retired effect',
+    rule: { id: 'mandate-m1-1', outcome: 'allow', effects: ['note'] },
+    sentence: '**Allow** a call when every effect it has is `note`.',
+  },
+])('it shows the mandate title and rule for $title in history', (row) => {
   const listed = collectMandateList(
     [
       {
@@ -61,9 +72,7 @@ test('it lists a mandate whose sealed rule holds tasks with its title and rule',
         },
         fields: {
           title: 'Triage sends',
-          rules: [
-            { id: 'mandate-m1-1', outcome: 'allow', tools: ['test.send'], tasks: ['inbox-triage'] },
-          ],
+          rules: [row.rule],
         },
       },
     ],
@@ -77,7 +86,7 @@ test('it lists a mandate whose sealed rule holds tasks with its title and rule',
       title: 'Triage sends',
       state: 'pending',
       expires: 2000,
-      sentences: ['**Allow** `test.send` when it runs as a task of the definition `inbox-triage`.'],
+      sentences: [row.sentence],
       conditions: [],
     },
   ]);

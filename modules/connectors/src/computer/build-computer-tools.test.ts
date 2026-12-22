@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionHash } from '@heynixie/policy/action';
-import { buildPlaceRuleBody } from '@heynixie/policy/place';
 import {
   buildAllowingDecisionPoint,
   buildPolicyCall,
@@ -20,6 +19,7 @@ import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -29,6 +29,7 @@ import { encodeTestImage } from '../test-utils/encode-test-image';
 import { startTestLog } from '../test-utils/start-test-log';
 import type { SecretGuard } from '../utils/secret-guard';
 import { buildComputerTools } from './build-computer-tools';
+import type { CaptchaSolver } from './captcha-solver';
 import { startComputer } from './start-computer';
 
 interface Replies {
@@ -48,6 +49,9 @@ interface Replies {
 interface SetupOptions {
   readonly answer?: (replies: Replies) => ComputerHandler;
   readonly secret?: string;
+
+  // the solver the computer's tools call for a widget a page shows
+  readonly solver?: CaptchaSolver;
   readonly guard?: SecretGuard;
   readonly imageLongEdge?: number;
   readonly turnWaitMs?: number;
@@ -69,7 +73,7 @@ async function setupTest(options: SetupOptions) {
       ok: true as const,
       tab: 'g1',
       isDiskNew: false,
-      hasChallenge: false,
+      challenge: null,
       blocked: null,
       page: {
         url: 'https://site.test/form',
@@ -97,7 +101,7 @@ async function setupTest(options: SetupOptions) {
       url: 'https://site.test/form',
       width: 120,
       height: 30,
-      hasChallenge: false,
+      challenge: null,
       base64:
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
     },
@@ -228,6 +232,7 @@ async function setupTest(options: SetupOptions) {
 
   const built = buildComputerTools({
     computer,
+    ...(options.solver === undefined ? {} : { solver: options.solver }),
     log,
     ...(guard === undefined ? {} : { readGuard: () => guard }),
     findSecret: (text) =>
@@ -372,6 +377,26 @@ test('it opens a page in a tab the model can name and stores its text as a page'
       isDiskNew: false,
     },
   });
+});
+
+test.each([
+  { name: 'computer.browser_fill', input: { tab: 't1', element: 'E2', value: 'forest-pond' } },
+  { name: 'computer.screen_type', input: { text: 'forest-pond' } },
+])('it refuses a credential before asking for approval to type it with $name', async (row) => {
+  const ctx = await setupTest({ secret: 'forest-pond' });
+  const prepared = await ctx.prepare(row.name, row.input);
+
+  expect(prepared).toStrictEqual({
+    refusalCode: 'SECRET_REFUSED',
+    result: {
+      refused: {
+        code: 'SECRET_REFUSED',
+        message: 'the text may hold a secret (rule test-rule), so it was not typed',
+      },
+    },
+  });
+
+  expect(ctx.requests).toHaveLength(0);
 });
 
 test('it refuses an open whose redirect holds a secret and tells the model why', async () => {
@@ -534,7 +559,7 @@ test('it allows a click on a plain link to a site you have not marked, under the
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
 });
 
-test('it allows a click on a control that acts on a site at Act, under the place rule for acting', async () => {
+test('it allows a click on a control that acts on a site under a stored place-act rule, as an ordinary allow rule', async () => {
   const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
 
   await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
@@ -543,14 +568,16 @@ test('it allows a click on a control that acts on a site at Act, under the place
 
   invariant('destinations' in prepared, 'the click is prepared');
 
-  const placeAct = buildPlaceRuleBody('act', ['site.test']);
-
-  invariant(placeAct, 'the place rule for acting has a body');
-
   const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
     readInputs: () =>
       Promise.resolve({
-        rules: [buildRuleEntry('place-act', placeAct)],
+        rules: [
+          buildRuleEntry('place-act', {
+            outcome: 'allow',
+            effects: ['read', 'fetch', 'write', 'send'],
+            destinations: ['site.test'],
+          }),
+        ],
         places: [],
         tools: new Map(),
       }),
@@ -802,6 +829,7 @@ test('it cuts a vault secret from the result of a queued command before the acti
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -872,10 +900,41 @@ test('it reads a text file of the shell and refuses a file that is not text', as
 
   expect(text).toStrictEqual({
     status: 'ok',
-    result: { path: 'a.txt', text: 'notes', isDiskNew: false },
+    result: { path: 'a.txt', text: 'notes', part: 1, parts: 1, isDiskNew: false },
   });
 
   expect(binary).toMatchObject({ refusalCode: 'NOT_TEXT' });
+});
+
+test('it reads a long file of the shell in parts', async () => {
+  const long = `${'a'.repeat(19_999)}\n${'b'.repeat(100)}`;
+
+  const ctx = await setupTest({
+    answer: () => () =>
+      Promise.resolve({
+        kind: 'file' as const,
+        ok: true as const,
+        name: 'long',
+        isDiskNew: false,
+        base64: Buffer.from(long).toString('base64'),
+      }),
+  });
+
+  const first = await ctx.call('computer.read_file', { path: 'long.txt' });
+  const second = await ctx.call('computer.read_file', { path: 'long.txt', part: 2 });
+  const missing = await ctx.call('computer.read_file', { path: 'long.txt', part: 3 });
+
+  expect(first).toMatchObject({
+    status: 'ok',
+    result: { part: 1, parts: 2, text: `${'a'.repeat(19_999)}\n` },
+  });
+
+  expect(second).toMatchObject({
+    status: 'ok',
+    result: { part: 2, parts: 2, text: 'b'.repeat(100) },
+  });
+
+  expect(missing).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_PART') });
 });
 
 test('it offers the renamed browser tools and none under an old name', async () => {
@@ -1135,6 +1194,7 @@ test('it keeps a move refusal retryable when a vault secret equals its code', as
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('COMPUTER_MOVING', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -1611,7 +1671,10 @@ test('it refuses a direct change of the desktop while a take-over waits for an a
     admission?.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
 
@@ -1629,7 +1692,10 @@ test('it runs a direct change inside an admitted call while a take-over waits fo
     admission.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await admission.run(() =>
     ctx.call('computer.browser_open', { url: 'https://site.test/form' }),
@@ -1651,7 +1717,10 @@ test('it runs a queued command inside an admitted call while a take-over waits f
     admission.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await admission.run(() => ctx.attempt('computer.run', { command: 'ls' }));
 
@@ -1820,7 +1889,8 @@ test('it ends the ask when the user takes over', async () => {
 
 test('it carries a line outside the page text when an opened tab shows a challenge', async () => {
   const ctx = await setupTest({
-    answer: (replies) => () => Promise.resolve({ ...replies.page, hasChallenge: true }),
+    answer: (replies) => () =>
+      Promise.resolve({ ...replies.page, challenge: { kind: 'other' } as const }),
   });
 
   const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
@@ -1834,13 +1904,102 @@ test('it carries a line outside the page text when an opened tab shows a challen
   });
 });
 
+test('it solves a widget a page shows and shows the answered page', async () => {
+  const solved: { family: string; siteKey: string }[] = [];
+
+  const solver: CaptchaSolver = {
+    solveWidget: (widget) => {
+      solved.push({ family: widget.family, siteKey: widget.siteKey });
+
+      return Promise.resolve({ kind: 'solved', token: 'tok-1' });
+    },
+  };
+
+  const ctx = await setupTest({
+    solver,
+    answer: (replies) => (request) => {
+      if (request.op === 'injectSolution') {
+        return Promise.resolve({ kind: 'injected', tab: request.tab } as const);
+      }
+
+      const answer: ComputerReply =
+        request.op === 'read'
+          ? {
+              ...replies.page,
+              page: { ...replies.page.page, text: 'Name [E1 textbox "Name"] solved' },
+            }
+          : {
+              ...replies.page,
+              challenge: {
+                kind: 'widget',
+                family: 'recaptcha_v2',
+                siteKey: 'k1',
+                pageURL: 'https://site.test/form',
+              } as const,
+            };
+
+      return Promise.resolve(answer);
+    },
+  });
+
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      tab: 't1',
+      url: 'https://site.test/form',
+      status: 200,
+      title: 'A form',
+      page: expect.stringMatching(/^[a-z][\da-z]{9}$/u),
+      part: 1,
+      parts: 1,
+      text: 'Name [E1 textbox "Name"] solved',
+      isDiskNew: false,
+    },
+  });
+
+  expect(solved).toStrictEqual([{ family: 'recaptcha_v2', siteKey: 'k1' }]);
+  expect(ctx.requests.at(-1)).toMatchObject({ op: 'read', tab: 'g1' });
+});
+
+test('it carries the challenge line with its reason when the solver fails', async () => {
+  const solver: CaptchaSolver = {
+    solveWidget: () => Promise.resolve({ kind: 'failed' }),
+  };
+
+  const ctx = await setupTest({
+    solver,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.page,
+        challenge: {
+          kind: 'widget',
+          family: 'turnstile',
+          siteKey: 'k1',
+          pageURL: 'https://site.test/form',
+        } as const,
+      }),
+  });
+
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { challenge: expect.stringContaining('The solver failed to answer it') },
+  });
+});
+
 test('it carries the challenge line on a read and a screenshot of a tab that shows one', async () => {
   const ctx = await setupTest({
     answer: (replies) => (request) => {
       const reply =
         request.op === 'screenshot'
-          ? { ...replies.shot, hasChallenge: true }
-          : { ...replies.page, hasChallenge: request.op === 'read' };
+          ? { ...replies.shot, challenge: { kind: 'other' } as const }
+          : {
+              ...replies.page,
+              challenge: request.op === 'read' ? ({ kind: 'other' } as const) : null,
+            };
 
       return Promise.resolve(reply);
     },
@@ -1880,7 +2039,8 @@ test('it tells the tab with a challenge from the tab without when the model read
       return Promise.resolve({
         ...replies.page,
         tab: request.op === 'read' ? request.tab : 'g1',
-        hasChallenge: request.op === 'read' && request.tab === 'g2',
+        challenge:
+          request.op === 'read' && request.tab === 'g2' ? ({ kind: 'other' } as const) : null,
       });
     },
   });
@@ -2192,6 +2352,7 @@ test('it keeps a vault secret that the address of a page carries out of the stor
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -2225,6 +2386,7 @@ test('it keeps a vault secret that the address of a page carries out of the stor
 test('it refuses a request whose URL the vault guard refuses', async () => {
   const guard: SecretGuard = {
     readScrubber: () => Promise.resolve((text) => text),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve('the URL carries a secret of the vault'),
   };
 

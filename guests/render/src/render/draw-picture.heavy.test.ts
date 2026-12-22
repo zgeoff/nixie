@@ -96,6 +96,17 @@ test('it returns the errors a preview reports while drawing', async () => {
   expect(errors).toStrictEqual(['Missing chart values']);
 });
 
+test('it gives the errors of a page that never gets ready', async () => {
+  const reply = await drawPicture(
+    buildMockRenderRequest({
+      script: "Promise.reject(new Error('The chart has no rows.'));",
+    }),
+    500,
+  );
+
+  expect(reply).toStrictEqual({ kind: 'failed', reason: 'The chart has no rows.' });
+});
+
 test('it fetches nothing for a page that asks for a URL of its own', async () => {
   const probe = startLoopbackProbe();
 

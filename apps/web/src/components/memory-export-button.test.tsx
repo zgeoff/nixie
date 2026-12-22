@@ -1,11 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubSaveFilePicker } from '../test-utils/build-stub-save-file-picker';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { MemoryView } from './memory-view';
 
@@ -185,4 +186,24 @@ test('it aborts the file and tells the user when the stream ends before the expo
   ]);
 
   expect(within(section).queryByText('Saved the export.')).toBeNull();
+});
+
+test('it names the file by the day of the clock it is given', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  Reflect.deleteProperty(globalThis, 'showSaveFilePicker');
+
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T12:00:00.000Z') });
+  const rendered = render(<MemoryView />, { clock });
+  const section = rendered.getByRole('region', { name: 'Export' });
+
+  await ctx.user.click(within(section).getByRole('button', { name: 'Export memory' }));
+
+  await within(section).findByText('Saved the export.');
+
+  expect(ctx.downloads.map((download) => download.name)).toStrictEqual([
+    'nixie-memory-2031-02-03.json',
+  ]);
 });

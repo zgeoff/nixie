@@ -127,10 +127,10 @@ test('it connects to a VNC server that starts listening after the first try is r
   expect(ctx.received).toStrictEqual([new Uint8Array([9, 8, 7])]);
 });
 
-test('it rejects when the VNC server still refuses once the wait has passed', () => {
+test('it rejects when the VNC server still refuses once the wait has passed', async () => {
   const ctx = setupTest();
 
-  expect(ctx.connect(300)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(ctx.connect(300)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it drops the messages the server has not taken when it flushes', async () => {

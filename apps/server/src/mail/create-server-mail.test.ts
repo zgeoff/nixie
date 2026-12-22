@@ -71,6 +71,7 @@ test('it serves the mailbox from a host in memory in a test build', async () => 
     hostPollIntervalMs: 30_000,
     wake: { window: 900_000, reply_expiry: 604_800_000 },
     linkPathChars: 24,
+    textBytes: 20_000,
   });
 
   expect(changes).toMatchObject({ kind: 'changes', mails: [{ receivedAt: 1000 }] });
@@ -244,7 +245,7 @@ test('it throws a send failure that names the origin, when the session names an 
 
   const raw = new TextEncoder().encode('Message-ID: <a1@nixie.example.org>\r\n\r\nHi.\r\n');
 
-  expect(server?.host.send({ raw })).rejects.toThrow(
+  await expect(server?.host.send({ raw })).rejects.toThrow(
     'Fastmail could not be reached: CredentialRefusalError: https://evilapi.fastmail.com is not an origin this credential may reach',
   );
 });
@@ -278,7 +279,9 @@ test('it names only the error, not its message, when the session names a URL the
 
   const raw = new TextEncoder().encode('Message-ID: <a1@nixie.example.org>\r\n\r\nHi.\r\n');
 
-  expect(server?.host.send({ raw })).rejects.toThrow(/^Fastmail could not be reached: TypeError$/u);
+  await expect(server?.host.send({ raw })).rejects.toThrow(
+    /^Fastmail could not be reached: TypeError$/u,
+  );
 });
 
 test.each([

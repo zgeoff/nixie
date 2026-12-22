@@ -4,6 +4,7 @@ import { readLoginPath } from './login/read-login-path';
 import { runChatGPTLogin } from './login/run-chatgpt-login';
 import { runChatGPTLogout } from './login/run-chatgpt-logout';
 import { runRaise } from './override/run-raise';
+import { makeStrictFetch } from './proxy/make-strict-fetch';
 import { startModelGateway } from './proxy/start-model-gateway';
 
 const received = Promise.withResolvers<string>();
@@ -34,6 +35,9 @@ const serve = define({
     const proxy = await startModelGateway({
       configPath: ctx.values.config,
       log,
+      now: Date.now,
+      authFetch: fetch,
+      sendUpstream: makeStrictFetch(fetch),
       waitForDrainDeadline: () => Bun.sleep(drainTimeoutMs),
     });
 

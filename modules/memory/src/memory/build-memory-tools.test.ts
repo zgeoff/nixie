@@ -144,7 +144,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   };
 }
 
-test('it declares read for the reads, memory_write for remember, edit, retire and pin, and note for the unpin', async () => {
+test('it distinguishes reads from memory and moment changes', async () => {
   const ctx = await setupTest();
 
   const effects = [
@@ -154,6 +154,7 @@ test('it declares read for the reads, memory_write for remember, edit, retire an
     'memory.retire',
     'memory.pin',
     'memory.unpin',
+    'memory.set_fold',
     'moment.keep',
     'moment.edit',
     'moment.link',
@@ -168,11 +169,12 @@ test('it declares read for the reads, memory_write for remember, edit, retire an
     ['memory.edit', ['memory_write']],
     ['memory.retire', ['memory_write']],
     ['memory.pin', ['memory_write']],
-    ['memory.unpin', ['note']],
-    ['moment.keep', ['note']],
-    ['moment.edit', ['note']],
-    ['moment.link', ['note']],
-    ['moment.retire', ['note']],
+    ['memory.unpin', ['memory_write']],
+    ['memory.set_fold', ['memory_write']],
+    ['moment.keep', ['memory_write']],
+    ['moment.edit', ['memory_write']],
+    ['moment.link', ['memory_write']],
+    ['moment.retire', ['memory_write']],
     ['moment.find', ['read']],
     ['moment.read', ['read']],
   ]);
@@ -242,7 +244,10 @@ test('it recalls a version with its quote, its model and the line that says wher
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 9, 1, 9, 30)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const quote = 'Gerald the starter needs feeding again';
 
@@ -308,7 +313,10 @@ test('it recalls a version made from a photo with the event and number of its im
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 9, 3, 11, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const item = await ctx.memory.store.remember({
     labels: { gist: 'a gist', topic: 'a topic', triggers: ['a trigger'] },
@@ -414,7 +422,10 @@ test('it recalls each past version with the version that replaced it', async () 
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 2, 2, 9, 30)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const item = await ctx.memory.store.remember({
     text: 'Lives on Juniper Lane',

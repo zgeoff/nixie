@@ -13,8 +13,12 @@ function setupTest() {
 
   const clock = {
     nowMs: 0,
-    set: (nowMs: number) => void (clock.nowMs = nowMs),
-    advance: (deltaMs: number) => void (clock.nowMs += deltaMs),
+    set: (nowMs: number) => {
+      clock.nowMs = nowMs;
+    },
+    advance: (deltaMs: number) => {
+      clock.nowMs += deltaMs;
+    },
   };
 
   const mints: string[] = [];
@@ -108,7 +112,7 @@ test('it signs the export in with the minted token', async () => {
     apiURL: githubAPIURL,
   });
 
-  expect(repo.readBaseRevision()).resolves.toBeString();
+  await expect(repo.readBaseRevision()).resolves.toBeString();
 });
 
 test('it reuses the token until 5 min before it expires', async () => {
@@ -185,7 +189,7 @@ test('it mints once for requests that arrive together', async () => {
   expect(ctx.mints).toHaveLength(1);
 });
 
-test('it fails with the status and message of GitHub and quotes no key or JWT', () => {
+test('it fails with the status and message of GitHub and quotes no key or JWT', async () => {
   const ctx = setupTest();
   const sent: string[] = [];
 
@@ -197,7 +201,7 @@ test('it fails with the status and message of GitHub and quotes no key or JWT', 
     }),
   );
 
-  expect(ctx.readToken()).rejects.toThrowWithMessage(
+  await expect(ctx.readToken()).rejects.toThrowWithMessage(
     Error,
     'GitHub refused to mint an installation token for the export with 404: Integration not found',
   );
@@ -207,7 +211,7 @@ test('it fails with the status and message of GitHub and quotes no key or JWT', 
   expect(jwt).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/u);
 });
 
-test('it fails with no key text when the key is not a PEM', () => {
+test('it fails with no key text when the key is not a PEM', async () => {
   const reader = makeInstallationTokenReader({
     apiURL: githubAPIURL,
     clientID: 'Iv1.harbour',
@@ -216,13 +220,13 @@ test('it fails with no key text when the key is not a PEM', () => {
     readNowMs: () => 0,
   });
 
-  expect(reader()).rejects.toThrowWithMessage(
+  await expect(reader()).rejects.toThrowWithMessage(
     Error,
     'definitions_export_app_key is not a usable RSA private key in PEM form',
   );
 });
 
-test('it redacts a JWT and a key that GitHub echoes in its message', () => {
+test('it redacts a JWT and a key that GitHub echoes in its message', async () => {
   const ctx = setupTest();
   const sent: string[] = [];
 
@@ -241,13 +245,13 @@ test('it redacts a JWT and a key that GitHub echoes in its message', () => {
 
   const failure = ctx.readToken();
 
-  expect(failure).rejects.toThrow(/^GitHub refused to mint an installation token/u);
+  await expect(failure).rejects.toThrow(/^GitHub refused to mint an installation token/u);
 
   const jwt = sent[0]?.replace('Bearer ', '') ?? '';
 
   expect(jwt).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/u);
 
-  expect(failure).rejects.toSatisfy(
+  await expect(failure).rejects.toSatisfy(
     (raised: unknown) =>
       raised instanceof Error &&
       !raised.message.includes(jwt) &&
@@ -255,7 +259,7 @@ test('it redacts a JWT and a key that GitHub echoes in its message', () => {
   );
 });
 
-test('it refuses a private key that is not RSA', () => {
+test('it refuses a private key that is not RSA', async () => {
   const ecKey = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({
     type: 'pkcs8',
     format: 'pem',
@@ -269,18 +273,18 @@ test('it refuses a private key that is not RSA', () => {
     readNowMs: () => 0,
   });
 
-  expect(reader()).rejects.toThrowWithMessage(
+  await expect(reader()).rejects.toThrowWithMessage(
     Error,
     'definitions_export_app_key is not a usable RSA private key in PEM form',
   );
 });
 
-test('it fails when GitHub answers a mint with an unreadable body', () => {
+test('it fails when GitHub answers a mint with an unreadable body', async () => {
   const ctx = setupTest();
 
   network.use(http.post(ctx.mintURL, () => HttpResponse.json({ token: 'installation-token-1' })));
 
-  expect(ctx.readToken()).rejects.toThrowWithMessage(
+  await expect(ctx.readToken()).rejects.toThrowWithMessage(
     Error,
     'GitHub answered the installation token request with an unreadable body',
   );

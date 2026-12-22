@@ -35,6 +35,7 @@ export type {
 } from './types';
 
 export { buildHostHeldName } from './grant/build-host-held-name';
+export { buildLegacyHostHeldName } from './grant/build-legacy-host-held-name';
 
 export type {
   CredentialAccess,

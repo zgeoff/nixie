@@ -14,7 +14,7 @@ export const restoreCheckOutcomeSchema = z
   })
   .readonly()
   .refine((outcome) => (outcome.status === 'failed') === (outcome.step !== null), {
-    message: 'a failed outcome names its step, and a fetched one names none',
+    error: 'a failed outcome names its step, and a fetched one names none',
     path: ['step'],
   });
 

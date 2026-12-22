@@ -150,3 +150,58 @@ test('it cuts a card number and a card code that a tool returns as JSON numbers'
     nested: ['[vault card code removed: B7]'],
   });
 });
+
+test('it leaves the digits of a card code in a picture that nixie encoded, and cuts every other value', () => {
+  const ctx = setupTest();
+
+  const picture = new Uint8Array(Buffer.from('581 4929111122223333 fake-own-4'));
+
+  const cut = removeGuardedValues(
+    { ...ctx.base, attachments: [picture], areAttachmentsReencoded: true },
+    buildGuardedForms(
+      [
+        { value: '4929111122223333', kind: 'card_number', marker: '[number removed]' },
+        { value: 'fake-own-4', kind: 'text', marker: '[secret removed]' },
+        { value: '581', kind: 'card_code', marker: '[code removed]' },
+      ],
+      8,
+    ),
+  );
+
+  expect(Buffer.from(cut.attachments?.[0] ?? []).toString()).toBe(
+    '581 [number removed] [secret removed]',
+  );
+});
+
+test('it cuts a card code from the text and the reply beside a picture that nixie encoded', () => {
+  const ctx = setupTest();
+
+  const settled: Settled = {
+    ...ctx.base,
+    content: { text: 'code 581' },
+    reply: { kind: 'typed', result: { text: 'code 581' }, images: [] },
+    attachments: [],
+    areAttachmentsReencoded: true,
+  };
+
+  const cut = removeGuardedValues(
+    settled,
+    buildGuardedForms([{ value: '581', kind: 'card_code', marker: '[code removed]' }], 8),
+  );
+
+  expect([cut.content, cut.reply]).toStrictEqual([
+    { text: 'code [code removed]' },
+    { kind: 'typed', result: { text: 'code [code removed]' }, images: [] },
+  ]);
+});
+
+test('it cuts a card code from a picture that nixie stores as it came', () => {
+  const ctx = setupTest();
+
+  const cut = removeGuardedValues(
+    { ...ctx.base, attachments: [new Uint8Array(Buffer.from('GIF89a code 581'))] },
+    buildGuardedForms([{ value: '581', kind: 'card_code', marker: '[code removed]' }], 8),
+  );
+
+  expect(Buffer.from(cut.attachments?.[0] ?? []).toString()).toBe('GIF89a code [code removed]');
+});

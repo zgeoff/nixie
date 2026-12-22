@@ -1,9 +1,11 @@
 import { modelRequestStartedCodec } from '@heynixie/models';
 import type { SessionStart } from '../types';
 import type { OpeningDefinitions } from './build-transcript-opened';
+import { collectTranscript } from './collect-transcript';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { hashTools } from './hash-tools';
+import { pickCarriedOpening } from './pick-carried-opening';
 import { pickOpeningReason } from './pick-opening-reason';
 import type { LoopStep } from './types';
 import { writeOpening } from './write-opening';
@@ -31,5 +33,9 @@ export function writeTranscriptOpening(
     return Promise.resolve(null);
   }
 
-  return writeOpening(loop, reason, sent);
+  // A rebuild inside a turn keeps the prompt and tools of the transcript it replaces.
+  const definitions =
+    reason.reason === 'overflow' ? pickCarriedOpening(collectTranscript(loop.records)) : sent;
+
+  return writeOpening(loop, reason, definitions);
 }

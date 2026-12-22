@@ -3,7 +3,12 @@ import { formatPlaceNarrowing } from './format-place-narrowing';
 
 test.each([
   {
-    title: 'a lowered place with its level',
+    title: 'a blocked place',
+    narrowing: { place: 'tickets.example.com', trust: 'blocked', isRemoved: false },
+    expected: 'Lowered tickets.example.com to blocked',
+  },
+  {
+    title: 'a place that an older release lowered to read',
     narrowing: { place: 'tickets.example.com', trust: 'read', isRemoved: false },
     expected: 'Lowered tickets.example.com to read',
   },

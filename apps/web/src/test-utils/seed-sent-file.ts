@@ -1,4 +1,4 @@
-import { store } from '../mocks/store';
+import { store } from './mocks/store';
 
 export interface SentFileSeed {
   readonly file: string;

@@ -106,7 +106,7 @@ test('it ends a held stream with an error when the client aborts', async () => {
 
   abort.abort();
 
-  expect(reading).rejects.toThrow();
+  await expect(reading).rejects.toThrow();
 });
 
 test('it answers 500 once the script has no answer left', async () => {

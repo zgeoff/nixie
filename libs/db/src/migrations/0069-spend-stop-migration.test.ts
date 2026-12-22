@@ -40,7 +40,5 @@ test('it refuses a spend stop row with an id other than 1', async () => {
   const insert = sql`insert into spend_stop (id, reason, at, updated_sequence)
     values (2, 'lost', 1, 1)`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
-  expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
+  await expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
 });

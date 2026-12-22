@@ -38,8 +38,8 @@ test('it starts a store over a log that folds the memory projections, with no re
 test('it removes the data directory when the test finishes', async () => {
   const ctx = await startTestMemory();
 
-  onTestFinished(() => {
-    expect(stat(ctx.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  onTestFinished(async () => {
+    await expect(stat(ctx.dataDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   expect(ctx.dataDir).toBeString();
@@ -86,5 +86,5 @@ test('it gives the store the encoder the test passes', async () => {
     },
   });
 
-  expect(ctx.store.waitForSemanticIndex()).resolves.toBeTrue();
+  await expect(ctx.store.waitForSemanticIndex()).resolves.toBeTrue();
 });

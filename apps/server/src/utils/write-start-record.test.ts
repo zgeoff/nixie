@@ -141,7 +141,10 @@ test('it records the outage when the gap before the process started passes the t
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
@@ -175,7 +178,10 @@ test('it records no outage when the gap before the process started is under the 
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
@@ -207,7 +213,10 @@ test('it records no outage for a short restart after a long quiet period in the 
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
@@ -239,7 +248,10 @@ test('it anchors the outage after the last record from before the process went d
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
@@ -270,7 +282,10 @@ test('it records no outage when no heartbeat survived the last stop', async () =
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
@@ -304,7 +319,10 @@ test('it records no outage on the first start', async () => {
   const startedAtMs = Date.UTC(2025, 9, 13, 21, 0);
 
   setSystemTime(new Date(startedAtMs));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.12.0', {
     processStartedAtMs: startedAtMs,

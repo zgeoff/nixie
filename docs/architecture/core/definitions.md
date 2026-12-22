@@ -67,18 +67,13 @@ in permissions that comes from inside nixie. See [rules](../policy/rules.md).
 
 ## Places
 
-`places.yaml` lists sites and mail domains, each with the trust `known`, `read`, `act` or `blocked`.
-The seed adds each entry to the directory with the mark `known`, or with no mark for a blocked
-entry, and reads the trust into the place rules: `read` into `place-read`, `act` into `place-read`
-and `place-act`, and `blocked` into `place-blocked`. A rules file that holds a place rule's ID wins
-over the file's entries, and `known` takes no rule. The seed logs `definitions.place_trust_moved`
-for each entry whose trust is a place rule, because that trust belongs in a rules file. An address,
-a number or a handle never comes from the repo.
+`places.yaml` lists sites and mail domains, each with an optional `name`. The seed adds each entry
+to the directory with the mark `known`. A place rule belongs in a rules file, and the seed refuses a
+`places.yaml` that holds any other field, such as `trust`. An address, a number or a handle never
+comes from the repo.
 
 The snapshot lists each marked place by its ID and mark, never its key, so a call decides under the
-marks it started with. The snapshot also lists the
-[rules from an earlier release](../policy/decision-point.md#rules-from-an-earlier-release) that keep
-their old meaning.
+marks it started with.
 
 ## Task definitions
 
@@ -89,10 +84,11 @@ tools, list them in the declaration.
 
 When adding validation, keep the rules for unknown fields and unavailable tools distinct. If the
 task parser finds an unknown field, have it report the field and skip that definition so the rest
-can load. Have the parser map former tool names to available replacements and warn when it drops an
-unavailable tool. A missing skill or step, an invalid call cap or a bad declaration can cause nixie
-to refuse the whole seed. Give a one-time trigger in a file an explicit offset. In conversation, the
-user can give a local time because nixie resolves it in the user's zone before saving.
+can load. Have the parser warn when it drops an unavailable tool. A missing skill or step, an
+invalid call cap or a bad declaration can cause nixie to refuse the whole seed, and so can a rule or
+budget file that names a tool by an old name, because such a rule or budget would match no call.
+Give a one-time trigger in a file an explicit offset. In conversation, the user can give a local
+time because nixie resolves it in the user's zone before saving.
 
 The version hash covers the ID, parsed declaration, instructions and named step. Editing a YAML
 comment leaves the version intact. For each task run, nixie reads the stored definition version by
@@ -163,13 +159,12 @@ while the name is free. The user keeps the files and history. The assistant cann
 user supplied or installed. Rules that ask about or deny `skill.write` also cover `skill.edit` and
 `skill.retire`. To allow those tools by name, list them explicitly.
 
-A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
-write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an
-upgraded deployment needs no change unless the user removed that rule. A written skill in force
-takes precedence over a source skill of the same name. When you vendor a skill, nixie opens a pull
-request with the upstream files and lock entry. nixie refuses to overwrite a skill that the repo
-holds without a lock entry. The seed can put the vendored version in force after reading it from the
-source.
+You can allow the assistant to edit skills and ask before it edits the prompt. Keep the starter rule
+`allow-skills` and change the outcome of `allow-prompts` to `ask`. You can review the proposed
+prompt edit in an action proposal. A written skill in force takes precedence over a source skill of
+the same name. When you vendor a skill, nixie opens a pull request with the upstream files and lock
+entry. nixie refuses to overwrite a skill that the repo holds without a lock entry. The seed can put
+the vendored version in force after reading it from the source.
 
 ### Covered tools
 

@@ -9,7 +9,7 @@ type HostResponder = (request: Request) => Promise<Response>;
 export function makeHostResponder(options: HostRouterOptions): HostResponder {
   const handler = new RPCHandler(createHostRouter(options), {
     ...buildMethodRefusal(),
-    errorStatusMap: HANDLER_ERROR_STATUS_MAP,
+    errorStatuses: HANDLER_ERROR_STATUS_MAP,
   });
 
   return async (request) => {

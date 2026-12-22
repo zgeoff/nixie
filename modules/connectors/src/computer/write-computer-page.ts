@@ -4,10 +4,18 @@ import type { ComputerReply } from '@heynixie/wire/computer';
 import { getPageSession } from '../utils/get-page-session';
 import { writeWebFetchPage } from '../web/write-web-fetch-page';
 import type { ComputerToolOptions } from './computer-tool-options';
+import type { ChallengeReason } from './finish-challenge';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { refuseComputer } from './run-computer-call';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
+
+// A page reply the tool result shows, with the reason its challenge, when it has one, went
+// unsolved.
+interface PageOutcome {
+  readonly reply: PageReply;
+  readonly challengeReason: ChallengeReason | undefined;
+}
 
 // Stores a tab's page as a part set the model can page through with web.fetch, and returns the
 // first part. The stored copy carries a fetch URL that no URL parser accepts, so a later web.fetch
@@ -16,8 +24,10 @@ export async function writeComputerPage(
   options: ComputerToolOptions,
   run: ToolRun,
   tab: string,
-  reply: PageReply,
+  page: PageOutcome,
 ): Promise<DirectResult> {
+  const reply = page.reply;
+
   const scrub = await readStoredScrubber(options);
 
   const stored = await writeWebFetchPage(
@@ -54,7 +64,7 @@ export async function writeComputerPage(
     parts: stored.parts.length,
     text: stored.parts[0] ?? '',
     isDiskNew: reply.isDiskNew,
-    ...buildChallengeField(reply.hasChallenge),
+    ...buildChallengeField(reply.challenge, page.challengeReason),
     ...(reply.blocked === null ? {} : { blocked: reply.blocked }),
   };
 

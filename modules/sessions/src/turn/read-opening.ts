@@ -42,12 +42,20 @@ export interface SessionTurn {
   readonly signal: AbortSignal;
 }
 
-// `summary` is the text of a summary not yet stored, which the opening holds alone
+export interface OpeningOptions {
+  // the text of a summary not yet stored, which the opening holds alone
+  readonly summary?: string;
+
+  // Messages from this sequence on stay out of the recent turns, beside those of the step's inbox,
+  // because the transcript carries them whole.
+  readonly beforeSequence?: number;
+}
+
 export async function readOpening(
   turn: SessionTurn,
   start: SessionStart,
   times: MessageTimeOptions,
-  summary?: string,
+  options: OpeningOptions = {},
 ): Promise<SessionOpening> {
   const index = turn.run.memory === undefined ? null : await turn.run.memory().readIndex();
 
@@ -56,10 +64,12 @@ export async function readOpening(
     start,
     beforeSequence: Math.min(
       Number.MAX_SAFE_INTEGER,
+      options.beforeSequence ?? Number.MAX_SAFE_INTEGER,
       ...turn.input.inbox.map((record) => record.sequence),
     ),
     ...(turn.run.sinceSequence === undefined ? {} : { afterSequence: turn.run.sinceSequence }),
     rebuildTokens: turn.run.memorySettings.rebuildTokens,
+    recentTokens: turn.run.compaction.recentTokens,
     times,
     zone: findNewestZone(turn.input.inbox),
     pinnedMemory: turn.context.pinnedMemory,
@@ -73,7 +83,7 @@ export async function readOpening(
     model: turn.run.profile.profile.model,
     status: turn.run.status,
     ...(turn.run.readTurnNote === undefined ? {} : { readTurnNote: turn.run.readTurnNote }),
-    ...(summary === undefined ? {} : { summary }),
+    ...(options.summary === undefined ? {} : { summary: options.summary }),
   });
 }
 

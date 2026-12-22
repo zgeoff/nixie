@@ -50,10 +50,10 @@ a lib.
 ## The MSW server
 
 - Answer a request to an outside API with an MSW handler. Add a package's default handlers with
-  [`addMockHandlers`](../../../libs/mock-server/src/add-mock-handlers.ts), in the package's
+  [`addMockHandlers`](../../../testing/mock-server/src/add-mock-handlers.ts), in the package's
   `src/mocks/test-preload.ts`. When the package has no preload, write one, as
-  [the web client's preload](../../../apps/web/src/mocks/test-preload.ts) does, and add it at the
-  end of the `preload` list in the root `bunfig.toml`.
+  [the web client's preload](../../../apps/web/src/test-utils/mocks/test-preload.ts) does, and add
+  it at the end of the `preload` list in the root `bunfig.toml`.
 - Give each handler a URL that no other package's handler matches. Of 2 matching handlers, the one
   whose preload comes last in [`bunfig.toml`](../../../bunfig.toml) wins. Each preload's
   `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
@@ -74,7 +74,8 @@ a lib.
 
 To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
 rerun a test file, pass its path to the command from the first row whose files match it, such as
-`bun run test:heavy <path>`. For a file under `e2e/`, see the next section.
+`bun run test:heavy <path>`. For a file under `e2e/`, follow
+[The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
 | Files                                                                                                               | Command                     | In CI                                |
 | ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------ |
@@ -107,8 +108,9 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   only files that git tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Both explain why. Use the table above
-  to check which suites CI runs. Run the imp tests separately. Set `RIG_ALLOW_WIDE_RUN=1` only where
-  a runbook's command sets it.
+  to check which suites CI runs. CI never runs the imp tests: to run one, name its `*.imp.test.ts`
+  file and follow [the imp isolation runbook](../../../docs/runbooks/imp-isolation-tests.md). Set
+  `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
   it as friction.
 - `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run

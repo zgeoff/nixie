@@ -3,12 +3,12 @@ import type { APIContext } from '@heynixie/api';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import { takeoverGuardedTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
-import { buildFrankfurterRates } from '@heynixie/rates-frankfurter';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { VaultService } from '@heynixie/vault';
 import type { WalletProcedureInputs } from '@heynixie/wallet';
 import { buildPurchaseSettler, buildWalletTools, walletToolNames } from '@heynixie/wallet';
 import type { Cleanup } from '../types';
+import { buildWalletRates } from './build-wallet-rates';
 
 const payGuardedPrefixes = [walletToolNames.pay] as const;
 
@@ -21,8 +21,6 @@ export interface WalletPart {
   // what the wallet's procedures read: its own records and the vault's entries
   readonly procedures: WalletProcedureInputs;
 }
-
-const defaultRatesURL = 'https://api.frankfurter.dev/v1';
 
 interface WalletPartInputs {
   readonly vault: Pick<
@@ -44,6 +42,9 @@ interface WalletPartInputs {
 
   // the exchange-rate source's base URL; the spend display's when the deployment sets one
   readonly ratesURL: string | null;
+
+  // the fetch that reads the exchange rates
+  readonly fetch: typeof fetch;
 }
 
 // The wallet over the vault: it switches the vault's card entries on, and offers the tools that pay,
@@ -78,10 +79,7 @@ export async function startWalletPart(
     pay: {
       service: inputs.vault,
       computer: inputs.computer.toolOptions,
-      rates: buildFrankfurterRates({
-        apiURL: inputs.ratesURL ?? defaultRatesURL,
-        fetch: globalThis.fetch,
-      }),
+      rates: buildWalletRates(inputs),
       conversionMargin: inputs.conversionMargin,
     },
   });

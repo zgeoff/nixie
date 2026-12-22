@@ -84,8 +84,6 @@ async function setupTest() {
     const exitCode = await runCLI(registry, {
       argv,
       cwd: root,
-      isTTY: false,
-      isAgent: true,
       env: process.env,
       writeStdout: (text) => {
         written.push(text);

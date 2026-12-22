@@ -76,7 +76,7 @@ test('it fails a write transaction under an older epoch and commits none of it',
 
   const notes = await sql`select id from notes`.execute(ctx.db);
 
-  expect(write).rejects.toThrowWithMessage(
+  await expect(write).rejects.toThrowWithMessage(
     Error,
     'writer epoch 1 is stale: the database holds writer epoch 2',
   );

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { HarnessMessage, NixieMessage } from '../types';
 import type { FaultPointArrival } from './start-nixie-process';
 
@@ -22,9 +23,7 @@ export function createNixieChannel(): NixieChannel {
 
   const counter = { next: 1 };
 
-  // Bun fails a test on an unhandled rejection, and a test whose nixie must refuse to start never
-  // waits for ready.
-  void waitQuietly(ready.promise);
+  ignoreRejection(ready.promise, 'a test whose nixie must refuse to start never waits for ready');
 
   return {
     ready: ready.promise,
@@ -45,7 +44,12 @@ export function createNixieChannel(): NixieChannel {
       counter.next += 1;
 
       requests.set(requestID, reply);
-      void waitQuietly(reply.promise);
+
+      ignoreRejection(
+        reply.promise,
+        'the caller gets the failed reply, unless it never waits for one',
+      );
+
       send({ type: 'request', requestID, operation, args });
 
       return reply.promise;
@@ -122,12 +126,6 @@ function buildArrivalQueue(): ArrivalQueue {
 
 function isMatch(arrival: FaultPointArrival, point: string, workID: string | undefined): boolean {
   return arrival.point === point && (workID === undefined || arrival.work.id === workID);
-}
-
-async function waitQuietly(promise: Promise<unknown>): Promise<void> {
-  try {
-    await promise;
-  } catch {}
 }
 
 type PendingRequests = Map<number, PromiseWithResolvers<unknown>>;

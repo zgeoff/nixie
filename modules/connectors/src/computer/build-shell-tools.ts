@@ -5,6 +5,7 @@ import type { DirectResult, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodeFilesTables } from '../code/code-files-tables';
 import { pickMediaType } from '../code/pick-media-type';
+import { collectPageParts } from '../page/collect-page-parts';
 import { computerInputSchema } from './computer-input-schema';
 import type { ComputerState } from './computer-state';
 import { buildActionKey } from './computer-state';
@@ -115,26 +116,37 @@ function buildReadFileTool(options: ComputerToolOptions): ToolDefinition {
   return defineTool({
     name: 'computer.read_file',
     description: [
-      'Reads a text file from your shell, and returns its whole text. Use it to read what a ',
-      'command or a download left in ~/files. A file that is not text is refused with ',
+      'Reads a text file from your shell, and returns its text. Use it to read what a ',
+      'command or a download left in ~/files. A long file comes in parts, so read another part ',
+      'when parts is more than 1. A file that is not text is refused with ',
       'NOT_TEXT, so hand it on with computer.export_file, and a file past 25 MiB is refused. ',
       diskNote,
     ].join(''),
-    input: z.strictObject({ path: computerInputSchema.path }),
+    input: z.strictObject({
+      path: computerInputSchema.path,
+      part: wholeNumber()
+        .min(1)
+        .exactOptional()
+        .describe('The part of the text to read, from 1. Leave it out for part 1.'),
+    }),
     output: z.strictObject({
       path: z.string().exactOptional(),
       text: z.string().exactOptional(),
+      part: wholeNumber().exactOptional(),
+      parts: wholeNumber().exactOptional(),
       isDiskNew: z.boolean().exactOptional(),
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['read'],
       destinations: [],
       amount: null,
       content: [],
       results: {
         path: 'owner_data',
         text: 'untrusted',
+        part: 'owner_data',
+        parts: 'owner_data',
         isDiskNew: 'owner_data',
         refused: 'untrusted',
       },
@@ -167,11 +179,27 @@ function buildReadFileTool(options: ComputerToolOptions): ToolDefinition {
         };
       }
 
+      const parts = collectPageParts(
+        { text: bytes.toString('utf8'), tags: [] },
+        options.fetch.limits.textBytes,
+      );
+
+      const part = input.part ?? 1;
+
+      if (part > parts.length) {
+        return {
+          status: 'error',
+          message: `BAD_PART: the text has ${String(parts.length)} parts, and no part ${String(part)}`,
+        };
+      }
+
       return {
         status: 'ok',
         result: {
           path: input.path,
-          text: bytes.toString('utf8'),
+          text: parts[part - 1] ?? '',
+          part,
+          parts: parts.length,
           isDiskNew: outcome.reply.isDiskNew,
         },
       };
@@ -214,7 +242,7 @@ function buildWriteFileTool(options: ComputerToolOptions, state: ComputerState):
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],
@@ -284,7 +312,7 @@ function buildExportFileTool(options: ComputerToolOptions): ToolDefinition {
     input: z.strictObject({ path: computerInputSchema.path }),
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

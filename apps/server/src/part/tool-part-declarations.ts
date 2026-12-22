@@ -86,6 +86,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         options: parts.get('inputs').options,
         adapter: parts.get('sandbox_adapter'),
         log: parts.get('context').apiContext.log,
+        clock: parts.get('context').apiContext.clock,
       });
 
       parts.find('google_tools')?.bindHTMLReader(webFetch.readHTML);
@@ -104,6 +105,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         adapter: parts.get('sandbox_adapter'),
         log: parts.get('context').apiContext.log,
         definitions: parts.get('context').apiContext.definitions,
+        clock: parts.get('context').apiContext.clock,
       }),
   },
   {
@@ -155,6 +157,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           cleanup: options.cleanup,
           conversionMargin: options.config.wallet?.conversion_margin ?? 0,
           ratesURL: options.config.display?.rates_url ?? null,
+          fetch: options.fetch,
         },
         parts.get('context').apiContext,
       );
@@ -292,6 +295,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           config: options.config,
           context: parts.get('context').apiContext,
           cleanup: options.cleanup,
+          background: options.background,
           log: options.log,
         },
         {
@@ -342,7 +346,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           testTools:
             NIXIE_TEST_BUILD && options.harness !== undefined
               ? testSendKinds.map((kind) =>
-                  buildTestSendTool(kind, { providerURL: options.harness?.providerURL ?? null }),
+                  buildTestSendTool(kind, {
+                    providerURL: options.harness?.providerURL ?? null,
+                    fetch: options.fetch,
+                  }),
                 )
               : [],
           ...(NIXIE_TEST_BUILD && options.harness !== undefined

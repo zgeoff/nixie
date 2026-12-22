@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { buildResticClient } from './restic/build-restic-client';
+import { startRestic } from './start-restic';
 import { createStubRestic } from './test-utils/create-stub-restic';
 import { readBackupJobBundle } from './test-utils/read-backup-job-bundle';
 
@@ -17,8 +18,8 @@ async function setupTest() {
 
   const dataRepository = { repository: join(directory, 'data'), password: 'data-pass' };
   const keyRepository = { repository: join(directory, 'keys'), password: 'key-pass' };
-  const data = buildResticClient({ restic, backendEnv: {} }, dataRepository, 'data');
-  const keys = buildResticClient({ restic, backendEnv: {} }, keyRepository, 'key');
+  const data = buildResticClient({ restic, backendEnv: {}, startRestic }, dataRepository, 'data');
+  const keys = buildResticClient({ restic, backendEnv: {}, startRestic }, keyRepository, 'key');
 
   await data.createRepository();
   await keys.createRepository();
@@ -79,4 +80,11 @@ test('it prints one line of JSON for each snapshot of both repositories', async 
     expect.objectContaining({ repository: 'data', set: 1, kind: 'scheduled', publish: 1 }),
     expect.objectContaining({ repository: 'key', set: 1, kind: 'scheduled', publish: 1 }),
   ]);
+});
+
+test('it keeps the message of each failed invariant in the bundle', async () => {
+  const path = await readBackupJobBundle();
+  const text = await Bun.file(path).text();
+
+  expect(text.includes('var isProduction = false;\nvar prefix = "Invariant failed";')).toBeTrue();
 });

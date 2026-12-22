@@ -100,6 +100,7 @@ test('it stops and drops nothing when a known contact has no place', async () =>
 
   const tables = await ctx.readTables();
 
-  expect(run).rejects.toThrow('has no place');
+  await expect(run).rejects.toThrow('has no place');
+
   expect(tables).toStrictEqual([{ name: 'known_contacts' }, { name: 'places' }]);
 });

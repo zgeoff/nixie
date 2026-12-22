@@ -1,16 +1,19 @@
 import { expect, test } from 'bun:test';
-import { mcpStore } from '../mocks/mcp-store';
-import { store } from '../mocks/store';
+import { mcpStore } from '../test-utils/mocks/mcp-store';
+import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleMcpReturn } from './handle-mcp-return';
 
 async function setupTest() {
   const api = startStubAPI();
+  const sent: string[] = [];
 
   const session = await store.sessions.create({});
 
   return {
     api,
+    sent,
     cookie: `nixie_session=${session.token}`,
     token: session.token,
     handleReturn: (query: string, cookie: string | null) =>
@@ -19,6 +22,11 @@ async function setupTest() {
         new Request(`http://web.test/connections/google/return${query}`, {
           headers: cookie === null ? {} : { cookie },
         }),
+        (url, init) => {
+          sent.push(new URL(url).pathname);
+
+          return sendTestRequest(url, init);
+        },
       ),
   };
 }
@@ -80,4 +88,12 @@ test('it redirects to the servers page when the sign-in finishes', async () => {
     response.headers.get('cache-control'),
     mcpStore.finishes,
   ]).toStrictEqual([303, '/settings/mcp', 'no-store', ['tracker']]);
+});
+
+test('it sends every request through the fetch it is given', async () => {
+  const ctx = await setupTest();
+
+  await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect(ctx.sent).toStrictEqual(['/rpc/mcp/finishSignIn']);
 });

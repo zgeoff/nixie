@@ -1,4 +1,5 @@
 import type { ContractClient, PageData } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { useRef } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { canSendEvent } from './can-send-event';
@@ -18,7 +19,7 @@ export function useSendPageEvent(): (send: PageEventSend) => void {
   const sent = useRef(new Map<string, number[]>());
 
   return (send) => {
-    const nowMs = Date.now();
+    const nowMs = nixie.clock.now();
     const earlier = sent.current.get(send.region) ?? [];
 
     if (!canSendEvent(earlier, nowMs)) {
@@ -26,7 +27,11 @@ export function useSendPageEvent(): (send: PageEventSend) => void {
     }
 
     sent.current.set(send.region, [...earlier.filter((atMs) => nowMs - atMs < 60_000), nowMs]);
-    void sendEvent(nixie.client, send);
+
+    ignoreRejection(
+      sendEvent(nixie.client, send),
+      'the page goes on without an event that did not reach the server',
+    );
   };
 }
 

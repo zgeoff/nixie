@@ -28,7 +28,9 @@ async function setupTest() {
 
   const tls = { key: Bun.file(key), cert: Bun.file(cert) };
   const posted: string[] = [];
+  const refused: string[] = [];
   const driven: { state: BrowserState | null } = { state: null };
+  const quote = Promise.withResolvers<void>();
 
   const otherSite = Bun.serve({
     port: 0,
@@ -93,6 +95,53 @@ async function setupTest() {
         <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
         html,
       ),
+      '/pay-fetch': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        fetch('/refuse-payment', {method: 'POST', body: new FormData(this)}).catch(() => {});
+        this.remove()">${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-beacon': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        navigator.sendBeacon('/refuse-payment', new FormData(this)); this.remove()">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-popup': new Response(
+        `<p>Order total: €8.00</p><form target="_blank" action="/refuse-payment" method="post">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-window': new Response(
+        `<p>Order total: €8.00</p><form target="receipt" action="/refuse-payment" method="post"
+        onsubmit="window.open('about:blank', 'receipt')">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-frame': new Response(
+        `<p>Order total: €8.00</p><iframe name="receipt"></iframe>
+        <form target="receipt" action="/refuse-payment" method="post">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/login-xhr': new Response(
+        `<form onsubmit="event.preventDefault(); const request = new XMLHttpRequest();
+        request.open('POST', '/refuse-login'); request.send(new FormData(this)); this.remove()">
+        <input type="password" name="password"><button>Sign in</button></form>`,
+        html,
+      ),
+      '/other-tab': new Response(
+        `<script>window.channel = new BroadcastChannel('receipts');
+        channel.onmessage = () => fetch('/refuse-other').catch(() => {});</script>`,
+        html,
+      ),
+      '/pay-with-image': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        new BroadcastChannel('receipts').postMessage('update');
+        new Image().src = '/refuse-image'; this.remove()">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
       '/no-total': new Response(
         `<html><title>Checkout</title><body><p>Thanks for shopping</p>
         <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
@@ -138,6 +187,38 @@ async function setupTest() {
         } });</script></body></html>`,
         html,
       ),
+      '/redraws-at-click': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p><p id="s">Shipping: calculating</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form>
+        <script>let isArmed = false; window.presses = 0;
+        window.addEventListener('click', (event) => { if (event.target.closest('button')) window.presses += 1; }, true);
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          if (!isArmed) { isArmed = true; document.getElementById('s').textContent = 'Shipping: €2.00'; }
+        } });</script></body></html>`,
+        html,
+      ),
+      '/recalculates-after-typing': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p><p id="s">Shipping: calculating</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" />
+        <input name="c" autocomplete="cc-csc" oninput="fetch('/slow-quote').then(() => {
+          document.getElementById('s').textContent = 'Shipping: €2.00'; document.querySelector('[name=q]').value = 'ready'; });
+          setTimeout(() => fetch('/release-quote'), 600)" />
+        <input type="hidden" name="q" value="pending" /><button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+
+      // the quote stays in flight until the page asks for its release
+      '/slow-quote': async () => {
+        await quote.promise;
+
+        return new Response('quoted');
+      },
+      '/release-quote': () => {
+        quote.resolve();
+
+        return new Response('released');
+      },
       '/disables-at-click': new Response(
         `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
         <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
@@ -145,6 +226,17 @@ async function setupTest() {
         Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
           isArmed = true; document.getElementById('b').disabled = true;
         } });</script></body></html>`,
+        html,
+      ),
+      '/renames-first-when-marked': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form>
+        <script>const n = document.querySelector('[name=n]');
+        new MutationObserver(() => { if (!n.hasAttribute('data-nixie-fill') || n.disabled) return; n.disabled = true;
+          setTimeout(() => { n.setAttribute('autocomplete', 'name'); n.disabled = false; }, 300); })
+          .observe(n, { attributes: true, attributeFilter: ['data-nixie-fill'] });</script></body></html>`,
         html,
       ),
       '/renames-while-disabled': new Response(
@@ -440,7 +532,17 @@ async function setupTest() {
     extraArgs: ['--ignore-certificate-errors'],
     bankCheck: { settleMs: 300, timeoutMs: 2500 },
     gate: {
-      scan: () => Promise.resolve(),
+      scan: (url) => {
+        const path = new URL(url).pathname;
+
+        if (path.startsWith('/refuse-')) {
+          refused.push(path);
+
+          return Promise.reject(new Error('the request was refused'));
+        }
+
+        return Promise.resolve();
+      },
       scanText: () => Promise.resolve(),
       scanCookies: () => Promise.resolve(),
     },
@@ -560,6 +662,13 @@ async function setupTest() {
     return values.map(String);
   };
 
+  // how many clicks the page saw, which a page in this file counts in `window.presses`
+  const readPresses = async (): Promise<unknown> => {
+    await send({ op: 'takeoverBegin' });
+
+    return driven.state?.tabs.get('t1')?.page.evaluate('window.presses');
+  };
+
   return {
     send,
     sendCancelled,
@@ -569,13 +678,84 @@ async function setupTest() {
     card,
     paymentOrigin,
     posted,
+    refused,
     picked,
     readValues,
+    readPresses,
     site,
     secret,
     driven,
   };
 }
+
+test.each(['/pay-fetch', '/pay-frame', '/pay-beacon', '/pay-popup', '/pay-window'])(
+  'it leaves the payment unconfirmed when a request from %s is refused after filling',
+  async (path) => {
+    const ctx = await setupTest();
+    const page = await ctx.open(path);
+    const reply = await ctx.send(ctx.cardFillRequest(page));
+
+    expect(ctx.refused).toStrictEqual(['/refuse-payment']);
+
+    expect(reply).toStrictEqual({
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'failed',
+      origin: page.origin,
+      hasFilled: true,
+      stoppedAt: 'after_click',
+      report: null,
+    });
+  },
+);
+
+test('it reports a refused sign-in request after the page removes the password field', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login-xhr');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(ctx.refused).toStrictEqual(['/refuse-login']);
+
+  expect(reply).toStrictEqual({
+    kind: 'fill-refused',
+    ok: false,
+    reason: 'failed',
+    origin: page.origin,
+    hasFilled: true,
+    stoppedAt: 'after_click',
+    report: null,
+  });
+});
+
+test('it ignores a refused image and another tab’s refused fetch during a card fill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/other-tab');
+
+  const page = await ctx.open('/pay-with-image');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(ctx.refused.toSorted()).toStrictEqual(['/refuse-image', '/refuse-other']);
+
+  expect(reply).toStrictEqual({
+    kind: 'filled',
+    ok: true,
+    origin: page.origin,
+    page: { url: page.url, status: 200, title: '', text: 'Order total: €8.00', links: [] },
+    filled: ['card_number', 'card_expiry', 'card_code'],
+    isNavigated: false,
+    hasPasswordField: false,
+    hasCardField: false,
+    pageTotal: '8.00 EUR',
+    bankCheck: 'none',
+    report: {
+      url: page.url,
+      frames: [{ origin: page.origin, isAllowed: true }],
+      fields: [],
+      error: null,
+    },
+  });
+});
 
 test('it fills the username and the password, presses submit and reads the page after', async () => {
   const ctx = await setupTest();
@@ -678,6 +858,7 @@ test('it fills nothing when the live origin is not the expected one', async () =
       reason: 'origin_mismatch',
       origin: page.origin,
       hasFilled: false,
+      stoppedAt: 'checks',
       report: null,
     },
     ['|'],
@@ -858,6 +1039,7 @@ test('it refuses a fill for a tab that is gone', async () => {
     reason: 'tab_gone',
     origin: null,
     hasFilled: false,
+    stoppedAt: 'checks',
     report: null,
   });
 });
@@ -1070,12 +1252,12 @@ test('it reads the checkout total from the page', async () => {
   expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: '8.00 EUR' });
 });
 
-test('it reads no total from a price in a symbol that several currencies share', async () => {
+test('it reads a price in bare dollars as the dollar mark, which the declared currency names', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/dollar-total');
   const reply = await ctx.send({ op: 'total', tab: page.tab });
 
-  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: null });
+  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: '8.00 $' });
 });
 
 test('it fills the card, clicks while the total matches and reports the total it read', async () => {
@@ -1115,13 +1297,13 @@ test('it refuses a total that appears after the call found none, and types nothi
   ]);
 });
 
-test('it refuses a total that changed after the fill, clicks nothing and clears the card', async () => {
+test('it refuses a total that changed after the fill as stopped before the press, clicks nothing and clears the card', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/changing');
   const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true, stoppedAt: 'typing' },
     [],
     ['||'],
   ]);
@@ -1148,9 +1330,32 @@ test.each([
   const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: row.reason, hasFilled: true },
+    { kind: 'fill-refused', reason: row.reason, hasFilled: true, stoppedAt: 'click' },
     [],
     ['||'],
+  ]);
+});
+
+test('it presses once, and never again, when the page redraws other text at the click', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/redraws-at-click');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readPresses()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true, stoppedAt: 'click' },
+    [],
+    1,
+  ]);
+});
+
+test('it waits for the page to finish recalculating after the card is typed before it presses', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/recalculates-after-typing');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted]).toMatchObject([
+    { kind: 'filled', isNavigated: true, pageTotal: '8.00 EUR' },
+    ['n=4242424242424242&e=12%2F30&c=737&q=ready'],
   ]);
 });
 
@@ -1187,7 +1392,19 @@ test('it gives no card value to a field that stopped naming its card part while 
   const reply = await ctx.send(ctx.cardFillRequest(page));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true, stoppedAt: 'typing' },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it reports a card fill as unfilled, stopped while typing, when its first field typed nothing', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-first-when-marked');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: false, stoppedAt: 'typing' },
     [],
     ['||'],
   ]);
@@ -1214,7 +1431,7 @@ test('it gives no card value to a field that stopped naming its card part', asyn
   ]);
 });
 
-test('it ends a card fill that cannot type into a later field as a refusal with a report, with no click', async () => {
+test('it ends a card fill whose later field changed its type as a refusal while typing, with no click', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/unfillable-field');
   const reply = await ctx.send(ctx.cardFillRequest(page));
@@ -1224,7 +1441,8 @@ test('it ends a card fill that cannot type into a later field as a refusal with 
       kind: 'fill-refused',
       reason: 'stale_element',
       hasFilled: true,
-      report: { error: expect.stringContaining('the fill threw') },
+      stoppedAt: 'typing',
+      report: { error: null },
     },
     [],
   ]);

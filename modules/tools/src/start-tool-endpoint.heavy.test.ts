@@ -897,7 +897,7 @@ test('it stops listening on the run socket when the run ends', async () => {
 
   await run.stop();
 
-  expect(
+  await expect(
     Bun.fetch('http://localhost/mcp', {
       method: 'POST',
       unix: run.socketPath,
@@ -916,7 +916,7 @@ test('it refuses a second endpoint for a run that has one', async () => {
     model: { model: 'model-a', profile: 'chat-direct' },
   });
 
-  expect(
+  await expect(
     ctx.endpoint.startRun({
       runID: 'run-1',
       thread: 'task-1',

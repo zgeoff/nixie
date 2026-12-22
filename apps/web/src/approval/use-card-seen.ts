@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 import type { StartTimer } from '../utils/start-platform-timer';
@@ -59,7 +60,9 @@ export function useCardSeen(options: CardSeenOptions): RefObject<HTMLElement | n
       state.stopTimer = null;
 
       if (state.isOnScreen && document.visibilityState === 'visible') {
-        state.stopTimer = startTimer(() => void report(), seenAfterMs);
+        state.stopTimer = startTimer(() => {
+          ignoreRejection(report(), 'a failed report runs again when the card next shows');
+        }, seenAfterMs);
       }
     };
 

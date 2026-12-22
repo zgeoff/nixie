@@ -95,6 +95,7 @@ export function withSandboxCounts(
 
       return sandboxes.map((sandbox) => wrap(sandbox));
     },
+    probeSecret: adapter.probeSecret,
     addSecret: adapter.addSecret,
     removeSecret: adapter.removeSecret,
     addImage: adapter.addImage,

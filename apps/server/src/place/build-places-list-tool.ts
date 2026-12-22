@@ -1,4 +1,4 @@
-import { readPlaceRuleLists } from '@heynixie/definitions';
+import { readBlockedPlaces } from '@heynixie/definitions';
 import type { PlaceContext } from '@heynixie/policy/place';
 import { collectPlacesList, placeKeyKinds, placeLevels, readPlaces } from '@heynixie/policy/place';
 import { defineTool, wholeNumber } from '@heynixie/tools/definition';
@@ -17,9 +17,9 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
   return defineTool({
     name: 'place.list',
     description:
-      'Lists the places nixie holds, oldest first, each with its ID, key, trust level and ' +
-      'name, and total, the count of every match. Use it to see what nixie trusts, to check ' +
-      'one place before you ask for more trust, or to find the ID that place.narrow takes. ' +
+      'Lists the places nixie holds, oldest first, each with its ID, key, level and ' +
+      'name, and total, the count of every match. Use it to see which places are known or blocked, ' +
+      'to check one place before you ask to mark it, or to find the ID that place.narrow takes. ' +
       'When nextAfter is present, more places are left.',
     input: z.strictObject({
       trust: z
@@ -77,9 +77,9 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
       const context = readContext();
 
       const stored = await readPlaces(context.log);
-      const lists = await readPlaceRuleLists(context.log.writer.db);
+      const blocked = await readBlockedPlaces(context.log.writer.db);
 
-      const list = collectPlacesList(stored, input, lists);
+      const list = collectPlacesList(stored, input, blocked);
 
       if (list.status === 'unknown_after') {
         return {

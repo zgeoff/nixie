@@ -31,7 +31,7 @@ export function buildUnpinTool(memory: ModelWriteStore & ItemIDStore): ToolDefin
     input: unpinInput,
     output: unpinOutput,
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: [],

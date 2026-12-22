@@ -99,6 +99,7 @@ export function createProcessSandboxAdapter(input: ProcessSandboxOptions): Sandb
       return sandboxes.filter((sandbox) => sandbox !== null);
     },
 
+    probeSecret: () => Promise.resolve(true),
     addSecret: () => Promise.resolve(),
     removeSecret: () => Promise.resolve(),
 

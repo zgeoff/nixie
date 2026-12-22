@@ -19,6 +19,7 @@ interface HeldCall {
   readonly effects: readonly ('coding_start' | 'send' | 'spend')[];
   readonly input: JSONObject;
   readonly cause?: 'always_ask' | 'no_rule';
+  readonly destinations?: readonly string[];
 }
 
 interface OpenCard {
@@ -43,7 +44,7 @@ async function setupTest() {
       Promise.resolve({
         kind: 'ask',
         cause: call.cause ?? 'no_rule',
-        destinations: [],
+        destinations: call.destinations ?? [],
         proposalID: check.proposalID,
         proposal: {
           definitions: api.context.definitions(),
@@ -54,7 +55,7 @@ async function setupTest() {
           effects: call.effects,
           cause: call.cause ?? 'no_rule',
           input: check.arguments,
-          destinations: [],
+          destinations: (call.destinations ?? []).map((value) => ({ value })),
           reopen: { proposalID: check.proposalID, actionID: check.action.action_id },
         },
       });
@@ -208,6 +209,30 @@ async function setupTest() {
       invariant(item, 'the held action opened a card');
 
       return item.proposal;
+    },
+
+    // answers the open card with the Mark known offer it shows
+    approveOpenCardMarkingKnown: async () => {
+      const listed = await client.approvals.listItems();
+
+      const item = listed.items.at(0);
+
+      invariant(item?.body?.place, 'the held action opened a card that offers its place');
+
+      return client.approvals.answerProposal({
+        proposalID: item.proposal.proposalID,
+        actionHash: item.proposal.actionHash,
+        choice: 'approve',
+        markKnown: true,
+        placeHash: item.body.place.hash,
+        clientActionID: crypto.randomUUID(),
+      });
+    },
+
+    readPlaceEntries: async () => {
+      const listed = await client.places.list();
+
+      return listed.places.map((place) => [place.key, place.trust, place.addedBy]);
     },
 
     answerCard: (card: OpenCard, choice: 'approve' | 'decline', clientActionID: string) =>
@@ -378,4 +403,46 @@ test('#approvals.answerProposal reaches the consume commit fault point only afte
   await ctx.approveOpenCard().catch(() => null);
 
   expect(reached.filter((id) => id === 'consume.commit.before')).toStrictEqual([]);
+});
+
+test('#approvals.answerProposal marks the place of the held call known with no passkey, and runs the call', async () => {
+  const ctx = await setupTest();
+
+  const call = {
+    tool: 'coding.spawn',
+    effects: ['coding_start'],
+    input: { name: 'Fix the flaky test', brief: 'Find why it fails.' },
+    destinations: ['studio.test'],
+  } as const;
+
+  const actionID = await ctx.holdRunnerAction(call, ['spawn']);
+  const answered = await ctx.approveOpenCardMarkingKnown();
+
+  expect({
+    state: answered.state,
+    action: await ctx.readAction(actionID),
+    places: await ctx.readPlaceEntries(),
+  }).toStrictEqual({
+    state: 'approved',
+    action: expect.objectContaining({ is_approved: 1 }),
+    places: [['studio.test', 'known', 'card']],
+  });
+});
+
+test('#approvals.answerProposal marks no place when the answer only approves the call', async () => {
+  const ctx = await setupTest();
+
+  const call = {
+    tool: 'coding.spawn',
+    effects: ['coding_start'],
+    input: { name: 'Fix the flaky test', brief: 'Find why it fails.' },
+    destinations: ['studio.test'],
+  } as const;
+
+  await ctx.holdRunnerAction(call, ['spawn']);
+  await ctx.approveOpenCard();
+
+  const places = await ctx.readPlaceEntries();
+
+  expect(places).toStrictEqual([]);
 });

@@ -10,6 +10,9 @@ type CallClearance =
 // What a proxied tool reaches the server through. Every call passes `clear` first, so a call
 // reaches the server only when the newest server listing passed and left the tool exposed.
 export interface ProxyCalls {
+  // the most characters of a tool's text result that the model gets
+  readonly resultTextChars: number;
+
   // may list the server first, when its next try is due
   readonly clear: (tool: string) => Promise<CallClearance>;
 

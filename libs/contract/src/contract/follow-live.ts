@@ -8,12 +8,13 @@ import { sequenceSchema } from './sequence-schema';
 import { signedIn } from './signed-in';
 import { threadSchema } from './thread-schema';
 
-// The page form: opened, then record and changed events. The objects are strict, so a device form
+// Pages opt in to activity for the thread on screen. The objects are strict, so a device form
 // never parses as a page form with its key stripped.
 const pageFormSchema = z.strictObject({
   afterSequence: sequenceSchema.optional(),
   thread: threadSchema.optional(),
   clipPayloads: z.boolean().optional(),
+  activity: z.literal(true).optional(),
 });
 
 // The device form: opened, then device events only.
@@ -24,6 +25,7 @@ const liveEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('opened') }),
   z.object({ kind: z.literal('record'), record: recordSchema }),
   z.object({ kind: z.literal('changed'), topics: changedTopicsSchema }),
+  z.object({ kind: z.literal('activity'), thread: threadSchema, text: z.string().nullable() }),
   z.object({ kind: z.literal('device'), event: deviceEventSchema }),
 ]);
 

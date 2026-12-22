@@ -76,6 +76,7 @@ function readMigrationTemplate(count: number): Promise<string> {
     name: `nixie-db-${String(count)}-migrations`,
     root: repoRoot,
     inputs: ['libs/db/src/**/*', 'bun.lock'],
+    exclude: ['libs/db/src/**/*.test.{ts,tsx}'],
     writeInTempDir: true,
     write: (building) => writeMigratedDB(building, count),
   });

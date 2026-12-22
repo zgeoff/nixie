@@ -9,6 +9,30 @@ import {
 import { replayDecision } from './replay-decision';
 import { toStoredDecision } from './to-stored-decision';
 
+test('it keeps the note effect a historical call supplied when replaying its decision', async () => {
+  const ctx = buildTestDecisionPoint({
+    rules: [
+      buildRuleEntry('archive', { outcome: 'allow', effects: ['note'] }),
+      buildRuleEntry('fallback', { outcome: 'allow' }),
+    ],
+  });
+
+  const call = buildPolicyCall({ effects: ['note'] });
+
+  const original = await ctx.decide(call);
+
+  const replayed = await replayDecision(ctx.replay, {
+    tool: call.tool,
+    input: {},
+    destinations: call.destinations,
+    decision: toStoredDecision(original.decision, call),
+    snapshot: call.snapshot,
+    at: call.at,
+  });
+
+  expect(replayed?.decision.rule?.id).toBe('archive');
+});
+
 test.each([
   ['1', { declaration: null }, {}],
   ['2', {}, { toolList: ['other'] }],

@@ -139,7 +139,11 @@ test('it fails the backup when nixie writes keys.db during each of 5 copies, and
 
   const files = await readdir(ctx.directory);
 
-  expect(backup).rejects.toThrowWithMessage(Error, 'nixie wrote keys.db during each of 5 copies');
+  await expect(backup).rejects.toThrowWithMessage(
+    Error,
+    'nixie wrote keys.db during each of 5 copies',
+  );
+
   expect(files).toIncludeSameMembers(['.copying', 'backup-incomplete']);
 });
 
@@ -158,9 +162,7 @@ test('it refuses a data directory without keys.db, and copies nothing', async ()
     onCopied: () => {},
   });
 
-  await backup.catch(() => {});
-
-  expect(backup).rejects.toThrowWithMessage(
+  await expect(backup).rejects.toThrowWithMessage(
     Error,
     `the data directory ${ctx.dataDir} holds no keys.db`,
   );
@@ -188,7 +190,7 @@ test('it refuses a directory that exists, and leaves its files alone', async () 
 
   const earlier = await Bun.file(join(ctx.directory, 'nixie.db')).text();
 
-  expect(backup).rejects.toThrowWithMessage(
+  await expect(backup).rejects.toThrowWithMessage(
     Error,
     `nixie backs up only into a directory it creates, and ${ctx.directory} exists`,
   );
@@ -281,7 +283,8 @@ test('it leaves its directory marked unfinished when it stops before the checked
 
   const files = await readdir(ctx.directory);
 
-  expect(backup).rejects.toThrowWithMessage(Error, 'EIO: i/o error, rename');
+  await expect(backup).rejects.toThrowWithMessage(Error, 'EIO: i/o error, rename');
+
   expect(files).toIncludeSameMembers(['.copying', 'backup-incomplete']);
 });
 
@@ -300,9 +303,7 @@ test('it refuses a data directory whose restore stopped before it finished, and 
     onCopied: () => {},
   });
 
-  await backup.catch(() => {});
-
-  expect(backup).rejects.toThrowWithMessage(
+  await expect(backup).rejects.toThrowWithMessage(
     Error,
     `a restore of the data directory ${ctx.dataDir} stopped before it finished, so nixie backs up nothing`,
   );

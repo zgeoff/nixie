@@ -35,7 +35,7 @@ test('it keeps waiting when the wall clock jumps past the deadline', async () =>
   expect(state.checks).toBe(3);
 });
 
-test('it rejects once the clock it is given passes the timeout', () => {
+test('it rejects once the clock it is given passes the timeout', async () => {
   const clock = createFakeClock({ startMs: 0 });
 
   const wait = waitForCondition(
@@ -47,11 +47,11 @@ test('it rejects once the clock it is given passes the timeout', () => {
     { timeoutMs: 1000, now: clock.now },
   );
 
-  expect(wait).rejects.toThrowWithMessage(Error, 'condition not met within 1000 ms');
+  await expect(wait).rejects.toThrowWithMessage(Error, 'condition not met within 1000 ms');
 });
 
-test('it rejects when the condition never holds within the timeout', () => {
-  expect(waitForCondition(() => false, { timeoutMs: 20 })).rejects.toThrowWithMessage(
+test('it rejects when the condition never holds within the timeout', async () => {
+  await expect(waitForCondition(() => false, { timeoutMs: 20 })).rejects.toThrowWithMessage(
     Error,
     'condition not met within 20 ms',
   );

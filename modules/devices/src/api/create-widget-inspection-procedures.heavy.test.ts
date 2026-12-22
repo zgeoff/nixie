@@ -231,9 +231,7 @@ test.each(['binary', 'stale file', 'stale revision'])('it refuses a %s request',
       ? ctx.client.devices.readWidget({ widget, revision: old })
       : ctx.client.devices.readWidgetSource(request);
 
-  await result.catch(() => {});
-
-  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  await expect(result).rejects.toMatchObject({ code: 'STALE' });
 });
 
 test('it refuses a standalone screen on all inspection calls', async () => {
@@ -265,7 +263,7 @@ test('it refuses a standalone screen on all inspection calls', async () => {
 
   await Promise.allSettled([list, detail, source]);
 
-  expect(list).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  expect(detail).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  expect(source).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(list).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(detail).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(source).rejects.toMatchObject({ code: 'FORBIDDEN' });
 });

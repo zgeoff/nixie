@@ -3,7 +3,7 @@
 # refuses a FROM that names its image with a variable, so each FROM writes out its version, and the
 # Bun version equals .bun-version.
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS bun
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS bun
 
 # The Python base installs apt and pip in its own layers, and a deletion in a later layer hides their
 # files and still ships them. This stage deletes them, and the last stage copies the whole result

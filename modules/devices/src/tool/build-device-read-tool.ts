@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayout } from '../layout/read-layout';
 import { writeDeviceCopy } from '../record/write-device-copy';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { regionInput } from './region-input';
 
@@ -23,7 +23,8 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       message: z.string().exactOptional(),
     }),
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['read'],
       results: {
         device: 'owner_data',
         region: 'owner_data',

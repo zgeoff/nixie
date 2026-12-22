@@ -53,7 +53,12 @@ test('it reads every section, with the default of each setting the file leaves o
     owner: { name: 'your human' },
     api: { readOnlyTokenHashes: [] },
     agent: { names: [] },
-    compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
+    compaction: {
+      threshold: 0.8,
+      headsUp: 0.7,
+      summaryTokens: 2000,
+      recentTokens: 20_000,
+    },
     sandbox: { adapter: 'imp' },
     imp: {
       url: 'http://127.0.0.1:7070',
@@ -209,7 +214,7 @@ test('it refuses to start with the conversation role unset', async () => {
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\nmodels.roles.conversation: the conversation role is unset, and nixie needs it to start`,
   );
 });
@@ -241,7 +246,7 @@ test.each([
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\n${key}: nixie has no workers, and a started task does their job, so remove this key`,
   );
 });
@@ -357,7 +362,7 @@ test('it refuses to start the imp adapter with the imp section unset', async () 
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\nimp: the imp section is unset, and the imp sandbox adapter needs it`,
   );
 });
@@ -489,7 +494,7 @@ test('it refuses a log level nixie has no name for', async () => {
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\nserver.log_level: Invalid option`,
   );
 });
@@ -522,7 +527,7 @@ test('it refuses a file that holds an unknown key and a bad value, and names onl
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\nserver.log_level: Invalid option`,
   );
 });
@@ -555,7 +560,7 @@ test('it refuses an export title template that holds an unknown placeholder, and
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}:\ndefinitions.export.title: unknown placeholder {verb}; use {skill}, {operation}, {agent}, {owner}, {approval}, {proposal}`,
   );
 });
@@ -565,7 +570,7 @@ test('it refuses a file that is not YAML', async () => {
 
   await writeFile(ctx.path, 'models: [unclosed');
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     `nixie refuses the deployment configuration in ${ctx.path}: it is not YAML`,
   );
 });
@@ -719,7 +724,7 @@ test('it refuses a gmail section outside the google section, and says where it m
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/under google/u);
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/under google/u);
 });
 
 test('it refuses a search section with no credential', async () => {
@@ -740,7 +745,7 @@ test('it refuses a search section with no credential', async () => {
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/search\.credential/u);
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/search\.credential/u);
 });
 
 test('it reads a search section with its credential, and fills no URL or price the file leaves out', async () => {
@@ -784,7 +789,7 @@ test('it refuses a listen section with no credential', async () => {
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/listen\.credential/u);
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/listen\.credential/u);
 });
 
 test('it reads a listen section with its credential, and fills no model, URL or price the file leaves out', async () => {
@@ -828,7 +833,7 @@ test('it refuses a listen call price below what the adapter reserves for a call'
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/listen\.price_micros_per_call/u);
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/listen\.price_micros_per_call/u);
 });
 
 test('it leaves the listen section out of a config that has none', async () => {
@@ -875,7 +880,7 @@ test('it refuses an image profile whose provider no image adapter has, and names
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
     'images.profiles.easel.provider: the provider brushwork is no image provider of this nixie; use one of openai, gemini',
   );
 });
@@ -938,7 +943,11 @@ test('it reads an mcp section with no server as on, with the default listing tim
 
   const config = await loadDeploymentConfig(ctx.path);
 
-  expect(config.mcp).toStrictEqual({ listingTimeoutSeconds: 10, servers: {} });
+  expect(config.mcp).toStrictEqual({
+    listingTimeoutSeconds: 10,
+    resultTextChars: 100_000,
+    servers: {},
+  });
 });
 
 test('it leaves the coding section out of a config that has none', async () => {
@@ -1043,7 +1052,7 @@ test('it refuses a coding section with no atc block', async () => {
     ].join('\n'),
   );
 
-  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/coding\.atc/u);
+  await expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/coding\.atc/u);
 });
 
 test('it reports a key under approvals.lapse_days that names no family, and keeps the default days', async () => {

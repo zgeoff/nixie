@@ -11,9 +11,15 @@ minimumReleaseAge = 604800
 # first-party packages skip the gate; their own dependencies stay behind it.
 # Renovate bumps @zgeoff and @impz packages as soon as they publish, so each
 # one nixie uses needs an entry here, or bun install refuses the bump.
+# @earendil-works/pi-ai 1.11.0 (published 2026-12-21) ages past the gate ~2026-12-28 — remove then (audit-fix)
+# @earendil-works/pi-schema 1.11.0 (published 2026-12-21) ages past the gate ~2026-12-28 — remove then (audit-fix)
+# @earendil-works/pi-telemetry 1.11.0 (published 2026-12-21) ages past the gate ~2026-12-28 — remove then (audit-fix)
 minimumReleaseAgeExcludes = [
   "@atcx/client",
   "@atcx/contract",
+  "@earendil-works/pi-ai",
+  "@earendil-works/pi-schema",
+  "@earendil-works/pi-telemetry",
   "@impz/client",
   "@impz/testing",
   "@wringer/browser",
@@ -30,12 +36,35 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/commitlint-config",
   "@zgeoff/diet",
   "@zgeoff/format-codemod",
+  "@zgeoff/gunshi-schema",
   "@zgeoff/kysely-bun-sqlite",
   "@zgeoff/mcp-auth",
   "@zgeoff/oxlint-config",
   "@zgeoff/rig",
   "@zgeoff/std",
   "@zgeoff/testing",
+  # tsrs 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "tsrs",
+  # @tsrs/win32-x64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/win32-x64",
+  # @tsrs/darwin-x64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/darwin-x64",
+  # @tsrs/win32-arm64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/win32-arm64",
+  # @tsrs/darwin-arm64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/darwin-arm64",
+  # @tsrs/linux-x64-gnu 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/linux-x64-gnu",
+  # @tsrs/linux-x64-musl 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/linux-x64-musl",
+  # @tsrs/linux-arm64-gnu 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/linux-arm64-gnu",
+  # @tsrs/linux-arm64-musl 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@tsrs/linux-arm64-musl",
+  # bun-types 1.5.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "bun-types",
+  # @types/bun 1.5.0 (published 2026-12-19) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@types/bun",
 ]
 
 [test]
@@ -56,8 +85,8 @@ preload = [
   "./libs/testing/src/restore-native-form-data.ts",
   "./libs/testing/src/restore-native-base64.ts",
   "./libs/testing/src/restore-native-web-socket.ts",
-  "./libs/mock-server/src/network.ts",
-  "./apps/web/src/mocks/test-preload.ts",
+  "./testing/mock-server/src/network.ts",
+  "./apps/web/src/test-utils/mocks/test-preload.ts",
   "./modules/definitions/src/mocks/test-preload.ts",
   "./modules/policy/src/mocks/test-preload.ts",
   "./modules/coding/src/mocks/test-preload.ts",

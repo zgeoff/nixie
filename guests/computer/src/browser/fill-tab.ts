@@ -3,6 +3,7 @@ import type {
   ComputerReply,
   ComputerRequest,
   FillRole,
+  FillStage,
 } from '@heynixie/wire/computer';
 import { cardFillRoles } from '@heynixie/wire/computer';
 import type { Frame, JSHandle, Page } from 'playwright-core';
@@ -11,6 +12,7 @@ import { match } from 'ts-pattern';
 import { toSelector } from './act-on-tab';
 import { awaitBankCheck } from './await-bank-check';
 import type { BankCheckTimes } from './await-bank-check';
+import { awaitQuietPage } from './await-quiet-page';
 import { clearCardFields } from './clear-card-fields';
 import { pickCardRoles, toCardToken } from './pick-card-roles';
 import type { FrameFields, RoleAssignment, RolePick } from './pick-field-roles';
@@ -20,9 +22,9 @@ import { readAfter } from './read-after';
 import type { SubmitFacts } from './read-frame-fields';
 import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields';
 import { readPageTotal } from './read-page-total';
-import { refuseFill } from './refuse-fill';
+import { refuseFill, stoppedInChecks } from './refuse-fill';
 import { runSubmitClick } from './run-submit-click';
-import type { FillProgress, Tab } from './types';
+import type { BrowserScanResult, FillProgress, Tab } from './types';
 
 type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 
@@ -46,7 +48,21 @@ export async function fillTab(
   const progress: FillProgress = { hasFilled: false, hasClicked: false };
   const isCard = request.fields.some((field) => isCardRole(field.role));
 
-  const reply = await runFillSafely(id, tab, request, { progress, options, isCard });
+  const scans = new Set<Promise<BrowserScanResult>>();
+
+  tab.fillScans = scans;
+
+  const result = await runFillSafely(id, tab, request, { progress, options, isCard });
+
+  tab.fillScans = null;
+
+  // The page can remove its fields before the server answers a scan of the submission.
+  const verdicts = result.kind === 'filled' ? await Promise.all(scans) : [];
+
+  const reply =
+    result.kind === 'filled' && verdicts.some((reason) => reason !== null)
+      ? refuseFill('failed', result.origin, null, { hasFilled: true, stoppedAt: 'after_click' })
+      : result;
 
   if (isCard && reply.kind === 'fill-refused' && progress.hasFilled) {
     await clearCardFields(tab);
@@ -82,11 +98,24 @@ async function runFillSafely(
     // clears the card and credits the charge, with the report for the failure record
     const reason = run.isCard && !run.progress.hasClicked ? 'stale_element' : 'failed';
 
-    return refuseFill(reason, toOrigin(tab.page.url()), report, run.progress.hasFilled);
+    return refuseFill(reason, toOrigin(tab.page.url()), report, {
+      hasFilled: run.progress.hasFilled,
+      stoppedAt: pickThrownStage(run.progress),
+    });
   }
 }
 
 const actionTimeoutMs = 10_000;
+
+interface FillGuard {
+  readonly expectOrigin: string;
+
+  // the origins a control's frame may have: the page's own, and for a card its payment frames
+  readonly allowedOrigins: readonly string[];
+  readonly expectURL: string;
+  readonly selector: string;
+  readonly submit: SubmitFacts;
+}
 
 async function runFill(
   id: string,
@@ -108,15 +137,15 @@ async function runFill(
   const liveOrigin = toOrigin(liveURL);
 
   if (liveOrigin !== request.expectOrigin) {
-    return refuseFill('origin_mismatch', liveOrigin, null, false);
+    return refuseFill('origin_mismatch', liveOrigin, null, stoppedInChecks);
   }
 
   if (liveURL !== request.expectURL) {
-    return refuseFill('page_changed', liveOrigin, null, false);
+    return refuseFill('page_changed', liveOrigin, null, stoppedInChecks);
   }
 
   if (submit === null) {
-    return refuseFill('stale_element', liveOrigin, null, false);
+    return refuseFill('stale_element', liveOrigin, null, stoppedInChecks);
   }
 
   const picked = pickRoles(request, { frames, liveURL, liveOrigin, submit, isCard: run.isCard });
@@ -124,11 +153,11 @@ async function runFill(
   const allowedOrigins = run.isCard ? [liveOrigin, ...pickedOrigins] : [liveOrigin];
 
   if (picked.refusal === 'cross_origin_submit') {
-    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, stoppedInChecks);
   }
 
   if (submit.formAction !== null && !allowedOrigins.includes(submit.formAction)) {
-    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, stoppedInChecks);
   }
 
   const isNewMissing =
@@ -136,7 +165,7 @@ async function runFill(
     !picked.assignments.some((assignment) => assignment.role === 'new_password');
 
   if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing) {
-    return refuseFill('no_field', liveOrigin, picked.report, false);
+    return refuseFill('no_field', liveOrigin, picked.report, stoppedInChecks);
   }
 
   // a card fill checks the total even when the call found none, so a total that appears by now
@@ -145,7 +174,7 @@ async function runFill(
     const total = await readPageTotal(tab);
 
     if (total !== request.submit.expectTotal) {
-      return refuseFill('total_changed', liveOrigin, picked.report, false);
+      return refuseFill('total_changed', liveOrigin, picked.report, stoppedInChecks);
     }
   }
 
@@ -153,18 +182,20 @@ async function runFill(
     try {
       await run.options.askCardFramesPicked(id, allowedOrigins);
     } catch {
-      return refuseFill('failed', liveOrigin, picked.report, false);
+      return refuseFill('failed', liveOrigin, picked.report, stoppedInChecks);
     }
   }
 
+  const guard: FillGuard = {
+    expectOrigin: request.expectOrigin,
+    allowedOrigins,
+    expectURL: request.expectURL,
+    selector,
+    submit,
+  };
+
   const staleReason = await fillAssignments(page, picked.assignments, request.fields, {
-    guard: {
-      expectOrigin: request.expectOrigin,
-      allowedOrigins,
-      expectURL: request.expectURL,
-      selector,
-      submit,
-    },
+    guard,
     progress,
     onFilling: () => {
       tab.holdsCard ||= run.isCard;
@@ -172,13 +203,21 @@ async function runFill(
   });
 
   if (staleReason !== null) {
-    return refuseFill(staleReason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(staleReason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: 'typing',
+    });
   }
 
-  // the click waits for the control to take a click, and the page may recalculate in that wait, so
-  // wait for it first and read the total after
-  if (run.isCard) {
-    await page.locator(selector).click({ trial: true, timeout: actionTimeoutMs });
+  // a checkout recalculates after the card is typed, so a card fill waits for the page to go quiet
+  // and checks the page again before it arms the click
+  const settledReason = run.isCard ? await readSettledReason(tab, guard) : null;
+
+  if (settledReason !== null) {
+    return refuseFill(settledReason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: 'typing',
+    });
   }
 
   const clicked = await runSubmitClick(tab, {
@@ -190,7 +229,10 @@ async function runFill(
   });
 
   if (clicked.kind === 'refused') {
-    return refuseFill(clicked.reason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(clicked.reason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: clicked.isPressed ? 'click' : 'typing',
+    });
   }
 
   const pageTotal = clicked.pageTotal;
@@ -260,16 +302,6 @@ const fillMark = 'data-nixie-fill';
 
 type StaleReason = 'origin_mismatch' | 'page_changed' | 'stale_element';
 
-interface FillGuard {
-  readonly expectOrigin: string;
-
-  // the origins a control's frame may have: the page's own, and for a card its payment frames
-  readonly allowedOrigins: readonly string[];
-  readonly expectURL: string;
-  readonly selector: string;
-  readonly submit: SubmitFacts;
-}
-
 interface FillChecks {
   readonly guard: FillGuard;
   readonly progress: FillProgress;
@@ -323,13 +355,13 @@ async function fillAssignments(
         return refusal;
       }
 
-      checks.progress.hasFilled = true;
-
       checks.onFilling();
 
       const value = pickValue(values, assignment.role);
 
       if (cardToken === null) {
+        checks.progress.hasFilled = true;
+
         await frame
           .locator(`[${fillMark}="${String(index)}"]`)
           .fill(value, { timeout: actionTimeoutMs });
@@ -474,7 +506,17 @@ async function writeCardPart(
     undefined,
   );
 
+  const hadFilled = checks.progress.hasFilled;
+
+  // a value can land even when the call throws, so the fill counts as filled from here
+  checks.progress.hasFilled = true;
+
   const written = await runWrite(write, part.value);
+
+  // the script gives any other answer before it sets the value, so this part typed nothing
+  if (written !== 'written') {
+    checks.progress.hasFilled = hadFilled;
+  }
 
   return match(written)
     .with('written', () => null)
@@ -492,16 +534,14 @@ function buildEditableScript(index: number): string {
 
 // A function the frame calls with the value. It writes the value through the field's own setter and
 // sends the events typing sends, only while the field is marked, editable and names its card part.
-// A field whose type changed throws, as a fill into it does.
+// A field whose type changed gets nothing. Every answer but `written` comes before the setter runs.
 function buildWriteScript(part: CardPart, allowedOrigins: readonly string[]): string {
   return `(value) => {
   if (!${JSON.stringify(allowedOrigins)}.includes(location.origin)) return 'other_origin';
   const el = document.querySelector('[${fillMark}="${String(part.index)}"]');
   if (!el || el.disabled || el.readOnly || !${buildTokenTest(part.cardToken)}) return 'gone';
   const type = String(el.getAttribute('type') || 'text').trim().replace(/\\s+/g, ' ').slice(0, 80);
-  if (el.tagName === 'INPUT' && type !== ${JSON.stringify(part.assignment.type)}) {
-    throw new Error('the field changed its type');
-  }
+  if (el.tagName === 'INPUT' && type !== ${JSON.stringify(part.assignment.type)}) return 'type_changed';
   const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype
     : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   el.focus();
@@ -521,4 +561,33 @@ async function runWrite(
   } finally {
     await write.dispose();
   }
+}
+
+// Waits for the submit control to show and enable and for the page to go quiet, then checks the
+// page, the control and its form again, so a page that changed in the wait gets no click. A trial
+// click would send the page a real click event, so the wait reads the control instead.
+async function readSettledReason(tab: Tab, guard: FillGuard): Promise<StaleReason | null> {
+  await tab.page.waitForFunction(buildEnabledScript(guard.selector), undefined, {
+    timeout: actionTimeoutMs,
+  });
+
+  await awaitQuietPage(tab);
+
+  return readStaleReason(tab.page, guard, null);
+}
+
+function buildEnabledScript(selector: string): string {
+  return `(() => {
+  const el = document.querySelector(${JSON.stringify(selector)});
+  return !!el && !el.disabled && el.getClientRects().length > 0;
+})()`;
+}
+
+// A throw once the press began counts as after the click, because the press may have gone out
+function pickThrownStage(progress: FillProgress): FillStage {
+  if (progress.hasClicked) {
+    return 'after_click';
+  }
+
+  return progress.hasFilled ? 'typing' : 'checks';
 }

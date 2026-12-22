@@ -8,12 +8,15 @@ import { readPageFile } from './read-page-file';
 
 // the page sets this flag on `window` once its text has fitted its regions
 const readyFlag = '__nixieReady';
-const readyTimeoutMs = 10_000;
+const defaultReadyTimeoutMs = 10_000;
 
 // Opens the request's files as a page at the screen's CSS size and pixel ratio, in a browser that
 // starts on an empty profile and fetches nothing, and returns a picture of the page that is exactly
 // the request's width and height in pixels.
-export async function drawPicture(request: RenderRequest): Promise<RenderReply> {
+export async function drawPicture(
+  request: RenderRequest,
+  readyTimeoutMs = defaultReadyTimeoutMs,
+): Promise<RenderReply> {
   const profile = await mkdtemp(join(tmpdir(), 'nixie-render-'));
 
   const refused: string[] = [];
@@ -74,9 +77,13 @@ export async function drawPicture(request: RenderRequest): Promise<RenderReply> 
 
       await page.goto(`${renderOrigin}${renderEntryPath}`, { waitUntil: 'load' });
 
-      await page.waitForFunction(`window.${readyFlag} === true`, undefined, {
-        timeout: readyTimeoutMs,
-      });
+      try {
+        await page.waitForFunction(`window.${readyFlag} === true`, undefined, {
+          timeout: readyTimeoutMs,
+        });
+      } catch (error) {
+        throw errors.length === 0 ? error : new Error(errors.join('\n'), { cause: error });
+      }
 
       // A page's script may draw on the frame after the load, so the picture waits for 2 frames
       await page.evaluate(

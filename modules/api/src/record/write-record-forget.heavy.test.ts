@@ -213,9 +213,7 @@ test('it leaves the forget begun with the key gone when the cleanup after the ke
     sequence: sent.sequence,
   });
 
-  await Promise.allSettled([failed]);
-
-  expect(failed).rejects.toThrow('crash at erasure.keys_removed');
+  await expect(failed).rejects.toThrow('crash at erasure.keys_removed');
 
   const [message, ...after] = await ctx.readRecordsAfter(sent.sequence);
 
@@ -916,7 +914,5 @@ test('it forgets the proposal of a screen click, so its picture can no longer be
 
   const read = client.approvals.readImage({ imageID: pictureID });
 
-  await Promise.allSettled([read]);
-
-  expect(read).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
+  await expect(read).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
 });

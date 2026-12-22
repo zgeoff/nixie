@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -15,12 +16,19 @@ test('it wakes the conversation for a message written just before nixie died, an
   await first.ready;
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await first.request('arm', { point: 'inbox.write.after', workID: 'conversation' });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Are you there?' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Are you there?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('inbox.write.after', 'conversation');
   await first.kill();
@@ -140,7 +148,10 @@ test('it wakes the conversation for an action outcome written just before nixie 
     gate: delivery.promise,
   });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'action.attempt_started' && record.thread === 'conversation',

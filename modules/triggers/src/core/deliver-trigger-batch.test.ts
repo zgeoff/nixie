@@ -463,7 +463,8 @@ test('it commits nothing when the definition has no task', async () => {
   const records = await ctx.readTriggerRecords();
   const rows = await readTestTriggerRows(ctx);
 
-  expect(delivery).rejects.toThrow(/no task/u);
+  await expect(delivery).rejects.toThrow(/no task/u);
+
   expect(records.map((record) => record.kind)).toStrictEqual(['trigger.armed']);
   expect(rows.keys).toStrictEqual([]);
 });

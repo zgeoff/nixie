@@ -91,7 +91,8 @@ test('it leaves the replacing marker when it stops before the rename', async () 
 
   const state = await readRestoreState(localDataStorage.files, ctx.dataDir);
 
-  expect(write).rejects.toThrowWithMessage(Error, 'EIO: i/o error, rename');
+  await expect(write).rejects.toThrowWithMessage(Error, 'EIO: i/o error, rename');
+
   expect(state).toStrictEqual({ state: 'replacing' });
 });
 
@@ -114,7 +115,11 @@ test('it refuses a move from no marker to holding', async () => {
 
   const files = await readdir(ctx.dataDir);
 
-  expect(write).rejects.toThrowWithMessage(Error, /a restore never moves from none to holding/u);
+  await expect(write).rejects.toThrowWithMessage(
+    Error,
+    /a restore never moves from none to holding/u,
+  );
+
   expect(files).toStrictEqual([]);
 });
 
@@ -157,9 +162,7 @@ test('it fails before a restore moves on when the emptied holding marker cannot 
     { state: 'replacing' },
   );
 
-  await write.catch(() => {});
-
-  expect(write).rejects.toThrowWithMessage(Error, 'EIO: i/o error, fsync');
+  await expect(write).rejects.toThrowWithMessage(Error, 'EIO: i/o error, fsync');
 });
 
 test('it moves from holding to none', async () => {

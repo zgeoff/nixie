@@ -1,9 +1,9 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mcpStore } from '../mocks/mcp-store';
-import { publishMockChanged } from '../mocks/mock-live';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mcpStore } from '../test-utils/mocks/mcp-store';
+import { publishMockChanged } from '../test-utils/mocks/mock-live';
 import { renderRoute } from '../test-utils/render-route';
 
 async function setupTest() {

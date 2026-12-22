@@ -2,7 +2,7 @@ import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { ruleContextSchema } from '../rule/rule-contexts';
 import { ruleSources } from '../rule/rule-sources';
-import { effectNames } from '../utils/effect-names';
+import { storedEffectNames } from '../utils/effect-names';
 
 const ruleSchema = z.object({ hash: z.string() });
 
@@ -19,7 +19,7 @@ export const actionProposedCodec = defineRecordCodec(
     shortID: z.string(),
     callSequence: z.number(),
     tool: z.string(),
-    effects: z.enum(effectNames).array(),
+    effects: z.enum(storedEffectNames).array(),
     actionHash: z.string(),
     cause: z.enum([
       'direct_request',

@@ -11,6 +11,7 @@ export interface SandboxKindRule {
 
 const coreSandboxKinds: Readonly<Record<CoreSandboxKind, SandboxKindRule>> = {
   conversation: { egress: 'none', hasModelGrant: true, toolRoute: true },
+  activity: { egress: 'none', hasModelGrant: true, toolRoute: false },
   checker: { egress: 'none', hasModelGrant: true, toolRoute: false },
   worker: { egress: 'none', hasModelGrant: true, toolRoute: true },
   code_run: { egress: 'none', hasModelGrant: false, toolRoute: false },

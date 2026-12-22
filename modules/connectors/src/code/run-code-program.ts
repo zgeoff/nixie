@@ -1,5 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { ExecResult, MemoryKillRead, Sandbox } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { CodeRunInput } from './code-run-input';
 import { codeRunLimits } from './code-run-limits';
@@ -126,7 +127,10 @@ async function runProgramWithinWallTime(
 
   const state: WallTimeState = { didStop: false };
 
-  void stopAtWallTime(target, timer.signal, state);
+  ignoreRejection(
+    stopAtWallTime(target, timer.signal, state),
+    'the timer only sleeps, and an aborted sleep resolves',
+  );
 
   try {
     const exit = await target.sandbox.exec(

@@ -14,13 +14,14 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const templates: string[] = [];
+  const templates = new Set<string>();
+
   const runID = crypto.randomUUID();
 
   // the kit keeps every template in one folder, so each test names its own and removes it after
   onTestFinished(() =>
     Promise.all(
-      templates.flatMap((template) => [
+      [...templates].flatMap((template) => [
         rm(template, { recursive: true, force: true }),
         rm(`${template}.used`, { force: true }),
       ]),
@@ -31,7 +32,7 @@ async function setupTest() {
     createTemplate: async (options: TestTemplateOptions) => {
       const template = await readTestTemplate({ ...options, name: `${options.name}-${runID}` });
 
-      templates.push(template);
+      templates.add(template);
 
       return template;
     },
@@ -39,8 +40,63 @@ async function setupTest() {
     copyDirectory: (from: string, to: string) => cp(from, to, { recursive: true }),
   };
 
-  return { dataDir: join(directory, 'data'), otherDir: join(directory, 'other'), io };
+  const readFixtureTemplate = () =>
+    createMigratedTemplate({
+      startWriter,
+      createTemplate: (options) =>
+        io.createTemplate({
+          ...options,
+          root: directory,
+          write: (building) => writeFile(join(building, 'fixture'), 'ready'),
+        }),
+    });
+
+  return {
+    dataDir: join(directory, 'data'),
+    otherDir: join(directory, 'other'),
+    io,
+    directory,
+    readFixtureTemplate,
+  };
 }
+
+test.each(['libs/db/src/migrations/0001-garden.test.ts', 'modules/log/src/writer/open.test.ts'])(
+  'it reuses the migrated template after editing %s',
+  async (file) => {
+    const ctx = await setupTest();
+
+    const path = join(ctx.directory, file);
+
+    await Bun.write(path, 'first');
+
+    const first = await ctx.readFixtureTemplate();
+
+    await Bun.write(path, 'other');
+
+    const second = await ctx.readFixtureTemplate();
+
+    expect(second).toBe(first);
+  },
+);
+
+test.each(['libs/db/src/migrations/0001-garden.ts', 'modules/log/src/writer/open.ts'])(
+  'it rebuilds the migrated template after editing %s',
+  async (file) => {
+    const ctx = await setupTest();
+
+    const path = join(ctx.directory, file);
+
+    await Bun.write(path, 'first');
+
+    const first = await ctx.readFixtureTemplate();
+
+    await Bun.write(path, 'other');
+
+    const second = await ctx.readFixtureTemplate();
+
+    expect(second).not.toBe(first);
+  },
+);
 
 test('it writes a data directory that a writer opens with no migration left to run', async () => {
   const ctx = await setupTest();
@@ -91,7 +147,7 @@ test('it gives each data directory files of its own that a change to the other l
 test('it fails when the writer cannot open the folder it migrates', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     writeMigratedData(ctx.dataDir, {
       ...ctx.io,
       startWriter: (options) => startWriter({ ...options, dataDir: join(options.dataDir, 'gone') }),

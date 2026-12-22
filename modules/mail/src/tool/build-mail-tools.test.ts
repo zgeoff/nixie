@@ -119,11 +119,16 @@ test('#mail.read opens a mail and marks it read', async () => {
     result: {
       from: matchOutsideText('hello@library.example.org'),
       to: [matchOutsideText('assistant@nixie.example.org')],
+      toTotal: 1,
       cc: [],
+      ccTotal: 0,
       subject: matchOutsideText('Your loan'),
       thread: received.threadShortID,
       text: matchOutsideText('Due on Friday.'),
+      part: 1,
+      parts: 1,
       attachments: [],
+      attachmentsTotal: 0,
     },
     record: {
       from: 'hello@library.example.org',
@@ -132,7 +137,10 @@ test('#mail.read opens a mail and marks it read', async () => {
       subject: 'Your loan',
       thread: received.threadShortID,
       text: 'Due on Friday.',
+      part: 1,
+      parts: 1,
       attachments: [],
+      attachmentsTotal: 0,
     },
   });
 
@@ -427,6 +435,96 @@ test('#mail.read numbers each link of the text as an ID of the session, and numb
   );
 
   expect([first, second]).toMatchObject([{ result: { text } }, { result: { text } }]);
+});
+
+test('#mail.read returns a long text in parts', async () => {
+  const ctx = await setupTest();
+
+  const line = `${'x'.repeat(9999)}\n`;
+
+  const received = await ctx.receive('hello@library.example.org', 'Long', line.repeat(3));
+  const first = await ctx.callTool('mail.read', { message: received.shortID });
+  const second = await ctx.callTool('mail.read', { message: received.shortID, part: 2 });
+
+  expect(first).toMatchObject({
+    status: 'ok',
+    result: { part: 1, parts: 2, text: matchOutsideText(`${line}${line}`) },
+  });
+
+  expect(second).toMatchObject({
+    status: 'ok',
+    result: { part: 2, parts: 2, text: matchOutsideText('x'.repeat(9999)) },
+  });
+});
+
+test('#mail.read refuses a part past the last', async () => {
+  const ctx = await setupTest();
+  const received = await ctx.receive('hello@library.example.org', 'Long', 'x'.repeat(10_001));
+  const opened = await ctx.callTool('mail.read', { message: received.shortID, part: 3 });
+
+  expect(opened).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_PART') });
+});
+
+test('#mail.read leaves a mail unread when the part it asks for does not exist', async () => {
+  const ctx = await setupTest();
+  const received = await ctx.receive('hello@library.example.org', 'Short', 'Due on Friday.');
+
+  await ctx.callTool('mail.read', { message: received.shortID, part: 5 });
+
+  const unread = await ctx.callTool('mail.list', { unread: true });
+
+  expect(unread).toMatchObject({
+    status: 'ok',
+    result: { mails: [{ subject: matchOutsideText('Short') }] },
+  });
+});
+
+test('#mail.read lists the first 50 attachments of a long list with its total', async () => {
+  const ctx = await setupTest();
+
+  const attachments = Array.from({ length: 60 }, (_, index) => ({
+    name: `${'n'.repeat(184)}${String(index)}.txt`,
+    content: new Uint8Array(1),
+  }));
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject: 'Files',
+    text: 'See the files.',
+    attachments,
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: { attachments: expect.toBeArrayOfSize(50), attachmentsTotal: 60 },
+  });
+});
+
+test('#mail.read shows the first 50 addresses of a long list with its total', async () => {
+  const ctx = await setupTest();
+
+  const addresses = Array.from({ length: 60 }, (_, index) => `guest${String(index)}@x.example.org`);
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    to: addresses.join(', '),
+    subject: 'Party',
+    text: 'Come.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: {
+      to: addresses.slice(0, 50).map((address) => matchOutsideText(address)),
+      toTotal: 60,
+      cc: [],
+      ccTotal: 0,
+    },
+  });
 });
 
 test('it registers every tool of the module, so each result field has a source', async () => {
@@ -743,4 +841,83 @@ test('#mail.list finds an HTML-only mail by a word of its HTML', async () => {
   const listed = await ctx.callTool('mail.list', { text: '482913' });
 
   expect(listed).toMatchObject({ status: 'ok', result: { mails: [{ unread: true }] } });
+});
+
+test('#mail.read cuts a huge sender, recipient and subject to 1,000 characters', async () => {
+  const ctx = await setupTest();
+
+  const sender = `${'a'.repeat(5000)}@x.example.org`;
+  const recipient = `${'b'.repeat(5000)}@x.example.org`;
+  const cutSender = `${'a'.repeat(999)}…`;
+  const cutRecipient = `${'b'.repeat(999)}…`;
+  const cutSubject = `${'S'.repeat(999)}…`;
+
+  const received = await seedReceivedMail(ctx, {
+    from: sender,
+    to: recipient,
+    subject: 'S'.repeat(5000),
+    text: 'Hi.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: {
+      from: matchOutsideText(cutSender),
+      to: [matchOutsideText(cutRecipient)],
+      subject: matchOutsideText(cutSubject),
+    },
+    record: { from: cutSender, to: [cutRecipient], subject: cutSubject },
+  });
+});
+
+test('#mail.read keeps an emoji whole when the subject cut falls inside it', async () => {
+  const ctx = await setupTest();
+
+  const subject = `${'S'.repeat(998)}😀${'S'.repeat(10)}`;
+  const cutSubject = `${'S'.repeat(998)}…`;
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject,
+    text: 'Hi.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { subject: cutSubject } });
+});
+
+test('#mail.read ends the text with a line when the sandbox cut the HTML text short', async () => {
+  const ctx = await setupTest();
+
+  const html = '<p>Long mail</p>';
+
+  ctx.html.answer(html, {
+    kind: 'page',
+    url: 'about:blank',
+    status: 200,
+    contentType: 'text/html',
+    text: 'Long mail',
+    links: [],
+    isTruncated: true,
+    blocked: null,
+    retryAfterMs: null,
+    isGated: false,
+  });
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject: 'Long',
+    text: '',
+    html,
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    record: { text: 'Long mail\n\n[the rest of the mail could not be read]' },
+  });
 });

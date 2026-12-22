@@ -66,7 +66,5 @@ test('it throws when no task is claimable', async () => {
     Promise.resolve({ next: 'wait', records: [], acknowledged: [] }),
   );
 
-  await run.catch(() => {});
-
-  expect(run).rejects.toThrowWithMessage(Error, 'the conversation had no work to claim');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the conversation had no work to claim');
 });

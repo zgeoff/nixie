@@ -7,6 +7,7 @@ import {
   startE2ENixie,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 
 async function setupTest() {
@@ -52,10 +53,13 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
     },
   });
 
-  void first.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Email sam@example.org the plum notes, subject Plum notes.',
-  });
+  ignoreRejection(
+    first.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Email sam@example.org the plum notes, subject Plum notes.',
+    }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('attempt.result.before');
 

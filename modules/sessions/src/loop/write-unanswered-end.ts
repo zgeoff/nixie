@@ -1,3 +1,4 @@
+import type { RecordInput } from '@heynixie/log/records';
 import type { ModelCallUsage } from '@heynixie/wire/loop';
 import { match } from 'ts-pattern';
 import type { RequestEnd } from './run-loop-request';
@@ -8,11 +9,12 @@ import { writeRequestEnd } from './write-request-end';
 export type UnansweredEnd = Exclude<RequestEnd, { readonly kind: 'answer' }>;
 
 // Stores the end of a request that no message answered, with the usage the guest reported, or none
-// when it reported none.
+// when it reported none. The records of `beside` go in the same transaction.
 export async function writeUnansweredEnd(
   loop: LoopStep,
   sent: SentRequest,
   end: UnansweredEnd,
+  beside: readonly RecordInput[] = [],
 ): Promise<void> {
   const fields = match(end)
     .with({ kind: 'aborted' }, (aborted) => ({
@@ -33,7 +35,7 @@ export async function writeUnansweredEnd(
     }))
     .exhaustive();
 
-  await writeRequestEnd(loop, sent.request, fields);
+  await writeRequestEnd(loop, sent.request, fields, beside);
 }
 
 function toUsageField(usage: ModelCallUsage | undefined): { readonly usage?: ModelCallUsage } {

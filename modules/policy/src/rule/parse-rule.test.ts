@@ -1,6 +1,22 @@
 import { expect, test } from 'bun:test';
 import { parseRule } from './parse-rule';
 
+test('it reads the retired note effect in stored rules and exceptions', () => {
+  const rule = parseRule({
+    id: 'archive',
+    outcome: 'allow',
+    effects: ['note'],
+    except: [{ effects: ['note'] }],
+  });
+
+  expect(rule).toStrictEqual({
+    id: 'archive',
+    outcome: 'allow',
+    effects: ['note'],
+    except: [{ effects: ['note'] }],
+  });
+});
+
 test('it parses a stored rule into its form', () => {
   const rule = parseRule({ id: 'allow-reads', outcome: 'allow', effects: ['read', 'fetch'] });
 

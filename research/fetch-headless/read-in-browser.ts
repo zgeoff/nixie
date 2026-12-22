@@ -23,10 +23,10 @@ const elapsed = () => Math.round(performance.now() - started);
 // memory.peak counts the page cache that reading Chromium's files fills, so a sampler also keeps
 // the peak of anonymous memory, the part a fetch cannot give back
 const anon = { peakMiB: 0 };
-const sampler = setInterval(() => {
-  void readAnonMemoryMiB().then((mib) => {
-    anon.peakMiB = Math.max(anon.peakMiB, mib ?? 0);
-  });
+const sampler = setInterval(async () => {
+  const mib = await readAnonMemoryMiB();
+
+  anon.peakMiB = Math.max(anon.peakMiB, mib ?? 0);
 }, 200);
 
 const proxy = await startCheckingProxy([]);
@@ -39,7 +39,7 @@ const documents: { status: number; mitigated: string | null; atMs: number }[] = 
 // the one result line a read prints, from its poll or from its deadline, whichever comes first
 const output = { printed: false };
 
-setTimeout(() => void stopAtDeadline(), deadlineMs + graceMs);
+setTimeout(stopAtDeadline, deadlineMs + graceMs);
 
 const userAgent = getUserAgent(variant);
 const context = await browser.newContext({

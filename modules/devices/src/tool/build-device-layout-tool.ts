@@ -5,9 +5,9 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import type { ParsedLayout } from '../layout/parse-layout';
 import { parseLayout } from '../layout/parse-layout';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { pickLayoutRefusal } from './pick-layout-refusal';
 import { refuseDevice } from './refuse-device';
 import { writeLayout } from './write-layout';
@@ -89,7 +89,8 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
     input: layoutInput,
     output: layoutOutput,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       results: {
         device: 'owner_data',
         regions: 'owner_data',

@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import { labelAfter } from '../label-after';
 
 export interface RunningCall {
@@ -29,7 +30,10 @@ export async function waitForRunningCalls(calls: RunningCalls): Promise<boolean>
   const unfinished = new Set(waiting);
 
   for (const call of waiting) {
-    void dropWhenEnded(unfinished, call);
+    ignoreRejection(
+      dropWhenEnded(unfinished, call),
+      'the wait below awaits the end of the same call',
+    );
   }
 
   const allEnded = Promise.all(waiting.map((call) => call.ended));

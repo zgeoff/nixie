@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
-import { store } from '../mocks/store';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';
@@ -182,7 +182,27 @@ test('it shows the rule on the card before an always allow, then the notice with
   await ctx.openLine('Send the tide table to harbour.');
 
   await ctx.waitForPage(
-    `document.body.innerText.includes('Always allow adds this rule: Allow mail.send to harbour@example.org or marina@example.org.')`,
+    `document.querySelector('details[aria-label="Remember a permission"] > summary')?.textContent === 'Remember a permission'`,
+  );
+
+  const isPreviewShown = await ctx.view.evaluate(
+    `document.body.innerText.includes('Allow mail.send to harbour@example.org or marina@example.org.')`,
+  );
+
+  expect(isPreviewShown).toBeFalse();
+
+  await ctx.view.evaluate(
+    `document.querySelector('details[aria-label="Remember a permission"] > summary').scrollIntoView({ block: 'center' })`,
+  );
+
+  await ctx.view.click('details[aria-label="Remember a permission"] > summary');
+
+  await ctx.waitForPage(
+    `document.body.innerText.includes('Allow mail.send to harbour@example.org or marina@example.org.')`,
+  );
+
+  await ctx.view.evaluate(
+    `document.querySelector('button[name="always_allow"]').scrollIntoView({ block: 'center' })`,
   );
 
   await ctx.view.click('button[name="always_allow"]');

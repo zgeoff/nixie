@@ -28,6 +28,7 @@ test('it refuses a move of an owner item through a tool that only the grant give
 
   const recalled = await memory.store.recall({ itemIDs: [item.itemID], includeHistory: true });
 
-  expect(move).rejects.toThrow(SelfNoteError);
+  await expect(move).rejects.toThrow(SelfNoteError);
+
   expect(recalled.items).toMatchObject([{ topic: 'home', labelHistory: [{ revision: 1 }] }]);
 });

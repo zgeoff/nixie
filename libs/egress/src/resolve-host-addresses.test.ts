@@ -7,8 +7,8 @@ test('it returns every address of a host name', async () => {
   expect(addresses).toIncludeAnyMembers(['127.0.0.1', '::1']);
 });
 
-test('it rejects a host name that does not resolve', () => {
-  expect(resolveHostAddresses('nothing.invalid')).rejects.toThrow();
+test('it rejects a host name that does not resolve', async () => {
+  await expect(resolveHostAddresses('nothing.invalid')).rejects.toThrow();
 });
 
 test('it asks for the IPv6 records of a host that the system lookup finds no address for', async () => {
@@ -22,10 +22,10 @@ test('it asks for the IPv6 records of a host that the system lookup finds no add
   expect(addresses).toStrictEqual(['2606:4700::1111']);
 });
 
-test('it rejects a host that has neither a lookup answer nor IPv6 records', () => {
+test('it rejects a host that has neither a lookup answer nor IPv6 records', async () => {
   const notFound = Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
 
-  expect(
+  await expect(
     resolveHostAddresses('maps.test', {
       readAddresses: () => Promise.reject(notFound),
       readIPv6Records: () => Promise.reject(notFound),
@@ -33,10 +33,10 @@ test('it rejects a host that has neither a lookup answer nor IPv6 records', () =
   ).rejects.toThrow('not found');
 });
 
-test('it rejects a lookup failure that no missing address explains, without asking for IPv6 records', () => {
+test('it rejects a lookup failure that no missing address explains, without asking for IPv6 records', async () => {
   const timeout = Object.assign(new Error('timed out'), { code: 'ETIMEOUT' });
 
-  expect(
+  await expect(
     resolveHostAddresses('maps.test', {
       readAddresses: () => Promise.reject(timeout),
       readIPv6Records: () => Promise.resolve(['2606:4700::1111']),

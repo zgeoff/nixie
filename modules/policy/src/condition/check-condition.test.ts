@@ -60,19 +60,12 @@ test('it names the refused construct', () => {
   });
 });
 
-test.each([
-  ['a comparison', 'definition == "tidy-downloads"'],
-  ['a method call', 'definition.startsWith("tidy")'],
-  ['the receiver of a macro', 'definition.exists(x, x == "a")'],
-  ['a macro body whose variable has another name', 'effects.exists(x, definition == x)'],
-  ['an index', 'args[definition] == "a"'],
-])('it refuses the retired variable definition in %s with the rename', (_title, cel) => {
+test('it refuses a condition that reads the variable definition like any unknown variable', () => {
   const ctx = setupTest();
 
-  expect(ctx.check(cel)).toStrictEqual({
+  expect(ctx.check('definition == "tidy-downloads"')).toMatchObject({
     ok: false,
-    fault: 'condition_retired_name',
-    detail: 'the condition variable definition is now task',
+    fault: 'condition_type',
   });
 });
 
@@ -82,7 +75,7 @@ test.each([
   ['the bound variable of exists', 'effects.exists(definition, definition == "send")'],
   ['the bound variable of all', 'effects.all(definition, definition != "send")'],
   ['a string literal', 'tool == "definition"'],
-])('it accepts %s, which reads no retired variable', (_title, cel) => {
+])('it accepts %s, which reads no variable named definition', (_title, cel) => {
   const ctx = setupTest();
 
   expect(ctx.check(cel)).toMatchObject({ ok: true });

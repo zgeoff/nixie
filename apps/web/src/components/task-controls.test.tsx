@@ -3,16 +3,18 @@ import { buildQueryUtils } from '@heynixie/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import { renderToString } from 'react-dom/server';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { pauseStore } from '../mocks/pause-store';
-import { probeMockTaskPaused } from '../mocks/probe-mock-task-paused';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildMockListedTask } from '../test-utils/build-mock-listed-task';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { pauseStore } from '../test-utils/mocks/pause-store';
+import { probeMockTaskPaused } from '../test-utils/mocks/probe-mock-task-paused';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { NixieClientContext } from '../utils/nixie-client-context';
 import { TaskControls } from './task-controls';
 
@@ -214,11 +216,13 @@ test('it runs a task that nixie pauses with its own resume, and leaves the other
 });
 
 test('it renders each control disabled on the server, before React can take the click', () => {
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const markup = renderToString(
     <QueryClientProvider client={new QueryClient()}>
-      <NixieClientContext value={{ client, queryUtils: buildQueryUtils(client) }}>
+      <NixieClientContext
+        value={{ client, clock: systemClock, queryUtils: buildQueryUtils(client) }}
+      >
         <TaskControls task={buildMockListedTask({ name: 'Garden plan', state: 'stopped' })} />
       </NixieClientContext>
     </QueryClientProvider>,

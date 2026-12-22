@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectHeldToolNames } from './collect-held-tool-names';
+import { collectCurrentToolNames, collectHeldToolNames } from './collect-held-tool-names';
 
 test.each([
   ['nixie names', ['web.fetch', 'code.run'], ['web.fetch', 'code.run'], []],
@@ -51,5 +51,19 @@ test('it holds a tool of a server when the starter list holds the whole server',
   expect(collectHeldToolNames(['boxxy.item_get'], ['boxxy.*'])).toStrictEqual({
     held: ['boxxy.item_get'],
     unknown: [],
+  });
+});
+
+test('it holds a name of an earlier release for stored data and leaves it unknown for a repo file', () => {
+  const registered = ['code.run', 'web.fetch'];
+
+  expect(collectHeldToolNames(['web_fetch'], registered)).toStrictEqual({
+    held: ['web.fetch'],
+    unknown: [],
+  });
+
+  expect(collectCurrentToolNames(['web_fetch'], registered)).toStrictEqual({
+    held: [],
+    unknown: ['web_fetch'],
   });
 });

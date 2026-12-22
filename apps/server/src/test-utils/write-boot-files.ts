@@ -102,7 +102,7 @@ export interface BootFileExtras {
   // a scripted call of a deferred tool runs with no search first
   readonly isLoopToolSearch?: boolean;
 
-  readonly roleModelURLs?: Readonly<Partial<Record<'task', string>>>;
+  readonly roleModelURLs?: Readonly<Partial<Record<'task' | 'activity', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
 }

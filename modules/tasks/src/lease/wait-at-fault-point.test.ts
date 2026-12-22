@@ -8,7 +8,7 @@ test('it returns at once when no handler is installed', async () => {
 
   await waiting;
 
-  expect(waiting).resolves.toBeUndefined();
+  await expect(waiting).resolves.toBeUndefined();
 });
 
 test('it holds the caller until the handler releases it', async () => {

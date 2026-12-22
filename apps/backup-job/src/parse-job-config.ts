@@ -39,7 +39,7 @@ const jobEnvSchema = z
     NIXIE_BACKUP_KEEP_MONTHLY: z.coerce.number().int().positive().default(6),
   })
   .refine((env) => env.NIXIE_BACKUP_DATA_REPOSITORY !== env.NIXIE_BACKUP_KEY_REPOSITORY, {
-    message:
+    error:
       'the key repo keeps one snapshot so a forgotten key leaves every backup, so it needs a repository of its own',
     path: ['NIXIE_BACKUP_KEY_REPOSITORY'],
   });

@@ -40,7 +40,7 @@ async function setupTest() {
       describeInput: () =>
         z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
       declaration: {
-        effects: ['note'],
+        effects: ['coding_start'],
         destinations: [],
         amount: null,
         content: ['name', 'brief'],
@@ -105,7 +105,7 @@ test('it starts a task with its name and brief, and tells the model how its repo
     result: {
       taskID: task.task_id,
       name: 'Garden plan',
-      note: 'The task starts on its brief now, and its report comes back to you as a task message. The task closes when its work ends; start a task with disposable set to false to keep it open.',
+      note: 'The task starts on its brief now, and its report comes back to you as a task message. The task closes when its work ends, so you cannot message it after that. To keep talking to a task, start it with disposable set to false.',
     },
   });
 
@@ -726,7 +726,7 @@ test.each(['mcp__nixie__memory_recall', 'memory.recall'])(
       result: {
         taskID: expect.toBeString(),
         name: 'Bed notes',
-        note: 'The task starts on its brief now, and its report comes back to you as a task message. The task closes when its work ends; start a task with disposable set to false to keep it open.',
+        note: 'The task starts on its brief now, and its report comes back to you as a task message. The task closes when its work ends, so you cannot message it after that. To keep talking to a task, start it with disposable set to false.',
       },
     });
 
@@ -1029,7 +1029,7 @@ test('it tells the model that a task started with no report sends none', async (
     result: {
       taskID: expect.toBeString(),
       name: 'Seed list',
-      note: 'The task starts on its brief now, and it sends you no report. The task closes when its work ends; start a task with disposable set to false to keep it open.',
+      note: 'The task starts on its brief now, and it sends you no report. The task closes when its work ends, so you cannot message it after that. To keep talking to a task, start it with disposable set to false.',
     },
   });
 });
@@ -1062,7 +1062,7 @@ test('it starts a task that is kept open when the start sets disposable to false
     result: {
       taskID: expect.toBeString(),
       name: 'Parcel',
-      note: 'The task starts on its brief now, and its report comes back to you as a task message.',
+      note: 'The task starts on its brief now, and its report comes back to you as a task message. The task stays open after its report, and a message from you wakes it for more work. Close it with task.close once you no longer need it.',
     },
   });
 

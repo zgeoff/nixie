@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { store } from '../mocks/store';
 import { buildMockDefinitionNotice } from '../test-utils/build-mock-definition-notice';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { DefinitionNotice } from './definition-notice';
 

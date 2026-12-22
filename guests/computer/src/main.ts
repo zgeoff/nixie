@@ -2,6 +2,7 @@ import { chmod, chown, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { makeAddressCheck, resolveHostAddresses, startSocketProxy } from '@heynixie/egress/address';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { buildDesktopProcesses } from './desktop/build-desktop-processes';
 import { buildDiskEntries } from './desktop/build-disk-entries';
@@ -134,6 +135,10 @@ await startDesktop({
     filesFolder,
   }),
   onDisplayExit: stopForDisplay,
+  log: (line) => {
+    process.stderr.write(`${line}\n`);
+  },
+  restoreFolder: restoreFilesFolder,
 });
 
 process.on('SIGTERM', handleStop);
@@ -141,9 +146,10 @@ process.on('SIGINT', handleStop);
 
 const browser = makeBrowserHandler({
   home,
-  gate: channel,
+  gate: channel.browser,
   resolveHost: resolveHostAddresses,
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',
+  ...(process.env['NIXIE_LOCALE'] === undefined ? {} : { locale: process.env['NIXIE_LOCALE'] }),
   deniedRanges,
   isHeadless: false,
   display,
@@ -189,8 +195,15 @@ function stopForDisplay(): void {
   process.exit(1);
 }
 
+// Someone at the terminal can remove or rename the files folder. A plain mkdir fails on a link that
+// they left in its place, so root never changes the owner of what a link points at.
+async function restoreFilesFolder(folder: string): Promise<void> {
+  await mkdir(folder, { mode: 0o700 });
+  await chown(folder, terminalAccount.uid, terminalAccount.gid);
+}
+
 function handleStop(): void {
-  void stopTerminal();
+  ignoreRejection(stopTerminal(), 'a failed kill is dropped inside, and the exit always follows');
 }
 
 async function stopTerminal(): Promise<void> {

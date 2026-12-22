@@ -94,6 +94,40 @@ test('it keeps the trigger keys that push records name, and notes a push that na
   ]).toStrictEqual([['key-1', 'key-2'], null, [], 1000]);
 });
 
+test('it counts an outer call after an inner call ends and excludes both boundaries', () => {
+  const usage = collectMemoryUsage(
+    [
+      buildMockRecalledEntry({ sequence: 20, triggers: new Map([['item-a', ['rain']]]) }),
+      buildMockRecalledEntry({ sequence: 5, triggers: new Map([['item-a', ['wind']]]) }),
+      buildMockRecalledEntry({ sequence: 12 }),
+      buildMockRecalledEntry({ sequence: 13, hasSearchMode: false, recordedAtMs: 2000 }),
+      buildMockRecalledEntry({ sequence: 21, hasSearchMode: false, recordedAtMs: 3000 }),
+    ],
+    [
+      buildMockRecallCall({ sequence: 8, endSequence: 10 }),
+      buildMockRecallCall({ sequence: 5, endSequence: 20, kind: 'ids' }),
+      buildMockRecallCall({ sequence: 1, endSequence: null, thread: null, kind: 'ids' }),
+    ],
+  );
+
+  expect(usage).toStrictEqual({
+    earliestAtMs: 1000,
+    items: new Map([
+      [
+        'item-a',
+        {
+          searched: 1,
+          pushed: 2,
+          lastSurfacedAtMs: 1000,
+          lastRecalledByIDAtMs: 2000,
+          firedTriggers: ['rain', 'wind'],
+          lastUnkeyedPushAtMs: null,
+        },
+      ],
+    ]),
+  });
+});
+
 test('it gives a recall by ID with no result no credit', () => {
   const usage = collectMemoryUsage(
     [buildMockRecalledEntry({ hasSearchMode: false, recordedAtMs: 4000 })],

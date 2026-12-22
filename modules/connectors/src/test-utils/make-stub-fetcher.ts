@@ -15,6 +15,9 @@ export interface StubFetcherOptions {
 
   // gets the text of every frame the fetcher reads, the request first
   readonly received?: string[];
+
+  // holds the answer to a request until the promise it returns resolves
+  readonly gate?: (request: FetchRequest) => Promise<void> | undefined;
 }
 
 export function makeStubFetcher(
@@ -32,6 +35,8 @@ export function makeStubFetcher(
       await stdout.write(encodeFrame(encodeFetchMessage({ kind: 'hop', url })));
       await reader.read();
     }
+
+    await options.gate?.(request);
 
     const picked = answer(request);
 

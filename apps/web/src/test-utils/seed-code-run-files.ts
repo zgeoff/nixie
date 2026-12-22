@@ -1,4 +1,4 @@
-import { store } from '../mocks/store';
+import { store } from './mocks/store';
 
 // Two code runs for the files page: the conversation's newer run wrote an image that it sent and a
 // CSV file, and the task's older run wrote one CSV file. The newer run's result record exists, so a

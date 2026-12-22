@@ -23,15 +23,16 @@
 # `screen` account, Chromium as `chrome`, and the terminal and every command as `terminal`. The ids
 # below must match desktop-layout.ts, and a test checks that they do.
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS build
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
+# --development, because tiny-invariant drops each message in a production build
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build guests/computer/src/main.ts --target bun --external playwright-core --outfile /out/computer.js \
+  && bun build guests/computer/src/main.ts --target bun --development --external playwright-core --outfile /out/computer.js \
   && bun build guests/computer/src/shell/bridge-main.ts --target bun --outfile /out/bridge.js \
   && cp -rL guests/computer/node_modules/playwright-core /out/playwright-core
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git curl ca-certificates python3 jq unzip iproute2 util-linux procps xvfb openbox xterm x11vnc xdotool x11-utils scrot ffmpeg imagemagick \

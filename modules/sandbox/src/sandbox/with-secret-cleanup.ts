@@ -100,6 +100,7 @@ export function withSecretCleanup(
 
       return sandboxes.map((sandbox) => wrap(sandbox));
     },
+    probeSecret: adapter.probeSecret,
     addSecret: (secret) =>
       runExclusive(async () => {
         added.add(secret.name);

@@ -14,7 +14,7 @@ export const wakeRulesConfigSchema = z
     reply_expiry: buildWakeDurationSchema('7d'),
   })
   .refine((config) => config.window <= config.reply_expiry, {
-    message: 'window is at most reply_expiry',
+    error: 'window is at most reply_expiry',
     path: ['window'],
   });
 
@@ -23,6 +23,6 @@ export type WakeRulesConfig = z.output<typeof wakeRulesConfigSchema>;
 function buildWakeDurationSchema(fallback: string) {
   return buildDurationSchema(fallback).refine(
     (durationMs) => durationMs >= minWakeDurationMs && durationMs <= maxWakeDurationMs,
-    { message: 'a duration from 1m to 3650d' },
+    { error: 'a duration from 1m to 3650d' },
   );
 }

@@ -9,7 +9,7 @@ export const modelSessionOpenedCodec = defineRecordCodec(
   z.object({
     ...modelFieldsShape,
     kind: z.enum(['first', 'compaction', 'rebuild']),
-    reason: z.enum(['lost', 'forget', 'persona', 'images']).nullable(),
+    reason: z.enum(['lost', 'forget', 'persona', 'images', 'overflow']).nullable(),
     lostSessionID: z.string().nullable(),
     summarySequence: z.int().nullable(),
     recentRecords: z.int(),

@@ -24,7 +24,7 @@ export function buildReminderCancelTool(context: RemindersContext): ToolDefiniti
       refused: reminderToolParts.refusedOutput.exactOptional(),
     }),
     declaration: {
-      ...reminderToolParts.noteDeclaration,
+      ...reminderToolParts.scheduleDeclaration,
       results: { reminder: 'owner_data', refused: 'owner_data' },
     },
     execution: 'direct',

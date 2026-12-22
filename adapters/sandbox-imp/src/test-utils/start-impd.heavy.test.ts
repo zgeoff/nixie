@@ -17,9 +17,9 @@ test('it starts an impd whose fault proxy answers a call with the fault', async 
 
   ctx.impd.fail('imps/wake', { code: 'CONFLICT', status: 409 }, { times: 1 });
 
-  expect(ctx.impd.client.imps.wake({ name: 'harbour', restartError: false })).rejects.toMatchObject(
-    { code: 'CONFLICT' },
-  );
+  await expect(
+    ctx.impd.client.imps.wake({ name: 'harbour', restartError: false }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
 });
 
 test("it keeps Bun's own WebSocket in place until the test finishes", async () => {

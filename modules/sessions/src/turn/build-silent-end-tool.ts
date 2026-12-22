@@ -20,7 +20,7 @@ export function buildSilentEndTool(messaging: Pick<TaskMessaging, 'ownerName'>):
     input: z.strictObject({}),
     output: z.strictObject({ note: z.string() }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

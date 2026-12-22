@@ -12,6 +12,7 @@ import {
   scrubText,
   toCaseInsensitiveForms,
 } from '@heynixie/egress/credential';
+import { ignoreRejection } from '@zgeoff/std';
 import type { CredentialFetch, CredentialSpec, FetchOptions } from '../types';
 import { cleanError } from './clean-error';
 import { findCredentialHeader, placeCredential } from './place-credential';
@@ -325,7 +326,7 @@ async function sendThroughTransport(
     read: () => readCappedStream(response.body),
     readStream: () => response.body ?? new ReadableStream<Uint8Array>(),
     discard: () => {
-      void response.body?.cancel();
+      ignoreRejection(response.body?.cancel(), 'nothing reads the rest of a discarded body');
     },
   };
 }
@@ -368,8 +369,7 @@ async function readResponse(
   isStreamAllowed: boolean,
 ): Promise<Response> {
   const nameForms = toCaseInsensitiveForms(forms);
-
-  const headers = new Headers();
+  const headers: [string, string][] = [];
 
   for (const [name, entry] of reply.headers) {
     // A header name that holds the value cannot carry the marker, so the header goes whole.
@@ -377,7 +377,7 @@ async function readResponse(
       ['content-encoding', 'content-length'].includes(name) || scrubText(name, nameForms) !== name;
 
     if (!isDropped) {
-      headers.append(name, scrubText(entry, forms));
+      headers.push([name, scrubText(entry, forms)]);
     }
   }
 

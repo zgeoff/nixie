@@ -6,6 +6,7 @@ import {
 } from '@heynixie/wire/guest';
 import type { LoopGuestFrame, LoopHostFrame, ModelAnswer } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema, loopHostFrameSchema } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import type { PickModelAdapter } from './types';
 
 export interface LoopGuestIO {
@@ -66,7 +67,11 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
       const answered = answerAndWrite(frame, abort.signal);
 
       answering.add(answered);
-      void removeWhenAnswered(answering, answered);
+
+      ignoreRejection(
+        removeWhenAnswered(answering, answered),
+        'the run awaits the same answer before it ends',
+      );
     }
 
     await writeFailure.watch(Promise.all(answering));
@@ -76,7 +81,7 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
     }
 
     // The read may wait on stdin for ever, so the run stops reading without waiting for it.
-    void closeFrames(frames);
+    ignoreRejection(closeFrames(frames), 'the run already rejects with the error that ended it');
     throw error;
   }
 }

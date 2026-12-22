@@ -24,6 +24,14 @@ export type JobPass =
     }
   | { readonly status: 'locked' };
 
+export interface JobPassOptions {
+  // stamps each receipt and each restore check outcome
+  readonly now: () => number;
+
+  // the files that a restore check copies; null or absent: the pass runs no restore check
+  readonly fetchFiles?: FetchFiles | null;
+}
+
 type PassConfig = Pick<JobConfig, 'stagingDir' | 'retention'>;
 
 // Each pass keeps only its own key snapshot, so 2 passes at once could each forget the other's and
@@ -33,8 +41,10 @@ export async function runJobPass(
   config: PassConfig,
   repos: BackupRepos,
   files: JobFiles,
-  fetchFiles: FetchFiles | null = null,
+  options: JobPassOptions,
 ): Promise<JobPass> {
+  const now = options.now;
+  const fetchFiles = options.fetchFiles ?? null;
   const lockPath = join(config.stagingDir, backupSetLayout.jobLock);
 
   const isWritten = await files
@@ -59,7 +69,7 @@ export async function runJobPass(
   }
 
   try {
-    const receipts = await publishStagedSets(config, repos, files);
+    const receipts = await publishStagedSets(config, repos, files, now);
 
     const restoreCheck =
       fetchFiles === null
@@ -69,7 +79,7 @@ export async function runJobPass(
             repos,
             files,
             fetchFiles,
-            now: Date.now,
+            now,
           });
 
     return { status: 'ran', receipts, restoreCheck };
@@ -85,6 +95,7 @@ async function publishStagedSets(
   config: PassConfig,
   repos: BackupRepos,
   files: JobFiles,
+  now: () => number,
 ): Promise<readonly BackupReceipt[]> {
   const sets = await readBackupSets(files, config.stagingDir);
 
@@ -102,6 +113,7 @@ async function publishStagedSets(
     const receipt = await publishBackupSet(repos, config, files, {
       set,
       probeIsWithdrawn: () => probeSetBelowFloor(files, config.stagingDir, set),
+      now,
     });
 
     if (receipt === null) {

@@ -6,7 +6,14 @@ import { modelTranscriptOpenedCodec } from '../transcript/model-transcript-opene
 interface TranscriptOpenedOverrides {
   readonly sequence?: number;
   readonly recordedAt?: Date;
-  readonly reason?: 'first' | 'compaction' | 'forget' | 'age' | 'definitions' | 'profile';
+  readonly reason?:
+    | 'first'
+    | 'compaction'
+    | 'forget'
+    | 'age'
+    | 'definitions'
+    | 'profile'
+    | 'overflow';
   readonly cacheKey?: string;
   readonly system?: string;
   readonly tools?: ToolDeclaration[];

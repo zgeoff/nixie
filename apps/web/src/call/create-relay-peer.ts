@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { CallPeer } from './call-environment';
 
 // Only the authenticated call API can issue the ticket. Never take the socket origin from it.
@@ -27,7 +28,7 @@ export function createRelayPeer(
   const disconnect = () => {
     socket?.close();
     node?.disconnect();
-    void context.close();
+    ignoreRejection(context.close(), 'it rejects only when the audio is closed already');
   };
 
   return {

@@ -157,7 +157,8 @@ test('it leaves its restore marker when it stops between the two databases', asy
 
   const files = await readdir(ctx.dataDir);
 
-  expect(restore).rejects.toMatchObject({ code: 'EISDIR' });
+  await expect(restore).rejects.toMatchObject({ code: 'EISDIR' });
+
   expect(files).toIncludeAllMembers(['nixie.db', 'restore-incomplete']);
 });
 
@@ -186,7 +187,8 @@ test('it refuses a restore while a server holds the writer lock, and leaves the 
 
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(Error, 'writer lock held by another process');
+  await expect(restore).rejects.toThrowWithMessage(Error, 'writer lock held by another process');
+
   expect(log).toBe('the live log');
 });
 
@@ -228,7 +230,7 @@ test('it refuses a backup that stopped mid-retry with a new nixie.db beside an o
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
   const keys = await Bun.file(join(ctx.dataDir, 'keys.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `the backup in ${ctx.directory} stopped before it finished, so nixie restores nothing`,
   );
@@ -255,7 +257,7 @@ test('it refuses a backup without keys.db', async () => {
 
   const keys = await Bun.file(join(ctx.dataDir, 'keys.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `the backup in ${ctx.directory} holds no keys.db`,
   );
@@ -291,7 +293,7 @@ test('it refuses a backup whose keys.db is an empty file, before it replaces any
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
   const keys = await Bun.file(join(ctx.dataDir, 'keys.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `the keys.db in ${ctx.directory} holds no record_keys table, so it is not a nixie backup`,
   );
@@ -326,7 +328,7 @@ test('it refuses a backup whose nixie.db holds no event log, before it replaces 
 
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `the nixie.db in ${ctx.directory} holds no schema_version or records table, so it is not a nixie backup`,
   );
@@ -360,7 +362,7 @@ test('it refuses a backup whose nixie.db is not a database, before it replaces a
   const files = await readdir(ctx.dataDir);
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `the nixie.db in ${ctx.directory} fails its integrity check: file is not a database`,
   );
@@ -390,7 +392,7 @@ test('it removes its staged copies and keeps the old databases when it cannot st
   const files = await readdir(ctx.dataDir);
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `nixie cannot stage the backup in ${ctx.dataDir}: EISDIR: illegal operation on a directory, copyfile '${join(ctx.directory, 'keys.db')}' -> '${join(ctx.dataDir, 'keys.db.restoring')}'`,
   );
@@ -432,7 +434,7 @@ test('it keeps the old databases when the data volume is full', async () => {
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
   const keys = await Bun.file(join(ctx.dataDir, 'keys.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     `nixie cannot stage the backup in ${ctx.dataDir}: ENOSPC: no space left on device, copyfile`,
   );
@@ -501,7 +503,8 @@ test('it replaces neither database when its restore marker cannot reach the disk
   const log = await Bun.file(join(ctx.dataDir, 'nixie.db')).text();
   const keys = await Bun.file(join(ctx.dataDir, 'keys.db')).text();
 
-  expect(restore).rejects.toThrowWithMessage(Error, 'EIO: i/o error, fsync');
+  await expect(restore).rejects.toThrowWithMessage(Error, 'EIO: i/o error, fsync');
+
   expect(log).toBe('the old log');
   expect(keys).toBe('the old keys');
 });
@@ -531,7 +534,7 @@ test('it refuses a pair file that does not parse, and changes nothing', async ()
   const dataFiles = await readdir(ctx.dataDir);
   const staging = await readdir(ctx.stagingDir);
 
-  expect(restore).rejects.toThrowWithMessage(
+  await expect(restore).rejects.toThrowWithMessage(
     Error,
     /the fetched-pair.json in .* does not parse .*, so nixie restores nothing/u,
   );
@@ -629,7 +632,11 @@ test('it fails with the restore marker in place when a backup job pass holds the
 
   const tables = await sql`select name from sqlite_schema where name = 'records'`.execute(log);
 
-  expect(restore).rejects.toThrowWithMessage(Error, /a backup job pass holds the staging lock/u);
+  await expect(restore).rejects.toThrowWithMessage(
+    Error,
+    /a backup job pass holds the staging lock/u,
+  );
+
   expect(tables.rows).toStrictEqual([{ name: 'records' }]);
   expect(dataFiles).toContain('restore-incomplete');
   expect(staging).toIncludeSameMembers(['job.lock', '000000000001']);

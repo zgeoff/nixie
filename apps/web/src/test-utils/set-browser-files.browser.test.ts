@@ -82,7 +82,5 @@ test('it refuses a page that never shows the input', async () => {
     files: [{ name: 'swatch.png', bytes: new Uint8Array([0x89]) }],
   });
 
-  await Promise.allSettled([set]);
-
-  expect(set).rejects.toThrowWithMessage(Error, /^the page shows no #missing/u);
+  await expect(set).rejects.toThrowWithMessage(Error, /^the page shows no #missing/u);
 });

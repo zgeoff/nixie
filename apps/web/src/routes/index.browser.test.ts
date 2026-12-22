@@ -2,8 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { runInPage } from '@zgeoff/rig';
 import { z } from 'zod';
-import { store } from '../mocks/store';
 import { buildMockDefinitionNotice } from '../test-utils/build-mock-definition-notice';
+import { mockLive, publishMockActivity } from '../test-utils/mocks/mock-live';
+import { store } from '../test-utils/mocks/store';
 import { setBrowserFiles } from '../test-utils/set-browser-files';
 import { setupBrowserTimeZone } from '../test-utils/setup-browser-time-zone';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
@@ -37,6 +38,10 @@ async function setupTest() {
   });
 
   const view = new Bun.WebView({ backend: 'chrome' });
+
+  onTestFinished(async () => {
+    await view.cdp('Emulation.clearDeviceMetricsOverride');
+  });
 
   onTestFinished(() => {
     view.close();
@@ -564,6 +569,53 @@ test('it keeps a dismissed toast hidden after a reload of the conversation, and 
   ).toBe('pending');
 });
 
+test('it keeps the permission summary under the pointer when the approval expands on a phone', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  const row = await store.approvalRows.create({
+    sentence: 'Send the studio timetable.',
+    choices: ['approve', 'always_allow', 'defer', 'decline'],
+    ruleHash: 'sha256:rule',
+    ruleSentence: 'Allow mail.send to workshops@example.org.',
+  });
+
+  await store.records.create({
+    kind: 'policy.action_proposed',
+    proposal: { proposalID: row.proposalID, shortID: row.shortID },
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    deviceScaleFactor: 1,
+    height: 780,
+    mobile: false,
+    width: 360,
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  const disclosure = 'aside[aria-label="Approval"] details[aria-label="Remember a permission"]';
+  const summary = `${disclosure} > summary`;
+
+  await waitForPage(ctx.view, `document.querySelector('${summary}') !== null`);
+
+  const position = `document.querySelector('${summary}').getBoundingClientRect().top`;
+
+  const top = await ctx.view.evaluate(position);
+
+  await ctx.view.click(summary);
+
+  await waitForPage(ctx.view, `document.querySelector('${disclosure}').open`);
+
+  const expandedTop = await ctx.view.evaluate(position);
+
+  expect(expandedTop).toBe(top);
+
+  expect(
+    store.approvalRows.findFirst((query) => query.where({ proposalID: row.proposalID }))?.state,
+  ).toBe('pending');
+});
+
 test('it lets the Menu button take a click while a toast is open on a short screen', async () => {
   const ctx = await setupTest();
   const session = await store.sessions.create({});
@@ -592,6 +644,23 @@ test('it lets the Menu button take a click while a toast is open on a short scre
     10_000,
   );
 
+  const fitsScreen = await runInPage(
+    ctx.view,
+    (selector: string) => {
+      const toast = document.querySelector(selector);
+
+      if (toast === null) {
+        return false;
+      }
+
+      const rect = toast.getBoundingClientRect();
+
+      return rect.left >= 0 && rect.right <= innerWidth && toast.scrollWidth <= toast.clientWidth;
+    },
+    'aside[aria-label="Approval"]',
+    z.boolean(),
+  );
+
   const topmostIsMenu = await ctx.view.evaluate(
     `(() => {
       const rect = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
@@ -600,7 +669,51 @@ test('it lets the Menu button take a click while a toast is open on a short scre
     })()`,
   );
 
+  expect(fitsScreen).toBe(true);
   expect(topmostIsMenu).toBe(true);
+});
+
+test('it keeps the live line beside the spinner on a narrow screen and clears it with the turn', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Where can I skate?' } });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+  await waitForPage(ctx.view, "document.querySelector('[role=progressbar]') !== null");
+
+  await waitFor(() => {
+    expect(mockLive.openedThreads.at(-1)).toBe('conversation');
+  });
+
+  publishMockActivity(
+    'conversation',
+    'Looking for an ice rink that stays open after the sun goes down…',
+  );
+
+  await waitForPage(ctx.view, "document.body.innerText.includes('Looking for an ice rink')");
+
+  const fits = await ctx.view.evaluate(
+    "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('[role=progressbar]').getBoundingClientRect().width > 0",
+  );
+
+  await store.records.create({ kind: 'model.reply', message: { text: 'Try the city rink.' } });
+
+  await waitForPage(ctx.view, "document.body.innerText.includes('Try the city rink.')");
+
+  const cleared = await ctx.view.evaluate(
+    "!document.body.innerText.includes('Looking for an ice rink')",
+  );
+
+  expect(fits).toBe(true);
+  expect(cleared).toBe(true);
 });
 
 test('it keeps the switch for what the model was sent on across a reload of the page', async () => {

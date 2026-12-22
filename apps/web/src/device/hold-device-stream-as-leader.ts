@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { StartTimer } from '../utils/start-platform-timer';
 import type { DeviceFeed } from './create-device-feed';
@@ -198,7 +199,10 @@ function createRelay(feed: DeviceFeed, channel: DeviceChannel, options: DeviceLe
 
       const gate = Promise.withResolvers<void>();
 
-      void runWhileLeading(locks, controller.signal, gate.promise, { lead, stepDown });
+      ignoreRejection(
+        runWhileLeading(locks, controller.signal, gate.promise, { lead, stepDown }),
+        'a tab that closes before its turn only gives up its place',
+      );
 
       return () => {
         controller.abort();

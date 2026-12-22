@@ -3,6 +3,7 @@ import { buildStubResolver, startTestSite } from '@heynixie/egress/test-utils';
 import type { FetchRequest } from '@heynixie/wire/fetch';
 import { decodeFetchGuestFrame, decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 import { createWebTransports } from './create-web-transports';
 import { readPage } from './read-page';
 import { runFetcher } from './run-fetcher';
@@ -58,7 +59,7 @@ test('it reads one request frame, however it arrives, and writes one reply frame
   ]);
 });
 
-test('it throws when the input closes before a whole request arrives', () => {
+test('it throws when the input closes before a whole request arrives', async () => {
   const resolver = buildStubResolver({ answers: { 'site.test': [['127.0.0.1']] } });
 
   const frame = encodeFrame(
@@ -70,7 +71,7 @@ test('it throws when the input closes before a whole request arrives', () => {
     }),
   );
 
-  expect(
+  await expect(
     runFetcher({ input: [frame.slice(0, 10)], write: () => Promise.resolve() }, (request) =>
       readPage(request.url, {
         limits: request.limits,
@@ -84,11 +85,11 @@ test('it throws when the input closes before a whole request arrives', () => {
   expect(resolver.hosts).toStrictEqual([]);
 });
 
-test('it throws on a malformed request without reading a page', () => {
+test('it throws on a malformed request without reading a page', async () => {
   const resolver = buildStubResolver({ answers: { 'site.test': [['127.0.0.1']] } });
   const frame = encodeFrame(new TextEncoder().encode('{"url":1}'));
 
-  expect(
+  await expect(
     runFetcher({ input: [frame], write: () => Promise.resolve() }, (request) =>
       readPage(request.url, {
         limits: request.limits,
@@ -189,7 +190,10 @@ test('it finishes after its reply while the server still holds the input open an
   const write = mock<(bytes: Uint8Array) => Promise<void>>(() => Promise.resolve());
 
   await runFetcher({ input, write }, (_request, askHop) => {
-    void askHop?.('https://site.test/next', new AbortController().signal).catch(() => {});
+    ignoreRejection(
+      askHop?.('https://site.test/next', new AbortController().signal),
+      'the run ends before any answer comes',
+    );
 
     return Promise.resolve({ kind: 'failed', reason: 'done', isGated: true });
   });

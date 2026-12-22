@@ -20,6 +20,7 @@ import {
 } from '@heynixie/server/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
 import { createBuiltWeb, createFrontProxy, readWebBuild } from '@heynixie/web/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
@@ -31,6 +32,7 @@ import { collectActionProposals } from './collect-action-proposals';
 import { spendRouteModel } from './constants';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
+import { markSiteKnown } from './mark-site-known';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
@@ -45,7 +47,7 @@ import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
 import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
-import { trustSite } from './trust-site';
+import { superviseNixie } from './supervise-nixie';
 import { writeRecordLines } from './write-record-lines';
 
 interface RunningState {
@@ -272,26 +274,28 @@ export async function runVerifyHarness(): Promise<void> {
   }
 
   const running: RunningState = { isRunning: true };
+  const restart: { failure: Error | null } = { failure: null };
 
-  const superviseServer = async (state: RunningState): Promise<void> => {
-    for (;;) {
-      await server.exited;
+  ignoreRejection(
+    superviseNixie({
+      stopped: stopped.signal,
+      waitForExit: () => server.exited,
+      restart: async () => {
+        server = nixie.harness.start();
 
-      state.isRunning = false;
+        api = await createTestClient(server, { token: api.token });
+      },
+      onRunningChange: (isRunning) => {
+        running.isRunning = isRunning;
+      },
+      onRestartFailed: (error) => {
+        restart.failure = error;
 
-      if (stopped.signal.aborted) {
-        return;
-      }
-
-      server = nixie.harness.start();
-
-      api = await createTestClient(server, { token: api.token });
-
-      state.isRunning = true;
-    }
-  };
-
-  void superviseServer(running);
+        stopped.abort();
+      },
+    }),
+    'onRestartFailed ends the harness with the error',
+  );
 
   const webServerPath = await readWebBuild();
 
@@ -363,8 +367,8 @@ export async function runVerifyHarness(): Promise<void> {
 
       return runDeviceLayout(api.client, nixie.model, { ...layout, step: layout.step });
     },
-    trustSite: (domain, trust) =>
-      trustSite((operation, args) => server.request(operation, args), domain, trust),
+    markSiteKnown: (domain) =>
+      markSiteKnown((operation, args) => server.request(operation, args), domain),
 
     // the browser that `bun verify` drives can't tap a passkey, so the harness signs in for it
     connectGoogle: async () => {
@@ -480,6 +484,10 @@ export async function runVerifyHarness(): Promise<void> {
       // stops nixie too, and the supervisor starts it again
       await Bun.sleep(250);
     }
+  }
+
+  if (restart.failure !== null) {
+    throw restart.failure;
   }
 }
 

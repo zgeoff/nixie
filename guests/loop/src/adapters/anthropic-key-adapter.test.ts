@@ -44,6 +44,20 @@ test('it sends the plain stand-in as the API key to the base URL, with no fallba
   });
 });
 
+test('it bounds the output of a request with a token limit', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Basil.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(buildMockRequestFrame({ profile: { maxTokens: 256 } }));
+
+  const body = parseRequestBody(api.requests[0]?.body);
+
+  expect(body['max_tokens']).toBe(256);
+});
+
 test('it sends the same bytes for the same input twice', async () => {
   const ctx = setupTest();
 

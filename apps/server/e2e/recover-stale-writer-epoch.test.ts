@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectUnvoidedReplies, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -16,7 +17,11 @@ test('it stops the stale writer at its first write, and the new writer expires i
   await processA.ready;
 
   ctx.nixie.model.addReplies({ text: 'Late.', gate: lateReply.promise }, { text: 'Hi.' });
-  void processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForModelCalls(1);
   await processA.request('releaseWriterLock', null);

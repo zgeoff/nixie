@@ -16,6 +16,7 @@
     "@atcx/contract": "catalog:",
     "@heynixie/coding": "workspace:*",
     "@heynixie/logger": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {

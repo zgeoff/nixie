@@ -36,6 +36,9 @@ export interface PublishTarget {
 
   // true once a finished erasure has withdrawn the set
   readonly probeIsWithdrawn: () => Promise<boolean>;
+
+  // stamps each receipt
+  readonly now: () => number;
 }
 
 // A failure that restic reports becomes a failed receipt, which nixie records and reports; any
@@ -47,12 +50,13 @@ export async function publishBackupSet(
   files: PublishFiles,
   target: PublishTarget,
 ): Promise<BackupReceipt | null> {
+  const now = target.now;
   const set = target.set;
 
   const verified = await readVerifiedManifest(files, set);
 
   if ('refused' in verified) {
-    return buildFailedReceipt(set, verified.refused);
+    return buildFailedReceipt(set, verified.refused, now);
   }
 
   const counted = await readPublishCount(repos).catch((error: unknown): PublishCountRead => ({
@@ -60,7 +64,7 @@ export async function publishBackupSet(
   }));
 
   if ('refused' in counted) {
-    return buildFailedReceipt(set, counted.refused);
+    return buildFailedReceipt(set, counted.refused, now);
   }
 
   const notePath = join(config.stagingDir, backupSetLayout.restoreNote);
@@ -79,7 +83,7 @@ export async function publishBackupSet(
     .catch((error: unknown) => ({ refused: requireResticFailure(error) }));
 
   if (typeof keySnapshotID !== 'string') {
-    return buildFailedReceipt(set, keySnapshotID.refused);
+    return buildFailedReceipt(set, keySnapshotID.refused, now);
   }
 
   const isWithdrawnAfterKeys = await target.probeIsWithdrawn();
@@ -144,7 +148,7 @@ export async function publishBackupSet(
 
   return buildReceipt({
     sequence: set.sequence,
-    writtenAt: Date.now(),
+    writtenAt: now(),
     dataSnapshotID,
     keys,
     failures,
@@ -200,10 +204,14 @@ const emptyKeyPublication: KeyPublication = {
   check: 'not-run',
 };
 
-function buildFailedReceipt(set: BackupSetEntry, failure: string): BackupReceipt {
+function buildFailedReceipt(
+  set: BackupSetEntry,
+  failure: string,
+  now: () => number,
+): BackupReceipt {
   return buildReceipt({
     sequence: set.sequence,
-    writtenAt: Date.now(),
+    writtenAt: now(),
     dataSnapshotID: null,
     keys: emptyKeyPublication,
     failures: [failure],

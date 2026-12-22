@@ -671,15 +671,23 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
   expect(bundle).not.toInclude('test.allow-send');
 });
 
-test('it asks for a moment.keep that an ask rule names, and lets the starter rules allow the same call', async () => {
+test('it asks for a moment.keep that an ask rule names, and lets a memory rule allow the same call', async () => {
   const asked = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [], content: ['title'] }),
+    declaration: buildTestDeclaration({
+      effects: ['memory_write'],
+      destinations: [],
+      content: ['title'],
+    }),
     rules: [buildRuleEntry('ask-moments', { outcome: 'ask', tools: ['moment.keep'] })],
   });
 
   const allowed = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [], content: ['title'] }),
-    rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
+    declaration: buildTestDeclaration({
+      effects: ['memory_write'],
+      destinations: [],
+      content: ['title'],
+    }),
+    rules: [buildRuleEntry('allow-memory-writes', { outcome: 'allow', effects: ['memory_write'] })],
   });
 
   const call = buildPolicyCall({
@@ -714,7 +722,7 @@ test('it allows at stage 7 a task call with a destination when the run read outs
 test('it asks at stage 9 for a memory write that no rule decides', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
+    rules: [buildRuleEntry('allow-writes', { outcome: 'allow', effects: ['write'] })],
   });
 
   const decided = await ctx.decide(buildPolicyCall());
@@ -745,8 +753,13 @@ test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'mem
   },
 );
 
-test('it allows memory.unpin, which declares note, at stage 7 under the shipped starter rules', async () => {
-  const declaration = buildTestDeclaration({ effects: ['note'], destinations: [], content: [] });
+test('it allows memory.unpin, which declares memory_write, at stage 7 under the shipped starter rules', async () => {
+  const declaration = buildTestDeclaration({
+    effects: ['memory_write'],
+    destinations: [],
+    content: [],
+  });
+
   const decide = readStarterDecisionPoint(() => declaration);
 
   const decided = await decide(
@@ -756,7 +769,7 @@ test('it allows memory.unpin, which declares note, at stage 7 under the shipped 
   expect(decided.decision).toMatchObject({
     outcome: 'allow',
     stage: 7,
-    rule: { id: 'allow-notes' },
+    rule: { id: 'allow-memory-writes' },
   });
 });
 
@@ -838,12 +851,12 @@ test('it asks at stage 6 for a re-file that an ask rule on memory.edit names', a
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6, cause: 'ask_rule' });
 });
 
-test('it leaves a call that declares note to the rules on note when a rule asks about memory_write', async () => {
+test('it leaves a call that declares write to the rules on write when a rule asks about memory_write', async () => {
   const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
     rules: [
       buildRuleEntry('ask-memory', { outcome: 'ask', effects: ['memory_write'] }),
-      buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] }),
+      buildRuleEntry('allow-writes', { outcome: 'allow', effects: ['write'] }),
     ],
   });
 
@@ -1186,14 +1199,14 @@ test.each(['please', 'a different reason', ''])(
   async (reason) => {
     const ctx = buildTestDecisionPoint({
       declaration: buildTestDeclaration({
-        effects: ['note'],
+        effects: ['write'],
         destinations: [],
         content: ['reason'],
       }),
       rules: [
         buildRuleEntry('allow-polite-notes', {
           outcome: 'allow',
-          effects: ['note'],
+          effects: ['write'],
           cel: 'args.reason.contains("please")',
           note: 'Polite notes.',
         }),
@@ -1546,11 +1559,10 @@ test('it lets @task in a deny rule refuse a call to a destination that the task 
   expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 3]);
 });
 
-test('it reads an allow rule with no destinations as the 3 keywords for a send, and as written for a read, while its snapshot says so', async () => {
+test('it lets an allow rule with no destinations cover a send to an unmarked address', async () => {
   const ctx = buildTestDecisionPoint({
     places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
     declaration: buildTestDeclaration({ effects: ['send'], destinations: ['to'] }),
-    inputs: { legacyRules: ['allow-all'] },
     rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
   });
 
@@ -1560,34 +1572,7 @@ test('it reads an allow rule with no destinations as the 3 keywords for a send, 
     buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
   );
 
-  const reader = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['read'], destinations: ['to'] }),
-    inputs: { legacyRules: ['allow-all'] },
-    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
-  });
-
-  const reading = await reader.decide(
-    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
-  );
-
-  expect({
-    known: known.decision.outcome,
-    stranger: stranger.decision.outcome,
-    reading: reading.decision.outcome,
-  }).toStrictEqual({ known: 'allow', stranger: 'ask', reading: 'allow' });
-});
-
-test('it lets a rule with no destinations mean what it says once its snapshot lists no old rule', async () => {
-  const ctx = buildTestDecisionPoint({
-    inputs: { legacyRules: [] },
-    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
-  );
-
-  expect(decided.decision.outcome).toBe('allow');
+  expect([known.decision.outcome, stranger.decision.outcome]).toStrictEqual(['allow', 'allow']);
 });
 
 test('it lets an allow rule that lists destinations cover a call that declares none', async () => {

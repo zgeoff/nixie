@@ -2,6 +2,7 @@ import type { ContractClient } from '@heynixie/contract';
 import { readErrorStatus } from '@heynixie/contract';
 import { planBackoffDelay } from '@heynixie/retry';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { isAudioFile } from '../audio/is-audio-file';
@@ -34,8 +35,6 @@ export interface OutboxEntry {
 export interface OutboxOptions {
   readonly startTimer?: StartTimer;
 
-  readonly now?: () => number;
-
   readonly resetSequence?: number | undefined;
 }
 
@@ -45,9 +44,10 @@ export function useOutbox(
   forgottenClientMessageIDs: readonly string[],
   options: OutboxOptions = {},
 ) {
-  const client = useNixieClient().client;
+  const nixie = useNixieClient();
+  const client = nixie.client;
   const startTimer = options.startTimer ?? startPlatformTimer;
-  const now = options.now ?? Date.now;
+  const now = nixie.clock.now;
   const resetSequence = options.resetSequence;
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [discarded, setDiscarded] = useState<readonly string[]>([]);
@@ -79,7 +79,10 @@ export function useOutbox(
       }
 
       if (chosen.current.has(clientMessageID) || !isOutboxMessageStale(entry.message, now())) {
-        void sendLatest.current(entry.message);
+        ignoreRejection(
+          sendLatest.current(entry.message),
+          'a failed send shows on its outbox entry',
+        );
       } else {
         setEntries((current) =>
           updateEntry(current, clientMessageID, { retryAt: undefined, status: 'held' }),
@@ -177,7 +180,7 @@ export function useOutbox(
       };
 
       setEntries((current) => [...current, { message, status: 'sending' }]);
-      void sendEntry(message);
+      ignoreRejection(sendEntry(message), 'a failed send shows on its outbox entry');
     },
     [now, sendEntry],
   );

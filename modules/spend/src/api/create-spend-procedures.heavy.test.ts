@@ -81,9 +81,7 @@ test('#spend.counts refuses a caller with no session', async () => {
 
   const counts = buildTestClient(ctx.url).spend.counts();
 
-  await Promise.allSettled([counts]);
-
-  expect(counts).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(counts).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#spend.read refuses a caller with no session', async () => {
@@ -91,9 +89,7 @@ test('#spend.read refuses a caller with no session', async () => {
 
   const read = buildTestClient(ctx.url).spend.read();
 
-  await Promise.allSettled([read]);
-
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#spend.read lists the route at its day limit and leaves nixie clear', async () => {
@@ -273,9 +269,7 @@ test('#spend.raise refuses a raise that names both a route and a provider', asyn
     dollars: 60,
   });
 
-  await Promise.allSettled([raised]);
-
-  expect(raised).rejects.toBeDefined();
+  await expect(raised).rejects.toBeDefined();
 });
 
 test('#spend.setCount resets a count, records it with the session as the actor and clears the stop', async () => {
@@ -327,9 +321,7 @@ test('#nixie.resume is refused while the stop stands, with the way it clears', a
     clientActionID: '4b2d6f8a-1c3e-4a5b-9d7f-0e2c4a6b8d1f',
   });
 
-  await Promise.allSettled([resume]);
-
-  expect(resume).rejects.toMatchObject({
+  await expect(resume).rejects.toMatchObject({
     code: 'SPEND_STOP_STANDS',
     message: expect.stringContaining("raise today's limit"),
   });
@@ -355,7 +347,5 @@ test('#tasks.resume is refused while the stop stands', async () => {
     taskID: 'task-a',
   });
 
-  await Promise.allSettled([resume]);
-
-  expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
+  await expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
 });

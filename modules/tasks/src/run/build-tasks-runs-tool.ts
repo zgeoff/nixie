@@ -178,8 +178,7 @@ async function readOneRun(
 
   const ended = run.ended;
 
-  const named = await readTaskDirectory(context, messaging);
-  const names = await readRunNames(context, named.directory);
+  const names = await readRunNames(context, messaging, [run]);
   const reports = await readRunReports(context, [run]);
 
   const report = reports.get(ended.sequence) ?? null;
@@ -219,14 +218,23 @@ async function readOneRun(
 
 async function readRunNames(
   context: RunsContext,
-  directory: TaskMessaging['directory'],
+  messaging: Pick<TaskMessaging, 'directory'>,
+  runs: readonly TaskRun[],
 ): Promise<ReadonlyMap<string, string>> {
-  const known = new Map(directory.map((profile) => [profile.taskID, profile.name]));
+  if (runs.length === 0) {
+    return new Map();
+  }
+
+  const query = { taskIDs: [...new Set(runs.map((run) => run.taskID))] };
+
+  const named = await readTaskDirectory(context, messaging, query);
+
+  const known = new Map(named.directory.map((profile) => [profile.taskID, profile.name]));
 
   // the label of a session reads the same profiles: a task with an open task run takes the name of
   // the version that run pins, and another task of a definition out of force takes it from its
   // newest ended task run
-  const unlisted = await readUnlistedProfiles(context, directory);
+  const unlisted = await readUnlistedProfiles(context, named.directory, query);
 
   for (const profile of unlisted) {
     known.set(profile.taskID, profile.name);
@@ -488,8 +496,6 @@ async function readPage(
   readonly hasMore: boolean;
   readonly lastSequence: number;
 }> {
-  const named = await readTaskDirectory(context, messaging);
-
   const entries: JSONObject[] = [];
   let bytes = envelopeBytes;
   let before = filter.beforeSequence;
@@ -503,7 +509,7 @@ async function readPage(
       limit: batchSize,
     });
 
-    const names = await readRunNames(context, named.directory);
+    const names = await readRunNames(context, messaging, runs);
     const reports = await readRunReports(context, runs);
 
     for (const run of runs) {

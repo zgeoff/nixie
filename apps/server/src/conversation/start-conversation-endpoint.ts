@@ -94,7 +94,7 @@ export interface ConversationEndpoint {
 }
 
 export async function startConversationEndpoint(
-  options: Pick<ServerParts, 'cleanup' | 'config' | 'context' | 'log'>,
+  options: Pick<ServerParts, 'background' | 'cleanup' | 'config' | 'context' | 'log'>,
   tools: ConversationEndpointTools,
 ): Promise<ConversationEndpoint> {
   const time = buildTimeTool({
@@ -107,6 +107,7 @@ export async function startConversationEndpoint(
     options.context.log,
     () => readTaskNames(options.context),
     tools.logIndex,
+    options.config.web_fetch.imageLongEdge,
   );
 
   const relatedMemory = buildRelatedMemoryLookup(tools.readStore, options.log);
@@ -480,12 +481,20 @@ export async function startConversationEndpoint(
 
     await options.cleanup.defer(stopFetches);
 
-    void restoreDevicePackages({
-      log: options.context.log,
-      fetching,
-      onFailure: (error) => {
-        options.log('devices.package_restore_failed', toErrorFields(error), 'error');
-      },
+    options.background.run('restore the packages of the devices', (signal) =>
+      restoreDevicePackages({
+        log: options.context.log,
+        fetching,
+        onFailure: (error) => {
+          options.log('devices.package_restore_failed', toErrorFields(error), 'error');
+        },
+        signal,
+      }),
+    );
+
+    // the restore downloads through the fetch sandbox, which stops after this
+    await options.cleanup.defer(async () => {
+      await options.background.stop(5000);
     });
   }
 

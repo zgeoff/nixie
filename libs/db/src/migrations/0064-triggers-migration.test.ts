@@ -42,9 +42,7 @@ test('it refuses a second write of one trigger key', async () => {
 
   const second = ctx.writeKey('schedule\nwater-the-tomatoes|2027-03-12T08:00');
 
-  await Promise.allSettled([second]);
-
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' });
 });
 
 test('it keeps the rows when it runs again', async () => {

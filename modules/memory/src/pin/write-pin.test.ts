@@ -57,7 +57,7 @@ test('it unpins a self-note', async () => {
     provenance: buildMockProvenance(),
   });
 
-  expect(unpin).resolves.toBeUndefined();
+  await expect(unpin).resolves.toBeUndefined();
 });
 
 test('it pins an active item without adding a version', async () => {
@@ -126,9 +126,7 @@ test('it rejects a pin of a retired item', async () => {
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await pin.catch(() => {});
-
-  expect(pin).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(pin).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test('it rejects a pin that takes the pinned core past 2,000 tokens, and pins nothing', async () => {
@@ -159,7 +157,8 @@ test('it rejects a pin that takes the pinned core past 2,000 tokens, and pins no
     .where('item_id', '=', second.itemID)
     .executeTakeFirstOrThrow();
 
-  expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+
   expect(row.is_pinned).toBe(0);
 });
 
@@ -178,9 +177,7 @@ test("it runs the caller's own write before it checks the pinned core's room", a
     writeInTransaction: () => Promise.reject(new Error('the action already ran')),
   });
 
-  await pin.catch(() => {});
-
-  expect(pin).rejects.toThrow('the action already ran');
+  await expect(pin).rejects.toThrow('the action already ran');
 });
 
 test('it rejects a new pinned item that takes the pinned core past 2,000 tokens', async () => {
@@ -198,9 +195,7 @@ test('it rejects a new pinned item that takes the pinned core past 2,000 tokens'
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await remember.catch(() => {});
-
-  expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it counts the events a new pinned item cites against the pinned core budget', async () => {
@@ -231,9 +226,7 @@ test('it counts the events a new pinned item cites against the pinned core budge
 
   const cited = ctx.memory.store.remember({ text, isPinned: true, provenance, sources });
 
-  await cited.catch(() => {});
-
-  expect(cited).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(cited).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it counts the owner name each pinned line shows against the pinned core budget', async () => {
@@ -245,9 +238,7 @@ test('it counts the owner name each pinned line shows against the pinned core bu
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await remember.catch(() => {});
-
-  expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it pins an item that fits the pinned core budget beside a short owner name', async () => {
@@ -300,7 +291,8 @@ test('it rejects a pin whose quotes take the pinned core past 2,000 tokens', asy
     .where('item_id', '=', second.itemID)
     .executeTakeFirstOrThrow();
 
-  expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+
   expect(row.is_pinned).toBe(0);
 });
 
@@ -329,9 +321,7 @@ test('it rejects a new pinned item whose quote takes the pinned core past 2,000 
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await remember.catch(() => {});
-
-  expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it pins an item that fits the pinned core beside the items already pinned', async () => {
@@ -392,7 +382,8 @@ test('it rejects a pin bound to a version the item moved past, and pins nothing'
     .where('item_id', '=', item.itemID)
     .executeTakeFirstOrThrow();
 
-  expect(pin).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(pin).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(row.is_pinned).toBe(0);
 });
 
@@ -468,7 +459,8 @@ test("it rolls back the caller's own write when the pin fails", async () => {
     kinds: ['owner_message'],
   });
 
-  expect(pin).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(pin).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
   expect(checked).toStrictEqual([]);
 });
 
@@ -481,7 +473,5 @@ test('it rejects a pin of an item that does not exist', async () => {
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await pin.catch(() => {});
-
-  expect(pin).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(pin).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

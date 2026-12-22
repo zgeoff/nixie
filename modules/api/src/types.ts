@@ -210,6 +210,13 @@ export interface APIContext extends TasksContext {
   // presence and the open device streams, which a restart drops
   readonly clients: ClientRegistry;
 
+  readonly activity?: {
+    readonly subscribe: (thread: string, onChange: () => void) => () => void;
+
+    // undefined while a write that might invalidate the line is being checked
+    readonly read: (thread: string) => string | null | undefined;
+  };
+
   // the server's own log, which a page event that a limit drops writes a line to; absent, the
   // server holds none
   readonly logger?: Logger;

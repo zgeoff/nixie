@@ -108,7 +108,10 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
 
       return {
         status: 'ok',
-        ...(await writeComputerPage(options, context.run, tab, outcome.reply)),
+        ...(await writeComputerPage(options, context.run, tab, {
+          reply: outcome.reply,
+          challengeReason: outcome.challengeReason,
+        })),
       };
     },
   });
@@ -180,7 +183,10 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
 
       return {
         status: 'ok',
-        ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
+        ...(await writeComputerPage(options, context.run, input.tab, {
+          reply: outcome.reply,
+          challengeReason: outcome.challengeReason,
+        })),
       };
     },
   });
@@ -277,7 +283,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
           url: outcome.reply.url,
           width: outcome.reply.width,
           height: outcome.reply.height,
-          ...buildChallengeField(outcome.reply.hasChallenge),
+          ...buildChallengeField(outcome.reply.challenge, outcome.challengeReason),
         },
       });
     },
@@ -375,7 +381,7 @@ function buildCloseTool(options: ComputerToolOptions): ToolDefinition {
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

@@ -5,6 +5,7 @@ import { sandboxCreatedCodec } from '@heynixie/sandbox';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { decodeFetchRequest } from '@heynixie/wire/fetch';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createSandboxAdapter } from '../sandbox/create-sandbox-adapter';
 import { startWebFetch } from './start-web-fetch';
@@ -39,6 +40,7 @@ test("it fetches through a new fetcher process in a test build's fetch sandbox, 
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../../../../guests/fetch/src/main.ts')],
@@ -98,6 +100,7 @@ test("it reads a skill's page through its own fetch sandbox, which refuses a pri
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../../../../guests/fetch/src/main.ts')],
@@ -140,6 +143,7 @@ test("it returns a skill file past the web fetch's text limit whole", async () =
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../test-utils/run-stub-fetcher.ts')],
@@ -169,6 +173,7 @@ test("it stores a page past the web fetch's text limit whole, in parts of that l
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../test-utils/run-stub-fetcher.ts')],
@@ -241,6 +246,7 @@ test('it keeps the whole text of a page whose text decodes to 3 times its body b
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../test-utils/run-stub-fetcher.ts')],
@@ -319,6 +325,7 @@ test('it creates the web fetch sandbox and the skill fetch sandbox at the fetch 
   });
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: [process.execPath, join(import.meta.dir, '../../../../guests/fetch/src/main.ts')],
@@ -400,6 +407,7 @@ test('it sends a declared fetch with a limit of 3 redirects', async () => {
   );
 
   const webFetch = startWebFetch({
+    clock: createFakeClock(),
     adapter,
     image: 'fetch',
     argv: ['bun', '/app/fetch.js'],

@@ -16,9 +16,7 @@ test('#list answers FEATURE_OFF when no vault feature is mounted', async () => {
 
   const listed = ctx.client.vault.list();
 
-  await Promise.allSettled([listed]);
-
-  expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('#groups.add answers FEATURE_OFF when no vault feature is mounted', async () => {
@@ -26,9 +24,7 @@ test('#groups.add answers FEATURE_OFF when no vault feature is mounted', async (
 
   const added = ctx.client.vault.groups.add({ name: 'household' });
 
-  await Promise.allSettled([added]);
-
-  expect(added).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(added).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('#reveal answers FEATURE_OFF when no vault feature is mounted', async () => {
@@ -36,9 +32,7 @@ test('#reveal answers FEATURE_OFF when no vault feature is mounted', async () =>
 
   const revealed = ctx.client.vault.reveal({ account: 'a7q2m9x4kd' });
 
-  await Promise.allSettled([revealed]);
-
-  expect(revealed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(revealed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
 test('it answers FEATURE_OFF to a passkey challenge for a vault change while the vault is off', async () => {
@@ -48,9 +42,10 @@ test('it answers FEATURE_OFF to a passkey challenge for a vault change while the
     for: { kind: 'vault_write', request: { op: 'forget', account: 'a7q2m9x4kd' } },
   });
 
-  await Promise.allSettled([challenge]);
-
-  expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(challenge).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'vault' },
+  });
 });
 
 test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault is off', async () => {
@@ -60,9 +55,10 @@ test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault
     for: { kind: 'locked_answer', account: 'a7q2m9x4kd', op: 'reveal' },
   });
 
-  await Promise.allSettled([challenge]);
-
-  expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  await expect(challenge).rejects.toMatchObject({
+    code: 'FEATURE_OFF',
+    data: { feature: 'vault' },
+  });
 });
 
 test.each(['set_up', 'recovery_code'] as const)(
@@ -72,9 +68,10 @@ test.each(['set_up', 'recovery_code'] as const)(
 
     const challenge = ctx.client.passkeys.challenge({ for: { kind: 'locked_answer', op } });
 
-    await Promise.allSettled([challenge]);
-
-    expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+    await expect(challenge).rejects.toMatchObject({
+      code: 'FEATURE_OFF',
+      data: { feature: 'vault' },
+    });
   },
 );
 
@@ -102,9 +99,7 @@ test.each([
       type: 'public-key',
     });
 
-    await Promise.allSettled([answer]);
-
-    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+    await expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
   },
 );
 
@@ -114,7 +109,5 @@ test('it refuses vault.list from a caller with no session when no vault feature 
   const client = buildTestClient(ctx.api.url, 'no-such-token', 'https://nixie.example.org');
   const answer = client.vault.list();
 
-  await Promise.allSettled([answer]);
-
-  expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

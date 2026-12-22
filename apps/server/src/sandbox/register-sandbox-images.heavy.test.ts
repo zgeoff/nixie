@@ -204,7 +204,7 @@ test('it adds each manifest image to an impd that holds none, and reports the im
     ],
   ]);
 
-  expect(ctx.readReadiness()).resolves.toMatchObject({
+  await expect(ctx.readReadiness()).resolves.toMatchObject({
     dependencies: { imp_host: { isReady: true, reason: null } },
   });
 });
@@ -271,7 +271,7 @@ test('it reports the imp host unready, naming the image impd refused to add, and
     message: `impd did not add the image nixie-loop-bbbbbbbbbbbb from ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}: token nixie-test is limited to some imps; this call is host-wide`,
   });
 
-  expect(ctx.readReadiness()).resolves.toMatchObject({
+  await expect(ctx.readReadiness()).resolves.toMatchObject({
     dependencies: { imp_host: { isReady: true, reason: null } },
   });
 });

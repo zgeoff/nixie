@@ -4,6 +4,7 @@ import {
   modelTranscriptOpenedCodec,
   transcriptKeyKinds,
 } from '@heynixie/models';
+import { pickOverflow } from './pick-overflow';
 
 export interface OpeningFacts {
   // true when the turn has sent no request yet
@@ -19,15 +20,15 @@ export interface OpeningFacts {
 }
 
 export interface OpeningReason {
-  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile';
+  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile' | 'overflow';
 
-  // true when a forget wrote the invalidation the opening answers, so a rebuild notice goes with it
+  // true when a forget or an overflow asks for the opening, so a rebuild notice goes with it
   readonly isNotice: boolean;
 }
 
-// Takes the thread's records back to its newest opening, in sequence order. Only a forget, never
-// the removal of an ended task's keys, asks for a notice; a lost key is a forget not yet committed.
-// An opening past the expiry age gives way at any step, so no request sends a result the sweep took.
+// Takes the thread's records back to its newest opening, in sequence order. A forget or an overflow
+// asks for a notice, the removal of an ended task's keys never; a lost key is an uncommitted forget.
+// An opening past the expiry age gives way at any step, after an overflow's rebuild.
 export function pickOpeningReason(
   records: readonly LogRecord[],
   facts: OpeningFacts,
@@ -53,17 +54,30 @@ export function pickOpeningReason(
     return { reason: 'forget', isNotice: true };
   }
 
+  const overflow = pickOverflow(records);
+
+  // An overflow that asks for a rebuild comes before the expiry, so the rebuild shows in the log and
+  // carries the turn's inputs.
+  if (overflow === 'rebuild') {
+    return { reason: 'overflow', isNotice: true };
+  }
+
   if (facts.nowMs - opening.recordedAt.getTime() > facts.expireAfterMs) {
     return { reason: 'age', isNotice: false };
   }
 
-  if (!facts.isTurnStart) {
+  // A turn that waits for you to choose a larger model must see the choice, though it is mid-turn.
+  if (!facts.isTurnStart && overflow !== 'wait') {
     return null;
   }
 
   const opened = modelTranscriptOpenedCodec.decode(opening.payload);
 
-  if (opened.systemHash !== facts.systemHash || opened.toolsHash !== facts.toolsHash) {
+  // inside a turn, a tool search can change the tools, so only the turn's start compares them
+  const isDefinitionsChanged =
+    opened.systemHash !== facts.systemHash || opened.toolsHash !== facts.toolsHash;
+
+  if (facts.isTurnStart && isDefinitionsChanged) {
     return { reason: 'definitions', isNotice: false };
   }
 

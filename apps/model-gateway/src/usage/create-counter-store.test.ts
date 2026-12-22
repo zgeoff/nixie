@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { createCounterStore } from './create-counter-store';
 
 async function setupTest() {
@@ -88,7 +89,7 @@ test('it fails a read when the counter file is gone', async () => {
 
   await rm(join(ctx.directory, 'counter.json'));
 
-  expect(store.read()).rejects.toThrow();
+  await expect(store.read()).rejects.toThrow();
 });
 
 test('it fails an add when the counter directory is gone, and the next add still runs', async () => {
@@ -110,8 +111,15 @@ test('it settles once every add made so far has written', async () => {
   const ctx = await setupTest();
   const store = await createCounterStore(join(ctx.directory, 'counter.json'));
 
-  void store.add({ dollars: 0.25, tokens: 10 });
-  void store.add({ dollars: 0.5, tokens: 20 });
+  ignoreRejection(
+    store.add({ dollars: 0.25, tokens: 10 }),
+    'a failed add leaves the wrong count in the file',
+  );
+
+  ignoreRejection(
+    store.add({ dollars: 0.5, tokens: 20 }),
+    'a failed add leaves the wrong count in the file',
+  );
 
   await store.settle();
 
@@ -130,5 +138,7 @@ test('it settles with no add made', async () => {
 test('it refuses to start when the counter directory does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(createCounterStore(join(ctx.directory, 'missing', 'counter.json'))).rejects.toThrow();
+  await expect(
+    createCounterStore(join(ctx.directory, 'missing', 'counter.json')),
+  ).rejects.toThrow();
 });

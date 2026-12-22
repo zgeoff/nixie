@@ -1,16 +1,19 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { hostFrameLimitBytes } from '@heynixie/wire/guest';
-import type { FrameBlock, FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
+import type { MemoryKillRead } from '@heynixie/sandbox';
+import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { buildLoopStepError } from './build-loop-step-error';
-import { countFrameBytes } from './count-frame-bytes';
+import { pickFrameOverflow } from './pick-frame-overflow';
+import { pickMemoryKillEnd } from './pick-memory-kill-end';
 import { probeStepCut } from './probe-step-cut';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
 import { SandboxAbandonedError } from './sandbox-abandoned-error';
 import { StepCutError } from './step-cut-error';
+import { toFrameInput } from './to-frame-input';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import type { RequestStart } from './write-request-start';
@@ -25,6 +28,9 @@ export interface ModelRequest {
 
   // the bytes in base64 of each image the input sends, in the order of its image blocks
   readonly images: readonly string[];
+
+  // the input as the guest's frame holds it, when the caller built it and checked its size already
+  readonly frame?: FrameInput;
 }
 
 export interface SentRequest {
@@ -52,10 +58,12 @@ export async function runModelRequest(
 
   const body = {
     profile: run.turnProfile,
-    input: toFrameInput(model.input, model.images),
+    input: model.frame ?? toFrameInput(model.input, model.images),
   };
 
-  requireFrameWithinLimit(loop, body);
+  if (model.frame === undefined) {
+    requireFrameWithinLimit(loop, body.input);
+  }
 
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
@@ -72,6 +80,10 @@ export async function runModelRequest(
     loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
   };
 
+  // read beside the guest's start, and done before the request goes, so no kill of this request
+  // falls before it
+  const killsBefore = readSandboxMemoryKills(loop);
+
   const started = await startRequestGuest(loop, log);
 
   if (started.guest === null) {
@@ -80,6 +92,8 @@ export async function runModelRequest(
 
   const guest = bindGuestStop(loop, started.guest, log);
   const frame = { type: 'request' as const, request, ...body };
+
+  const before = await killsBefore;
 
   const end = await runGuestRequest(loop, guest, frame, {
     interrupt: input.interrupt,
@@ -95,62 +109,25 @@ export async function runModelRequest(
     log,
   });
 
-  return { request, end };
+  return { request, end: await resolveMemoryKillEnd(loop, end, before) };
 }
 
-// The frame carries each image's bytes, in base64, in place of its digest.
-function toFrameInput(input: ModelInput, images: readonly string[]): FrameInput {
-  let next = 0;
+function requireFrameWithinLimit(loop: LoopStep, input: FrameInput): void {
+  const over = pickFrameOverflow(loop, { profile: loop.step.run.turnProfile, input });
 
-  const messages = input.messages.map((message) => {
-    if (message.role === 'assistant') {
-      return message;
-    }
-
-    const content = message.content.map((block): FrameBlock => {
-      if (block.type === 'text') {
-        return block;
-      }
-
-      const data = images[next];
-
-      invariant(data !== undefined, `the step read no bytes for image block ${String(next)}`);
-
-      next += 1;
-
-      return { type: 'image', mediaType: block.mediaType, data };
-    });
-
-    return { ...message, content };
-  });
-
-  return { ...input, messages };
-}
-
-type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
-
-// The guest's decoder refuses a frame past its limit, so the step sends no request whose frame
-// passes it. The widest request number stands in for the one not stored yet, so the check bounds
-// the frame that leaves.
-function requireFrameWithinLimit(
-  loop: LoopStep,
-  body: Omit<RequestFrame, 'type' | 'request'>,
-): void {
-  const limitBytes = loop.loop.frameLimitBytes ?? hostFrameLimitBytes;
-
-  const frameBytes = countFrameBytes({
-    type: 'request',
-    request: Number.MAX_SAFE_INTEGER,
-    ...body,
-  });
-
-  if (frameBytes > limitBytes) {
+  if (over !== null) {
     throw buildLoopStepError(loop, 'frame_over_limit', {
       isWaitingForOwner: true,
       isFinal: true,
-      causeText: `This request holds ${String(frameBytes)} bytes, more than the ${String(limitBytes)} bytes the guest reads in one frame, so nixie sent nothing.`,
+      causeText: `This request holds ${String(over.frameBytes)} bytes, more than the ${String(over.limitBytes)} bytes the guest reads in one frame, so nixie sent nothing.`,
     });
   }
+}
+
+const memoryKillReadMs = 2000;
+
+function readSandboxMemoryKills(loop: LoopStep): Promise<MemoryKillRead> {
+  return loop.step.run.sandbox.readMemoryKills(AbortSignal.timeout(memoryKillReadMs));
 }
 
 type GuestStart =
@@ -166,7 +143,10 @@ async function startRequestGuest(loop: LoopStep, log: GuestLog): Promise<GuestSt
 
   const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
     if (late.guest !== null) {
-      void bindGuestStop(loop, late.guest, log).stop();
+      ignoreRejection(
+        bindGuestStop(loop, late.guest, log).stop(),
+        'a failed stop is logged and retires the sandbox',
+      );
     }
   });
 
@@ -213,6 +193,8 @@ function buildNoGuestEnd(error: unknown): RequestEnd {
   };
 }
 
+type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
+
 // The guest answers one request and the host runs every tool, so the guest stops as soon as the
 // request ends, before its answer is stored or a call runs, and a stalled tool spends nothing. The
 // stop waits at most abortWaitMs, once for the guest whichever caller stopped it first.
@@ -241,4 +223,18 @@ async function requireReadyUncut(loop: LoopStep): Promise<void> {
   if (isCut) {
     throw new StepCutError();
   }
+}
+
+async function resolveMemoryKillEnd(
+  loop: LoopStep,
+  end: RequestEnd,
+  before: MemoryKillRead,
+): Promise<RequestEnd> {
+  if (end.kind !== 'guest_failed' || before.kind !== 'count') {
+    return end;
+  }
+
+  const after = await readSandboxMemoryKills(loop);
+
+  return pickMemoryKillEnd(end, before, after, loop.step.run.sandbox.spec.limits.memoryMiB);
 }

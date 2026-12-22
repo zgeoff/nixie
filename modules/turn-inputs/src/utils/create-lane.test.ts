@@ -32,8 +32,6 @@ test('it runs the next task after a task fails', async () => {
   const failed = lane.run(() => Promise.reject(new Error('a fault')));
   const next = lane.run(() => Promise.resolve('ran'));
 
-  await Promise.allSettled([failed]);
-
-  expect(failed).rejects.toThrow('a fault');
-  expect(next).resolves.toBe('ran');
+  await expect(failed).rejects.toThrow('a fault');
+  await expect(next).resolves.toBe('ran');
 });

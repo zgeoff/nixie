@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
+import { useNixieClient } from '../utils/use-nixie-client';
 import { WalletPurchases } from './wallet-purchases';
 import { WalletSpending } from './wallet-spending';
 
@@ -19,7 +20,8 @@ const heading = css({ fontSize: 'lg', fontWeight: 'semibold' });
 // What nixie spent, where and why: this month's total for each card and each merchant, and the
 // purchases, newest first. Your bank's limit on each card caps the spending.
 export function WalletPage(): ReactNode {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const nixie = useNixieClient();
+  const [month, setMonth] = useState(() => new Date(nixie.clock.now()).toISOString().slice(0, 7));
 
   return (
     <main className={layout}>

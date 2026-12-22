@@ -48,7 +48,7 @@ test('it refuses an image pinned by tag alone', async () => {
     }),
   );
 
-  expect(loadSandboxManifest(ctx.path)).rejects.toThrow(
+  await expect(loadSandboxManifest(ctx.path)).rejects.toThrow(
     `nixie refuses the sandbox manifest in ${ctx.path}:\nfetch: an image reference pinned by digest`,
   );
 });
@@ -79,7 +79,7 @@ test('it refuses a key that is no image key', async () => {
     JSON.stringify({ desktop: `ghcr.io/example/nixie-desktop@sha256:${'a'.repeat(64)}` }),
   );
 
-  expect(loadSandboxManifest(ctx.path)).rejects.toThrow('nixie refuses the sandbox manifest');
+  await expect(loadSandboxManifest(ctx.path)).rejects.toThrow('nixie refuses the sandbox manifest');
 });
 
 test('it tells the operator to remove the codex image from the manifest', async () => {
@@ -90,7 +90,7 @@ test('it tells the operator to remove the codex image from the manifest', async 
     JSON.stringify({ codex: `registry.test/guest@sha256:${'b'.repeat(64)}` }),
   );
 
-  expect(loadSandboxManifest(ctx.path)).rejects.toThrow(
+  await expect(loadSandboxManifest(ctx.path)).rejects.toThrow(
     'codex: remove the codex key from the sandbox manifest',
   );
 });

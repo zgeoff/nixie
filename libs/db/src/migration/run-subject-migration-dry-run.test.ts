@@ -87,7 +87,7 @@ test('it refuses a path that holds no database', async () => {
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
     values (1, 1767225600000, 'memory.version_added', 'snapshot-a', '{}')`.execute(ctx.db);
 
-  expect(runSubjectMigrationDryRun(`${ctx.path}.missing`)).rejects.toMatchObject({
+  await expect(runSubjectMigrationDryRun(`${ctx.path}.missing`)).rejects.toMatchObject({
     code: 'SQLITE_CANTOPEN',
   });
 });

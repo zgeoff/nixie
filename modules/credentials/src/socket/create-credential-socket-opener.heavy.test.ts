@@ -107,7 +107,7 @@ test('it throws on a send after close', async () => {
 test('it refuses an origin the caller did not pass', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.open('wss://other.test/v1/live')).rejects.toThrowWithMessage(
+  await expect(ctx.open('wss://other.test/v1/live')).rejects.toThrowWithMessage(
     CredentialRefusalError,
     'https://other.test is not an origin this credential may reach',
   );
@@ -116,13 +116,13 @@ test('it refuses an origin the caller did not pass', async () => {
 test('it refuses a URL that is not wss', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.open(`${ctx.origin}/v1/live`)).rejects.toThrow(CredentialRefusalError);
+  await expect(ctx.open(`${ctx.origin}/v1/live`)).rejects.toThrow(CredentialRefusalError);
 });
 
 test('it refuses a URL that holds a user name', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.open(`wss://name:word@live.test:${String(ctx.site.port)}/x`)).rejects.toThrow(
+  await expect(ctx.open(`wss://name:word@live.test:${String(ctx.site.port)}/x`)).rejects.toThrow(
     CredentialRefusalError,
   );
 });
@@ -143,7 +143,9 @@ test('it rejects an answer that is not an upgrade, with no key in the error', as
     },
   );
 
-  expect(open(`wss://live.test:${String(plain.port)}/x`)).rejects.toThrow('in place of an upgrade');
+  await expect(open(`wss://live.test:${String(plain.port)}/x`)).rejects.toThrow(
+    'in place of an upgrade',
+  );
 });
 
 test('it refuses a host that resolves to an address the check denies', async () => {
@@ -159,7 +161,7 @@ test('it refuses a host that resolves to an address the check denies', async () 
     },
   );
 
-  expect(open(ctx.wssURL)).rejects.toThrow(CredentialRefusalError);
+  await expect(open(ctx.wssURL)).rejects.toThrow(CredentialRefusalError);
 });
 
 test('it rejects a handshake that the server never answers once its limit passes', async () => {
@@ -195,5 +197,7 @@ test('it rejects a handshake that the server never answers once its limit passes
     },
   );
 
-  expect(open(`wss://live.test:${String(address.port)}/x`, { timeoutMs: 100 })).rejects.toThrow();
+  await expect(
+    open(`wss://live.test:${String(address.port)}/x`, { timeoutMs: 100 }),
+  ).rejects.toThrow();
 });

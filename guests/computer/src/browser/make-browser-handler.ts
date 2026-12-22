@@ -14,6 +14,7 @@ import { defaultBankCheckTimes } from './await-bank-check';
 import { downloadTabFile } from './download-tab-file';
 import type { FillOptions } from './fill-tab';
 import { fillTab } from './fill-tab';
+import { injectSolutionToken } from './inject-solution-token';
 import { inspectTab } from './inspect-tab';
 import { launchBrowser } from './launch-browser';
 import { navigateTab } from './navigate-tab';
@@ -41,6 +42,8 @@ export interface BrowserHandlerOptions {
   readonly resolveHost: (host: string) => Promise<readonly string[]>;
   readonly deniedRanges: readonly string[];
   readonly timeZone: string;
+
+  readonly locale?: string;
 
   // the guest's scan channel, which scans every request Chromium makes, in a call or between calls
   readonly gate: ScanGate;
@@ -142,6 +145,7 @@ export function makeBrowserHandler(
       proxyPort: proxy.port,
       gate,
       timeZone: options.timeZone,
+      ...(options.locale === undefined ? {} : { locale: options.locale }),
       isHeadless: options.isHeadless,
       ...(options.display === undefined ? {} : { display: options.display }),
       ...(options.downloadsPath === undefined ? {} : { downloadsPath: options.downloadsPath }),
@@ -162,7 +166,7 @@ export function makeBrowserHandler(
 
   const answerRequest: ComputerHandler = async (
     request,
-    _askScan,
+    askScan,
     _askScanText,
     askCardFramesPicked,
   ) => {
@@ -170,7 +174,7 @@ export function makeBrowserHandler(
       ranges.current = request.deniedRanges;
       ipv4OnlyHosts.length = 0;
 
-      const scanRefusal = await readScanRefusal(request.url, gate);
+      const scanRefusal = await readScanRefusal(request.url, { scan: askScan });
 
       if (scanRefusal !== null) {
         return scanRefusal;
@@ -344,7 +348,9 @@ async function readNow(
       landing: null,
     });
 
-    return { kind: 'browser', tab: focus.tab, text: read.page.text };
+    return read.kind === 'failed'
+      ? { kind: 'other', title: '' }
+      : { kind: 'browser', tab: focus.tab, text: read.page.text };
   } catch {
     return { kind: 'other', title: '' };
   }
@@ -461,6 +467,17 @@ async function handleRequest(
 
       return shootTab(shot.tab, tab, shot.control);
     })
+    .with({ op: 'injectSolution' }, (inject) => {
+      const tab = state.tabs.get(inject.tab);
+
+      if (tab === undefined) {
+        return Promise.resolve(tabGone);
+      }
+
+      return injectSolutionToken(tab.page, inject.token).then(
+        () => ({ kind: 'injected', tab: inject.tab }) as const,
+      );
+    })
     .with({ op: 'scroll' }, (scroll) => {
       const tab = state.tabs.get(scroll.tab);
 
@@ -510,6 +527,7 @@ async function handleRequest(
             reason: 'tab_gone' as const,
             origin: null,
             hasFilled: false,
+            stoppedAt: 'checks' as const,
             report: null,
           })
         : fillTab(fill.tab, tab, fill, fillOptions);

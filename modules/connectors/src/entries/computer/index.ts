@@ -1,3 +1,4 @@
+export { buildBrowserBodyFields } from '../../computer/build-browser-body-fields';
 export type { ComputerTools } from '../../computer/build-computer-tools';
 
 export {
@@ -55,6 +56,7 @@ export { prepareTabRead } from '../../computer/prepare-tab-read';
 export { refuseTabGone } from '../../computer/refuse-tab-gone';
 export type { CallResult, ScanVerdict } from '../../computer/types';
 export type { ComputerOutcome } from '../../computer/run-computer-call';
+export type { CaptchaSolver, SolveWidget, WidgetSolution } from '../../computer/captcha-solver';
 
 export {
   makeActionScans,

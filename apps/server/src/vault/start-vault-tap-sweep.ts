@@ -3,7 +3,7 @@ import { toErrorFields } from '@heynixie/logger';
 import type { ServerParts } from '../types';
 import type { VaultPart } from './start-vault-part';
 
-type TapSweepParts = Pick<ServerParts, 'log' | 'apiContext'> & {
+type TapSweepParts = Pick<ServerParts, 'log' | 'apiContext' | 'background'> & {
   readonly cleanup: Pick<ServerParts['cleanup'], 'defer'>;
 };
 
@@ -23,7 +23,7 @@ export async function startVaultTapSweep(
   };
 
   const unsubscribe = subscribeToRecordCommits(parts.apiContext.log.writer, () => {
-    void sweep();
+    parts.background.run('drop the keys of finished taps', sweep);
   });
 
   await parts.cleanup.defer(() => {

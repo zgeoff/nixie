@@ -213,7 +213,7 @@ export const vaultContract = {
           recoveryCopy: lockCopySchema.optional(),
         })
         .refine((input) => (input.publicKey === undefined) === (input.recoveryCopy === undefined), {
-          message: 'A public key and a recovery copy come together',
+          error: 'A public key and a recovery copy come together',
         }),
     )
     .output(z.object({})),

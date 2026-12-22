@@ -281,7 +281,7 @@ test('it throws under the test build when a candidate query returns the work of 
     .select('work_id')
     .execute();
 
-  expect(claim).rejects.toThrowWithMessage(
+  await expect(claim).rejects.toThrowWithMessage(
     Error,
     'a candidate query returned work work-1 of task task-1, which the task gate holds for nixie',
   );
@@ -301,9 +301,7 @@ test('it throws under the test build when a task claim returns a task at a stand
     readCandidate: () => Promise.resolve({ workID: 'work-1', taskID: 'task-1' }),
   });
 
-  await Promise.allSettled([claim]);
-
-  expect(claim).rejects.toThrowWithMessage(
+  await expect(claim).rejects.toThrowWithMessage(
     Error,
     'a candidate query returned work work-1 of task task-1, which the task gate holds for spend',
   );
@@ -322,9 +320,7 @@ test('it throws under the test build when an action claim returns an unstarted a
     readCandidate: () => Promise.resolve({ workID: 'action-1', taskID: task.taskID }),
   });
 
-  await Promise.allSettled([claim]);
-
-  expect(claim).rejects.toThrowWithMessage(
+  await expect(claim).rejects.toThrowWithMessage(
     Error,
     `a candidate query returned work action-1 of task ${task.taskID}, which the task gate holds for task`,
   );
@@ -368,9 +364,7 @@ test('it refuses the action with a started attempt while nixie is paused, and wr
       Promise.resolve({ workID: 'action-1', taskID: task.taskID, isStarted: true }),
   });
 
-  await Promise.allSettled([claim]);
-
-  expect(claim).rejects.toThrowWithMessage(
+  await expect(claim).rejects.toThrowWithMessage(
     Error,
     `a candidate query returned work action-1 of task ${task.taskID}, which the task gate holds for nixie`,
   );

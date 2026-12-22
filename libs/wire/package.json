@@ -20,5 +20,8 @@
   "dependencies": {
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/std": "catalog:"
   }
 }

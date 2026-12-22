@@ -8,9 +8,10 @@ export const sandboxSizes = {
   render: { vcpus: 2, memoryMiB: 1024, diskMiB: 4096 },
   computer: { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 },
 
-  // The loop guest holds each open request's whole input, its images included, as the frame and as
-  // the provider package's request body, and 2 checks can share the sandbox.
-  loop: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+  // The guest holds each open request's input several times over, its images included, and 2
+  // checks can share the sandbox. Its memory group gets about 94 MiB less than this figure, and a
+  // request of six 2.7 MB images needs more than 290 MiB.
+  loop: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
 } as const satisfies Readonly<Record<string, SandboxLimits>>;
 
 export type SandboxSizeRow = keyof typeof sandboxSizes;

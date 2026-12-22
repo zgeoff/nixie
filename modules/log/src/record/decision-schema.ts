@@ -9,6 +9,8 @@ const permissionSchema = z.union([
   z.object({
     by: z.literal('place'),
     placeID: z.string(),
+
+    // read and act come from the decisions of an older release, which a reader still decodes
     trust: z.enum(['known', 'read', 'act', 'self']),
   }),
   z.object({ by: z.literal('reading') }),
@@ -24,7 +26,7 @@ const destinationSchema = z.object({
 
 const contextSchema = z
   .string()
-  .refine((name) => decisionContexts.has(name), { message: 'no such decision context' });
+  .refine((name) => decisionContexts.has(name), { error: 'no such decision context' });
 
 const sourceSchema = z.enum(['owner', 'own_data', 'task', 'outside']);
 const widenedPinSchema = z.object({ tool: z.string(), connections: z.string().array() });

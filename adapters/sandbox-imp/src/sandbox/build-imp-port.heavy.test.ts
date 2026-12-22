@@ -34,7 +34,9 @@ test.each(['0.39.0', '1.6.0', '2.0.3', '7.0.0', '8.0.0', '10.0.0'])(
   async (version) => {
     const ctx = await setupTest({ version });
 
-    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 9.`);
+    await expect(ctx.port.readFeatures()).rejects.toThrow(
+      `impd ${version} does not speak imp client 9.`,
+    );
   },
 );
 
@@ -43,7 +45,7 @@ test.each(['9.0.0', '9.0.0-rc', '9.3.1'])(
   async (version) => {
     const ctx = await setupTest({ version, features: { publicEgress: true, backupOptOut: true } });
 
-    expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+    await expect(ctx.port.readFeatures()).resolves.toStrictEqual({
       publicEgress: true,
       isEgressEnforced: true,
       hasBackupOptOut: true,
@@ -54,7 +56,7 @@ test.each(['9.0.0', '9.0.0-rc', '9.3.1'])(
 test('it reads the backup opt-out among the features of an impd that has it', async () => {
   const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: true } });
 
-  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+  await expect(ctx.port.readFeatures()).resolves.toStrictEqual({
     publicEgress: expect.any(Boolean),
     isEgressEnforced: expect.any(Boolean),
     hasBackupOptOut: true,
@@ -64,7 +66,7 @@ test('it reads the backup opt-out among the features of an impd that has it', as
 test('it reads no backup opt-out from an impd that lacks it', async () => {
   const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: false } });
 
-  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+  await expect(ctx.port.readFeatures()).resolves.toStrictEqual({
     publicEgress: expect.any(Boolean),
     isEgressEnforced: expect.any(Boolean),
     hasBackupOptOut: false,
@@ -74,7 +76,7 @@ test('it reads no backup opt-out from an impd that lacks it', async () => {
 test('it reads the features of a real impd that runs in the test process', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+  await expect(ctx.port.readFeatures()).resolves.toStrictEqual({
     publicEgress: true,
     isEgressEnforced: true,
     hasBackupOptOut: true,
@@ -241,7 +243,8 @@ test('it ends a feature read that impd never answers at the abort, after one cal
 
   stopped.abort();
 
-  expect(read).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+
   expect(ctx.readCalls().filter((call) => call.procedure === 'system/info')).toHaveLength(1);
 });
 
@@ -252,7 +255,7 @@ test('it reads an imp that impd shows with no backup flag as backed up', async (
 
   await ctx.impd.client.imps.create({ name: 'nixie-backed-up', image: 'tide-image' });
 
-  expect(ctx.port.readImpBackup('nixie-backed-up')).resolves.toBeTrue();
+  await expect(ctx.port.readImpBackup('nixie-backed-up')).resolves.toBeTrue();
 });
 
 test('it reads an imp created with backup off as left out of the backups', async () => {
@@ -262,13 +265,13 @@ test('it reads an imp created with backup off as left out of the backups', async
 
   await ctx.impd.client.imps.create({ name: 'nixie-unbacked', image: 'tide-image', backup: false });
 
-  expect(ctx.port.readImpBackup('nixie-unbacked')).resolves.toBeFalse();
+  await expect(ctx.port.readImpBackup('nixie-unbacked')).resolves.toBeFalse();
 });
 
 test('it reads no backup flag for an imp that impd does not hold', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.port.readImpBackup('nixie-absent')).resolves.toBeNull();
+  await expect(ctx.port.readImpBackup('nixie-absent')).resolves.toBeNull();
 });
 
 test("it fails a wake that impd refuses for memory with impd's code and message", async () => {
@@ -281,7 +284,7 @@ test("it fails a wake that impd refuses for memory with impd's code and message"
     data: { budgetMib: 8192, usedMib: 7680, requestedMib: 1024 },
   });
 
-  expect(ctx.port.wakeImp('nixie-a')).rejects.toMatchObject({
+  await expect(ctx.port.wakeImp('nixie-a')).rejects.toMatchObject({
     name: 'SandboxHostError',
     call: 'wake',
     code: 'RAM_BUDGET_EXCEEDED',
@@ -300,7 +303,7 @@ test("it fails a create that impd refuses with impd's code and message", async (
     message: 'Not possible on this host',
   });
 
-  expect(
+  await expect(
     ctx.port.createImp({
       name: 'nixie-a',
       image: 'nixie-guest',
@@ -327,7 +330,7 @@ test('it passes on a failed wake that is no impd error, such as impd not answeri
 
   await impd.stop();
 
-  expect(port.wakeImp('nixie-a')).rejects.toMatchObject({
+  await expect(port.wakeImp('nixie-a')).rejects.toMatchObject({
     name: 'TypeError',
     code: 'ECONNREFUSED',
   });
@@ -403,7 +406,7 @@ test('it removes a secret by its name', async () => {
       .map((call) => call.input),
   ).toStrictEqual([{ name: 'model-key' }]);
 
-  expect(ctx.port.readSecretHosts('model-key')).resolves.toBeNull();
+  await expect(ctx.port.readSecretHosts('model-key')).resolves.toBeNull();
 });
 
 test('it reads the upstream of each rule of a secret, and null for a rule with none', async () => {

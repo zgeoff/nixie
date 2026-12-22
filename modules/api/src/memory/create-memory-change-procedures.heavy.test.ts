@@ -107,7 +107,8 @@ test('#memory.retire refuses a version the item moved past, and retires nothing'
 
   const history = await ctx.memory.readHistory(item.itemID);
 
-  expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(history?.state).toBe('active');
 });
 
@@ -180,9 +181,7 @@ test('#memory.retire refuses the version an item had before a label edit', async
     version: 1,
   });
 
-  await retire.catch(() => {});
-
-  expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(retire).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
 test('#memory.retire refuses an item that does not exist', async () => {
@@ -195,9 +194,7 @@ test('#memory.retire refuses an item that does not exist', async () => {
     version: 1,
   });
 
-  await retire.catch(() => {});
-
-  expect(retire).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
+  await expect(retire).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
 test('#memory.retire refuses a client action ID that another change used', async () => {
@@ -228,9 +225,7 @@ test('#memory.retire refuses a client action ID that another change used', async
     version: 1,
   });
 
-  await retire.catch(() => {});
-
-  expect(retire).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(retire).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#memory.retire refuses a caller with no session', async () => {
@@ -242,9 +237,7 @@ test('#memory.retire refuses a caller with no session', async () => {
     version: 1,
   });
 
-  await retire.catch(() => {});
-
-  expect(retire).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(retire).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.restore makes a retired item active again', async () => {
@@ -288,9 +281,7 @@ test('#memory.restore refuses an item that is still active', async () => {
     version: 1,
   });
 
-  await restore.catch(() => {});
-
-  expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(restore).rejects.toMatchObject({ code: 'WRONG_STATE' });
 });
 
 test('#memory.pin pins an item at the version the view showed', async () => {
@@ -359,9 +350,7 @@ test('#memory.pin refuses a version the item moved past', async () => {
     isPinned: true,
   });
 
-  await pin.catch(() => {});
-
-  expect(pin).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(pin).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
 test('#memory.pin refuses a pin that takes the pinned core past its budget', async () => {
@@ -380,9 +369,7 @@ test('#memory.pin refuses a pin that takes the pinned core past its budget', asy
     isPinned: true,
   });
 
-  await pin.catch(() => {});
-
-  expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+  await expect(pin).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('#memory.pin pins a self-note', async () => {
@@ -447,7 +434,7 @@ test('#memory.pin answers a retry with its first result after the pinned core fi
 
   expect(retried).toStrictEqual({ itemID: item.itemID, isPinned: true });
 
-  expect(ctx.memory.view.readPinnedCore()).resolves.toSatisfy(
+  await expect(ctx.memory.view.readPinnedCore()).resolves.toSatisfy(
     (core: PinnedCoreView) => core.items.length === 1 && core.items[0]?.itemID !== item.itemID,
   );
 });

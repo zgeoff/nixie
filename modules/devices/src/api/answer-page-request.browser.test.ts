@@ -41,7 +41,7 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
 
     return new Response(document.replace('<script>', `${probe}<script>`), {
       status: answer.status,
-      headers,
+      headers: [...headers],
     });
   };
 

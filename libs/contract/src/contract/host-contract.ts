@@ -315,7 +315,7 @@ export const hostContract = {
             dollars: z.number().positive().optional(),
           })
           .refine((input) => input.turns !== undefined || input.dollars !== undefined, {
-            message: 'a raise sets turns, dollars or both',
+            error: 'a raise sets turns, dollars or both',
           }),
       )
       .output(

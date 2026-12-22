@@ -3,11 +3,11 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatSessionEventTime } from '../coding/format-session-event-time';
 import { LiveConnection } from '../live/live-connection';
-import { featureStore } from '../mocks/feature-store';
-import { pauseStore } from '../mocks/pause-store';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { featureStore } from '../test-utils/mocks/feature-store';
+import { pauseStore } from '../test-utils/mocks/pause-store';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { TaskDashboard } from './task-dashboard';
 

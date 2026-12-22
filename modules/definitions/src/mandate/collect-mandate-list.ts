@@ -85,7 +85,7 @@ function buildProposedMandate(
   ownerName?: string,
 ): ListedMandate {
   const fields = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
-  const rules = fields === null ? null : findSealedMandateRules(fields.rules);
+  const rules = fields === null ? null : findSealedMandateRules(fields.rules, 'history');
   const parsed = fields === null || rules === null ? null : { title: fields.title, rules };
   const noteBy = event.proposed.proposedBy === 'nixie' ? 'nixie' : 'you';
 

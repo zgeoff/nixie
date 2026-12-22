@@ -70,7 +70,7 @@ test('it answers plain HTTP when its scheme is http', async () => {
 test('it stops the site when the test finishes', async () => {
   const site = await startTestSite({ names: ['site.test'], respond: () => new Response('hello') });
 
-  onTestFinished(() => {
+  onTestFinished(async () => {
     const socket = connect({ host: '127.0.0.1', port: site.port, ca: site.ca });
     const failed = Promise.withResolvers<boolean>();
 
@@ -83,7 +83,7 @@ test('it stops the site when the test finishes', async () => {
       failed.resolve(false);
     });
 
-    expect(failed.promise).resolves.toBeTrue();
+    await expect(failed.promise).resolves.toBeTrue();
   });
 });
 

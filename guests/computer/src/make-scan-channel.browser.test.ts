@@ -9,6 +9,7 @@ import {
   runComputerGuest,
 } from '@heynixie/wire/computer';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeScanChannel } from './make-scan-channel';
@@ -52,23 +53,30 @@ async function setupTest() {
   ) => writer.write(encodeFrame(encodeComputerMessage(message)));
 
   const answerHop = (frame: ComputerGuestFrame): void => {
-    if (frame.kind !== 'hop' && frame.kind !== 'hop-content') {
+    if (
+      frame.kind !== 'hop' &&
+      frame.kind !== 'hop-browser-url' &&
+      frame.kind !== 'hop-browser-content'
+    ) {
       return;
     }
 
-    const text = frame.kind === 'hop' ? frame.url : frame.text;
+    const text = frame.kind === 'hop-browser-content' ? frame.text : frame.url;
     const isSecret = text.includes('synthetic-secret');
 
     const answer = isSecret
       ? { kind: 'hop-refuse' as const, reason: 'holds a secret' }
       : { kind: 'hop-pass' as const };
 
-    void send(answer);
+    ignoreRejection(
+      send(answer),
+      'an answer that is not sent leaves the page held, which fails the test',
+    );
   };
 
   const browser = makeBrowserHandler({
     home,
-    gate: channel,
+    gate: channel.browser,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
     checkAddress: () => true,
     timeZone: 'UTC',
@@ -141,10 +149,12 @@ async function setupTest() {
   };
 }
 
-test('it refuses a scan before the channel is open', () => {
+test('it refuses a scan before the channel is open', async () => {
   const channel = makeScanChannel();
 
-  expect(channel.scan('https://example.org/')).rejects.toThrow('the scan channel is not open');
+  await expect(channel.scan('https://example.org/')).rejects.toThrow(
+    'the scan channel is not open',
+  );
 });
 
 test('it passes each scan to the server once the channel is open', async () => {
@@ -162,13 +172,16 @@ test('it passes each scan to the server once the channel is open', async () => {
 
       return Promise.reject(new Error('holds a secret'));
     },
+    askScanBrowserURL: () => Promise.resolve(),
+    askScanBrowserText: () => Promise.resolve(),
     askScanCookies: () => Promise.resolve(),
     askCardFramesPicked: () => Promise.resolve(),
   });
 
   await channel.scan('https://example.org/');
 
-  expect(channel.scanText('x-note: tide')).rejects.toThrow('holds a secret');
+  await expect(channel.scanText('x-note: tide')).rejects.toThrow('holds a secret');
+
   expect(asked).toStrictEqual(['url https://example.org/', 'text x-note: tide']);
 });
 
@@ -193,7 +206,7 @@ test('it scans a request a page makes while no call runs, and fails it in the pa
   const framesAtReply = ctx.frames.length;
 
   await ctx.waitForFrame(
-    (frame) => frame.kind === 'hop-content' && frame.text.includes('synthetic-secret'),
+    (frame) => frame.kind === 'hop-browser-content' && frame.text.includes('synthetic-secret'),
   );
 
   await ctx.readUntilTitle('blocked');
@@ -202,5 +215,9 @@ test('it scans a request a page makes while no call runs, and fails it in the pa
 
   const kinds = new Set(afterReply.map((frame) => frame.kind));
 
-  expect([...kinds].toSorted()).toStrictEqual(['hop', 'hop-content', 'page']);
+  expect(ctx.frames.filter((frame) => frame.kind === 'hop')).toStrictEqual([
+    { kind: 'hop', url: ctx.url },
+  ]);
+
+  expect([...kinds].toSorted()).toStrictEqual(['hop-browser-content', 'hop-browser-url', 'page']);
 });

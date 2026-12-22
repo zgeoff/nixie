@@ -8,6 +8,7 @@ import {
   maxFetchRequestBytes,
 } from '@heynixie/wire/fetch';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 
 // Stands in for the fetch guest in a test sandbox, because the guest refuses every address a test
 // can serve. A request for a body or a package goes to the real reader on the test site that the
@@ -71,9 +72,10 @@ async function relayToSite(firstBytes: Uint8Array, input: PipedInput): Promise<v
     { stdin: 'pipe', stdout: 'inherit', stderr: 'inherit' },
   );
 
-  void site.stdin.write(firstBytes);
-  void site.stdin.flush();
-  void pipeRest(input, site.stdin);
+  await site.stdin.write(firstBytes);
+  await site.stdin.flush();
+
+  ignoreRejection(pipeRest(input, site.stdin), 'a site that has exited reads no more input');
 
   await site.exited;
 }

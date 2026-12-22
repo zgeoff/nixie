@@ -364,9 +364,7 @@ test('it rolls back with no change written when no definitions are in force', as
     input: buildTestDefineInput({}),
   });
 
-  await Promise.allSettled([result]);
-
-  expect(result).rejects.toThrow('no definitions are in force yet');
+  await expect(result).rejects.toThrow('no definitions are in force yet');
 
   const changed = await ctx.readChanged();
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { RuleSentence } from '../rule/rule-sentence';
 import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
 import { ApprovalDeferMenu } from './approval-defer-menu';
@@ -32,7 +33,54 @@ const controls = css({
   flexWrap: 'wrap',
   fontSize: 'sm',
   gap: '2',
+  lineHeight: 'normal',
+  '& button': {
+    borderRadius: 'md',
+    borderWidth: '1px',
+    borderColor: 'borderStrong',
+    cursor: 'pointer',
+    fontWeight: 'medium',
+    maxWidth: '100%',
+    minHeight: '11',
+    paddingBlock: '2',
+    paddingInline: '3',
+    _hover: { textDecoration: 'underline' },
+    _disabled: { cursor: 'not-allowed', opacity: '0.55', textDecoration: 'none' },
+  },
+  '& button[name=approve]': {
+    backgroundColor: 'link',
+    borderColor: 'link',
+    color: 'canvas',
+    fontWeight: 'semibold',
+  },
+  '& button[name=defer], & button[name=edit-text]': { borderColor: 'transparent' },
+  '& textarea, & input[type=datetime-local]': {
+    backgroundColor: 'canvas',
+    borderWidth: '1px',
+    borderColor: 'borderStrong',
+    borderRadius: 'md',
+    color: 'text',
+    fontSize: 'md',
+    maxWidth: '100%',
+    padding: '2',
+  },
+});
+
+const disclosure = css({
+  borderTopWidth: '1px',
+  flexBasis: '100%',
   marginTop: '1',
+  minWidth: '0',
+  '& > summary': { cursor: 'pointer', fontWeight: 'medium', paddingTop: '3', minHeight: '11' },
+});
+
+const permission = css({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '2',
+  marginTop: '3',
+  '& + &': { borderTopWidth: '1px', paddingTop: '3' },
 });
 
 const placeList = css({
@@ -44,7 +92,13 @@ const placeList = css({
   padding: '0',
 });
 
-const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
+const field = css({
+  flexBasis: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  fontSize: 'sm',
+  gap: '1',
+});
 
 export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
   const [note, setNote] = useState<string | null>(null);
@@ -105,10 +159,13 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
     );
   }
 
+  const offer = choices.includes('approve') ? place : undefined;
+  const ruleSentence = choices.includes('always_allow') ? (item.body?.ruleSentence ?? null) : null;
+
   return (
     <div className={controls}>
       {places === undefined ? null : (
-        <fieldset aria-label="Places to trust" className={placeList}>
+        <fieldset aria-label="Places to mark" className={placeList}>
           {places.map((line, index) => (
             <label key={line.words}>
               <input
@@ -122,7 +179,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
                 }}
                 type="checkbox"
               />{' '}
-              {line.words}, to {line.trust}: {line.why}
+              {line.words}, {line.trust === 'known' ? 'mark known' : 'block'}: {line.why}
             </label>
           ))}
         </fieldset>
@@ -144,57 +201,28 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
           {item.body?.approveLabel ?? 'Approve'}
         </button>
       ) : null}
-      {place !== undefined && choices.includes('approve') ? (
-        <>
-          <span>The place these answers trust: {place.words}</span>
-          <button
-            disabled={isBusy || !props.isApprovable}
-            name="trust-read"
-            onClick={() => {
-              props.answerer.send({
-                ...base,
-                choice: 'approve',
-                ...mail,
-                trust: 'read',
-                placeHash: place.readHash,
-              });
-            }}
-            type="button"
-          >
-            Trust this place to read
-          </button>
-          <button
-            disabled={isBusy || !props.isApprovable}
-            name="trust-act"
-            onClick={() => {
-              props.answerer.send({
-                ...base,
-                choice: 'approve',
-                ...mail,
-                trust: 'act',
-                placeHash: place.actHash,
-              });
-            }}
-            type="button"
-          >
-            Trust this place to act
-          </button>
-        </>
-      ) : null}
-      {choices.includes('always_allow') ? (
+      {choices.includes('decline') && props.isRuleProposal ? (
         <button
-          disabled={isBusy || !props.isApprovable || props.editedMail !== null}
-          name="always_allow"
+          disabled={isBusy}
+          name="decline"
           onClick={() => {
-            props.answerer.send({
-              ...base,
-              choice: 'always_allow',
-              ...(proposal.ruleHash === null ? {} : { ruleHash: proposal.ruleHash }),
-            });
+            props.answerer.send({ ...base, choice: 'decline' });
           }}
           type="button"
         >
-          Always allow
+          Not now
+        </button>
+      ) : null}
+      {choices.includes('decline') && !props.isRuleProposal ? (
+        <button
+          disabled={isBusy}
+          name="decline"
+          onClick={() => {
+            setNote('');
+          }}
+          type="button"
+        >
+          Decline
         </button>
       ) : null}
       {props.isEditable ? (
@@ -217,28 +245,56 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
           settings={props.defer}
         />
       ) : null}
-      {choices.includes('decline') && props.isRuleProposal ? (
-        <button
-          disabled={isBusy}
-          name="decline"
-          onClick={() => {
-            props.answerer.send({ ...base, choice: 'decline' });
-          }}
-          type="button"
-        >
-          Not now
-        </button>
-      ) : null}
-      {choices.includes('decline') && !props.isRuleProposal ? (
-        <button
-          name="decline"
-          onClick={() => {
-            setNote('');
-          }}
-          type="button"
-        >
-          Decline
-        </button>
+      {offer !== undefined || ruleSentence !== null ? (
+        <details aria-label="Remember a permission" className={disclosure}>
+          <summary>Remember a permission</summary>
+          <p>Saving a permission also approves this request.</p>
+          {offer === undefined ? null : (
+            <div className={permission}>
+              <p>
+                Marking <strong>{offer.words}</strong> known applies across tools that use it. Your
+                rules decide what a known place may do.
+              </p>
+              <button
+                disabled={isBusy || !props.isApprovable}
+                name="mark-known"
+                onClick={() => {
+                  props.answerer.send({
+                    ...base,
+                    choice: 'approve',
+                    ...mail,
+                    markKnown: true,
+                    placeHash: offer.hash,
+                  });
+                }}
+                type="button"
+              >
+                Mark known
+              </button>
+            </div>
+          )}
+          {ruleSentence === null ? null : (
+            <div className={permission}>
+              <p>
+                <RuleSentence sentence={ruleSentence} />
+              </p>
+              <button
+                disabled={isBusy || !props.isApprovable || props.editedMail !== null}
+                name="always_allow"
+                onClick={() => {
+                  props.answerer.send({
+                    ...base,
+                    choice: 'always_allow',
+                    ...(proposal.ruleHash === null ? {} : { ruleHash: proposal.ruleHash }),
+                  });
+                }}
+                type="button"
+              >
+                Always allow
+              </button>
+            </div>
+          )}
+        </details>
       ) : null}
     </div>
   );

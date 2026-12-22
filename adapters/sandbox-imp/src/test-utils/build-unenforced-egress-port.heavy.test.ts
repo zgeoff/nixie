@@ -17,14 +17,14 @@ async function setupTest() {
 test('it reports an impd that does not enforce egress', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.port.readFeatures()).resolves.toMatchObject({ isEgressEnforced: true });
-  expect(ctx.unenforced.readFeatures()).resolves.toMatchObject({ isEgressEnforced: false });
+  await expect(ctx.port.readFeatures()).resolves.toMatchObject({ isEgressEnforced: true });
+  await expect(ctx.unenforced.readFeatures()).resolves.toMatchObject({ isEgressEnforced: false });
 });
 
 test('it keeps the other features as impd reports them', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.unenforced.readFeatures()).resolves.toStrictEqual({
+  await expect(ctx.unenforced.readFeatures()).resolves.toStrictEqual({
     publicEgress: true,
     isEgressEnforced: false,
     hasBackupOptOut: false,

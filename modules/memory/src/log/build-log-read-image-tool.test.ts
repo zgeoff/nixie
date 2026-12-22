@@ -13,7 +13,9 @@ async function setupTest() {
   return {
     log: memory.log,
     moments: memory.store.moments,
-    tool: buildLogReadImageTool(memory.log),
+    tool: buildLogReadImageTool(memory.log, () =>
+      Promise.reject(new Error('a whole image is never cropped')),
+    ),
     readTool: buildMomentReadTool(memory.store.moments),
   };
 }

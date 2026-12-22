@@ -30,6 +30,36 @@
     // a read of the secrets file's groups goes through the credentials module
     "nixie/no-credential-group-reads": "error",
     "zgeoff/seed-only": "error",
+    "zgeoff/no-void": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "ignoreVoid": false,
+        // UI library calls that keep their own errors, written bare. Each entry names the package
+        // that declares the type, because a bare name also matches another package's function.
+        "allowForKnownSafeCalls": [
+          {
+            "from": "package",
+            "package": "@tanstack/router-core",
+            "name": ["NavigateFn", "UseNavigateResult", "InvalidateFn"]
+          },
+          {
+            "from": "package",
+            "package": "@tanstack/query-core",
+            "name": [
+              "invalidateQueries",
+              "resetQueries",
+              "refetchQueries",
+              "cancelQueries",
+              "prefetchQuery",
+              "refetch",
+              "fetchNextPage",
+              "fetchPreviousPage"
+            ]
+          }
+        ]
+      }
+    ],
     "zgeoff/file-named-for-export": [
       "error",
       {
@@ -142,10 +172,19 @@
         ]
       }
     ],
-    // the mock GitHub's lifecycle runs once per test file, as a preload would
+    // the mock GitHub's lifecycle runs once per test file, as a preload would, and the server's
+    // entry loads the reflect-metadata polyfill before its first import that needs it
     "import/no-unassigned-import": [
       "error",
-      { "allow": ["jest-extended", "**/augment-bun-test.ts", "**/run-github-mock"] }
+      {
+        "allow": [
+          "jest-extended",
+          "**/augment-bun-test.ts",
+          "**/run-github-mock",
+          "reflect-metadata",
+          "**/load-reflect-metadata"
+        ]
+      }
     ]
   },
   "overrides": [
@@ -161,6 +200,288 @@
       // generated from the migrations: its length grows with the schema, not with complexity
       "rules": {
         "max-lines": "off"
+      }
+    },
+    // These allow-list the v1 code that the v2 rebuild replaces. Each block names only the files that
+    // break zgeoff/no-domain-io and the calls they make, so every other file stays guarded. Delete an
+    // entry when its code is removed; the entries have no expiry.
+    {
+      "files": ["libs/async/src/claim-file-lock.ts", "libs/async/src/remove-file.ts"],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": ["bun:ffi", "node:fs", "node:fs/promises", "process.arch", "process.platform"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["libs/contract/src/contract/make-link-fetch.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["fetch"] }] }
+    },
+    {
+      "files": [
+        "libs/db/src/database/create-database-copy.ts",
+        "libs/db/src/export/write-export-file.ts",
+        "libs/db/src/migration/read-built-tables.ts",
+        "libs/db/src/migration/run-migrations.ts",
+        "libs/db/src/migration/run-subject-migration-dry-run.ts",
+        "libs/db/src/sqlite/sqlite-worker.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": [
+              "Bun.sleepSync",
+              "Date.now",
+              "bun:sqlite",
+              "node:fs",
+              "node:fs/promises",
+              "node:os"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "libs/db/src/run-migration-check.ts",
+        "libs/db/src/run-schema-report.ts",
+        "libs/db/src/run-table-types.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": [
+              "Bun.write",
+              "node:fs/promises",
+              "node:os",
+              "process.exit",
+              "process.stderr",
+              "process.stdout"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "libs/egress/src/credential/plan-hop.ts",
+        "libs/egress/src/parse-ip-address.ts",
+        "libs/egress/src/resolve-host-addresses.ts",
+        "libs/egress/src/start-checking-proxy.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          { "allow": ["node:dns/promises", "node:fs/promises", "node:net"] }
+        ]
+      }
+    },
+    {
+      "files": ["libs/secret-scan/src/rule-build/read-pinned-sources.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["fetch"] }] }
+    },
+    {
+      "files": ["libs/secret-scan/src/run-rule-build.ts", "libs/secret-scan/src/run-rule-check.ts"],
+      "rules": {
+        "zgeoff/no-domain-io": ["error", { "allow": ["Bun.file", "Bun.write", "process.exit"] }]
+      }
+    },
+    {
+      "files": [
+        "libs/testing/src/harness/start-harness-link.ts",
+        "libs/testing/src/memory/read-memory-tmpdir.ts",
+        "libs/testing/src/nixie/start-nixie-process.ts",
+        "libs/testing/src/process/probe-process-gone.ts",
+        "libs/testing/src/refuse-wide-test-run.ts",
+        "libs/testing/src/set-test-tmpdir.ts",
+        "libs/testing/src/wait/make-gated-call.ts",
+        "libs/testing/src/wait/read-descendants.ts",
+        "libs/testing/src/wait/read-test-template.ts",
+        "libs/testing/src/wait/start-provider-double.ts",
+        "libs/testing/src/wait/start-scripted-model.ts",
+        "libs/testing/src/wait/stop-processes.ts",
+        "libs/testing/src/wait/wait-for-condition.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": [
+              "Bun.serve",
+              "Bun.sleep",
+              "Bun.spawn",
+              "node:fs",
+              "node:fs/promises",
+              "process.cwd",
+              "process.env",
+              "process.execPath",
+              "process.exit",
+              "process.kill",
+              "process.on",
+              "process.ppid",
+              "process.send",
+              "process.stderr"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "libs/wire/src/backup/local-backup-file-reads.ts",
+        "libs/wire/src/backup/read-file-sha256.ts"
+      ],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.file", "node:fs/promises"] }] }
+    },
+    {
+      "files": ["modules/api/src/image/create-thumbnail.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
+    },
+    {
+      "files": [
+        "modules/connectors/src/fetch/fit-fetched-image.ts",
+        "modules/connectors/src/image/convert-to-png.ts",
+        "modules/connectors/src/image/crop-image.ts",
+        "modules/connectors/src/image/pad-png.ts"
+      ],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
+    },
+    {
+      "files": [
+        "modules/credentials/src/fetch/make-pinned-lookup.ts",
+        "modules/credentials/src/fetch/send-pinned-request.ts",
+        "modules/credentials/src/file/load-secrets.ts",
+        "modules/credentials/src/socket/send-pinned-upgrade.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          { "allow": ["Bun.spawn", "node:http", "node:https", "node:net"] }
+        ]
+      }
+    },
+    {
+      "files": [
+        "modules/definitions/src/definition/create-path-source.ts",
+        "modules/definitions/src/runtime-task/write-task-yaml-samples.ts",
+        "modules/definitions/src/seed/write-reset-seed.ts",
+        "modules/definitions/src/skill/read-kept-file.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": ["error", { "allow": ["Date", "node:fs", "node:fs/promises"] }]
+      }
+    },
+    {
+      "files": [
+        "modules/definitions/src/run-manifest-json-schema.ts",
+        "modules/definitions/src/run-task-yaml-samples.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": [
+              "Bun.write",
+              "process.argv",
+              "process.exit",
+              "process.stderr",
+              "process.stdout"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "modules/devices/src/package/move-package-staging.ts",
+        "modules/devices/src/package/read-package-file.ts",
+        "modules/devices/src/package/remove-package-staging.ts",
+        "modules/devices/src/package/restore-device-packages.ts",
+        "modules/devices/src/package/write-package-staging.ts",
+        "modules/devices/src/preview/read-preview-packages.ts"
+      ],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.file", "node:fs/promises"] }] }
+    },
+    {
+      "files": ["modules/google/src/call/call-google.ts", "modules/google/src/gmail/call-gmail.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Date.now"] }] }
+    },
+    {
+      "files": [
+        "modules/log/src/record/run-log-reset.ts",
+        "modules/log/src/wal/subscribe-to-wal.ts",
+        "modules/log/src/writer/local-data-storage.ts",
+        "modules/log/src/writer/start-writer.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": ["error", { "allow": ["Date", "node:fs", "node:fs/promises"] }]
+      }
+    },
+    {
+      "files": ["modules/ops/src/health/check-disk.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["node:fs/promises"] }] }
+    },
+    {
+      "files": [
+        "modules/sandbox/src/process/build-process-sandbox.ts",
+        "modules/sandbox/src/process/create-process-sandbox-adapter.ts",
+        "modules/sandbox/src/process/send-group-signal.ts",
+        "modules/sandbox/src/process/start-process-group.ts",
+        "modules/sandbox/src/process/start-tool-relay.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": [
+          "error",
+          {
+            "allow": [
+              "Bun.sleep",
+              "Bun.spawn",
+              "node:fs",
+              "node:fs/promises",
+              "node:net",
+              "process.env",
+              "process.kill"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["modules/sessions/src/task/build-guest-command.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["process.execPath"] }] }
+    },
+    {
+      "files": ["modules/tools/src/start-tool-endpoint.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.serve", "node:fs/promises"] }] }
+    },
+    {
+      "files": [
+        "modules/turn-inputs/src/capture/read-capture-answers.ts",
+        "modules/turn-inputs/src/intake/list-spool-files.ts",
+        "modules/turn-inputs/src/intake/read-spool-bytes.ts",
+        "modules/turn-inputs/src/intake/take-in-spool-file.ts",
+        "modules/turn-inputs/src/intake/write-input-body.ts",
+        "modules/turn-inputs/src/reading/open-turn-input.ts",
+        "modules/turn-inputs/src/removal/remove-turn-input.ts",
+        "modules/turn-inputs/src/removal/run-start-repair.ts",
+        "modules/turn-inputs/src/removal/run-turn-inputs-reset.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": ["error", { "allow": ["fetch", "node:fs", "node:fs/promises"] }]
+      }
+    },
+    {
+      "files": [
+        "modules/vault/src/dump/remove-fill-dump.ts",
+        "modules/vault/src/dump/write-fill-dump.ts"
+      ],
+      "rules": {
+        "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Archive", "node:fs/promises"] }]
       }
     }
   ]

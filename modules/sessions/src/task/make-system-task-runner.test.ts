@@ -54,7 +54,7 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
     {
       profile: { profile: { id: 'task-direct', model: 'claude-test-writer' } },
       image: 'nixie-loop-0123456789ab',
-      limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+      limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
       command: { argv: ['bun', '--no-install', '/app/loop/main.js'] },
     },
   ]);
@@ -147,8 +147,7 @@ test('it stops the parts a failed start registered, then rethrows its error', as
     images: { loop: 'nixie-loop-0123456789ab' },
   });
 
-  await start.catch(() => {});
+  await expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
 
-  expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
   expect(stopped).toStrictEqual(['endpoint']);
 });

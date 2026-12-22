@@ -1,5 +1,6 @@
 import type { LoopGuestFrame, ModelAnswer } from '@heynixie/wire/loop';
 import { loopHostFrameSchema } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ExecStream, StreamExit } from '../types';
 import type { StubRequest } from './run-stub-guest-turn';
 
@@ -53,7 +54,7 @@ export function startStubGuest(answer: (frame: StubRequest) => Promise<ModelAnsw
         }
       };
 
-      void respond();
+      ignoreRejection(respond(), 'a failed answer goes out as a failed frame');
 
       return Promise.resolve();
     },

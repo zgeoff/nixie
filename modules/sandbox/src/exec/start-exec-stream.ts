@@ -1,5 +1,5 @@
-import { waitForSettled } from '@heynixie/async';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ExecExit, ExecStream, StreamExit } from '../types';
 import { execOutputLimitBytes } from './exec-output-limit-bytes';
 import { readStreamTail } from './read-stream-tail';
@@ -17,7 +17,7 @@ export interface ProcessIO {
 export function startExecStream(io: ProcessIO, maxMessageBytes: number): ExecStream {
   const exit = waitForStreamExit(io);
 
-  void waitForSettled(exit);
+  ignoreRejection(exit, 'whoever reads the exit of the stream gets the failure');
 
   return {
     messages: readMessages(io, maxMessageBytes),

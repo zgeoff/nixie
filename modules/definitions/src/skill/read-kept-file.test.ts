@@ -37,7 +37,7 @@ test('it refuses a file swapped for a symlink since the walk', async () => {
   await writeFile(join(ctx.root, 'notes.md'), 'kept\n');
   await symlink(join(ctx.root, 'notes.md'), join(ctx.root, 'persona.md'));
 
-  expect(readKeptFile(ctx.root, 'persona.md', 1024)).rejects.toMatchObject({
+  await expect(readKeptFile(ctx.root, 'persona.md', 1024)).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'a file changed while the snapshot read it: persona.md',
     paths: ['persona.md'],
@@ -49,7 +49,7 @@ test('it refuses a file that grew past the per-file limit since the walk', async
 
   await writeFile(join(ctx.root, 'persona.md'), 'x'.repeat(1025));
 
-  expect(readKeptFile(ctx.root, 'persona.md', 1024)).rejects.toMatchObject({
+  await expect(readKeptFile(ctx.root, 'persona.md', 1024)).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'a file changed while the snapshot read it: persona.md',
     paths: ['persona.md'],
@@ -62,7 +62,7 @@ test('it refuses a file whose directory became a symlink outside the root since 
   await writeFile(join(ctx.outside, 'morning.yaml'), 'id: morning\n');
   await symlink(ctx.outside, join(ctx.root, 'tasks'));
 
-  expect(readKeptFile(ctx.root, 'tasks/morning.yaml', 1024)).rejects.toMatchObject({
+  await expect(readKeptFile(ctx.root, 'tasks/morning.yaml', 1024)).rejects.toMatchObject({
     name: 'SnapshotError',
     message: 'a symlink leads outside the definitions root: tasks/morning.yaml',
     paths: ['tasks/morning.yaml'],

@@ -27,7 +27,7 @@ test('it runs the next callback after one rejects', async () => {
   const failed = lock(() => Promise.reject(new Error('the write failed')));
   const next = lock(() => Promise.resolve('next ran'));
 
-  expect(failed).rejects.toThrowWithMessage(Error, 'the write failed');
+  await expect(failed).rejects.toThrowWithMessage(Error, 'the write failed');
 
   const result = await next;
 

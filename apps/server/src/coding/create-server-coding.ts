@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { CodingAdapter, CodingContext, CodingRunner } from '@heynixie/coding';
 import { buildCodingRunner, buildCodingSettings, buildStartCursorStore } from '@heynixie/coding';
 import { buildATCAdapter } from '@heynixie/coding-atc';
@@ -11,6 +12,9 @@ export interface ServerCodingOptions {
   readonly config: Pick<DeploymentConfig, 'coding' | 'owner'>;
   readonly secrets: Pick<Secrets, 'resolveCredential' | 'readFileValue'>;
   readonly log: Logger;
+
+  // stamps each start cursor the adapter writes
+  readonly clock: Pick<Clock, 'now'>;
 
   // a test build's gateway, in place of the configured one
   readonly testGatewayURL: string | null;
@@ -67,7 +71,7 @@ export function createServerCoding(options: ServerCodingOptions): ServerCoding |
     token,
     targets: settings.targets,
     log: options.log,
-    cursors: buildStartCursorStore(context, 'atc', Date.now),
+    cursors: buildStartCursorStore(context, 'atc', () => options.clock.now()),
 
     // a gateway double changes a session's state when a check asks it to, so the read comes soon
     ...(options.testGatewayURL === null ? {} : { stateReadMs: 1000 }),

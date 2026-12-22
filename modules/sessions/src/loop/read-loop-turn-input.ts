@@ -15,7 +15,7 @@ import { pickWaitTelling } from '../turn/pick-wait-telling';
 import { renderStateBlock } from '../turn/read-opening';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { readTurnNoteRange } from '../turn/read-turn-note-range';
-import type { MemoryRef, SessionStart, SessionStep } from '../types';
+import type { ImageTally, MemoryRef, SessionStart, SessionStep } from '../types';
 
 interface LoopTurnMarks {
   readonly pinnedCore: readonly MemoryRef[];
@@ -52,6 +52,9 @@ export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
   start: SessionStart | null,
+
+  // the images of the inputs that a rebuild carried onto the transcript
+  carriedImages: ImageTally | undefined,
 ): Promise<LoopTurnInput> {
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
@@ -67,6 +70,8 @@ export async function readLoopTurnInput(
     times,
     view,
     imageBudget: loop.images,
+
+    ...(carriedImages === undefined ? {} : { carriedImages }),
     ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,

@@ -25,7 +25,7 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

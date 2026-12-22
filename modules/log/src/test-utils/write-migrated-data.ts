@@ -25,6 +25,7 @@ export function createMigratedTemplate(io: MigratedTemplateIO): Promise<string> 
     root: repoRoot,
 
     inputs: ['libs/db/src/**/*', 'modules/log/src/**/*', 'bun.lock'],
+    exclude: ['{libs/db,modules/log}/src/**/*.test.{ts,tsx}'],
     writeInTempDir: true,
     write: async (building) => {
       const writer = await io.startWriter({ dataDir: building });

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { isAudioFile } from '../audio/is-audio-file';
@@ -5,6 +6,7 @@ import { formatOutboxAge } from '../outbox/format-outbox-age';
 import type { AudioRefusalReason, OutboxEntry } from '../outbox/use-outbox';
 import { css } from '../styled-system/css';
 import type { OutboxMessage } from '../types';
+import { useNixieClient } from '../utils/use-nixie-client';
 import { ImageThumbnail } from './image-thumbnail';
 
 export interface OutboxItemProps {
@@ -97,7 +99,7 @@ function renderStatus(props: OutboxItemProps): ReactNode {
       )}{' '}
       <button
         onClick={() => {
-          void props.onRetry(entry.message);
+          ignoreRejection(props.onRetry(entry.message), 'a failed send shows on its outbox entry');
         }}
         type="button"
       >
@@ -108,14 +110,15 @@ function renderStatus(props: OutboxItemProps): ReactNode {
 }
 
 function HeldStatus(props: OutboxItemProps): ReactNode {
+  const nixie = useNixieClient();
   const message = props.entry.message;
 
   return (
     <>
-      <span role="status">Not sent · {formatOutboxAge(message.writtenAt, Date.now())}</span>{' '}
+      <span role="status">Not sent · {formatOutboxAge(message.writtenAt, nixie.clock.now())}</span>{' '}
       <button
         onClick={() => {
-          void props.onRetry(message);
+          ignoreRejection(props.onRetry(message), 'a failed send shows on its outbox entry');
         }}
         type="button"
       >
@@ -149,17 +152,24 @@ interface RetryCountdownProps {
 }
 
 function RetryCountdown(props: RetryCountdownProps): ReactNode {
-  const [now, setNow] = useState(() => Date.now());
+  const clock = useNixieClient().clock;
+  const [now, setNow] = useState(() => clock.now());
 
   useEffect(() => {
-    const ticks = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
+    const ticks = { stop: () => {} };
+
+    const tick = (): void => {
+      setNow(clock.now());
+
+      ticks.stop = clock.schedule(tick, 1000);
+    };
+
+    ticks.stop = clock.schedule(tick, 1000);
 
     return () => {
-      clearInterval(ticks);
+      ticks.stop();
     };
-  }, []);
+  }, [clock]);
 
   const seconds = Math.max(Math.ceil((props.retryAt - now) / 1000), 1);
 

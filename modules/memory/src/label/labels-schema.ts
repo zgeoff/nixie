@@ -15,6 +15,6 @@ function buildLine(minLength: number, maxLength: number) {
 
       return length >= minLength && length <= maxLength && !lineBreak.test(value);
     },
-    { message: `must be one line of ${String(minLength)} to ${String(maxLength)} characters` },
+    { error: `must be one line of ${String(minLength)} to ${String(maxLength)} characters` },
   );
 }

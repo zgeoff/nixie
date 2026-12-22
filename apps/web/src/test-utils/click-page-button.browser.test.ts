@@ -52,7 +52,5 @@ test('it rejects when the page has no enabled button with the label', async () =
 
   const clicked = clickPageButton(ctx.view, 'Forget');
 
-  await Promise.allSettled([clicked]);
-
-  expect(clicked).rejects.toThrow('data-click-target');
+  await expect(clicked).rejects.toThrow('data-click-target');
 });

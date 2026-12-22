@@ -14,37 +14,37 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
       cel: 'tool == "skill.write"',
       note: 'No skill changes.',
     },
-    { tool: 'skill.edit', effects: ['note'] },
+    { tool: 'skill.edit', effects: ['write'] },
     true,
   ],
   [
     'a condition allowing skill writes does not grant retirement',
     { id: 'allow-writes', outcome: 'allow', cel: 'tool == "skill.write"', note: 'Allow writes.' },
-    { tool: 'skill.retire', effects: ['note'] },
+    { tool: 'skill.retire', effects: ['write'] },
     false,
   ],
   [
     'a rule asking before skill writes also asks before an edit',
     { id: 'ask-writes', outcome: 'ask', tools: ['skill.write'] },
-    { tool: 'skill.edit', effects: ['note'] },
+    { tool: 'skill.edit', effects: ['write'] },
     true,
   ],
   [
     'a rule denying skill writes also denies retirement',
     { id: 'deny-writes', outcome: 'deny', tools: ['skill.write'] },
-    { tool: 'skill.retire', effects: ['note'] },
+    { tool: 'skill.retire', effects: ['write'] },
     true,
   ],
   [
     'permission to write a skill alone does not grant permission to edit it',
     { id: 'allow-writes', outcome: 'allow', tools: ['skill.write'] },
-    { tool: 'skill.edit', effects: ['note'] },
+    { tool: 'skill.edit', effects: ['write'] },
     false,
   ],
   [
-    'an exception for skill writes keeps retirement out of a general note allowance',
-    { id: 'notes', outcome: 'allow', effects: ['note'], except: [{ tools: ['skill.write'] }] },
-    { tool: 'skill.retire', effects: ['note'] },
+    'an exception for skill writes keeps retirement out of a general write allowance',
+    { id: 'notes', outcome: 'allow', effects: ['write'], except: [{ tools: ['skill.write'] }] },
+    { tool: 'skill.retire', effects: ['write'] },
     false,
   ],
   [
@@ -66,21 +66,21 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
     true,
   ],
   [
-    'a deny that lists memory_write leaves a call that declares note',
+    'a deny that lists memory_write leaves a call that declares write',
     { id: 'deny-memory', outcome: 'deny', effects: ['memory_write'] },
-    { effects: ['note'] },
+    { effects: ['write'] },
     false,
   ],
   [
-    'an ask that lists memory_write leaves a call that declares note',
+    'an ask that lists memory_write leaves a call that declares write',
     { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
-    { effects: ['read', 'note'] },
+    { effects: ['read', 'write'] },
     false,
   ],
   [
-    'an allow that lists memory_write leaves a call that declares note',
+    'an allow that lists memory_write leaves a call that declares write',
     { id: 'allow-memory', outcome: 'allow', effects: ['memory_write'] },
-    { effects: ['note'] },
+    { effects: ['write'] },
     false,
   ],
   [
@@ -112,10 +112,28 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
     true,
   ],
   [
-    'a place rule leaves a call with no destination',
+    'a blocked place rule leaves a call with no destination',
+    { id: 'place-blocked', outcome: 'deny', destinations: ['library.example.org'] },
+    { tool: 'files.remove', destinations: [] },
+    false,
+  ],
+  [
+    'a stored place-act rule leaves a call with no destination, as it did before it became an ordinary rule',
     { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
     { tool: 'files.remove', destinations: [] },
     false,
+  ],
+  [
+    'a stored place-read rule leaves a call with no destination',
+    { id: 'place-read-personal', outcome: 'allow', destinations: ['sam@example.org'] },
+    { tool: 'files.read', destinations: [] },
+    false,
+  ],
+  [
+    'a stored place-act rule covers a call to a place it lists, like any allow',
+    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    { tool: 'web.fetch', destinations: ['library.example.org'] },
+    true,
   ],
   [
     'an ask leaves a call with no destination',
@@ -217,7 +235,7 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
   [
     'a variant leaves another variant of the tool',
     { id: 'ask-coding-sessions', outcome: 'ask', tools: ['task.start/atc'] },
-    { tool: 'task.start/sandbox', effects: ['note'] },
+    { tool: 'task.start/sandbox', effects: ['write'] },
     false,
   ],
   [
@@ -235,13 +253,13 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
   [
     'an allow on sources covers a write with only those sources',
     { id: 'allow-own-memories', outcome: 'allow', tools: ['memory.remember'], sources: ['owner'] },
-    { tool: 'memory.remember', effects: ['note'], sources: ['owner'] },
+    { tool: 'memory.remember', effects: ['write'], sources: ['owner'] },
     true,
   ],
   [
     'an allow on sources leaves a write that also holds outside content',
     { id: 'allow-own-memories', outcome: 'allow', tools: ['memory.remember'], sources: ['owner'] },
-    { tool: 'memory.remember', effects: ['note'], sources: ['owner', 'outside'] },
+    { tool: 'memory.remember', effects: ['write'], sources: ['owner', 'outside'] },
     false,
   ],
   [
@@ -252,7 +270,7 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
       tools: ['memory.remember'],
       sources: ['outside'],
     },
-    { tool: 'memory.remember', effects: ['note'], sources: ['owner', 'outside'] },
+    { tool: 'memory.remember', effects: ['write'], sources: ['owner', 'outside'] },
     true,
   ],
   [
@@ -458,7 +476,7 @@ test.each([
     expect(
       isRuleMatch(rule, {
         tool: 'task.start/sandbox',
-        effects: ['note'],
+        effects: ['write'],
         context: 'conversation',
         task: null,
         args: { name: 'Garden plan', brief: 'Plan the beds.', ...args },

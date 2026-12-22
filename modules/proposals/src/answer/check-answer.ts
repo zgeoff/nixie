@@ -98,18 +98,17 @@ function refuse(refusal: ProposalRefusal): Checked {
   return { status: 'refused', refusal };
 }
 
-// A trust answer needs the place hash of its level, which only a card that offered the place
-// carries. An answer with the action hash alone is refused.
+// A Mark known answer needs the place hash, which only a card that offered the place carries. An answer with the action hash alone is refused.
 function checkPlaceAnswer(
   answer: ProposalAnswerInput,
   place: ProposalHashes['place'],
-): 'trust_choice' | 'no_place_offer' | 'place_hash' | 'stale' | null {
-  if (answer.trust === undefined) {
-    return answer.placeHash === undefined ? null : 'trust_choice';
+): 'mark_choice' | 'no_place_offer' | 'place_hash' | 'stale' | null {
+  if (answer.markKnown === undefined) {
+    return answer.placeHash === undefined ? null : 'mark_choice';
   }
 
   if (answer.choice !== 'approve') {
-    return 'trust_choice';
+    return 'mark_choice';
   }
 
   if (place === undefined || place === null) {
@@ -120,7 +119,7 @@ function checkPlaceAnswer(
     return 'place_hash';
   }
 
-  return answer.placeHash === place[answer.trust] ? null : 'stale';
+  return answer.placeHash === place.hash ? null : 'stale';
 }
 
 const minDeferMs = 60_000;

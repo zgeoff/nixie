@@ -185,9 +185,7 @@ test('it refuses a move that the transition table forbids', async () => {
     },
   ]);
 
-  await Promise.allSettled([settled]);
-
-  expect(settled).rejects.toThrow('is adopted, so it cannot become retired');
+  await expect(settled).rejects.toThrow('is adopted, so it cannot become retired');
 });
 
 test('it rebuilds the same rows from the records', async () => {

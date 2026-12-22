@@ -25,7 +25,10 @@ test.each([
 
   const directory = dirname(bundle.entry);
 
-  const preview = await readDevicePreviewBuild();
+  const preview = await readDevicePreviewBuild(() =>
+    Promise.reject(new Error('the test prep builds the preview, so the test only reads it')),
+  );
+
   const script = await Bun.file(join(directory, 'screen.js')).bytes();
   const styles = await Bun.file(join(directory, 'screen.css')).bytes();
   const originalScript = await Bun.file(join(preview, 'screen.js')).bytes();
@@ -42,12 +45,23 @@ test.each([
   'it bundles every migration of the schema in number order into the $kind bundle',
   async (row) => {
     const bundle = await readTestBundle(row.isTestBuild);
+    const mainText = await Bun.file(bundle.entry).text();
 
     const positions = nixieSchema.migrations.map((migration) =>
-      bundle.mainText.indexOf(JSON.stringify(migration.name).slice(1, -1)),
+      mainText.indexOf(JSON.stringify(migration.name).slice(1, -1)),
     );
 
     expect(positions).toSatisfyAll((position: number) => position >= 0);
     expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
   },
 );
+
+test.each([
+  { kind: 'release', isTestBuild: false },
+  { kind: 'test', isTestBuild: true },
+])('it keeps the message of each failed invariant in the $kind bundle', async (row) => {
+  const bundle = await readTestBundle(row.isTestBuild);
+  const mainText = await Bun.file(bundle.entry).text();
+
+  expect(mainText.includes('isProduction = false, prefix = "Invariant failed";')).toBeTrue();
+});

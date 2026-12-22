@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { startRestic } from '../start-restic';
 import { createStubRestic } from '../test-utils/create-stub-restic';
 import { buildResticClient } from './build-restic-client';
 import { ResticError } from './restic-error';
@@ -17,7 +18,7 @@ async function setupTest() {
   const calls = join(directory, 'calls.jsonl');
 
   const client = buildResticClient(
-    { restic, backendEnv: { STUB_RESTIC_LOG: calls } },
+    { restic, backendEnv: { STUB_RESTIC_LOG: calls }, startRestic },
     { repository: join(directory, 'repo'), password: 'key-pass' },
     'key',
   );
@@ -72,12 +73,12 @@ test('it names the step, the repo and the exit code of a failed restic', async (
   const ctx = await setupTest();
 
   const client = buildResticClient(
-    { restic: ctx.restic, backendEnv: {} },
+    { restic: ctx.restic, backendEnv: {}, startRestic },
     { repository: join(ctx.directory, 'missing'), password: 'key-pass' },
     'key',
   );
 
-  expect(client.runPrune()).rejects.toThrowWithMessage(
+  await expect(client.runPrune()).rejects.toThrowWithMessage(
     ResticError,
     /^restic prune in the key repo exited 10: Fatal: repository does not exist/u,
   );
@@ -89,12 +90,12 @@ test('it refuses a repository whose password is wrong, rather than creating anot
   await ctx.client.createRepository();
 
   const wrong = buildResticClient(
-    { restic: ctx.restic, backendEnv: {} },
+    { restic: ctx.restic, backendEnv: {}, startRestic },
     { repository: join(ctx.directory, 'repo'), password: 'another-pass' },
     'key',
   );
 
-  expect(wrong.createRepository()).rejects.toThrowWithMessage(
+  await expect(wrong.createRepository()).rejects.toThrowWithMessage(
     ResticError,
     'restic cat config in the key repo exited 12: Fatal: wrong password or no key found',
   );
@@ -136,7 +137,7 @@ test('it names the step and the repo of a failed restore', async () => {
 
   await ctx.client.createRepository();
 
-  expect(
+  await expect(
     ctx.client.restoreSnapshot('d'.repeat(64), join(ctx.directory, 'restored')),
   ).rejects.toThrowWithMessage(ResticError, /^restic restore in the key repo exited 1: /u);
 });
@@ -151,7 +152,7 @@ test('it lists and restores with no lock for a lock-free reader, and prunes with
   const snapshotID = await ctx.client.writeSnapshot(join(ctx.directory, 'keys.db'), 'keys.db', []);
 
   const reader = buildResticClient(
-    { restic: ctx.restic, backendEnv: { STUB_RESTIC_LOG: ctx.calls } },
+    { restic: ctx.restic, backendEnv: { STUB_RESTIC_LOG: ctx.calls }, startRestic },
     { repository: join(ctx.directory, 'repo'), password: 'key-pass' },
     'key',
     'lock-free',

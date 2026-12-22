@@ -21,5 +21,5 @@ export const sendInputSchema = z
       message.text.trim() !== '' ||
       (message.images?.length ?? 0) > 0 ||
       (message.audio?.length ?? 0) > 0,
-    { path: ['text'], message: 'Send text, an image or an audio file.' },
+    { path: ['text'], error: 'Send text, an image or an audio file.' },
   );

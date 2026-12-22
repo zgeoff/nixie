@@ -2,6 +2,7 @@ import type { APIContext } from '@heynixie/api';
 import { verifySessionToken } from '@heynixie/api';
 import type { DeviceEvent } from '@heynixie/contract';
 import { toErrorFields } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import type { DeviceStreams } from '../stream/create-device-streams';
 import { followDevice } from '../stream/follow-device';
 import type { Device, ScreenPixels } from '../types';
@@ -30,7 +31,10 @@ export async function* streamLiveDevice(
 ): AsyncGenerator<DeviceStreamEvent, void, undefined> {
   const keepActive = stream.isKeptActive
     ? setInterval(() => {
-        void writeKeepActive(context, stream);
+        ignoreRejection(
+          writeKeepActive(context, stream),
+          'a failed write is logged, and the next interval writes again',
+        );
       }, context.settings.lastSeenIntervalMs)
     : null;
 

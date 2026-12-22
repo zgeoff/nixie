@@ -9,7 +9,7 @@ export const modelTranscriptOpenedCodec = defineRecordCodec(
   'model.transcript_opened',
   z.object({
     ...modelFieldsShape,
-    reason: z.enum(['first', 'compaction', 'forget', 'definitions', 'profile', 'age']),
+    reason: z.enum(['first', 'compaction', 'forget', 'definitions', 'profile', 'age', 'overflow']),
 
     // the sequence of the summary record the transcript opens with
     summary: z.int().nonnegative().nullable(),

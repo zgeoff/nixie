@@ -4,7 +4,9 @@ import type { GuardedValue } from '@heynixie/egress/credential';
 import { scrubJSONObject } from '@heynixie/tools/definition';
 import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie/vault';
 import type { VaultGuard } from '@heynixie/vault';
+import { readUnconfirmedRepeat } from '../read/read-unconfirmed-repeat';
 import { buildSubmitting } from './build-submitting';
+import { isRepeatRefused } from './is-repeat-refused';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
 import { probePickedFrames } from './probe-picked-frames';
@@ -12,6 +14,7 @@ import { readPayAction } from './read-pay-action';
 import { refuseEntryChanged } from './refuse-entry-changed';
 import { refusePay } from './refuse-pay';
 import { refuseTapRequired } from './refuse-tap-required';
+import { refuseUnconfirmedRepeat } from './refuse-unconfirmed-repeat';
 import type { PayFacts } from './settle-reply';
 import { settleReply, settleUnconfirmed } from './settle-reply';
 import { toProviderRefusal } from './to-provider-refusal';
@@ -47,6 +50,18 @@ export async function runPay(
 
   if (action === null) {
     return { kind: 'refused', reason: 'UNKNOWN_ACTION: the action has no row' };
+  }
+
+  const repeatedSequence = await readUnconfirmedRepeat(options.context, expectation);
+
+  if (
+    isRepeatRefused({
+      repeatedSequence,
+      allowedBy: action.allowedBy,
+      callSequence: action.callSequence,
+    })
+  ) {
+    return refuseUnconfirmedRepeat();
   }
 
   const submitting = buildSubmitting({

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SpeechLayer } from '@heynixie/calls';
 import type { Clock } from '@heynixie/clock';
+import { systemClock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeTestMigratedData } from '@heynixie/log/test-utils';
@@ -319,7 +320,8 @@ function startNixieRun(start: InProcessNixieFiles): InProcessNixie {
         waitForSignal: () => stopSignal.promise,
         ...(start.credentialSite === null ? {} : { credentialSite: start.credentialSite }),
         ...(start.speech === null ? {} : { speech: start.speech }),
-        ...(start.clock === null ? {} : { clock: start.clock }),
+        clock: start.clock ?? systemClock,
+        fetch,
         createSandboxAdapter: (options) => {
           start.host.attach(options);
 

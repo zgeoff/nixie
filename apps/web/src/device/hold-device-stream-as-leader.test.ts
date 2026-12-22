@@ -1,8 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import type { DeviceFeed } from './create-device-feed';
 import { createDeviceFeed } from './create-device-feed';
 import type { DeviceChannel, DeviceLocks } from './hold-device-stream-as-leader';
@@ -59,7 +61,8 @@ function setupTest() {
         });
 
         waiting.push(entry);
-        void grantNext();
+
+        ignoreRejection(grantNext(), 'the lock request that waits its turn gets the outcome');
       }),
   };
 
@@ -152,7 +155,10 @@ function setupTest() {
 
     // a tab whose feed opens a real device stream against the mock API
     createStreamingTab: (tab: string) => {
-      const feed = createDeviceFeed({ client: buildBrowserClient(), startTimer: timer.startTimer });
+      const feed = createDeviceFeed({
+        client: buildBrowserClient(sendTestRequest),
+        startTimer: timer.startTimer,
+      });
 
       const stop = holdDeviceStreamAsLeader(feed, {
         tab,

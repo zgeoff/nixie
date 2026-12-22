@@ -13,6 +13,7 @@ export const loopTurnProfileSchema = z.object({
   baseURL: z.url(),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   cacheLifetime: z.enum(['short', 'long']),
+  maxTokens: z.int().positive().exactOptional(),
   credential: credentialSchema,
   providerPin: z
     .object({ endpoint: z.string().min(1), contextWindow: z.int().positive() })

@@ -5,12 +5,16 @@ import { buildATCAdapter } from '@heynixie/coding-atc';
 import { buildMemoryCursorStore, startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import { startTestCodingOn } from '@heynixie/coding/test-utils';
 import { createResolver } from '@heynixie/credentials';
+import { readQueryRows } from '@heynixie/db/database';
 import { readRecords } from '@heynixie/log/records';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import { toResultMessage } from '@heynixie/tools/run';
 import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createServerCoding } from './create-server-coding';
 
 function setupTest() {
@@ -40,6 +44,7 @@ function setupTest() {
         readFileValue: () => 'atcs_token-value',
       },
       log: () => {},
+      clock: createFakeClock(),
       testGatewayURL: null,
     },
     startATCGateway: async () => {
@@ -621,4 +626,40 @@ test('#coding.stop kills the session on the gateway when the task stops', async 
   const killed = ctx.gateway.calls.filter((call) => call.procedure === 'session.kill');
 
   expect(killed).toHaveLength(1);
+});
+
+test('it stamps each start cursor of the adapter atc with the clock it is given', async () => {
+  const ctx = setupTest();
+  const gateway = startFakeATCGateway({ token: 'atcs_token-value' });
+  const clock = createFakeClock({ startMs: Date.UTC(2027, 2, 9, 10) });
+
+  onTestFinished(() => gateway.stop());
+
+  const coding = createServerCoding({ ...ctx.options, clock, testGatewayURL: gateway.url });
+
+  invariant(coding !== null);
+
+  const running = await startTestCodingOn(coding.adapter);
+
+  coding.bindTasks(running.context);
+
+  await coding.adapter.start(
+    {
+      name: 'Billing',
+      prompt: 'Check the totals.',
+      repo: { url: 'https://github.com/example/orders.git', ref: 'main' },
+      target: { daemon: 'cloud', target: 'cloud' },
+    },
+    'key-one',
+  );
+
+  const rows = await readQueryRows(
+    sql`select idempotency_key, written_at from coding_start_cursors`,
+    running.log.writer.db,
+    z.object({ idempotency_key: z.string(), written_at: z.number() }),
+  );
+
+  expect(rows).toStrictEqual([
+    { idempotency_key: 'key-one', written_at: Date.UTC(2027, 2, 9, 10) },
+  ]);
 });

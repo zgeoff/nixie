@@ -77,7 +77,7 @@ export const regionContentSchema = z.union([
       .min(1)
       .max(regionHTMLLimit)
       .refine((html) => !blockedElementPattern.test(html), {
-        message:
+        error:
           'a page cannot hold a link, frame, object or embed element: it has no network, and its styles go in a style element',
       }),
     images: declaredImagesSchema.optional(),

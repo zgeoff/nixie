@@ -29,15 +29,10 @@ import { readRemovedRecordSequences } from '../utils/read-removed-record-sequenc
 
 const outcomeActionID = z.object({ actionID: z.string() });
 
-const namedKinds: ReadonlySet<string> = new Set([
-  taskMessageCodec.kind,
-  taskExchangeLimitedCodec.kind,
-]);
-
 export async function readRecordLookups(
   context: Pick<APIContext, 'log' | 'readDefinitionNotices' | 'readDefinitionVersion' | 'settings'>,
   records: readonly LogRecord[],
-  known: { readonly removedSequences?: ReadonlySet<number> } = {},
+  known: Partial<Pick<RecordLookups, 'proposals' | 'removedSequences'>> = {},
 ): Promise<RecordLookups> {
   const failedActionIDs = records.flatMap((record) => {
     const result =
@@ -62,9 +57,13 @@ export async function readRecordLookups(
     .map((record) => record.sequence);
 
   const messaging = { directory: context.settings.taskDirectory };
-  const hasNames = records.some((record) => namedKinds.has(record.kind));
-  const named = hasNames ? await readTaskDirectory(context, messaging) : messaging;
-  const unlisted = hasNames ? await readUnlistedProfiles(context, named.directory) : [];
+  const taskIDs = [...new Set(records.flatMap((record) => collectNamedTaskIDs(record)))];
+
+  const named =
+    taskIDs.length === 0 ? messaging : await readTaskDirectory(context, messaging, { taskIDs });
+
+  const unlisted =
+    taskIDs.length === 0 ? [] : await readUnlistedProfiles(context, named.directory, { taskIDs });
 
   const removedSequences = await (known.removedSequences ??
     readRemovedRecordSequences(context, records));
@@ -83,10 +82,11 @@ export async function readRecordLookups(
     cancelledActionIDs: await readCancelledActionIDs(context, failedActionIDs),
     definitionNotices: await readNoticesBySequence(context, records),
     placeNarrowings: await readPlaceNarrowings(context, records),
-    proposals: await readProposalsBySequence(
-      context.log.writer.db,
-      records.map((record) => record.sequence),
-    ),
+    proposals: await (known.proposals ??
+      readProposalsBySequence(
+        context.log.writer.db,
+        records.map((record) => record.sequence),
+      )),
     reminders,
     removedSequences,
     expiredSequences,
@@ -99,6 +99,24 @@ export async function readRecordLookups(
         .map((record) => record.sequence),
     ),
   };
+}
+
+function collectNamedTaskIDs(record: LogRecord): string[] {
+  if (record.kind === taskMessageCodec.kind) {
+    const sender = taskMessageCodec.tryDecodePartial(record.payload)?.from;
+
+    return sender === undefined ? [] : [sender];
+  }
+
+  if (record.kind !== taskExchangeLimitedCodec.kind) {
+    return [];
+  }
+
+  const notice = taskExchangeLimitedCodec.tryDecodePartial(record.payload);
+
+  return [notice?.from, notice?.to, notice?.waiting?.taskID, notice?.waiting?.onTaskID].filter(
+    (id) => id !== undefined,
+  );
 }
 
 // The name and the note of the version that each reminder fire pins, or a note when the version is

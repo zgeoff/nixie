@@ -29,6 +29,21 @@ async function setupTest() {
         <div style="height:3000px">tall</div><button id="low">Bottom button</button></body></html>`,
         { headers: { 'Content-Type': 'text/html' } },
       ),
+      '/moves-to-refused': new Response('<script>location.href = "/refused"</script>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+      '/moves-to-unsafe-port': new Response(
+        '<script>location.href = "http://pages.test:1/"</script>',
+        {
+          headers: { 'Content-Type': 'text/html' },
+        },
+      ),
+      '/with-refused': new Response(
+        '<title>Gallery</title><img src="/refused"><iframe src="/refused"></iframe>',
+        {
+          headers: { 'Content-Type': 'text/html' },
+        },
+      ),
       '/tamper': new Response(
         `<html><title>Tamper</title><body><script>
         Object.defineProperty(window, 'outerHeight', { value: 5000 });
@@ -128,11 +143,14 @@ async function setupTest() {
       scan: (url) => {
         scanned.push(url);
 
-        return refusal.reason === null
-          ? Promise.resolve()
-          : Promise.reject(new Error(refusal.reason));
+        return url.endsWith('/refused')
+          ? Promise.reject(new Error('the address was refused'))
+          : Promise.resolve();
       },
-      scanText: () => Promise.resolve(),
+      scanText: (text) =>
+        text.startsWith('POST ') && refusal.reason !== null
+          ? Promise.reject(new Error(refusal.reason))
+          : Promise.resolve(),
       scanCookies: () => Promise.resolve(),
     },
     checkAddress: () => true,
@@ -163,7 +181,11 @@ async function setupTest() {
 
     return handle(
       request,
-      () => Promise.resolve(),
+      (url) => {
+        scanned.push(url);
+
+        return refuse === undefined ? Promise.resolve() : Promise.reject(new Error(refuse));
+      },
       () => Promise.resolve(),
       () => Promise.resolve(),
     );
@@ -264,6 +286,142 @@ test('it resolves no host for an address whose scan is refused', async () => {
   await ctx.send(ctx.open('http://secret-in-host.test/'), 'holds a secret');
 
   expect(ctx.resolved).toStrictEqual([]);
+});
+
+test('it reports the refusal when a page sends a new tab to a refused address', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.send(ctx.open(`${ctx.url}moves-to-refused`));
+
+  expect(opened).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'navigation_refused',
+    message: 'the address was refused',
+  });
+});
+
+test('it closes a new tab when a page sends it to a refused address', async () => {
+  const ctx = await setupTest();
+
+  await ctx.send(ctx.open(`${ctx.url}moves-to-refused`));
+
+  const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+
+  expect(read).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
+});
+
+test('it reports a Chromium error page without a scan refusal as a load failure', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.send(ctx.open(`${ctx.url}moves-to-unsafe-port`));
+
+  expect(opened).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'failed',
+    message: 'Chromium could not load the page',
+  });
+});
+
+test('it keeps the page when an image and an embedded frame are refused', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.send(ctx.open(`${ctx.url}with-refused`));
+
+  expect(ctx.scanned).toContain(`${ctx.url}refused`);
+
+  expect(opened).toStrictEqual({
+    kind: 'page',
+    ok: true,
+    tab: 't1',
+    page: { url: `${ctx.url}with-refused`, status: 200, title: 'Gallery', text: '', links: [] },
+    isDiskNew: true,
+    challenge: null,
+    blocked: null,
+  });
+});
+
+test('it reports a refused form when the click submits it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.send(ctx.open(ctx.url));
+
+  const clicked = await ctx.send(
+    {
+      op: 'act',
+      tab: 't1',
+      expectURL: ctx.url,
+      acts: [{ kind: 'click', element: 'E2' }],
+      submit: false,
+    },
+    'the form was refused',
+  );
+
+  expect(clicked).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'navigation_refused',
+    message: 'the form was refused',
+  });
+});
+
+test('it reports the form refusal on the next read of the tab', async () => {
+  const ctx = await setupTest();
+
+  await ctx.send(ctx.open(ctx.url));
+
+  await ctx.send(
+    {
+      op: 'act',
+      tab: 't1',
+      expectURL: ctx.url,
+      acts: [{ kind: 'click', element: 'E2' }],
+      submit: false,
+    },
+    'the form was refused',
+  );
+
+  const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+
+  expect(read).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'navigation_refused',
+    message: 'the form was refused',
+  });
+});
+
+test('it navigates the tab again immediately after a refused form submission', async () => {
+  const ctx = await setupTest();
+
+  await ctx.send(ctx.open(ctx.url));
+
+  await ctx.send(
+    {
+      op: 'act',
+      tab: 't1',
+      expectURL: ctx.url,
+      acts: [{ kind: 'click', element: 'E2' }],
+      submit: false,
+    },
+    'the form was refused',
+  );
+
+  const navigated = await ctx.send({
+    op: 'navigate',
+    tab: 't1',
+    url: `${ctx.url}terms`,
+    limits: ctx.limits,
+    deniedRanges: [],
+  });
+
+  expect(navigated).toStrictEqual({
+    kind: 'page',
+    ok: true,
+    tab: 't1',
+    page: { url: `${ctx.url}terms`, status: 200, title: 'Terms', text: 'the terms', links: [] },
+    isDiskNew: false,
+    challenge: null,
+    blocked: null,
+  });
 });
 
 test('it fills a field and submits the form of the page', async () => {

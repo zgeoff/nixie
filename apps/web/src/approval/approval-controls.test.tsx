@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { render } from '../test-utils/render';
 import type { ApprovalRead } from '../types';
 import { ApprovalControls } from './approval-controls';
@@ -25,6 +26,7 @@ function setupTest() {
 
   return {
     sent,
+    user: userEvent.setup(),
     show: (body: Partial<Body>, options: ShowOptions = {}) => {
       const item: ApprovalRead = {
         proposal: {
@@ -79,45 +81,85 @@ function setupTest() {
   };
 }
 
-test('it offers to trust the place to read and to act, with each level its own hash', () => {
+test('it approves a browser control only once without asking to trust the site', async () => {
   const ctx = setupTest();
 
-  ctx.show({ place: { words: 'tickets.example.com', readHash: 'hash-read', actHash: 'hash-act' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Trust this place to read' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Trust this place to act' }));
+  const rendered = ctx.show({
+    approveLabel: 'Allow once',
+    place: { words: 'studio.test', hash: 'hash' },
+  });
+
+  expect(rendered.getByText('Remember a permission').parentElement).toHaveProperty('open', false);
+  expect(rendered.getByRole('button', { name: 'Decline' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Defer' })).toBeVisible();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Allow once' }));
+
+  expect(ctx.sent).toStrictEqual([
+    { proposalID: 'proposal-1', actionHash: 'sha256:action', choice: 'approve' },
+  ]);
+});
+
+test('it explains and sends the browser approval with Mark known', async () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.show({
+    approveLabel: 'Allow once',
+    place: { words: 'studio.test', hash: 'hash-place' },
+  });
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+
+  expect(rendered.getByText(/also approves this request/u)).toBeVisible();
+  expect(rendered.getByText('studio.test')).toBeVisible();
+  expect(ctx.sent).toStrictEqual([]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mark known' }));
 
   expect(ctx.sent).toStrictEqual([
     {
       proposalID: 'proposal-1',
       actionHash: 'sha256:action',
       choice: 'approve',
-      trust: 'read',
-      placeHash: 'hash-read',
-    },
-    {
-      proposalID: 'proposal-1',
-      actionHash: 'sha256:action',
-      choice: 'approve',
-      trust: 'act',
-      placeHash: 'hash-act',
+      markKnown: true,
+      placeHash: 'hash-place',
     },
   ]);
 });
 
-test('it shows the place that the trust answers grant, beside the buttons', () => {
+test('it leaves out the disclosure when the browser click has no single site to trust', () => {
   const ctx = setupTest();
+  const rendered = ctx.show({ approveLabel: 'Allow once' });
 
-  ctx.show({ place: { words: 'example.org', readHash: 'hash-read', actHash: 'hash-act' } });
-
-  expect(screen.getByText('The place these answers trust: example.org')).toBeDefined();
+  expect(rendered.queryByText('Remember a permission')).toBeNull();
 });
 
-test('it offers no trust answer for a card that names no place', () => {
+test('it offers the rule and place together only after expanding the permission choices', async () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.show(
+    {
+      place: { words: 'gallery.test', hash: 'hash' },
+      ruleSentence: 'Allow **reading** the catalogue.',
+    },
+    { choices: ['approve', 'always_allow', 'decline'] },
+  );
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+
+  expect(rendered.getByText('gallery.test')).toBeVisible();
+  expect(rendered.getByText('reading')).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Mark known' })).toBeVisible();
+  expect(rendered.getByRole('button', { name: 'Always allow' })).toBeVisible();
+  expect(ctx.sent).toStrictEqual([]);
+});
+
+test('it offers no Mark known answer for a card that names no place', () => {
   const ctx = setupTest();
 
   ctx.show({});
 
-  expect(screen.queryByRole('button', { name: 'Trust this place to read' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Mark known' })).toBeNull();
 });
 
 test('it approves a proposal with every place ticked and sends no ticks', () => {
@@ -125,8 +167,8 @@ test('it approves a proposal with every place ticked and sends no ticks', () => 
 
   ctx.show({
     places: [
-      { words: 'tickets.example.com', trust: 'act', why: 'You book here.' },
-      { words: 'library.example.org and every subdomain', trust: 'read', why: 'Its catalog.' },
+      { words: 'tickets.example.com', trust: 'known', why: 'You book here.' },
+      { words: 'library.example.org and every subdomain', trust: 'blocked', why: 'Its catalog.' },
     ],
   });
 
@@ -142,8 +184,8 @@ test('it sends the places that stay ticked when you untick one', () => {
 
   ctx.show({
     places: [
-      { words: 'tickets.example.com', trust: 'act', why: 'You book here.' },
-      { words: 'library.example.org and every subdomain', trust: 'read', why: 'Its catalog.' },
+      { words: 'tickets.example.com', trust: 'known', why: 'You book here.' },
+      { words: 'library.example.org and every subdomain', trust: 'blocked', why: 'Its catalog.' },
     ],
   });
 
@@ -176,15 +218,16 @@ test('it sends the edit of a mail with the approval', () => {
   ]);
 });
 
-test('it sends the edit of a mail with an answer that trusts the place', () => {
+test('it sends the edit of a mail with an answer that marks the place known', async () => {
   const ctx = setupTest();
 
-  ctx.show(
-    { place: { words: 'example.org', readHash: 'hash-read', actHash: 'hash-act' } },
+  const rendered = ctx.show(
+    { place: { words: 'example.org', hash: 'hash-place' } },
     { editedMail: { text: 'Shorter.' } },
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Trust this place to read' }));
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mark known' }));
 
   expect(ctx.sent).toStrictEqual([
     {
@@ -192,16 +235,21 @@ test('it sends the edit of a mail with an answer that trusts the place', () => {
       actionHash: 'sha256:action',
       choice: 'approve',
       mail: { text: 'Shorter.' },
-      trust: 'read',
-      placeHash: 'hash-read',
+      markKnown: true,
+      placeHash: 'hash-place',
     },
   ]);
 });
 
-test('it turns Always allow off while a mail is edited, because the rule would send the original', () => {
+test('it turns Always allow off while a mail is edited, because the rule would send the original', async () => {
   const ctx = setupTest();
 
-  ctx.show({}, { editedMail: { text: 'Shorter.' }, choices: ['approve', 'always_allow'] });
+  const rendered = ctx.show(
+    { ruleSentence: 'Allow sending the draft.' },
+    { editedMail: { text: 'Shorter.' }, choices: ['approve', 'always_allow'] },
+  );
 
-  expect(screen.getByRole('button', { name: 'Always allow' })).toHaveProperty('disabled', true);
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+
+  expect(rendered.getByRole('button', { name: 'Always allow' })).toHaveProperty('disabled', true);
 });

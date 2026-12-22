@@ -1,10 +1,12 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import { ignoreRejection } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { server } from '../mocks/server';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { subscribeToDeviceEvents } from './subscribe-to-device-events';
 
 interface Handlers {
@@ -28,7 +30,7 @@ function setupTest() {
     timer,
     subscribe: (handlers: Handlers) =>
       subscribeToDeviceEvents({
-        client: buildBrowserClient(),
+        client: buildBrowserClient(sendTestRequest),
         readPixels: () => ({ width: 1920, height: 480, pixelRatio: 1 }),
         onConnection: handlers.onConnection,
         onEvent: handlers.onEvent,
@@ -43,7 +45,10 @@ test('it delivers what the screen shows when the stream opens', async () => {
 
   await createDeviceSession();
 
-  void ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent });
+  ignoreRejection(
+    ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent }),
+    'the stream runs until the test ends, and a failure goes to onConnection',
+  );
 
   await waitFor(() => {
     expect(ctx.onEvent).toHaveBeenCalledWith({
@@ -69,7 +74,11 @@ test('it opens the stream again after a break, with a pause that doubles', async
   await createDeviceSession();
 
   server.use(http.post('*/rpc/live/follow', () => HttpResponse.error()));
-  void ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent });
+
+  ignoreRejection(
+    ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent }),
+    'the stream runs until the test ends, and a failure goes to onConnection',
+  );
 
   const first = await ctx.timer.advanceToNext();
   const second = await ctx.timer.advanceToNext();

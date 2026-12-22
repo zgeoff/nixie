@@ -2,7 +2,7 @@ import type { Transaction } from 'kysely';
 import type { PolicyTables } from '../policy/policy-tables';
 import { toMark } from './read-places';
 import type { SeedPlaceRow } from './types';
-import { placeLevels } from './types';
+import { storedPlaceLevels } from './types';
 
 // The site and mail domain entries that are in the directory now, which hold their key in the
 // projection. An address, a number or a handle never comes from the definitions repo.
@@ -18,7 +18,7 @@ export async function readSeedPlaceRows(
     .execute();
 
   return rows.flatMap((row): SeedPlaceRow[] => {
-    const level = placeLevels.find((candidate) => candidate === row.trust);
+    const level = storedPlaceLevels.find((candidate) => candidate === row.trust);
 
     if (level === undefined || row.domain === null) {
       return [];

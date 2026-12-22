@@ -74,7 +74,7 @@ test('it refuses a record without a snapshot hash and writes none of the batch',
 
   const records = await sql`select sequence from records`.execute(ctx.writer.db);
 
-  expect(write).rejects.toThrowWithMessage(
+  await expect(write).rejects.toThrowWithMessage(
     Error,
     'a owner_message record carries no definitions snapshot hash',
   );
@@ -89,9 +89,7 @@ test('it refuses a record whose snapshot hash is empty', async () => {
     { kind: 'owner_message', definitions: { snapshotHash: '' } },
   ]);
 
-  await write.catch(() => {});
-
-  expect(write).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
+  await expect(write).rejects.toMatchObject({ name: 'MissingDefinitionsError' });
 });
 
 test('it keeps no plaintext of an erasable field in nixie.db', async () => {
@@ -193,9 +191,7 @@ test('it refuses a second record from the same step', async () => {
     { kind: 'turn_finished', definitions: { snapshotHash: 'sha256:aa11' }, stepKey: 'task-1:s1' },
   ]);
 
-  await write.catch(() => {});
-
-  expect(write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
 test('it writes no record when a projection fold fails', async () => {
@@ -216,7 +212,8 @@ test('it writes no record when a projection fold fails', async () => {
   const records = await sql`select sequence from records`.execute(ctx.writer.db);
   const threads = await sql`select thread from threads`.execute(ctx.writer.db);
 
-  expect(write).rejects.toThrowWithMessage(Error, 'the fold failed');
+  await expect(write).rejects.toThrowWithMessage(Error, 'the fold failed');
+
   expect(records.rows).toStrictEqual([]);
   expect(threads.rows).toStrictEqual([]);
 });
@@ -233,6 +230,6 @@ test('it refuses to update or delete a record', async () => {
 
   await Promise.allSettled([update, remove]);
 
-  expect(update).rejects.toThrowWithMessage(Error, 'records are append-only');
-  expect(remove).rejects.toThrowWithMessage(Error, 'records are append-only');
+  await expect(update).rejects.toThrowWithMessage(Error, 'records are append-only');
+  await expect(remove).rejects.toThrowWithMessage(Error, 'records are append-only');
 });

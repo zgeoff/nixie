@@ -39,6 +39,16 @@ function setupTest() {
   };
 }
 
+test('it writes coding input locally and sends only on the bound session', () => {
+  expect([
+    codingDeclarations.messageCall.effects,
+    codingDeclarations.steerCall.effects,
+    codingDeclarations.message.effects,
+    codingDeclarations.steer.effects,
+    codingDeclarations.watch.effects,
+  ]).toStrictEqual([['write'], ['write'], ['send'], ['send'], ['schedule']]);
+});
+
 test.each([
   {
     label: 'a start whose repository names no host',

@@ -506,6 +506,7 @@ test('it stores a link with a vault secret cut from its target, so no stored lin
     clock: ctx.clock,
     readGuard: () => ({
       readScrubber: () => Promise.resolve((text) => text.replaceAll('violet-harbour', 'CUT')),
+      probeBrowserSecret: () => Promise.resolve(false),
       readURLRefusal: () => Promise.resolve(null),
     }),
   });
@@ -1222,6 +1223,7 @@ test('it cuts a stored secret that a page holds across the end of one part and t
     clock: ctx.clock,
     readGuard: () => ({
       readScrubber: () => Promise.resolve((text) => text.replaceAll(secret, '[cut]')),
+      probeBrowserSecret: () => Promise.resolve(false),
       readURLRefusal: () => Promise.resolve(null),
     }),
   });
@@ -2934,7 +2936,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
     height: 784,
   });
 
-  expect(new Bun.Image(image.bytes).metadata()).resolves.toStrictEqual({
+  await expect(new Bun.Image(image.bytes).metadata()).resolves.toStrictEqual({
     width: 1568,
     height: 784,
     format: 'png',

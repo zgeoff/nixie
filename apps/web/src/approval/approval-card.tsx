@@ -8,6 +8,7 @@ import { RuleSentence } from '../rule/rule-sentence';
 import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
+import { useNixieClient } from '../utils/use-nixie-client';
 import { ApprovalBounds } from './approval-bounds';
 import { ApprovalChanges } from './approval-changes';
 import { ApprovalCode } from './approval-code';
@@ -34,6 +35,7 @@ import { useCardSeen } from './use-card-seen';
 
 export interface ApprovalCardProps {
   readonly item: ApprovalRead;
+  readonly isInDigest?: boolean;
   readonly defer: DeferSettings;
 
   // asks the parent to read the row again, after an answer or a refusal
@@ -47,21 +49,9 @@ export interface ApprovalCardProps {
 }
 
 const frames = {
-  routine: css({ borderRadius: 'md', borderWidth: '1px', padding: '3' }),
-  always_ask: css({
-    borderColor: 'borderStrong',
-    borderRadius: 'md',
-    borderStyle: 'solid',
-    borderWidth: '4px',
-    padding: '3',
-  }),
-  lifting: css({
-    backgroundColor: 'text',
-    borderRadius: 'md',
-    color: 'canvas',
-    padding: '3',
-    '& button': { color: 'text' },
-  }),
+  routine: css({ borderWidth: '1px' }),
+  always_ask: css({ borderColor: 'borderStrong', borderWidth: '2px' }),
+  lifting: css({ borderColor: 'text', borderWidth: '3px' }),
 } as const;
 
 const frameLabels = {
@@ -70,14 +60,54 @@ const frameLabels = {
   lifting: 'Lifting proposal',
 } as const;
 
-const marker = css({ fontSize: 'sm', fontWeight: 'bold', textTransform: 'uppercase' });
-const meta = css({ fontSize: 'sm', opacity: '0.8' });
-const stack = css({ display: 'flex', flexDirection: 'column', gap: '2' });
+const marker = css({
+  alignSelf: 'flex-start',
+  backgroundColor: 'text',
+  borderRadius: 'sm',
+  color: 'canvas',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
+  paddingBlock: '1',
+  paddingInline: '2',
+});
+
+const meta = css({ color: 'textMuted', fontSize: 'sm' });
+
+const stack = css({
+  backgroundColor: 'canvas',
+  borderRadius: 'lg',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '3',
+  lineHeight: 'normal',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+  padding: { base: '3', sm: '4' },
+  '& :is(button, summary, a, input, textarea):focus-visible': {
+    outline: '2px solid',
+    outlineColor: 'link',
+    outlineOffset: '2px',
+  },
+  '& summary': { cursor: 'pointer' },
+});
+
+const context = css({
+  alignItems: 'baseline',
+  color: 'textMuted',
+  display: 'flex',
+  flexWrap: 'wrap',
+  fontSize: 'sm',
+  gap: '2',
+  justifyContent: 'space-between',
+  '& ol': { borderInlineStartWidth: '2px', marginTop: '2', paddingInlineStart: '3' },
+  '& summary': { paddingBlock: '1' },
+});
 
 // One proposal as a card. The text and the state come from the row and its answer results, never
 // from a model's reply. A card keeps the body it first showed, so a change under it shows as a
 // before and after, and the next answer goes against what the host holds now.
 export function ApprovalCard(props: ApprovalCardProps): ReactNode {
+  const nixie = useNixieClient();
   const item = props.item;
   const proposal = item.proposal;
   const body = item.body;
@@ -142,15 +172,35 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
         <p>The details of this proposal are gone, so it cannot be shown.</p>
       ) : (
         <>
-          <p className={css({ fontWeight: 'semibold' })}>
-            {proposal.kind === 'internal_change' ? (
-              <RuleSentence sentence={body.sentence} />
-            ) : (
-              body.sentence
+          <div>
+            {props.isInDigest === true ? null : (
+              <p
+                className={css({
+                  fontSize: 'lg',
+                  fontWeight: 'semibold',
+                  lineHeight: 'snug',
+                  marginBottom: '1',
+                })}
+              >
+                {proposal.kind === 'internal_change' ? (
+                  <RuleSentence sentence={body.sentence} />
+                ) : (
+                  body.sentence
+                )}
+              </p>
             )}
-          </p>
+            <p className={meta}>{formatApprovalCause({ proposal })}</p>
+          </div>
           {isLifting && !hasSeenBounds && isOpen ? (
             <button
+              className={css({
+                borderColor: 'borderStrong',
+                borderRadius: 'md',
+                borderWidth: '1px',
+                cursor: 'pointer',
+                minHeight: '11',
+                padding: '2',
+              })}
               onClick={() => {
                 setSeenBounds(true);
               }}
@@ -176,21 +226,23 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
           {body.package === undefined ? null : <ApprovalPackage package={body.package} />}
           {body.code === undefined ? null : <ApprovalCode code={body.code} />}
           {body.screen === undefined ? null : <ApprovalScreen screen={body.screen} />}
-          <p className={meta}>Asked because: {formatApprovalCause({ proposal })}</p>
         </>
       )}
-      {item.task === null ? null : <p className={meta}>Task: {item.task.name}</p>}
-      {item.chain.length < 2 && item.chain[0]?.kind !== 'message' ? null : (
-        <div className={meta}>
-          <p>How this came about</p>
-          <ol aria-label="How this came about">
-            {item.chain.map((step) => (
-              <li key={step.id}>{formatChainStep(step)}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-      {isOpen ? <p className={meta}>{formatLapsesIn(proposal.lapsesAt, new Date())}</p> : null}
+      <div className={context}>
+        {item.chain.length < 2 && item.chain[0]?.kind !== 'message' ? (
+          item.task?.name
+        ) : (
+          <details>
+            <summary>{item.task?.name ?? 'How this came about'}</summary>
+            <ol aria-label="How this came about">
+              {item.chain.map((step) => (
+                <li key={step.id}>{formatChainStep(step)}</li>
+              ))}
+            </ol>
+          </details>
+        )}
+        {isOpen ? <p>{formatLapsesIn(proposal.lapsesAt, new Date(nixie.clock.now()))}</p> : null}
+      </div>
       {state === null ? null : <p role="status">{state}</p>}
       {changes.length === 0 && !isChanged ? null : <ApprovalChanges changes={changes} />}
       {ruleDraft === null ? null : (

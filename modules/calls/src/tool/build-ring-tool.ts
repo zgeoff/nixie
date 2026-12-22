@@ -44,7 +44,7 @@ export function buildRingTool(
       refused: z.enum(refusals).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['reason'],

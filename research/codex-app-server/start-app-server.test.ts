@@ -128,7 +128,7 @@ test('it fails an open request with the exit status when app-server exits', asyn
 
   ctx.exit(1);
 
-  expect(request).rejects.toThrow('codex app-server exited with status 1');
+  await expect(request).rejects.toThrow('codex app-server exited with status 1');
 });
 
 test('it fails the handshake with the exit status when app-server exits before it', async () => {
@@ -137,7 +137,7 @@ test('it fails the handshake with the exit status when app-server exits before i
 
   ctx.exit(2);
 
-  expect(starting).rejects.toThrow('codex app-server exited with status 2');
+  await expect(starting).rejects.toThrow('codex app-server exited with status 2');
 });
 
 test('it fails an open request when stdout carries a line that is not JSON', async () => {
@@ -152,5 +152,5 @@ test('it fails an open request when stdout carries a line that is not JSON', asy
 
   await ctx.writeStdout('not json\n');
 
-  expect(request).rejects.toThrow(/the app-server client failed on stdout/);
+  await expect(request).rejects.toThrow(/the app-server client failed on stdout/);
 });

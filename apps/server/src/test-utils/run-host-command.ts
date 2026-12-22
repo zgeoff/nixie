@@ -1,3 +1,4 @@
+import { systemClock } from '@heynixie/clock';
 import type { LogFields } from '@heynixie/logger';
 import { runCLI } from '../cli/run-cli';
 
@@ -26,6 +27,7 @@ export async function runHostCommand(
       printed.push(new TextDecoder().decode(bytes));
     },
     waitForSignal: () => new Promise(() => {}),
+    clock: systemClock,
   });
 
   return { exitCode, stdout: printed.join(''), logged };

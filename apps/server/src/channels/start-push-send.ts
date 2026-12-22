@@ -21,6 +21,9 @@ export interface PushSendOptions {
   readonly log: Log;
   readonly logEvent: Logger;
   readonly cleanup: Cleanup;
+
+  // the fetch that every notice leaves by, through the checking proxy
+  readonly fetch: typeof fetch;
 }
 
 // Starts the proxy that every web push leaves through, and returns what sends a notice to the
@@ -45,7 +48,7 @@ export async function startPushSend(options: PushSendOptions): Promise<NoticeSen
         publicKey: options.push.vapid_public_key,
         privateKey: options.vapidPrivateKey,
       },
-      fetch: makePushFetch(`http://127.0.0.1:${String(proxy.port)}`),
+      fetch: makePushFetch(`http://127.0.0.1:${String(proxy.port)}`, options.fetch),
     }),
     subscriptions: createPushSubscriptions(options.log.writer),
     log: options.logEvent,

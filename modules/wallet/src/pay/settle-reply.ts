@@ -5,6 +5,7 @@ import type { ComputerReply } from '@heynixie/wire/computer';
 import type { PayArguments } from './pay-arguments';
 import { pickPayAmbiguity } from './pick-pay-ambiguity';
 import { pickPayRefusal } from './pick-pay-refusal';
+import { pickUnconfirmedReason } from './pick-unconfirmed-reason';
 import { toProviderRefusal } from './to-provider-refusal';
 import type { PayExpectation, PayToolOptions } from './types';
 import { writePurchaseRecorded } from './write-purchase-recorded';
@@ -34,7 +35,7 @@ export async function settleUnconfirmed(
     status: 'unconfirmed',
     purchase: facts.submitting.purchase,
     merchant: facts.expectation.merchant,
-    note: `${reason}. The purchase is on the wallet page as unconfirmed. Tell the user to check the bank's app, and never pay again for it`,
+    note: `${reason}. The purchase is on the wallet page as unconfirmed. Tell the user to check the bank's app. Another payment of the same amount to this site waits for the user's approval until they mark this one as never charged`,
   };
 
   return { kind: 'success', result };
@@ -48,13 +49,9 @@ export async function settleReply(
   facts: PayFacts,
 ): Promise<ProviderResponse> {
   if (!reply.ok) {
-    // once the guest typed a card part, the page may have submitted on its own
+    // once a card part may have reached the page, the page may have submitted on its own
     return reply.hasFilled
-      ? settleUnconfirmed(
-          options,
-          facts,
-          'the fill stopped after the card was typed, so the page may have submitted it on its own',
-        )
+      ? settleUnconfirmed(options, facts, pickUnconfirmedReason(reply.stoppedAt))
       : toProviderRefusal(pickPayRefusal(reply, facts.args.tab));
   }
 

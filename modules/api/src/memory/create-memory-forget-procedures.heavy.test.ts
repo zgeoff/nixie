@@ -80,9 +80,7 @@ test('#memory.previewForget refuses a version the item moved past', async () => 
 
   const preview = client.memory.previewForget(item);
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
 });
 
 test('#memory.previewForget refuses an item that does not exist', async () => {
@@ -92,9 +90,7 @@ test('#memory.previewForget refuses an item that does not exist', async () => {
   const client = buildTestClient(ctx.url, laptop.token);
   const preview = client.memory.previewForget({ itemID: 'no-such-item', version: 1 });
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
+  await expect(preview).rejects.toMatchObject({ code: 'MEMORY_ITEM_NOT_FOUND' });
 });
 
 test('#memory.forget forgets the item at the version its preview showed, so every version reads as a gap', async () => {
@@ -295,7 +291,7 @@ test('#memory.forget refuses a forget confirmed after the item changed, and keep
 
   const detail = await ctx.memory.view.readItem(item.itemID);
 
-  expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
 
   expect(detail).toMatchObject({
     state: 'active',
@@ -397,7 +393,8 @@ test('#memory.forget refuses a client action ID that another change used, and fo
 
   const history = await ctx.memory.readHistory(second.itemID);
 
-  expect(forget).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(forget).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+
   expect(history?.state).toBe('active');
 });
 
@@ -522,7 +519,8 @@ test('#memory.forgetRetired starts no erasure when its client action ID belongs 
 
   const states = await Promise.all(items.map((item) => ctx.memory.readHistory(item.itemID)));
 
-  expect(forget).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(forget).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+
   expect(states.map((history) => history?.state)).toStrictEqual(['retired', 'retired']);
 });
 
@@ -535,9 +533,7 @@ test('#memory.forget refuses a caller with no session', async () => {
     version: 1,
   });
 
-  await forget.catch(() => {});
-
-  expect(forget).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(forget).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.previewForgetRetired lists each retired item at its version with what its forget destroys', async () => {
@@ -594,9 +590,7 @@ test('#memory.previewForgetRetired refuses a caller with no session', async () =
 
   const preview = buildTestClient(ctx.url).memory.previewForgetRetired();
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(preview).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#memory.forgetRetired deletes the confirmed set, with a forgotten record for each item', async () => {
@@ -716,7 +710,8 @@ test('#memory.forgetRetired refuses a confirmation made stale by a restore after
   const after = await readRecords(ctx.context.log, { afterSequence: 0 });
   const left = await client.memory.previewForgetRetired();
 
-  expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(forget).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(after).toStrictEqual(before);
   expect(left.items).toMatchObject([{ itemID: items[0]?.itemID, status: 'readable' }]);
   expect(ctx.cleanupSessions).not.toHaveBeenCalled();
@@ -777,9 +772,7 @@ test('#memory.forgetRetired refuses a target listed twice', async () => {
     ],
   });
 
-  await forget.catch(() => {});
-
-  expect(forget).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(forget).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
 test('#memory.forgetRetired replies with the pending items when a cleanup failed, and finishes them on the retry', async () => {
@@ -867,7 +860,8 @@ test('#memory.forgetRetired refuses a caller with no session, and deletes and re
     .select('procedure')
     .execute();
 
-  expect(forget).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(forget).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+
   expect(history?.state).toBe('retired');
   expect(actions).toStrictEqual([]);
   expect(ctx.cleanupSessions).not.toHaveBeenCalled();
@@ -894,7 +888,5 @@ test('#memory.readForgetStatus refuses a caller with no session', async () => {
 
   const status = buildTestClient(ctx.url).memory.readForgetStatus({ itemIDs: ['item-a'] });
 
-  await status.catch(() => {});
-
-  expect(status).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(status).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

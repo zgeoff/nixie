@@ -5,11 +5,12 @@ import { HttpResponse, delay, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MicrophoneContext } from '../microphone/microphone-context';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubMicrophone } from '../test-utils/build-stub-microphone';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive, publishMockActivity } from '../test-utils/mocks/mock-live';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { setupBrowserTimeZone } from '../test-utils/setup-browser-time-zone';
 import { Conversation } from './conversation';
@@ -191,6 +192,41 @@ test('it shows a spinner while a reply is pending and removes it when the reply 
 
   expect(spinner).not.toBeInTheDocument();
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
+test('it replaces and clears one plain status line outside the conversation while working', async () => {
+  await createDeviceSession();
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Which trail?' } });
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const list = await rendered.findByRole('list', { name: 'Conversation' });
+
+  await waitFor(() => {
+    expect(mockLive.openCount).toBe(1);
+  });
+
+  publishMockActivity('conversation', 'Checking the <map>…');
+
+  const line = await rendered.findByText('Checking the <map>…');
+
+  expect(line).toHaveAttribute('aria-live', 'polite');
+  expect(list).not.toContainElement(line);
+
+  publishMockActivity('conversation', 'Counting switchbacks…');
+
+  await waitFor(() => {
+    expect(line).toHaveTextContent('Counting switchbacks…');
+  });
+
+  publishMockActivity('conversation', null);
+
+  await waitFor(() => {
+    expect(line).toBeEmptyDOMElement();
+  });
+
+  expect(rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeInTheDocument();
 });
 
 test('it drops the messages from before a reset that arrives on the live stream and marks the reset', async () => {

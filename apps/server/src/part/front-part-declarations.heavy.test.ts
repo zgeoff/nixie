@@ -12,6 +12,7 @@ import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { nativeWebSocket, waitForCondition } from '@heynixie/testing';
 import type { VNCFrame } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -113,11 +114,14 @@ function setupTest() {
               frames.push(frame);
 
               if (frame.kind === 'vnc-open') {
-                void send({
-                  kind: 'vnc-data',
-                  stream: frame.stream,
-                  data: new TextEncoder().encode('RFB 003.008\n'),
-                });
+                ignoreRejection(
+                  send({
+                    kind: 'vnc-data',
+                    stream: frame.stream,
+                    data: new TextEncoder().encode('RFB 003.008\n'),
+                  }),
+                  'a frame that is not sent never reaches the socket that the test reads',
+                );
               }
             },
           },
@@ -239,11 +243,14 @@ function setupTest() {
               vnc.send = send;
 
               if (frame.kind === 'vnc-open') {
-                void send({
-                  kind: 'vnc-data',
-                  stream: frame.stream,
-                  data: new TextEncoder().encode('RFB 003.008\n'),
-                });
+                ignoreRejection(
+                  send({
+                    kind: 'vnc-data',
+                    stream: frame.stream,
+                    data: new TextEncoder().encode('RFB 003.008\n'),
+                  }),
+                  'a frame that is not sent never reaches the socket that the test reads',
+                );
               }
             },
           },
@@ -398,9 +405,7 @@ test('it keeps the key and the record when the code sandbox will not go, so the 
     sequence: ctx.call.sequence,
   });
 
-  await forgotten.catch(() => {});
-
-  expect(forgotten).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
 
   ctx.nixie.signalStop();
 
@@ -492,7 +497,8 @@ test('it drops the pointer of a second device while the first holds the desktop'
 
   await ctx.waitForMarker(1);
 
-  expect(refused).rejects.toMatchObject({ code: 'HELD_ELSEWHERE' });
+  await expect(refused).rejects.toMatchObject({ code: 'HELD_ELSEWHERE' });
+
   expect(ctx.countPointerFrames()).toBe(0);
 });
 

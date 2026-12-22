@@ -112,7 +112,7 @@ test('it neither shows the page nor sends a request when a rule denies the host 
       rule: {
         id: 'deny-tides',
         outcome: 'deny',
-        effects: ['read'],
+        effects: ['fetch'],
         destinations: ['tides.example'],
       },
     },
@@ -134,7 +134,7 @@ test('it fetches the page that a rule allows the host of, as the control of the 
       rule: {
         id: 'allow-tides',
         outcome: 'allow',
-        effects: ['note', 'read'],
+        effects: ['write', 'fetch'],
         destinations: ['tides.example'],
       },
     },

@@ -827,12 +827,12 @@ test('it reads the state of a bound session once, and again only after the state
   expect(reads).toHaveLength(1);
 });
 
-test('it fails an events read when the gateway answers with an error', () => {
+test('it fails an events read when the gateway answers with an error', async () => {
   const ctx = setupTest();
 
   ctx.gateway.failNext('events.read', { kind: 'code', code: 'daemon_unavailable' });
 
-  expect(ctx.readPages('g0', 1)).rejects.toThrow(/daemon_unavailable/u);
+  await expect(ctx.readPages('g0', 1)).rejects.toThrow(/daemon_unavailable/u);
 });
 
 test('it yields a note that reaches the trail after the read caught up, from the event stream', async () => {
@@ -945,7 +945,7 @@ test('it fails the events read when the gateway goes away while the event stream
 
   await ctx.gateway.stop();
 
-  expect(pending).rejects.toThrow(/the atc event read gave unreachable/u);
+  await expect(pending).rejects.toThrow(/the atc event read gave unreachable/u);
 });
 
 test('it ends an events read at once when the source aborts it during a note lookup, and yields no cut note', async () => {
@@ -985,12 +985,12 @@ test('it ends an events read at once when the source aborts it during a note loo
   expect(pages).toStrictEqual([]);
 });
 
-test('it fails an events read when the gateway refuses the event stream', () => {
+test('it fails an events read when the gateway refuses the event stream', async () => {
   const ctx = setupTest();
 
   ctx.gateway.failNext('events.stream', { kind: 'code', code: 'insufficient_scope' });
 
-  expect(ctx.readPages('g0', 2)).rejects.toMatchObject({ code: 'insufficient_scope' });
+  await expect(ctx.readPages('g0', 2)).rejects.toMatchObject({ code: 'insufficient_scope' });
 });
 
 test('it pages the transcript from its start when it holds more rows than one page', async () => {

@@ -4,6 +4,8 @@ export { bodyChangesSchema } from '../../fields/body-changes-schema';
 export { propertyCount } from '../../fields/property-count';
 export { choiceText } from '../../fields/choice-text';
 export { dateTimeText } from '../../fields/date-time-text';
+export type { ImageRegion } from '../../fields/image-region-input';
+export { imageRegionInput } from '../../fields/image-region-input';
 export { wholeNumber } from '../../fields/whole-number';
 export { forbidKeys, requireKeys } from '../../fields/require-keys';
 export { trueOnly } from '../../fields/true-only';

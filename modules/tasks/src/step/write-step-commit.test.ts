@@ -357,7 +357,7 @@ test('it commits a step key once, and a second commit changes nothing', async ()
     kinds: ['task.step_committed'],
   });
 
-  expect(second).rejects.toThrowWithMessage(
+  await expect(second).rejects.toThrowWithMessage(
     StepAlreadyCommittedError,
     `step ${claim.stepKey} has already committed`,
   );
@@ -381,7 +381,8 @@ test('it commits nothing once the lease expired', async () => {
 
   const task = await ctx.db.selectFrom('tasks').select('state').executeTakeFirstOrThrow();
 
-  expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+  await expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+
   expect(task.state).toBe('running');
 });
 
@@ -403,7 +404,8 @@ test('it commits nothing once another runner claimed the task', async () => {
 
   const task = await ctx.db.selectFrom('tasks').select('committed_steps').executeTakeFirstOrThrow();
 
-  expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+  await expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+
   expect(task.committed_steps).toBe(0);
 });
 
@@ -419,9 +421,7 @@ test('it refuses a step record that carries a step key', async () => {
     acknowledged: [],
   });
 
-  await commit.catch(() => {});
-
-  expect(commit).rejects.toThrowWithMessage(
+  await expect(commit).rejects.toThrowWithMessage(
     Error,
     "a step's turn_finished record carries a step key; only its commit does",
   );
@@ -442,7 +442,7 @@ test('it refuses a timer that is due at no time', async () => {
 
   const task = await ctx.db.selectFrom('tasks').select('committed_steps').executeTakeFirstOrThrow();
 
-  expect(commit).rejects.toThrowWithMessage(
+  await expect(commit).rejects.toThrowWithMessage(
     Error,
     "a step's timer is due at NaN, which is no time",
   );

@@ -2,8 +2,8 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageDeclaration } from './image-declaration';
 import { imageIDInput } from './image-id-input';
-import { noteDeclaration } from './note-declaration';
 import { refuseImage } from './refuse-image';
 import type { ImageToolOptions } from './types';
 import { writeImageName } from './write-image-name';
@@ -32,7 +32,12 @@ export function buildImageNameTool(options: ImageToolOptions): ToolDefinition {
       'replaces the old one.',
     input: nameInput,
     output: nameOutput.output,
-    declaration: { ...noteDeclaration, content: ['name'], results: nameOutput.results },
+    declaration: {
+      ...imageDeclaration,
+      effects: ['write'],
+      content: ['name'],
+      results: nameOutput.results,
+    },
     execution: 'direct',
     run: async (call, context) => {
       const input = call.input;

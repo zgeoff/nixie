@@ -1,6 +1,7 @@
 import type { CredentialStore, GrantedSecret } from '@heynixie/credentials';
 import type { SandboxAdapter, SecretSpec } from '@heynixie/sandbox';
 import type { ResolvedProfile } from '../types';
+import { buildModelGrantRequest } from './build-model-grant-request';
 import type { Harness } from './harness';
 
 export type ModelGrantSecret = Pick<
@@ -10,7 +11,7 @@ export type ModelGrantSecret = Pick<
 
 interface ModelGrantOptions {
   readonly store: CredentialStore;
-  readonly sandboxes: Pick<SandboxAdapter, 'addSecret'>;
+  readonly sandboxes: Pick<SandboxAdapter, 'probeSecret' | 'addSecret'>;
 }
 
 // Puts the profile's model credential into the sandbox broker and returns what the sandbox's grant
@@ -23,12 +24,7 @@ export async function grantModelSecret(
 ): Promise<ModelGrantSecret> {
   const baseURL = new URL(resolved.profile.baseURL);
 
-  const request = {
-    profileID: resolved.profile.id,
-    header: harness.secretHeader,
-    host: baseURL.hostname,
-  };
-
+  const request = buildModelGrantRequest(resolved.profile, harness.secretHeader);
   const source = pickGrantSource(resolved, options.store, baseURL.origin);
 
   const granted: GrantedSecret = await options.store.grant(source, options.sandboxes, request);

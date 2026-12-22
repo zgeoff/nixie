@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createOwnValueSet } from '@heynixie/credentials';
 import { buildStubSandboxes, setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
@@ -57,6 +58,7 @@ async function setupTest() {
       },
       adapter: sandboxes.adapter,
       log: testRecorder.log,
+      clock: createFakeClock(),
     });
 
   const startCodeRun = (declarations: readonly AnyPartDeclaration<ServerPartValues>[]) =>
@@ -100,7 +102,7 @@ test('it fails to start the web fetch part when its declaration names no image',
   const others = serverPartDeclarations.filter((declaration) => declaration.name !== 'web_fetch');
   const withoutImages = [...others, ctx.webFetchWithoutImages];
 
-  expect(ctx.startWebFetch(withoutImages)).rejects.toThrow(
+  await expect(ctx.startWebFetch(withoutImages)).rejects.toThrow(
     'the sandbox manifest holds no fetch image',
   );
 });

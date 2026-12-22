@@ -2,6 +2,7 @@ import type { RuleSource } from '@heynixie/policy/rules';
 import type { InputMessage } from '@heynixie/wire/loop';
 import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
+import type { OpeningOptions } from '../turn/read-opening';
 import { readOpening } from '../turn/read-opening';
 import type { SessionStart } from '../types';
 import type { LoopStep } from './types';
@@ -15,11 +16,11 @@ export interface OpeningMessages {
 }
 
 // An opening holds no text of an inbox record the step has, so it renders as of that inbox. A
-// compaction passes its summary, which the opening holds with no recent turns.
+// compaction passes its summary, which the opening holds before the newest recent turns.
 export async function readOpeningMessages(
   loop: LoopStep,
   start: SessionStart,
-  summary?: string,
+  options: OpeningOptions = {},
 ): Promise<OpeningMessages> {
   const run = loop.step.run;
 
@@ -29,7 +30,7 @@ export async function readOpeningMessages(
     turn,
     start,
     { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) },
-    summary,
+    options,
   );
 
   return {

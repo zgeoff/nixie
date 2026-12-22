@@ -5,6 +5,7 @@ import { publishChanged, subscribeToChanged } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { ProposalConfig, ProposalKindHandler } from '@heynixie/proposals';
 import { renderChangedSentence } from '@heynixie/tools/run';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildActionConnector } from './call/build-action-connector';
 import { pickCallGate } from './call/pick-call-gate';
 import { runServerCall } from './call/run-server-call';
@@ -46,6 +47,9 @@ export interface McpOptions {
   // the facts each configured server asks for, by server ID
   readonly servers: Readonly<Record<string, ServerFacts>>;
   readonly listingTimeoutSeconds: number;
+
+  // the most characters of a tool's text result that the model gets
+  readonly resultTextChars: number;
 
   // the model names that nixie's own tools hold, which a proxied tool may not take
   readonly takenModelNames: () => ReadonlySet<string>;
@@ -426,6 +430,7 @@ export function startMcp(options: McpOptions): Mcp {
   };
 
   const calls: ProxyCalls = {
+    resultTextChars: options.resultTextChars,
     clear,
     send: async (tool, serverName, input, pinnedHash) => {
       const serverID = tool.split('.')[0] ?? '';
@@ -519,9 +524,9 @@ export function startMcp(options: McpOptions): Mcp {
         }
 
         if (topics.includes('definitions')) {
-          void runRefresh(refit);
+          ignoreRejection(runRefresh(refit), 'onRefreshFailed gets the failure');
         } else if (topics.includes('mcp')) {
-          void runRefresh(refreshTools);
+          ignoreRejection(runRefresh(refreshTools), 'onRefreshFailed gets the failure');
         }
       });
 

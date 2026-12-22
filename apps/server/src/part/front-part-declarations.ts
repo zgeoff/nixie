@@ -18,6 +18,7 @@ import {
 } from '@heynixie/vault';
 import { buildWalletFeatureProcedures } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { createServerActivity } from '../activity/create-server-activity';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
@@ -31,6 +32,7 @@ import { buildSeedInputs } from '../seed/build-seed-inputs';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildServerReset } from '../server/build-server-reset';
 import { createServerContext } from '../server/create-server-context';
+import { readServerClock } from '../server/read-server-clock';
 import { startHTTPServer } from '../server/start-http-server';
 import { fillSpendLists } from '../spend/fill-spend-lists';
 import { buildServerTaskRunners } from '../task/build-server-task-runners';
@@ -62,6 +64,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         config: options.config,
         secrets: options.secrets,
         log: options.log,
+        clock: readServerClock(options),
         testGatewayURL: NIXIE_TEST_BUILD ? (options.harness?.atcURL ?? null) : null,
       });
 
@@ -228,6 +231,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         tools: parts.get('tools'),
         apiContext: {
           ...parts.get('context').apiContext,
+          ...createServerActivity(options, parts.get('context').apiContext, () =>
+            parts.find('server_parts'),
+          ),
           redeemAudioTicket: (ticket, identityID) => {
             const calls = parts.find('calls');
 

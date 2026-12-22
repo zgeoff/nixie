@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestClient, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -52,7 +53,11 @@ test.each([
     await first.request('arm', { point: 'attempt.result.before' });
 
     ctx.nixie.model.addReplies({ text: 'Hi.' });
-    void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
     await ctx.nixie.markKnownPlace('team');
@@ -66,7 +71,11 @@ test.each([
 
     ctx.nixie.provider.addReplies(...row.sendReplies);
     ctx.nixie.provider.addCheckReplies(row.checkReply);
-    void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival('attempt.result.before');
     await first.kill();
@@ -187,7 +196,11 @@ test('it retries a keyed send under the same key when nixie dies before the resu
   await first.request('arm', { point: 'attempt.result.before' });
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await ctx.nixie.markKnownPlace('team');
@@ -201,7 +214,10 @@ test('it retries a keyed send under the same key when nixie dies before the resu
     { kind: 'success', result: { delivered: true } },
   );
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('attempt.result.before');
   await first.kill();

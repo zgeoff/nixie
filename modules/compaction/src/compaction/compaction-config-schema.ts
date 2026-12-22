@@ -6,15 +6,17 @@ export const compactionConfigSchema = z
     threshold: z.number().gt(0).max(1).default(0.8),
     heads_up: z.number().gt(0).max(1).optional(),
     summary_tokens: z.int().min(100).default(2000),
+    recent_tokens: z.int().min(0).default(20_000),
   })
   .refine((config) => config.heads_up === undefined || config.heads_up < config.threshold, {
-    message: 'heads_up must sit under threshold',
+    error: 'heads_up must sit under threshold',
     path: ['heads_up'],
   })
   .transform((config): CompactionSettings => ({
     threshold: config.threshold,
     headsUp: config.heads_up ?? pickDefaultHeadsUp(config.threshold),
     summaryTokens: config.summary_tokens,
+    recentTokens: config.recent_tokens,
   }));
 
 const defaultHeadsUp = 0.7;

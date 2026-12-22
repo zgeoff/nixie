@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
-import { deviceStore } from '../mocks/device-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { deviceStore } from '../test-utils/mocks/device-store';
 import { renderHook } from '../test-utils/render-hook';
 import { useDeviceFeed } from './use-device-feed';
 import { useViewPixels } from './use-view-pixels';

@@ -20,7 +20,10 @@ test('it lists a memory change beside the other events in one events message, an
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const item = await ctx.store.remember({
     text: 'Lives on Elm Street',
@@ -69,7 +72,10 @@ test("it shows events in the zone of the owner's newest message over the default
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, { tools: [], personaVersion: null }, '0.12.0');
 
@@ -97,7 +103,10 @@ test("it stamps each message with the clock's time in the zone of the owner's ne
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, { tools: [], personaVersion: null }, '0.12.0');
 
@@ -159,7 +168,10 @@ test('it reads the note over a span given, headed as the turns it covers, and le
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, { tools: [], personaVersion: null }, '0.12.0');
 

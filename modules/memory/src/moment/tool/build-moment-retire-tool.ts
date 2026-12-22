@@ -32,7 +32,7 @@ export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): Too
       state: z.enum(['active', 'retired']),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: [],

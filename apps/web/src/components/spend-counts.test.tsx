@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { spendStore } from '../mocks/spend-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { spendStore } from '../test-utils/mocks/spend-store';
 import { render } from '../test-utils/render';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { SpendCounts } from './spend-counts';
@@ -20,7 +20,7 @@ function setupTest() {
     return (
       <button
         onClick={() => {
-          void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
+          queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
         }}
         type="button"
       >

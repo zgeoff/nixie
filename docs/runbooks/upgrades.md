@@ -5,10 +5,25 @@ web client. On rollback, deploy the web client before the server. Before rolling
 older release's compatibility with the database, configuration and shared formats. See
 [release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
+nixie reads definitions and config only as the running release defines them. Change the definitions
+repo when the new release runs, because the release before it may refuse what the new one needs. A
+step below says when to change something earlier.
+
 ## Upgrade
 
 1. Read the release notes for the target release and any releases you skip. Check for required
    deployment changes and whether you can return to the release you run now.
+
+   If your rules, task grants or tool overrides use the `note` effect, replace it before starting
+   the new server. Only historical records can still contain that effect. Compare your grants with
+   the [starter rules](../../deploy/compose/definitions/rules/starter.yaml). Name the tools in broad
+   write rules, since a destination filter still matches calls with no destination. Check broad read
+   and schedule rules too. Under the new defaults, you approve saved layout deletion.
+
+   Check rules you edited in nixie too, including their exceptions. If any still name `note` after
+   nixie combines your rules, you get the rule IDs and nixie refuses the new snapshot. Correct those
+   rules on the old release. Stop the old server before switching definitions. Start the new server
+   with the updated rules. If you roll back, restore the previous rules and server together.
 
    Before upgrading to widgets, record any layouts you want to rebuild. The upgrade clears region
    contents and saved layouts once. It keeps the grids, enrolled devices, settings and independent
@@ -38,8 +53,7 @@ older release's compatibility with the database, configuration and shared format
 
    For the same release, copy `allow-package-installs` from
    [`starter.yaml`](../../deploy/compose/definitions/rules/starter.yaml) into your rules. Without
-   that rule, each `device.add_package` call asks for your approval, and nixie logs
-   `policy.package_installs_ask` at each start.
+   that rule, each `device.add_package` call asks for your approval.
 
    If you upgrade to the release in which
    [rules decide every destination](../architecture/policy/decision-point.md#destinations), do these
@@ -48,16 +62,12 @@ older release's compatibility with the database, configuration and shared format
    - Copy `allow-service-writes` and `allow-sends-within-limits` from the starter rules into your
      rules. A reply to a sender that no allow rule covers asks. To let the next reply run, mark the
      sender known or write a rule that covers them.
-   - Merge the rules export pull request, or write `destinations: ['@known', '@self', '@task']` into
-     each rule that nixie logs in `definitions.rules_read_with_old_destinations`. Until then, those
-     rules keep their
-     [old meaning](../architecture/policy/decision-point.md#rules-from-an-earlier-release).
-   - Move each trust that nixie logs in `definitions.place_trust_moved` from `places.yaml` into a
-     rules file. The first seed writes your place levels as
-     [place rules](../architecture/policy/decision-point.md#place-rules), and a few calls to a place
-     inside a broader trusted place ask where they ran.
-
-   Expect a passkey check when you trust a place from an approval card, at read as well as at act.
+   - Check each allow rule that lists no `destinations`. It covers any destination. To limit it to
+     the places you know, your own places and the places of a task, write
+     `destinations: ['@known', '@owner', '@task']` into it.
+   - Remove the `trust` field from each entry of `places.yaml`, because the seed refuses a file that
+     still holds it. Write a [place rule](../architecture/policy/decision-point.md#place-rules) in a
+     rules file for each trust other than known.
 
    If the release notes change the API's wire format, nixie and every client need the same release.
    Deploy the web client as soon as the server is ready, in the order for your platform below. Until
@@ -68,7 +78,7 @@ older release's compatibility with the database, configuration and shared format
    If you upgrade to the release in which memory writes go through your rules, do these steps:
 
    - Copy `allow-memory-writes` from the starter rules into your rules. Without it, each memory
-     write asks for your approval, and nixie logs `policy.memory_writes_ask` at each start.
+     write asks for your approval.
    - Read the `memory.proposals_lapsed` line that nixie logs at the first start. Each memory
      proposal that was still open lapses, and the line lists each one by its short ID and the kind
      of change, with no text. The lapse note in the conversation holds each fact's text. Ask nixie
@@ -107,14 +117,21 @@ older release's compatibility with the database, configuration and shared format
    - To see and edit the budgets of the paid tools, set `format: 5` in your repo's `nixie.yaml` and
      copy [`budgets/paid-tools.yaml`](../../deploy/compose/definitions/budgets/paid-tools.yaml) into
      it. Without that file, nixie keeps the same amounts.
-   - Expect a skill write to apply at once, and a prompt write to open its pull request at once. The
-     starter rule `allow-notes` allows both, so you need no change unless you removed that rule. To
-     see what a skill write changed, press View on its notice in the conversation. While that
-     written skill is still in force, the view shows Undo. Press it to put back your definitions
-     repo's version, or to remove a skill the repo lacks. A server that your config adds or widens
-     applies at start, and an open or lapsed proposal for one closes at that start. A server that an
-     earlier release held after you declined it stays held: change its entry, or remove it and add
-     it again, to apply it.
+   - With the starter rules, expect a skill write to apply at once and a prompt write to open its
+     pull request at once. To see what a skill write changed, press View on its notice in the
+     conversation. While that written skill is still in force, the view shows Undo. Press it to put
+     back your definitions repo's version, or to remove a skill the repo lacks. A server that your
+     config adds or widens applies at start, and an open or lapsed proposal for one closes at that
+     start. A server that an earlier release held after you declined it stays held: change its
+     entry, or remove it and add it again, to apply it.
+
+   If you upgrade to the release that removes the read and act levels of places, do this step after
+   you deploy. A place is known or blocked now, and your rules decide what each may do. A rule named
+   `place-read`, `place-act`, `place-read-personal`, `place-act-personal` or `place-limits` stays in
+   force as an ordinary rule that still covers only calls that name a place: find it on the rules
+   page, and edit or delete it there. Marking a place known needs no passkey check now. Upgrade the
+   web client too, then reload each tab, because the old client sends the levels that the API
+   refuses.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

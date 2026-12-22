@@ -16,7 +16,7 @@ test('it answers now with the time of its clock', async () => {
 
   await nixie.ready;
 
-  expect(nixie.request('now', null)).resolves.toBe(1_000_000);
+  await expect(nixie.request('now', null)).resolves.toBe(1_000_000);
 });
 
 test('it holds a hold at stub.point with the work it names, and answers once released', async () => {
@@ -40,7 +40,8 @@ test('it holds a hold at stub.point with the work it names, and answers once rel
   nixie.release(arrival);
 
   expect(arrival.work).toStrictEqual({ kind: 'stub', id: 'work-1' });
-  expect(held).resolves.toBe('released');
+
+  await expect(held).resolves.toBe('released');
 });
 
 test('it starts a child that keeps running and answers with its PID', async () => {
@@ -72,7 +73,7 @@ test('it starts a work that an advance wakes and that never ends', async () => {
 
   await nixie.request('startStuckWork', 1000);
 
-  expect(
+  await expect(
     nixie.request('advance', { durationMs: 1000, settle: true, settleTimeoutMs: 200 }),
   ).resolves.toStrictEqual({ settled: false });
 });
@@ -87,7 +88,7 @@ test('it starts a poll whose work ends each time an advance wakes it', async () 
 
   await nixie.request('startPoll', 1000);
 
-  expect(
+  await expect(
     nixie.request('advance', { durationMs: 1000, settle: true, settleTimeoutMs: 200 }),
   ).resolves.toStrictEqual({ settled: true });
 });
@@ -106,7 +107,8 @@ test('it exits with code 3 before it is ready when told to refuse', async () => 
   const exit = await nixie.exited;
 
   expect(exit).toStrictEqual({ code: 3, signal: null });
-  expect(nixie.ready).rejects.toThrow('the stub refused to start');
+
+  await expect(nixie.ready).rejects.toThrow('the stub refused to start');
 });
 
 test('it leaves a child that writes to its stderr after it exits when told to write late', async () => {

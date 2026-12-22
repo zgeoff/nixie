@@ -57,7 +57,10 @@ test("it lists the export of a prompt proposal on the proposal's thread, with it
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await ctx.write('conversation');
 

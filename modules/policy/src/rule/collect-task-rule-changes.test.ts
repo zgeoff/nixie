@@ -151,13 +151,13 @@ test('it never proposes a change to a deny rule', () => {
 
 test('it excepts the task from an ask rule that catches skill.write, as from any ask rule', () => {
   const tools: TaskTool[] = [
-    { name: 'skill.write', effects: ['note'] },
+    { name: 'skill.write', effects: ['write'] },
     { name: 'files.delete', effects: ['delete'] },
   ];
 
   const found = collectTaskRuleChanges({
     rules: [
-      { id: 'ask-writes', outcome: 'ask', effects: ['note', 'delete'] },
+      { id: 'ask-writes', outcome: 'ask', effects: ['write', 'delete'] },
       { id: 'allow-deletes', outcome: 'allow', effects: ['delete'] },
     ],
     task: 'tidy-downloads',
@@ -169,11 +169,11 @@ test('it excepts the task from an ask rule that catches skill.write, as from any
     changes: [
       {
         ruleID: 'ask-writes',
-        before: { id: 'ask-writes', outcome: 'ask', effects: ['note', 'delete'] },
+        before: { id: 'ask-writes', outcome: 'ask', effects: ['write', 'delete'] },
         after: {
           id: 'ask-writes',
           outcome: 'ask',
-          effects: ['note', 'delete'],
+          effects: ['write', 'delete'],
           except: [{ tasks: ['tidy-downloads'] }],
         },
       },
@@ -186,7 +186,7 @@ test('it excepts the task from an ask rule that catches skill.write, as from any
           contexts: ['task'],
           tasks: ['tidy-downloads'],
           tools: ['skill.write'],
-          effects: ['note'],
+          effects: ['write'],
           destinations: ['@task'],
         },
       },
@@ -206,7 +206,7 @@ test('it adds an allow rule for skill.write beside an allow rule with checks', (
       },
     ],
     task: 'tidy-downloads',
-    tools: [{ name: 'skill.write', effects: ['note'] }],
+    tools: [{ name: 'skill.write', effects: ['write'] }],
     at: Date.parse('2026-12-06T09:00:00Z'),
   });
 
@@ -221,7 +221,7 @@ test('it adds an allow rule for skill.write beside an allow rule with checks', (
           contexts: ['task'],
           tasks: ['tidy-downloads'],
           tools: ['skill.write'],
-          effects: ['note'],
+          effects: ['write'],
           destinations: ['@task'],
         },
       },

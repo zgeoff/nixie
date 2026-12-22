@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest(definition: readonly string[] = [], isLoopGuestScripted = false) {
   const nixie = await startE2ENixie({
@@ -60,7 +61,10 @@ test('it shows the conversation a covering skill on its first call of the tool, 
     },
   );
 
-  void child.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
+  ignoreRejection(
+    child.request('sendMessage', { thread: 'conversation', text: 'What time is it?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -79,7 +83,10 @@ test('it shows the conversation a covering skill on its first call of the tool, 
     },
   );
 
-  void child.request('sendMessage', { thread: 'conversation', text: 'And now?' });
+  ignoreRejection(
+    child.request('sendMessage', { thread: 'conversation', text: 'And now?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForRecord(
     (record) =>
@@ -139,7 +146,10 @@ test('it runs a covered call at once after skill.read returned the whole skill i
     },
   );
 
-  void child.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
+  ignoreRejection(
+    child.request('sendMessage', { thread: 'conversation', text: 'What time is it?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -263,7 +273,10 @@ test('it shows both calls in one answer their skill across a restart, then runs 
   await first.request('arm', { point: 'loop.result.stored', times: 1 });
   await first.request('addLoopReplies', { replies: [pair] });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Read the clock twice.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Read the clock twice.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('loop.result.stored');
   await first.kill();
@@ -341,10 +354,13 @@ test.each(['default', 'none'] as const)(
       },
     );
 
-    void child.request('sendMessage', {
-      thread: 'conversation',
-      text: 'Please start a sundial check.',
-    });
+    ignoreRejection(
+      child.request('sendMessage', {
+        thread: 'conversation',
+        text: 'Please start a sundial check.',
+      }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const created = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',
@@ -401,7 +417,10 @@ test('it delivers the end of a skill when scrubbing expands its body past the ba
     { text: 'Noon on the fifth.' },
   );
 
-  void child.request('sendMessage', { thread: 'conversation', text: 'Read the clock.' });
+  ignoreRejection(
+    child.request('sendMessage', { thread: 'conversation', text: 'Read the clock.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',

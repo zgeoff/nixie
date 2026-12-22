@@ -38,13 +38,13 @@ test('it refuses a write after the file ended', async () => {
 
   await writable.close();
 
-  expect(writable.write('late')).rejects.toThrow(TypeError);
+  await expect(writable.write('late')).rejects.toThrow(TypeError);
 });
 
-test('it refuses a call with no window as its receiver, as the browser does', () => {
+test('it refuses a call with no window as its receiver, as the browser does', async () => {
   const showSaveFilePicker = buildStubSaveFilePicker().showSaveFilePicker;
 
-  expect(showSaveFilePicker({ suggestedName: 'notes.json' })).rejects.toThrowWithMessage(
+  await expect(showSaveFilePicker({ suggestedName: 'notes.json' })).rejects.toThrowWithMessage(
     TypeError,
     'Illegal invocation',
   );

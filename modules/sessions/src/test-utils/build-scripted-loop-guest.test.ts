@@ -272,16 +272,16 @@ test('it refuses a frame sent after its channel closed', async () => {
 
   await scripted.guest.stop();
 
-  expect(scripted.guest.send({ type: 'abort', request: 4810 })).rejects.toThrowWithMessage(
+  await expect(scripted.guest.send({ type: 'abort', request: 4810 })).rejects.toThrowWithMessage(
     Error,
     'the guest channel is closed',
   );
 });
 
-test('it refuses a request it has no scripted reply for', () => {
+test('it refuses a request it has no scripted reply for', async () => {
   const scripted = buildScriptedLoopGuest([]);
 
-  expect(
+  await expect(
     scripted.guest.send({
       type: 'request',
       request: 4810,
@@ -479,7 +479,7 @@ test('it starts a guest that refuses its request when the script closes it at th
 
   const started = await scripted.startGuest();
 
-  expect(
+  await expect(
     started.send({
       type: 'request',
       request: 4810,
@@ -507,7 +507,7 @@ test('it closes each guest that has not stopped on a kill, and counts them', asy
 
   expect(scripted.killGuests()).toBe(1);
 
-  expect(second.send({ type: 'abort', request: 4810 })).rejects.toThrowWithMessage(
+  await expect(second.send({ type: 'abort', request: 4810 })).rejects.toThrowWithMessage(
     Error,
     'the guest channel is closed',
   );
@@ -523,5 +523,6 @@ test('it counts the guests that have not stopped and leaves each one open', asyn
   const second = await scripted.startGuest();
 
   expect(scripted.countGuests()).toBe(1);
-  expect(second.send({ type: 'abort', request: 4811 })).resolves.toBeUndefined();
+
+  await expect(second.send({ type: 'abort', request: 4811 })).resolves.toBeUndefined();
 });

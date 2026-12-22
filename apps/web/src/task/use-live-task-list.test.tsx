@@ -1,10 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { useLiveTaskList } from './use-live-task-list';
 
@@ -143,4 +144,27 @@ test('it shows live updates as available while no stream failed', async () => {
   });
 
   expect(hook.result.current.unavailable).toBe(false);
+});
+
+test('it waits for the time of the next change by the clock it is given', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const clock = createFakeClock({ startMs: Date.now() + 3_000_000 });
+
+  await store.tasks.create({
+    name: 'Water the tomatoes',
+    nextRunAt: new Date(Date.now() + 3_600_000).toISOString(),
+  });
+
+  const hook = renderHook(() => useLiveTaskList({ startTimer: ctx.timer.startTimer }), { clock });
+
+  await waitFor(() => {
+    expect(hook.result.current.status).toBe('loaded');
+  });
+
+  const delayMs = await ctx.timer.advanceToNext();
+
+  expect(delayMs).toBeWithin(590_000, 600_001);
 });

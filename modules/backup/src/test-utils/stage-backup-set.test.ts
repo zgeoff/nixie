@@ -27,7 +27,7 @@ test.each(['writeSnapshotSet', 'the stage pass'] as const)(
 
     startFaultPointFailure('backup.set.copied');
 
-    expect(stageBackupSet(entryPoint, ctx.context, 'scheduled')).rejects.toThrow(
+    await expect(stageBackupSet(entryPoint, ctx.context, 'scheduled')).rejects.toThrow(
       'crashed at backup.set.copied',
     );
   },

@@ -40,7 +40,7 @@ export function buildSkillRetireTool(context: SkillToolsContext): ToolDefinition
     runInput,
     output: z.strictObject({ name: z.string(), retired: z.boolean() }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

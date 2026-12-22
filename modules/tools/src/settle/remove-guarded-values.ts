@@ -18,7 +18,15 @@ export function removeGuardedValues(settled: Settled, values: readonly MarkedFor
       ? { ...settled.reply, text: scrub(settled.reply.text) }
       : { ...settled.reply, result: scrubJSONObject(settled.reply.result, scrub) };
 
-  const attachments = settled.attachments?.map((bytes) => scrubAttachment(bytes, values));
+  // The compressed bytes of a picture hold a card code's 3 or 4 digits by chance, and a cut there
+  // leaves a file that never decodes. Text that a picture from outside carries can hold the code
+  // too, so only a picture that nixie encoded keeps those digits.
+  const forms =
+    settled.areAttachmentsReencoded === true
+      ? values.filter((entry) => entry.kind !== 'card_code')
+      : values;
+
+  const attachments = settled.attachments?.map((bytes) => scrubAttachment(bytes, forms));
 
   return {
     ...settled,

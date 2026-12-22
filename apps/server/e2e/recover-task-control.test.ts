@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestClient, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -21,7 +22,10 @@ test('it leaves a task running when nixie dies before a stop commits, and stops 
   await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:1`);
   await first.request('arm', { point: 'control.commit.before', kind: 'task', workID: taskID });
 
-  void first.request('controlTask', { taskID, control: 'stop' });
+  ignoreRejection(
+    first.request('controlTask', { taskID, control: 'stop' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('control.commit.before', taskID);
   await first.kill();
@@ -73,7 +77,7 @@ test('it leaves a task running when nixie dies before a stop through the task AP
   const clientActionID = crypto.randomUUID();
   const stopping = api.client.tasks.stop({ taskID, clientActionID });
 
-  void Promise.allSettled([stopping]);
+  ignoreRejection(stopping, 'the test kills nixie, which can end the request with no answer');
 
   await first.waitForArrival('control.commit.before', taskID);
   await first.kill();

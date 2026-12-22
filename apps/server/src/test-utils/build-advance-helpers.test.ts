@@ -43,7 +43,7 @@ test('#advanceUntilRecord throws after its last advance when no record matches',
   const helpers = buildAdvanceHelpers(ctx.nixie.harness, () => Promise.resolve([]));
   const advance = helpers.advanceUntilRecord(1000, 2, () => true);
 
-  expect(advance).rejects.toThrowWithMessage(
+  await expect(advance).rejects.toThrowWithMessage(
     Error,
     'nothing arrived after the last advance of 1000 ms',
   );
@@ -72,14 +72,14 @@ test('#advanceUntilRecord returns the record that shows while the advance has no
   expect(found).toStrictEqual(record);
 });
 
-test('#advanceUntilRecord throws the settle failure when no record shows before it', () => {
+test('#advanceUntilRecord throws the settle failure when no record shows before it', async () => {
   const harness = {
     advance: () => Promise.reject(new Error('a runner the advance woke did not settle')),
   };
 
   const helpers = buildAdvanceHelpers(harness, () => Promise.resolve([]));
 
-  expect(helpers.advanceUntilRecord(10_000, 2, () => true)).rejects.toThrowWithMessage(
+  await expect(helpers.advanceUntilRecord(10_000, 2, () => true)).rejects.toThrowWithMessage(
     Error,
     'a runner the advance woke did not settle',
   );
@@ -122,7 +122,7 @@ test('#advanceUntilArrival throws after its last advance when nixie never arrive
     maxSteps: 2,
   });
 
-  expect(advance).rejects.toThrowWithMessage(
+  await expect(advance).rejects.toThrowWithMessage(
     Error,
     'nothing arrived after the last advance of 1000 ms',
   );

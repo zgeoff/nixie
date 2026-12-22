@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { sqliteWorkerEntry } from '@heynixie/db/database';
 import type { BunPlugin } from 'bun';
 import { testBuildIDs } from '../test-utils/test-build-ids';
+import type { StartPreviewBuild } from './read-device-preview-build';
 import { readDevicePreviewBuild } from './read-device-preview-build';
 
 export interface ReleaseBundle {
@@ -30,7 +31,8 @@ const sourceDirPlugin: BunPlugin = {
 
 export async function writeReleaseBundle(
   outdir: string,
-  isTestBuild = false,
+  isTestBuild: boolean,
+  startPreviewBuild: StartPreviewBuild,
 ): Promise<ReleaseBundle> {
   const result = await Bun.build({
     // Bun's bundler does not follow a Worker's URL, so the SQLite worker is an entry of its own.
@@ -42,15 +44,24 @@ export async function writeReleaseBundle(
     // a bundle cannot inline a native addon, so the image carries the package beside the bundle
     external: ['onnxruntime-node'],
     define: { NIXIE_TEST_BUILD: String(isTestBuild), NIXIE_SERVER_BUNDLE: 'true' },
+
+    // tiny-invariant drops each message in a production build, and the log reports that message
+    development: true,
     plugins: isTestBuild ? [sourceDirPlugin] : [],
   });
 
   // Bun.build throws on a failed build, so every result here is a success
-  const texts = await Promise.all(result.outputs.map((output) => output.text()));
+  // The markers are single-line strings. Search each file without decoding and joining
+  // the whole server bundle just to look for them.
+  const buffers = await Promise.all(
+    result.outputs.map(async (output) => {
+      const bytes = await output.arrayBuffer();
 
-  const text = texts.join('\n');
+      return Buffer.from(bytes);
+    }),
+  );
 
-  const preview = await readDevicePreviewBuild();
+  const preview = await readDevicePreviewBuild(startPreviewBuild);
 
   const assets = ['screen.css', 'screen.js'];
 
@@ -61,6 +72,6 @@ export async function writeReleaseBundle(
       ...assets,
       ...result.outputs.map((output) => output.path.slice(outdir.length + 1)),
     ].toSorted(),
-    testBuildIDs: testBuildIDs.filter((id) => text.includes(id)),
+    testBuildIDs: testBuildIDs.filter((id) => buffers.some((buffer) => buffer.includes(id))),
   };
 }

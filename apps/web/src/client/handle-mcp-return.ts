@@ -1,6 +1,7 @@
-import type { ContractClient } from '@heynixie/contract';
+import type { ContractClient, LinkFetch } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
+import { toExactOptional } from '@zgeoff/std';
 import { buildForwardHeaders } from './build-forward-headers';
 import { renderReturnError } from './render-return-error';
 
@@ -9,20 +10,24 @@ const returnHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-refe
 // Finishes a sign-in that an MCP server's authorization server sent the browser back from, as the
 // browser's own session. The OAuth return route calls it for a state that starts with the MCP
 // prefix. The query string holds the state and the code, so nothing here logs the URL.
-export async function handleMcpReturn(apiURL: string, request: Request): Promise<Response> {
+export async function handleMcpReturn(
+  apiURL: string,
+  request: Request,
+  send?: LinkFetch,
+): Promise<Response> {
   const query = new URL(request.url).searchParams;
 
   const sessionToken = new Bun.CookieMap(request.headers.get('cookie') ?? '').get(
     sessionCookieName,
   );
 
-  const client = createORPCClient<ContractClient>(
-    buildRPCLink({
-      baseURL: apiURL,
-      headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
-    }),
-  );
+  const linkOptions = toExactOptional({
+    baseURL: apiURL,
+    fetch: send,
+    headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
+  });
 
+  const client = createORPCClient<ContractClient>(buildRPCLink(linkOptions));
   const state = query.get('state');
 
   if (state === null || state === '') {

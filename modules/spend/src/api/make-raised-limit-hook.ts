@@ -3,6 +3,7 @@ import { toErrorFields } from '@heynixie/logger';
 import { pickSandboxLimit } from '@heynixie/models';
 import type { RaisedSandboxLimit } from '@heynixie/tasks/task';
 import { readRaisedSandboxLimit } from '@heynixie/tasks/task';
+import { ignoreRejection } from '@zgeoff/std';
 import { patchLimitUntilSet } from '../limit/patch-limit-until-set';
 import type { SpendContext } from '../types';
 
@@ -11,7 +12,10 @@ import type { SpendContext } from '../types';
 // start sets the limit too.
 export function makeRaisedLimitHook(spend: SpendContext): TaskRaiseHook {
   return (context, taskID, raised) => {
-    void runRaisedLimitPatch(context, spend, raised, taskID);
+    ignoreRejection(
+      runRaisedLimitPatch(context, spend, raised, taskID),
+      "a failed patch is logged, and the next run's start sets the limit too",
+    );
   };
 }
 

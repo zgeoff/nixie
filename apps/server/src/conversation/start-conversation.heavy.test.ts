@@ -1037,7 +1037,10 @@ test('it delivers a message once when the turn that answers it forgets a note', 
   await notebook.waitForForgets();
 
   setSystemTime(new Date(Date.now() + 60_000));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await ctx.conversation.sendForStep('Thanks.');
 
@@ -1093,7 +1096,7 @@ test('it creates the conversation sandbox at the loop size', async () => {
     .map((spec) => ({ kind: spec.kind, limits: spec.limits }));
 
   expect(created).toStrictEqual([
-    { kind: 'conversation', limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 } },
+    { kind: 'conversation', limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 } },
   ]);
 });
 
@@ -1155,7 +1158,7 @@ test('it uses the secret impd holds under the fixed name of a profile with no cr
   expect(secrets.map((secret) => secret.name)).toStrictEqual(['nixie-model-528d8dae09a6d4f1e0e']);
 });
 
-test('it refuses the fixed-name secret of a profile with no credential in the secrets file when impd lacks it', async () => {
+test('it refuses, naming the shared secret, a profile with no credential in the secrets file when impd holds neither name', async () => {
   const base = setupTest();
 
   const ctx = await base.startModelSecrets();
@@ -1201,7 +1204,7 @@ test('it refuses the fixed-name secret of a profile with no credential in the se
     sandboxes: ctx.adapter,
   });
 
-  expect(granted).rejects.toThrow(
-    'impd holds no secret nixie-model-528d8dae09a6d4f1e0e, and nixie holds no credential to add it under that name',
+  await expect(granted).rejects.toThrow(
+    'impd holds no secret nixie-model-dff366a9c212bbaa9b0, and nixie holds no credential to add it under that name',
   );
 });

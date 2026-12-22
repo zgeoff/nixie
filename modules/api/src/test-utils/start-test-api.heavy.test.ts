@@ -29,9 +29,7 @@ test('it serves no memory store until the test sets one', async () => {
 
   const read = buildTestClient(ctx.url, laptop.token).memory.readPinnedCore();
 
-  await read.catch(() => {});
-
-  expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
+  await expect(read).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED' });
 });
 
 test('it serves the memory store the test sets', async () => {
@@ -112,9 +110,10 @@ test('it serves the API with the settings the test gives', async () => {
 test('it stops the server and removes the data directory once the test finishes', async () => {
   const ctx = await startTestAPI();
 
-  onTestFinished(() => {
+  onTestFinished(async () => {
     expect(existsSync(ctx.dataDir)).toBeFalse();
-    expect(fetch(`${ctx.url}/rpc/sessions/list`)).rejects.toThrow();
+
+    await expect(fetch(`${ctx.url}/rpc/sessions/list`)).rejects.toThrow();
   });
 });
 

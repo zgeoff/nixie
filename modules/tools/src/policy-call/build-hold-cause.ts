@@ -22,7 +22,10 @@ export function buildHoldCause(policy: PolicyDecision): string | null {
   if (decision.cause === 'always_ask') {
     const asking = effects.filter((effect) => alwaysAskEffects.has(effect));
 
-    return `Held because the effect ${asking.join(', ')} always asks, and no allow rule lifts it.`;
+    // a tool can ask for this one call on its own, with no effect that always asks
+    return asking.length === 0
+      ? 'Held because this call always asks, whatever a rule says.'
+      : `Held because the effect ${asking.join(', ')} always asks, and no allow rule lifts it.`;
   }
 
   if (decision.cause === 'no_rule') {

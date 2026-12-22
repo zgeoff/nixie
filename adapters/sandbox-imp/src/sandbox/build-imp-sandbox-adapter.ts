@@ -87,6 +87,7 @@ export function buildImpSandboxAdapter(options: ImpSandboxOptions): SandboxAdapt
 
       return sandboxes.filter((sandbox) => sandbox !== null);
     },
+    probeSecret: makeSecretProber(options.port),
     addSecret: makeSecretAdder(options.port, options.recorder),
     removeSecret: makeSecretRemover(options.port),
     addImage,
@@ -270,6 +271,20 @@ async function setupImp(options: ImpSandboxOptions, sandbox: Sandbox): Promise<S
   await sandbox.toolRoute();
 
   return sandbox;
+}
+
+// impd refuses a grant of a secret that nixie's token may not grant (not_grantable), so a secret
+// staged before the token lists it counts as missing, and a profile keeps the name it can grant.
+function makeSecretProber(port: ImpPort): SandboxAdapter['probeSecret'] {
+  return async (name) => {
+    if ((await port.readSecretHosts(name)) === null) {
+      return false;
+    }
+
+    const grantable = await port.readGrantable();
+
+    return grantable.isAll || grantable.names.includes(name);
+  };
 }
 
 function makeSecretAdder(port: ImpPort, recorder: SandboxRecorder): SandboxAdapter['addSecret'] {

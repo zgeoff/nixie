@@ -1,6 +1,7 @@
 import type { ContractClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useNavigate } from '@tanstack/react-router';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useCallWhenOn } from '../call/call-context';
@@ -45,7 +46,10 @@ export function DevicePage(): ReactNode {
   useEffect(() => {
     const controller = new AbortController();
 
-    void startDevice(nixie.client, controller.signal, setPhase);
+    ignoreRejection(
+      startDevice(nixie.client, controller.signal, setPhase),
+      'a failed start sets the phase of the page',
+    );
 
     return () => {
       controller.abort();
@@ -53,11 +57,17 @@ export function DevicePage(): ReactNode {
   }, [nixie.client, attempt]);
 
   const setScreen = (isOn: boolean): void => {
-    void switchScreen(nixie.client, isOn, setPhase);
+    ignoreRejection(
+      switchScreen(nixie.client, isOn, setPhase),
+      'a failed switch sets the phase of the page',
+    );
   };
 
   const signOut = (): void => {
-    void signOutDevice(nixie.client, call?.session.hangUp ?? hangUpNoCall, setPhase);
+    ignoreRejection(
+      signOutDevice(nixie.client, call?.session.hangUp ?? hangUpNoCall, setPhase),
+      'a failed sign-out sets the phase of the page',
+    );
   };
 
   if (phase.kind === 'off') {
@@ -126,9 +136,12 @@ export function DevicePage(): ReactNode {
         <DeviceConnection />
         <DeviceScreen
           onClose={() => {
-            void closeDeviceScreen(async () => {
-              await navigate({ to: '/' });
-            });
+            ignoreRejection(
+              closeDeviceScreen(async () => {
+                await navigate({ to: '/' });
+              }),
+              'a refused exit from full screen still opens home, and the router keeps its own errors',
+            );
           }}
           onSwitchOff={() => {
             setScreen(false);

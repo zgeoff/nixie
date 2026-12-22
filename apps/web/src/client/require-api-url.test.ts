@@ -1,40 +1,56 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { requireAPIURL } from './require-api-url';
 
-function setupTest(apiURL: string) {
-  const before = process.env['NIXIE_API_URL'];
-
-  process.env['NIXIE_API_URL'] = apiURL;
-
-  onTestFinished(() => {
-    if (before === undefined) {
-      delete process.env['NIXIE_API_URL'];
-    } else {
-      process.env['NIXIE_API_URL'] = before;
-    }
-  });
+function setupTest() {
+  return {
+    readFrom: (apiURL: string) => (name: string) => (name === 'NIXIE_API_URL' ? apiURL : undefined),
+  };
 }
 
 test('it trims the slashes at the end of the path', () => {
-  setupTest('https://nixie.example.test/prefix//');
+  const ctx = setupTest();
 
-  expect(requireAPIURL()).toBe('https://nixie.example.test/prefix');
+  expect(requireAPIURL(ctx.readFrom('https://nixie.example.test/prefix//'))).toBe(
+    'https://nixie.example.test/prefix',
+  );
 });
 
 test('it keeps a slash at the end of the query', () => {
-  setupTest('https://nixie.example.test/prefix?folder=one/');
+  const ctx = setupTest();
 
-  expect(requireAPIURL()).toBe('https://nixie.example.test/prefix?folder=one/');
+  expect(requireAPIURL(ctx.readFrom('https://nixie.example.test/prefix?folder=one/'))).toBe(
+    'https://nixie.example.test/prefix?folder=one/',
+  );
 });
 
 test('it trims the path before the query and keeps the fragment whole', () => {
-  setupTest('https://nixie.example.test/prefix/?folder=one/#part/');
+  const ctx = setupTest();
 
-  expect(requireAPIURL()).toBe('https://nixie.example.test/prefix?folder=one/#part/');
+  expect(requireAPIURL(ctx.readFrom('https://nixie.example.test/prefix/?folder=one/#part/'))).toBe(
+    'https://nixie.example.test/prefix?folder=one/#part/',
+  );
 });
 
 test('it refuses an empty URL', () => {
-  setupTest('');
+  const ctx = setupTest();
 
-  expect(() => requireAPIURL()).toThrow('NIXIE_API_URL must name');
+  expect(() => requireAPIURL(ctx.readFrom(''))).toThrow('NIXIE_API_URL must name');
+});
+
+test('it refuses a URL that the environment lacks', () => {
+  expect(() => requireAPIURL((name) => new Map<string, string>().get(name))).toThrow(
+    'NIXIE_API_URL must name',
+  );
+});
+
+test('it reads the URL from the environment it is given', () => {
+  const read: string[] = [];
+
+  requireAPIURL((name) => {
+    read.push(name);
+
+    return 'https://nixie.example.test';
+  });
+
+  expect(read).toStrictEqual(['NIXIE_API_URL']);
 });

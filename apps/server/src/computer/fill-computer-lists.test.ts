@@ -32,10 +32,31 @@ test('it gives the command tool an always-allow rule that pins the command when 
   ]);
 });
 
-test('it lists no tool shape when the computer is off', () => {
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it offers no standing rule for %s when the computer is on',
+  (tool) => {
+    const ctx = setupTest();
+
+    fillComputerLists({ computer: {} });
+
+    const rule = buildAlwaysAllowRule({
+      ...ctx.runFacts,
+      tool,
+      input: { tab: 't3', element: 'E8' },
+      destinations: ['studio.test'],
+      content: [],
+    });
+
+    expect(rule).toBeNull();
+  },
+);
+
+test('it keeps only the temporary targets for earlier proposals when the computer is off', () => {
   setupTest();
   fillComputerLists({ computer: {} });
   fillComputerLists({});
 
-  expect(toolShapes.list()).toStrictEqual([]);
+  expect(toolShapes.list()).toStrictEqual([
+    { kind: 'temporary', tools: ['computer.browser_click', 'computer.browser_fill'] },
+  ]);
 });

@@ -3,9 +3,9 @@
 // address it checked as public.
 export function makePushFetch(
   proxyURL: string,
+  send: typeof fetch,
 ): (url: string, init: BunFetchRequestInit) => Promise<Response> {
   // Bun's fetch skips even an explicit proxy for a host that NO_PROXY or no_proxy lists, unless
   // respectNoProxy is false
-  return (url, init) =>
-    globalThis.fetch(url, { ...init, proxy: { url: proxyURL, respectNoProxy: false } });
+  return (url, init) => send(url, { ...init, proxy: { url: proxyURL, respectNoProxy: false } });
 }

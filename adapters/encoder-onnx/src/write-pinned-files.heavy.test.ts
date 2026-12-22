@@ -40,8 +40,8 @@ test('it writes each listed file once its SHA-256 matches the list', async () =>
     join(ctx.outDir, 'tokenizer.json'),
   ]);
 
-  expect(Bun.file(join(ctx.outDir, 'onnx/graph.onnx')).text()).resolves.toBe('a model graph');
-  expect(Bun.file(join(ctx.outDir, 'tokenizer.json')).text()).resolves.toBe('{"model":{}}');
+  await expect(Bun.file(join(ctx.outDir, 'onnx/graph.onnx')).text()).resolves.toBe('a model graph');
+  await expect(Bun.file(join(ctx.outDir, 'tokenizer.json')).text()).resolves.toBe('{"model":{}}');
 });
 
 test('it refuses a file whose SHA-256 differs from the list, and writes nothing for it', async () => {
@@ -58,13 +58,13 @@ test('it refuses a file whose SHA-256 differs from the list, and writes nothing 
   const served = createHash('sha256').update('a model graph someone swapped').digest('hex');
   const written = writePinnedFiles(`graph.onnx ${server.url.href}graph.onnx ${pinned}`, ctx.outDir);
 
-  expect(written).rejects.toThrowWithMessage(
+  await expect(written).rejects.toThrowWithMessage(
     Error,
     `graph.onnx has SHA-256 ${served}, not the ${pinned} the repo records`,
   );
 
-  expect(written).rejects.toMatchObject({ code: 'CHECKSUM_MISMATCH' });
-  expect(readdir(ctx.outDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(written).rejects.toMatchObject({ code: 'CHECKSUM_MISMATCH' });
+  await expect(readdir(ctx.outDir)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it keeps a file already in place with the listed SHA-256 and downloads nothing', async () => {
@@ -109,7 +109,7 @@ test('it downloads again a file in place whose SHA-256 differs from the list', a
 
   await writePinnedFiles(`graph.onnx ${server.url.href}graph.onnx ${sha256}`, ctx.outDir);
 
-  expect(Bun.file(join(ctx.outDir, 'graph.onnx')).text()).resolves.toBe('a model graph');
+  await expect(Bun.file(join(ctx.outDir, 'graph.onnx')).text()).resolves.toBe('a model graph');
 });
 
 test('it refuses a URL that answers an error status', async () => {
@@ -122,7 +122,7 @@ test('it refuses a URL that answers an error status', async () => {
 
   const sha256 = createHash('sha256').update('a model graph').digest('hex');
 
-  expect(
+  await expect(
     writePinnedFiles(`graph.onnx ${server.url.href}graph.onnx ${sha256}`, ctx.outDir),
   ).rejects.toMatchObject({ code: 'DOWNLOAD_FAILED' });
 });
@@ -139,5 +139,7 @@ test.each([
 ])('it refuses a list with %s', async (_, line) => {
   const ctx = await setupTest();
 
-  expect(writePinnedFiles(line, ctx.outDir)).rejects.toMatchObject({ code: 'PINNED_FILE_LIST' });
+  await expect(writePinnedFiles(line, ctx.outDir)).rejects.toMatchObject({
+    code: 'PINNED_FILE_LIST',
+  });
 });

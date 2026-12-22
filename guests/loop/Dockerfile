@@ -8,13 +8,13 @@
 # impd refuses a FROM that names its image with a variable, so each FROM writes out its version, and
 # the Bun version equals .bun-version.
 
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 WORKDIR /repo
 COPY . .
 RUN bun install --frozen-lockfile --production --filter @heynixie/loop \
   && bun guests/loop/src/write-guest-bundle.ts --out /out/loop
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 COPY --from=build /out/loop /app/loop
 
 RUN useradd --create-home --home-dir /home/nixie --shell /usr/sbin/nologin nixie

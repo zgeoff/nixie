@@ -5,7 +5,7 @@ import type { GrantSpec, SandboxAdapter } from '@heynixie/sandbox';
 export interface ModelGrantHolder {
   readonly options: {
     readonly credentials: Pick<ModelCredentials, 'store'>;
-    readonly sandboxes: Pick<SandboxAdapter, 'addSecret'>;
+    readonly sandboxes: Pick<SandboxAdapter, 'probeSecret' | 'addSecret'>;
   };
 
   // a grant by profile ID, with the fingerprint of the stored key it was made from, null for a
