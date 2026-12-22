@@ -111,7 +111,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       await owner.act('models.set-profile', {
         profileID: 'quick',
-        model: 'orchard-small',
+        model: 'scripted',
         effort: 'low',
         contextWindow: 50_000,
         prices: { input: 1, output: 5, cached_input: 0.1, cache_write: 1.25, cache_write_1h: 2 },
@@ -918,7 +918,12 @@ test('it says when the converted task runs, and accounts each task, reminder and
         },
       ],
       pending: [],
-      unrepresentable: [],
+      unrepresentable: [
+        {
+          what: 'when a v1 task reports',
+          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
+        },
+      ],
     },
     accounts: expect.arrayContaining([
       {
@@ -1073,14 +1078,27 @@ test("it runs the held task metered, after a restart, once prices are set, and s
   invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
 
   expect({
-    tasks: tasks.map((task) => ({ taskID: String(task.taskID), state: task.state })),
+    tasks: tasks.map((task) => ({
+      taskID: String(task.taskID),
+      state: task.state,
+      problem: task.problem,
+    })),
     notices: read.value.filter(
       (message) =>
         message.state === 'present' &&
         message.text ===
           `The task "Meter" is held: it has a dollar limit, and its model has no price, so nixie can't count what it spends. It goes on by itself once the model has a price. Set one in the model settings.`,
     ).length,
-  }).toStrictEqual({ tasks: [{ taskID: 'meterrun01', state: 'limited' }], notices: 1 });
+  }).toStrictEqual({
+    tasks: [
+      {
+        taskID: 'meterrun01',
+        state: 'limited',
+        problem: expect.stringContaining('It reached its dollar limit.'),
+      },
+    ],
+    notices: 1,
+  });
 });
 
 test('it refuses the assistant a memory change that a v1 deny on memory writes alone named', async () => {
@@ -1668,10 +1686,12 @@ test("it lets each run of a converted task open the files of the task's v1 runs"
   ctx.scripted.push(
     {
       calls: [{ name: 'time_now', input: {} }],
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
     {
       text: 'Meter read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
   );
@@ -1711,10 +1731,12 @@ test('it still refuses an imported task the tool that a v1 deny naming its defin
     {
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
       calls: [{ name: 'time_now', input: {} }],
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
     },
     {
       when: (request) => JSON.stringify(request.messages).includes('no-meter-clock'),
       text: 'Meter not read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
     },
   );
 
