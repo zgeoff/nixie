@@ -39,7 +39,7 @@
       "@zgeoff/chex": "0.10.10",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
       "@zgeoff/rig": "0.3.21",
-      "@zgeoff/std": "0.8.2",
+      "@zgeoff/std": "0.8.4",
       "@zgeoff/testing": "0.5.8",
       "kysely": "0.29.9",
       "onnxruntime-node": "1.31.1",
@@ -92,27 +92,27 @@
     "@commitlint/cli": "21.3.0",
     "@stylistic/eslint-plugin": "6.1.0",
     "@tsconfig/strictest": "2.0.9",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@zgeoff/agent-hooks": "0.3.22",
-    "@zgeoff/bun-test-extended": "0.2.4",
+    "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/chex": "catalog:",
     "@zgeoff/commitlint-config": "0.1.2",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.12",
+    "@zgeoff/oxlint-config": "0.16.17",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:",
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "oxfmt": "0.82.0",
-    "oxlint": "1.94.0",
-    "tsrs": "0.25.0-ts7.1.0-beta",
+    "oxlint": "1.98.0",
+    "tsrs": "7.1.0",
     "turbo": "2.11.14",
     "typescript": "catalog:"
   },
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
