@@ -13,11 +13,10 @@ new feature a row in the distribution's capabilities table that names who may ca
 names `you`, and the model each one whose row names `conversation` or `tasks`, and neither changes.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
-A port is a function that a feature or the core tier declares and something else implements: another
-feature, such as the receiver that reminders deliver to, or an adapter, such as a sandbox. The
-policy rules on each call, and the standard distribution builds it from the user's rules. Find the
-folders, edges and boundary checks in [the code layout](code-layout.md), and how events, projections
-and erasure work in [the event log](event-log.md).
+A port is a function that a feature or the core tier declares and another feature or an adapter
+implements, such as a sandbox. The policy rules on each call, and the standard distribution builds
+it from the user's rules. When a capability names the work it was made for, such as a task run,
+[a rejection lasts as long as that work](../decisions/0062-the-kernel-holds-mechanism.md#decision).
 
 ## Layers
 
@@ -65,6 +64,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, the short ID of the
   latest question it raised, its state and the input its record holds, with each secret field as its
   digest and a forgotten input as erased. Another feature's operation throws.
+- Read each hold on some work that was lifted since a time, such as a pause, with
+  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew

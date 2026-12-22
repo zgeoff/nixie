@@ -38,6 +38,7 @@ export type {
   Feature,
   FeatureKit,
   GrantCapability,
+  GrantOptions,
   Host,
   HostPlan,
   IDSource,
@@ -103,5 +104,5 @@ export type {
 } from './core-tier/types.ts';
 
 export type { UseLimit } from './authoring/is-use-allowed.ts';
-export type { StoreHold } from './holds/types.ts';
+export type { PastHold, StoreHold } from './holds/types.ts';
 export type { ActionState, OwnAction } from './act/types.ts';

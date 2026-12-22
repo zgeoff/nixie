@@ -311,10 +311,10 @@ async function runStart<
 
       return entry === undefined ? null : buildListing(entry);
     },
-    capability: (actorID, reach, cause, onlyUses) => {
+    capability: (actorID, reach, cause, grantOptions) => {
       invariant(host.created !== null, () => `the ${owner} service made a capability in its start`);
 
-      return host.created.capability(actorID, reach, cause, onlyUses);
+      return host.created.capability(actorID, reach, cause, grantOptions);
     },
   });
 

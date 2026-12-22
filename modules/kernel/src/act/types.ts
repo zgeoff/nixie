@@ -71,6 +71,9 @@ export interface ActRequest {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
+
+  // The stretch of work that asks, one subject of the cause, or null for work with no end.
+  readonly run: SubjectRef | null;
   readonly operation: string;
   readonly input: unknown;
   readonly inspection: boolean;

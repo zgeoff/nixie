@@ -24,7 +24,6 @@ import type { ActDeps, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
-import { writeRulingOutcome } from './write-ruling-outcome.ts';
 import { writeSettled } from './write-settled.ts';
 
 // Runs an answered action: a rejection settles it unrun; an approval is judged, claimed, prepared
@@ -390,13 +389,12 @@ async function writeApproved(
   });
 
   if (judged.ruling.kind === 'deny') {
-    return writeRulingOutcome(deps, ktx, {
-      actionID: request.actionID,
-      installed: approved.installed,
-      value: approved.value,
-      ruling: judged.ruling,
-      impact: judged.impact,
-    });
+    return writeSettled(
+      ktx,
+      request.actionID,
+      { kind: 'denied', actionID: request.actionID, reason: judged.ruling.reason },
+      [],
+    );
   }
 
   await writeEditedInput(deps, ktx, approved);

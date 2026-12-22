@@ -13,12 +13,31 @@ export interface StoreHold {
   readonly sinceMs: number;
 }
 
+// A hold that was lifted, with the time it began and the time it ended.
+export interface PastHold {
+  readonly subject: SubjectRef;
+
+  // all for a hold on all of nixie, cause for one on a subject of the cause.
+  readonly scope: 'all' | 'cause';
+  readonly sinceMs: number;
+  readonly untilMs: number;
+}
+
 export interface HoldsTables {
   readonly kernel_holds: {
     subject_type: string;
     subject_id: string;
     reason: string;
     since_ms: number;
+  };
+
+  // Each hold that was lifted, under the event that lifted it.
+  readonly kernel_past_holds: {
+    event_id: string;
+    subject_type: string;
+    subject_id: string;
+    since_ms: number;
+    until_ms: number;
   };
 
   // What goes on while everything else is held. The last release of everything clears it.

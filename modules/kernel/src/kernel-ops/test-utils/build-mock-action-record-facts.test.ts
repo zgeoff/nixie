@@ -16,6 +16,7 @@ test('it builds the facts of a done action and takes overrides', () => {
     rulings: [],
     reads: [],
     sources: null,
+    earlierShortID: null,
     sends: [],
   });
 });

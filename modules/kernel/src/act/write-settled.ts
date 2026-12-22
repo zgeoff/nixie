@@ -1,3 +1,4 @@
+import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
@@ -12,9 +13,9 @@ export type SettledResult = Exclude<
   { kind: 'invalid' } | { kind: 'unreachable' } | { kind: 'stopped' } | { kind: 'diverged' }
 >;
 
-// Records the action's result. The clear fields hold only its state and the subjects it read; the
-// result sits in the payload, so forgetting the action forgets what it returned. A routine read
-// keeps no result, so nothing the user looked at is copied into history.
+// Records the action's result, which sits in the payload, so forgetting the action forgets what it
+// returned. The clear fields hold only its state and IDs. A routine read keeps no result, so nothing
+// the user looked at is copied into history.
 export function writeSettled(
   ktx: KernelWriteTx,
   actionID: ActionID,
@@ -64,6 +65,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       state: kept.result.kind,
       reads: reads.map((read) => ({ type: read.type, id: read.id })),
       ...pickClearSources(kept.result, settle.sources ?? []),
+      ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
     },
     payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),

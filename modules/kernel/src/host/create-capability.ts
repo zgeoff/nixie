@@ -24,6 +24,9 @@ export interface CapabilityGrant {
   readonly reach: readonly string[];
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
+
+  // The stretch of work the capability lasts for. What the user rejects in it is not asked again.
+  readonly run: SubjectRef | null;
   readonly inspection: boolean;
 
   // The transport a presence must come through, such as a client's push; null accepts none.
@@ -58,6 +61,15 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     throw new Error(
       `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a service's owner declares each cause type`,
     );
+  }
+
+  const run = grant.run;
+
+  if (
+    run !== null &&
+    !grant.cause.some((subject) => subject.type === run.type && subject.id === run.id)
+  ) {
+    throw new Error(`the run ${run.type} is not in the capability's cause`);
   }
 
   deps.context.grants.add(grant.cause);
@@ -124,6 +136,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       actor: grant.actor,
       cause: grant.cause,
       onlyUses: grant.onlyUses,
+      run: grant.run,
       operation: name,
       input,
       inspection: grant.inspection,
@@ -179,6 +192,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         reach: narrower,
         cause: [...grant.cause, ...cause],
         onlyUses: [...grant.onlyUses, ...onlyUses],
+        run: grant.run,
         inspection: grant.inspection,
         transport: grant.transport,
       });

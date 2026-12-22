@@ -1,15 +1,18 @@
+import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import type { Projection } from '../core-tier/types.ts';
+import type { z } from 'zod';
+import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { EVERYTHING, HOLD_CLEAR, HOLD_KINDS, LET_THROUGH_CLEAR } from './constants.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: '1',
+  version: '2',
   kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
     await db.deleteFrom('kernel_let_through').execute();
+    await db.deleteFrom('kernel_past_holds').execute();
   },
   apply: async (db, event) => {
     await match(event.kind)
@@ -29,6 +32,8 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
       })
       .with(HOLD_KINDS.released, async () => {
         const released = HOLD_CLEAR.parse(event.clear);
+
+        await writePastHold(db, event, released);
 
         await db
           .deleteFrom('kernel_holds')
@@ -63,3 +68,29 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
   // Every row comes from clear fields, so a forget never lifts a hold.
   forget: () => Promise.resolve(),
 };
+
+// Copies the standing hold with the time it ended, before its row goes.
+async function writePastHold(
+  db: Transaction<KernelTables>,
+  event: EventEnvelope,
+  released: z.infer<typeof HOLD_CLEAR>,
+): Promise<void> {
+  await db
+    .insertInto('kernel_past_holds')
+    .columns(['event_id', 'subject_type', 'subject_id', 'since_ms', 'until_ms'])
+    .expression((insert) =>
+      insert
+        .selectFrom('kernel_holds')
+        .select((select) => [
+          select.val(event.eventID).as('event_id'),
+          'subject_type',
+          'subject_id',
+          'since_ms',
+          select.val(event.atMs).as('until_ms'),
+        ])
+        .where('subject_type', '=', released.subject.type)
+        .where('subject_id', '=', released.subject.id)
+        .where('reason', '=', released.reason),
+    )
+    .execute();
+}

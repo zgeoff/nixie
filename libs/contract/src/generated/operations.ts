@@ -530,6 +530,7 @@ export interface Operations {
           | 'failed'
           | 'stopped'
           | 'diverged';
+        readonly earlierShortID?: string;
         readonly sends: readonly {
           readonly sendID: string;
           readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
@@ -613,6 +614,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -775,6 +777,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -1057,6 +1060,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -1456,6 +1460,7 @@ export interface Operations {
             readonly actionID: string;
             readonly byActorID: string;
             readonly note?: string;
+            readonly earlierShortID?: string;
           }
         | {
             readonly kind: 'asked';

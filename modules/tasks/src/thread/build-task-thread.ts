@@ -76,6 +76,7 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
       TASK_WITHDRAW_OPERATION,
     ],
     cause,
+    { type: RUN_SUBJECT_TYPE, id: task.runID },
   );
 
   const mark = ports.readMarks.get(task.taskID);

@@ -166,6 +166,17 @@ test.each<[string, ActionResult, string, boolean]>([
     true,
   ],
   [
+    'rejected because the user declined the same call earlier in its run',
+    {
+      kind: 'rejected',
+      actionID: toTagged<ActionID>('a1'),
+      byActorID: 'owner',
+      earlierShortID: 'qst_7k2m',
+    },
+    'denied: the user declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
+    true,
+  ],
+  [
     'withdrawn',
     {
       kind: 'withdrawn',

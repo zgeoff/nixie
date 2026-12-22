@@ -124,8 +124,8 @@ export function buildNixieAssistant(
     threads: (context) => {
       held.context = context;
 
-      tasked.bindCapability((taskReach, cause) =>
-        context.capability(actors.assistant.id, taskReach, cause),
+      tasked.bindCapability((taskReach, cause, run) =>
+        context.capability(actors.assistant.id, taskReach, cause, { run }),
       );
 
       return source === null

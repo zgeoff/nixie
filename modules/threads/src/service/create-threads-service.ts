@@ -361,8 +361,8 @@ export function createThreadsService(
           say,
           operationsFor: options.operationsFor,
           isTrigger,
-          makeCapability: (reach, cause, onlyUses) =>
-            context.capability(options.actorID, reach, cause, onlyUses),
+          makeCapability: (reach, cause, grantOptions) =>
+            context.capability(options.actorID, reach, cause, grantOptions),
         };
 
         return Array.from({ length: deps.options.slots }, (_, slot) =>

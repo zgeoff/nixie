@@ -61,6 +61,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return set.value.reminderID;
   };
 
+  const answerOpenQuestion = async (choice: 'approve' | 'reject') => {
+    const questions = await readYou().act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+    const [question] = questions.value;
+
+    invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+    return readYou().act('kernel.answer', {
+      questionID: question.id,
+      choice,
+      seenDescriptionVersion: question.description.version,
+    });
+  };
+
   const assistant = () =>
     nixie.host.capability(nixie.actors.assistant, ['skills.write'], {
       cause: [toThreadRef(CONVERSATION_THREAD_ID)],
@@ -119,21 +135,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         choice,
         seenDescriptionVersion: held.version,
       }),
-    approveOpenQuestion: async () => {
-      const questions = await readYou().act('kernel.questions', { state: 'open' });
-
-      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
-
-      const [question] = questions.value;
-
-      invariant(question?.description.kind === 'drawn', 'one open question has its description');
-
-      return readYou().act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-      });
-    },
+    approveOpenQuestion: () => answerOpenQuestion('approve'),
+    rejectOpenQuestion: () => answerOpenQuestion('reject'),
     writeNote: (title: string, body: string) => readYou().act('notebook.write', { title, body }),
     readSkillText: async () => {
       const read = await readYou().act('skills.read', { name: 'garden' });
@@ -689,6 +692,42 @@ test('it names the ask rule in the held result of a memory write', async () => {
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
     /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory\.remember; an ask rule outranks any allow rule that also matches\./u,
   );
+});
+
+test('it asks you again when the conversation repeats a call you declined', async () => {
+  const call = {
+    name: 'memory_remember',
+    input: { text: 'Waters before nine', subject: 'owner' },
+  };
+
+  const ctx = await setupTest([
+    { calls: [call] },
+    { text: 'I asked you to approve the memory.' },
+    { text: 'I will leave it.' },
+    { calls: [call] },
+    { text: 'I asked you once more.' },
+  ]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('Remember that I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.rejectOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.post('Remember it after all.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(5);
+  });
+
+  expect(JSON.stringify(ctx.requests[4]?.messages.at(-1))).toContain('Waiting for approval as');
 });
 
 test('it gives the model the refusal of a mandate that ends in the past, in its words', async () => {

@@ -34,6 +34,9 @@ export interface ActionRecordFacts {
 
   // The sources the settled event keeps in clear, or null when the result named none.
   readonly sources: readonly SubjectRef[] | null;
+
+  // The question whose rejection settled this action too, or null.
+  readonly earlierShortID: string | null;
   readonly sends: readonly { readonly sendID: SendID; readonly state: SendState }[];
 }
 
@@ -57,6 +60,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
     reads: facts.reads,
     sources: facts.sources ?? [],
     result: pickResultKind(facts.state),
+    ...(facts.earlierShortID === null ? {} : { earlierShortID: facts.earlierShortID }),
     sends: facts.sends.map((send) => ({
       sendID: send.sendID,
       outcome: pickSendOutcome(send.state),

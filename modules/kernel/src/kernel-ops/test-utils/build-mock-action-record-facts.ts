@@ -17,6 +17,7 @@ export function buildMockActionRecordFacts(
     rulings: [],
     reads: [],
     sources: null,
+    earlierShortID: null,
     sends: [],
     ...overrides,
   };

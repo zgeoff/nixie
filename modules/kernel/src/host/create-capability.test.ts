@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
-import type { EventEnvelope } from '../core-tier/types.ts';
+import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { UntypedCapability } from '../types.ts';
+import type { ServiceContext, UntypedCapability } from '../types.ts';
 
 async function setupTest() {
   const gardenKit = defineFeature<Record<string, never>>()({
@@ -129,13 +130,26 @@ async function setupTest() {
     ],
   });
 
-  const testHost = await startTestHost({ features: [garden, shed] });
+  const held: { context: ServiceContext | null } = { context: null };
+
+  const crew = buildTestService({
+    key: 'crew',
+    start: (_uses, context) => {
+      held.context = context;
+
+      return {};
+    },
+  });
+
+  const testHost = await startTestHost({ features: [garden, shed], services: [crew.service] });
 
   const owner = testHost.capability();
 
   return {
     ...testHost,
     applied,
+    grantForRun: (cause: readonly SubjectRef[], run: SubjectRef) =>
+      held.context?.capability(owner.actor.id, ['garden.plant'], cause, { run }),
     plant: () => owner.actByName('garden.plant', {}),
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
@@ -217,6 +231,16 @@ test('#narrow refuses a reach wider than the capability it narrows', async () =>
 
   expect(() => capability.narrowByName(['garden.plant', 'shed.hang'], [])).toThrow(
     /cannot reach shed\.hang/u,
+  );
+});
+
+test('it refuses a run that the cause does not name', async () => {
+  const ctx = await setupTest();
+
+  const bed = { type: 'garden.bed', id: 'bed-1' };
+
+  expect(() => ctx.grantForRun([bed], { type: 'garden.bed', id: 'bed-2' })).toThrow(
+    /run garden\.bed is not in the capability's cause/u,
   );
 });
 

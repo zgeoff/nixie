@@ -53,9 +53,12 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
         denied.reason.detail,
       ),
     }))
-    .with({ kind: 'rejected' }, () => ({
+    .with({ kind: 'rejected' }, (rejected) => ({
       isError: true,
-      text: 'This call was rejected by the owner, so it did not run.',
+      text:
+        rejected.earlierShortID === undefined
+          ? 'This call was rejected by the owner, so it did not run.'
+          : `denied: the user declined this same action earlier in this run (\`${rejected.earlierShortID}\`), so it asks nothing more. Do not propose it again.`,
     }))
     .with({ kind: 'withdrawn' }, () => ({
       isError: true,
