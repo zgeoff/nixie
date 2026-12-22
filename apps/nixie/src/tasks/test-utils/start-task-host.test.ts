@@ -266,6 +266,45 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
   });
 });
 
+test('it closes the open questions of a task that ends itself', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.script(
+    {
+      calls: [
+        { name: 'yard_plant', input: { seed: 'peas' } },
+        { name: 'tasks_end', input: { reason: 'The peas are in.' } },
+      ],
+      when: ctx.isFor('Pea watch'),
+    },
+    { text: 'Over and out.', when: ctx.isFor('Pea watch') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Pea watch',
+    brief: 'Watch.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  await ctx.pass(3_600_000);
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Pea watch')(request));
+
+  expect({
+    asked: await ctx.readQuestions(),
+    results: last?.messages.filter(
+      (message) => message.role === 'result' && message.name === 'tasks_end',
+    ),
+    task: await ctx.readTask(taskID),
+  }).toStrictEqual({
+    asked: [],
+    results: [expect.objectContaining({ isError: false })],
+    task: expect.objectContaining({ state: 'ended' }),
+  });
+});
+
 test('it refuses a message to a task that has ended', async () => {
   const ctx = await startTaskHost();
   const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count.', ongoing: true });

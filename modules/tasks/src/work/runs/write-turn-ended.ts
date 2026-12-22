@@ -63,12 +63,7 @@ export async function writeTurnEnded(
       const failure = failed === 'cut' ? CUT : end.failure;
 
       await writeFailure(tx, parts, { task, run, failure });
-
-      // Nobody waits for what the failed run asked, so no answer runs it.
-      if (questions.length > 0) {
-        await tx.stopCause({ type: RUN_SUBJECT_TYPE, id: run.run_id });
-      }
-
+      await writeQuestionsClosed(tx, run);
       await writeRunEnded(tx, parts, run, 'failed');
     })
     .exhaustive();
@@ -92,7 +87,19 @@ async function writeOwnEnd(
     from: { thread: run.thread_id },
   });
 
+  await writeQuestionsClosed(tx, run);
   await writeRunEnded(tx, parts, run, 'done');
+}
+
+// Nobody waits for what an ended run asked, so no answer runs it.
+async function writeQuestionsClosed(tx: WriteTx<TasksScope>, run: TaskRunRow): Promise<void> {
+  const subject = { type: RUN_SUBJECT_TYPE, id: run.run_id } as const;
+
+  const questions = await tx.readOpenQuestions(subject);
+
+  if (questions.length > 0) {
+    await tx.stopCause(subject);
+  }
 }
 
 // A run that ends with nothing to say sends no report.
