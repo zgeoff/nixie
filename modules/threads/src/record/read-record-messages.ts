@@ -13,7 +13,8 @@ export interface RecordRead {
 }
 
 // One page of what the user's own view shows of a thread, oldest first. A page before a message, or
-// the newest page, reads newest first and turns round.
+// the newest page, reads newest first and turns round. A page from a message that the thread doesn't
+// have is empty, because one that starts elsewhere would skip some of it without a word.
 export async function readRecordMessages(
   tx: ReadTx<ThreadsScope>,
   read: RecordRead,
@@ -26,6 +27,11 @@ export async function readRecordMessages(
 
   const cursor = query.after ?? query.before;
   const from = cursor === undefined ? null : await readPlace(tx, threadID, cursor);
+
+  if (cursor !== undefined && from === null) {
+    return [];
+  }
+
   const isBackward = query.before !== undefined || query.isNewest === true;
   const direction = isBackward ? 'desc' : 'asc';
   const past = query.after === undefined ? '<' : '>';
@@ -81,12 +87,12 @@ export async function readRecordMessages(
   return isBackward ? messages.toReversed() : messages;
 }
 
-// A page that starts nowhere in the thread would skip some of it without a word.
+// The place of a message in the thread, or null when the thread has no such message.
 async function readPlace(
   tx: ReadTx<ThreadsScope>,
   threadID: string,
   messageID: string,
-): Promise<number> {
+): Promise<number | null> {
   const row = await tx.db
     .selectFrom('threads_messages')
     .select('seq')
@@ -94,11 +100,7 @@ async function readPlace(
     .where('thread_id', '=', threadID)
     .executeTakeFirst();
 
-  if (row === undefined) {
-    throw new Error(`the thread ${threadID} has no message ${messageID}`);
-  }
-
-  return row.seq;
+  return row?.seq ?? null;
 }
 
 function pickState(kind: 'present' | 'erased' | 'damaged' | undefined): RecordedMessage['state'] {

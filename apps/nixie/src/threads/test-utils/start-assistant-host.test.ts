@@ -142,6 +142,21 @@ test('it forgets a message, and tells the model which one by its short ID', asyn
   });
 });
 
+test.each(['afterMessageID', 'beforeMessageID'])(
+  'it answers a read from an ID in %s that the conversation does not hold with an empty page',
+  async (cursor) => {
+    const ctx = await setupTest();
+
+    ctx.script({ text: 'Hello.' });
+
+    await ctx.post({ text: 'Hi.' });
+
+    const page = await ctx.read({ [cursor]: 'gone' });
+
+    expect(page).toStrictEqual([]);
+  },
+);
+
 test('it answers a second forget of a message as already forgotten', async () => {
   const ctx = await setupTest();
 
