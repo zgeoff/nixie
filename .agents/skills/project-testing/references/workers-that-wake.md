@@ -18,10 +18,10 @@
   clock to the due time, then await `waitForQuiet`.
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
   Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
-- When you change what wakes a worker, run each heavy, e2e, docker or browser test file that starts
-  nixie or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them
-  in the output of this command, and count a file whose child starts the host:
+- When you change what wakes a worker, run each e2e, docker or browser test file that starts nixie
+  or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them in
+  the output of this command, and count a file whose child starts the host:
 
   ```bash
-  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/e2e/*.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
+  git ls-files 'apps/nixie/e2e/*.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts'
   ```

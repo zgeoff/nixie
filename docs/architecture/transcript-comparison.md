@@ -41,8 +41,8 @@ Give each entry one of these reasons:
 
 ## Run it
 
-Run `bun run comparison` from the repo root. It runs in the heavy test lane, and CI runs it on each
-push to `v2/standard`.
+Run `bun run comparison` from the repo root. The comparison is a unit test, so CI runs it on every
+pull request.
 
 The comparison fails in three cases:
 

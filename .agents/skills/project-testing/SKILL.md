@@ -31,10 +31,8 @@ metadata:
 ## Departures
 
 - Put a test that only the real nixie can prove, such as its recovery from a kill, in
-  `apps/nixie/e2e/`. Give any other test file the `.heavy` suffix when its tests kill a process of
-  their own or stop one with a signal, or when they drive a whole nixie, unless they need Docker,
-  Chrome or impd. By the "Where each test runs" table in the `testing` skill, you'd make such a file
-  an `e2e` test.
+  `apps/nixie/e2e/`. Write a test that must kill nixie there too. Write a test that starts a whole
+  nixie in the test's own process as a unit test, unless it needs Docker, Chrome or impd.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -43,15 +41,14 @@ metadata:
 
 | Files                                                   | Command                       | Limit | In CI                          |
 | ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------ |
-| `*.heavy.test.ts`                                       | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
 | `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
 | `apps/nixie/e2e/*.test.ts`, which run the real nixie    | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
 | `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
-- Before you push, run each heavy, e2e, docker and browser file your change reaches, by name. No
-  pull request runs them, so yours stays green when you break one.
+- Before you push, run each e2e, docker and browser file your change reaches, by name. No pull
+  request runs them, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
 - Before an imp test, set up its impd and variables as

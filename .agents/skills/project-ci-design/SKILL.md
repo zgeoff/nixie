@@ -32,9 +32,9 @@ metadata:
   check leaves `testbeds/` out, because a base from before their removal holds testbed revisions
   that were never released. Keep the command inline, because it also runs in a checkout of the base,
   which may predate any script it would call.
-- Keep `test-heavy`, `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in
-  `ci.yml`, because no pull request runs the heavy, e2e, docker or browser lane. Find each lane's
-  files, command and limit in the `project-testing` skill.
+- Keep `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in `ci.yml`,
+  because no pull request runs the e2e, docker or browser lane. Find each lane's files, command and
+  limit in the `project-testing` skill.
 - Keep the step in `test-docker` and `test-e2e` that pulls the tests' image before the tests start,
   because a cold pull would count against the first test's limit.
 - When a test needs an image that nixie builds, run it in the `images` job, on the digest that job
