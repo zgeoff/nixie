@@ -223,3 +223,26 @@ test('#runAnswerSweep leaves an approved action that finished before a crash don
     pruned: ['apple'],
   });
 });
+
+test('#runAnswerSweep gives a repeat under the key of an approved action that a crash cut short in prepare the reason it failed, and prepares nothing again', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToPrune();
+
+  void ctx.capability.act('kernel.answer', asked.answer);
+
+  await ctx.preparing;
+
+  ctx.gate.blocks = false;
+
+  const restarted = await ctx.host.crash([ctx.buildOrchard()]);
+
+  const repeat = await restarted
+    .capability()
+    .act('orchard.prune', { name: 'apple' }, { once: 'thread-1/call-1' });
+
+  expect({ repeat, prepares: ctx.prepares, pruned: ctx.pruned }).toStrictEqual({
+    repeat: { kind: 'failed', actionID: asked.actionID, reason: BEGUN_APPROVAL_REASON },
+    prepares: ['apple'],
+    pruned: [],
+  });
+});
