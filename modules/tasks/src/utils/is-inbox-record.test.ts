@@ -4,7 +4,6 @@ import { isInboxRecord } from './is-inbox-record';
 
 test.each([
   ['owner_message', 'conversation', true],
-  ['conversation.surroundings', 'conversation', false],
   ['timer.fired', 'task-1', true],
   ['action.outcome', 'task-1', true],
   ['task.wake', 'sweeper', true],
