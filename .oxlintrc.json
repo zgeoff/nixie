@@ -26,7 +26,7 @@
       {
         // resolves a workspace import to the package's folder, so an edge sees another package's
         // test-utils subpath and the SQLite store
-        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*"],
+        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*", "verify"],
         "zones": {
           "sqlite-adapter": ["adapters/store-sqlite/**"],
           // storage's test helper opens in-memory copies of a migrated template
@@ -73,6 +73,7 @@
           "client": ["apps/web{,/**}"],
           "distribution": ["apps/nixie{,/**}"],
           "migration": ["migration/**"],
+          "verify": ["verify{,/**}"],
           // only a relative import resolves to a file under src/
           "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**"]
         },
@@ -185,8 +186,14 @@
             "reason": "the offline import never depends on a client"
           },
           {
+            "name": "verify",
+            "from": ["verify"],
+            "allow": ["core", "lib", "adapter", "verify"],
+            "reason": "the verify CLI checks nixie from outside, and starts it by its path, so it never depends on a feature or an app"
+          },
+          {
             "name": "by-path",
-            "from": ["product"],
+            "from": ["product", "verify"],
             "to": ["package-files"],
             "allowWithin": "*/*",
             "reason": "a relative import never leaves its package; import the other package by its name"

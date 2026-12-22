@@ -1,0 +1,25 @@
+# Features
+
+## Access
+
+- [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
+
+## Conversation
+
+- [chat](feature-chat.md): Send a message, and read the reply
+- [memory](feature-memory.md): Read what memory cites, and browse memory
+- [notebook](feature-notebook.md): Browse, retire and forget notes
+- [reminders](feature-reminders.md): Set a reminder, and see it come due
+
+## Approvals
+
+- [approvals](feature-approvals.md): Approve a call that no rule allows, or see that nothing waits
+- [rules](feature-rules.md): Read and change a rule, and approve a mandate with a condition
+
+## Work
+
+- [tasks](feature-tasks.md): Create a task, read its report, and stop it
+- [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
+- [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [code](feature-code.md): Run a program in a sandbox, and forget the run
+- [files](feature-files.md): Open a file that a code run made

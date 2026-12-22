@@ -5,8 +5,8 @@ import { folderKinds } from './folder-kinds.ts';
 import { reservedKinds } from './reserved-kinds.ts';
 import type { WorkspaceGroup, WorkspacePackage } from './types.ts';
 
-// Each folder under modules/, libs/, adapters/, apps/ and migration/ that holds a
-// package.json, as the root package.json's workspaces list them.
+// The workspaces of the root package.json: verify/ itself, and each folder under another group that
+// holds a package.json.
 export async function readWorkspacePackages(root: string): Promise<WorkspacePackage[]> {
   const groups = Object.keys(folderKinds).filter(
     (group): group is WorkspaceGroup => group in folderKinds,
@@ -24,7 +24,9 @@ async function readGroup(root: string, group: WorkspaceGroup): Promise<Workspace
     .filter((entry) => entry.isDirectory())
     .map((entry) => `${group}/${entry.name}`);
 
-  const packages = await Promise.all(folders.map((folder) => readPackage(root, group, folder)));
+  const packages = await Promise.all(
+    [group, ...folders].map((folder) => readPackage(root, group, folder)),
+  );
 
   return packages.filter((workspacePackage) => workspacePackage !== null);
 }

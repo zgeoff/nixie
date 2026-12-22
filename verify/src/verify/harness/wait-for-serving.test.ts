@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import { waitForServing } from './wait-for-serving.ts';
+
+test('it waits for the whole line when the output splits the address', async () => {
+  const split = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start: (controller) => {
+      const encoder = new TextEncoder();
+
+      controller.enqueue(encoder.encode('serving http://127.0.0.1:4'));
+      controller.enqueue(encoder.encode('3210\n'));
+      controller.close();
+    },
+  });
+
+  const url = await waitForServing({ stdout: split });
+
+  expect(url).toBe('http://127.0.0.1:43210');
+});
