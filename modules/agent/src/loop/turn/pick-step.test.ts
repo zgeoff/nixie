@@ -398,7 +398,7 @@ test('it rebuilds the transcript once for a request refused for its size, and fa
   ]);
 });
 
-test('it fails the turn when a passing failure or a cut came between the rebuild and the refusal for size', () => {
+test('it fails the turn when a cut came between the rebuild and the refusal for size, and rebuilds again when a passing failure did', () => {
   const ctx = setupTest();
 
   const build = (between: RecordSpec) =>
@@ -414,17 +414,17 @@ test('it fails the turn when a passing failure or a cut came between the rebuild
     );
 
   const facts = { ...ctx.facts, keepsRetrying: true, requestLimit: null };
-
-  const failed = {
-    kind: 'end-turn',
-    turnID: 't-1',
-    end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
-  } as const;
-
-  const limited = build(ctx.failed('r-2', 'rate_limit'));
   const cut = build(ctx.cut('r-2'));
+  const failed = build(ctx.failed('r-2', 'rate_limit'));
 
-  expect([pickStep(limited, facts), pickStep(cut, facts)]).toStrictEqual([failed, failed]);
+  expect([pickStep(cut, facts), pickStep(failed, facts)]).toStrictEqual([
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+    },
+    { kind: 'renew', turnID: 't-1', reason: 'overflow' },
+  ]);
 });
 
 test('it rebuilds for a forget first when a refusal for size waits too, then sends the request', () => {

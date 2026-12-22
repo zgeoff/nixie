@@ -461,31 +461,34 @@ function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null
   return isErased ? 'forget' : null;
 }
 
-// rebuild: the model refused the newest request for its size. final: it refused one on a transcript
-// that a refusal for size rebuilt and no answer has grown since, which another rebuild can't shrink.
-// The turn's requests before its newest rebuild or summary went out on another transcript.
+// rebuild: the model refused the newest request for its size. final: that request was also the first
+// one, cuts aside, on a transcript that a refusal for size rebuilt, as v1 judged it. The turn's
+// requests before its newest rebuild or summary went out on another transcript.
 function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
   const index = turn.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
   );
 
   const opening = turn[index];
-  const sent = turn.slice(index + 1);
 
-  const newest = sent.findLast(
-    (record) =>
-      record.kind === 'message' ||
-      (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
-  );
+  // An interrupt or a restart cuts a request with no error, so a cut one is left out.
+  const sent = turn
+    .slice(index + 1)
+    .filter(
+      (record) =>
+        record.kind === 'message' ||
+        (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
+    );
+
+  const newest = sent.at(-1);
 
   if (newest?.kind !== 'request-ended' || newest.error !== 'overflow') {
     return null;
   }
 
   const isRebuiltForSize = opening?.kind === 'renewed' && opening.reason === 'overflow';
-  const hasGrown = sent.some((record) => record.kind === 'message');
 
-  return isRebuiltForSize && !hasGrown ? 'final' : 'rebuild';
+  return isRebuiltForSize && sent.length === 1 ? 'final' : 'rebuild';
 }
 
 function isWakeTurn(turn: readonly LoopRecord[]): boolean {
