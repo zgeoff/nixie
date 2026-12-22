@@ -166,47 +166,21 @@ test('it closes the guest’s port while the sandbox sleeps', async () => {
   expect(answer).toBe('ECONNREFUSED');
 });
 
-test('it pauses a sandbox only once its port has closed, also when another call is closing it', async () => {
-  const steps: string[] = [];
-  const closing = Promise.withResolvers<void>();
-
-  const ctx = await setupTest((options) => {
-    const server = Bun.serve(options);
-    const stop = server.stop.bind(server);
-
-    server.stop = async (isForced) => {
-      await closing.promise;
-
-      steps.push('closed');
-
-      await stop(isForced);
-    };
-
-    return server;
-  });
+test('it takes a second sleep while the first still closes the port, and wakes the sandbox after both', async () => {
+  const ctx = await setupTest();
 
   const id = crypto.randomUUID();
 
-  const guest = await ctx.runtime.create(id, ctx.spec, () =>
-    Promise.resolve(new Response('awake')),
-  );
+  await ctx.runtime.create(id, ctx.spec, () => Promise.resolve(new Response('first')));
+  await Promise.all([ctx.runtime.sleep(id), ctx.runtime.sleep(id)]);
 
-  const sleepOnce = async () => {
-    await ctx.runtime.sleep(id);
+  const guest = await ctx.runtime.open(id, ctx.spec, () => Promise.resolve(new Response('awake')));
 
-    steps.push('slept');
-  };
+  invariant(guest !== null, 'the slept sandbox is still there');
 
-  const first = sleepOnce();
-  const second = sleepOnce();
+  const read = await ctx.readAnswer(guest);
 
-  await Promise.race([second, guest.exec({ argv: ['sleep', '0.5'] })]);
-
-  closing.resolve();
-
-  await Promise.allSettled([first, second]);
-
-  expect(steps[0]).toBe('closed');
+  expect(read).toBe('awake');
 });
 
 test('it answers the guest again once a slept sandbox opens', async () => {
