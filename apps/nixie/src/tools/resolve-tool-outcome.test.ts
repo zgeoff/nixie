@@ -98,7 +98,7 @@ test('it says that it could not show a result it can not word, with what the res
 
   expect(outcome).toStrictEqual({
     kind: 'done',
-    text: 'nixie could not show the result of this call, which ended as "done". Do not make it again only to see it.',
+    text: 'This call ran, but nixie could not show its result. Do not make it again only to see it.',
     isError: true,
     sources,
     isPrivate: true,

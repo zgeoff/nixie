@@ -46,7 +46,7 @@ export async function resolveToolOutcome(
 
     return {
       ...outcome,
-      text: `nixie could not show the result of this call, which ended as "${result.kind}". Do not make it again only to see it.`,
+      text: pickUnshownText(result),
       isError: true,
     };
   }
@@ -165,4 +165,23 @@ function collectMarks(
     .returnType<readonly string[]>()
     .with({ kind: 'done' }, (done) => collect(operation, done.value))
     .otherwise(() => []);
+}
+
+// Whether the call ran, so the model never repeats what it already did.
+function pickUnshownText(result: ActionResult): string {
+  return match(result)
+    .returnType<string>()
+    .with(
+      { kind: 'done' },
+      () =>
+        'This call ran, but nixie could not show its result. Do not make it again only to see it.',
+    )
+    .with(
+      { kind: 'refused' },
+      () => 'This call was refused, so it did nothing. nixie could not show why.',
+    )
+    .otherwise(
+      () =>
+        'nixie could not show how this call ended, so part of it may have happened. Check before you make it again.',
+    );
 }
