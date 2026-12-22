@@ -8,7 +8,6 @@ import type {
   LateNotice,
   OperationsOf,
   PolicyInput,
-  RetryRule,
   Ruling,
 } from '@heynixie/kernel';
 import { startInstalledHost } from '@heynixie/kernel/test-utils';
@@ -18,25 +17,16 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
-export type HoldPoint = 'check' | 'prepare';
-
 export interface OnceHostPlan {
   readonly dataPath: string;
   readonly serviceURL: string;
   readonly atMs: number;
-  readonly retry: RetryRule;
 
   // How long a held call's question stays open, from the time it is asked.
   readonly questionLifetimeMs: number;
 
-  // Where post.dig stops for good, as a slow call does, so a test kills nixie there: in its check,
-  // before its prepare began, or in its prepare. A held post of 'hang' always stops in its prepare.
-  readonly holdAt: HoldPoint | null;
-
-  // Told each time a read or a dig runs its prepare, each time a dig reaches its hold point, and each
-  // late notice the outbox takes.
+  // Told each time a read runs its prepare, and each late notice the outbox takes.
   readonly onPrepare: (noteID: string) => void;
-  readonly onHolding: (at: HoldPoint) => void;
   readonly onNotice: (notice: LateNotice) => void;
   readonly fetch: (url: URL, init: RequestInit) => Promise<Response>;
 }
@@ -125,7 +115,6 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
     'post.edit-note',
     'post.forget-note',
     'post.held',
-    'post.dig',
     'kernel.answer',
   ]);
 
@@ -233,7 +222,7 @@ function buildPostFeature(plan: OnceHostPlan) {
     apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.object({ text: z.string() }),
-      retry: plan.retry,
+      retry: { kind: 'never' },
       attempt: async (intent, context) => {
         const response = await plan.fetch(new URL('/notes', plan.serviceURL), {
           method: 'POST',
@@ -329,42 +318,7 @@ function buildPostFeature(plan: OnceHostPlan) {
     output: z.object({ text: z.string() }),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Hold ${input.text}.`, fields: [] }),
-    prepare: (input, context) => {
-      if (input.text !== 'hang') {
-        return Promise.resolve(undefined);
-      }
-
-      // Holds the approval's run open until the host stops, as a slow call does.
-      plan.onHolding('prepare');
-
-      const stopped = Promise.withResolvers<undefined>();
-
-      context.signal.addEventListener(
-        'abort',
-        () => {
-          stopped.resolve(undefined);
-        },
-        { once: true },
-      );
-
-      return stopped.promise;
-    },
     apply: (_tx, input) => Promise.resolve(done({ text: input.text })),
-  });
-
-  const dig = kit.operation({
-    description: 'Digs a bed, preparing the work outside first.',
-    input: z.object({ bed: z.string() }),
-    output: z.object({ bed: z.string() }),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: (input) => ({ sentence: `Dig ${input.bed}.`, fields: [] }),
-    check: () => (plan.holdAt === 'check' ? holdForGood(plan, 'check') : undefined),
-    prepare: (input) => {
-      plan.onPrepare(input.bed);
-
-      return plan.holdAt === 'prepare' ? holdForGood(plan, 'prepare') : Promise.resolve(undefined);
-    },
-    apply: (_tx, input) => Promise.resolve(done({ bed: input.bed })),
   });
 
   const notes = kit.projection({
@@ -396,17 +350,9 @@ function buildPostFeature(plan: OnceHostPlan) {
       'post.edit-note': editNote,
       'post.forget-note': forgetNote,
       'post.held': held,
-      'post.dig': dig,
     },
     projections: [notes],
   });
-}
-
-// Says where it stopped, then never ends, so only a kill gets past it.
-function holdForGood(plan: OnceHostPlan, at: HoldPoint): Promise<never> {
-  plan.onHolding(at);
-
-  return new Promise<never>(() => {});
 }
 
 // A clock whose time never moves: each sleep lasts until its signal aborts, as when a worker wakes.

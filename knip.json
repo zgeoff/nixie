@@ -22,8 +22,6 @@
       "entry": [
         "src/start/test-utils/run-start-child.ts",
         "src/release/run-release-build.ts",
-        "src/sends/test-utils/run-send-child.ts",
-        "src/once/test-utils/run-once-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
@@ -33,7 +31,9 @@
         "src/test-utils/route-guest-fetch.ts",
         // rig.config.ts names the test build and its entry by path
         "src/test-utils/recover/run-fault-nixie.ts",
-        "src/test-utils/recover/write-fault-build.ts"
+        "src/test-utils/recover/write-fault-build.ts",
+        // the e2e test of a killed send starts this program by its path
+        "src/test-utils/recover/run-send-program.ts"
       ]
     },
     // rig and chex load their configs by path, and rig loads the imp lane's start hook by path

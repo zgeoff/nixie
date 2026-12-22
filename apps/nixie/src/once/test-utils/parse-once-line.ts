@@ -38,7 +38,6 @@ const resultSchema = z.looseObject({ kind: z.string(), actionID: z.string().opti
 const onceLineSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('result'), result: resultSchema }),
   z.object({ kind: z.literal('prepared'), noteID: z.string() }),
-  z.object({ kind: z.literal('holding'), at: z.enum(['check', 'prepare']) }),
   z.object({
     kind: z.literal('notice'),
     actionID: z.string(),
@@ -50,8 +49,7 @@ const onceLineSchema = z.discriminatedUnion('kind', [
 
 export type OnceLine = z.infer<typeof onceLineSchema>;
 
-// Parses one line the once child printed: a result, a prepare, a hold point, a late notice or the
-// kernel's rows.
+// Parses one line a once host printed: a result, a prepare, a late notice or the kernel's rows.
 export function parseOnceLine(text: string): OnceLine {
   const json: unknown = JSON.parse(text);
 

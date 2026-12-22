@@ -1,19 +1,13 @@
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { readOnceRows, startOnceHost } from './start-once-host.ts';
-import type { HoldPoint, StartedOnceHost } from './start-once-host.ts';
-
-export type OnceRetry =
-  | { readonly kind: 'never' }
-  | { readonly kind: 'repeatable' }
-  | { readonly kind: 'with-key'; readonly windowMs: number };
+import type { StartedOnceHost } from './start-once-host.ts';
 
 interface AnswerStep {
   readonly kind: 'answer';
   readonly questionID: string;
   readonly choice: string;
   readonly once?: string | undefined;
-  readonly background?: boolean | undefined;
 }
 
 export type OnceStep =
@@ -25,18 +19,15 @@ export type OnceStep =
     }
   | AnswerStep
   | { readonly kind: 'settle' }
-  | { readonly kind: 'rows' }
-  | { readonly kind: 'hold' };
+  | { readonly kind: 'rows' };
 
 export interface OnceRun {
   readonly dataPath: string;
   readonly serviceURL: string;
   readonly atMs: number;
-  readonly retry: OnceRetry;
-  readonly holdAt: HoldPoint | null;
   readonly steps: readonly OnceStep[];
 
-  // Told each result, prepare, hold point and late notice, then the kernel's rows.
+  // Told each result, prepare and late notice, then the kernel's rows.
   readonly printLine: (line: object) => void;
 
   // Times how long the host takes to settle, while the host's own time stands still.
@@ -45,20 +36,15 @@ export interface OnceRun {
 }
 
 // Starts the once host at the given time, runs each step in order, then reads the kernel's rows,
-// stops and prints them. A hold step never ends.
+// stops and prints them.
 export async function runOnceSteps(run: OnceRun): Promise<void> {
   const started = await startOnceHost({
     dataPath: run.dataPath,
     serviceURL: run.serviceURL,
     atMs: run.atMs,
-    retry: run.retry,
     questionLifetimeMs: 60_000,
-    holdAt: run.holdAt,
     onPrepare: (noteID) => {
       run.printLine({ kind: 'prepared', noteID });
-    },
-    onHolding: (at) => {
-      run.printLine({ kind: 'holding', at });
     },
     onNotice: (notice) => {
       run.printLine({
@@ -78,18 +64,11 @@ export async function runOnceSteps(run: OnceRun): Promise<void> {
 
         run.printLine({ kind: 'result', result });
       })
-      .with({ kind: 'answer' }, async (answer) => {
-        const answering = runAnswer(started, answer, run.printLine);
-
-        if (answer.background !== true) {
-          await answering;
-        }
-      })
+      .with({ kind: 'answer' }, (answer) => runAnswer(started, answer, run.printLine))
       .with({ kind: 'settle' }, () => waitForSettled(started, run))
       .with({ kind: 'rows' }, async () => {
         run.printLine({ kind: 'rows', rows: await readOnceRows(started.store) });
       })
-      .with({ kind: 'hold' }, () => new Promise(() => {}))
       .exhaustive();
   }
 

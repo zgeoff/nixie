@@ -46,8 +46,6 @@ function setupTest() {
         dataPath: join(folder, 'nixie.db'),
         serviceURL: server.url.href,
         atMs,
-        retry: { kind: 'never' },
-        holdAt: null,
         steps,
         printLine: (line) => {
           lines.push(parseOnceLine(JSON.stringify(line)));
