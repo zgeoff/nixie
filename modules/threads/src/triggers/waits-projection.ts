@@ -78,7 +78,7 @@ const WAIT_SCHEMAS = {
     keyDigest: z.string(),
     threadID: z.string().nullable(),
     wakeAtMs: z.int().nullable(),
-    refused: z.enum(['ended', 'unknown']).nullable(),
+    refused: z.enum(['ended', 'unknown', 'no-file', 'too-many-files']).nullable(),
   }),
   gone: z.object({ goneSinceMs: z.int().nullable() }),
 
