@@ -39,6 +39,9 @@ export interface StepDeps {
   readonly binding: UseBinding;
   readonly options: RunnerOptions<AnyScope>;
   readonly types: ReadonlyMap<string, AnyMessageType>;
+
+  // How many wakes in a row threads may give each other.
+  readonly wakeLimit: number;
   readonly makeCapability: MakeCapability;
 
   // The names in a kind's column of the capabilities table.
@@ -146,7 +149,8 @@ export async function runStep(
       onlyUses: capability.onlyUses,
       list: () => capability.list().filter((listing) => listing.keepsResult),
     },
-    unread: () => ctx.read((tx) => readUnread(tx, threadID, deps.types)),
+    unread: () =>
+      ctx.read((tx) => readUnread(tx, { threadID, wakeLimit: deps.wakeLimit }, deps.types)),
     readPast: (afterMessageID, limit) =>
       ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),
     act: async (key, operation, input) => {

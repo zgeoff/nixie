@@ -1,20 +1,92 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { AnyMessageType, Message, ThreadsScope } from '../types.ts';
+import { readThreadRow } from '../state/read-thread-row.ts';
+import type { AnyMessageType, Message, PastLimit, ThreadsScope } from '../types.ts';
+import { collectPastLimit } from './collect-past-limit.ts';
 import { readOpenedMessages } from './read-opened-messages.ts';
+import { toMessage } from './to-message.ts';
+
+export interface UnreadQuery {
+  readonly threadID: string;
+
+  // How many wakes in a row threads may give each other.
+  readonly wakeLimit: number;
+}
 
 // The messages no step has taken, oldest first, with what each says, or null once that was erased.
 export async function readUnread(
   tx: ReadTx<ThreadsScope>,
-  threadID: string,
+  query: UnreadQuery,
   types: ReadonlyMap<string, AnyMessageType>,
 ): Promise<readonly Message[]> {
   const rows = await tx.db
     .selectFrom('threads_messages')
     .selectAll()
-    .where('thread_id', '=', threadID)
+    .where('thread_id', '=', query.threadID)
     .where('state', '=', 'unread')
     .orderBy('seq')
     .execute();
 
-  return readOpenedMessages(tx, rows, types);
+  const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
+
+  const messages = rows.map((row) => toMessage(row, payloads.get(row.event_id), types));
+
+  const past = collectPastLimit(
+    rows.map((row) => {
+      const payload = payloads.get(row.event_id);
+
+      return {
+        messageID: row.message_id,
+        senderID: row.from_id,
+        isPastLimit: payload?.kind === 'present' && payload.payload['isPastLimit'] === true,
+      };
+    }),
+  );
+
+  if (past.length === 0) {
+    return messages;
+  }
+
+  const thread = await readThreadRow(tx, query.threadID);
+
+  // The thread keeps the message its last step came from, so only a step that something woke has one.
+  const wokenBy =
+    thread === null || thread.woken_by === null || thread.wakes_in_row_from === null
+      ? null
+      : await readWaker(tx, thread.wakes_in_row_from, types);
+
+  const hasRoom = thread !== null && thread.wakes_in_row < query.wakeLimit;
+
+  const limits = new Map<string, PastLimit>();
+
+  for (const group of past) {
+    const sender = await readThreadRow(tx, group.senderID);
+
+    limits.set(group.messageID, {
+      count: group.count,
+      wokenBy,
+      canReplyWake: hasRoom && sender !== null && sender.state !== 'ended',
+    });
+  }
+
+  return messages.map((message) => {
+    const pastLimit = limits.get(message.id);
+
+    return pastLimit === undefined ? message : Object.assign(message, { pastLimit });
+  });
+}
+
+async function readWaker(
+  tx: ReadTx<ThreadsScope>,
+  messageID: string,
+  types: ReadonlyMap<string, AnyMessageType>,
+): Promise<Message | null> {
+  const rows = await tx.db
+    .selectFrom('threads_messages')
+    .selectAll()
+    .where('message_id', '=', messageID)
+    .execute();
+
+  const [waker] = await readOpenedMessages(tx, rows, types);
+
+  return waker ?? null;
 }

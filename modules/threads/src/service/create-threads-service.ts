@@ -358,6 +358,7 @@ export function createThreadsService(
         const deps: StepDeps = {
           ...pickRunner(use),
           types: known.types,
+          wakeLimit: options.wakeLimit.times,
           take,
           say,
           operationsFor: options.operationsFor,

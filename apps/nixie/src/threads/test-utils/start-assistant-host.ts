@@ -54,7 +54,7 @@ const WORK = [
   'conversation.quiet',
 ];
 
-const WAKE_LIMIT = 20;
+const DEFAULT_WAKE_LIMIT = 20;
 
 const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
 
@@ -87,6 +87,9 @@ export interface AssistantHostOptions {
 
   // The user's own rules decide in place of asks, with the app's own settings of consent.
   readonly isRuled?: boolean;
+
+  // How many wakes in a row threads may give each other.
+  readonly wakeLimit?: number;
 }
 
 // What a start of nixie may change from the one before it.
@@ -100,6 +103,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
   const model = { contextWindow: 200_000 };
+  const wakeLimit = options.wakeLimit ?? DEFAULT_WAKE_LIMIT;
 
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
@@ -202,7 +206,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       priceAnswer: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
-      wakeLimit: WAKE_LIMIT,
+      wakeLimit,
       rules: {
         readProposal: (wired, grant) =>
           rules.readTaskProposal(wired, { ...grant, actorID: ASSISTANT.id }),
@@ -215,7 +219,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       userID: USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: WAKE_LIMIT, tells: 'conversation' },
+      wakeLimit: { times: wakeLimit, tells: 'conversation' },
       isRecordSearchable: true,
       giveFiles: filing.giveMarked,
     });

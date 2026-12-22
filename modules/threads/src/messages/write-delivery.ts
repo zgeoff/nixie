@@ -102,6 +102,7 @@ export async function writeDelivery(
   const isPastLimit = wakesInRow > facts.wakeLimit.times;
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
+  const isWakeRefused = delivery.wake !== false && isPastLimit && !isForUser;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const schema = facts.findFileSchema(request.type);
 
@@ -153,6 +154,7 @@ export async function writeDelivery(
       value: delivery.value,
       ...(facts.hasWords(request.type) ? { hasWords: true } : {}),
       ...(delivery.dueAtMs === undefined ? {} : { dueAtMs: delivery.dueAtMs }),
+      ...(isWakeRefused ? { isPastLimit: true } : {}),
     },
   });
 
@@ -163,7 +165,7 @@ export async function writeDelivery(
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
 
-  if (delivery.wake !== false && isPastLimit && !isForUser && !isTold) {
+  if (isWakeRefused && !isTold) {
     await writeWakeLimitReached(tx, facts, request, count.from);
   }
 

@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { startTaskHost } from './start-task-host.ts';
 
+type TaskHost = Awaited<ReturnType<typeof startTaskHost>>;
+
 test('it starts a one-off now, reports to the conversation and ends', async () => {
   const ctx = await startTaskHost();
 
@@ -698,6 +700,92 @@ test('it offers the rules of a task that was given everything a task may use', a
       ]),
     },
   });
+});
+
+test.each([
+  {
+    cause: 'a message from your human',
+    wake: (ctx: TaskHost, taskID: string) =>
+      ctx.act('tasks.message', { to: taskID, text: 'Go on.' }),
+  },
+  { cause: 'an outside event', wake: (ctx: TaskHost) => ctx.pass(3_600_000) },
+])(
+  'it tells a task that $cause woke how many messages came past the wake limit, and that a reply wakes their sender',
+  async (row) => {
+    const ctx = await startTaskHost({ wakeLimit: 1 });
+
+    const isPeas = ctx.isFor('Peas');
+
+    ctx.script(
+      {
+        calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?' } }],
+        when: isPeas,
+      },
+      { text: 'I asked.', when: isPeas },
+    );
+
+    const taskID = await ctx.createTask({
+      name: 'Peas',
+      brief: 'Count peas.',
+      ongoing: true,
+      when: ctx.daily,
+    });
+
+    const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+    const say = (text: string) => ({ name: 'tasks_message', input: { to: shortID, text } });
+
+    ctx.script(
+      { calls: [say('The green ones.'), say('And the blue ones.')], when: ctx.isForConversation },
+      { text: 'Told it.', when: ctx.isForConversation },
+      { text: 'Fine.', when: ctx.isForConversation },
+    );
+
+    await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+
+    const before = ctx.countTaskRequests('Peas');
+
+    ctx.script({ text: 'Counted.', when: isPeas });
+
+    await row.wake(ctx, taskID);
+
+    expect({ before, inputs: ctx.readTaskInputs('Peas').slice(-3) }).toStrictEqual({
+      before: 2,
+      inputs: [
+        expect.stringContaining(
+          `2 messages from the conversation arrived after the exchange reached its limit, so they did not wake you. Oldest first. You woke for ${row.cause}, so a reply from you will wake the conversation.\n\nThe green ones.`,
+        ),
+        expect.not.stringContaining('arrived after'),
+        expect.any(String),
+      ],
+    });
+  },
+);
+
+test('it tells the conversation that a reply will not wake a task at the wake limit', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.', ongoing: true });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_message', input: { to: shortID, text: 'Count them.' } }],
+      when: ctx.isForConversation,
+    },
+    { text: 'Told it.', when: ctx.isForConversation },
+    { text: 'Two peas.', when: ctx.isFor('Peas') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  await ctx.post({ text: 'How many peas?' });
+
+  const request = ctx.requests.findLast((one) => ctx.isForConversation(one));
+
+  expect(JSON.stringify(request?.messages)).toContain(
+    JSON.stringify(
+      '1 message from "Peas" arrived after the exchange reached its limit, so it did not wake you. You woke for an outside event, so a reply from you will not wake "Peas".',
+    ).slice(1, -1),
+  );
 });
 
 test('it tells the conversation when the task can no longer start on its own', async () => {

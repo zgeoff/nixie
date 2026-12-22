@@ -10,6 +10,7 @@ import {
 import type { Message } from '@heynixie/threads';
 import { isRecord } from '@zgeoff/std';
 import { resolveLateWords } from './resolve-late-words.ts';
+import { resolveLimitedSummary } from './resolve-limited-summary.ts';
 import { resolveTypedWords } from './resolve-typed-words.ts';
 import type { MessageWordingOptions, MessageWords } from './types.ts';
 
@@ -51,8 +52,14 @@ export function makeMessageWording(options: MessageWordingOptions) {
     }
 
     const words = await resolveWords(options, message, reader);
+    const summary = await resolveLimitedSummary(options, message);
 
-    return { ...base, from, ...words };
+    return {
+      ...base,
+      from,
+      ...words,
+      ...(summary === null ? {} : { text: `${summary}\n\n${words.text ?? ''}` }),
+    };
   };
 }
 
