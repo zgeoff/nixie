@@ -1,5 +1,6 @@
 import { createConnection } from 'node:net';
 import type { ToolTarget } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpRelay, ImpRelayHandlers } from '../types';
 
 // impd binds each reverse forward to its imp, so the target belongs to the sandbox's run whatever
@@ -31,7 +32,11 @@ export function startToolRelay(
   socket.on('data', (chunk: Uint8Array) => {
     if (!relay.send(chunk)) {
       socket.pause();
-      void waitForRoom(relay, () => socket.resume());
+
+      ignoreRejection(
+        waitForRoom(relay, () => socket.resume()),
+        'a relay that closes destroys the socket that waits for room',
+      );
     }
   });
 

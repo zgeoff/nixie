@@ -1,4 +1,5 @@
 import type { ProcessIO } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpExec } from '../types';
 
 export function toProcessIO(exec: ImpExec, killGraceMs: number): ProcessIO {
@@ -15,7 +16,11 @@ export function toProcessIO(exec: ImpExec, killGraceMs: number): ProcessIO {
         stopping.isSent = true;
 
         exec.sendSignal('SIGTERM');
-        void stopAfterGrace(exec, killGraceMs + 10_000);
+
+        ignoreRejection(
+          stopAfterGrace(exec, killGraceMs + 10_000),
+          'a failed exit wait means that the process has ended',
+        );
       }
     },
   };

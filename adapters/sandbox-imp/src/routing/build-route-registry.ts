@@ -1,4 +1,5 @@
 import type { SandboxSpec, ToolTargetResolver } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpForward, ImpPort } from '../types';
 import { startToolRelay } from './start-tool-relay';
 
@@ -28,7 +29,11 @@ export function buildRouteRegistry(options: RouteOptions): RouteRegistry {
     const opening = startReverseForward(options, id, spec);
 
     forwards.set(id, opening);
-    void removeWhenEnded(id, opening);
+
+    ignoreRejection(
+      removeWhenEnded(id, opening),
+      'open awaits the same forward and gives its failure to the caller',
+    );
 
     return opening;
   };

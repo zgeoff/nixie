@@ -1,4 +1,5 @@
 import type { AudioDevice, OpenSpeech, SpeechEvent, SpeechRequest } from '@heynixie/calls';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { createTurns } from './create-turns';
 import type { GrokSession, SpeechSocket } from './types';
@@ -529,7 +530,7 @@ export function openGrokSession(
     },
   });
 
-  void read();
+  ignoreRejection(read(), 'a failed read closes the session with its reason');
 
   return {
     events,

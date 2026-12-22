@@ -1,4 +1,5 @@
 import type { BoundSession, SessionEvent } from '@heynixie/coding';
+import { ignoreRejection } from '@zgeoff/std';
 import { runATCCall } from '../call/run-atc-call';
 import type { TrailEvent } from '../types';
 import { buildSessionEvents } from './build-session-events';
@@ -225,7 +226,11 @@ async function* readStream(deps: EventsDependencies, run: ReadRun): AsyncGenerat
     }
   } finally {
     streamAbort.abort();
-    void closeIterator(iterator);
+
+    ignoreRejection(
+      closeIterator(iterator),
+      'the stream is already aborted, so its end tells nobody anything',
+    );
   }
 }
 

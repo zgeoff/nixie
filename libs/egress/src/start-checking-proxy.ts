@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import type { Server, Socket } from 'node:net';
 import { connect, createServer } from 'node:net';
+import { ignoreRejection } from '@zgeoff/std';
 import type { AddressCheck } from './make-address-check';
 import type { ConnectAddress } from './pick-connect-address';
 import { pickConnectAddress } from './pick-connect-address';
@@ -98,7 +99,10 @@ function buildProxyServer(options: CheckingProxyOptions): {
       client.destroy();
     });
 
-    void serveClient(client, options);
+    ignoreRejection(
+      serveClient(client, options),
+      'a failed request gets a refusal, and a failed socket closes the client',
+    );
   });
 
   return {
