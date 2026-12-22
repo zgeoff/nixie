@@ -59,17 +59,23 @@ To undo a save, save another item, open its notice with "View", and press "Undo"
 says "Undone". "Retire" sits beside it, and an item's page has "Pin" and "Retire".
 
 To check that the model is told when a pin changes, finish a turn of the conversation before you
-pin, such as the one above that saves an item. The model reads an earlier pin as its transcript
-opens, and not as a change. Press "Pin" on the item's page, then "Pin this item". Send a message,
-and check that the model was told of the pin. Unpin it with "Unpin", then "Unpin this item", and
-check the same for `- Unpinned [mem_`:
+pin, such as the one above that saves an item. The model reads an item pinned before the first turn
+as its transcript opens, and is told of no change. Open the item's page, and pin the item:
 
 ```wringer
 bun verify browser click --role button --name Pin
 bun verify browser click --role button --name 'Pin this item'
 bun verify browser snapshot --until-text 'Unpin'
+```
+
+Queue a reply and send a message, then count the requests that told the model of the pin:
+
+```wringer
 bun verify model received '--text=- Pinned [mem_'
 ```
+
+Press "Unpin", then "Unpin this item". Send another message the same way, and count the requests
+that hold `- Unpinned [mem_`.
 
 ## Gotchas
 

@@ -125,11 +125,12 @@ bun verify browser snapshot --until-text 'forgotten'
 - The tool group goes from the page after a reload. Read the turn's calls in `conversation turn`.
 - Only the user can forget a message or start fresh: the model has no tool for either, so no
   scripted reply can do either.
-- `model input` prints only the newest message the model was sent. After a fresh start, check that
-  the transcript says why it opened with
-  `model received --text 'because your human started afresh'`. The model still reads in the first
-  message how long ago the last turn and the user's last message were. When a tool call from before
-  the fresh start ends later, such as one that waited for approval, the model still gets the result.
+- `model input` prints only the newest message the model was sent. The model reads that the user
+  started fresh in an earlier one, so count the requests that hold those words with
+  `model received --text 'because your human started afresh'`.
+- After a fresh start, the user's next message still tells the model how long ago the last turn and
+  the user's last message were. When a tool call from before the fresh start ends later, such as one
+  that waited for approval, the model still gets the result.
 - On `preview`, wait for the turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`, and judge the reply by reading
   it. When no reply stands under your message yet, run the command again. A preview never runs the
