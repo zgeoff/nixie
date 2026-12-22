@@ -10,11 +10,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listSteps } from './test-utils/list-steps.ts';
 import { readTableRows } from './test-utils/read-table-rows.ts';
 import { writeExportFile } from './write-export-file.ts';
+import type { CreateNewFile } from './write-export-file.ts';
 
 type Row = readonly (string | number | null)[];
 
@@ -31,17 +33,24 @@ function setupTest() {
   return {
     folder,
     path,
-    write: (steps: readonly (Row | (() => void))[], signal = new AbortController().signal) =>
-      writeExportFile({
-        path,
-        table: 'beds',
-        columns: [
-          { name: 'id', type: 'integer' },
-          { name: 'name', type: 'text' },
-        ],
-        rows: listSteps(steps),
-        signal,
-      }),
+    write: (
+      steps: readonly (Row | (() => void))[],
+      signal = new AbortController().signal,
+      createNewFile?: CreateNewFile,
+    ) =>
+      writeExportFile(
+        {
+          path,
+          table: 'beds',
+          columns: [
+            { name: 'id', type: 'integer' },
+            { name: 'name', type: 'text' },
+          ],
+          rows: listSteps(steps),
+          signal,
+        },
+        createNewFile,
+      ),
     readNames: () => readdirSync(folder).toSorted(),
   };
 }
@@ -180,6 +189,26 @@ test('it says why it cannot write into a folder that takes no new file', async (
   expect(result).toStrictEqual({
     kind: 'unwritable',
     detail: expect.stringContaining('EACCES'),
+  });
+});
+
+test.each([
+  ['its mode cannot be set', { chmod: () => Promise.reject(new Error('EIO: chmod')) }],
+  ['it cannot be closed', { close: () => Promise.reject(new Error('EIO: close')) }],
+])('it leaves no .partial that blocks a retry when, once made, %s', async (_case, failing) => {
+  const ctx = setupTest();
+
+  const result = await ctx.write([[1, 'north']], undefined, async (path, flags, mode) => {
+    const file = await open(path, flags, mode);
+
+    onTestFinished(() => file.close());
+
+    return { chmod: () => file.chmod(mode), close: () => Promise.resolve(), ...failing };
+  });
+
+  expect({ result, names: ctx.readNames() }).toStrictEqual({
+    result: { kind: 'unwritable', detail: expect.stringContaining('EIO') },
+    names: [],
   });
 });
 

@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { link, lstat, open, rm } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 export interface ExportFileRequest {
@@ -14,6 +15,13 @@ export interface ExportFileRequest {
   readonly signal: AbortSignal;
 }
 
+// How the .partial file is made: open from node:fs/promises, or its stand-in.
+export type CreateNewFile = (
+  path: string,
+  flags: 'wx',
+  mode: number,
+) => Promise<Pick<FileHandle, 'chmod' | 'close'>>;
+
 export type ExportFileResult =
   | { readonly kind: 'written' }
 
@@ -24,7 +32,10 @@ export type ExportFileResult =
 // Writes the rows into a new SQLite file that only the user running nixie can read. It builds the
 // file as <path>.partial, then links it to its final name, which fails on an existing file or link. A
 // failure or an abort leaves neither name. An error from the rows is thrown as it is.
-export async function writeExportFile(request: ExportFileRequest): Promise<ExportFileResult> {
+export async function writeExportFile(
+  request: ExportFileRequest,
+  createNewFile: CreateNewFile = open,
+): Promise<ExportFileResult> {
   const partial = `${request.path}.partial`;
 
   try {
@@ -34,7 +45,7 @@ export async function writeExportFile(request: ExportFileRequest): Promise<Expor
       return { kind: 'path-exists', path: request.path };
     }
 
-    await createOwnerOnlyFile(partial);
+    await createOwnerOnlyFile(partial, createNewFile);
   } catch (error) {
     return hasCode(error, 'EEXIST')
       ? { kind: 'path-exists', path: partial }
@@ -96,13 +107,19 @@ function hasCode(error: unknown, code: string): boolean {
 }
 
 // The umask masks a mode given at creation, so the mode is set again.
-async function createOwnerOnlyFile(path: string): Promise<void> {
-  const file = await open(path, 'wx', 0o600);
+async function createOwnerOnlyFile(path: string, createNewFile: CreateNewFile): Promise<void> {
+  const file = await createNewFile(path, 'wx', 0o600);
 
   try {
-    await file.chmod(0o600);
-  } finally {
-    await file.close();
+    try {
+      await file.chmod(0o600);
+    } finally {
+      await file.close();
+    }
+  } catch (error) {
+    await rm(path, { force: true });
+
+    throw error;
   }
 }
 

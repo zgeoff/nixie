@@ -85,26 +85,30 @@ test('it refuses a file in a folder that does not exist', async () => {
   });
 });
 
-test.each(['nixie.db-journal', 'nixie.db-wal', 'nixie.db-shm', 'nixie.db.last-backup'])(
-  'it refuses %s, a name nixie keeps beside the store',
-  async (name) => {
-    const ctx = setupTest({ kind: 'written' });
-    const path = join(ctx.folder, name);
+test.each([
+  'nixie.db-journal',
+  'nixie.db-wal',
+  'nixie.db-shm',
+  'nixie.db-lock',
+  'nixie.db-lock-journal',
+  'nixie.db.last-backup',
+])('it refuses %s, a name nixie keeps beside the store', async (name) => {
+  const ctx = setupTest({ kind: 'written' });
+  const path = join(ctx.folder, name);
 
-    const answer = await ctx.write(path);
+  const answer = await ctx.write(path);
 
-    expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
-      answer: {
-        kind: 'refused',
-        refusal: {
-          reason: 'path-reserved',
-          detail: `${path} is a name nixie keeps for itself; name another file`,
-        },
+  expect({ answer, writtenPaths: ctx.writtenPaths }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is a name nixie keeps for itself; name another file`,
       },
-      writtenPaths: [],
-    });
-  },
-);
+    },
+    writtenPaths: [],
+  });
+});
 
 test('it refuses a kept name reached through a link to the folder', async () => {
   const ctx = setupTest({ kind: 'written' });

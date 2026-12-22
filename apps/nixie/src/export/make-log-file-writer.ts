@@ -67,9 +67,10 @@ function readPathRefusal(path: string, dataPath: string): ExportRefusal | null {
   return null;
 }
 
-// SQLite would read a file at the first three as its own part of the store. nixie keeps its own
-// files under the store's name and a dot.
-const STORE_SUFFIXES = ['-journal', '-wal', '-shm', '.'];
+// SQLite would read a file at the first three as its own part of the store. The store's writer lock is
+// a SQLite file too, with its own parts beside it. nixie keeps its own files under the store's name
+// and a dot.
+const STORE_SUFFIXES = ['-journal', '-wal', '-shm', '-lock', '.'];
 
 function isReservedPath(path: string, storeNames: readonly string[]): boolean {
   return storeNames.some((store) =>
