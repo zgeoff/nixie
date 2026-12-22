@@ -22,6 +22,7 @@ test.each([
   ['a turn that began', 'agent.input'],
   ['a summary that worked', 'agent.compacted'],
   ['a rebuilt transcript', 'agent.renewed'],
+  ['a fresh start', 'agent.cleared'],
 ])('it reads again on %s while something is wrong', (_name, eventKind) => {
   const event = buildMockWireEvent({
     eventKind,

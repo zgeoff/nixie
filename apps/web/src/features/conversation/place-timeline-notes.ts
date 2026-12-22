@@ -1,11 +1,11 @@
 import type { TimelineNote } from '../../system/modules/types.ts';
 import type { Message } from './types.ts';
 
-type PlacedMessage = Pick<Message, 'messageID' | 'atMs' | 'author'>;
+type PlacedMessage = Pick<Message, 'messageID' | 'atMs' | 'author' | 'state'>;
 
 // A note shows at the end of the turn it happened in: after the replies that follow the last
-// message written before it. A note older than every message shown waits for the earlier
-// messages to load.
+// message written before it, and above the line of a fresh start that came later. A note older
+// than every message shown waits for the earlier messages to load.
 export function placeTimelineNotes(
   messages: readonly PlacedMessage[],
   notes: readonly TimelineNote[],
@@ -37,7 +37,9 @@ function findTurnEnd(
 
   const next = messages.findIndex(
     (message, index) =>
-      index > start && message.author.kind === 'actor' && message.author.actorID === youID,
+      index > start &&
+      (message.state === 'fresh-start' ||
+        (message.author.kind === 'actor' && message.author.actorID === youID)),
   );
 
   const end = next === -1 ? messages.length - 1 : next - 1;

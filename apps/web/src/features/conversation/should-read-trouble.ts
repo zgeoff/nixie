@@ -7,6 +7,7 @@ const endingKinds: ReadonlySet<string> = new Set([
   'agent.input',
   'agent.compacted',
   'agent.renewed',
+  'agent.cleared',
 ]);
 
 // Whether the event may start or end a trouble of the conversation's turns, so a turn that goes well
