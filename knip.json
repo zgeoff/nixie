@@ -13,20 +13,15 @@
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
     "apps/web": { "entry": ["postcss.config.js"] },
-    // a crash test starts the crashing delivery by its path
-    // a heavy test starts the crash child by its path, and the image build runs the release build
-    // by its path
     // the image build downloads the encoder's model with this script, by its path
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
     "apps/nixie": {
       "entry": [
+        // the image build runs the release build by its path
         "src/release/run-release-build.ts",
-        "src/reminders/test-utils/run-reminder-child.ts",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
-        "src/loop/test-utils/run-call-child.ts",
-        "src/loop/test-utils/kill-before-commit-preload.ts",
         "src/test-utils/route-guest-fetch.ts",
         // rig.config.ts names the test build and its entry by path
         "src/test-utils/recover/run-fault-nixie.ts",
