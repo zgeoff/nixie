@@ -8,7 +8,17 @@ import { runEnrolForm } from './run-enrol-form.ts';
 // a later command of the check would keep as evidence. Each hover that misses costs 10 s.
 function setupTest() {
   const issuedCode = 'K7Q2M-X9P4R';
-  const page = { state: 'form', code: '', device: 'Browser', accepts: true, clickFails: false };
+
+  const page = {
+    state: 'form',
+    code: '',
+    device: 'Browser',
+    accepts: true,
+    clickFails: false,
+    isPastDeadline: false,
+    deadlinePassesOnClick: false,
+  };
+
   const clock = { nowMs: 0 };
 
   const render = () =>
@@ -21,6 +31,10 @@ function setupTest() {
   const browser = {
     type: (request: TypeRequest) => {
       const name = 'name' in request ? request.name : '';
+
+      if (page.isPastDeadline) {
+        return Promise.reject(new WringerError('timeout', { message: 'the command ran too long' }));
+      }
 
       if (page.state !== 'form') {
         return Promise.reject(
@@ -39,6 +53,12 @@ function setupTest() {
       return Promise.resolve(pageState);
     },
     click: (element: ElementTarget) => {
+      if (page.deadlinePassesOnClick) {
+        page.isPastDeadline = true;
+
+        return Promise.reject(new WringerError('timeout', { message: 'the command ran too long' }));
+      }
+
       if (page.clickFails) {
         return Promise.reject(
           new WringerError('check-failed', { message: `click failed on ${render()}` }),
@@ -68,6 +88,13 @@ function setupTest() {
     },
   };
 
+  const runBrowserReset = () => {
+    page.state = 'blank';
+    page.code = '';
+
+    return Promise.resolve();
+  };
+
   const exec = (argv: readonly string[]) =>
     Promise.resolve({
       exitCode: 0,
@@ -87,6 +114,7 @@ function setupTest() {
   };
 
   const ctx = {
+    target: 'local',
     endpoints: { cli: '/opt/nixie/cli.ts', db: '/var/lib/nixie/nixie.db' },
     exec,
     drivers: { browser },
@@ -94,7 +122,8 @@ function setupTest() {
 
   return {
     page,
-    enrol: () => runEnrolForm(ctx, { device: 'hall display' }, waitClock),
+    enrol: () =>
+      runEnrolForm(ctx, { device: 'hall display' }, { clock: waitClock, runBrowserReset }),
     readLaterSnapshot: render,
   };
 }
@@ -153,4 +182,17 @@ test('#runEnrolForm clears the code field and keeps it out of its error when the
     errorShowsCode: Bun.inspect(settled).includes('K7Q2M-X9P4R'),
     pageShowsCode: ctx.readLaterSnapshot().includes('K7Q2M-X9P4R'),
   }).toStrictEqual({ status: 'rejected', errorShowsCode: false, pageShowsCode: false });
+});
+
+test('#runEnrolForm leaves no code on the page when the command passes its deadline after the fill', async () => {
+  const ctx = setupTest();
+
+  ctx.page.deadlinePassesOnClick = true;
+
+  const [settled] = await Promise.allSettled([ctx.enrol()]);
+
+  expect({
+    status: settled.status,
+    pageShowsCode: ctx.readLaterSnapshot().includes('K7Q2M-X9P4R'),
+  }).toStrictEqual({ status: 'rejected', pageShowsCode: false });
 });

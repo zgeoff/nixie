@@ -36,6 +36,8 @@ const writtenNotesSchema = z.strictObject({
   privateBody: z.string().min(1),
 });
 
+// 100 years, which keeps the due time a date that JavaScript can write
+const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 
@@ -60,7 +62,10 @@ export const controlRoutes = {
       // a reminder the model sets with the reminder tool before its reply, due that many minutes
       // after the call on nixie's clock
       reminder: z
-        .strictObject({ text: z.string().min(1), inMinutes: z.number().positive() })
+        .strictObject({
+          text: z.string().min(1),
+          inMinutes: z.number().positive().max(maxReminderMinutes),
+        })
         .optional(),
 
       // a mandate that the model proposes with the mandate tool before its reply: one allow rule for

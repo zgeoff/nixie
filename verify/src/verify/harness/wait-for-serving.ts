@@ -1,12 +1,13 @@
 import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
-const servingLine = /^serving (?<url>\S+)$/mu;
+// the newline shows that the whole address has arrived
+const servingLine = /^serving (?<url>\S+)\n/mu;
 
 // Reads the child's output until nixie prints where it serves, then keeps draining it, so a full
 // pipe never blocks nixie.
 export async function waitForServing(
-  child: Bun.Subprocess<'ignore' | undefined, 'pipe', 'inherit'>,
+  child: Pick<Bun.Subprocess<'ignore' | undefined, 'pipe', 'inherit'>, 'stdout'>,
 ): Promise<string> {
   const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
   const seen = { text: '' };

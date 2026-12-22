@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
 import { parseEnrolmentCode } from '../parse-enrolment-code.ts';
+import { advanceNixieClock } from './advance-nixie-clock.ts';
 import { waitForServing } from './wait-for-serving.ts';
 
 export interface SpawnedNixie {
@@ -117,8 +118,7 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
     },
     readSkippedMs: () => running.skippedMs,
     advanceClock: (skipMs) => {
-      running.skippedMs += skipMs;
-      running.child?.send(skipMs);
+      advanceNixieClock(running, skipMs);
     },
     stop: async () => {
       running.child?.kill('SIGTERM');

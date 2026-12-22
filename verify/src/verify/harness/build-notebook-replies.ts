@@ -27,7 +27,7 @@ export function buildNotebookReplies(
 }
 
 // A note, a private note, and a link from the private note to the first. The link names each note
-// by the result of the write that carried its title, so a refused write, or a note from an earlier
+// by the result of the write that carried its title and its privacy, so a refused write, or a note from an earlier
 // turn, never gets linked: the request fails instead.
 function buildNoteWrites(
   notebook: NonNullable<NotebookScript['notebook']>,
@@ -53,8 +53,8 @@ function buildNoteWrites(
       toolUse: {
         name: 'notebook_link',
         input: (body: ScriptedBody) => ({
-          fromNoteID: getWrittenNoteID(body, notebook.privateTitle),
-          to: { kind: 'note', noteID: getWrittenNoteID(body, notebook.title) },
+          fromNoteID: getWrittenNoteID(body, notebook.privateTitle, true),
+          to: { kind: 'note', noteID: getWrittenNoteID(body, notebook.title, false) },
           type: 'cites',
           reason: 'the private note rests on it',
         }),
@@ -65,9 +65,10 @@ function buildNoteWrites(
 
 const writtenSchema = z.looseObject({ noteID: z.string() });
 
-function getWrittenNoteID(body: ScriptedBody, title: string): string {
+function getWrittenNoteID(body: ScriptedBody, title: string, isPrivate: boolean): string {
   const write = collectToolResults(body, 'notebook_write').findLast(
-    (result) => result.input['title'] === title,
+    (result) =>
+      result.input['title'] === title && (result.input['isPrivate'] === true) === isPrivate,
   );
 
   const written = writtenSchema.safeParse(write?.value).data;

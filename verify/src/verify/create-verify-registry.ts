@@ -5,9 +5,7 @@ import type { Wringer } from '@wringer/core';
 import { db } from '@wringer/db';
 import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
-import { terminal } from '@wringer/terminal';
 import { z } from 'zod';
-import { buildHostCLIArgv } from './build-host-cli-argv.ts';
 import { checkHarness } from './check-harness.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
@@ -33,7 +31,6 @@ export function createVerifyRegistry(): Wringer {
     .use(browser({}))
     .use(http({}))
     .use(stream({}))
-    .use(terminal({ cols: 120, rows: 30 }))
     .use(db({}))
     .target('local', {
       evidence: 'upload',
@@ -50,11 +47,6 @@ export function createVerifyRegistry(): Wringer {
 
         // the harness's control routes, which script the model and report nixie's state
         http: () => ({ endpoint: 'control', healthPath: controlRoutes.health.path }),
-        terminal: (ctx) => ({
-          programs: {
-            'enrol-code': { command: [...buildHostCLIArgv(ctx.endpoints, ['enrol-code'])] },
-          },
-        }),
         db: (ctx) => ({ via: 'sql', adapter: 'sqlite', url: String(ctx.endpoints['db']) }),
         stream: () => ({}),
       },

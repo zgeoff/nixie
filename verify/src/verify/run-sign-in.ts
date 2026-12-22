@@ -7,7 +7,7 @@ import { readDeviceCheck } from './read-device-check.ts';
 import { runEnrolForm } from './run-enrol-form.ts';
 import type { SignInPage } from './types.ts';
 
-interface SignInContext extends Pick<DriveContext, 'endpoints' | 'exec'> {
+interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
   readonly drivers: {
     readonly http: HttpClient;
     readonly browser: Pick<

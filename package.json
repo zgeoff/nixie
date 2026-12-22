@@ -42,7 +42,6 @@
       "@wringer/gunshi": "0.8.0",
       "@wringer/http": "0.2.0",
       "@wringer/stream": "0.1.20",
-      "@wringer/terminal": "0.1.17",
       "@zgeoff/bun-test-react": "0.3.0",
       "@zgeoff/chex": "0.10.10",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",

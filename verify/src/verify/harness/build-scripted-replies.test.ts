@@ -4,15 +4,15 @@ import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
 test('it queues a plain reply alone', () => {
-  expect(buildScriptedReplies({ text: 'The heron left at dawn.' }, 0)).toStrictEqual([
-    { text: 'The heron left at dawn.' },
-  ]);
+  expect(
+    buildScriptedReplies({ text: 'The heron left at dawn.' }, { nowMs: () => 0 }),
+  ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
 });
 
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
   const replies = buildScriptedReplies(
     { text: 'I will keep that.', memory: 'The user keeps bees.' },
-    0,
+    { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([
@@ -43,20 +43,22 @@ test("it reads the user's newest message, then saves the memory and cites that m
   ]);
 });
 
-test('it sets a reminder due that many minutes after now', () => {
+test('it sets a reminder due that many minutes after the call', () => {
+  let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
+
   const replies = buildScriptedReplies(
     { text: 'The reminder is set.', reminder: { text: 'Check the bees', inMinutes: 90 } },
-    Date.parse('2026-03-04T09:00:00.000Z'),
+    { nowMs: () => nowMs },
   );
 
-  expect(replies).toStrictEqual([
+  nowMs = Date.parse('2026-03-04T12:00:00.000Z');
+
+  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
-      toolUse: {
-        name: 'reminders_set',
-        input: { text: 'Check the bees', dueAtMs: '2026-03-04T10:30:00.000Z' },
-      },
+      name: 'reminders_set',
+      input: { text: 'Check the bees', dueAtMs: '2026-03-04T13:30:00.000Z' },
     },
-    { text: 'The reminder is set.' },
+    'The reminder is set.',
   ]);
 });
 
@@ -70,7 +72,7 @@ test('it queues the mandate call with its condition and note before the reply', 
         note: 'Owner facts only.',
       },
     },
-    0,
+    { nowMs: () => 0 },
   );
 
   expect(replies).toStrictEqual([
@@ -105,7 +107,7 @@ test("it queues the task start and the reply for the conversation, and the task'
         persona: 'none',
       },
     },
-    0,
+    { nowMs: () => 0 },
   );
 
   const conversation = { tools: [{ name: 'tasks_create' }] };
@@ -135,23 +137,30 @@ test("it queues the task start and the reply for the conversation, and the task'
   ]);
 });
 
-test('it links the private note to the first by the IDs that their writes returned', () => {
+test.each([
+  { name: 'different titles', privateTitle: 'Winter diary' },
+  { name: 'the same title', privateTitle: 'Boiler notes' },
+])('it links the private note to the first by the IDs of their writes, with $name', (row) => {
   const replies = buildScriptedReplies(
     {
       text: 'Both notes are written.',
       notebook: {
         title: 'Boiler notes',
         body: 'It trips at night.',
-        privateTitle: 'Winter diary',
+        privateTitle: row.privateTitle,
         privateBody: 'Dear diary, it snowed.',
       },
     },
-    0,
+    { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([
     { name: 'notebook_write', input: { title: 'Boiler notes' }, result: '{"noteID":"nte_a1"}' },
-    { name: 'notebook_write', input: { title: 'Winter diary' }, result: '{"noteID":"nte_b2"}' },
+    {
+      name: 'notebook_write',
+      input: { title: row.privateTitle, isPrivate: true },
+      result: '{"noteID":"nte_b2"}',
+    },
   ]);
 
   expect(getReplyContent(replies[2], body)).toStrictEqual({
@@ -171,12 +180,16 @@ test('it fails the link when a write returned no note ID', () => {
       text: 'Both notes are written.',
       notebook: { title: 'Boiler', body: 'Trips.', privateTitle: 'Diary', privateBody: 'Snow.' },
     },
-    0,
+    { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([
     { name: 'notebook_write', input: { title: 'Boiler' }, result: '{"noteID":"nte_a1"}' },
-    { name: 'notebook_write', input: { title: 'Diary' }, result: 'refused: ask the user' },
+    {
+      name: 'notebook_write',
+      input: { title: 'Diary', isPrivate: true },
+      result: 'refused: ask the user',
+    },
   ]);
 
   expect(() => getReplyContent(replies[2], body)).toThrow(/no written note "Diary"/u);
@@ -185,7 +198,7 @@ test('it fails the link when a write returned no note ID', () => {
 test('it retires the one note, and forgets the other at the version it read', () => {
   const replies = buildScriptedReplies(
     { text: 'The forget waits for you.', retireNote: 'nte_a1', forgetNote: 'nte_b2' },
-    0,
+    { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([
@@ -203,7 +216,7 @@ test('it retires the one note, and forgets the other at the version it read', ()
 test('it reads each skill before the reply', () => {
   const replies = buildScriptedReplies(
     { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },
-    0,
+    { nowMs: () => 0 },
   );
 
   expect(replies).toStrictEqual([
@@ -219,7 +232,7 @@ test('it runs a program, and sends the first file that the run wrote', () => {
       text: 'Here is the chart.',
       codeRun: { language: 'bash', program: 'echo 1 > out/a.txt', send: true },
     },
-    0,
+    { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([

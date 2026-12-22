@@ -90,6 +90,7 @@ function setupTest() {
   };
 
   const ctx = {
+    target: 'local',
     endpoints: { cli: '/opt/nixie/cli.ts', db: '/var/lib/nixie/nixie.db' },
     exec,
     drivers: { browser, http },

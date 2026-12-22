@@ -48,7 +48,6 @@ minimumReleaseAgeExcludes = [
   "@wringer/gunshi",
   "@wringer/http",
   "@wringer/stream",
-  "@wringer/terminal",
   "@zgeoff/agent-hooks",
   "@zgeoff/bun-test-extended",
   "@zgeoff/bun-test-react",

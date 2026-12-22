@@ -2,10 +2,11 @@ import type { BrowserClient } from '@wringer/browser';
 import type { DriveContext } from '@wringer/core';
 import { WringerError } from '@wringer/core';
 import { monotonicClock } from './constants.ts';
+import { runBrowserReset } from './run-browser-reset.ts';
 import { runEnrolCode } from './run-enrol-code.ts';
 import type { WaitClock } from './types.ts';
 
-interface EnrolFormContext extends Pick<DriveContext, 'endpoints' | 'exec'> {
+interface EnrolFormContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
   readonly drivers: {
     readonly browser: Pick<BrowserClient, 'type' | 'click' | 'hover'>;
   };
@@ -15,15 +16,21 @@ interface EnrolFormRequest {
   readonly device: string;
 }
 
+interface EnrolFormPorts {
+  readonly clock: WaitClock;
+  readonly runBrowserReset: (target: string) => Promise<void>;
+}
+
+const processPorts: EnrolFormPorts = { clock: monotonicClock, runBrowserReset };
 const codeField = { role: 'textbox', name: 'Enrolment code' } as const;
 
-// A repo command cannot add the code to the run's secrets, so nothing may scrub it: the wait hovers
-// the next page's element, which keeps no evidence, and a failure clears the field before a later
-// command can snapshot it.
+// Nothing scrubs the code, because a repo command can't add it to the run's secrets. So the wait
+// hovers, which keeps no evidence, and a failure clears the field, or the whole browser once the
+// command is past its deadline.
 export async function runEnrolForm(
   ctx: EnrolFormContext,
   request: EnrolFormRequest,
-  clock: WaitClock = monotonicClock,
+  ports: EnrolFormPorts = processPorts,
 ): Promise<EnrolFormRequest> {
   const browser = ctx.drivers.browser;
 
@@ -35,9 +42,13 @@ export async function runEnrolForm(
     await browser.type({ ...codeField, value: enrol.code });
     await browser.click({ role: 'button', name: 'Enrol' });
 
-    await waitForNextPage(browser, clock);
+    await waitForNextPage(browser, ports.clock);
   } catch (error) {
-    await browser.type({ ...codeField, value: '' }).catch(() => null);
+    const [cleared] = await Promise.allSettled([browser.type({ ...codeField, value: '' })]);
+
+    if (cleared.status === 'rejected') {
+      await ports.runBrowserReset(ctx.target);
+    }
 
     throw toCodeFreeError(error, enrol.code);
   }

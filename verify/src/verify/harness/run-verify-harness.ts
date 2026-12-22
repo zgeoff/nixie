@@ -5,6 +5,7 @@ import { ignoreRejection } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
+import { hasText } from './has-text.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { serveControl } from './serve-control.ts';
 import { spawnNixie } from './spawn-nixie.ts';
@@ -84,7 +85,9 @@ export async function runVerifyHarness(): Promise<void> {
   const control = serveControl({
     isNixieRunning: () => running.isRunning,
     addReply: (reply) => {
-      const replies = buildScriptedReplies(reply, Date.now() + nixie.readSkippedMs());
+      const replies = buildScriptedReplies(reply, {
+        nowMs: () => Date.now() + nixie.readSkippedMs(),
+      });
 
       model.addReplies(...replies);
 
@@ -159,7 +162,7 @@ async function countModelRequests(model: ScriptedModel, text: string): Promise<n
   const deadlineMs = Date.now() + modelWaitMs;
 
   for (;;) {
-    const count = model.requests.filter((body) => JSON.stringify(body).includes(text)).length;
+    const count = model.requests.filter((body) => hasText(body, text)).length;
 
     if (count > 0 || Date.now() >= deadlineMs) {
       return count;
