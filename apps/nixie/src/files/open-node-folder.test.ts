@@ -111,10 +111,13 @@ test('it flushes the folder above one that was already there, whose name a stopp
   ]);
 });
 
-test('it writes a file into a folder whose parent it may not read', async () => {
+test.each([
+  { title: 'was already there', made: 'bytes' },
+  { title: 'it makes', made: '.' },
+])('it writes a file into a folder that $title, under a parent it may not read', async (row) => {
   const ctx = setupTest();
 
-  mkdirSync(ctx.bytesPath);
+  mkdirSync(join(ctx.path, row.made), { recursive: true });
   chmodSync(ctx.path, 0o311);
 
   const saved = await toSettledResult(ctx.storage.write('fle-1', Uint8Array.from([1])));

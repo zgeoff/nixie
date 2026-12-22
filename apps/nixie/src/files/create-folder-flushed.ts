@@ -16,15 +16,12 @@ export async function createFolderFlushed(
   if (!existsSync(folder)) {
     await createFolderFlushed(parent, flushFolder);
     await mkdir(folder, { recursive: true });
-    await flushFolder(parent);
-
-    return;
   }
 
   try {
     await flushFolder(parent);
   } catch (error) {
-    // Someone else made a folder whose parent nixie may not read, and nixie can still use it.
+    // nixie may not read the parent, and can still use the folder in it.
     if (!isRefused(error)) {
       throw error;
     }
