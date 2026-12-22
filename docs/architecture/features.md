@@ -66,20 +66,20 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   latest question it raised, its state and the input its record holds, with each secret field as its
   digest and a forgotten input as erased. Another feature's operation throws.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
-  one of its payloads or attachments, or wrote or opened an event that copies it. It also counts
-  each subject that an action read with `readOwnActions` drew on. A refused or failed result counts
-  only what the action read. A forget of the subject also erases each result drawn from it, with any
-  answer's copy, and leaves a result drawn only from the feature's own tables.
+  one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
+  event that copies it. It also counts each subject that an action read with `readOwnActions` drew
+  on. A refused or failed result counts only what the action read. A forget of the subject also
+  erases the results drawn from it. It leaves a result drawn only from the feature's own tables.
 - Expect a forget to cut off an action still running when the forget commits. When the action's
   cause holds an erased subject, the kernel aborts the prepare's signal once. When the action read
   one, the kernel keeps no result at commit. Either way the action ends failed, the cause records no
   stop, and its next action runs. A forget never cuts off the action whose apply runs it.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
-- Show in `describe` every field the user's answer depends on. The kernel draws it again when the
-  user answers, and answers `stale` when it changed, so the user never approves something they
-  didn't see. Set `basis` for a change no field shows. Return words for an item that is gone,
-  because activity keeps a new drawing once `apply` forgets one that `describe` read.
+- Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
+  when the user answers a question, and answers `stale` when the drawing changed, so the user never
+  approves something they didn't see. Set `basis` for a change that no field shows. Return words for
+  an item that is gone, because activity keeps a new drawing if `apply` forgets one `describe` read.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild
   from the log gives the same rows.
