@@ -5,6 +5,7 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { FailureSentence } from './failure-sentence.tsx';
+import { useEachMinute } from './use-each-minute.ts';
 
 // Each thing nixie does in the background that keeps failing, whether or not it has failed for long
 // enough to show on every page.
@@ -12,6 +13,16 @@ export function FailuresPage(): ReactNode {
   const nixie = useNixieClient();
   const status = useQuery(buildActQuery(nixie, 'kernel.status', {}));
   const failing = status.data?.failing ?? [];
+
+  // A try that fails for a new reason writes no event, so the page in view reads the list again.
+  // An index that stopped is never tried again, so its reason stays.
+  useEachMinute(() => {
+    const canChange = failing.some((entry) => entry.untilRestart !== true);
+
+    if (canChange && globalThis.document.visibilityState === 'visible') {
+      void status.refetch();
+    }
+  });
 
   return (
     <main className={pageStyles.page}>

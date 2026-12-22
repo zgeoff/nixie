@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { render } from '../test-utils/render.tsx';
 import { FailuresPage } from './failures-page.tsx';
 
@@ -99,4 +100,70 @@ test('it shows a failure and its recovery on an open page, with no reload', asyn
   await rendered.findByText('Nothing keeps failing.');
 
   expect(row).not.toBeInTheDocument();
+});
+
+test('it shows the latest reason of a worker within a minute, though no event tells of it', async () => {
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
+      leftOut: [],
+    },
+  });
+
+  const rendered = render(<FailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/the disk is full/u);
+
+  stub.updateValue('kernel.status', {
+    holds: [],
+    failing: [{ worker: 'kernel.due', times: 3, sinceMs: 0, reason: 'the key is lost' }],
+    leftOut: [],
+  });
+
+  act(() => {
+    timer.advance(60_000);
+  });
+
+  const row = await rendered.findByText(/the key is lost/u);
+
+  expect(row).not.toHaveTextContent('the disk is full');
+});
+
+test('it reads nothing again each minute while nothing on the list can change its reason', async () => {
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.status': {
+      holds: [],
+      failing: [
+        {
+          worker: 'garden-beds',
+          times: 1,
+          sinceMs: 0,
+          reason: 'the index is full',
+          untilRestart: true,
+        },
+      ],
+      leftOut: [],
+    },
+  });
+
+  const rendered = render(<FailuresPage />, {
+    nixie: { ...stub.nixie, startTimer: timer.startTimer },
+  });
+
+  await rendered.findByText(/the index is full/u);
+
+  await act(async () => {
+    timer.advance(60_000);
+
+    await Promise.resolve();
+  });
+
+  expect(stub.calls).toStrictEqual([{ operation: 'kernel.status', input: {} }]);
 });

@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PauseBanner } from '../shell/pause-banner.tsx';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { FailureNotice } from './failure-notice.tsx';
-import { FailuresPage } from './failures-page.tsx';
 
 test('it comes once a failure is 10 minutes old, with no new read of nixie, and opens the list', async () => {
   const user = userEvent.setup();
@@ -22,7 +22,7 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie, and 
 
   const rendered = renderWithRouter(
     <>
-      <FailuresPage />
+      <PauseBanner />
       <FailureNotice />
     </>,
     {
@@ -31,7 +31,7 @@ test('it comes once a failure is 10 minutes old, with no new read of nixie, and 
     },
   );
 
-  await rendered.findByText(/kernel\.due keeps failing/u);
+  await rendered.findByRole('button', { name: 'Pause nixie' });
 
   const early = rendered.queryByRole('status');
 
