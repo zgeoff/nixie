@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFolderStorage } from '@heynixie/files';
 import { openNodeFolder } from './open-node-folder.ts';
+import { writeFolderFlushed } from './write-folder-flushed.ts';
 
 function setupTest() {
   const path = mkdtempSync(join(tmpdir(), 'nixie-folder-'));
@@ -16,6 +17,7 @@ function setupTest() {
   const folder = openNodeFolder(bytesPath);
 
   return {
+    path,
     folder,
     storage: createFolderStorage(folder),
 
@@ -67,4 +69,32 @@ test('it removes a file and the part of it that a stopped write left', async () 
   await ctx.storage.remove('fle-1');
 
   expect(ctx.readNames()).toStrictEqual([]);
+});
+
+test('it flushes the folders it made, then the folder once a file has its name, before the write returns', async () => {
+  const ctx = setupTest();
+  const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
+
+  const folder = openNodeFolder(join(ctx.path, 'kept', 'bytes'), async (path) => {
+    const names = readdirSync(path);
+
+    await writeFolderFlushed(path);
+
+    flushed.push({ folder: path, names });
+  });
+
+  const storage = createFolderStorage(folder);
+
+  await storage.write('fle-1', Uint8Array.from([1]));
+  await storage.write('fle-2', Uint8Array.from([2]));
+
+  expect(flushed).toStrictEqual([
+    { folder: join(ctx.path, 'kept'), names: ['bytes'] },
+    { folder: ctx.path, names: ['kept'] },
+    { folder: join(ctx.path, 'kept', 'bytes'), names: ['fle-1'] },
+    {
+      folder: join(ctx.path, 'kept', 'bytes'),
+      names: expect.toIncludeSameMembers(['fle-1', 'fle-2']),
+    },
+  ]);
 });

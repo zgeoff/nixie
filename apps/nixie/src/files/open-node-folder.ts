@@ -1,13 +1,19 @@
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Folder } from '@heynixie/files';
+import { createFolderFlushed } from './create-folder-flushed.ts';
+import { writeFolderFlushed } from './write-folder-flushed.ts';
 
-// The folder on this machine's disk that the files' sealed bytes go in. A write reaches the disk
-// before it returns, so a rename after it never names a file the disk lost.
-export function openNodeFolder(path: string): Folder {
+// The folder on this machine's disk that the files' sealed bytes go in. A write returns once the
+// file's bytes are on the disk, and a rename once its new name is, so a power cut takes no file that
+// the log says is saved. A test passes a stand-in for flushFolder to see when it is called.
+export function openNodeFolder(
+  path: string,
+  flushFolder: typeof writeFolderFlushed = writeFolderFlushed,
+): Folder {
   return {
     writeFlushed: async (name, bytes) => {
-      await mkdir(path, { recursive: true });
+      await createFolderFlushed(path, flushFolder);
 
       const handle = await open(join(path, name), 'w');
 
@@ -18,7 +24,10 @@ export function openNodeFolder(path: string): Folder {
         await handle.close();
       }
     },
-    rename: (from, to) => rename(join(path, from), join(path, to)),
+    rename: async (from, to) => {
+      await rename(join(path, from), join(path, to));
+      await flushFolder(path);
+    },
     read: async (name) => {
       try {
         const bytes = await readFile(join(path, name));

@@ -1,12 +1,18 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, open, readdir, rename } from 'node:fs/promises';
+import { copyFile, open, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createFolderFlushed } from '../files/create-folder-flushed.ts';
+import { writeFolderFlushed } from '../files/write-folder-flushed.ts';
 
 // Adds each whole file of a backup's files that the files' folder lacks, and never replaces or
-// removes a file there. Each goes in beside its name as .partial, reaches the disk, and is renamed,
-// as the folder storage writes, so a kill leaves the whole file or none under its name.
-export async function writeMissingFiles(from: string, to: string): Promise<void> {
-  await mkdir(to, { recursive: true });
+// removes one there. Each goes in as .partial, reaches the disk and is renamed, so a kill leaves the
+// whole file or none under its name. The names are on the disk once this returns.
+export async function writeMissingFiles(
+  from: string,
+  to: string,
+  flushFolder: typeof writeFolderFlushed = writeFolderFlushed,
+): Promise<void> {
+  await createFolderFlushed(to, flushFolder);
 
   const entries = await readdir(from, { withFileTypes: true });
 
@@ -31,4 +37,6 @@ export async function writeMissingFiles(from: string, to: string): Promise<void>
 
     await rename(partial, target);
   }
+
+  await flushFolder(to);
 }
