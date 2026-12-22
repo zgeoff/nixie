@@ -3,8 +3,9 @@
 Back up the store before you move nixie to another disk, and on a schedule you choose. After you
 forget something, [replace your older backups](#after-a-forget), because they still hold it. Run
 each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
-`nixie start`. When a command can't go on, it prints `refused <reason>:` and the cause, and most
-refusals then say what to do.
+`nixie start`. The trial restore in [After a forget](#after-a-forget) is the exception, and uses a
+data path and a files folder of its own. When a command can't go on, it prints `refused <reason>:`
+and the cause, and most refusals then say what to do.
 
 ## Back up
 
@@ -94,16 +95,19 @@ backups yourself:
 
    Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.
 
-4. Start nixie on the restored store, with no model and no port, and with `NIXIE_ROOT_KEY_PATH` as
-   `nixie start` has it. Your live nixie can keep running:
+4. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
+   your live settings, so the trial runs no model and serves no port. Your live nixie can keep
+   running. Give your live `NIXIE_ROOT_KEY_PATH` as `<root_key_path>`:
 
    ```bash
-   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     NIXIE_MODEL_API= NIXIE_PORT= nixie start
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie start
    ```
 
    Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
-   When the command prints `refused` instead, keep your older backups, and make another new one.
+   When the command ends with any other line, keep your older backups. Fix what that line names,
+   delete `<trial_folder>`, and start again from step 1 with another new backup.
 
 5. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
    of your store and its keys.
