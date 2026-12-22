@@ -64,6 +64,7 @@ afterEach(() => {
   mockLive.reset();
   browserCookies.clear();
   globalThis.localStorage.clear();
+  globalThis.sessionStorage.clear();
 
   globalThis.indexedDB = new IDBFactory();
 

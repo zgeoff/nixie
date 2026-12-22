@@ -6,8 +6,7 @@ import { readQueryRows } from '../read-query-rows';
 import type { Migration } from '../types';
 
 // Rows such as the conversation's task row hold the sequences of these records, so each record
-// stays in its place with its content gone. The release before reads the result, so the oldest
-// reader stays.
+// stays in its place with its content gone.
 export const surroundingsPurgeMigration: Migration = {
   name: 'purge the records that say whether the user has company',
   up: async (tx) => {
