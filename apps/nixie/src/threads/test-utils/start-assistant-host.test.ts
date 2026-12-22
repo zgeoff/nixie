@@ -581,13 +581,13 @@ test('it takes a late result out of the transcript a year on, from a copy that a
   await ctx.pass(366 * 86_400_000);
   await ctx.post({ text: 'Hello again.' });
 
+  const after = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  const log = await ctx.readLogText();
+
   expect({
-    before,
-    after: JSON.stringify(ctx.requests.at(-1)?.messages),
-    log: await ctx.readLogText(),
-  }).toStrictEqual({
-    before: expect.stringContaining('yard.fetch settled'),
-    after: expect.not.stringContaining('yard.fetch settled'),
-    log: expect.not.stringContaining('yard.fetch settled'),
-  });
+    before: before.includes('yard.fetch settled'),
+    after: after.includes('yard.fetch settled'),
+    log: log.includes('yard.fetch settled'),
+  }).toStrictEqual({ before: true, after: false, log: false });
 });
