@@ -16,8 +16,9 @@ export const outsideWaitCases: readonly StoreCase[] = [
       const writing = ctx.store.withWriteTransaction(async (tx) => {
         await seedItems(demoOwner.toTables(tx), { id: 'item-1', label: 'kettle' });
 
+        // Long enough that a slow machine never ends the wait before the store looks for one.
         await new Promise((resolve) => {
-          setTimeout(resolve, 1);
+          setTimeout(resolve, 60_000);
         });
       });
 
@@ -75,7 +76,7 @@ export const outsideWaitCases: readonly StoreCase[] = [
           await seedItems(demoOwner.toTables(inner), { id: 'item-2', label: 'teapot' });
 
           await new Promise((resolve) => {
-            setTimeout(resolve, 1);
+            setTimeout(resolve, 60_000);
           });
         });
       });
