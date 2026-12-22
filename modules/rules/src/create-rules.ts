@@ -480,7 +480,7 @@ export function createRules(options: RulesOptions) {
       const known = readKnown();
 
       const places = await readPlaces(tx.wired, input.impact.destinations, readPlaceLists());
-      const uses = await readUses(tx.wired, input.impact.uses ?? [], chosen.readShortID);
+      const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
 
       const action = toRuledAction(input, chosen.readZone(), { places, uses });
       const condition = toConditionInput(action);

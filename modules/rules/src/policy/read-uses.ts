@@ -1,16 +1,10 @@
-import type { SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
 import type { RuledUse } from '../types.ts';
 
-export type ReadShortID = (subject: SubjectRef, wired: WiredRead) => Promise<string | null>;
-
-// Each thing an action uses, by the short ID a rule names it with, read in the policy's own
-// transaction.
+// Each thing an action uses, by the short ID a rule names it with.
 export function readUses(
-  wired: WiredRead,
   uses: readonly SubjectRef[],
-  readShortID: ReadShortID,
+  readShortID: (subject: SubjectRef) => Promise<string | null>,
 ): Promise<readonly RuledUse[]> {
-  return Promise.all(
-    uses.map(async (used) => ({ type: used.type, id: await readShortID(used, wired) })),
-  );
+  return Promise.all(uses.map(async (used) => ({ type: used.type, id: await readShortID(used) })));
 }

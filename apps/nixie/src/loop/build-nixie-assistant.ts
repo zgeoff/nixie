@@ -157,9 +157,6 @@ export function buildNixieAssistant(
     // Opens the conversation's thread when nothing has yet.
     openConversation: built.chatting.open,
 
-    // Readable once the host has started, which is before any action meets the policy.
-    readShortID: built.surfaceOptions.shortIDs.readShortID,
-
     // The tools a task may hold, which an import checks each carried task against.
     taskToolNames: tools.map((tool) => tool.name),
 

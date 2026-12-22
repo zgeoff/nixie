@@ -560,7 +560,13 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly readPort: <Args extends readonly unknown[], R>(
     impl: (tx: ReadTx<S>, ...args: Args) => Promise<R>,
   ) => WiredReadPort<Args, R>;
-  readonly policy: (impl: (input: PolicyInput, tx: ReadTx<S>) => Promise<Ruling>) => Policy;
+  readonly policy: (impl: (input: PolicyInput, tx: PolicyTx<S>) => Promise<Ruling>) => Policy;
+}
+
+// The policy's own transaction. No other transaction reads a short ID: a rule names a used thing by
+// the short ID you see, while a feature sees only full IDs.
+interface PolicyTx<S extends Scope> extends ReadTx<S> {
+  readonly readShortID: (subject: SubjectRef) => Promise<string | null>;
 }
 
 export interface KitBinding<S extends Scope> {
@@ -569,6 +575,7 @@ export interface KitBinding<S extends Scope> {
     work: (tx: WriteTx<S>) => Promise<R | Declined<R>>,
   ) => Promise<R>;
   readonly enterRead: (wired: WiredRead) => ReadTx<S>;
+  readonly enterPolicy: (wired: WiredRead) => PolicyTx<S>;
 }
 
 export type WiredPort<Args extends readonly unknown[], R> = (

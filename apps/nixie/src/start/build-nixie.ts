@@ -131,7 +131,6 @@ export function assembleNixie(
         () => parts.zone,
         () => listOperations(features, services),
         {
-          readShortID: built.assistant.readShortID,
           isBrought: (operation) =>
             features.some((installed) =>
               (installed.features?.() ?? []).some((brought) =>

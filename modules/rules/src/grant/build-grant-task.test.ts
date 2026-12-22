@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done, listOperations } from '@heynixie/kernel';
-import type { ShortIDs } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -63,7 +62,6 @@ async function setupTest() {
 
   const features = [rules.feature, garden, web] as const;
   const services = [buildSubjectsService('tasks', ['task', 'run'])];
-  const started: { shortIDs: ShortIDs | null } = { shortIDs: null };
 
   const testHost = await startTestHost({
     features,
@@ -76,11 +74,6 @@ async function setupTest() {
       you: 'owner',
       readZone: () => 'UTC',
       operations: () => listOperations(features, services),
-      readShortID: (subject, wired) => {
-        invariant(started.shortIDs !== null, 'the policy ran before the host started');
-
-        return started.shortIDs.readShortID(subject, wired);
-      },
       isBrought: () => false,
       isFreshTap: () => false,
       widensAccess: 'ask',
@@ -91,8 +84,6 @@ async function setupTest() {
     }),
     startMs: Date.UTC(2031, 2, 3),
   });
-
-  started.shortIDs = testHost.host.shortIDs;
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.answer',

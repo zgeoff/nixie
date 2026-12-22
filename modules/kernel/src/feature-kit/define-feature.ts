@@ -94,7 +94,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       (impl) =>
       (wired, ...args) =>
         impl(readBinding().enterRead(wired), ...args),
-    policy: (impl) => (wired, input) => impl(input, readBinding().enterRead(wired)),
+    policy: (impl) => (wired, input) => impl(input, readBinding().enterPolicy(wired)),
   };
 }
 

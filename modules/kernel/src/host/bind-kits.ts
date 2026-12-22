@@ -58,9 +58,16 @@ function buildKitBinding(feature: string, deps: KitBindingDeps): KitBinding<AnyS
   const scopeOf = (wired: WiredRead): FeatureTxScope =>
     buildPortScope(feature, deps, deps.env.wired.readFacts(wired));
 
+  const enterRead = (wired: WiredRead) =>
+    buildFeatureReadTx(deps.env.wired.readRead(wired), scopeOf(wired));
+
   return {
     runPort: (wired, work) => runPortWork(deps.env.wired.readWrite(wired), scopeOf(wired), work),
-    enterRead: (wired) => buildFeatureReadTx(deps.env.wired.readRead(wired), scopeOf(wired)),
+    enterRead,
+    enterPolicy: (wired) => ({
+      ...enterRead(wired),
+      readShortID: (subject) => deps.log.readShortID(deps.env.wired.readRead(wired), subject),
+    }),
   };
 }
 
@@ -104,9 +111,9 @@ function buildServiceBinding(
   service: string,
   access: ServiceAccess,
   binding: KitBinding<AnyScope>,
-): KitBinding<AnyScope> {
+): Pick<KitBinding<AnyScope>, 'runPort' | 'enterRead'> {
   return access === 'feature-code'
-    ? binding
+    ? { runPort: binding.runPort, enterRead: binding.enterRead }
     : {
         runPort: (wired, work) =>
           binding.runPort(wired, (tx) => work(buildNarrowTx(service, tx, access.write))),

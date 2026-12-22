@@ -64,7 +64,6 @@ async function setupTest() {
         () => 'UTC',
         () => listOperations(features),
         {
-          readShortID: () => Promise.resolve(null),
           isBrought: () => false,
         },
       ),
