@@ -377,7 +377,7 @@ test('it leaves no file when nixie stops once the file is in place and before th
     answer: {
       kind: 'refused',
       reason: 'failed',
-      detail: 'nixie stopped before the export ended, so it left no file',
+      detail: `nixie stopped before the export ended. Check ${ctx.path} before you retry`,
     },
     names: [],
   });
@@ -424,7 +424,7 @@ test('it leaves no file and no partial file when nixie stops during the export',
     answer: {
       kind: 'refused',
       reason: 'failed',
-      detail: 'nixie stopped before the export ended, so it left no file',
+      detail: `nixie stopped before the export ended. Check ${ctx.path} before you retry`,
     },
     names: [],
   });

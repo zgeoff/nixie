@@ -54,7 +54,7 @@ function collectScrubbedKeys(
     let name = text;
 
     for (let count = 2; taken.has(name); count += 1) {
-      name = `${text} ${String(count)}`;
+      name = scrubText(`${text} ${String(count)}`);
     }
 
     taken.add(name);

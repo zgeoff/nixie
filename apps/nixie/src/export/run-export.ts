@@ -48,7 +48,7 @@ function formatOutcome(
     ])
     .with({ kind: 'failed' }, (failed) => [`refused failed: nixie answered ${failed.detail}`])
     .with({ kind: 'cut-off' }, (cut) => [
-      `refused cut-off: nixie stopped answering before the export ended: ${cut.detail}; a nixie that stops leaves no file, so start nixie and run nixie export again`,
+      `refused cut-off: nixie stopped answering before the export ended: ${cut.detail}. Check ${path} before you retry`,
     ])
     .with({ kind: 'unfinished' }, () => [
       `refused unfinished: nixie took the export on, and still runs it; ${path} is the whole export once it exists, so look for it later`,

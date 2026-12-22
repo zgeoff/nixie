@@ -589,14 +589,17 @@ test('it exports the log of a running nixie to a new file', async () => {
   });
 });
 
-test('it refuses to export into the web folder, which nixie serves to anyone who can reach it', async () => {
+test.each([
+  ['with a listener', { NIXIE_PORT: '0' }],
+  ['before a listener is enabled', {}],
+])('it refuses to export into the web folder %s', async (_case, listen) => {
   const ctx = setupTest();
   const webDir = join(ctx.folder, 'web');
 
   mkdirSync(join(webDir, 'assets'), { recursive: true });
 
   await ctx.writeInstalledStore();
-  await ctx.startRunning({ NIXIE_PORT: '0', NIXIE_WEB_DIR: webDir });
+  await ctx.startRunning({ ...listen, NIXIE_WEB_DIR: webDir });
 
   const path = join(webDir, 'assets', 'log.db');
 
@@ -604,7 +607,7 @@ test('it refuses to export into the web folder, which nixie serves to anyone who
 
   expect({ code, line: ctx.lines.at(-1), names: ctx.readFiles('web/assets') }).toStrictEqual({
     code: 1,
-    line: `refused path-reserved: ${path} is in ${webDir}, which nixie serves with no sign-in; name a file outside it`,
+    line: `refused path-reserved: ${path} is in ${webDir}, which nixie can serve with no sign-in. Name a file outside it`,
     names: [],
   });
 });

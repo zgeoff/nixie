@@ -84,7 +84,9 @@ export function buildExportLog(kit: FeatureKit<LogScope>, options: LogExportOpti
       }
 
       if (!prepared.held.keep()) {
-        throw new Error('nixie stopped before the export ended, so it left no file');
+        throw new Error(
+          `nixie stopped before the export ended. Check ${input.path} before you retry`,
+        );
       }
 
       return done({ path: input.path, ...prepared.counts });

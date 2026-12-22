@@ -101,46 +101,52 @@ test("it converts a v1 deny through rules.change as the owner, naming the staged
   });
 });
 
-test("it writes a v1 deny on sends and exports as the assistant's rule and the host's, and accounts for one row", async () => {
-  const ctx = setupTest(
-    buildMockV1RuleSource([{ id: 'stay-in', outcome: 'deny', effects: ['send', 'export'] }]),
-  );
+test.each([
+  ['a short name', 'stay-in', 'stay-in (log export)'],
+  ['a name at the limit', 'a'.repeat(120), `${'a'.repeat(107)} (log export)`],
+])(
+  'it writes a v1 deny with %s for both actors and accounts for one row',
+  async (_case, name, exportName) => {
+    const ctx = setupTest(
+      buildMockV1RuleSource([{ id: name, outcome: 'deny', effects: ['send', 'export'] }]),
+    );
 
-  await ctx.importer.run(ctx.source, ctx.staged);
+    await ctx.importer.run(ctx.source, ctx.staged);
 
-  const report = await ctx.importer.convert?.(ctx.source, ctx.session);
+    const report = await ctx.importer.convert?.(ctx.source, ctx.session);
 
-  expect({ report, inputs: ctx.acted.map((act) => act.input) }).toStrictEqual({
-    report: {
-      applied: [{ what: 'v1 rule stay-in', detail: expect.stringContaining('nixie export') }],
-      pending: [],
-      unrepresentable: [],
-      accounted: {
-        rules: { kind: 'rows', imported: 1, skipped: 0, pending: 0, unrepresentable: 0 },
-      },
-    },
-    inputs: [
-      {
-        kind: 'write',
-        body: {
-          name: 'stay-in',
-          ruling: 'deny',
-          actors: ['assistant-1'],
-          effects: ['mail.send'],
+    expect({ report, inputs: ctx.acted.map((act) => act.input) }).toStrictEqual({
+      report: {
+        applied: [{ what: `v1 rule ${name}`, detail: expect.stringContaining('nixie export') }],
+        pending: [],
+        unrepresentable: [],
+        accounted: {
+          rules: { kind: 'rows', imported: 1, skipped: 0, pending: 0, unrepresentable: 0 },
         },
       },
-      {
-        kind: 'write',
-        body: {
-          name: 'stay-in (log export)',
-          ruling: 'deny',
-          actors: ['host-1'],
-          effects: ['log.export'],
+      inputs: [
+        {
+          kind: 'write',
+          body: {
+            name,
+            ruling: 'deny',
+            actors: ['assistant-1'],
+            effects: ['mail.send'],
+          },
         },
-      },
-    ],
-  });
-});
+        {
+          kind: 'write',
+          body: {
+            name: exportName,
+            ruling: 'deny',
+            actors: ['host-1'],
+            effects: ['log.export'],
+          },
+        },
+      ],
+    });
+  },
+);
 
 test('it runs without writing, and accounts for the rule rows it converts nothing from', async () => {
   const ctx = setupTest(

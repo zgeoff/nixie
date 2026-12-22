@@ -23,9 +23,9 @@ export type CreateNewFile = (
   mode: number,
 ) => Promise<Pick<FileHandle, 'chmod' | 'close'>>;
 
+// The caller can try to remove a written file if its own work fails. A file someone changed or
+// replaced stays in place.
 export type ExportFileResult =
-  // The remove takes the file away before it returns, for a caller whose own work then fails. It
-  // leaves a file that someone changed or put there since.
   | { readonly kind: 'written'; readonly remove: () => void }
 
   // Something is at the path, or at the .partial name beside it.
@@ -55,30 +55,30 @@ export async function writeExportFile(
       : { kind: 'unwritable', detail: String(error) };
   }
 
-  const placed = { isLinked: false };
+  const placed: { remove: (() => void) | null } = { remove: null };
 
   try {
     await writeRows(partial, request);
     await syncPath(partial);
 
+    const remove = makeRemove(request.path, readIdentity(partial));
+
     request.signal.throwIfAborted();
 
     await runWrite(() => link(partial, request.path));
 
-    placed.isLinked = true;
+    placed.remove = remove;
 
     await rm(partial);
     await syncPath(dirname(request.path));
 
     request.signal.throwIfAborted();
 
-    return { kind: 'written', remove: makeRemove(request.path) };
+    return { kind: 'written', remove };
   } catch (error) {
-    await rm(partial, { force: true });
+    placed.remove?.();
 
-    if (placed.isLinked) {
-      await rm(request.path, { force: true });
-    }
+    await rm(partial, { force: true });
 
     if (!(error instanceof UnwritableError)) {
       throw error;
@@ -192,9 +192,7 @@ async function syncPath(path: string): Promise<void> {
   });
 }
 
-function makeRemove(path: string): () => void {
-  const written = readIdentity(path);
-
+function makeRemove(path: string, written: string): () => void {
   return () => {
     try {
       if (readIdentity(path) === written) {

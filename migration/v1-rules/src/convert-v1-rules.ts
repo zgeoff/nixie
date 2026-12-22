@@ -1,4 +1,4 @@
-import { changeInputSchema } from '@heynixie/rules';
+import { changeInputSchema, ruleBodySchema } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildExportDeny } from './build-export-deny.ts';
@@ -209,8 +209,12 @@ function buildRuleRead(
     return built;
   }
 
-  // Two rules never share a name, so the host's takes another beside the assistant's.
-  const exportName = built.kind === 'rule' ? `${id} (log export)` : id;
+  const suffix = ' (log export)';
+  const nameLimit = ruleBodySchema.shape.name.maxLength ?? id.length + suffix.length;
+
+  const exportName =
+    built.kind === 'rule' ? `${id.slice(0, nameLimit - suffix.length)}${suffix}` : id;
+
   const exportDeny = buildExportDeny(exportName, v1, context);
 
   if (built.kind === 'never') {

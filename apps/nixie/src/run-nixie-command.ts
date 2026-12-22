@@ -171,7 +171,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   const exitCode = await (command === 'install'
     ? runInstall(io, picked.settings, deps)
-    : runStart(io, picked.settings, deps));
+    : runStart(io, { ...picked.settings, webDir: settings.NIXIE_WEB_DIR ?? null }, deps));
 
   return exitCode;
 }
@@ -282,7 +282,7 @@ async function runInstall(
 
 async function runStart(
   io: CommandIO,
-  settings: NixieSettings,
+  settings: NixieSettings & { readonly webDir: string | null },
   deps: NixieStartDeps,
 ): Promise<number> {
   // Hold the store before the model starts, so a refused store never reaches impd and a second

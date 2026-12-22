@@ -33,7 +33,7 @@ export async function runLogExport(
     .with({ kind: 'stopped' }, () => ({
       kind: 'refused',
       reason: 'failed',
-      detail: 'nixie stopped before the export ended, so it left no file',
+      detail: `nixie stopped before the export ended. Check ${path} before you retry`,
     }))
     .with(P._, (other) => {
       throw new Error(`log.export answered ${other.kind}`);

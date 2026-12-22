@@ -8,7 +8,7 @@ import { readStoreNames } from '../backup/read-store-names.ts';
 export interface LogFilePlaces {
   readonly dataPath: string;
 
-  // The folder of the web client's build, or null when nixie serves none.
+  // The configured web folder, even while the listener is off.
   readonly webDir: string | null;
 }
 
@@ -69,7 +69,7 @@ function readPathRefusal(path: string, places: LogFilePlaces): ExportRefusal | n
   if (webDir !== null && existsSync(webDir) && isInside(realPath, realpathSync(webDir))) {
     return {
       reason: 'path-reserved',
-      detail: `${path} is in ${webDir}, which nixie serves with no sign-in; name a file outside it`,
+      detail: `${path} is in ${webDir}, which nixie can serve with no sign-in. Name a file outside it`,
     };
   }
 

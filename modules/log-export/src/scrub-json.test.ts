@@ -39,3 +39,14 @@ test('it keeps a value that holds no secret as it is', () => {
 
   expect(scrubJSON(value, (text) => text)).toStrictEqual(value);
 });
+
+test('it scrubs the number that distinguishes two field names', () => {
+  const value = { 'gate 44715512': 'north bed', 'gate 4471-5512': 'south bed' };
+
+  expect(
+    scrubJSON(value, (text) => text.replaceAll(/4471-?5512|\b2\b/gu, '[secret removed]')),
+  ).toStrictEqual({
+    'gate [secret removed]': 'north bed',
+    'gate [secret removed] [secret removed]': 'south bed',
+  });
+});

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -14,6 +14,7 @@ function setupTest(hasWebDir = true) {
   writeFileSync(join(webDir, 'index.html'), '<p>client page</p>');
   writeFileSync(join(webDir, 'assets', 'app.js'), 'console.log("client")');
   writeFileSync(join(folder, 'secret.txt'), 'outside the web folder');
+  symlinkSync(folder, join(webDir, 'linked'));
 
   const api: Pick<HTTPTransport, 'answerRequest'> = {
     answerRequest: (request) =>
@@ -143,6 +144,7 @@ test.each([
   ['a built asset', '/assets/app.js', 'console.log("client")'],
   ['the root as the client page', '/', '<p>client page</p>'],
   ['a page path as the client page', '/conversation/today', '<p>client page</p>'],
+  ['a link outside the web folder as the client page', '/linked/secret.txt', '<p>client page</p>'],
   [
     'a path that climbs out of the web folder as the client page',
     '/assets/%2e%2e/%2e%2e/secret.txt',

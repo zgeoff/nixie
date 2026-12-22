@@ -144,7 +144,7 @@ test.each([
       kind: 'refused',
       refusal: {
         reason: 'path-reserved',
-        detail: `${path} is in ${ctx.webDir}, which nixie serves with no sign-in; name a file outside it`,
+        detail: `${path} is in ${ctx.webDir}, which nixie can serve with no sign-in. Name a file outside it`,
       },
     },
     writtenPaths: [],
