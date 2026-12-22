@@ -93,6 +93,23 @@ test.each([
   expect(ctx.readLastInput()).toContain(row.when);
 });
 
+test('it shows the model each trigger that its thread may wait for in the field that takes one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' });
+
+  await ctx.post({ text: 'Water the ferns at noon.' });
+
+  const create = ctx.requests[0]?.tools.find((tool) => tool.name === 'tasks_create');
+  const when = z.object({ when: z.unknown() }).parse(create?.inputSchema['properties']).when;
+
+  expect(JSON.stringify(when).match(/"const":"[^"]+"/gu)).toStrictEqual([
+    '"const":"conversation.quiet"',
+    '"const":"time.at"',
+    '"const":"time.repeats"',
+  ]);
+});
+
 test('it hands the model a message sent during a turn in the same turn', async () => {
   const ctx = await setupTest();
 

@@ -104,15 +104,16 @@ export async function startGarden(options: GardenOptions = {}) {
         return model.isSet ? chosen : null;
       },
       buildSurface: () => ({
-        tools: (holder) => ({
-          specs: () =>
-            holder.capability.list().map((listing) => ({
-              name: listing.toolName,
-              description: listing.description,
-              inputSchema: {},
-            })),
-          use: makeGardenUse(holder, hooks, facts.bedSuffix),
-        }),
+        readTools: () =>
+          Promise.resolve((holder) => ({
+            specs: () =>
+              holder.capability.list().map((listing) => ({
+                name: listing.toolName,
+                description: listing.description,
+                inputSchema: {},
+              })),
+            use: makeGardenUse(holder, hooks, facts.bedSuffix),
+          })),
         wordMessage: async (message, reader) => {
           await hooks.reading?.(reader);
 

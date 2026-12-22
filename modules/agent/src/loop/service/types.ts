@@ -37,7 +37,8 @@ export interface MessageReader {
 
 // What the model reads and does through, such as the regular tools.
 export interface AgentSurface {
-  readonly tools: ToolSurfaceFor;
+  // The tools of one of the feature's threads, read as each step begins.
+  readonly readTools: (wired: WiredRead, threadID: string) => Promise<ToolSurfaceFor>;
 
   // Words a message as the model reads it. One with nothing left to read has null text, and one the
   // thread itself said is from the assistant.

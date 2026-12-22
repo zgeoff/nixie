@@ -82,6 +82,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         const started = await read(async (wired) => ({
           system: await running.options.renderSystem(running.binding.enterRead(wired), threadID),
           sources: await options.readContext(wired, feature, threadID),
+          tools: await surface.readTools(wired, threadID),
         }));
 
         const reader: MessageReader = { threadID, findOperation: context.findOperation };
@@ -108,7 +109,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                   ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
                 };
           },
-          tools: surface.tools,
+          tools: started.tools,
           system: started.system,
           context: started.sources,
 
@@ -131,7 +132,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
         const thread = buildStepThread(step, running.options, {
           system: started.system,
-          tools: surface.tools,
+          tools: started.tools,
           hiddenOperations: contextOperations,
           wordMessage: (message) => surface.wordMessage(message, reader),
           readShortID: context.shortIDs.readShortID,

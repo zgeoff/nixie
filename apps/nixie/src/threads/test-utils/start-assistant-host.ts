@@ -238,7 +238,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         const surface = buildSurface(shortIDs);
 
         return {
-          tools: makeToolSurface(surface),
+          readTools: async (wired, threadID) => {
+            const triggers = await service.readTriggers(wired, threadID);
+
+            return makeToolSurface({ ...surface, triggers: () => triggers });
+          },
           wordMessage: makeMessageWording({
             surface,
             ownerName: 'your human',
