@@ -34,6 +34,7 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
               effects: ['notebook.write'],
               cause: ['tasks.run'],
               subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+              impact: { destinations: 'none' },
             },
           ],
         },

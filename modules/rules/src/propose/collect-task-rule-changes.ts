@@ -48,12 +48,8 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
     (rule): rule is StoredRule & { readonly body: RuleBody } => rule.body !== null,
   );
 
-  // an exception covers only the task's own operations, never the rule's other actions
-  const taskFields: MatchFields = {
-    effects: [...new Set(input.operations.flatMap((operation) => toEffects(operation)))],
-    cause: [input.runType],
-    subjects: [input.task],
-  };
+  // an exception covers only what the added allow could: the task's own operations, inside nixie
+  const taskFields: MatchFields = buildTaskFields(input, input.operations);
 
   const excepted = live.filter(
     (rule) =>
@@ -128,6 +124,17 @@ function buildProbe(input: TaskRuleInput, operation: TaskOperation): RuledAction
   };
 }
 
+function buildTaskFields(input: TaskRuleInput, operations: readonly TaskOperation[]): MatchFields {
+  return {
+    effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
+    cause: [input.runType],
+    subjects: [input.task],
+
+    // a task's yes never lets its action reach a place outside nixie
+    impact: { destinations: 'none' },
+  };
+}
+
 function toEffects(operation: TaskOperation): string[] {
   return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
 }
@@ -173,12 +180,7 @@ function buildAllowRule(input: TaskRuleInput, operations: readonly TaskOperation
   return {
     name: `tools of the task ${input.task.id}`,
     ruling: 'allow',
-    effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
-    cause: [input.runType],
-    subjects: [input.task],
-
-    // a task's yes never lets its action reach a place outside nixie
-    impact: { destinations: 'none' },
+    ...buildTaskFields(input, operations),
   };
 }
 

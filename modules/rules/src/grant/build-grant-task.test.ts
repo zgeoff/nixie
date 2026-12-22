@@ -5,6 +5,7 @@ import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
+import { buildTestFetch } from '../test-utils/build-test-fetch.ts';
 import type { RuleBody } from '../types.ts';
 import type { RuledTask } from './types.ts';
 
@@ -28,10 +29,13 @@ async function setupTest() {
     operations: { 'garden.sow': kit.operation(work), 'garden.dig': kit.operation(work) },
   });
 
+  const web = buildTestFetch({ moves: new Map(), contacted: [] });
+
   // The tasks that have not ended, each with what it was given by name.
   const open = new Map([
     ['tidy', ['garden.sow']],
     ['other', ['garden.sow']],
+    ['prices', ['web.open']],
     ['anything', []],
   ]);
 
@@ -53,7 +57,7 @@ async function setupTest() {
     },
   });
 
-  const features = [rules.feature, garden] as const;
+  const features = [rules.feature, garden, web] as const;
   const services = [buildSubjectsService('tasks', ['task', 'run'])];
   const started: { shortIDs: ShortIDs | null } = { shortIDs: null };
 
@@ -158,6 +162,22 @@ async function setupTest() {
 
       return result.kind;
     },
+    openPageIn: async (taskID: string, url: string) => {
+      const capability = testHost.host.capability(
+        { id: 'assistant', label: 'the assistant' },
+        ['web.open'],
+        {
+          cause: [
+            { type: 'tasks.task', id: taskID },
+            { type: 'tasks.run', id: 'run-1' },
+          ],
+        },
+      );
+
+      const result = await capability.act('web.open', { url });
+
+      return result.kind;
+    },
   };
 }
 
@@ -188,7 +208,7 @@ test("it shows every change in full, an exception on the user's own rule include
       {
         label: 'Change 1',
         value:
-          'Change your rule `ask in runs` from: **Ask** before any action when its cause is a `tasks.run`. To: **Ask** before any action when its cause is a `tasks.run`, except when every effect it has is `garden.sow`, its cause is a `tasks.run` and its cause is `this task`.',
+          'Change your rule `ask in runs` from: **Ask** before any action when its cause is a `tasks.run`. To: **Ask** before any action when its cause is a `tasks.run`, except when every effect it has is `garden.sow`, it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
       },
       {
         label: 'Change 2',
@@ -219,6 +239,22 @@ test('it lets only that task use only its own tools once you say yes', async () 
     otherTool: 'asked',
     otherTask: 'asked',
   });
+});
+
+test('it still asks before the task reaches a place outside nixie that another rule allows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'pages', ruling: 'allow', effects: ['web.open'] });
+  await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
+  await ctx.grant('prices');
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const opened = await ctx.openPageIn('prices', 'https://seeds.test/prices');
+
+  expect(opened).toBe('asked');
 });
 
 test('it still refuses what a rule of yours denies', async () => {

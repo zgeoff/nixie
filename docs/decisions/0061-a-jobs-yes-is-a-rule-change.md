@@ -21,7 +21,8 @@ the list of subjects that led to the action, as
 `tasks.run` subject type that the cause of every task run holds. So it covers that task's runs and
 no other task, and nixie takes it back once the task ends. The yes never touches a deny rule, or a
 rule whose match depends on arguments, destinations, a price, what an action uses or a condition.
-Those rules keep deciding each action.
+Those rules keep deciding each action. Neither an exception nor an allow rule covers an action that
+reaches a place outside nixie, so an ask rule that you wrote still asks before such an action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens
 access. The rules stay the one place that decides an action, as
