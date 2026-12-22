@@ -65,7 +65,8 @@ function readPreviewURL(): string {
     `no preview is running: ${printed.stderr.toString().trim()}. Run docker compose up --build --wait in preview/ first`,
   );
 
-  return `http://${address}`;
+  // a preview on every interface answers on loopback, which no proxy setting sends elsewhere
+  return `http://${address.replace('0.0.0.0:', '127.0.0.1:')}`;
 }
 
 function runCompose(args: readonly string[]) {

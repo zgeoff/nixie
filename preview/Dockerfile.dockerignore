@@ -6,7 +6,8 @@
 !bun.lock
 !bunfig.toml
 !.bun-version
-!tsconfig*.json
+!tsconfig.base.json
+!tsconfig.json
 !modules
 !libs
 !adapters
