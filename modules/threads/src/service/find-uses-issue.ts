@@ -17,7 +17,7 @@ export function findUsesIssue(
   isKindNamed: (kind: string) => boolean,
 
   // The types that mark a file, or null when the distribution gives files.
-  ungivenTypes: ReadonlySet<string> | null,
+  ungivenTypes: readonly string[] | null,
 ): string | null {
   const runners: string[] = [];
 
@@ -74,8 +74,8 @@ function findUnclearIssue(types: ReadonlyMap<string, AnyMessageType>): string | 
 }
 
 // Any feature may deliver a text, so a text that names a file is refused as it is sent.
-function findFilesIssue(ungivenTypes: ReadonlySet<string>): string | null {
-  const marking = [...ungivenTypes].find((name) => name !== TEXT_TYPE);
+function findFilesIssue(ungivenTypes: readonly string[]): string | null {
+  const marking = ungivenTypes.find((name) => name !== TEXT_TYPE);
 
   return marking === undefined
     ? null

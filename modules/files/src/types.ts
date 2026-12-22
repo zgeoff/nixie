@@ -1,5 +1,4 @@
 import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { z } from 'zod';
 
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
 // removing what isn't there is fine, because each runs again after a crash. Nothing asks it for a list.
@@ -85,6 +84,10 @@ export interface GivenFiles {
   // An upload the message claims goes when the message does.
   readonly message: SubjectRef;
   readonly from: FileGiver;
+
+  // Gives each file that the giver may still open and leaves out the rest, for a message that must
+  // arrive.
+  readonly isPartial?: true;
 }
 
 export type FileGiver =
@@ -101,8 +104,8 @@ export interface GiveRefusal {
 
 // Hands on the files that a message's schema marks with field.file().
 export interface GiveRequest extends Omit<GivenFiles, 'fileIDs'> {
-  // The schema the message was parsed by, and the value it gave.
-  readonly schema: z.ZodType;
+  // The JSON Schema of the value, whose field.file() marks show where each file is named.
+  readonly schema: Readonly<Record<string, unknown>>;
   readonly value: unknown;
 }
 

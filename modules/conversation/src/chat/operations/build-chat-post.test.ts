@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startChatHost } from '../../test-utils/start-chat-host.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
@@ -61,7 +62,7 @@ test("it gives a posted message's files to the conversation's thread, as the pos
 
   expect(ctx.gives).toStrictEqual([
     {
-      schema: CHAT_MESSAGE_TYPES.posted.value,
+      schema: z.toJSONSchema(CHAT_MESSAGE_TYPES.posted.value),
       value: { text: 'the pond at dawn', fileIDs: ['file-1', 'file-2'] },
       threadID: 'conversation',
       message: { type: 'threads.message', id: pickDoneValue(posted).messageID },

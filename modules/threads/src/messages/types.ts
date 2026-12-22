@@ -1,5 +1,4 @@
 import type { ActionOrigin, SubjectRef, WiredTx } from '@heynixie/kernel';
-import type { z } from 'zod';
 
 // A part of the user's text that they pasted or dropped in, and so aren't their own words. Offsets
 // count UTF-16 code units, as a JavaScript string's length does.
@@ -41,8 +40,8 @@ export interface FileRefusal {
 export type GiveFiles = (wired: WiredTx, request: GivenFiles) => Promise<FileRefusal | null>;
 
 export interface GivenFiles {
-  // The schema of the message's type, which marks each file with field.file().
-  readonly schema: z.ZodType;
+  // The JSON Schema of the value, whose field.file() marks show where each file is named.
+  readonly schema: Readonly<Record<string, unknown>>;
   readonly value: unknown;
   readonly threadID: string;
   readonly message: SubjectRef;
@@ -52,4 +51,8 @@ export interface GivenFiles {
     | { readonly kind: 'action'; readonly action: ActionOrigin }
     | { readonly kind: 'thread'; readonly threadID: string }
     | { readonly kind: 'feature'; readonly name: string };
+
+  // Gives each file that the sender may still open and leaves out the rest, for a message that must
+  // arrive.
+  readonly isPartial?: true;
 }

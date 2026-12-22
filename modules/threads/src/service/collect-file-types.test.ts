@@ -23,11 +23,11 @@ test('it names each type that marks a file, one inside a definition too', () => 
     ['shelf.label', createMessageType({ value: labelValue })],
   ]);
 
-  expect([...collectFileTypes(types)]).toStrictEqual(['shelf.album', 'shelf.poster']);
+  expect([...collectFileTypes(types).keys()]).toStrictEqual(['shelf.album', 'shelf.poster']);
 });
 
 test("it names only text among the service's own types", () => {
   const types = new Map<string, AnyMessageType>(Object.entries(OWN_TYPES));
 
-  expect([...collectFileTypes(types)]).toStrictEqual(['text']);
+  expect([...collectFileTypes(types).keys()]).toStrictEqual(['text']);
 });

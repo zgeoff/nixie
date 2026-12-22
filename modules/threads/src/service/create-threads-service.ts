@@ -5,6 +5,7 @@ import type {
   Outbox,
   Scope,
   Service,
+  ServiceContext,
   WiredRead,
   WiredTx,
   Worker,
@@ -167,14 +168,17 @@ export function createThreadsService(
   // threads until it steps without failing.
   const failed = new Set<string>();
 
-  // Every type installed, known from the check of the uses, and every trigger, known from the start.
+  // Every type installed, known from the check of the uses, and every trigger and operation, known
+  // from the start.
   const known: {
     types: ReadonlyMap<string, AnyMessageType>;
-    fileTypes: ReadonlySet<string>;
+    fileTypes: ReadonlyMap<string, GivenFiles['schema']>;
+    findOperation: ServiceContext['findOperation'];
     triggers: KnownTriggers;
   } = {
     types: new Map(),
-    fileTypes: new Set(),
+    fileTypes: new Map(),
+    findOperation: () => null,
     triggers: { offers: new Map(), waiters: new Map() },
   };
 
@@ -185,8 +189,9 @@ export function createThreadsService(
     isForUser: (type) => known.types.get(type)?.isForUser === true,
     hasWords: (type) => known.types.get(type)?.hasWords === true,
     wakeLimit: options.wakeLimit,
-    findFileSchema: (type) =>
-      known.fileTypes.has(type) ? (known.types.get(type)?.value ?? null) : null,
+    findFileSchema: (type) => known.fileTypes.get(type) ?? null,
+    findOutputSchema: (operation) =>
+      options.giveFiles === undefined ? null : (known.findOperation(operation)?.output ?? null),
     giveFiles: options.giveFiles ?? refuseTextFiles,
   };
 
@@ -335,7 +340,7 @@ export function createThreadsService(
       known.types = collectMessageTypes(uses);
       known.fileTypes = collectFileTypes(known.types);
 
-      const ungivenTypes = options.giveFiles === undefined ? known.fileTypes : null;
+      const ungivenTypes = options.giveFiles === undefined ? [...known.fileTypes.keys()] : null;
 
       return findUsesIssue(uses, options.isKindNamed, ungivenTypes);
     },
@@ -346,6 +351,7 @@ export function createThreadsService(
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
       known.triggers = collectTriggers(uses);
+      known.findOperation = context.findOperation;
 
       // Operations and triggers share the capabilities table, so one name can't be both.
       for (const on of known.triggers.offers.keys()) {

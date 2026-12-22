@@ -12,7 +12,8 @@ export interface GiveRules extends OpenRules {
 }
 
 // Opens each file to the thread that gets the message. A fresh upload becomes a file here, held by
-// the message. Every file is checked before any is given, and only an action's message has a count.
+// the message. Every file is checked before any is given, and only an action's message has a count. A
+// partial request leaves out a file that fails the check.
 export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
@@ -41,6 +42,10 @@ export async function writeGiven(
       .executeTakeFirst();
 
     if (row?.state !== 'saved' || !(await probeCanOpen(tx, giveRules, fileID, from))) {
+      if (request.isPartial === true) {
+        continue;
+      }
+
       return { kind: 'no-file', fileID };
     }
 
@@ -53,7 +58,7 @@ export async function writeGiven(
     return { kind: 'too-many-files', fileID: extra };
   }
 
-  for (const fileID of fileIDs) {
+  for (const fileID of types.keys()) {
     const held = heldFiles.get(fileID);
 
     if (uploads.has(fileID) && held !== undefined) {

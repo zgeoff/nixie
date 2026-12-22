@@ -27,6 +27,9 @@ const actionResult = z.custom<ActionResult>(
   (value) => typeof value === 'object' && value !== null && 'kind' in value,
 );
 
+// The question about the action that closed last, and when the user approved the action.
+const question = z.object({ shortID: z.string(), approvedAtMs: z.number().exactOptional() });
+
 const later = z.object({
   shortID: z.string(),
   untilMs: z.number(),
@@ -42,9 +45,7 @@ export const lateResult = createMessageType({
     key: z.string().nullable(),
     operation: z.string(),
     result: actionResult,
-
-    // The action sent something, so a done result carries what the send recorded.
-    hasSend: z.boolean().exactOptional(),
+    question: question.exactOptional(),
     later: later.exactOptional(),
   }),
 });

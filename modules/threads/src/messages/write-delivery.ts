@@ -1,5 +1,4 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
-import type { z } from 'zod';
 import {
   MESSAGE_SUBJECT_TYPE,
   THREADS_SERVICE,
@@ -48,8 +47,12 @@ export interface DeliveryFacts {
   // How many wakes in a row threads may give each other, and the thread told when they pass it.
   readonly wakeLimit: WakeLimit;
 
-  // The schema of a type that marks a file, or null for a type that marks none.
-  readonly findFileSchema: (type: string) => z.ZodType | null;
+  // The JSON Schema of a type that marks a file, or null for a type that marks none.
+  readonly findFileSchema: (type: string) => GivenFiles['schema'] | null;
+
+  // The JSON Schema of an operation's output, or null once no installed feature has the operation, or
+  // when the distribution gives no files.
+  readonly findOutputSchema: (operation: string) => GivenFiles['schema'] | null;
   readonly giveFiles: GiveFiles;
 }
 
