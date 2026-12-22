@@ -43,11 +43,13 @@ const SHORTEST_LINE_CHARACTERS = 4;
 function collectShortLines(reason: string, held: readonly string[]): Span[] {
   const lines = new Set(held.flatMap((text) => text.split('\n')).map((line) => line.trim()));
 
-  return [...lines]
-    .filter((line) => line.length >= SHORTEST_LINE_CHARACTERS && line.length < PIECE_CHARACTERS)
-    .flatMap((line) =>
-      Array.from({ length: reason.length }, (_, from) => ({ from, to: from + line.length })).filter(
-        (span) => reason.startsWith(line, span.from),
-      ),
-    );
+  const lengths = Array.from(
+    { length: PIECE_CHARACTERS - SHORTEST_LINE_CHARACTERS },
+    (_, index) => SHORTEST_LINE_CHARACTERS + index,
+  );
+
+  // Looks up each short piece of the reason, because a program can print far more lines than that.
+  return Array.from({ length: reason.length }, (_, from) => from)
+    .flatMap((from) => lengths.map((length) => ({ from, to: from + length })))
+    .filter((span) => span.to <= reason.length && lines.has(reason.slice(span.from, span.to)));
 }
