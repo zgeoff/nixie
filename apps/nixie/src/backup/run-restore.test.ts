@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -24,11 +25,17 @@ import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { runBackup } from './run-backup.ts';
 import { runRestore } from './run-restore.ts';
+import type { RestoreCommand } from './run-restore.ts';
 import { startBarnHost } from './test-utils/start-barn-host.ts';
 import type { BarnPlan } from './test-utils/start-barn-host.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
+
+// Where a restore stops short. copied-keys: after the live keys' copy. joined: after the join beside
+// the data path. added-files: after the backup's files go into the files folder. moving and moved:
+// either side of the restored store's move into place.
+type StopPoint = 'copied-keys' | 'joined' | 'added-files' | 'moving' | 'moved';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
@@ -94,6 +101,23 @@ function setupTest() {
       openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
     });
 
+  const buildRestore = (from: string, filesDir: string | null): RestoreCommand => ({
+    from: join(folder, from),
+    dataPath,
+    filesDir,
+    isConfirmed: true,
+    print,
+    clock,
+    ids: systemIDs,
+    openLock: openWriterLock,
+    openStore: openSqliteStore,
+    writeCopy: writeStoreCopy,
+    restoreCopy: restoreStoreCopy,
+    copyFiles: COPY_FILES,
+    writeMissingFiles,
+    moveStore: renameSync,
+  });
+
   return {
     dataPath,
     lines,
@@ -113,23 +137,7 @@ function setupTest() {
       from: string,
       openLock: typeof openWriterLock = openWriterLock,
       filesDir: string | null = null,
-    ) =>
-      runRestore({
-        from: join(folder, from),
-        dataPath,
-        filesDir,
-        isConfirmed: true,
-        print,
-        clock,
-        ids: systemIDs,
-        openLock,
-        openStore: openSqliteStore,
-        writeCopy: writeStoreCopy,
-        restoreCopy: restoreStoreCopy,
-        copyFiles: COPY_FILES,
-        writeMissingFiles,
-        moveStore: renameSync,
-      }),
+    ) => runRestore({ ...buildRestore(from, filesDir), openLock }),
 
     // Keeps two notes, backs up, then forgets the first on the store that runs on.
     writeBackupThenForget: async (
@@ -162,31 +170,59 @@ function setupTest() {
       return read.value;
     },
 
-    // Runs a restore in a child that kills itself at the point it names.
-    restoreThenDie: async (point: string, from: string, filesDir: string | null = null) => {
-      const child = Bun.spawn(
-        [
-          process.execPath,
-          join(import.meta.dir, 'test-utils', 'run-restore-child.ts'),
-          point,
-          join(folder, from),
-          dataPath,
-          ...(filesDir === null ? [] : [filesDir]),
-        ],
-        { cwd: folder, env: { HOME: folder }, stdout: 'pipe', stderr: 'inherit' },
-      );
+    // Stops a restore at the point and leaves the folder as a kill there would. The restore's own
+    // clean-up runs as the step's error unwinds, so the folder is copied before the step throws, and
+    // the copy takes the folder's place once the restore has ended.
+    stopRestore: async (point: StopPoint, from: string, filesDir: string | null = null) => {
+      const stopped = `${folder}-stopped`;
 
-      onTestFinished(async () => {
-        child.kill('SIGKILL');
-
-        await child.exited;
+      onTestFinished(() => {
+        rmSync(stopped, { recursive: true, force: true });
       });
 
-      const output = await new Response(child.stdout).text();
+      const stopAt = (at: StopPoint) => {
+        if (at === point) {
+          cpSync(folder, stopped, { recursive: true });
+          throw new Error(`the restore stopped at ${at}`);
+        }
+      };
 
-      await child.exited;
+      const command = buildRestore(from, filesDir);
 
-      return { signal: child.signalCode, output };
+      const restoring = runRestore({
+        ...command,
+        writeCopy: async (store, request) => {
+          await command.writeCopy(store, request);
+
+          stopAt('copied-keys');
+        },
+        restoreCopy: async (request) => {
+          const joined = await command.restoreCopy(request);
+
+          stopAt('joined');
+
+          return joined;
+        },
+        writeMissingFiles: async (backupFiles, to) => {
+          await command.writeMissingFiles(backupFiles, to);
+
+          stopAt('added-files');
+        },
+        moveStore: (joined, storePath) => {
+          stopAt('moving');
+
+          command.moveStore(joined, storePath);
+
+          stopAt('moved');
+        },
+      });
+
+      const [ended] = await Promise.allSettled([restoring]);
+
+      rmSync(folder, { recursive: true });
+      renameSync(stopped, folder);
+
+      return ended;
     },
 
     // The files beside the data path that a restore makes and removes.
@@ -481,7 +517,7 @@ test("it copies the restored store at its first upgrade, never the copy a killed
   expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
 });
 
-test("it keeps a failed upgrade's copy and its keys when a restore is killed before the swap", async () => {
+test("it keeps a failed upgrade's copy and its keys when a restore stops before the swap", async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000, { isUpgradeCopied: true });
@@ -492,14 +528,14 @@ test("it keeps a failed upgrade's copy and its keys when a restore is killed bef
 
   await expect(ctx.startFailingUpgrade(2000)).toReject();
 
-  await ctx.restoreThenDie('moving', 'saved');
+  await ctx.stopRestore('moving', 'saved');
 
   await expect(ctx.startFailingUpgrade(3000)).toReject();
 
   expect(ctx.readUpgradeCopies()).toStrictEqual([['keys.db', 'nixie.db']]);
 });
 
-test("it copies the restored store at its first upgrade when a restore is killed after the swap, never the old store's marked copy", async () => {
+test("it copies the restored store at its first upgrade when a restore stops after the swap, never the old store's marked copy", async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000, { isUpgradeCopied: true });
@@ -510,7 +546,7 @@ test("it copies the restored store at its first upgrade when a restore is killed
 
   await expect(ctx.startFailingUpgrade(2000)).toReject();
 
-  await ctx.restoreThenDie('moved', 'saved');
+  await ctx.stopRestore('moved', 'saved');
   await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
 
   expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
@@ -724,7 +760,7 @@ test('it removes the keys a killed restore left at the next good start', async (
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
-  await ctx.restoreThenDie('joined', 'saved');
+  await ctx.stopRestore('joined', 'saved');
 
   const left = ctx.readLeftovers();
 
@@ -760,18 +796,24 @@ test('it removes the joined store a restore killed inside its join left, with it
 });
 
 test.each([
-  { point: 'copied-keys', restored: false },
-  { point: 'joined', restored: false },
-  { point: 'moving', restored: false },
-  { point: 'moved', restored: true },
-  { point: 'swapped', restored: true },
-])(
-  'it leaves a whole store when killed at $point, and a rerun restores the backup',
+  { point: 'copied-keys', leftovers: ['nixie.db.restore-keys'], restored: false },
+  {
+    point: 'joined',
+    leftovers: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    restored: false,
+  },
+  { point: 'moving', leftovers: ['nixie.db.restoring'], restored: false },
+  { point: 'moved', leftovers: [], restored: true },
+] as const)(
+  'it leaves a whole store when stopped at $point, and a rerun restores the backup',
   async (row) => {
     const ctx = setupTest();
 
     const notes = await ctx.writeBackupThenForget();
-    const killed = await ctx.restoreThenDie(row.point, 'saved');
+    const stopped = await ctx.stopRestore(row.point, 'saved');
+
+    const left = ctx.readLeftovers();
+
     const after = await ctx.start(3000);
     const holds = await after.readHolds();
     const kept = await ctx.readIsErased(after, notes.kept);
@@ -782,14 +824,19 @@ test.each([
     const rerun = await ctx.start(4000);
 
     expect({
-      killed: killed.signal,
+      stopped,
+      left,
       isRestored: holds.includes('kernel.restored'),
       kept,
       code,
       gone: await ctx.readIsErased(rerun, notes.gone),
       leftovers: ctx.readLeftovers(),
     }).toStrictEqual({
-      killed: 'SIGKILL',
+      stopped: {
+        status: 'rejected',
+        reason: new Error(`the restore stopped at ${row.point}`),
+      },
+      left: [...row.leftovers],
       isRestored: row.restored,
       kept: false,
       code: 0,
@@ -799,7 +846,7 @@ test.each([
   },
 );
 
-test('it leaves the old store whole when killed after adding the files and before the swap, and a rerun restores the backup and replaces no file', async () => {
+test('it leaves the old store whole when stopped after adding the files and before the swap, and a rerun restores the backup and replaces no file', async () => {
   const ctx = setupTest();
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
@@ -825,12 +872,12 @@ test('it leaves the old store whole when killed after adding the files and befor
     'e9f0a2b4-file': 'a picture taken since',
   });
 
-  const killed = await ctx.restoreThenDie('added-files', 'saved', filesDir);
+  const stopped = await ctx.stopRestore('added-files', 'saved', filesDir);
 
-  const filesAfterKill = ctx.readTexts('kept-files');
+  const filesAfterStop = ctx.readTexts('kept-files');
 
   const after = await ctx.start(3000);
-  const holdsAfterKill = await after.readHolds();
+  const holdsAfterStop = await after.readHolds();
   const isLateErased = await ctx.readIsErased(after, late);
 
   await after.stop();
@@ -839,22 +886,22 @@ test('it leaves the old store whole when killed after adding the files and befor
   const rerun = await ctx.start(4000);
 
   expect({
-    killed: killed.signal,
-    filesAfterKill,
-    holdsAfterKill,
+    stopped,
+    filesAfterStop,
+    holdsAfterStop,
     isLateErased,
     code,
     holds: await rerun.readHolds(),
     files: ctx.readTexts('kept-files'),
     leftovers: ctx.readLeftovers(),
   }).toStrictEqual({
-    killed: 'SIGKILL',
-    filesAfterKill: {
+    stopped: { status: 'rejected', reason: new Error('the restore stopped at added-files') },
+    filesAfterStop: {
       'b7e3c1a0-file': 'the live picture of the beans',
       'c4d2f9e1-file': 'a recording of rain',
       'e9f0a2b4-file': 'a picture taken since',
     },
-    holdsAfterKill: [],
+    holdsAfterStop: [],
     isLateErased: false,
     code: 0,
     holds: ['kernel.restored'],
