@@ -13,18 +13,10 @@ new feature a row in the distribution's capabilities table that names who may ca
 names `you`, and the model each one whose row names `conversation` or `tasks`, and neither changes.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
-A port is a function that a feature or the core tier declares and something else implements: another
-feature, such as the receiver that reminders deliver to, or an adapter, such as a sandbox. The
-policy rules on each call, and the standard distribution builds it from the user's rules. Find the
-folders, edges and boundary checks in [the code layout](code-layout.md), and how events, projections
-and erasure work in [the event log](event-log.md).
-
-A capability can name the work it was made for, such as a task run, as one subject of its cause.
-Once the user rejects a call in that work, the kernel also rejects each later call there with the
-same operation and input when the policy says to ask. It asks nothing, and the result names the
-earlier question. When the policy now allows or denies the call, that ruling stands. A question that
-expired, was withdrawn or was put off is no rejection. The conversation's capability names no such
-work, so the assistant can ask there again.
+A port is a function that a feature or the core tier declares and another feature or an adapter
+implements, such as a sandbox. The policy rules on each call, and the standard distribution builds
+it from the user's rules. When a capability names the work it was made for, such as a task run,
+[a rejection lasts as long as that work](../decisions/0062-the-kernel-holds-mechanism.md#decision).
 
 ## Layers
 
@@ -72,11 +64,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, the short ID of the
   latest question it raised, its state and the input its record holds, with each secret field as its
   digest and a forgotten input as erased. Another feature's operation throws.
-- Read the holds that kept work waiting and were since lifted, such as a pause, with
-  `tx.readPastHolds(cause, afterMs)`. It gives each hold on a subject of the cause or on all of
-  nixie that ended after that time, with its subject, its `scope` (`all` or `cause`) and when it
-  began and ended, and leaves out its reason. For work that the user let through a pause, it gives
-  the whole pause.
+- Read each hold on some work that was lifted since a time, such as a pause, with
+  `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew

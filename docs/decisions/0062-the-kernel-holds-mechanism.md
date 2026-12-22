@@ -16,8 +16,10 @@ Here "holds" means "keeps". A hold that stops work, such as a pause or the one a
 ([decision 0079](0079-a-restored-store-starts-held.md)), is a different thing.
 
 A rejection lasts as long as the work that asked, when the capability names that work, such as a
-task run. The kernel then rejects the same call again and asks nothing, unless the policy now allows
-or denies it. The kernel leaves it to whoever makes the capability to name the work or not.
+task run. The kernel then rejects the same operation with the same input again and asks nothing,
+unless the policy now allows or denies it. A question that expired, was withdrawn or was put off is
+no rejection. The kernel leaves it to whoever makes the capability to name the work or not. The
+conversation's capability names none, so the assistant can ask there again.
 
 The distribution decides every consent question: whether a rules feature exists, what widening
 access needs, which capability reaches what, who may answer a question, and how presence is handled.
