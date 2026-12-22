@@ -19,16 +19,29 @@ export interface StartFreshControlProps {
 
 const row = css({
   borderBottomWidth: '1px',
-  color: 'textMuted',
   fontSize: 'sm',
   paddingBlock: '1',
-  '& > p': { marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', width: 'full' },
+
+  // The button stands at the right end, away from the one that pauses nixie, because a press of it
+  // can't be undone.
+  '& > p': {
+    alignItems: 'center',
+    display: 'flex',
+    flexDirection: 'row-reverse',
+    gap: '3',
+    marginInline: 'auto',
+    maxWidth: '3xl',
+    paddingInline: '4',
+    width: 'full',
+  },
 });
 
 const button = css({
   borderColor: 'borderStrong',
   borderRadius: 'md',
   borderWidth: '1px',
+  cursor: 'pointer',
+  flexShrink: '0',
   paddingBlock: '1',
   paddingInline: '3',
   _disabled: { cursor: 'default', opacity: 0.5 },
@@ -70,7 +83,6 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
         </button>
         {start.isError ? (
           <span role="status">
-            {' '}
             The fresh start did not go through. {describeCallError(start.error)}
           </span>
         ) : null}
