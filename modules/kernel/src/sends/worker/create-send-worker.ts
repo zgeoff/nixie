@@ -8,6 +8,7 @@ import type { ActionID, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from '../constants.ts';
+import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
 import { pickFaultRetryAt } from '../decide/pick-fault-retry-at.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
@@ -160,7 +161,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   // Starts each due send not already running, and returns when the next one falls due.
   const runWork = async (): Promise<number | null> => {
-    const rows = await deps.context.read(async (ktx) => {
+    const sends = await deps.context.read(async (ktx) => {
       const due = await ktx.db
         .selectFrom('kernel_sends')
         .selectAll()
@@ -181,13 +182,23 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         }
       }
 
-      return free;
+      return { due, free };
     });
+
+    const endedIDs = collectEndedWaits(backoffUntilMs.keys(), {
+      open: new Set(sends.due.map((row) => row.send_id)),
+      running: new Set(running.keys()),
+    });
+
+    for (const sendID of endedIDs) {
+      backoffUntilMs.delete(sendID);
+      policyFaults.delete(sendID);
+    }
 
     const nowMs = deps.context.clock.now();
     const waitingAtMs: number[] = [];
 
-    for (const row of rows) {
+    for (const row of sends.free) {
       const dueAtMs = Math.max(
         row.next_attempt_at_ms ?? nowMs,
         backoffUntilMs.get(row.send_id) ?? 0,
