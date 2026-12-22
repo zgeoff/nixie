@@ -402,6 +402,30 @@ test('it removes the written file when nixie stops before the export commits', a
   });
 });
 
+test('it leaves the written file of an export denied at its commit until nixie stops', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant([{}]);
+
+  ctx.ports.policy = () =>
+    Promise.resolve({
+      kind: ctx.written.length > 0 ? 'deny' : 'allow',
+      reason: { text: 'the test rules it', credits: [] },
+    });
+
+  const result = await ctx.exportLog();
+
+  const removedBefore = [...ctx.removed];
+
+  await ctx.host.stop();
+
+  expect({ kind: result.kind, removedBefore, removed: ctx.removed }).toStrictEqual({
+    kind: 'denied',
+    removedBefore: [],
+    removed: ['/exports/log.db'],
+  });
+});
+
 test('it keeps the file of a finished export when nixie stops later', async () => {
   const ctx = await setupTest();
   const result = await ctx.exportLog();
