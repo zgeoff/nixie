@@ -14,7 +14,7 @@ page, and can stop it there. When a task finishes, its report comes into the con
 - task-memory: a task can save a memory, as the conversation does.
 - fresh-reader: a task can start with none of the user's persona. Can't be seen: `model input` reads
   only the newest request, and the turn of the task's report replaces it.
-- limits: a run that reaches its turn or dollar limit waits for the user to raise it. Can't be
+- limits: a task run that reaches its turn or dollar limit waits for the user to raise it. Can't be
   driven: no reply uses up a limit.
 
 ## How a user reaches it
@@ -52,7 +52,8 @@ Press "Stop" on the tasks page, then "Stop the task", and read the task's state 
 bun verify task --name 'Harbour log'
 ```
 
-To check a task with no persona, add `"persona":"none"` to the JSON of `--task`.
+To start a task with no persona, add `"persona":"none"` to the JSON of `--task`. Read that the task
+ran, and name what it was sent in `--not-reached`.
 
 ## Gotchas
 
@@ -61,5 +62,6 @@ To check a task with no persona, add `"persona":"none"` to the JSON of `--task`.
 - A task's first turn can take a plain reply that you queued for the conversation, when that reply
   stands before the task's own. Queue the task's replies first.
 - `task --name` reads the task with the name that changed last, which can be an earlier one. Use a
-  new name, or start a new run.
-- nixie erases the transcript of a run after it ends, so its messages are gone from the tables.
+  new name, or run `up --restart`.
+- nixie erases a task run's transcript after the run ends, or after the task ends when the task is
+  ongoing. The transcript's messages are then gone from the tables.

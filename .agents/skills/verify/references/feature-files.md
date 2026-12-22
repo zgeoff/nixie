@@ -17,9 +17,9 @@ user opens an image there, and downloads any other file.
 
 ## How to drive it
 
-Start the run with `NIXIE_VERIFY_CODE=1`, which needs Docker. Queue a reply that writes a file and
-sends it, and send a message as the [chat map](feature-chat.md) says. Then download the file, and
-read its row:
+Start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker. Queue a reply that writes a
+file and sends it, and send a message as the [chat map](feature-chat.md) says. Then download the
+file, and read its row:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo high,low > out/tides.csv","send":true}' --text 'The table is ready.'

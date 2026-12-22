@@ -96,12 +96,12 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. The `scripted-model.refused` record in
   `conversation turn` says why. When a leftover reply answers the wrong turn, run `up --restart`.
-- A run keeps what each check since `up` left: rows, queued replies, waiting cards and open tabs.
-  Find the item your check made, and read it before and after. Run `up --restart` before a check
-  whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier runs
-  too, so record your own for each feature you check.
-- The test build's clock runs at real speed, and `action advance-clock` moves it forward, up to
-  1,440 minutes at a time. Only `up --restart` sets it back.
+- The test build keeps what each check since `up` left: rows, queued replies, waiting cards and open
+  tabs. Find the item your check made, and read it before and after. Run `up --restart` before a
+  check whose map needs a fresh start, then `doctor` again. The report keeps verdicts from earlier
+  runs too, so record your own for each feature you check.
+- The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
+  takes at most 1,440 minutes. Only `up --restart` sets it back.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by
@@ -116,8 +116,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   [`create-verify-registry.ts`](../../../verify/src/verify/create-verify-registry.ts), and each
   feature's name, summary and area in
   [`verify-features.ts`](../../../verify/src/verify/verify-features.ts) beside it. Keep every call
-  to nixie's API in [`app-client.ts`](../../../verify/src/verify/harness/app-client.ts). Run
-  `bun verify lint` after you change any of them.
+  to nixie's API in [`app-client.ts`](../../../verify/src/verify/harness/app-client.ts), so a change
+  of the API changes one file. Run `bun verify lint` after you change any of them.
 
 <!-- /repo -->
 

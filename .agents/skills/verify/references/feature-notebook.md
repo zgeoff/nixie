@@ -13,8 +13,8 @@ stays hidden until the user asks for retired notes.
 - note-page: a note's page shows the title, its ID, its version, the tags, the body, and the region
   "History". It shows the region "Links" only when the note has a link to a note that isn't private.
   Can't be driven: `--notebook` links the note to a private one.
-- private: a private note is left out of the list. Can't be driven from the page: no link leads to
-  one.
+- private: the list leaves out a private note. The private note's own page can't be driven: no link
+  leads to it.
 - retired: "Show retired notes" lists the notes that `notebook.retire` hid.
 - forget: "Forget this note" on a note's page removes the whole note, retired or not.
 

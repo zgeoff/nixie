@@ -8,7 +8,7 @@ trigger into the task it creates.
 
 - at: the task runs once at a time the user named.
 - repeats: the task runs on a schedule, such as 09:00 each day. The tasks page shows the next time
-  after each run.
+  after each task run.
 - quiet: the task runs once the conversation has been quiet for a number of minutes, inside a part
   of the day, and at most once each time that part of the day opens.
 - stop: "Stop" on the tasks page ends the task, and its trigger with it.
@@ -53,7 +53,7 @@ For the other triggers, change `when` in the JSON of `--task`:
 
 - nixie reads the times of a trigger in UTC on the test build, and the page shows them in the
   browser's own zone.
-- A daily task has one run for a day you skip, whatever the time of day you land on. Move the clock
-  again, with replies queued, for a second one.
+- When you move the clock a day, a daily task runs once, whatever the time of day. For a second task
+  run, queue more replies and move the clock again.
 - A message you send resets the quiet time.
 - The task's reply waits in the queue until the trigger fires. Queue no other plain reply before it.

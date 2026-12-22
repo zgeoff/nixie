@@ -5,16 +5,16 @@ page shows a banner.
 
 ## Sub-features
 
-- pause: every page has a "Pause nixie" button.
-- banner: every page shows the region "nixie is paused", with who paused it and since when, that no
-  task takes a new step, and a "Resume nixie" button.
+- pause: while nixie is not paused, every page has a "Pause nixie" button.
+- banner: while nixie is paused, every page shows the region "nixie is paused", with who paused it
+  and since when, that no task takes a new step, and a "Resume nixie" button.
 - resume: "Resume nixie" on the banner ends the pause, and the work that waited goes on.
 - live: a pause on one device shows on every other with no reload. Can't be driven: `bun verify`
   opens one browser, and nixie has no host command that pauses it.
 
 ## How a user reaches it
 
-- On any page, press "Pause nixie", and "Resume nixie" on the banner.
+- On any page, press "Pause nixie", then "Resume nixie" on the banner.
 
 ## How to drive it
 
@@ -42,4 +42,4 @@ bun verify db query "select reason, since_ms from kernel_holds where subject_id 
 
 - The conversation still answers a message you send while nixie is paused, and takes the next plain
   reply in the queue. Send none while a reply waits for the task's report.
-- Resume nixie before you hand the run to another feature: a paused nixie takes no task step.
+- Resume nixie before you check another feature: a paused nixie takes no task step.

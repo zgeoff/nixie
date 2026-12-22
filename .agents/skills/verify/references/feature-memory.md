@@ -61,5 +61,5 @@ says "Undone". "Retire" sits beside it, and an item's page has "Pin" and "Retire
 ## Gotchas
 
 - Each scripted item has the gist "a scripted note", which the search lists in place of its text.
-  When a run holds several, find yours by its ID.
+  When the test build holds several, find yours by its ID.
 - The memory page has no list of every item, so search for a word of your item.

@@ -54,8 +54,8 @@ bun verify model received --text 'Where did the heron go?'
 
 To see a failed turn, send a message with no reply queued. Then queue a reply, and press "Retry".
 
-To stop a turn, make one that lasts. Start the run with `NIXIE_VERIFY_CODE=1`, which needs Docker.
-Queue a program that sleeps, and press "Stop" while it runs:
+To stop a turn, make one that lasts. Start the test build with `NIXIE_VERIFY_CODE=1`, which needs
+Docker. Queue a program that sleeps, and press "Stop" while it runs:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"sleep 40"}' --text 'The long program is done.'

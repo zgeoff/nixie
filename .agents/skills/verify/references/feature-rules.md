@@ -46,12 +46,16 @@ bun verify browser snapshot --until-text 'Saved as version 2.'
 ```
 
 To check a mandate, queue a reply that proposes one with a conditional rule for `memory.remember`,
-and send a message as the [chat map](feature-chat.md) says. Then queue the reply for the turn that
-your answer starts, and approve it:
+and the reply for the turn that your answer starts:
 
 ```wringer
 bun verify action script-reply --rule-condition '{"title":"User facts","cel":"args.subject == \"owner\"","note":"Only for facts about the user."}' --text 'The mandate waits for your approval.'
 bun verify action script-reply --text 'The mandate is on.'
+```
+
+Send a message as the [chat map](feature-chat.md) says, then approve the mandate:
+
+```wringer
 bun verify browser goto /approvals
 bun verify browser click --role button --name Approve
 bun verify browser goto /rules
