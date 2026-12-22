@@ -106,6 +106,14 @@ async function setupTest() {
     browser,
     abandoned,
     swept,
+
+    // the address of each request that left, with the token it carried
+    listSentTokens: () =>
+      sent.map((request) => {
+        const form = new URLSearchParams(request.body);
+
+        return [request.url, form.get('refresh_token') ?? form.get('token') ?? request.auth];
+      }),
     addCard: (value: string) =>
       testHost.host.writePorts((wired) =>
         first.purse.cards.put({ wired }, { value, label: 'the card' }),
@@ -122,11 +130,11 @@ async function setupTest() {
       return list.kept.some((entry) => entry.ref === ref);
     },
 
-    // a fresh start with nothing kept in memory, as after a restart
-    restartFresh: async () => {
+    // a fresh start with nothing kept in memory, after a clean stop or a crash
+    startAgainAfter: async (end: 'restart' | 'crash') => {
       const next = create();
 
-      const host = await testHost.restart([next.mail.feature, next.purse.feature], [next.service]);
+      const host = await testHost[end]([next.mail.feature, next.purse.feature], [next.service]);
 
       return { ...host, ...next };
     },
@@ -312,33 +320,36 @@ test('it erases the account at once when the provider gives no answer, and asks 
   });
 });
 
-test('it erases the account and asks nobody when a restart cut the revocation', async () => {
-  const ctx = await setupTest();
-  const account = await ctx.connect();
+test.each(['restart', 'crash'] as const)(
+  'it erases the account and asks nobody when a %s cut the revocation',
+  async (end) => {
+    const ctx = await setupTest();
+    const account = await ctx.connect();
 
-  ctx.gates.set('https://accounts.test/revoke', Promise.withResolvers<undefined>());
-  void ctx.capability().act('mail.disconnect', { account });
+    ctx.gates.set('https://accounts.test/revoke', Promise.withResolvers<undefined>());
+    void ctx.capability().act('mail.disconnect', { account });
 
-  await waitForQuiet();
+    await waitForQuiet();
 
-  const next = await ctx.restartFresh();
+    const next = await ctx.startAgainAfter(end);
 
-  // nixie tells the provider again, and stops waiting for it after a while
-  await waitForQuiet();
+    // nixie tells the provider again, and stops waiting for it after a while
+    await waitForQuiet();
 
-  next.clock.advance(60_000);
+    next.clock.advance(60_000);
 
-  await waitForQuiet();
+    await waitForQuiet();
 
-  const questions = await next.capability().act('kernel.questions', { state: 'open' });
-  const left = await next.host.readPorts((wired) => next.mail.accounts.list({ wired }));
+    const questions = await next.capability().act('kernel.questions', { state: 'open' });
+    const left = await next.host.readPorts((wired) => next.mail.accounts.list({ wired }));
 
-  expect({ questions, left, sent: ctx.sent }).toMatchObject({
-    questions: { kind: 'done', value: [] },
-    left: { kept: [], removed: [{ ref: account, outcome: 'unknown' }] },
-    sent: [],
-  });
-});
+    expect({ questions, left, sent: ctx.sent }).toMatchObject({
+      questions: { kind: 'done', value: [] },
+      left: { kept: [], removed: [{ ref: account, outcome: 'unknown' }] },
+      sent: [],
+    });
+  },
+);
 
 test('it disconnects an abandoned account from a worker, as the feature itself', async () => {
   const ctx = await setupTest();
@@ -501,26 +512,123 @@ test('it still does not know after a restart that follows a lost answer', async 
 
   await waitForQuiet();
 
-  const next = await ctx.restartFresh();
+  const next = await ctx.startAgainAfter('restart');
   const ended = await ctx.disconnectOn(next, account);
 
   expect(ended).toMatchObject({ kind: 'done', provider: 'unknown' });
 });
 
-test('it still does not know after a restart cut the renewal', async () => {
+test('it renews with the old token alone, and does not know, after a crash before it kept the new one', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
-  ctx.gates.set('https://accounts.test/token', Promise.withResolvers<undefined>());
+  const crashed = Promise.withResolvers<Awaited<ReturnType<typeof ctx.startAgainAfter>>>();
+
+  ctx.answers.set('https://accounts.test/token', () => {
+    crashed.resolve(ctx.startAgainAfter('crash'));
+
+    return Response.json({
+      access_token: 'access-token-turnip-1',
+      refresh_token: 'refresh-token-parsnip-2',
+    });
+  });
+
+  void ctx.capability().act('mail.read', { account });
+
+  const next = await crashed.promise;
+
+  // the provider replaced the old token, so it takes it no more
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({ error: 'invalid_grant' }, { status: 400 }),
+  );
+
+  const read = await next.capability().act('mail.read', { account });
+  const list = await next.host.readPorts((wired) => next.mail.accounts.list({ wired }));
+  const ended = await ctx.disconnectOn(next, account);
+
+  expect({
+    read,
+    isEnded: list.kept.map((kept) => kept.isEnded),
+    ended,
+    sent: ctx.listSentTokens(),
+  }).toStrictEqual({
+    read: expect.objectContaining({
+      kind: 'sent',
+      outcome: expect.objectContaining({
+        kind: 'failed',
+        reason: 'the account must be signed in again',
+      }),
+    }),
+    isEnded: [true],
+    ended: { kind: 'done', provider: 'unknown' },
+    sent: [
+      ['https://accounts.test/token', 'refresh-token-parsnip-1'],
+      ['https://accounts.test/token', 'refresh-token-parsnip-1'],
+      ['https://accounts.test/revoke', 'refresh-token-parsnip-1'],
+    ],
+  });
+});
+
+test('it renews with the new token it kept before a crash, and ends the account by the newest', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({
+      access_token: 'access-token-turnip-1',
+      refresh_token: 'refresh-token-parsnip-2',
+    }),
+  );
+
+  // the crash comes while the first read waits for the inbox, once the new token is kept
+  ctx.gates.set('https://mail.test/inbox', Promise.withResolvers<undefined>());
   void ctx.capability().act('mail.read', { account });
 
   await waitForQuiet();
 
-  const next = await ctx.restartFresh();
+  const next = await ctx.startAgainAfter('crash');
+
+  ctx.gates.delete('https://mail.test/inbox');
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({
+      access_token: 'access-token-turnip-2',
+      refresh_token: 'refresh-token-parsnip-3',
+    }),
+  );
+
+  const read = await next.capability().act('mail.read', { account });
   const ended = await ctx.disconnectOn(next, account);
 
-  expect(ended).toMatchObject({ kind: 'done', provider: 'unknown' });
+  expect({ read: read.kind, ended, sent: ctx.listSentTokens() }).toStrictEqual({
+    read: 'done',
+    ended: { kind: 'done', provider: 'confirmed' },
+    sent: [
+      ['https://accounts.test/token', 'refresh-token-parsnip-1'],
+      ['https://accounts.test/token', 'refresh-token-parsnip-2'],
+      ['https://mail.test/inbox', 'Bearer access-token-turnip-2'],
+      ['https://accounts.test/revoke', 'refresh-token-parsnip-3'],
+    ],
+  });
 });
+
+test.each(['restart', 'crash'] as const)(
+  'it still does not know after a %s cut the renewal',
+  async (end) => {
+    const ctx = await setupTest();
+    const account = await ctx.connect();
+
+    ctx.gates.set('https://accounts.test/token', Promise.withResolvers<undefined>());
+    void ctx.capability().act('mail.read', { account });
+
+    await waitForQuiet();
+
+    const next = await ctx.startAgainAfter(end);
+    const ended = await ctx.disconnectOn(next, account);
+
+    expect(ended).toMatchObject({ kind: 'done', provider: 'unknown' });
+  },
+);
 
 test.each([
   { name: 'kept the token', reply: { access_token: 'access-token-turnip-1' } },
