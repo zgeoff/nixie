@@ -81,7 +81,7 @@ Boundaries:
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
   lint rule refuses the word v1 or state in a lib, or `bun run check:name-leaks` finds a feature's
   name in a core package, move the code to the package that owns it. When a PR loosens a zone or an
-  edge, give the reason in its body, and let review judge it.
+  edge, or adds a package to the core, give the reason in its body, and let review judge it.
 - When you add or change an edge in `.oxlintrc.json` or a `nixie/*` rule in
   `scripts/oxlint/nixie-plugin.js`, add a test of what it refuses, as the `project-testing` skill
   says.
