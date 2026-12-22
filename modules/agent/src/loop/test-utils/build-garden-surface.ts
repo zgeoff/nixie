@@ -82,7 +82,7 @@ function makeGardenUse(
 
     await hooks.acted?.();
 
-    return { ...toOutcome(result), sources: hooks.quotes ?? [] };
+    return toOutcome(result);
   };
 }
 
@@ -91,7 +91,8 @@ function toOutcome(result: ActionResult): ToolOutcome {
     kind: result.kind,
     text: wordResult(result),
     isError: result.kind !== 'done',
-    sources: [],
+    sources: result.kind === 'done' ? (result.sources ?? []) : [],
+    ...('actionID' in result ? { actionID: result.actionID } : {}),
     isPrivate: false,
   };
 }

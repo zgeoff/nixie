@@ -56,7 +56,7 @@ export interface GardenHooks {
   choosing?: () => Promise<void>;
   replied?: () => Promise<void>;
 
-  // What the results of tools copy words from.
+  // What each dig copies words from, as the sources of its result.
   quotes?: readonly SubjectRef[];
 
   // The marks of what each message from the garden itself shows.

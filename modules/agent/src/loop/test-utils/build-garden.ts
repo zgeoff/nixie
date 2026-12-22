@@ -101,7 +101,18 @@ export function buildGarden(parts: GardenParts) {
 
       return input.bed;
     },
-    apply: (_tx, _input, bed) => done(`The ${bed} bed is dug.`),
+    apply: async (tx, _input, bed) => {
+      if (hooks.quotes !== undefined) {
+        await tx.append({
+          kind: 'garden.logged',
+          subject: tx.newSubject('garden.bed'),
+          references: hooks.quotes.map((target) => ({ role: 'copies', target })),
+          clear: { line: `dug: ${bed}` },
+        });
+      }
+
+      return done(`The ${bed} bed is dug.`);
+    },
   });
 
   const plant = kit.operation({

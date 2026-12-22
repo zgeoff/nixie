@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ContextSource } from '../../types.ts';
+import { buildNoteTool } from '../test-utils/build-scripted-surface.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
@@ -185,6 +186,87 @@ test('it keeps no words of a tool result that quotes something forgotten before 
   const results = ctx.requests[2]?.messages.filter((message) => message.role === 'result');
 
   expect(results?.map((result) => result.text)).toStrictEqual(['(This result was forgotten.)']);
+});
+
+test('it keeps no words of a result that no action gave when its source is forgotten before it is kept', async () => {
+  const quoted: string[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        ...buildNoteTool(),
+        answer: async () => {
+          await ctx.hold();
+
+          return {
+            kind: 'gated',
+            text: 'Read this first: the shed code is 4417.',
+            isError: true,
+            sources: quoted.map((id) => ({ type: 'threads.message', id })),
+            isPrivate: false,
+          };
+        },
+      },
+    ],
+  });
+
+  ctx.script({ text: 'Noted.' }, { calls: [{ name: 'notes_write', input: {} }] }, { text: 'Hm.' });
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.startFresh();
+
+  quoted.push(secret);
+
+  await ctx.say('Write a note.');
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({ text: '(This result was forgotten.)' });
+});
+
+test('it keeps the words of a tool result whose source was forgotten before the tool read it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+  );
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.forget(secret);
+
+  ctx.hooks.quotes = [{ type: 'threads.message', id: secret }];
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    result: ctx.requests[2]?.messages.at(-1),
+    sources: records.flatMap((record) => (record.kind === 'call-ended' ? record.sources : [])),
+  }).toStrictEqual({
+    result: {
+      role: 'result',
+      callID: expect.any(String),
+      name: 'garden_dig',
+      isError: false,
+      text: 'The north bed is dug.',
+    },
+    sources: [
+      { type: 'garden.bed', id: expect.any(String) },
+      { type: 'threads.message', id: secret },
+    ],
+  });
 });
 
 test('it rebuilds a transcript with no word of a message that is forgotten as the step reads it back', async () => {

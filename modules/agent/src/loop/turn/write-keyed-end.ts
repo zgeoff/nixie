@@ -55,16 +55,22 @@ async function writeCallEnd(
 }
 
 // The outcome, with no words left when it quotes something forgotten since the tool gave it. A forget
-// erases only the copies already kept.
+// erases only the copies already kept. It also erases the record of each action that drew on what it
+// forgot, so that record tells a forget after the action from one before it. A source alone can't.
 async function readCurrentOutcome(
   tx: ReadTx<LoopScope>,
   outcome: ToolOutcome,
 ): Promise<ToolOutcome> {
-  if (outcome.sources === 'untraced') {
+  if (outcome.sources === 'untraced' || outcome.sources.length === 0) {
     return outcome;
   }
 
-  const erased = await Promise.all(outcome.sources.map((source) => tx.readIsErased(source)));
+  const held =
+    outcome.actionID === undefined
+      ? outcome.sources
+      : [{ type: 'kernel.action', id: outcome.actionID }];
+
+  const erased = await Promise.all(held.map((subject) => tx.readIsErased(subject)));
 
   return erased.includes(true)
     ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], marks: [] }
