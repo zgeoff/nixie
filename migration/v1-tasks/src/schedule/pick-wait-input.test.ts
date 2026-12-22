@@ -113,7 +113,7 @@ test.each([
 ])('it converts %s', (_case, trigger, input) => {
   const picked = pickWaitInput(trigger, { userZone: 'Australia/Sydney', epochOffsetMinutes: 600 });
 
-  expect<unknown>(picked).toStrictEqual({ kind: 'input', input });
+  expect(picked).toStrictEqual({ kind: 'input', input });
 });
 
 test.each([
