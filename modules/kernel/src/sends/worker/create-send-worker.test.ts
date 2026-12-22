@@ -271,6 +271,7 @@ test.each([
     operation: 'post.repeatable',
     requests: 2,
     recorded: 1,
+    atRestart: { kind: 'sending', sendID: expect.any(String), sources: [] },
     outcome: { kind: 'done', sent: null, confirmedBy: null },
     sources: [{ type: 'post.record', id: expect.any(String) }],
   },
@@ -279,6 +280,7 @@ test.each([
     operation: 'post.never-retried',
     requests: 1,
     recorded: 0,
+    atRestart: { kind: 'sent', outcome: { kind: 'unknown', attempts: 1 }, sources: [] },
     outcome: { kind: 'unknown', attempts: 1 },
     sources: [],
   },
@@ -296,6 +298,10 @@ test.each([
     ctx.reply(200);
 
     const second = await crashed;
+
+    const atRestart = await second
+      .capability()
+      .act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
 
     second.clock.advance(30_000);
 
@@ -315,7 +321,13 @@ test.each([
 
     invariant(repeat.kind === 'sent', `the repeat ended ${repeat.kind}`);
 
-    expect({ repeat, recorded: recorded.length, requests: ctx.requests }).toStrictEqual({
+    expect({
+      atRestart,
+      repeat,
+      recorded: recorded.length,
+      requests: ctx.requests,
+    }).toStrictEqual({
+      atRestart: { ...row.atRestart, actionID: repeat.actionID },
       repeat: {
         kind: 'sent',
         actionID: repeat.actionID,
@@ -330,6 +342,49 @@ test.each([
     });
   },
 );
+
+test('it asks the owner, and sends nothing more, at the third unknown outcome in a row, counting one that a crash cut', async () => {
+  const ctx = await setupTest();
+
+  const crashed = ctx.crashAt('recording');
+
+  await ctx.owner.act('post.repeatable', { text: 'north' });
+
+  await waitForQuiet();
+
+  ctx.reply(200);
+
+  const second = await crashed;
+
+  second.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  ctx.reply(500);
+
+  await waitForQuiet();
+
+  second.clock.advance(120_000);
+
+  await waitForQuiet();
+
+  ctx.reply(500);
+
+  await waitForQuiet();
+
+  second.clock.advance(3_600_000);
+
+  await waitForQuiet();
+
+  const listed = await second.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+  expect({
+    questions: listed.value.map((question) => question.reason.kind),
+    requests: ctx.requests.length,
+  }).toStrictEqual({ questions: ['unknown-send'], requests: 3 });
+});
 
 type PostSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;
 
