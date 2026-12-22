@@ -42,3 +42,42 @@ test('it shows a message that nixie gave up on, but may have sent, as maybe sent
 
   expect(rendered.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
+
+test('it shows a message that nixie gave up on before it could go as not sent, for the user to discard', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    { 'conversation.read': [], 'kernel.actors': [], 'kernel.questions': [] },
+    {
+      'conversation.post': {
+        kind: 'sent',
+        actionID: 'action-1',
+        outcome: { kind: 'abandoned', by: 'ruling' },
+      },
+    },
+  );
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    { nixie: stub.nixie },
+  );
+
+  const box = await rendered.findByLabelText('Message');
+
+  await user.type(box, 'Order the bulbs');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  const status = await rendered.findByText(/^Not sent/u);
+
+  expect(status).toHaveTextContent(
+    'Not sent · It did not go through, and nixie will not try to send it again.',
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Discard' }));
+
+  expect(rendered.queryByText('Order the bulbs')).toBeNull();
+});
