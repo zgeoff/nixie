@@ -453,6 +453,8 @@ test('it gives a stream as it comes, and nothing more of it after a disconnect, 
 
   const first = await reader.read();
 
+  const chunk: unknown = first.value;
+
   await ctx.disconnect(account);
 
   void writer.write(Buffer.from('data: new mail\n\n'));
@@ -460,7 +462,9 @@ test('it gives a stream as it comes, and nothing more of it after a disconnect, 
 
   await Promise.allSettled([reading]);
 
-  expect(new TextDecoder().decode(first.value)).toBe('data: first letter\n\n');
+  invariant(chunk instanceof Uint8Array, 'the stream passed on a chunk');
+
+  expect(new TextDecoder().decode(chunk)).toBe('data: first letter\n\n');
   expect(reading).rejects.toThrow('nixie may no longer use this secret');
 });
 
