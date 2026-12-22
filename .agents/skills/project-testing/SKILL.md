@@ -30,9 +30,6 @@ metadata:
 
 ## Departures
 
-- Put a test that only the real nixie can prove, such as its recovery from a kill, in
-  `apps/nixie/e2e/`. Write a test that must kill nixie there too. Write a test that starts a whole
-  nixie in the test's own process as a unit test, unless it needs Docker, Chrome or impd.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -47,6 +44,9 @@ metadata:
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
+- Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
+  Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
+  Docker, Chrome or impd.
 - Before you push, run each e2e, docker and browser file your change reaches, by name. No pull
   request runs them, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
