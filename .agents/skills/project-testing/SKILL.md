@@ -101,13 +101,15 @@ metadata:
 
 ## Restarts, crashes and kills
 
-- Call `restart` on a `startTestHost` host to test a stop in good order: a write in flight commits,
-  and work under way hears the abort.
+- Call `restart` on a `startTestHost` host to test a clean stop: a write in flight commits, and work
+  under way hears the abort.
 - Call `crash` to test what a kill leaves at one point of a write, a send or a worker's round: the
   write in flight rolls back, and nothing hears an abort. Pass it each feature from a new
-  `defineFeature` call, and each service built again.
-- Never await the crashed host, because its calls stay unanswered. When a feature's code calls
-  `crash` inside a write, hand the promise to the test, as
+  `defineFeature` call, and each service built again, because the crashed host never releases its
+  own.
+- Await the promise that `crash` returns to get the next host. Never await a call to the crashed
+  host, because that call stays unanswered. When a feature's code calls `crash` inside a write, hand
+  the promise to the test, as
   [these tests](../../../modules/kernel/src/test-utils/create-crash-switch.test.ts) do.
 - End a crashed service's own timers, sockets and child processes in the test. `crash` leaves them
   running.
