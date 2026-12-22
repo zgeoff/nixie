@@ -203,12 +203,12 @@ test("it shows every change in full, an exception on the user's own rule include
       {
         label: 'Change 1',
         value:
-          'Change your rule `ask in runs` from: **Ask** before any action when its cause is a `tasks.run`. To: **Ask** before any action when its cause is a `tasks.run`, except when every effect it has is `garden.sow`, it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
+          'Change your rule "ask in runs" from: Ask before any action when its cause is a tasks.run. To: Ask before any action when its cause is a tasks.run, except when every effect it has is garden.sow, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
       {
         label: 'Change 2',
         value:
-          'Add the rule `tools of this task`: **Allow** `garden.sow` when it reaches no place outside nixie, its cause is a `tasks.run` and its cause is `this task`.',
+          'Add the rule "tools of this task": Allow garden.sow when it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
     ],
   });

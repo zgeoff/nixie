@@ -116,6 +116,37 @@ test('it writes no rule until you answer the card', async () => {
   });
 });
 
+test('it shows each rule on the card in plain words, with its condition and its note apart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.propose({
+    title: 'Notes today',
+    rules: [
+      { ruling: 'allow', effects: ['notebook.write'], impact: { undoable: true } },
+      {
+        ruling: 'allow',
+        effects: ['notebook.tag'],
+        condition: 'now.getHours("UTC") < 17',
+        note: 'Only before five.',
+      },
+    ],
+  });
+
+  const [question] = await ctx.readQuestions();
+
+  expect(question?.description).toMatchObject({
+    value: {
+      fields: [
+        { label: 'Ends', value: expect.any(String) },
+        { label: 'Rule 1', value: 'Allow notebook.write when it can be undone.' },
+        { label: 'Rule 2', value: 'Allow notebook.tag, when its condition holds.' },
+        { label: 'Rule 2 condition', value: 'now.getHours("UTC") < 17' },
+        { label: 'Rule 2 note', value: 'Only before five.' },
+      ],
+    },
+  });
+});
+
 test('it writes every rule, each ending with the mandate, when you say yes', async () => {
   const ctx = await setupTest();
 
