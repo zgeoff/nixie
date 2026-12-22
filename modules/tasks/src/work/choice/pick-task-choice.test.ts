@@ -24,7 +24,7 @@ test.each([
     waitsFor: 'mail.arrived',
   });
 
-  expect<unknown>(picked).toStrictEqual({
+  expect(picked).toStrictEqual({
     kind: 'choice',
     actions: [{ name: row.name, source: row.source }],
   });
