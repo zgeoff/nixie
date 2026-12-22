@@ -1,8 +1,8 @@
 ---
 name: verify
 description:
-  "Uses nixie the way its user would with `bun verify`, on a local test build with a scripted model
-  or a pull request's preview, and records a verdict of what you checked. Load it before you check a
+  "Uses nixie the way its user would with `bun verify`, on a pull request's preview or a local test
+  build with a scripted model, and records a verdict of what you checked. Load it before you check a
   change in the running app, drive a feature or put the verdicts in a PR."
 metadata:
   wringer-template: 'sha256:e167803bf7f2'
@@ -81,10 +81,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 - Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
-- `preview` is the pull request's preview, read-write, with the real model. Set it up as
-  [the preview setup](references/preview-setup.md) says, then run `bun verify use --target preview`
-  and `bun verify attach`. Push a fix to reach it. Where a map says `up --restart` for a fresh
-  start, run `action reset-data`, then `sign-in`, because the reset signs the browser out.
+- When your task names `preview`, check the pull request's preview, which is read-write and runs the
+  real model. Set it up and attach as [the preview setup](references/preview-setup.md) says. It
+  holds only what you pushed, so push a fix, then run `attach --restart`, before you check the fix
+  there. Where a map says `up --restart` for a fresh start, run `action reset-data`, then `sign-in`,
+  because the reset signs the browser out.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
@@ -106,10 +107,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   runs too, so record your own for each feature you check.
 - The test build's clock runs at real speed, and `action advance-clock` moves it forward. One call
   takes at most 1,440 minutes. Only `up --restart` sets it back.
-- A command that reads what only the test build serves, such as `proposals`, `task`,
-  `conversation turn` or `db query`, runs on `local` only, and so do `script-reply` and
-  `advance-clock`. On `preview`, judge the page alone, and wait for the real model's reply instead
-  of queuing one.
+- Run `proposals`, `task`, `model input`, `model received`, `conversation turn`, `db query`,
+  `action script-reply` and `action advance-clock` on `local` only, because a preview serves none of
+  them. On `preview`, judge the page alone, and wait for the real model's reply instead of queuing
+  one.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by

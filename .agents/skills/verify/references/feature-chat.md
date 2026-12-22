@@ -130,5 +130,5 @@ bun verify browser snapshot --until-text 'forgotten'
   that waited for approval, the model still gets the result.
 - On `preview`, wait for the turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`, and judge the reply by reading
-  it. When no reply stands under your message yet, run the command again. A preview runs no code, so
-  drive "Stop" with a program on `local` only.
+  it. When no reply stands under your message yet, run the command again. A preview never runs the
+  model's code, so drive "Stop" with a program on `local` only.

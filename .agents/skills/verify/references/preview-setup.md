@@ -5,7 +5,8 @@ commit.
 
 The preview service comments a link on each pull request. `bun verify attach` opens that link, and
 opening it starts a build of the head commit in an imp, a small VM, on the preview machine. The
-preview keeps one imp per pull request, so its data is yours alone.
+preview keeps one imp per pull request, so you share its data only with whoever else opens this pull
+request's preview.
 
 ## Set it up
 
@@ -28,10 +29,6 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
    - A missing variable: go back to [Set it up](#set-it-up).
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
-   then run `attach --restart`, which drops the live run and opens the link again. A plain `attach`
-   keeps the live run on the old build. A new push starts a new build.
-
-## Empty the data
-
-Run `bun verify action reset-data` after `doctor` passes, when a feature file says to start with no
-messages. It signs the browser out, so run `bun verify sign-in` again after it.
+   and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
+   as step 3 says until it passes, then run `doctor` again. A plain `attach` stays attached to the
+   old build.
