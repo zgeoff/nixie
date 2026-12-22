@@ -80,10 +80,10 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await view.press('Enter');
     },
 
-    // Clicks as a person does, so a button that is hidden or covered fails the test.
+    // Clicks as a person does, so a button that is hidden, transparent or covered fails the test.
     clickButton: async (label: string) => {
       const script = `(() => {
-        const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)});
+        const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
         document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
         button?.setAttribute('data-clicked-by-test', '');
         return button !== undefined;
