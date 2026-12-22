@@ -660,6 +660,34 @@ test.each([
   },
 );
 
+test('it writes no end of a removal when nixie stops while the provider is told', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await waitForQuiet();
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  await reached.promise;
+
+  await ctx.host.host.stop();
+
+  const removals = await ctx.host.readKindPayloads('secrets.removed');
+
+  expect(removals).toStrictEqual([]);
+});
+
 test('it tells the provider once when nixie crashed after a remove committed and before it told anyone', async () => {
   const ctx = await setupTest();
 

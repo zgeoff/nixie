@@ -745,18 +745,18 @@ test('it gives no bytes of a file that was forgotten while they came', async () 
 });
 
 test.each([
-  ['restart', 'put', 'useOutsideStorage'],
-  ['restart', 'stored', 'useOutsideStorage'],
-  ['restart', 'before-save', 'useOutsideStorage'],
-  ['crash', 'put', 'useOutsideStorage'],
-  ['crash', 'stored', 'useOutsideStorage'],
-  ['crash', 'before-save', 'useOutsideStorage'],
-  ['crash', 'put', 'useOwnStore'],
-  ['crash', 'stored', 'useOwnStore'],
-  ['crash', 'before-save', 'useOwnStore'],
+  ['restart', 'put', 'storage outside nixie', 'useOutsideStorage'],
+  ['restart', 'stored', 'storage outside nixie', 'useOutsideStorage'],
+  ['restart', 'before-save', 'storage outside nixie', 'useOutsideStorage'],
+  ['crash', 'put', 'storage outside nixie', 'useOutsideStorage'],
+  ['crash', 'stored', 'storage outside nixie', 'useOutsideStorage'],
+  ['crash', 'before-save', 'storage outside nixie', 'useOutsideStorage'],
+  ['crash', 'put', "nixie's own store", 'useOwnStore'],
+  ['crash', 'stored', "nixie's own store", 'useOwnStore'],
+  ['crash', 'before-save', "nixie's own store", 'useOwnStore'],
 ] as const)(
   'it removes what an action had staged when a %s cut it at %s, with %s',
-  async (end, moment, use) => {
+  async (end, moment, _place, use) => {
     const ctx = await setupTest();
 
     ctx[use]();
@@ -845,35 +845,38 @@ test.each([
 });
 
 test.each([
-  ['remove', 'useOutsideStorage'],
-  ['removed', 'useOutsideStorage'],
-  ['remove', 'useOwnStore'],
-  ['removed', 'useOwnStore'],
-] as const)('it removes forgotten bytes after a crash at %s, with %s', async (moment, use) => {
-  const ctx = await setupTest();
+  ['remove', 'storage outside nixie', 'useOutsideStorage'],
+  ['removed', 'storage outside nixie', 'useOutsideStorage'],
+  ['remove', "nixie's own store", 'useOwnStore'],
+  ['removed', "nixie's own store", 'useOwnStore'],
+] as const)(
+  'it removes forgotten bytes after a crash at %s, with %s',
+  async (moment, _place, use) => {
+    const ctx = await setupTest();
 
-  ctx[use]();
+    ctx[use]();
 
-  await ctx.paint('home');
-  await ctx.forgetFirstSitting();
+    await ctx.paint('home');
+    await ctx.forgetFirstSitting();
 
-  const reached = ctx.cutAt(moment);
+    const reached = ctx.cutAt(moment);
 
-  void ctx.cleanUp();
+    void ctx.cleanUp();
 
-  await reached;
+    await reached;
 
-  await ctx.crash();
-  await ctx.cleanUp();
+    await ctx.crash();
+    await ctx.cleanUp();
 
-  const rows = await ctx.host.readKindPayloads('files.removed');
-  const kept = await ctx.readKept();
+    const rows = await ctx.host.readKindPayloads('files.removed');
+    const kept = await ctx.readKept();
 
-  expect({ kept, removed: rows.length }).toStrictEqual({
-    kept: { files: [], bytes: 0 },
-    removed: 1,
-  });
-});
+    expect({ kept, removed: rows.length }).toStrictEqual({
+      kept: { files: [], bytes: 0 },
+      removed: 1,
+    });
+  },
+);
 
 test.each(['remove', 'removed'] as const)(
   'it removes forgotten bytes after the storage failed at %s and nixie restarted',
