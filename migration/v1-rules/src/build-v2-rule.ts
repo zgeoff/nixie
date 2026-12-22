@@ -37,9 +37,9 @@ const MATCH_KEYS = new Set([
 // An ask or a deny keeps every operation, and so does an except block of any rule.
 const NOT_ASKED: ReadonlyMap<string, string> = new Map();
 
-// One v1 rule as a v2 rule body for the assistant, the one actor v1's rules decided. An allow keeps
-// only what v2 holds exactly or more narrowly, and never an operation nixie asks before; an ask or a
-// deny keeps what v2 holds exactly or more broadly. An except block reads the other way to its rule.
+// One v1 rule as a v2 rule for the assistant, the one actor v1's rules decided. An allow holds what v1
+// did or less, and lets through no operation nixie asks before; an ask or a deny holds what v1 did or
+// more. An except block reads the other way to its rule.
 export function buildV2Rule(
   v1ID: string,
   v1: Readonly<Record<string, unknown>>,

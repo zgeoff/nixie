@@ -972,8 +972,12 @@ test("it leaves out an allow, as one v2 can't hold, when it knows the v1 effects
 });
 
 test.each([
-  { case: 'names no tool', match: { destinations: ['@task'] } },
-  { case: 'names it', match: { tools: ['notebook.retire', 'notebook.forget'] } },
+  { case: 'names no tool', match: { destinations: ['@task'] }, effects: undefined },
+  {
+    case: 'names it',
+    match: { tools: ['notebook.retire', 'notebook.forget'] },
+    effects: ['notebook.retire', 'notebook.forget'],
+  },
 ])(
   'it keeps the one exception for the forget of a note in an allow that $case and already excepts it, and reports nothing left out',
   (row) => {
@@ -991,13 +995,18 @@ test.each([
     const changes = convertV1Rules(source, context).changes;
 
     expect({
-      excepts: changes.map((change) =>
-        change.input.kind === 'write' ? change.input.body.except : null,
+      bodies: changes.map((change) =>
+        change.input.kind === 'write'
+          ? { effects: change.input.body.effects, except: change.input.body.except }
+          : null,
       ),
       leftOut: changes
         .flatMap((change) => change.attention)
         .filter((line) => line.startsWith('left out')),
-    }).toStrictEqual({ excepts: [[{ effects: ['notebook.forget'] }]], leftOut: [] });
+    }).toStrictEqual<unknown>({
+      bodies: [{ effects: row.effects, except: [{ effects: ['notebook.forget'] }] }],
+      leftOut: [],
+    });
   },
 );
 
