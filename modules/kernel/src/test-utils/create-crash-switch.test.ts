@@ -258,6 +258,106 @@ test('it keeps all of a write that committed right before the crash', async () =
   expect(payloads).toHaveLength(2);
 });
 
+test('it keeps none of a write that has done its work but not committed', async () => {
+  const ctx = setupTest();
+  const post = ctx.buildPost('first');
+
+  const first = await startTestHost({ features: [post] });
+
+  const next = Promise.withResolvers<typeof first>();
+
+  void first.write(post, async (tx) => {
+    await tx.append({ kind: 'post.noted', subject: tx.newSubject('post.letter') });
+
+    tx.afterCommit(() => {
+      ctx.outside.seen.push('commit');
+    });
+
+    // Three promise steps on, the write's work has ended and its commit has not begun.
+    queueMicrotask(() => {
+      queueMicrotask(() => {
+        queueMicrotask(() => {
+          next.resolve(first.crash([ctx.buildPost('second')]));
+        });
+      });
+    });
+  });
+
+  const second = await next.promise;
+
+  expect({
+    noted: await second.readKindPayloads('post.noted'),
+    seen: ctx.outside.seen,
+  }).toStrictEqual({ noted: [], seen: [] });
+});
+
+test('it runs no hook after the one that crashed', async () => {
+  const ctx = setupTest();
+
+  const first = await startTestHost({ features: [ctx.buildPost('first')] });
+
+  const next = Promise.withResolvers<typeof first>();
+
+  ctx.outside.onNote = (afterCommit) => {
+    afterCommit(() => {
+      next.resolve(first.crash([ctx.buildPost('second')]));
+    });
+
+    afterCommit(() => {
+      ctx.outside.seen.push('later hook');
+    });
+  };
+
+  void first.capability().act('post.note', {});
+
+  await next.promise;
+
+  expect(ctx.outside.seen).toStrictEqual([]);
+});
+
+test('it aborts no write that waits when the crash comes', async () => {
+  const ctx = setupTest();
+
+  const first = await startTestHost({ features: [ctx.buildPost('first')] });
+
+  const next = Promise.withResolvers<typeof first>();
+
+  void first.store.withWriteTransaction((tx) => {
+    tx.signal.addEventListener('abort', () => {
+      ctx.outside.seen.push('abort');
+    });
+
+    next.resolve(first.crash([ctx.buildPost('second')]));
+
+    return new Promise(() => {});
+  });
+
+  await next.promise;
+  await waitForQuiet();
+
+  expect(ctx.outside.seen).toStrictEqual([]);
+});
+
+test('it starts the next host while a read of the crashed one never ends', async () => {
+  const ctx = setupTest();
+  const post = ctx.buildPost('first');
+
+  const first = await startTestHost({ features: [post] });
+
+  const next = Promise.withResolvers<typeof first>();
+
+  void first.read(post, () => {
+    next.resolve(first.crash([ctx.buildPost('second')]));
+
+    return new Promise(() => {});
+  });
+
+  const second = await next.promise;
+  const noted = await second.capability().act('post.note', {});
+
+  expect(noted).toMatchObject({ kind: 'done' });
+});
+
 test('it never runs a write that waited behind the one it cut', async () => {
   const ctx = setupTest();
   const post = ctx.buildPost('first');
@@ -319,6 +419,8 @@ test('it leaves no back-off or failure record of a worker that fails because of 
         throw new Error('the process died');
       });
     } catch (error) {
+      ctx.outside.seen.push('caught');
+
       await round.write('post.backed-off');
 
       throw error;
@@ -334,10 +436,11 @@ test('it leaves no back-off or failure record of a worker that fails because of 
   await waitForQuiet();
 
   expect({
+    seen: ctx.outside.seen,
     noted: await second.readKindPayloads('post.noted'),
     backedOff: await second.readKindPayloads('post.backed-off'),
     failed: await second.readKindPayloads('kernel.worker-failed'),
-  }).toStrictEqual({ noted: [], backedOff: [], failed: [] });
+  }).toStrictEqual({ seen: [], noted: [], backedOff: [], failed: [] });
 });
 
 test('it records no failure of a worker that throws outside a write after the crash', async () => {
@@ -389,6 +492,16 @@ test('it leaves each call to the crashed host unanswered', async () => {
 
   void settle('read', first.host.readHeadSeq());
 
+  void settle(
+    'store read',
+    first.store.withReadTransaction(() => Promise.resolve()),
+  );
+
+  void settle(
+    'store write',
+    first.store.withWriteTransaction(() => Promise.resolve()),
+  );
+
   await waitForQuiet();
 
   expect(ctx.outside.seen).toStrictEqual([]);
@@ -426,6 +539,23 @@ test('it keeps what each host committed across two crashes in a row', async () =
   await first.capability().act('post.note', {});
 
   const second = await first.crash([ctx.buildPost('second')]);
+
+  await second.capability().act('post.note', {});
+
+  const third = await second.crash([ctx.buildPost('third')]);
+  const payloads = await third.readKindPayloads('post.noted');
+
+  expect(payloads).toHaveLength(4);
+});
+
+test('it keeps what each host committed across a restart and then a crash', async () => {
+  const ctx = setupTest();
+
+  const first = await startTestHost({ features: [ctx.buildPost('first')] });
+
+  await first.capability().act('post.note', {});
+
+  const second = await first.restart([ctx.buildPost('second')]);
 
   await second.capability().act('post.note', {});
 

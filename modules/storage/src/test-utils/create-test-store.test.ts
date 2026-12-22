@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestStore } from './create-test-store.ts';
+import type { TestStore } from './create-test-store.ts';
 import { demoOwner } from './demo-owner.ts';
 
 test('#createTestStore reads back a committed value in its bytes', async () => {
@@ -102,4 +103,107 @@ test('#createTestStore returns the result of a write whose hook threw, and runs 
     ran: ['later'],
     errors: 1,
   });
+});
+
+test('#crash rolls back the write it cut, and the next store takes writes', async () => {
+  const ctx = await setupTest();
+
+  const next = Promise.withResolvers<TestStore>();
+
+  await ctx.writeItem('item-1', 'spade');
+
+  void ctx.store.withWriteTransaction(async (tx) => {
+    await demoOwner
+      .toTables(tx)
+      .insertInto('demo_items')
+      .values({ id: 'item-2', label: null })
+      .execute();
+
+    next.resolve(ctx.store.crash());
+  });
+
+  const store = await next.promise;
+
+  await store.withWriteTransaction(async (tx) => {
+    await demoOwner
+      .toTables(tx)
+      .insertInto('demo_items')
+      .values({ id: 'item-3', label: null })
+      .execute();
+  });
+
+  const rows = await store.withReadTransaction((tx) =>
+    demoOwner.toTables(tx).selectFrom('demo_items').select('id').orderBy('id').execute(),
+  );
+
+  expect(rows).toStrictEqual([{ id: 'item-1' }, { id: 'item-3' }]);
+});
+
+test.each([0, 1, 2, 3, 4, 5, 6, 7, 8])(
+  '#crash lets no commit hook run after it, %i promise steps after the work ends',
+  async (steps) => {
+    const ctx = await setupTest();
+
+    const next = Promise.withResolvers<TestStore>();
+    const seen: string[] = [];
+
+    void ctx.store.withWriteTransaction((tx) => {
+      tx.queueCommitHook(() => {
+        seen.push('hook');
+      });
+
+      void (async () => {
+        for (let step = 0; step < steps; step += 1) {
+          await Promise.resolve();
+        }
+
+        seen.push('crash');
+        next.resolve(ctx.store.crash());
+      })();
+
+      return Promise.resolve();
+    });
+
+    await next.promise;
+
+    // The in-memory store answers with no I/O, so one turn of the event loop ends its work.
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+    expect(seen.at(-1)).toBe('crash');
+  },
+);
+
+test('#crash leaves every later call unanswered, close included', async () => {
+  const ctx = await setupTest();
+
+  const seen: string[] = [];
+
+  ctx.store.crash();
+
+  const settle = async (name: string, call: Promise<unknown>): Promise<void> => {
+    await Promise.allSettled([call]);
+
+    seen.push(name);
+  };
+
+  void settle('write', ctx.writeItem('item-1', null));
+  void settle('scrub', ctx.store.scrub());
+  void settle('close', ctx.store.close());
+
+  // The in-memory store answers with no I/O, so one turn of the event loop ends its work.
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect(seen).toStrictEqual([]);
+});
+
+test('#crash refuses a store that has crashed', async () => {
+  const ctx = await setupTest();
+
+  ctx.store.crash();
+
+  expect(() => ctx.store.crash()).toThrow('this store has crashed');
 });

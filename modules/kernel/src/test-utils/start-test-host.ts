@@ -40,6 +40,7 @@ import type {
 } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
 import { createCrashSwitch } from './create-crash-switch.ts';
+import { createStartWait } from './create-start-wait.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
 import { manualClock } from './manual-clock.ts';
@@ -121,8 +122,8 @@ export interface TestHost<Ops extends OperationMap> {
   ) => Promise<TestHost<Ops>>;
 
   // Leaves at once what a kill leaves, then starts another host as restart does, on features and
-  // services built again. A feature may call it inside a write, and must not await it there. Never
-  // await the crashed host: its calls stay unanswered.
+  // services built again. A feature may call it inside a write. Never await the crashed host: its
+  // calls stay unanswered.
   readonly crash: (
     features?: readonly Feature[],
     services?: readonly Service[],
@@ -211,7 +212,7 @@ async function startOnStore<
   refuseCrashedParts(options, shared.crashed);
 
   const crashSwitch = createCrashSwitch(shared.store, shared.clock);
-  const store = crashSwitch.store;
+  const store = shared.store;
 
   // A restart keeps the store open, as a process restart keeps the database file. From the moment a
   // restart begins, this host's handle refuses every write, as a dead process writes nothing more.
@@ -325,6 +326,7 @@ async function startOnStore<
   );
 
   const startNext = async (
+    nextStore: TestStore,
     features?: readonly Feature[],
     services?: readonly Service[],
   ): Promise<TestHost<OperationsOf<Features, Services>>> => {
@@ -335,7 +337,7 @@ async function startOnStore<
         ...(services === undefined ? {} : { services }),
       },
       'start',
-      shared,
+      { ...shared, store: nextStore },
     );
 
     return typeRestarted<
@@ -347,7 +349,7 @@ async function startOnStore<
   const testHost: TestHost<OperationsOf<Features, Services>> = {
     host,
     clock: shared.clock,
-    store: shared.store,
+    store,
     notices: shared.notices,
     capability: (reach, capabilityOptions) =>
       reach === undefined
@@ -421,7 +423,7 @@ async function startOnStore<
 
       await host.stop();
 
-      return startNext(features, services);
+      return startNext(store, features, services);
     },
     crash: (features, services) => {
       if (handle.ended !== null) {
@@ -432,24 +434,18 @@ async function startOnStore<
 
       handle.ended = 'crashed';
 
-      const freed = crashSwitch.crash();
+      const nextStore = crashSwitch.crash();
 
       for (const [part, refusal] of collectParts(options)) {
         shared.crashed.set(part, refusal);
       }
 
-      const starting = (async () => {
-        await freed;
-
-        return startNext(features, services);
-      })();
+      const start = createStartWait(() => startNext(nextStore, features, services));
 
       // A test may end before the next host is up; its stop then joins the list behind this wait.
-      shared.stops.push(async () => {
-        await Promise.allSettled([starting]);
-      });
+      shared.stops.push(start.waitForEnd);
 
-      return starting;
+      return start.started;
     },
     writeRestored: (copy) =>
       opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
