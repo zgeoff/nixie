@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Guest } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { runNixieCommand } from '../../run-nixie-command.ts';
+import { buildJourneyClock } from '../build-journey-clock.ts';
 import { startProcessSandboxes } from '../start-process-sandboxes.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { formatKillLine } from './format-kill-line.ts';
@@ -22,6 +23,16 @@ if (faultPoint !== undefined) {
     process.kill(process.pid, 'SIGKILL');
   });
 }
+
+// Runs at real speed, and moves forward by the milliseconds that a parent process sends. A restart
+// passes how far earlier processes moved it, so time never runs back.
+const clock = buildJourneyClock(Date.now() + Number(process.env['NIXIE_TEST_SKIPPED_MS'] ?? 0));
+
+process.on('message', (skipMs: unknown) => {
+  if (typeof skipMs === 'number') {
+    clock.advance(skipMs);
+  }
+});
 
 const stopRequested = new Promise<void>((resolve) => {
   process.once('SIGINT', () => {
@@ -41,6 +52,7 @@ process.exitCode = await runNixieCommand({
     console.log(line);
   },
   stopRequested,
+  clock,
   modelPorts: {
     openSandboxes: (toolTarget) =>
       Promise.resolve({
