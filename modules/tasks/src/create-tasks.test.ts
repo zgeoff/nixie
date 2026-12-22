@@ -97,6 +97,7 @@ async function setupTest() {
       readZone: () => zone.current,
       readCarriedJob: () => carried.job,
       readLastOwnerMessageAtMs: () => Promise.resolve(ownerSpoke.atMs),
+      renderOutsideText: (text) => `<outside>${text}</outside>`,
       priceAnswer: (_wired, usage, source, startedAtMs) => {
         const isCovered =
           prices.isPriced && source.model !== 'unpriced-model' && startedAtMs > prices.changedAtMs;
@@ -2855,6 +2856,28 @@ test.each([
   },
 );
 
+test('it reports a failed task with the last error of the provider, fenced as outside text', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });
+  const thread = await ctx.readThread(taskID);
+
+  invariant(thread.renderFailure !== undefined, 'a task words its own failures');
+
+  const text = thread.renderFailure({
+    text: 'nixie could not answer: the model provider refused the request (invalid_request).',
+    lastError: 'max_tokens is too large',
+  });
+
+  await ctx.reply(thread, { key: 'turn-1:failed', text, final: true });
+  await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'failed' });
+
+  const messages = await ctx.readMessages();
+
+  expect(messages.map((message) => message.text)).toStrictEqual([
+    'The task "Kettles" failed and did no more work.\n\nnixie could not answer: the model provider refused the request (invalid_request). The last error:\n<outside>max_tokens is too large</outside>',
+  ]);
+});
+
 test("it offers a job's run only the granted tools this deployment can run now", async () => {
   const ctx = await setupTest();
 
@@ -2895,6 +2918,7 @@ test('it refuses to build the tasks feature when a task tool is missing from the
       grantableTools: [{ name: 'bench_post', operation: 'bench.post' }],
       readZone: () => 'Australia/Sydney',
       readLastOwnerMessageAtMs: () => Promise.resolve(null),
+      renderOutsideText: (text) => text,
       priceAnswer: () => Promise.resolve(null),
       hasPrices: () => Promise.resolve(true),
     }),

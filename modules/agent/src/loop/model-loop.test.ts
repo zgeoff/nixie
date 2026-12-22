@@ -935,6 +935,54 @@ test('it ends a task at its request limit when each rebuilt request calls the sa
   });
 });
 
+test.each([
+  {
+    title: 'the last error of its provider',
+    settings: {},
+    replies: [{ fail: { error: 'invalid_request', detail: 'max_tokens is too large' } }],
+    text: 'nixie could not answer: the model provider refused the request (invalid_request). Its error: max_tokens is too large',
+  },
+  {
+    title: 'the newest of several errors',
+    settings: { unansweredLimit: 2, retryDelayMs: 0, maxRetryDelayMs: 0 },
+    replies: [
+      { fail: { error: 'auth', detail: 'the key is unknown' } },
+      { fail: { error: 'server_error', detail: 'the oven is cold' } },
+    ],
+    text: 'nixie could not answer: the model did not answer 2 requests in a row. Its error: the oven is cold',
+  },
+  {
+    title: 'the memory limit once, when its sandbox was killed for memory',
+    settings: { unansweredLimit: 1 },
+    replies: [
+      { fail: { error: 'guest', detail: 'the guest ran out of memory in its 512 MiB sandbox' } },
+    ],
+    text: 'nixie could not answer: the guest ran out of memory in its 512 MiB sandbox. Its error: none',
+  },
+] as const)(
+  'it gives a thread that words its own failures $title, and no advice to write again',
+  async (row) => {
+    const ctx = await setupTest({
+      settings: row.settings,
+      tasks: [
+        {
+          threadID: 'prices',
+          renderFailure: (failure) => `${failure.text} Its error: ${failure.lastError ?? 'none'}`,
+        },
+      ],
+    });
+
+    ctx.script(...row.replies);
+
+    await ctx.post('prices', 'Read the price list.');
+    await ctx.runTasks();
+
+    const lines = await ctx.readLines('prices');
+
+    expect(lines.at(-1)?.text).toBe(row.text);
+  },
+);
+
 test('it stops a conversation that rebuilds again and again at an interrupt between two rebuilds', async () => {
   const entered = Promise.withResolvers<void>();
   const gate = Promise.withResolvers<void>();

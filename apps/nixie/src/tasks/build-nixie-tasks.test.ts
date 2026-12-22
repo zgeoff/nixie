@@ -1607,3 +1607,32 @@ test.each([
     });
   },
 );
+
+test("it reports a failed task with the provider's own error fenced as outside text, and never says to write again", async () => {
+  const ctx = await setupTest([
+    {
+      fail: { error: 'invalid_request', detail: 'the kettle model refused it' },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.');
+
+  const heard = await waitFor(() => {
+    const [report] = ctx.readHeardTexts();
+
+    invariant(report !== undefined, 'the conversation hears the report');
+
+    return report;
+  });
+
+  const task = await ctx.readTask('Compare kettles');
+
+  expect({ heard, report: task?.report }).toStrictEqual({
+    heard: expect.stringMatching(
+      /The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/u,
+    ),
+    report: expect.not.stringMatching(/write again/iu),
+  });
+});

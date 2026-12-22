@@ -198,6 +198,7 @@ export function createTasks(options: TasksOptions) {
         system: options.system,
         availableOperations,
         makeCapability: options.makeCapability.get(),
+        renderOutsideText: options.renderOutsideText,
         readInbox,
         reply,
         endTurn,

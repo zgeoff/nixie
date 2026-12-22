@@ -19,6 +19,7 @@ import { toThreadID } from '../to-thread-id.ts';
 import type { MakeCapability, RenderTaskSystem } from '../types.ts';
 import type { LiveTurns } from './build-live-turns.ts';
 import type { RunnableTask } from './read-runnable-tasks.ts';
+import { renderTaskFailure } from './render-task-failure.ts';
 import type { TurnRun } from './types.ts';
 
 export interface InboxRead {
@@ -36,6 +37,7 @@ export interface ReadMark {
 export interface TaskThreadPorts {
   readonly system?: RenderTaskSystem | undefined;
   readonly makeCapability: MakeCapability;
+  readonly renderOutsideText: (text: string) => string;
 
   // A job may hold a grant this deployment can't run now, so its run reaches only these.
   readonly availableOperations: ReadonlySet<string>;
@@ -121,6 +123,7 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
 
       return { kind: 'accepted', receipt: task.taskID };
     },
+    renderFailure: (failure) => renderTaskFailure(failure, ports.renderOutsideText),
     turnEnded: (tx, end) => ports.endTurn(tx, run, end),
     requestEnded: (tx, end) => ports.meter(tx, run, end),
   };

@@ -12,6 +12,7 @@ import type {
   TaskTool,
   TranscriptEraser,
 } from '@heynixie/tasks';
+import { renderOutsideText } from '../tools/render/render-outside-text.ts';
 
 // The models feature's prices, read for a role inside the caller's transaction.
 export interface NixieTaskPrices {
@@ -62,6 +63,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
     taskTools: options.taskTools,
     grantableTools: options.grantableTools,
     system: options.system,
+    renderOutsideText,
     readZone: options.readZone,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
     ids: options.ids,
