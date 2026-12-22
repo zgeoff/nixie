@@ -55,17 +55,19 @@ async function writeCallEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
   return 'continue';
 }
 
-// The outcome, with no words left when it quotes something forgotten since the use began.
+// The outcome, with no words left when its action, or something it quotes, was forgotten since the use
+// began. A forget erases only the copies already kept.
 async function readCurrentOutcome(
   tx: ReadTx<LoopScope>,
   outcome: ToolOutcome,
   startSeq: number,
 ): Promise<ToolOutcome> {
-  if (outcome.sources === 'untraced') {
-    return outcome;
-  }
+  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
 
-  const hasForgotten = await readHasForgotten(tx, outcome.sources, startSeq);
+  const action =
+    outcome.actionID === undefined ? [] : [{ type: 'kernel.action', id: outcome.actionID }];
+
+  const hasForgotten = await readHasForgotten(tx, [...sources, ...action], startSeq);
 
   return hasForgotten
     ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], marks: [] }

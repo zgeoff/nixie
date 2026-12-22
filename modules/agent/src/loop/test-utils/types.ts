@@ -49,7 +49,7 @@ export interface GardenHooks {
 
   // Before the use of a tool begins its action, and after the action is over.
   asking?: () => Promise<void>;
-  acted?: () => Promise<void>;
+  acted?: (actionID: string) => Promise<void>;
   digging?: () => Promise<void>;
 
   // As the model of an open turn is read.

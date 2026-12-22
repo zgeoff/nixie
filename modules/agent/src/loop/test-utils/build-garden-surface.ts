@@ -80,9 +80,11 @@ function makeGardenUse(
       bed: `${input.bed}${bedSuffix}`,
     });
 
-    await hooks.acted?.();
+    const outcome = toOutcome(result);
 
-    return toOutcome(result);
+    await hooks.acted?.(outcome.actionID ?? 'none');
+
+    return outcome;
   };
 }
 
