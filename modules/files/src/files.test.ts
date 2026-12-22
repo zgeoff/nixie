@@ -48,6 +48,7 @@ async function setupTest() {
       },
       userID: user.id,
       threadType: 'desk.thread',
+      pickSharedThread: (threadID) => (threadID === 'home/corner' ? 'home' : null),
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
         { types: ['image/webp'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 1 },
@@ -342,6 +343,17 @@ async function setupTest() {
     },
   };
 }
+
+test("it opens a thread's files to a thread that shares them, and none of that one's to it", async () => {
+  const ctx = await setupTest();
+  const atHome = await ctx.paint('home');
+  const inCorner = await ctx.paint('home/corner');
+  const shared = await ctx.inThread('home/corner', 'files.open', { file: atHome });
+  const back = await ctx.inThread('home', 'files.open', { file: inCorner });
+  const elsewhere = await ctx.inThread('shed', 'files.open', { file: atHome });
+
+  expect([shared.kind, back.kind, elsewhere.kind]).toStrictEqual(['done', 'refused', 'refused']);
+});
 
 test('it opens a picture to the thread that made it, with the bytes sealed outside', async () => {
   const ctx = await setupTest();

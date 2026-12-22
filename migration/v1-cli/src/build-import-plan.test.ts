@@ -251,6 +251,21 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['kernel.activity'])
         .act('kernel.activity', { newestFirst: true }),
+
+    // The thread that each action of an operation ran in.
+    listThreadsOf: async (operation: string) => {
+      const listed = await nixie.host
+        .capability(nixie.actors.owner, ['kernel.activity'])
+        .act('kernel.activity', { newestFirst: true });
+
+      invariant(listed.kind === 'done', () => `the activity read ended ${listed.kind}`);
+
+      return listed.value.records
+        .filter((record) => record.operation === operation)
+        .flatMap(
+          (record) => record.cause.findLast((one) => one.type === 'threads.thread')?.id ?? [],
+        );
+    },
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
@@ -1637,6 +1652,45 @@ test('it keeps the converted quiet-time task waiting while you talk, and runs it
       tasks: [{ state: 'waiting', report: 'Meter read.' }],
       afterMinutes: expect.toBeWithin(30, 45),
     },
+  });
+});
+
+test("it lets each run of a converted task open the files of the task's v1 runs", async () => {
+  const ctx = await setupTest();
+
+  await ctx.setPrices();
+
+  ctx.scripted.push(
+    {
+      calls: [{ name: 'time_now', input: {} }],
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+    },
+    {
+      text: 'Meter read.',
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+    },
+  );
+
+  // The window opens at 07:00 in Sydney, 8 hours after the clock's start.
+  ctx.clock.advance(8 * 3_600_000 + 1000);
+
+  const threadID = await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const runs = await ctx.listThreadsOf('time.now');
+
+    invariant(runs[0] !== undefined, 'the task has not run yet');
+
+    return runs[0];
+  });
+
+  const inRun = await ctx.openFile('meterraw01', threadID);
+  const inOtherTask = await ctx.openFile('meterraw01', 'tasks/meterrun02/run');
+
+  expect({ threadID, inRun, inOtherTask }).toMatchObject({
+    threadID: expect.stringMatching(/^tasks\/meterrun01\/.+$/u),
+    inRun: { kind: 'done', value: { name: 'raw.csv', bytes: 7 } },
+    inOtherTask: { kind: 'refused', refusal: { kind: 'no-file' } },
   });
 });
 

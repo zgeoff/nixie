@@ -9,10 +9,15 @@ export interface OpenRules {
 
   // The subject type of what files are opened to, as it stands in an action's cause.
   readonly threadType: string;
+
+  // The thread whose files a thread opens beside its own, such as the one that holds what a task made
+  // in an earlier system, for one run of that task. null for none. Left out, no thread has one.
+  readonly pickSharedThread?: (threadID: string) => string | null;
 }
 
-// Whether whoever asks may open the saved file: the user, the thread it was made in or given to, or,
-// for a feature that asks in its own name, the feature that saved it.
+// Whether whoever asks may open the saved file: the user, the thread it was made in or given to, a
+// thread that shares that one's files, or, for a feature that asks in its own name, the feature that
+// saved it.
 export async function probeCanOpen(
   tx: ReadTx<FilesScope>,
   openRules: OpenRules,
@@ -46,11 +51,14 @@ export async function probeCanOpen(
     return false;
   }
 
+  const sharedID = openRules.pickSharedThread?.(threadID) ?? null;
+  const threadIDs = sharedID === null ? [threadID] : [threadID, sharedID];
+
   const opened = await tx.db
     .selectFrom('files_opens')
     .select('thread_id')
     .where('file_id', '=', fileID)
-    .where('thread_id', '=', threadID)
+    .where('thread_id', 'in', threadIDs)
     .executeTakeFirst();
 
   return opened !== undefined;
