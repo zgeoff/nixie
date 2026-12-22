@@ -124,3 +124,28 @@ test('it ends a turn at a fresh start, with a note from before it above the line
     ]),
   );
 });
+
+test('it places a note above a fresh start of the same millisecond', () => {
+  const note = { key: 'n1', atMs: 2000 };
+
+  expect(
+    placeTimelineNotes(
+      [
+        {
+          messageID: 'm1',
+          atMs: 1000,
+          author: { kind: 'actor', actorID: 'actor-owner' },
+          state: 'present',
+        },
+        {
+          messageID: 'line',
+          atMs: 2000,
+          author: { kind: 'sender', sender: 'conversation' },
+          state: 'fresh-start',
+        },
+      ],
+      [note],
+      'actor-owner',
+    ),
+  ).toStrictEqual(new Map([['m1', [note]]]));
+});
