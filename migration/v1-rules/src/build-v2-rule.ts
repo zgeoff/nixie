@@ -1,7 +1,9 @@
 import { checkCondition } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
+import { ASKED_OPERATIONS } from './constants.ts';
 import { collectV2Fields } from './fields/collect-v2-fields.ts';
-import type { ActionScope, FieldsRead, FieldsRole } from './fields/collect-v2-fields.ts';
+import type { FieldsRead } from './fields/collect-v2-fields.ts';
+import type { ActionScope, FieldsRole } from './fields/types.ts';
 import type { ConversionContext } from './types.ts';
 
 export type V2RuleRead =
@@ -32,9 +34,12 @@ const MATCH_KEYS = new Set([
   'cel',
 ]);
 
+// An ask or a deny keeps every operation, and so does an except block of any rule.
+const NOT_ASKED: ReadonlyMap<string, string> = new Map();
+
 // One v1 rule as a v2 rule body for the assistant, the one actor v1's rules decided. An allow keeps
-// only what v2 holds exactly or more narrowly; an ask or a deny keeps what v2 holds exactly or more
-// broadly. An except block reads the other way to its rule.
+// only what v2 holds exactly or more narrowly, and never an operation nixie asks before; an ask or a
+// deny keeps what v2 holds exactly or more broadly. An except block reads the other way to its rule.
 export function buildV2Rule(
   v1ID: string,
   v1: Readonly<Record<string, unknown>>,
@@ -56,7 +61,8 @@ export function buildV2Rule(
     };
   }
 
-  const top = collectV2Fields(v1, role, scope, context);
+  const asked = role === 'grant' ? ASKED_OPERATIONS : NOT_ASKED;
+  const top = collectV2Fields(v1, { role, scope, context, asked });
 
   if (top.kind !== 'fields') {
     return top;
@@ -91,7 +97,13 @@ export function buildV2Rule(
     };
   }
 
-  const except = blocks.blocks;
+  // An allow that names no operation reaches every one, so a block takes out the asked ones.
+  const excepted =
+    top.operations === null
+      ? [...asked].filter(([operation]) => context.effects.has(operation))
+      : [];
+
+  const except = [...blocks.blocks, ...excepted.map(([operation]) => ({ effects: [operation] }))];
   const expiresAtMs = typeof v1['expires'] === 'string' ? Date.parse(v1['expires']) : undefined;
   const note = typeof v1['note'] === 'string' ? v1['note'] : undefined;
 
@@ -109,7 +121,12 @@ export function buildV2Rule(
     },
     operations: top.operations,
     notes: [...top.notes, ...blocks.notes],
-    attention: [...top.attention, ...condition.attention, ...blocks.attention],
+    attention: [
+      ...top.attention,
+      ...condition.attention,
+      ...blocks.attention,
+      ...excepted.map(([operation, reason]) => `left out ${operation}: ${reason}`),
+    ],
   };
 }
 
@@ -213,7 +230,12 @@ function collectExceptBlocks(
       block['tasks'] ?? v1['tasks'],
     );
 
-    const read = collectV2Fields(block, blockRole, blockScope, context);
+    const read = collectV2Fields(block, {
+      role: blockRole,
+      scope: blockScope,
+      context,
+      asked: NOT_ASKED,
+    });
 
     if (read.kind === 'never') {
       notes.push(`left out ${label}: ${read.reason}`);

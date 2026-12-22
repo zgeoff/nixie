@@ -5,17 +5,10 @@ import type { V1ToolNames } from '../v1-tools/v1-tool-names.ts';
 import { collectHeldToo } from './collect-held-too.ts';
 import { collectJobs } from './collect-jobs.ts';
 import { collectV2Checks } from './collect-v2-checks.ts';
+import { isGlobMatch } from './is-glob-match.ts';
 import { pickConditionalHold } from './pick-conditional-hold.ts';
 import { pickDestinations } from './pick-destinations.ts';
-
-// grant: the fields let an action run (an allow, or an except block of an ask or a deny), so a part
-// v2 can't hold must narrow them; hold: the fields stop an action, so a part v2 can't hold may only
-// broaden them.
-export type FieldsRole = 'grant' | 'hold';
-
-// Which actions the fields can meet: a task's only, a task's or the conversation's, or the
-// conversation's only.
-export type ActionScope = 'task' | 'any' | 'conversation';
+import type { ActionScope, FieldsReading, FieldsRole } from './types.ts';
 
 export interface FieldsRead {
   readonly kind: 'fields';
@@ -58,13 +51,14 @@ const NOT_PORTED = 'which v2 has not ported yet';
 
 // Reads the match fields one v1 rule or except block holds as v2 match fields. A grant part v2
 // can't hold makes the whole grant unrepresentable, unless leaving it out only narrows; a hold part
-// v2 can't hold is let go, which only broadens.
+// v2 can't hold is let go, which only broadens. An operation in `asked` is left out.
 export function collectV2Fields(
   v1: Readonly<Record<string, unknown>>,
-  role: FieldsRole,
-  scope: ActionScope,
-  context: ConversionContext,
+  reading: FieldsReading,
 ): FieldsResult {
+  const role = reading.role;
+  const context = reading.context;
+
   const malformed = MATCH_FIELD_NAMES.filter(
     (name) => v1[name] !== undefined && !Array.isArray(v1[name]),
   );
@@ -76,7 +70,6 @@ export function collectV2Fields(
     };
   }
 
-  const reading = { role, scope, context };
   const notes: string[] = [];
   const attention: string[] = [];
   const fields: Record<string, unknown> = {};
@@ -225,12 +218,6 @@ function isEffectsMet(
     : declared.some((effect) => listed.includes(effect));
 }
 
-interface Reading {
-  readonly role: FieldsRole;
-  readonly scope: ActionScope;
-  readonly context: ConversionContext;
-}
-
 type ToolsResult =
   | {
       readonly kind: 'tools';
@@ -248,11 +235,14 @@ function collectTools(
   tools: readonly unknown[],
   v1Effects: readonly string[] | null,
   effectsOnly: readonly string[] | null,
-  reading: Reading,
+  reading: FieldsReading,
 ): ToolsResult {
   let isBroadened = false;
   const operations: string[] = [];
   const dropped: string[] = [];
+
+  const left = new Set<string>();
+
   const attention: string[] = [];
   const notes: string[] = [];
 
@@ -268,7 +258,10 @@ function collectTools(
     if (v1Effects !== null && declared === undefined && reading.role === 'grant') {
       return {
         kind: 'unrepresentable',
-        reason: `it names v1's coarse effects, and the import doesn't know which ${tool} declared`,
+        reason: [
+          `it names v1's coarse effects, and the import doesn't know which ${tool} declared`,
+          ...describeAsked(tools, reading).map((line) => `nor would it keep ${line}`),
+        ].join('; '),
       };
     }
 
@@ -295,6 +288,18 @@ function collectTools(
       continue;
     }
 
+    const kept = picked.operations.filter((operation) => !reading.asked.has(operation));
+
+    for (const operation of picked.operations) {
+      if (reading.asked.has(operation)) {
+        left.add(operation);
+      }
+    }
+
+    if (kept.length === 0) {
+      continue;
+    }
+
     const partial = reading.context.v1PartialEffects.get(tool.split('/')[0] ?? tool) ?? [];
     const conditional = pickConditionalHold(declared, v1Effects, partial, reading.role);
 
@@ -302,27 +307,36 @@ function collectTools(
       isBroadened = true;
 
       attention.push(
-        `v1 held ${tool} on ${conditional.join(', ')} only on some calls or on none, so the rule holds more than v1 did: every ${picked.operations.join(' and ')}`,
+        `v1 held ${tool} on ${conditional.join(', ')} only on some calls or on none, so the rule holds more than v1 did: every ${kept.join(' and ')}`,
       );
     }
 
-    operations.push(...picked.operations);
+    operations.push(...kept);
     attention.push(...picked.attention);
 
     isBroadened ||= picked.isBroadened;
 
-    if (picked.operations.some((operation) => operation !== tool)) {
-      notes.push(`${tool} is ${picked.operations.join(' and ')} in v2`);
+    if (kept.some((operation) => operation !== tool)) {
+      notes.push(`${tool} is ${kept.join(' and ')} in v2`);
     }
   }
 
+  const asked = describeAsked([...left], reading);
+
   if (reading.role === 'grant') {
-    attention.push(...dropped.map((reason) => `left out ${reason}`));
+    attention.push(...[...asked, ...dropped].map((reason) => `left out ${reason}`));
   } else {
     const heldToo = collectHeldToo(operations, effectsOnly, reading.context.effects);
 
     operations.push(...heldToo.operations);
     attention.push(...heldToo.attention);
+  }
+
+  if (operations.length === 0 && asked.length > 0) {
+    return {
+      kind: 'unrepresentable',
+      reason: `it allows nothing more in v2: ${[...asked, ...dropped].join('; ')}`,
+    };
   }
 
   if (operations.length === 0) {
@@ -345,6 +359,13 @@ function collectTools(
   return { kind: 'tools', effects, operations: kept, isBroadened, notes, attention };
 }
 
+// Each named operation that nixie asks before, with the reason.
+function describeAsked(names: readonly unknown[], reading: FieldsReading): readonly string[] {
+  return [...reading.asked]
+    .filter(([operation]) => names.includes(operation))
+    .map(([operation, reason]) => `${operation}: ${reason}`);
+}
+
 type ToolPick =
   | {
       readonly kind: 'keep';
@@ -361,7 +382,7 @@ const V1_TASK_MESSAGE = 'task.message';
 const TASK_SEND_WIDENS =
   "a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks";
 
-function pickTool(name: string, reading: Reading): ToolPick {
+function pickTool(name: string, reading: FieldsReading): ToolPick {
   const [base = name, variant] = name.split('/');
 
   if (variant !== undefined) {
@@ -398,7 +419,7 @@ function pickTool(name: string, reading: Reading): ToolPick {
   return { kind: 'keep', operations: [operation], isBroadened: false, attention: [] };
 }
 
-function pickVariantBase(base: string, reading: Reading): ToolPick {
+function pickVariantBase(base: string, reading: FieldsReading): ToolPick {
   const picked = pickTool(base, reading);
 
   return picked.kind === 'keep'
@@ -412,7 +433,7 @@ function pickVariantBase(base: string, reading: Reading): ToolPick {
 
 // A pattern keeps its v1 meaning only where v1's names are v2's: a grant whose pattern covers a
 // renamed tool can't be held, and a hold adds each renamed tool's v2 name.
-function pickPattern(pattern: string, reading: Reading): ToolPick {
+function pickPattern(pattern: string, reading: FieldsReading): ToolPick {
   const renamed = Object.entries(V1_TOOL_NAMES).filter(([name]) => isGlobMatch(pattern, name));
 
   if (reading.role === 'grant' && renamed.length > 0) {
@@ -440,36 +461,11 @@ function pickPattern(pattern: string, reading: Reading): ToolPick {
     isBroadened: false,
     attention:
       reading.role === 'grant'
-        ? [`${pattern} now covers ${operations.join(', ')}; check that v1 had each`]
+        ? [
+            `${pattern} now covers ${operations.filter((operation) => !reading.asked.has(operation)).join(', ')}; check that v1 had each`,
+          ]
         : [],
   };
-}
-
-function isGlobMatch(pattern: string, name: string): boolean {
-  const [first = '', ...rest] = pattern.split('*');
-  const last = rest.at(-1);
-
-  if (!name.startsWith(first)) {
-    return false;
-  }
-
-  if (last === undefined) {
-    return name === first;
-  }
-
-  let at = first.length;
-
-  for (const part of rest.slice(0, -1)) {
-    const found = name.indexOf(part, at);
-
-    if (found === -1) {
-      return false;
-    }
-
-    at = found + part.length;
-  }
-
-  return name.length - last.length >= at && name.endsWith(last);
 }
 
 // A hold also reaches the operation v2 does a gone tool's work with; a grant never does.
@@ -484,7 +480,7 @@ function pickPatternTarget(entry: V1ToolNames[string], role: FieldsRole): readon
 const V2_TASK_MESSAGE = 'tasks.message';
 
 // Only installed operations: an effect no feature has matches no action, so naming it keeps nothing.
-function pickTaskMessage(reading: Reading): ToolPick {
+function pickTaskMessage(reading: FieldsReading): ToolPick {
   const isInstalled = (operation: string) => reading.context.effects.has(operation);
 
   if (reading.role === 'hold') {
@@ -517,7 +513,7 @@ type GoneTool = Extract<V1ToolNames[string], { readonly kind: 'gone' }>;
 
 // v2 does some gone tools' work with another operation: a hold moves to it, which holds at least
 // what v1 held, and a grant leaves the tool out.
-function pickGoneTool(name: string, gone: GoneTool, reading: Reading): ToolPick {
+function pickGoneTool(name: string, gone: GoneTool, reading: FieldsReading): ToolPick {
   const successor = gone.successor;
 
   if (
@@ -536,7 +532,7 @@ function pickGoneTool(name: string, gone: GoneTool, reading: Reading): ToolPick 
   };
 }
 
-function pickEffects(operation: string, reading: Reading): readonly string[] {
+function pickEffects(operation: string, reading: FieldsReading): readonly string[] {
   const declared = reading.context.effects.get(operation) ?? [];
 
   return declared.length === 0 ? [operation] : declared;
@@ -547,7 +543,7 @@ function pickEffects(operation: string, reading: Reading): readonly string[] {
 function collectWidened(
   named: readonly string[],
   effects: readonly string[],
-  reading: Reading,
+  reading: FieldsReading,
 ): readonly string[] {
   return [...reading.context.effects.keys()].filter(
     (operation) =>
@@ -567,7 +563,7 @@ type ContextsResult =
 
 // A task's context is a job run's cause. The conversation's alone needs an except block, which
 // the rule builder adds from the scope.
-function pickContexts(contexts: unknown, reading: Reading): ContextsResult {
+function pickContexts(contexts: unknown, reading: FieldsReading): ContextsResult {
   if (!Array.isArray(contexts)) {
     return { kind: 'contexts', cause: null, isBroadened: false, attention: [] };
   }

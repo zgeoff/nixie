@@ -200,6 +200,59 @@ async function setupTest() {
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.cancel'])
         .act('reminders.cancel', { reminderID }),
+    retireRule: async (name: string) => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'rules.change']);
+
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find((candidate) => candidate.body?.name === name);
+
+      invariant(rule !== undefined, () => `no rule is named ${name}`);
+
+      return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+
+    // Converts the v1 rules as the import does, with the effects the v1 store's snapshot gives the
+    // tools v2 lacks, and writes each one as the owner's approval of its question would.
+    writeV1Rules: async (
+      rules: Parameters<typeof buildMockV1RuleSource>[0],
+      snapshot: readonly (readonly [string, readonly string[]])[],
+    ) => {
+      const conversion = convertV1Rules(buildMockV1RuleSource(rules), {
+        jobIDs: new Map(),
+        effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+        v1ToolEffects: new Map([...V1_TOOL_EFFECTS, ...snapshot]),
+        v1PartialEffects: new Map(),
+        arguments: new Map(),
+        assistantID: nixie.actors.assistant.id,
+        nowMs: clock.now(),
+      });
+
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.change']);
+
+      for (const change of conversion.changes) {
+        const written = await owner.act('rules.change', change.input);
+
+        invariant(written.kind === 'done', () => `the rule write ended ${written.kind}`);
+      }
+    },
+    writeNoteAsAssistant: async (title: string) => {
+      const written = await nixie.host
+        .capability(nixie.actors.assistant, ['notebook.write'])
+        .act('notebook.write', { title, body: 'Sow in rows.' });
+
+      invariant(written.kind === 'done', () => `the note write ended ${written.kind}`);
+
+      return written.value;
+    },
+    changeNoteAsAssistant: (operation: 'notebook.retire' | 'notebook.forget', input: unknown) =>
+      nixie.host.capability(nixie.actors.assistant, [operation]).actByName(operation, input),
+    readNewestActivity: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['kernel.activity'])
+        .act('kernel.activity', { newestFirst: true }),
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
@@ -587,6 +640,98 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
       (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
     )?.state,
   ).toBe('cancelled');
+});
+
+test("it cancels a reminder of the assistant without asking once v1's ask on schedules is retired, and its record says that a cancel cannot be undone", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.rules).toContainEqual({
+    id: 'ask-schedules',
+    outcome: 'ask',
+    effects: ['schedule'],
+  });
+
+  await ctx.retireRule('ask-schedules');
+
+  const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+
+  const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
+  const activity = await ctx.readNewestActivity();
+
+  invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
+
+  const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
+
+  expect({
+    cancelled,
+    reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
+  }).toMatchObject({
+    cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+    reasons: [
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+    ],
+  });
+});
+
+test.each([
+  {
+    case: 'with its phone and image tools',
+    snapshot: [
+      ['phone.forget', ['delete']],
+      ['image.forget', ['delete']],
+    ] as const,
+  },
+  { case: 'without phone or image tools', snapshot: [] },
+])(
+  'it asks before the assistant forgets a note under the allows of a v1 $case, and retires one under the rest of the same allow',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.writeV1Rules(
+      [
+        {
+          id: 'allow-personal-erasure',
+          outcome: 'allow',
+          tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+          effects: ['delete'],
+        },
+        { id: 'tidying', outcome: 'allow', tools: ['notebook.retire', 'notebook.forget'] },
+      ],
+      row.snapshot,
+    );
+
+    const note = await ctx.writeNoteAsAssistant('Garlic');
+
+    const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
+      noteID: note.noteID,
+      version: note.version,
+    });
+
+    const retired = await ctx.changeNoteAsAssistant('notebook.retire', { noteID: note.noteID });
+
+    expect({ forgotten, retired }).toMatchObject({
+      forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
+      retired: { kind: 'done', value: { kind: 'retired' } },
+    });
+  },
+);
+
+test('it refuses the assistant the forget of a note that a converted v1 deny names', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeV1Rules([{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }], []);
+
+  const note = await ctx.writeNoteAsAssistant('Garlic');
+
+  const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
+    noteID: note.noteID,
+    version: note.version,
+  });
+
+  expect(forgotten).toMatchObject({ kind: 'denied' });
 });
 
 test('it lets the host issue the first code on an imported store that nobody signed in to', async () => {

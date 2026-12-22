@@ -708,3 +708,199 @@ test('it holds every schedule for a v1 deny on policy_widen, and says v1 held on
     },
   ]);
 });
+
+test.each([
+  {
+    case: 'names it beside other tools',
+    match: { tools: ['notebook.write', 'notebook.forget'] },
+    effects: ['notebook.write'],
+    notes: [],
+    attention: [
+      'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+    ],
+  },
+  {
+    case: 'covers it with a pattern',
+    match: { tools: ['mail.f*', 'notebook.f*'] },
+    effects: ['mail.file', 'notebook.file'],
+    notes: ['mail.f* is mail.file in v2', 'notebook.f* is notebook.file in v2'],
+    attention: [
+      'mail.f* now covers mail.file; check that v1 had each',
+      'notebook.f* now covers notebook.file; check that v1 had each',
+      'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+    ],
+  },
+  {
+    case: 'lists its v1 effect alone',
+    match: { effects: ['delete'] },
+    effects: ['mail.file'],
+    notes: [],
+    attention: [
+      "v1's coarse effects become the v1 tools that declared them",
+      'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+    ],
+  },
+])(
+  'it leaves the forget of a note out of an allow that $case, keeps the rest, and says so',
+  (row) => {
+    const source = buildMockV1RuleSource([{ id: 'tidying', outcome: 'allow', ...row.match }]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([
+        ['notebook.write', ['notebook.write']],
+        ['notebook.file', ['notebook.file']],
+        ['notebook.forget', ['notebook.forget']],
+        ['mail.file', ['mail.file']],
+      ]),
+      v1ToolEffects: new Map([
+        ['notebook.forget', ['delete']],
+        ['mail.file', ['delete']],
+      ]),
+    });
+
+    expect(convertV1Rules(source, context).changes).toStrictEqual([
+      {
+        v1RuleID: 'tidying',
+        input: {
+          kind: 'write',
+          body: {
+            name: 'tidying',
+            ruling: 'allow',
+            actors: ['assistant'],
+            effects: [...row.effects],
+          },
+        },
+        notes: [
+          'approved by the owner in v1 on 2026-12-01, in the change change-tidying',
+          ...row.notes,
+        ],
+        attention: row.attention,
+      },
+    ]);
+  },
+);
+
+test('it excepts the forget of a note from an allow that names no tool, and says so', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'inside', outcome: 'allow', contexts: ['task'], destinations: ['@task'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([['notebook.forget', ['notebook.forget']]]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toStrictEqual([
+    {
+      v1RuleID: 'inside',
+      input: {
+        kind: 'write',
+        body: {
+          name: 'inside',
+          ruling: 'allow',
+          actors: ['assistant'],
+          cause: ['tasks.run'],
+          impact: { destinations: 'none' },
+          except: [{ effects: ['notebook.forget'] }],
+        },
+      },
+      notes: ['approved by the owner in v1 on 2026-12-01, in the change change-inside'],
+      attention: [
+        "v1's @task places become no place outside nixie, so the rule allows less than v1 did",
+        'left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed',
+      ],
+    },
+  ]);
+});
+
+test.each([
+  [
+    'had its phone and image tools',
+    [
+      ['phone.forget', ['delete']],
+      ['image.forget', ['delete']],
+    ] as const,
+    'it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: v2 has no such operation; image.forget: v2 has no such operation',
+  ],
+  [
+    'had no phone or image tools',
+    [],
+    "it names v1's coarse effects, and the import doesn't know which phone.forget declared; nor would it keep notebook.forget: nixie asks before it erases a note, whatever v1 allowed",
+  ],
+])(
+  "it leaves out v1's starter allow on erasing notes when v1 %s, and names the forget of a note",
+  (_case, snapshot, reason) => {
+    const source = buildMockV1RuleSource([
+      {
+        id: 'allow-personal-erasure',
+        outcome: 'allow',
+        tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+        effects: ['delete'],
+      },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([['notebook.forget', ['notebook.forget']]]),
+      v1ToolEffects: new Map([['notebook.forget', ['delete']], ...snapshot]),
+    });
+
+    const conversion = convertV1Rules(source, context);
+
+    expect({
+      changes: conversion.changes,
+      unrepresentable: conversion.unrepresentable,
+      matchesNothing: conversion.matchesNothing,
+    }).toStrictEqual({
+      changes: [],
+      unrepresentable: [{ v1RuleID: 'allow-personal-erasure', reason }],
+      matchesNothing: [],
+    });
+  },
+);
+
+test.each(['ask', 'deny'] as const)(
+  'it keeps the forget of a note in the tools and the except blocks of a v1 %s',
+  (outcome) => {
+    const source = buildMockV1RuleSource([
+      { id: 'a-forget', outcome, tools: ['notebook.forget'] },
+      {
+        id: 'b-deletes',
+        outcome,
+        effects: ['delete'],
+        except: [{ tools: ['notebook.forget'] }],
+      },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([
+        ['notebook.forget', ['notebook.forget']],
+        ['mail.file', ['mail.file']],
+      ]),
+      v1ToolEffects: new Map([
+        ['notebook.forget', ['delete']],
+        ['mail.file', ['delete']],
+      ]),
+    });
+
+    expect(convertV1Rules(source, context).changes.map((change) => change.input)).toStrictEqual([
+      {
+        kind: 'write',
+        body: {
+          name: 'a-forget',
+          ruling: outcome,
+          actors: ['assistant'],
+          effects: ['notebook.forget'],
+        },
+      },
+      {
+        kind: 'write',
+        body: {
+          name: 'b-deletes',
+          ruling: outcome,
+          actors: ['assistant'],
+          effects: ['notebook.forget', 'mail.file'],
+          except: [{ effects: ['notebook.forget'] }],
+        },
+      },
+    ]);
+  },
+);
