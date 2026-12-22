@@ -119,6 +119,28 @@ test('it says once that an item was unpinned', async () => {
   });
 });
 
+test('it says that an item is pinned when it is pinned again at the version it had, and then keeps quiet', async () => {
+  const ctx = await setupTest();
+  const pinned = await ctx.pin('Name is Robin');
+  const opened = await ctx.readContext([]);
+
+  await ctx.unpin(pinned.itemID);
+
+  const unpinned = await ctx.readContext(opened);
+
+  await readDoneValue(
+    ctx.owner.act('memory.pin', { item: pinned.itemID, version: 1, isPinned: true }),
+  );
+
+  const repinned = await ctx.readContext([...opened, ...unpinned]);
+  const after = await ctx.readContext([...opened, ...unpinned, ...repinned]);
+
+  expect({ repinned: repinned.map((block) => block.text), after }).toStrictEqual({
+    repinned: [expect.stringContaining(`\n- Pinned [${pinned.shortID}]:\n`)],
+    after: [],
+  });
+});
+
 test('it never says that an item whose words would not open was unpinned, and says once that they would not', async () => {
   const ctx = await setupTest();
   const pinned = await ctx.pin('Name is Robin');

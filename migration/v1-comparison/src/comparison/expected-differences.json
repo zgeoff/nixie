@@ -750,7 +750,7 @@
       ]
     },
     {
-      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, one on moments. v2 sends the pinned memory in a message of its own, and its test build names another model",
+      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, one on moments. v2 sends the pinned memory in a message of its own, under the name it gives all context",
       "why": {
         "kind": "feature",
         "feature": "moments"
@@ -760,14 +760,14 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "70af793b8ced",
+          "digest": "b2f456911d6a",
           "steps": [1]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "cdcbbb6b668c",
+          "digest": "f2a427fcc9c4",
           "steps": [1]
         },
         {
@@ -780,26 +780,12 @@
       ]
     },
     {
-      "what": "v1 and v2 open a task's transcript with the same status lines and the same words on the pinned memory. v2 sends the pinned memory in a message of its own, under the name it gives all context, and its test build names another model",
+      "what": "v2 gives a task the pinned memory, and says when nothing is pinned, where v1's task gets no memory",
       "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
+        "kind": "decision",
+        "decision": "A task gets every action and memory unless the assistant narrows it"
       },
       "parts": [
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "a message",
-          "digest": "c82f02dd95e1",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "347259192ded",
-          "steps": [6]
-        },
         {
           "side": "v2",
           "thread": "task",
@@ -1763,7 +1749,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "409b053b1139",
+          "digest": "da7b3df4657f",
           "steps": [9]
         },
         {
@@ -1784,7 +1770,7 @@
           "side": "v1",
           "thread": "conversation",
           "part": "a message",
-          "digest": "cb3067934ca5",
+          "digest": "b53163beacc5",
           "steps": [10]
         },
         {
@@ -1861,7 +1847,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "716287211f26",
+          "digest": "51e470b0b848",
           "steps": [9]
         },
         {
@@ -1875,7 +1861,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a66053c7d121",
+          "digest": "03d1ab0ed01f",
           "steps": [10]
         }
       ]
