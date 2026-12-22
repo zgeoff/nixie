@@ -66,3 +66,12 @@ test('it leaves a package without files when the registry holds other bytes than
   expect(isRestored).toBeFalse();
   expect(ctx.failures).toHaveLength(1);
 });
+
+test('it reports a failed read of the approved packages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.log.writer.db.schema.dropTable('device_packages').execute();
+  await ctx.restore();
+
+  expect(ctx.failures).toHaveLength(1);
+});
