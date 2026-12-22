@@ -28,6 +28,7 @@ import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readClosed } from './read-closed.ts';
 import { readFileFacts } from './read-file-facts.ts';
 import { readLater } from './read-later.ts';
 import { readOpenQuestions } from './read-open-questions.ts';
@@ -72,6 +73,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
+    readClosed,
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpen: (ktx, cause) => readOpenQuestions(ktx, parts, cause),
     expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),

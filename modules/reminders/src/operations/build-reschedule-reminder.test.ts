@@ -97,7 +97,7 @@ test('it lets an asked reschedule expire at the new time and keeps the old one',
       once: null,
       cause: [],
       result: { kind: 'expired', actionID: asked.actionID, source: 'operation' },
-      hasSend: false,
+      question: { shortID: asked.shortID },
     },
   ]);
 

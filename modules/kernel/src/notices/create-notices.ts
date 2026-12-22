@@ -155,12 +155,7 @@ async function readLateNotice(
   }
 
   const result = await parts().actions.readResult(ktx, actionID);
-
-  const send = await ktx.db
-    .selectFrom('kernel_sends')
-    .select('send_id')
-    .where('action_id', '=', actionID)
-    .executeTakeFirst();
+  const question = await parts().questions.readClosed(ktx, actionID);
 
   const later = result?.kind === 'asked' ? await parts().questions.readLater(ktx, actionID) : null;
 
@@ -170,7 +165,7 @@ async function readLateNotice(
     once: action.once,
     cause: action.cause,
     result,
-    hasSend: send !== undefined,
+    ...(question === null ? {} : { question }),
     ...(later === null ? {} : { later: { ...later, isBack: later.untilMs <= ktx.nowMs } }),
   };
 }
