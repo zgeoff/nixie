@@ -32,7 +32,7 @@ export const createTaskInput = z.strictObject({
     .array(z.string(), { error: 'set actions to a list of tools or areas, or leave it out' })
     .exactOptional()
     .describe(
-      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". Leave it out to give the task everything a task may use.',
+      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Leave it out to give the task everything a task may use.',
     ),
   context: contextField
     .exactOptional()

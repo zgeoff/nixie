@@ -12,12 +12,13 @@ import { TASK_KINDS } from '../constants.ts';
 import { readTaskGrant } from '../grant/read-task-grant.ts';
 import { createTaskInput } from '../inputs/create-task-input.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
+import { readTaskTools } from '../read-task-tools.ts';
 import { writeBrief } from '../runs/write-brief.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
 import { writeThreadOpened } from '../runs/write-thread-opened.ts';
 import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskAction, TaskParts } from '../types.ts';
 import { createRefusal } from './create-refusal.ts';
 import { readCreatePlan } from './read-create-plan.ts';
 
@@ -100,7 +101,7 @@ export function buildCreateTask(
 
       const wait = await parts.waits.read(tx.wired, task.task_id);
 
-      const tools = pickGivenTools(parts.options.taskTools, parseActions(task.actions));
+      const tools = pickGivenTools(readTaskTools(parts), parseActions(task.actions));
 
       return done({
         kind: 'created',
@@ -117,7 +118,7 @@ export function buildCreateTask(
 async function writeCreated(
   tx: WriteTx<TasksScope>,
   input: CreateTaskInput,
-  actions: readonly string[] | null,
+  actions: readonly TaskAction[] | null,
 ): Promise<TaskItemRow> {
   const subject = tx.newSubject(TASK_SUBJECT_TYPE);
 
@@ -126,7 +127,7 @@ async function writeCreated(
     subject,
     clear: {
       isOngoing: input.ongoing === true,
-      actions: actions === null ? null : [...actions],
+      actions: actions === null ? null : actions.map((action) => ({ ...action })),
       context: {
         persona: input.context?.persona !== false,
         memory: input.context?.memory !== false,

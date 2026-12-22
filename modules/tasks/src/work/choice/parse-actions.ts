@@ -1,8 +1,6 @@
-import { z } from 'zod';
+import { parseChoice } from './parse-choice.ts';
 
-const ACTIONS = z.array(z.string());
-
-// What a task was given, as its row keeps it. null is all that a task may hold.
+// The names of what a task was given. null is all that a task may hold.
 export function parseActions(column: string | null): readonly string[] | null {
-  return column === null ? null : ACTIONS.parse(JSON.parse(column));
+  return parseChoice(column)?.map((action) => action.name) ?? null;
 }

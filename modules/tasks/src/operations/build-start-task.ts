@@ -12,7 +12,7 @@ import type { MessagePorts } from '../messages/write-task-message.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { TaskStartedClear, TaskTool, TasksOptions, TasksScope } from '../types.ts';
+import type { PolledTaskTool, TaskStartedClear, TasksOptions, TasksScope } from '../types.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
 import { refuseUnknownTools, unknownToolsRefusal } from './refuse-unknown-tools.ts';
 
@@ -33,7 +33,7 @@ export const startRefusal = z.discriminatedUnion('kind', [
 ]);
 
 export interface StartPorts extends Pick<MessagePorts, 'hopLimit' | 'readLastOwnerMessageAtMs'> {
-  readonly taskTools: readonly TaskTool[];
+  readonly taskTools: readonly PolledTaskTool[];
   readonly hasPrices: TasksOptions['hasPrices'];
 }
 
@@ -162,6 +162,9 @@ export function buildStartTask(
 }
 
 // The operations the named tools reach.
-export function pickReach(taskTools: readonly TaskTool[], names: readonly string[]): string[] {
+export function pickReach(
+  taskTools: readonly PolledTaskTool[],
+  names: readonly string[],
+): string[] {
   return taskTools.filter((tool) => names.includes(tool.name)).map((tool) => tool.operation);
 }

@@ -77,7 +77,16 @@ export interface AnswerSource {
 export interface TaskTool {
   readonly name: string;
   readonly operation: string;
+
+  // The feature that brings the operation's own, as one does for each server's tools, or null.
+  readonly broughtBy: string | null;
+
+  // false for a tool this deployment can't run, such as one whose runner it lacks. A task may be
+  // given one, and its runs go without it.
+  readonly canRun: boolean;
 }
+
+export type PolledTaskTool = Pick<TaskTool, 'name' | 'operation'>;
 
 // The task a system prompt is rendered for.
 export interface TaskFrame {
@@ -114,11 +123,11 @@ export interface TasksOptions {
 
   // The tools a task may be given and can use now, each with the operation it names. A start names
   // some of them, or gets them all, and a run is offered only these.
-  readonly taskTools: readonly TaskTool[];
+  readonly taskTools: readonly PolledTaskTool[];
 
   // Every tool a job may be granted, such as one whose runner this deployment lacks. A run is
   // offered only the granted tools that are among the task tools. Leave it out to grant only those.
-  readonly grantableTools?: readonly TaskTool[];
+  readonly grantableTools?: readonly PolledTaskTool[];
 
   // Renders each task's system prompt from its name and brief. Leave it out to give tasks the
   // loop's own.
@@ -275,7 +284,8 @@ export interface TaskItemRow {
   created_event_id: string;
   is_ongoing: 0 | 1;
 
-  // The actions the task was given, as JSON, or null for all that a task may hold.
+  // The actions the task was given and where each came from, as JSON, or null for all that a task
+  // may hold.
   actions: string | null;
   has_persona: 0 | 1;
   has_memory: 0 | 1;

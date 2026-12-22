@@ -1,4 +1,4 @@
-import type { TaskTool } from '@heynixie/tasks';
+import type { PolledTaskTool } from '@heynixie/tasks';
 
 // An operation as a feature declares it: its tool name, when it differs from the default.
 interface NamedOperation {
@@ -14,7 +14,7 @@ const ADDED_BY_TASK_THREAD: ReadonlySet<string> = new Set(['tasks.send', 'kernel
 export function pickTaskTools(
   reach: readonly string[],
   operations: Readonly<Record<string, NamedOperation>>,
-): TaskTool[] {
+): PolledTaskTool[] {
   return reach
     .filter((operation) => !ADDED_BY_TASK_THREAD.has(operation))
     .map((operation) => ({

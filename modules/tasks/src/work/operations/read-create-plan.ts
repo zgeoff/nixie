@@ -12,7 +12,8 @@ import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { pickTaskChoice } from '../choice/pick-task-choice.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
-import type { TaskParts } from '../types.ts';
+import { readTaskTools } from '../read-task-tools.ts';
+import type { TaskAction, TaskParts } from '../types.ts';
 import type { nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
 
 type CreateRefusal =
@@ -21,7 +22,7 @@ type CreateRefusal =
   | z.infer<typeof overLimitRefusal>;
 
 export type CreatePlan =
-  | { readonly kind: 'new'; readonly actions: readonly string[] | null }
+  | { readonly kind: 'new'; readonly actions: readonly TaskAction[] | null }
 
   // The task that already has the name and the brief.
   | { readonly kind: 'repeat'; readonly task: TaskItemRow }
@@ -39,7 +40,7 @@ export async function readCreatePlan(
   input: CreateTaskInput,
   cause: readonly SubjectRef[],
 ): Promise<CreatePlan> {
-  const tools = parts.options.taskTools;
+  const tools = readTaskTools(parts);
   const waitsFor = input.when?.on ?? null;
   const choice = pickTaskChoice(input.actions, { tools, waitsFor });
 
@@ -70,7 +71,10 @@ export async function readCreatePlan(
           key: named?.task.task_id ?? NEW_KEY,
           when: input.when,
           cause,
-          ...pickWaitOperations(choice.actions, input.when.on),
+          ...pickWaitOperations(
+            choice.actions?.map((action) => action.name) ?? null,
+            input.when.on,
+          ),
         });
 
   if (refused !== null) {

@@ -688,3 +688,139 @@ test('it skips the time of an ongoing task that is at its limit', async () => {
     requests: 1,
   });
 });
+
+test("it gives a task one tool of a server and no other of that server's", async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('market.open', { name: 'garden', words: ['dig', 'weed'] });
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: {} }], when: ctx.isFor('Dig') },
+    { calls: [{ name: 'garden_weed', input: {} }], when: ctx.isFor('Dig') },
+    { text: 'Dug.', when: ctx.isFor('Dig') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Dig', brief: 'Dig a bed.', actions: ['garden.dig'] });
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Dig')(request));
+
+  expect({
+    tools: last?.tools
+      .map((tool) => tool.name)
+      .filter((name) => /^(?:garden|shed|yard)/u.test(name)),
+    results: last?.messages.filter((message) => message.role === 'result'),
+  }).toStrictEqual({
+    tools: ['garden_dig'],
+    results: [
+      expect.objectContaining({ name: 'garden_dig', isError: false }),
+      expect.objectContaining({ name: 'garden_weed', isError: true }),
+    ],
+  });
+});
+
+test.each([
+  { title: 'the whole server', actions: ['garden.*'], tools: ['garden_dig', 'garden_weed'] },
+  {
+    title: 'everything',
+    actions: undefined,
+    tools: ['yard_plant', 'shed_order', 'shed_paint', 'garden_dig', 'garden_weed'],
+  },
+])('it gives a task the tools of a server when it was given $title', async (row) => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('market.open', { name: 'garden', words: ['dig', 'weed'] });
+
+  ctx.script(
+    { text: 'Dug.', when: ctx.isFor('Dig') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({
+    name: 'Dig',
+    brief: 'Dig a bed.',
+    ...(row.actions === undefined ? {} : { actions: row.actions }),
+  });
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Dig')(request));
+
+  expect(
+    last?.tools.map((tool) => tool.name).filter((name) => /^(?:garden|shed|yard)/u.test(name)),
+  ).toStrictEqual([...row.tools]);
+});
+
+test("it starts a task without a server's tool that has gone, and says so", async () => {
+  const ctx = await startTaskHost();
+
+  const garden = { name: 'garden', words: ['dig', 'weed'] };
+
+  await ctx.act('market.open', garden);
+
+  const taskID = await ctx.createTask({
+    name: 'Dig',
+    brief: 'Dig a bed.',
+    actions: ['garden.dig', 'yard_plant'],
+    when: ctx.daily,
+  });
+
+  await ctx.act('market.close', garden);
+
+  ctx.script(
+    { text: 'No spade.', when: ctx.isFor('Dig') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(taskID);
+
+  await ctx.act('market.open', garden);
+
+  const back = await ctx.readTask(taskID);
+
+  expect({
+    inputs: ctx.readTaskInputs('Dig'),
+    problem: task.problem,
+    back: back.problem,
+  }).toStrictEqual({
+    inputs: [
+      expect.stringContaining('garden.dig is gone: its server no longer lists it.'),
+      expect.stringContaining('Dig a bed.'),
+      expect.any(String),
+    ],
+    problem: 'garden.dig is gone: its server no longer lists it.',
+    back: null,
+  });
+});
+
+test('it starts an ongoing task whose tool nixie no longer has, and says so', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    actions: ['yard_plant', 'time_now'],
+    when: ctx.daily,
+  });
+
+  const kept = ctx.columns.get('tasks') ?? [];
+
+  ctx.columns.set(
+    'tasks',
+    kept.filter((name) => name !== 'yard.plant'),
+  );
+
+  ctx.script(
+    { text: 'Two.', when: ctx.isFor('Peas') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  expect(ctx.readTaskInputs('Peas')).toStrictEqual([
+    expect.stringContaining('Count peas.'),
+    expect.any(String),
+    expect.stringContaining('yard.plant is gone: nixie no longer has it.'),
+  ]);
+});

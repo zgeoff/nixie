@@ -66,7 +66,7 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
     .with({ kind: TASK_KINDS.ended }, (ended) =>
       setTask(db, id, { state: ended.clear.state, ended_at_ms: event.atMs }),
     )
-    .with({ kind: TASK_KINDS.skipped }, () => Promise.resolve())
+    .with({ kind: TASK_KINDS.skipped }, { kind: TASK_KINDS.toolGone }, () => Promise.resolve())
     .with({ kind: TASK_KINDS.waitBroken }, (broken) =>
       setTask(db, id, { wait_break: broken.clear.reason }),
     )

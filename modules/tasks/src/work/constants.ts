@@ -11,6 +11,7 @@ export const TASK_KINDS = {
   metered: 'tasks.metered',
   limitReached: 'tasks.limit-reached',
   limitsRaised: 'tasks.limits-raised',
+  toolGone: 'tasks.tool-gone',
 } as const;
 
 // Why a run at its limit is held, beside any hold of the user's on the task itself.

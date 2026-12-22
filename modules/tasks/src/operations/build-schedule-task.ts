@@ -19,7 +19,7 @@ import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { CarriedJob, JobTiming, TaskTool, TasksScope, Timers } from '../types.ts';
+import type { CarriedJob, JobTiming, PolledTaskTool, TasksScope, Timers } from '../types.ts';
 import { pickReach } from './build-start-task.ts';
 import type { StartPorts } from './build-start-task.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
@@ -58,7 +58,7 @@ export interface SchedulePorts extends Omit<StartPorts, 'hopLimit' | 'readLastOw
   readonly readZone: () => string;
 
   readonly readCarriedJob: () => CarriedJob | null;
-  readonly grantableTools: readonly TaskTool[];
+  readonly grantableTools: readonly PolledTaskTool[];
 }
 
 // Defines a job: a task's name, brief and tools, and when it runs. The owner's rules judge the

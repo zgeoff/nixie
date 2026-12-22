@@ -4,9 +4,14 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, listOperations } from '@heynixie/kernel';
+import { defineFeature, field, listOperations, toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
-import { listAllReach, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import {
+  buildMarket,
+  listAllReach,
+  startTestHost,
+  waitForQuiet,
+} from '@heynixie/kernel/test-utils';
 import { createRules } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -50,7 +55,13 @@ const WORK = [
 ];
 
 const WAKE_LIMIT = 20;
+
+const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
+
 const TRIGGERS = ['time.at', 'time.repeats'];
+
+// What the servers that the user opens bring.
+const SERVERS = toBroughtReach('market');
 
 // What each kind of thread may do, as the app's capabilities table says it.
 const COLUMNS = new Map([
@@ -67,7 +78,7 @@ const COLUMNS = new Map([
       'rules.grant-task',
     ],
   ],
-  ['tasks', [...WORK, ...TRIGGERS, 'tasks.send', 'tasks.end', 'kernel.withdraw']],
+  ['tasks', [...WORK, SERVERS, ...TRIGGERS, 'tasks.send', 'tasks.end', 'kernel.withdraw']],
 ]);
 
 export interface AssistantHostOptions {
@@ -150,6 +161,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const devices = buildDevices();
+    const market = buildMarket();
     const chores = buildChores({ workOn: () => 'over' });
 
     const yard = buildYard({
@@ -168,10 +180,24 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const tasks = createTasks({
-      taskTools: WORK.filter((name) => name !== 'conversation.quiet').map((operation) => ({
-        name: operation.replace('.', '_'),
-        operation,
-      })),
+      listTools: () => [
+        ...(columns.get('tasks') ?? [])
+          .filter((name) => TASK_TOOLS.has(name))
+          .map((operation) => ({
+            name: operation.replace('.', '_'),
+            operation,
+            broughtBy: null,
+            canRun: true,
+          })),
+        ...(market.features?.() ?? [])
+          .flatMap((stall) => Object.keys(stall.operations))
+          .map((operation) => ({
+            name: operation.replace('.', '_'),
+            operation,
+            broughtBy: market.name,
+            canRun: true,
+          })),
+      ],
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       ownerName: 'your human',
       priceAnswer: () => Promise.resolve(prices.dollarsEach),
@@ -250,6 +276,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         chores.feature,
         tasks.feature,
         rules.feature,
+        market,
       ] as const,
       services: [
         filing,

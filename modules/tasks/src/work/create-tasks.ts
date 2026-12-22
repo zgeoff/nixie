@@ -39,14 +39,6 @@ import type { CreateTasksOptions, TaskContext, TaskParts, WorkFrame } from './ty
 // of its runs, and an ongoing one keeps its one thread. What starts a task is a trigger, which tasks
 // never looks into.
 export function createTasks(options: CreateTasksOptions) {
-  const nested = options.taskTools.filter((tool) => tool.operation.startsWith('tasks.'));
-
-  if (nested.length > 0) {
-    throw new RangeError(
-      `leave the tasks tools out of the tools a task may hold, so a task never creates or steers a task: ${nested.map((tool) => tool.name).join(', ')}`,
-    );
-  }
-
   const readSystem = async (tx: ReadTx<TasksScope>, threadID: string): Promise<string> => {
     const frame = await readFrame(tx, threadID);
 

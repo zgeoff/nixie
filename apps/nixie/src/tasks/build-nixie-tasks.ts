@@ -6,10 +6,10 @@ import { createPolledTasks } from '@heynixie/tasks';
 import type {
   CarriedJob,
   MakeCapability,
+  PolledTaskTool,
   QuestionFamily,
   RenderTaskSystem,
   TaskIDs,
-  TaskTool,
   TranscriptEraser,
 } from '@heynixie/tasks';
 import { renderOutsideText } from '../tools/render/render-outside-text.ts';
@@ -25,10 +25,10 @@ export interface NixieTasksOptions {
   readonly deliver: Deliver;
 
   // The regular tools a task can use now, which leave out every tasks operation.
-  readonly taskTools: readonly TaskTool[];
+  readonly taskTools: readonly PolledTaskTool[];
 
   // Every regular tool a job may be granted, such as one whose runner this deployment lacks.
-  readonly grantableTools: readonly TaskTool[];
+  readonly grantableTools: readonly PolledTaskTool[];
   readonly system: RenderTaskSystem;
   readonly readZone: () => string;
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;

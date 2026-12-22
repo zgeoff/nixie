@@ -41,6 +41,7 @@ export type {
   TaskLimits,
   TasksOptions,
   TaskState,
+  PolledTaskTool,
   TaskTool,
   TranscriptEraser,
 } from './types.ts';

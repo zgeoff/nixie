@@ -3,6 +3,7 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
+import { readTaskTools } from '../read-task-tools.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskGrant, TaskParts } from '../types.ts';
@@ -19,7 +20,7 @@ export async function readTaskGrant(
     return null;
   }
 
-  const tools = pickGivenTools(parts.options.taskTools, parseActions(task.actions));
+  const tools = pickGivenTools(readTaskTools(parts), parseActions(task.actions));
 
   return {
     name: await readTaskName(tx, task),

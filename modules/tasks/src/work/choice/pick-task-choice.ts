@@ -1,4 +1,5 @@
 import type { TaskTool } from '../../types.ts';
+import type { TaskAction } from '../types.ts';
 import { isCovered } from './is-covered.ts';
 
 export interface ChoiceFacts {
@@ -9,7 +10,7 @@ export interface ChoiceFacts {
 }
 
 export type TaskChoice =
-  | { readonly kind: 'choice'; readonly actions: readonly string[] | null }
+  | { readonly kind: 'choice'; readonly actions: readonly TaskAction[] | null }
   | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
 
 // What a task was given, each entry an operation, a trigger or an area. null is all that a task may
@@ -29,19 +30,32 @@ export function pickTaskChoice(
     return { kind: 'unknown', unknown };
   }
 
-  return { kind: 'choice', actions: [...new Set(picked.flatMap((entry) => entry.action ?? []))] };
+  const actions = picked.flatMap((entry) => entry.action ?? []);
+
+  return {
+    kind: 'choice',
+    actions: actions.filter(
+      (action, index) => actions.findIndex((one) => one.name === action.name) === index,
+    ),
+  };
 }
 
-function findAction(name: string, facts: ChoiceFacts): string | null {
-  const tool = facts.tools.find((known) => known.name === name || known.operation === name);
+function findAction(asked: string, facts: ChoiceFacts): TaskAction | null {
+  // An area reads the same with the star that says all of it.
+  const name = asked.endsWith('.*') ? asked.slice(0, -2) : asked;
+
+  const tool =
+    facts.tools.find((known) => known.name === name || known.operation === name) ??
+    facts.tools.find((known) => isCovered([name], known.operation));
 
   if (tool !== undefined) {
-    return tool.operation;
+    return {
+      name: tool.name === name ? tool.operation : name,
+      source: tool.broughtBy === null ? 'nixie' : 'server',
+    };
   }
 
-  const covers =
-    facts.tools.some((known) => isCovered([name], known.operation)) ||
-    (facts.waitsFor !== null && isCovered([name], facts.waitsFor));
-
-  return covers ? name : null;
+  return facts.waitsFor !== null && isCovered([name], facts.waitsFor)
+    ? { name, source: 'trigger' }
+    : null;
 }

@@ -1,12 +1,17 @@
 import type { WaitBreak } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import type { RunMeter } from '../../types.ts';
+import { renderGoneAction } from '../choice/render-gone-action.ts';
 import { renderWaitBreak } from '../triggers/render-wait-break.ts';
+import type { TaskAction } from '../types.ts';
 
 export interface TaskProblemFacts {
   // The limit a run of the task is held at, or null.
   readonly meter: RunMeter | null;
   readonly waitBreak: WaitBreak | null;
+
+  // What it was given that has gone.
+  readonly gone: readonly TaskAction[];
 }
 
 // What keeps a task from working and what to do about it, or null.
@@ -18,6 +23,7 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
       : [
           `It can no longer start on its own: ${renderWaitBreak(facts.waitBreak)}. Set it again, or end it.`,
         ]),
+    ...facts.gone.map((action) => `${renderGoneAction(action)}.`),
   ];
 
   return problems.length === 0 ? null : problems.join(' ');

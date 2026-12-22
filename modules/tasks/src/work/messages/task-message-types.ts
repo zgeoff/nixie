@@ -3,6 +3,7 @@ import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 
 const named = z.object({ name: z.string(), text: z.string() });
+const goneActions = z.object({ actions: z.array(z.string()) });
 
 // The brief stands for the user's words, so the task reads it as theirs.
 const brief = threads.messages.type({
@@ -45,6 +46,13 @@ const raised = threads.messages.type({
   formatWords: () => 'The owner raised your limits. Go on with the work.',
 });
 
+// What the run goes without, each in words of its own.
+const toolGone = threads.messages.type({
+  isForThread: true,
+  value: goneActions,
+  formatWords: (shown) => shown.actions.map((action) => `${action}.`).join('\n'),
+});
+
 const said = threads.messages.type({
   pickShownAs,
   value: named,
@@ -71,6 +79,7 @@ export const TASK_MESSAGE_TYPES = {
   failed,
   limited,
   raised,
+  toolGone,
   said,
   ended,
   waitBroken,

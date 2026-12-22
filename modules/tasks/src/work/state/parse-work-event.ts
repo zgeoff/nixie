@@ -7,7 +7,8 @@ const count = z.number();
 const nothing = z.object({});
 const meters = z.object({ turns: count.nullable(), dollars: count.nullable() });
 const context = z.object({ persona: flag, memory: flag });
-const names = z.array(text);
+const source = z.enum(['nixie', 'server', 'trigger']);
+const actions = z.array(z.object({ name: text, source }));
 const skipReason = z.enum(['held', 'running']);
 const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed']);
 const meter = z.enum(['turns', 'dollars', 'unpriced', 'no-price']);
@@ -16,7 +17,7 @@ const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
 
 const created = z.object({
   isOngoing: flag,
-  actions: names.nullable(),
+  actions: actions.nullable(),
   context,
   limits: meters,
 });
@@ -32,6 +33,7 @@ const limitReached = z.object({ meter });
 
 // null once a price is there again, which raises no limit.
 const limitsRaised = z.object({ limits: meters.nullable() });
+const toolGone = z.object({ runID: text, actions });
 
 // What each event of a task and its runs holds in the clear: IDs, counts and states.
 const workEvent = z.discriminatedUnion('kind', [
@@ -47,6 +49,7 @@ const workEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(TASK_KINDS.metered), clear: metered }),
   z.object({ kind: z.literal(TASK_KINDS.limitReached), clear: limitReached }),
   z.object({ kind: z.literal(TASK_KINDS.limitsRaised), clear: limitsRaised }),
+  z.object({ kind: z.literal(TASK_KINDS.toolGone), clear: toolGone }),
 ]);
 
 export type WorkEvent = z.infer<typeof workEvent>;

@@ -46,9 +46,19 @@ export interface TaskRules {
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
 }
 
+// Something a task was given: an operation, an area or a trigger.
+export interface TaskAction {
+  readonly name: string;
+
+  // What answered to the name as the task was created: a tool of nixie's own, one that a server
+  // lists, or the trigger the task waits for.
+  readonly source: 'nixie' | 'server' | 'trigger';
+}
+
 export interface CreateTasksOptions {
-  // The tools a task may be given, each with the operation it names.
-  readonly taskTools: readonly TaskTool[];
+  // The tools a task may be given, each with the operation it names. It is asked each time, since a
+  // server's tools come and go while nixie runs.
+  readonly listTools: () => readonly TaskTool[];
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
