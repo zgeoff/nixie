@@ -161,6 +161,43 @@ test.each([
   },
 );
 
+test('it sends once more when you answer Send it again, and settles the send', async () => {
+  const ctx = await setupTest();
+
+  await ctx.loseMail();
+
+  const attemptsBefore = ctx.mailbox.requests.length;
+
+  ctx.mailbox.deliver = () => Promise.resolve('msg-1');
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question?.description.kind === 'drawn', 'a question shows the mail');
+
+  const again = question.choices.find((choice) => choice.label === 'Send it again');
+
+  invariant(again !== undefined, 'the question offers to send it again');
+
+  await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: again.choice,
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(async () => {
+    const state = await ctx.readSendState();
+
+    expect(state).toBe('done');
+  });
+
+  const open = await ctx.readQuestions();
+
+  expect({ requests: ctx.mailbox.requests.length, open }).toStrictEqual({
+    requests: attemptsBefore + 1,
+    open: [],
+  });
+});
+
 test('it says that a send you drop may have gone', async () => {
   const ctx = await setupTest();
 
