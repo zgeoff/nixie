@@ -80,7 +80,7 @@ export const QUESTION_SCHEMAS = {
 
   droppedClear: z.object({
     // The time an open question has to answer again. An event with none leaves the time as it was.
-    asksAgain: z
+    reopened: z
       .object({
         atMs: z.number(),
         expiresAtMs: z.number().nullable(),

@@ -124,18 +124,18 @@ async function writeQuestionEvent(
 
     // The approval no longer fits the card, so the question is put to the user again.
     .with(HELD_ANSWER_DROPPED, async () => {
-      const asksAgain = QUESTION_SCHEMAS.droppedClear.parse(event.clear).asksAgain;
+      const reopened = QUESTION_SCHEMAS.droppedClear.parse(event.clear).reopened;
 
-      if (asksAgain === undefined) {
+      if (reopened === undefined) {
         return;
       }
 
       await db
         .updateTable('kernel_questions')
         .set({
-          asked_at_ms: asksAgain.atMs,
-          expires_at_ms: asksAgain.expiresAtMs,
-          expiry_source: asksAgain.expirySource,
+          asked_at_ms: reopened.atMs,
+          expires_at_ms: reopened.expiresAtMs,
+          expiry_source: reopened.expirySource,
         })
         .where('question_id', '=', questionID)
         .execute();

@@ -33,7 +33,7 @@ export async function writeHeldAnswerDropped(
     ...(question.state === 'open'
       ? {
           clear: {
-            asksAgain: {
+            reopened: {
               atMs: ktx.nowMs,
               expiresAtMs: expiry?.atMs ?? null,
               expirySource: expiry?.source ?? null,
