@@ -8,7 +8,7 @@ import type {
   SubjectRef,
   WiredReadPort,
 } from '@heynixie/kernel';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
@@ -21,6 +21,8 @@ import {
   PICTURE_LONG_EDGE,
   STORED_PICTURE_MAX_BYTES,
 } from './constants.ts';
+import { buildMarkedSchema } from './fields/build-marked-schema.ts';
+import type { MarkedSchema } from './fields/build-marked-schema.ts';
 import { collectFileFields } from './fields/collect-file-fields.ts';
 import { findFileIssue } from './fields/find-file-issue.ts';
 import { createHeldFiles } from './life/create-held-files.ts';
@@ -337,10 +339,10 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 
   // By the schema of each operation's input and each message, which never change while nixie runs.
-  const marked = new WeakMap<z.ZodType, unknown>();
+  const marked = new WeakMap<z.ZodType, MarkedSchema>();
 
-  const readMarkedSchema = (schema: z.ZodType): unknown => {
-    const known = marked.get(schema) ?? z.toJSONSchema(schema, { unrepresentable: 'any' });
+  const readMarkedSchema = (schema: z.ZodType): MarkedSchema => {
+    const known = marked.get(schema) ?? buildMarkedSchema(schema);
 
     marked.set(schema, known);
 

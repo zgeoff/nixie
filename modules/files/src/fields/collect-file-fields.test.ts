@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { buildMarkedSchema } from './build-marked-schema.ts';
 import { collectFileFields } from './collect-file-fields.ts';
 
 function setupTest() {
@@ -51,7 +52,7 @@ test.each([
   },
 ] as const)('it finds each file in $name, with its limit', (row) => {
   const ctx = setupTest();
-  const schema = z.toJSONSchema(ctx.schemas[row.name], { unrepresentable: 'any' });
+  const schema = buildMarkedSchema(ctx.schemas[row.name]);
   const found = collectFileFields(schema, row.value);
 
   expect(found.map((entry) => [entry.path.join('.'), entry.maxBytes])).toStrictEqual(
@@ -90,7 +91,7 @@ test.each([
   const words = z.tuple([z.literal('words'), z.string()]);
   const pairs = row.isWordsFirst ? [words, photo] : [photo, words];
   const union = z.union([...pairs, z.array(z.number()), z.array(file)]);
-  const schema = z.toJSONSchema(union, { unrepresentable: 'any' });
+  const schema = buildMarkedSchema(union);
   const found = collectFileFields(schema, row.value);
 
   expect(found.map((entry) => entry.path.join('.'))).toStrictEqual([...row.paths]);
@@ -99,7 +100,7 @@ test.each([
 test('it holds a file under two fields at once to the types both take, and shows it when either does', () => {
   const shown = z.object({ cover: field.file({ types: ['image/*'], isShown: true }) });
   const typed = z.object({ cover: field.file({ types: ['image/png', 'text/plain'] }) });
-  const schema = z.toJSONSchema(z.intersection(shown, typed));
+  const schema = buildMarkedSchema(z.intersection(shown, typed));
 
   expect(collectFileFields(schema, { cover: 'a' })).toStrictEqual([
     { path: ['cover'], fileID: 'a', mediaTypes: ['image/png'], maxBytes: null, isShown: true },
@@ -107,7 +108,7 @@ test('it holds a file under two fields at once to the types both take, and shows
 });
 
 test('it reads the types a field takes and whether the model sees it', () => {
-  const schema = z.toJSONSchema(
+  const schema = buildMarkedSchema(
     z.object({ shown: field.file({ types: ['image/*'], isShown: true }), plain: field.file() }),
   );
 

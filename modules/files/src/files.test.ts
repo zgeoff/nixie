@@ -513,6 +513,53 @@ test('#giveMarked gives nothing for a value that leaves its file out, and takes 
   expect({ refused, info }).toStrictEqual({ refused: null, info: null });
 });
 
+test.each([
+  ['a long text', z.string().min(100)],
+  ['a web address', z.url()],
+  ['a text its own check refuses', z.string().refine((words) => words.startsWith('note: '))],
+])('#giveMarked opens a file that a parse takes by the branch after %s', async (_, first) => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+
+  const schema = z.object({ body: z.union([first, field.file()]) });
+
+  await ctx.giveMarked('home', 'task', schema, { body: picture });
+
+  const info = await ctx.readInfo('task', picture);
+
+  expect(info?.id).toBe(picture);
+});
+
+test('#giveMarked opens a file in a schema whose parts share a name', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+
+  const schema = z.object({
+    label: z.string().meta({ id: 'part' }),
+    note: z.string().meta({ id: 'part' }),
+    picture: field.file(),
+  });
+
+  await ctx.giveMarked('home', 'task', schema, { label: 'beds', note: 'dry', picture });
+
+  const info = await ctx.readInfo('task', picture);
+
+  expect(info?.id).toBe(picture);
+});
+
+test('#giveMarked opens a file under a key that a loose record matches by pattern', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+
+  const schema = z.looseRecord(z.string().regex(/^bed-/u), field.file());
+
+  await ctx.giveMarked('home', 'task', schema, { 'bed-1': picture });
+
+  const info = await ctx.readInfo('task', picture);
+
+  expect(info?.id).toBe(picture);
+});
+
 test('it will not let another session claim an upload', async () => {
   const ctx = await setupTest();
 
