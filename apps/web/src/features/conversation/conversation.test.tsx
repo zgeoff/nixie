@@ -231,6 +231,71 @@ test('it reads the transcript again after a fresh start on another device while 
   await waitFor(() => {
     expect(countReads()).toBeGreaterThan(before);
   });
+});
+
+test('it stops showing nixie working on a message once nixie took it, when the stream opened again before the answer came', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+    },
+  );
+
+  const box = await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+
+  await user.type(box, 'Order the bulbs');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  streams.opened[0]?.fail(new Error('the network went away'));
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'conversation.read').length;
+
+  const before = countReads();
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+
+  // the page reads the messages again once it has taken the opening
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+  });
+});
 
 test('it shows Stop after a reconnect only while the stream tells of a turn', async () => {
   const streams = buildLiveStreams();

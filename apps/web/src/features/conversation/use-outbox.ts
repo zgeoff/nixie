@@ -29,6 +29,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [sentMessageID, setSentMessageID] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const openings = useRef(0);
   const retries = useRef(new Map<string, () => void>());
   const latest = useRef(entries);
 
@@ -51,11 +52,17 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     stopRetry(entry.clientMessageID);
     update(entry.clientMessageID, { status: 'sending' });
 
+    const opening = openings.current;
+
     try {
       const sent = await runRead(nixie, 'conversation.post', buildPostInput(entry));
 
       update(entry.clientMessageID, { status: 'sent', messageID: sent.messageID });
-      setSentMessageID(sent.messageID);
+
+      // The turn may have ended before a stream that opened since could tell of it.
+      if (opening === openings.current) {
+        setSentMessageID(sent.messageID);
+      }
     } catch (error) {
       const outcome = pickSendOutcome(error);
 
@@ -138,6 +145,8 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     () =>
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
+          openings.current += 1;
+
           setSentMessageID(null);
         }
       }),
