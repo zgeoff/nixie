@@ -55,7 +55,8 @@ Commit the drivers, the recording and the expected differences in one change.
 
 Check that v1 still gives the recorded text at the commit it was recorded from:
 
-1. Read that commit. It's on the recording's last line, after `Recorded from v1 at`:
+1. Read that commit. It's the 40 characters after `Recorded from v1 at` on the recording's last
+   line, without the full stop:
 
    ```bash
    tail -n 1 migration/v1-comparison/src/recording/v1-transcript.txt
