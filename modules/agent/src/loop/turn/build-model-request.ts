@@ -1,6 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
+import { FORGOTTEN_RESULT_TEXT } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
@@ -363,7 +364,7 @@ function restoreCallInputs(
 
 function buildResult(callID: string, name: string, opened: Opened | undefined): ModelMessage {
   if (opened?.kind !== 'present') {
-    return { role: 'result', callID, name, isError: false, text: '(This result was forgotten.)' };
+    return { role: 'result', callID, name, isError: false, text: FORGOTTEN_RESULT_TEXT };
   }
 
   const text = opened.payload['text'];

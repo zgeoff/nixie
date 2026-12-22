@@ -39,6 +39,9 @@ export const UNKNOWN_RESULT_TEXT =
 export const CUT_ACTION_TEXT =
   'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
 
+// What the model reads in place of a result that quoted something forgotten.
+export const FORGOTTEN_RESULT_TEXT = '(This result was forgotten.)';
+
 // What the kernel says of an action whose result it no longer holds, word for word.
 export const LOST_RESULT_TEXTS = [
   'the record of this action was forgotten',

@@ -157,6 +157,36 @@ test('it says that context failed to load when what it quotes is forgotten in th
   ]);
 });
 
+test('it keeps no words of a tool result that quotes something forgotten before it is kept', async () => {
+  const ctx = await setupTest({ bedSuffix: ' (code 4417)' });
+
+  ctx.script(
+    { text: 'Noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+  );
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.startFresh();
+
+  ctx.hooks.quotes = [{ type: 'threads.message', id: secret }];
+  ctx.hooks.acted = ctx.hold;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  const results = ctx.requests[2]?.messages.filter((message) => message.role === 'result');
+
+  expect(results?.map((result) => result.text)).toStrictEqual(['(This result was forgotten.)']);
+});
+
 test('it rebuilds a transcript with no word of a message that is forgotten as the step reads it back', async () => {
   const ctx = await setupTest();
 

@@ -1,6 +1,9 @@
-import { CUT_ACTION_TEXT, LOOP_KINDS } from '../constants.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import type { ToolOutcome } from '../../types.ts';
+import { CUT_ACTION_TEXT, FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
 import type { CallRef } from '../state/types.ts';
-import type { CallOutcome } from '../types.ts';
+import type { CallOutcome, LoopScope } from '../types.ts';
+import { appendLoopEvent } from './append-loop-event.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { sendUpdate } from './send-update.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
@@ -15,11 +18,34 @@ export async function writeCallEnd(
   call: CallRef,
   used: EndedUse,
 ): Promise<Moved> {
-  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, used));
+  await run.ctx.write(async (tx) => {
+    const outcome = await readCurrentOutcome(tx, used.outcome);
+
+    const parts = buildCallEnd(turnID, call.id, { ...used, outcome });
+
+    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.callEnded, parts);
+  });
 
   sendCallEnded(run, turnID, call, used.outcome.kind);
 
   return 'continue';
+}
+
+// The outcome, with no words left when it quotes something forgotten since the tool gave it. A forget
+// erases only the copies already kept.
+async function readCurrentOutcome(
+  tx: ReadTx<LoopScope>,
+  outcome: ToolOutcome,
+): Promise<ToolOutcome> {
+  if (outcome.sources === 'untraced') {
+    return outcome;
+  }
+
+  const erased = await Promise.all(outcome.sources.map((source) => tx.readIsErased(source)));
+
+  return erased.includes(true)
+    ? { ...outcome, text: FORGOTTEN_RESULT_TEXT, sources: [], marks: [] }
+    : outcome;
 }
 
 // The result copies its sources, so forgetting one erases it and the next request renews. Its

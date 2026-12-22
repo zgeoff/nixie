@@ -1,5 +1,5 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { ActionResult, WiredTx } from '@heynixie/kernel';
+import type { ActionResult, SubjectRef, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { lateResult, text, threads } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
@@ -55,6 +55,9 @@ interface GardenHooks {
   // As the model of an open turn is read.
   choosing?: () => Promise<void>;
   replied?: () => Promise<void>;
+
+  // What the results of tools copy words from.
+  quotes?: readonly SubjectRef[];
 }
 
 // A feature whose threads a scripted model runs through the agent service, on a host that can crash.
@@ -494,7 +497,7 @@ function makeGardenUse(
 
     await hooks.acted?.();
 
-    return toOutcome(result);
+    return { ...toOutcome(result), sources: hooks.quotes ?? [] };
   };
 }
 
