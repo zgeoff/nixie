@@ -54,6 +54,14 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                   }
                 />
               )}
+              <ForgetControl
+                messageID={present.messageID}
+                onForgotten={(messageID, forgotten) => {
+                  setSources(forgotten);
+
+                  props.onForgotten(messageID);
+                }}
+              />
               {(present.files ?? []).map((file) =>
                 FileView === undefined ? (
                   <span className={muted} key={file}>
@@ -63,14 +71,6 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                   <FileView file={file} key={file} />
                 ),
               )}
-              <ForgetControl
-                messageID={present.messageID}
-                onForgotten={(messageID, forgotten) => {
-                  setSources(forgotten);
-
-                  props.onForgotten(messageID);
-                }}
-              />
             </>
           );
         })
