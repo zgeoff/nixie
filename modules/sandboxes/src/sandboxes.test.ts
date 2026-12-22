@@ -890,7 +890,12 @@ test('it shares a persistent sandbox between those who open it, and puts it to s
 
   await second.close();
 
-  expect({ between, after: ctx.listHeld() }).toStrictEqual({
+  expect({
+    isSameSandbox: first.sandboxID === second.sandboxID,
+    between,
+    after: ctx.listHeld(),
+  }).toStrictEqual({
+    isSameSandbox: true,
     between: ['guest:1 awake'],
     after: ['guest:1 asleep'],
   });

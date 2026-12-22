@@ -169,7 +169,13 @@ export function makePersistentSandboxes(
         throw new Error('the wait for a sandbox was called off');
       }
 
-      return { ...opened.guest, isNew: opened.isNew, close, [Symbol.asyncDispose]: close };
+      return {
+        ...opened.guest,
+        sandboxID: opened.id,
+        isNew: opened.isNew,
+        close,
+        [Symbol.asyncDispose]: close,
+      };
     },
   };
 }

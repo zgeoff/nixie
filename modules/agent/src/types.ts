@@ -327,10 +327,10 @@ export interface ModelProvider {
 // Sends a harness's request, with the credential added on the way out.
 export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
-// The sandbox a request runs in. isNew: it starts from its image, with nothing an earlier request
-// left.
+// The sandbox a request runs in. A key's next sandbox has another ID, and starts from its image with
+// nothing an earlier request left.
 export interface RequestGuest extends Guest {
-  readonly isNew: boolean;
+  readonly sandboxID: string;
 }
 
 // Opens the sandbox of a request's transcript, which its cacheKey names. The agent keeps it open for

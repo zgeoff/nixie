@@ -36,9 +36,7 @@ export function createFakeGuests(): FakeGuests {
       open: async (key, options) => {
         await fake.opening(options?.signal);
 
-        const isNew = !held.has(key);
-
-        if (isNew) {
+        if (!held.has(key)) {
           made.count += 1;
 
           held.set(key, made.count);
@@ -50,7 +48,7 @@ export function createFakeGuests(): FakeGuests {
 
         return {
           ...buildIdleGuest(),
-          isNew,
+          sandboxID: name,
           close: () => {
             log.push(`close ${name}`);
 

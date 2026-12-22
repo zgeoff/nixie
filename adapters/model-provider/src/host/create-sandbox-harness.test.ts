@@ -22,10 +22,7 @@ function setupTest() {
 
   const script = new TextEncoder().encode('the guest script');
 
-  const createHarness = () =>
-    createSandboxHarness({ image: 'guest:1', guestScript: script, clock });
-
-  const built = createHarness();
+  const built = createSandboxHarness({ image: 'guest:1', guestScript: script, clock });
 
   // Each request that a guest sent out of its sandbox, in order.
   const asked: string[] = [];
@@ -70,8 +67,8 @@ function setupTest() {
     };
   };
 
-  const createGuest = (key: string, isNew = true): RequestGuest => ({
-    isNew,
+  const createGuest = (key: string, sandboxID = 'first'): RequestGuest => ({
+    sandboxID,
     exec: () => Promise.reject(new Error('the harness runs no other command')),
     spawn: () => Promise.resolve(startStream(key)),
     copyIn: (files: readonly FileSpec[]) => {
@@ -107,14 +104,9 @@ function setupTest() {
     written,
     profile,
     request,
-    createHarness,
     createGuest,
     answerGuest,
 
-    openWith:
-      (guest: RequestGuest): OpenGuest =>
-      () =>
-        Promise.resolve(guest),
     buildAnswer: (text: string): ScriptedAnswer =>
       buildMessagesStream({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' }),
 
@@ -156,11 +148,13 @@ test('it sends two requests at once in one sandbox each to its own provider, wit
   const ctx = setupTest();
   const north = ctx.createProvider('north', [ctx.buildAnswer('Peas.')]);
   const south = ctx.createProvider('south', [ctx.buildAnswer('Beans.')]);
-  const guest = ctx.createGuest('conversation');
+
+  // Each open of one sandbox gets an object of its own.
+  const openGuest = () => Promise.resolve(ctx.createGuest('conversation'));
 
   const [fromNorth, fromSouth] = await Promise.all([
-    ctx.readEvents(north, ctx.openWith(guest)),
-    ctx.readEvents(south, ctx.openWith(guest)),
+    ctx.readEvents(north, openGuest),
+    ctx.readEvents(south, openGuest),
   ]);
 
   const readRequests = (provider: typeof north) =>
@@ -393,7 +387,7 @@ test('it ends what a request has out to the provider when its sandbox dies', asy
   });
 });
 
-test('it writes the guest script on the first use of a key in each process, and again once the sandbox is new', async () => {
+test('it writes the guest script on the first use of a key, and again once the key has a new sandbox', async () => {
   const ctx = setupTest();
 
   const way = ctx.createProvider(
@@ -407,14 +401,10 @@ test('it writes the guest script on the first use of a key in each process, and 
     return ctx.written.length;
   };
 
-  // The sandbox outlived the process before, whose script may be an older one.
-  const first = await readWith(ctx.createGuest('conversation', false));
-  const again = await readWith(ctx.createGuest('conversation', false));
-
-  const fresh = ctx.createGuest('conversation');
-
-  const replaced = await readWith(fresh);
-  const kept = await readWith(fresh);
+  const first = await readWith(ctx.createGuest('conversation', 'first'));
+  const again = await readWith(ctx.createGuest('conversation', 'first'));
+  const replaced = await readWith(ctx.createGuest('conversation', 'second'));
+  const kept = await readWith(ctx.createGuest('conversation', 'second'));
 
   expect({ first, again, replaced, kept, script: ctx.written[0] }).toStrictEqual({
     first: 1,
@@ -428,7 +418,7 @@ test('it writes the guest script on the first use of a key in each process, and 
 test('it writes the guest script again after a write that failed', async () => {
   const ctx = setupTest();
   const way = ctx.createProvider('north', [ctx.buildAnswer('Peas.')]);
-  const guest = ctx.createGuest('conversation', false);
+  const guest = ctx.createGuest('conversation');
 
   const [failed] = await ctx.readEvents(way, () =>
     Promise.resolve({ ...guest, copyIn: () => Promise.reject(new Error('the disk is full')) }),
