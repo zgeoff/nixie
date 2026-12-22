@@ -13,16 +13,20 @@ import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
+  isClearIntact,
   openPayload,
   readAttachmentOf,
   readEnvelope,
   readEnvelopes,
   readEnvelopesByID,
+  readPayloadOf,
   readSealedRecords,
 } from './log/read-envelope.ts';
 import type { SealedRecord } from './log/read-envelope.ts';
 import { readErasers } from './log/read-erasers.ts';
 import { readIsErased } from './log/read-is-erased.ts';
+import { readLogRows } from './log/read-log-rows.ts';
+import { readPresent } from './log/read-present.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
@@ -33,8 +37,10 @@ import { readProjectionLedger } from './projections/read-projection-ledger.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
 import type {
+  BoundProjection,
   EraseTarget,
   Eraser,
+  EventEnvelope,
   EventLog,
   IDSource,
   KeyRing,
@@ -191,17 +197,15 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return tx.withSavepoint(async (inner) => {
         const matched = await readErasable(inner, target);
 
-        // Opening each payload first refuses a damaged record before anything changes, so erasure
-        // never deletes content it could not authenticate.
-        const records = await readSealedRecords(inner, matched);
+        // The stored rows, because a damaged record must not keep its words when the user forgets it.
+        const found = await readLogRows(inner, matched);
 
-        for (const eventID of matched) {
-          openPayload(keyRing, records.get(eventID));
-        }
+        const rows = [...found.values()];
+        const erasedKinds = rows.map((row) => row.kind);
 
-        const envelopes = await readEnvelopesByID(inner, matched);
-
-        const erasedKinds = [...envelopes.values()].map((envelope) => envelope.kind);
+        const unclearIDs = new Set(
+          rows.filter((row) => !isClearIntact(row)).map((row) => row.event_id),
+        );
 
         const ledger = await readProjectionLedger(inner);
 
@@ -218,11 +222,15 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
           const envelope = await readEnvelope(inner, eventID);
 
-          if (envelope !== null) {
-            await forgetInProjections(inner, projections, envelope);
-
-            memory.queueForget(inner, envelope);
+          if (envelope === null) {
+            continue;
           }
+
+          await (unclearIDs.has(eventID)
+            ? forgetUnclear(inner, projections, envelope)
+            : forgetInProjections(inner, projections, envelope));
+
+          memory.queueForget(inner, envelope);
         }
 
         if (matched.length > 0) {
@@ -233,11 +241,11 @@ export function openEventLog(options: EventLogOptions): EventLog {
           );
         }
 
-        const erasedSubjectTypes = new Set(
-          [...envelopes.values()].map((envelope) => envelope.subject.type),
-        );
-
-        return { erasedEventIDs: matched, erasedSubjectTypes: [...erasedSubjectTypes] };
+        return {
+          erasedEventIDs: matched,
+          erasedSubjectTypes: [...new Set(rows.map((row) => row.subject_type))],
+          ...(unclearIDs.size === 0 ? {} : { mayLeaveQuotes: true }),
+        };
       });
     },
 
@@ -321,6 +329,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readSubjectState: (tx, subject) => readSubjectState(tx, subject),
 
+    readPresent: (tx, subject) => readPresent(tx, subject),
+
     readCopies: (tx, subject) => readCopies(tx, subject, 'copies'),
 
     readQuotes: (tx, subject) => readCopies(tx, subject, 'quotes'),
@@ -328,6 +338,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
 
+      const damaged = new Set<string>();
       const erasedSubjectTypes = new Set<string>();
 
       const pending = [subject];
@@ -336,6 +347,13 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       for (let quoted = pending.shift(); quoted !== undefined; quoted = pending.shift()) {
         for (const eventID of await readCopies(tx, quoted, 'quotes')) {
+          const isIntact = await probeIntact(tx, keyRing, eventID);
+
+          if (!isIntact) {
+            damaged.add(eventID);
+            continue;
+          }
+
           const result = await log.erase(tx, { eventID }, by);
 
           erased.push(...result.erasedEventIDs);
@@ -361,7 +379,11 @@ export function openEventLog(options: EventLogOptions): EventLog {
         }
       }
 
-      return { erasedEventIDs: erased, erasedSubjectTypes: [...erasedSubjectTypes] };
+      return {
+        erasedEventIDs: erased,
+        erasedSubjectTypes: [...erasedSubjectTypes],
+        damagedEventIDs: [...damaged],
+      };
     },
 
     resolveShortID: async (tx, shortID) => {
@@ -468,6 +490,23 @@ async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<
   return rows.map((row) => row.event_id);
 }
 
+// Tells the projections of an erased event whose clear fields are lost. One that needs those fields
+// throws, and then keeps its rows, which never hold a person's words. A store that fails here also
+// fails the writes that follow, so its error still ends the erase.
+async function forgetUnclear(
+  tx: WriteTransaction,
+  projections: readonly BoundProjection[],
+  envelope: EventEnvelope,
+): Promise<void> {
+  for (const projection of projections) {
+    try {
+      await tx.withSavepoint((inner) => forgetInProjections(inner, [projection], envelope));
+    } catch {
+      // The other projections still forget the event.
+    }
+  }
+}
+
 interface Erasure {
   readonly target: EraseTarget;
   readonly erasedEventIDs: readonly string[];
@@ -539,5 +578,25 @@ async function readDamageAsValue<T>(read: () => Promise<T>): Promise<T | Damage>
     return await read();
   } catch (error) {
     return toDamage(error);
+  }
+}
+
+// Whether both the envelope and the payload of the event open.
+async function probeIntact(
+  tx: ReadTransaction,
+  keyRing: KeyRing,
+  eventID: string,
+): Promise<boolean> {
+  try {
+    await readEnvelope(tx, eventID);
+    await readPayloadOf(tx, keyRing, eventID);
+
+    return true;
+  } catch (error) {
+    if (isDamagedRecord(error)) {
+      return false;
+    }
+
+    throw error;
   }
 }

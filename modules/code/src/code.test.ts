@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
@@ -202,6 +203,18 @@ async function setupTest() {
       const restarted = await testHost.restart();
 
       return restarted.host.capability(user, ['code.forget', 'files.open']);
+    },
+    damageRun: async (run: string) => {
+      const ran = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('subject_type', '=', 'code.run')
+          .where('subject_id', '=', run)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, ran.event_id);
     },
     readStoreText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
     readOutsideText: () =>
@@ -931,6 +944,20 @@ test('it forgets a run with its files and the messages that sent them, and count
       refusal: { kind: 'no-file' },
       sentence: 'The file is gone.',
     },
+  });
+});
+
+test('it says a quote may stay when it forgets a run with a damaged record', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/leek.txt', 'leek');
+
+  await ctx.damageRun(written.run);
+
+  const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
+
+  expect(forgotten).toMatchObject({
+    kind: 'done',
+    value: { kind: 'forgotten', files: 1, mayLeaveQuotes: true },
   });
 });
 

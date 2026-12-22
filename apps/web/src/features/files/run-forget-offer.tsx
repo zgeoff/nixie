@@ -5,6 +5,7 @@ import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
+  DAMAGED_MAY_LEAVE_QUOTES_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -38,6 +39,9 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
     return (
       <p className={offer} role="status">
         The code run is forgotten, with its output and files.
+        {forget.data.kind === 'ran' && forget.data.value.mayLeaveQuotes === true
+          ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}`
+          : null}
       </p>
     );
   }

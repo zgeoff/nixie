@@ -14,6 +14,9 @@ const forgetRunOutput = z.object({
   files: z.int(),
   erasedEvents: z.int(),
   erasedResults: z.int(),
+
+  // a damaged record hid what it links to, so a message that quotes the run may stay
+  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 // Erases a run's output, its files and every message that sent one.
@@ -67,6 +70,7 @@ export function buildForgetRun(): Operation<
         files: kept.length,
         erasedEvents: erased.erasedEvents,
         erasedResults: erased.erasedResults,
+        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
       } as const);
     },
   };

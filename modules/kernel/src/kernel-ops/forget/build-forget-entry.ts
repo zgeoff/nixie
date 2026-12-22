@@ -6,7 +6,7 @@ import type { ForgetRequest } from '../types.ts';
 const DESCRIPTION = [
   'Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it.',
   'Use it when {{ owner.name }} asks nixie to forget something.',
-  'It returns how many events and action results it erased. A forget has no undo.',
+  'It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.',
 ].join(' ');
 
 const FORGET_IMPACT = {

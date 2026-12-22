@@ -1,6 +1,7 @@
 import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR, RESULT_EXPIRY_LOOP } from '../../act/constants.ts';
-import { readSubjectEvents } from '../../act/read-subject-events.ts';
+import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
+import { WORKER_FAILED } from '../../failures/constants.ts';
 import type { KernelContext, KernelWriteTx } from '../../kernel-parts.ts';
 import { refuseFenced } from '../refuse-fenced.ts';
 import type { WorkerFence, WorkerLoop } from '../start-worker-loops.ts';
@@ -12,7 +13,7 @@ const BATCH = 100;
 
 // Erases each result older than the distribution keeps it, with each send outcome that repeats it
 // and each event that quotes it. The action, who asked, its rulings and its summary stay. No hold
-// stops it.
+// stops it. It leaves a damaged record alone and logs which, because only the user may destroy it.
 export function buildResultExpiryLoop(
   context: KernelContext,
   fence: WorkerFence,
@@ -58,10 +59,21 @@ function writeExpiredResults(
       .limit(BATCH)
       .execute();
 
-    for (const row of due) {
-      await eraseResult(context, ktx, { type: 'kernel.action', id: row.action_id }, atMs);
+    const damagedIDs = new Set<string>();
 
-      // A result a damaged record kept from the erase must not hold up every later batch.
+    for (const row of due) {
+      const skipped = await eraseResult(
+        context,
+        ktx,
+        { type: 'kernel.action', id: row.action_id },
+        atMs,
+      );
+
+      for (const eventID of skipped) {
+        damagedIDs.add(eventID);
+      }
+
+      // A damaged result counts too, so it holds up no later batch and is reported once.
       await ktx.db
         .updateTable('kernel_actions')
         .set({ holds_result: 0 })
@@ -69,34 +81,56 @@ function writeExpiredResults(
         .execute();
     }
 
+    // In the same commit, so a later batch that fails can't lose which records were left.
+    if (damagedIDs.size > 0) {
+      await ktx.append({
+        kind: WORKER_FAILED,
+        subject: { type: 'kernel.worker', id: ktx.newID() },
+        clear: { worker: RESULT_EXPIRY_LOOP },
+        payload: { reason: buildDamagedReason([...damagedIDs]) },
+      });
+    }
+
     return due.length;
   });
 }
 
+// Returns the damaged records it left as they were.
 async function eraseResult(
   context: KernelContext,
   ktx: KernelWriteTx,
   action: SubjectRef,
   atMs: number,
-): Promise<void> {
+): Promise<readonly string[]> {
   const log = context.log;
   const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs };
 
-  const own = await readSubjectEvents(log, ktx.tx, action);
+  const ownIDs = await log.readPresent(ktx.tx, action);
   const copyIDs = await log.readCopies(ktx.tx, action);
-  const copies = await log.readEnvelopes(ktx.tx, copyIDs);
+  const own = await readIntactEnvelopes(log, ktx.tx, ownIDs);
+  const copies = await readIntactEnvelopes(log, ktx.tx, copyIDs);
 
   // The action's summary, input and rulings copy it too, and stay; only its outcomes go.
   const resultIDs = [
-    ...own.filter((event) => event.kind === ACTION_SETTLED),
-    ...[...copies.values()].filter((event) => event.kind === 'kernel.send-outcome'),
-  ]
-    .filter((event) => event.payload.kind === 'present')
-    .map((event) => event.eventID);
+    ...own.envelopes.filter((event) => event.kind === ACTION_SETTLED),
+    ...copies.envelopes.filter((event) => event.kind === 'kernel.send-outcome'),
+  ].map((event) => event.eventID);
+
+  const payloads = await log.readPayloads(ktx.tx, resultIDs);
+
+  const damagedIDs = resultIDs.filter((eventID) => payloads.get(eventID)?.kind === 'damaged');
 
   for (const eventID of resultIDs) {
-    await log.erase(ktx.tx, { eventID }, by);
+    if (!damagedIDs.includes(eventID)) {
+      await log.erase(ktx.tx, { eventID }, by);
+    }
   }
 
-  await log.eraseQuotes(ktx.tx, action, by);
+  const quoting = await log.eraseQuotes(ktx.tx, action, by);
+
+  return [...own.damagedIDs, ...copies.damagedIDs, ...damagedIDs, ...quoting.damagedEventIDs];
+}
+
+function buildDamagedReason(eventIDs: readonly string[]): string {
+  return `these records are damaged, so the old results in them stay until a forget: ${eventIDs.join(', ')}`;
 }

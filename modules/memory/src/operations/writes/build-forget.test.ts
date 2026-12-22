@@ -1,9 +1,29 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
+import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
-function setupTest() {
-  return startMemoryHost({ startMs: 1_000_000 });
+async function setupTest() {
+  const memoryHost = await startMemoryHost({ startMs: 1_000_000 });
+
+  return {
+    ...memoryHost,
+
+    // Every event of the item, in the order it was written, with whether its words are gone.
+    readItemEvents: (itemID: string) =>
+      memoryHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select(['event_id', 'erased', 'payload'])
+          .where('subject_type', '=', MEMORY_ITEM_TYPE)
+          .where('subject_id', '=', itemID)
+          .where('kind', 'like', 'memory.%')
+          .orderBy('seq')
+          .execute(),
+      ),
+  };
 }
 
 test('it forgets an item everywhere: by name, in search, in notices and in the store', async () => {
@@ -123,4 +143,29 @@ test('it refuses to forget from a version that is no longer current', async () =
   const forgotten = await ctx.owner.act('memory.forget', { item: written.itemID, version: 1 });
 
   expect(forgotten).toMatchObject({ kind: 'refused', refusal: { code: 'STALE_VERSION' } });
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])('it forgets every version of an item whose current one has damaged $damaged', async (row) => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await ctx.owner.act('memory.edit', { item: written.itemID, version: 1, text: 'Likes snow' });
+
+  const events = await ctx.readItemEvents(written.itemID);
+
+  await row.seed(ctx.store, events.at(-1)?.event_id ?? '');
+
+  const forgotten = await ctx.owner.act('memory.forget', { item: written.itemID, version: 2 });
+  const left = await ctx.readItemEvents(written.itemID);
+
+  expect({ forgotten: readDone(forgotten), left }).toStrictEqual({
+    forgotten: { kind: 'forgotten', itemID: written.itemID },
+    left: events.map((event) => ({ event_id: event.event_id, erased: 1, payload: null })),
+  });
 });

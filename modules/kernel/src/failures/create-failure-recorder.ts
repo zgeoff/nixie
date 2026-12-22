@@ -5,6 +5,7 @@ import { createWaker } from '../wake/create-waker.ts';
 import { buildFailureEvent } from './build-failure-event.ts';
 import type { FailureChange } from './build-failure-event.ts';
 import { buildNextFailure } from './build-next-failure.ts';
+import { WORKER_FAILED } from './constants.ts';
 import { isFailureShown } from './is-failure-shown.ts';
 import type { WorkFailure } from './types.ts';
 
@@ -161,7 +162,7 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
     try {
       await state.write((ktx) =>
         ktx.append({
-          kind: 'kernel.worker-failed',
+          kind: WORKER_FAILED,
           subject: { type: 'kernel.worker', id: ktx.newID() },
           clear: { worker: failure.worker },
           payload: { reason: options.scrubText(failure.reason) },

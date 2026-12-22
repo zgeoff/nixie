@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
+import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { ActionID } from '../../types.ts';
 
@@ -68,6 +72,19 @@ async function setupTest() {
 
   const owner = testHost.capability(['shed.count', 'shed.order', 'kernel.result', 'kernel.forget']);
 
+  // Reads no envelope, so a damaged one stops nothing.
+  const readPresentIDs = (kind: string) =>
+    testHost.store.withReadTransaction(async (tx) => {
+      const rows = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select('event_id')
+        .where('kind', '=', kind)
+        .where('erased', '=', 0)
+        .execute();
+
+      return rows.map((row) => row.event_id);
+    });
+
   return {
     ...testHost,
     count: async (shelf: string) => {
@@ -105,6 +122,31 @@ async function setupTest() {
           payload: { text: 'the count said 3' },
         }),
       ),
+
+    // The shed log entries still there, damaged ones among them.
+    readLogIDs: () => readPresentIDs('shed.log-written'),
+    readReports: async () => {
+      const eventIDs = await readPresentIDs('kernel.worker-failed');
+
+      return readTestKernel(testHost, async (context, ktx) => {
+        const payloads = await context.log.readPayloads(ktx.tx, eventIDs);
+
+        return [...payloads.values()];
+      });
+    },
+    readSettledID: async (actionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('settled_event_id')
+          .where('action_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      invariant(row.settled_event_id !== null, 'the count has settled');
+
+      return row.settled_event_id;
+    },
     readExpired: (eventIDs: readonly string[]) =>
       testHost.read(shed, (tx) => tx.readExpired(eventIDs)),
     forget: (subject: SubjectRef) =>
@@ -191,6 +233,88 @@ test('it erases what quotes an expired result', async () => {
   const quotes = await ctx.readKindPayloads('shed.log-written');
 
   expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload },
+  { damaged: 'clear fields', seed: seedDamagedClear },
+])(
+  'it erases each old result but leaves an event with damaged $damaged that quotes one, and logs it once',
+  async (row) => {
+    const ctx = await setupTest();
+    const north = await ctx.count('north');
+    const quote = await ctx.quote(north);
+
+    await ctx.quote(north);
+
+    ctx.clock.advance(1);
+
+    const south = await ctx.count('south');
+
+    await row.seed(ctx.store, quote.eventID);
+
+    ctx.clock.advance(31_536_000_000);
+
+    await ctx.runWorker('kernel.result-expiry');
+    await ctx.runWorker('kernel.result-expiry');
+
+    const results = [await ctx.readResult(north), await ctx.readResult(south)];
+
+    const left = await ctx.readLogIDs();
+    const reports = await ctx.readReports();
+
+    expect({ results: results.map((result) => result?.kind), left, reports }).toStrictEqual({
+      results: ['failed', 'failed'],
+      left: [quote.eventID],
+      reports: [
+        {
+          kind: 'present',
+          payload: {
+            reason: `these records are damaged, so the old results in them stay until a forget: ${quote.eventID}`,
+          },
+        },
+      ],
+    });
+  },
+);
+
+test('it leaves an old result whose own record is damaged, erases the others, and logs it once', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.count('north');
+
+  ctx.clock.advance(1);
+
+  const south = await ctx.count('south');
+  const damagedID = await ctx.readSettledID(north);
+
+  await seedDamagedPayload(ctx.store, damagedID);
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+  await ctx.runWorker('kernel.result-expiry');
+
+  const reports = await ctx.readReports();
+  const settled = await ctx.readActionPayloads(north);
+  const result = await ctx.readResult(south);
+
+  expect({ reports, settled: settled.settled?.kind, south: result }).toStrictEqual({
+    reports: [
+      {
+        kind: 'present',
+        payload: {
+          reason: `these records are damaged, so the old results in them stay until a forget: ${damagedID}`,
+        },
+      },
+    ],
+    settled: 'damaged',
+    south: {
+      kind: 'failed',
+      actionID: south,
+      reason:
+        'the result of this action expired: it is old enough that it was removed, which is no error',
+    },
+  });
 });
 
 test('it leaves a copy that a feature kept of an expired result, until a forget of the action', async () => {

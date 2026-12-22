@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
 import { importEvents } from './import/import-events.ts';
 import { EVENTS_OWNER } from './log/events-owner.ts';
@@ -11,6 +13,7 @@ import { NOTES_OWNER, buildNotesProjection } from './test-utils/build-notes-proj
 import type { NotesTables } from './test-utils/build-notes-projection.ts';
 import {
   seedDamagedAttachment,
+  seedDamagedClear,
   seedDamagedPayload,
   seedErasedFlag,
   seedLostAttachment,
@@ -20,6 +23,7 @@ import {
 import type {
   AppendDraft,
   EventEnvelope,
+  EventLog,
   EventsTables,
   OwnedProjections,
   ProjectedEvent,
@@ -2047,71 +2051,72 @@ test('it reads an attachment with a flipped bit as damaged, and keeps the payloa
 });
 
 test.each([
-  ['a payload with a flipped bit', 'flipped', ['a-1', 'a-2']],
-  ['a lost attachment row', 'lost-attachment', ['a-1']],
-])(
-  'it refuses to erase an event with %s, and changes nothing',
-  async (_name, damage, attachmentsLeft) => {
-    const ctx = await setupTest();
+  ['a payload with a flipped bit', 'flipped', {}],
+  ['a lost attachment row', 'lost-attachment', {}],
+  ['clear fields that do not open', 'clear', { mayLeaveQuotes: true }],
+] as const)('it erases a subject whose last event has %s', async (_name, damage, told) => {
+  const ctx = await setupTest();
 
-    await ctx.write((tx) =>
-      ctx.log.append(tx, {
-        eventID: 'e-1',
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
         atMs: 1,
         actorID: 'actor-a',
         kind: 'notes.written',
         subject: { type: 'notes.note', id: 'n-1' },
-        payload: { text: 'damaged before erasure' },
-        attachments: [
-          { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
-          { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
-        ],
-      }),
-    );
-
-    const seeds: Record<string, () => Promise<void>> = {
-      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
-      'lost-attachment': () => seedLostAttachment(ctx.store, 'a-2'),
-    };
-
-    await seeds[damage]?.();
-
-    const readState = () =>
-      ctx.read(async (tx) => {
-        const db = EVENTS_OWNER.toTables(tx);
-
-        return {
-          log: await db
-            .selectFrom('events_log')
-            .select(['key_id', 'erased', 'attachment_count'])
-            .execute(),
-          attachments: await db
-            .selectFrom('events_attachments')
-            .select('attachment_id')
-            .orderBy('attachment_id')
-            .execute(),
-        };
+        clear: { label: 'chores' },
+        payload: { text: 'sweep the porch' },
+        attachments: [{ attachmentID: `of-${eventID}`, bytes: new Uint8Array([1]) }],
       });
+    }
+  });
 
-    const before = await readState();
+  const seeds: Record<string, () => Promise<void>> = {
+    flipped: () => seedDamagedPayload(ctx.store, 'e-2'),
+    'lost-attachment': () => seedLostAttachment(ctx.store, 'of-e-2'),
+    clear: () => seedDamagedClear(ctx.store, 'e-2'),
+  };
 
-    const erase = ctx.write((tx) =>
-      ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
-    );
+  await seeds[damage]?.();
 
-    await expect(erase).rejects.toThrow(
-      expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
-    );
+  const erased = await ctx.write((tx) =>
+    ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'n-1' } },
+      { actorID: 'actor-a', atMs: 2 },
+    ),
+  );
 
-    expect({ after: await readState(), keys: await ctx.countRows('events_keys') }).toStrictEqual({
-      after: {
-        log: before.log,
-        attachments: attachmentsLeft.map((attachmentID) => ({ attachment_id: attachmentID })),
-      },
-      keys: 1,
-    });
-  },
-);
+  const payloads = await ctx.read((tx) => ctx.log.readPayloads(tx, ['e-1', 'e-2']));
+  const envelope = await ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-2'));
+  const notes = await ctx.readNotes();
+
+  expect({
+    erased,
+    payloads: Object.fromEntries(payloads),
+    state: envelope?.payload.kind,
+    texts: notes.map((note) => note.text),
+
+    // The events.erased record keeps the one key left.
+    keys: await ctx.countRows('events_keys'),
+    attachments: await ctx.countRows('events_attachments'),
+  }).toStrictEqual({
+    erased: {
+      erasedEventIDs: ['e-1', 'e-2'],
+      erasedSubjectTypes: ['notes.note'],
+      ...told,
+    },
+    payloads: {
+      'e-1': { kind: 'erased', erasedAtMs: 2 },
+      'e-2': { kind: 'erased', erasedAtMs: 2 },
+    },
+    state: 'erased',
+    texts: [null, null],
+    keys: 1,
+    attachments: 0,
+  });
+});
 
 test('it reads what it erases in the same number of statements for 2 events as for 6', async () => {
   const ctx = await setupTest();
@@ -2158,41 +2163,6 @@ test('it reads what it erases in the same number of statements for 2 events as f
     few: 2,
     many: { erased: 6, reads: few.reads },
   });
-});
-
-test('it refuses to erase a subject whose last event is damaged, and erases none of its events', async () => {
-  const ctx = await setupTest();
-
-  await ctx.write(async (tx) => {
-    for (const eventID of ['e-1', 'e-2']) {
-      await ctx.log.append(tx, {
-        eventID,
-        atMs: 1,
-        actorID: 'actor-a',
-        kind: 'notes.written',
-        subject: { type: 'notes.note', id: 'n-1' },
-        payload: { text: 'sweep the porch' },
-      });
-    }
-  });
-
-  await seedDamagedPayload(ctx.store, 'e-2');
-
-  const erase = ctx.write((tx) =>
-    ctx.log.erase(
-      tx,
-      { subject: { type: 'notes.note', id: 'n-1' } },
-      { actorID: 'actor-a', atMs: 2 },
-    ),
-  );
-
-  await expect(erase).rejects.toThrow(
-    expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-2' }),
-  );
-
-  const kept = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
-
-  expect(kept).toStrictEqual({ kind: 'present', payload: { text: 'sweep the porch' } });
 });
 
 test('#readCopies lists the events not yet erased that record a copy of the subject', async () => {
@@ -2337,4 +2307,176 @@ test('#eraseQuotes returns the subject type of each event it erases, and not the
     erasedEventIDs: ['e-quote', 'e-quote-of-quote'],
     erasedSubjectTypes: ['notes.note', 'notes.plan'],
   });
+});
+
+test('#eraseQuotes leaves a damaged event that quotes the subject, erases the others and names it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const [eventID, subjectID] of [
+      ['e-torn-payload', 'n-2'],
+      ['e-torn-clear', 'n-3'],
+      ['e-quote', 'n-4'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        references: [{ role: 'quotes', target: { type: 'notes.note', id: 'n-1' } }],
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-torn-payload');
+  await seedDamagedClear(ctx.store, 'e-torn-clear');
+
+  const subject = { type: 'notes.note', id: 'n-1' };
+
+  const quoting = await ctx.write((tx) =>
+    ctx.log.eraseQuotes(tx, subject, { actorID: 'system/kernel', atMs: 9 }),
+  );
+
+  const left = await ctx.read((tx) => ctx.log.readQuotes(tx, subject));
+
+  expect({ quoting, left }).toStrictEqual({
+    quoting: {
+      erasedEventIDs: ['e-quote'],
+      erasedSubjectTypes: ['notes.note'],
+      damagedEventIDs: ['e-torn-payload', 'e-torn-clear'],
+    },
+    left: ['e-torn-payload', 'e-torn-clear'],
+  });
+});
+
+test('#readPresent lists the events of the subject not yet erased, a damaged one among them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const [eventID, subjectID] of [
+      ['e-1', 'n-1'],
+      ['e-2', 'n-1'],
+      ['e-3', 'n-1'],
+      ['e-other', 'n-2'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        payload: { text: eventID },
+      });
+    }
+
+    await ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 9 });
+  });
+
+  await seedDamagedClear(ctx.store, 'e-2');
+
+  const present = await ctx.read((tx) =>
+    ctx.log.readPresent(tx, { type: 'notes.note', id: 'n-1' }),
+  );
+
+  expect(present).toStrictEqual(['e-2', 'e-3']);
+});
+
+test('it erases an event whose lost clear fields one projection needs, and tells the others', async () => {
+  const ctx = await setupTest();
+
+  const strict: Projection<NotesTables> = {
+    ...ctx.notes,
+    name: 'strict',
+    forget: () => Promise.reject(new Error('the label is missing')),
+  };
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [strict, { ...ctx.notes, apply: () => Promise.resolve() }]),
+  ]);
+
+  await ctx.write((tx) =>
+    log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'sweep the porch' },
+    }),
+  );
+
+  await seedDamagedClear(ctx.store, 'e-1');
+
+  const erased = await ctx.write((tx) =>
+    log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
+  );
+
+  const notes = await ctx.readNotes();
+
+  expect({ erased, texts: notes.map((note) => note.text) }).toStrictEqual({
+    erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'], mayLeaveQuotes: true },
+    texts: [null],
+  });
+});
+
+test.each([
+  { failure: 'the store refuses a write', reason: 'the disk is full' },
+  { failure: 'the key ring is wrong', reason: 'the key ring is not the one' },
+  { failure: 'the log lost its key check', reason: 'bind the key ring' },
+])('it erases no record of a damaged subject when $failure', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-2');
+
+  // The store fails at the last event, once the first is already erased in the same write.
+  const seeds: Record<string, () => Promise<EventLog>> = {
+    'the store refuses a write': async () => {
+      await ctx.write(async (tx) => {
+        await sql`
+          create trigger fill_disk before update on events_log when old.event_id = 'e-2'
+          begin select raise(abort, 'the disk is full'); end
+        `.execute(EVENTS_OWNER.toTables(tx));
+      });
+
+      return ctx.log;
+    },
+    'the key ring is wrong': () =>
+      Promise.resolve(ctx.openOtherLog([buildOwnedProjections(NOTES_OWNER, [ctx.notes])])),
+    'the log lost its key check': async () => {
+      await seedLostKeyCheck(ctx.store);
+
+      return ctx.log;
+    },
+  };
+
+  const log = await seeds[row.failure]?.();
+
+  invariant(log !== undefined, 'each failure has a seed');
+
+  const before = await ctx.readRowBytes();
+
+  const erasing = ctx.write((tx) =>
+    log.erase(tx, { subject: { type: 'notes.note', id: 'n-1' } }, { actorID: 'actor-a', atMs: 2 }),
+  );
+
+  await expect(erasing).rejects.toThrow(row.reason);
+
+  const after = await ctx.readRowBytes();
+
+  expect(after.equals(before)).toBe(true);
 });

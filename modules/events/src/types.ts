@@ -182,6 +182,15 @@ export interface EraseResult {
 
   // Each erased event's subject type once, a copy's among them.
   readonly erasedSubjectTypes: readonly string[];
+
+  // The clear fields of an erased event no longer opened, so an event that quotes or copies it may
+  // be left.
+  readonly mayLeaveQuotes?: true;
+}
+
+export interface EraseQuotesResult extends EraseResult {
+  // The quoting events left as they were, because their own records are damaged.
+  readonly damagedEventIDs: readonly string[];
 }
 
 export type KeyRingCheck =
@@ -234,8 +243,8 @@ export interface EventLog {
   append: (tx: WriteTransaction, draft: AppendDraft) => Promise<EventEnvelope>;
 
   // Destroys the payload, attachments, derived attachments and key of each matching event, and of
-  // each event with a 'copies' reference to a matching subject, keeps the envelopes, and appends one
-  // events.erased. Call the store's scrub after tx commits.
+  // each event with a 'copies' reference to a matching subject, damaged ones too. Keeps the
+  // envelopes, and appends one events.erased. Call the store's scrub after tx commits.
   erase: (tx: WriteTransaction, target: EraseTarget, by: Eraser) => Promise<EraseResult>;
 
   // Marks as erased each event whose key is gone, as in an old copy joined with newer keys, and drops
@@ -278,6 +287,9 @@ export interface EventLog {
   // payload.
   readSubjectState: (tx: ReadTransaction, subject: SubjectRef) => Promise<SubjectState>;
 
+  // The subject's own events not yet erased, in seq order. Opens none, so it lists a damaged one too.
+  readPresent: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
+
   // The events not yet erased that record a copy of the subject, in seq order.
   readCopies: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 
@@ -286,8 +298,12 @@ export interface EventLog {
 
   // Erases each event that quotes the subject, and in turn each event that quotes the subject of an
   // event erased this way once every event of that subject is erased. A subject with events left,
-  // such as a thread, still holds words of its own, so what quotes it stays.
-  eraseQuotes: (tx: WriteTransaction, subject: SubjectRef, by: Eraser) => Promise<EraseResult>;
+  // such as a thread, still holds words of its own, so what quotes it stays. Skips a damaged event.
+  eraseQuotes: (
+    tx: WriteTransaction,
+    subject: SubjectRef,
+    by: Eraser,
+  ) => Promise<EraseQuotesResult>;
 
   // The subject a short ID names, or null when none does or the subject is erased.
   resolveShortID: (tx: ReadTransaction, shortID: string) => Promise<SubjectRef | null>;

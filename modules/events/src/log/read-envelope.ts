@@ -101,6 +101,17 @@ export function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
   };
 }
 
+// Whether the row's clear fields open. Reads nothing else of the record.
+export function isClearIntact(row: Pick<LogRow, 'clear'>): boolean {
+  try {
+    parseJsonObject(new TextEncoder().encode(row.clear));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function assertRecordIntact(row: LogRow, attachmentsLeft: number): void {
   const damage = findRecordDamage({
     erased: row.erased === 1,

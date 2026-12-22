@@ -389,6 +389,7 @@ export const KERNEL_OP_SCHEMAS = {
     erasedResults: z.int(),
     withdrawnQuestions: z.int(),
     abandonedSends: z.int(),
+    mayLeaveQuotes: z.literal(true).exactOptional(),
   }) satisfies z.ZodType<ForgetResult>,
 };
 

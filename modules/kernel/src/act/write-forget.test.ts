@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -462,6 +463,32 @@ test('#forget erases each event of the subject and each event that copies it', a
   expect({ result, kinds }).toStrictEqual({
     result: { erasedEvents: 2, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
     kinds: ['erased', 'erased'],
+  });
+});
+
+test.each([
+  { damaged: 'words', seed: seedDamagedPayload, told: {} },
+  { damaged: 'clear fields', seed: seedDamagedClear, told: { mayLeaveQuotes: true } },
+])('#forget erases a subject whose event has damaged $damaged, and what copies it', async (row) => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const renamed = await ctx.addToBed(planted.subject.id, 'north corner', []);
+  const cutting = await ctx.takeCutting(planted.subject.id, []);
+
+  await row.seed(ctx.store, renamed.eventID);
+
+  const result = await ctx.forget(planted.subject.id);
+  const kinds = await ctx.readPayloadKinds([planted.eventID, renamed.eventID, cutting.eventID]);
+
+  expect({ result, kinds }).toStrictEqual({
+    result: {
+      erasedEvents: 3,
+      erasedResults: 0,
+      withdrawnQuestions: 0,
+      abandonedSends: 0,
+      ...row.told,
+    },
+    kinds: ['erased', 'erased', 'erased'],
   });
 });
 

@@ -194,6 +194,9 @@ export interface ForgetResult {
   readonly erasedResults: number;
   readonly withdrawnQuestions: number;
   readonly abandonedSends: number;
+
+  // A damaged record hid what it links to, so something that quotes the subject may stay.
+  readonly mayLeaveQuotes?: true;
 }
 
 export interface NoIntent {
