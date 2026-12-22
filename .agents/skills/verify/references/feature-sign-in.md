@@ -1,0 +1,61 @@
+# sign-in
+
+A browser with no session opens nixie on the form "Enrol this browser". The user gets an enrolment
+code from the host command `nixie enrol-code`, types it and a device name into the form, and presses
+Enrol. The page then shows the conversation, and nixie keeps the browser signed in on later visits.
+
+## Sub-features
+
+- enrol-form: the start page shows the heading "Enrol this browser", the textboxes "Enrolment code"
+  and "Device name", and the button "Enrol". A wrong code leaves the form up, with an alert that
+  asks for a new code.
+- session: after Enrol, the page shows the textbox "Message", and nixie lists a device with the name
+  the user typed.
+- kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
+  after nixie itself stopped and started again.
+- sign-out: "Sign out" in the header ends the session, and the form comes back.
+
+## How a user reaches it
+
+- Open `/` in a browser with no session.
+- On the host, run `nixie enrol-code` for a code.
+- Press "Sign out" on any page.
+
+## How to drive it
+
+Load the start page before the browser signs in, and read the form:
+
+```wringer
+bun verify browser goto /
+bun verify browser snapshot --until-text 'heading "Enrol this browser"'
+```
+
+Fill the form with a code that the host issues. The code never reaches the output or the evidence.
+Then find your device name among the devices that nixie lists:
+
+```wringer
+bun verify enrol-code --device 'hallway tablet'
+bun verify browser snapshot --until-text 'textbox "Message"'
+bun verify http request --path /control/devices
+```
+
+- `bun verify sign-in` does the same in one command for every other feature, and does nothing when
+  the browser has a session.
+- For the wrong-code path, run `browser reset`, open `/`, type a made-up code into "Enrolment code"
+  with `browser type`, press "Enrol" with `browser click`, and read the alert with
+  `browser snapshot`.
+
+Sign out, and read that the form is back and the device has left the list:
+
+```wringer
+bun verify browser click --role button --name 'Sign out'
+bun verify browser snapshot --until-text 'heading "Enrol this browser"'
+bun verify http request --path /control/devices
+```
+
+## Gotchas
+
+- Only a browser with no session shows the form. After `up`, the browser has none until the first
+  `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
+  drops it and signs in again, so it never shows the form.
+- The harness signs in too, as a device named `verify harness`, so find yours by its device name.

@@ -1,0 +1,62 @@
+# tasks
+
+The model can create a task, which works on a brief apart from the conversation, on a thread of its
+own. A task runs once now, or each time its trigger fires. The user sees each task on the tasks
+page, and can stop it there. When a task finishes, its report comes into the conversation.
+
+## Sub-features
+
+- tasks-page: `/tasks` lists each open task with its name, when it was created, its state, its next
+  time when it has one, and a "Stop" button. "Show tasks that ended" adds the others.
+- report: the conversation shows the task's report after "nixie · tasks", and the model reads it in
+  a turn of its own.
+- stop: "Stop" ends the task, and withdraws a question the task asked that waits for an answer.
+- task-memory: a task can save a memory, as the conversation does.
+- fresh-reader: a task can start with none of the user's persona.
+- limits: a run that reaches its turn or dollar limit waits for the user to raise it. Can't be
+  driven: no reply uses up a limit.
+
+## How a user reaches it
+
+- Ask in the conversation for work that a task does. The model creates it.
+- Open "Tasks" in the main navigation.
+- A task with a trigger starts with no press, as the [triggers map](feature-triggers.md) says.
+
+## How to drive it
+
+Queue the replies for a model that creates a task and for the task's first turn, which also saves a
+memory. Then queue the reply for the turn that the task's report starts:
+
+```wringer
+bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}'
+bun verify action script-reply --text 'The tides are in.'
+```
+
+Send a message as the [chat map](feature-chat.md) says, wait for the last reply, and read the task
+and its report:
+
+```wringer
+bun verify browser snapshot --until-text 'The tides are in.'
+bun verify task --name 'Tide tables'
+bun verify browser goto /tasks
+bun verify browser click --role checkbox --name 'Show tasks that ended'
+bun verify browser snapshot --until-text 'Tide tables'
+```
+
+To stop a task, create one that waits for a time, as the [triggers map](feature-triggers.md) says.
+Press "Stop" on the tasks page, then "Stop the task", and read the task's state and last record in
+`data.task`:
+
+```wringer
+bun verify task --name 'Harbour log'
+```
+
+To check a task with no persona, add `"persona":"none"` to the JSON of `--task`.
+
+## Gotchas
+
+- A task's first turn can take a plain reply that you queued for the conversation, when that reply
+  stands before the task's own. Queue the task's replies first.
+- `task --name` reads the task with the name that changed last, which can be an earlier one. Use a
+  new name, or start a new run.
+- nixie erases the transcript of a run after it ends, so its messages are gone from the tables.

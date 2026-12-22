@@ -28,6 +28,30 @@
     {
       "match": "**/skills/*/references/**",
       "skills": ["skill-writing", "docs-writing", "deslop"]
+    },
+    {
+      "match": "apps/**",
+      "skills": ["verify"]
+    },
+    {
+      "match": "modules/**",
+      "skills": ["verify"]
+    },
+    {
+      "match": "libs/**",
+      "skills": ["verify"]
+    },
+    {
+      "match": "guests/**",
+      "skills": ["verify"]
+    },
+    {
+      "match": "adapters/**",
+      "skills": ["verify"]
+    },
+    {
+      "match": "verify/**",
+      "skills": ["verify"]
     }
   ]
 }

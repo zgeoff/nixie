@@ -1,0 +1,53 @@
+# code
+
+The model can run a short program in a sandbox with no network, and read its output and the files it
+wrote. nixie destroys the sandbox when the call returns. The user sees the result in the reply, and
+each file that the model sends, as the [files map](feature-files.md) says.
+
+## Sub-features
+
+- run: the model's call returns the program's exit code, its output and its files.
+- failing-run: a program that fails returns its exit code and its error output, and the turn goes
+  on.
+- forget: when the user forgets a message that holds a file from a run, nixie offers to forget the
+  run as well, with "Forget the code run" or "Keep the run".
+
+## How a user reaches it
+
+- Ask in the conversation for something a program works out.
+- Press "Forget" on a message that a run sent, then "Forget for good", then "Forget the code run".
+
+## How to drive it
+
+Start the run with `NIXIE_VERIFY_CODE=1`, which needs Docker. Queue a reply that runs a program, and
+send a message as the [chat map](feature-chat.md) says. Read the turn's calls, and what the program
+printed in the input of the next model request:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"echo $((6 * 7)) herons"}' --text 'I counted the herons.'
+bun verify browser snapshot --until-text 'I counted the herons.'
+bun verify conversation turn
+bun verify model received --text '42 herons'
+```
+
+To check a program that fails, end it with `exit 3`, and read the exit code with
+`bun verify model input`.
+
+To forget a run, first queue one that sends a file, as the [files map](feature-files.md) says. Press
+"Forget" on the file's message by ref, then:
+
+```wringer
+bun verify db query "select run_id from code_runs"
+bun verify browser click --role button --name 'Forget for good'
+bun verify browser snapshot --until-text 'Forget the code run'
+bun verify browser click --role button --name 'Forget the code run'
+bun verify browser snapshot --until-text 'The code run is forgotten'
+bun verify db query "select run_id from code_runs"
+```
+
+## Gotchas
+
+- The test image holds bash and Bun, so use `bash`, `javascript` or `typescript`. A `python` program
+  fails, because the image has no Python.
+- Without `NIXIE_VERIFY_CODE=1`, nixie has no code tool, and the scripted call fails.
+- The offer to forget the run goes when you reload the page. Send another file to see it again.
