@@ -6,6 +6,7 @@ import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { requestOperatorCode } from '../../host/request-operator-code.ts';
 import { writeInstalledStore } from '../write-installed-store.ts';
+import { buildFaultEnv } from './build-fault-env.ts';
 
 export interface FaultNixie {
   // Starts nixie on the folder's store and waits until it serves. With a fault point, it kills
@@ -41,11 +42,12 @@ export async function createFaultNixie(
       start(program.command, {
         args: ['start'],
         cwd: program.cwd,
-        env: (port) => ({
-          ...settings,
-          NIXIE_PORT: String(port),
-          NIXIE_FAULT_POINT: faultPoint ?? undefined,
-        }),
+        env: (port) =>
+          buildFaultEnv(process.env, {
+            ...settings,
+            NIXIE_PORT: String(port),
+            NIXIE_FAULT_POINT: faultPoint ?? undefined,
+          }),
         ready: { stdout: /^serving /u },
       }),
     enrol: async (nixie) => {
