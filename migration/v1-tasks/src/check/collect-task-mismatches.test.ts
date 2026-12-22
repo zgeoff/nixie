@@ -20,15 +20,38 @@ test.each<MismatchCase>([
   },
   {
     case: 'a task with other tools',
-    staged: { clear: { isOngoing: false, actions: [{ name: 'notes.write', source: 'nixie' }] } },
+    staged: {
+      clear: {
+        isOngoing: false,
+        actions: [{ name: 'notes.write', source: 'nixie' }],
+        context: { persona: true, memory: false },
+      },
+    },
     expected: ["v1 task schedule digest: its task's tools differ from the v1 schedule's"],
   },
   {
     case: 'a task that keeps its context',
-    staged: { clear: { isOngoing: true, actions: [{ name: 'notes.list', source: 'nixie' }] } },
+    staged: {
+      clear: {
+        isOngoing: true,
+        actions: [{ name: 'notes.list', source: 'nixie' }],
+        context: { persona: true, memory: false },
+      },
+    },
     expected: [
       'v1 task schedule digest: its task keeps its context, where v1 started afresh each time',
     ],
+  },
+  {
+    case: 'a task that reads memory v1 kept from it',
+    staged: {
+      clear: {
+        isOngoing: false,
+        actions: [{ name: 'notes.list', source: 'nixie' }],
+        context: { persona: true, memory: true },
+      },
+    },
+    expected: ['v1 task schedule digest: its task reads another persona or memory than v1 gave it'],
   },
   {
     case: 'a task at another time',
@@ -84,6 +107,7 @@ test.each<MismatchCase>([
           definitionID: 'digest',
           actions: ['notes.list'],
           isOngoing: false,
+          context: { persona: true, memory: false },
           wait,
           afterMs: 1000,
           v1TaskID: 'digest-1',
@@ -93,7 +117,11 @@ test.each<MismatchCase>([
     [
       {
         taskID: 'digest-1',
-        clear: { isOngoing: false, actions: [{ name: 'notes.list', source: 'nixie' }] },
+        clear: {
+          isOngoing: false,
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: false },
+        },
         waits: [wait],
         afterMs: 1000,
         ...row.staged,
@@ -115,6 +143,7 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
           definitionID: 'dentist',
           actions: [],
           isOngoing: false,
+          context: { persona: true, memory: false },
           wait,
           afterMs: 1000,
           v1TaskID: 'dentist-1',
@@ -124,7 +153,7 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
     [
       {
         taskID: 'minted-1',
-        clear: { isOngoing: false, actions: [] },
+        clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
         waits: [wait],
         afterMs: null,
       },
@@ -144,7 +173,7 @@ test('it reports a converted task the staged log creates twice', () => {
 
   const task = {
     taskID: 'dentist-1',
-    clear: { isOngoing: false, actions: [] },
+    clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
     waits: [wait],
     afterMs: null,
   };
@@ -157,6 +186,7 @@ test('it reports a converted task the staged log creates twice', () => {
           definitionID: 'dentist',
           actions: [],
           isOngoing: false,
+          context: { persona: true, memory: false },
           wait,
           afterMs: 1000,
           v1TaskID: null,

@@ -1,6 +1,7 @@
 import { V1_SDK_PREFIX } from '@heynixie/v1-definitions';
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { collectDroppedSettings } from './collect-dropped-settings';
 import type {
   Excluded,
   PlannedTask,
@@ -225,6 +226,7 @@ function pickTask(
     );
   }
 
+  const memoryTools = pickMemoryTools(form, options.taskTools ?? [], options.toolRenames);
   const parsedTrigger = parseJson(trigger.trigger);
 
   if (options.ownerZone === null && isOwnerZoneTrigger(parsedTrigger)) {
@@ -252,9 +254,11 @@ function pickTask(
       v1TaskID: task?.task_id ?? null,
       name: form.name,
       brief: form.brief,
-      tools: tools.operations,
+      tools: [...new Set([...tools.operations, ...memoryTools.operations])],
       isOngoing: form.isOngoing,
+      context: { persona: form.hasPersona, memory: form.memory !== 'none' },
       limits: form.limits,
+      dropped: [...memoryTools.dropped, ...form.dropped],
       trigger: parsedTrigger,
       afterMs,
       definedBy: pickDefinedBy(change?.caller),
@@ -266,11 +270,16 @@ function refuse(code: string, detail: string): TaskPick {
   return { kind: 'refused', refusal: { code, detail } };
 }
 
+type V1Memory = 'none' | 'read' | 'self_notes';
+
 interface Form {
   readonly name: string;
   readonly brief: string;
   readonly tools: readonly string[] | undefined;
   readonly isOngoing: boolean;
+  readonly hasPersona: boolean;
+  readonly memory: V1Memory;
+  readonly dropped: readonly string[];
   readonly limits: PlannedTask['limits'];
   readonly hasCallCaps: boolean;
 }
@@ -315,6 +324,9 @@ function parseForm(version: V1VersionRow): Form | null {
     brief: body === '' ? brief : `${brief}\n\n${body}`,
     tools: tools?.filter((tool) => typeof tool === 'string'),
     isOngoing: form['context'] === 'continuing',
+    hasPersona: form['persona'] !== 'none',
+    memory: parseMemory(form['memory']),
+    dropped: collectDroppedSettings(form),
     limits,
     hasCallCaps: isRecord(maxCalls) && Object.keys(maxCalls).length > 0,
   };
@@ -362,6 +374,11 @@ function normalizeInstructions(text: string): string {
     .replace(/\n+$/u, '');
 }
 
+// v1 gave a task no memory unless its definition asked for some.
+function parseMemory(value: unknown): V1Memory {
+  return value === 'read' || value === 'self_notes' ? value : 'none';
+}
+
 type PickedTools =
   | { readonly kind: 'operations'; readonly operations: readonly string[] }
   | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
@@ -392,14 +409,10 @@ function pickTools(
   const pairs = listed
     .map((v1Name) => ({ v1Name, bare: toBareToolName(v1Name) }))
     .filter((pair) => !V1_BASE_TOOLS.has(toV2ToolName(pair.bare)))
-    .map((pair) => {
-      const name = toolRenames[pair.bare] ?? toV2ToolName(pair.bare);
-
-      return {
-        v1Name: pair.v1Name,
-        operation: taskTools.find((tool) => tool.name === name)?.operation ?? null,
-      };
-    });
+    .map((pair) => ({
+      v1Name: pair.v1Name,
+      operation: pickOperation(pair.bare, taskTools, toolRenames),
+    }));
 
   const unknown = pairs.filter((pair) => pair.operation === null).map((pair) => pair.v1Name);
 
@@ -417,6 +430,81 @@ function toBareToolName(v1Name: string): string {
 
 function toV2ToolName(bare: string): string {
   return bare.replaceAll(/[^a-zA-Z0-9_-]/gu, '_');
+}
+
+function pickOperation(
+  bare: string,
+  taskTools: readonly TaskTool[],
+  toolRenames: Readonly<Record<string, string>>,
+): string | null {
+  const name = toolRenames[bare] ?? toV2ToolName(bare);
+
+  return taskTools.find((tool) => tool.name === name)?.operation ?? null;
+}
+
+// v1's tools that only read, of those it kept with memory. Memory read gave a task all of them.
+const V1_MEMORY_READ_TOOLS = [
+  'memory.recall',
+  'memory.list_unused',
+  'moment.find',
+  'moment.read',
+  'proposal.list_pending',
+];
+
+// What self-notes gave past those. v1 gave memory.retopic too, whose work memory.edit does in v2.
+const V1_SELF_NOTE_TOOLS = ['memory.remember', 'memory.edit', 'memory.retire'];
+
+interface MemoryTools {
+  readonly operations: readonly string[];
+  readonly dropped: readonly string[];
+}
+
+// The v2 tools that match what the memory setting brought a v1 task on top of its own list. No
+// definition listed these, so one with no match is reported and refuses nothing.
+function pickMemoryTools(
+  form: Form,
+  taskTools: readonly TaskTool[],
+  toolRenames: Readonly<Record<string, string>>,
+): MemoryTools {
+  if (form.memory === 'none') {
+    return { operations: [], dropped: [] };
+  }
+
+  const isWriting = form.memory === 'self_notes';
+  const brought = [...V1_MEMORY_READ_TOOLS, ...(isWriting ? V1_SELF_NOTE_TOOLS : [])];
+
+  const pairs = brought.map((v1Name) => ({
+    v1Name,
+    operation: pickOperation(v1Name, taskTools, toolRenames),
+  }));
+
+  const missing = pairs.filter((pair) => pair.operation === null).map((pair) => pair.v1Name);
+
+  const listed = new Set(form.tools?.map((tool) => toV2ToolName(toBareToolName(tool))));
+
+  // v1 held each write tool to self-notes unless the definition listed it by name.
+  const isLimitLost =
+    isWriting &&
+    pairs.some(
+      (pair) =>
+        pair.operation !== null &&
+        V1_SELF_NOTE_TOOLS.includes(pair.v1Name) &&
+        !listed.has(toV2ToolName(pair.v1Name)),
+    );
+
+  return {
+    operations: pairs.flatMap((pair) => pair.operation ?? []),
+    dropped: [
+      ...(missing.length > 0
+        ? [`the tools ${missing.join(', ')}, which v1 gave with memory and v2 has no match for`]
+        : []),
+      ...(isLimitLost
+        ? [
+            'the limit to self-notes on what it writes to memory, since a v2 task may write any memory item',
+          ]
+        : []),
+    ],
+  };
 }
 
 function isOwnerZoneTrigger(trigger: unknown): boolean {

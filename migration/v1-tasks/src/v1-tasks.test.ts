@@ -633,6 +633,7 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
       name: 'Digest',
       brief: 'Sum up the mail.',
       actions: [],
+      context: { memory: false },
       when: {
         on: 'time.repeats',
         match: {
@@ -985,5 +986,47 @@ test('it lists a v1 schedule whose name is longer than a v2 task takes as unrepr
       },
     ],
     acts: [],
+  });
+});
+
+test('it leaves out the persona and memory a v1 task ran without, and lists the settings v2 has no match for', async () => {
+  const afterMs = Date.parse('2026-03-01T12:00:00Z');
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"heron","report":"none"}',
+        }),
+      ],
+      triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
+    }),
+    { kind: 'asked', questionShortID: 'q1ab' },
+  );
+
+  const asked = await ctx.convert();
+  const created = await ctx.convertOnHost();
+
+  const dropped =
+    '. Its v1 definition set what v2 leaves out: the model heron, since v2 sets no model for a single task; sending no report, since every v2 task reports to the conversation';
+
+  expect({
+    inputs: ctx.acts.map((act) => act.input),
+    pending: asked.pending,
+    applied: created.applied,
+  }).toStrictEqual({
+    inputs: [expect.objectContaining({ context: { persona: false, memory: false } })],
+    pending: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(`2026-03-01T12:00Z runs${dropped}`),
+      },
+    ],
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(`no run fell due since${dropped}`),
+      },
+    ],
   });
 });

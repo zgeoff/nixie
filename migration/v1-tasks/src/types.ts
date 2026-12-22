@@ -95,15 +95,22 @@ export interface PlannedTask {
   readonly name: string;
   readonly brief: string;
 
-  // The operations of the tools the v1 definition listed.
+  // The operations of the tools v1 gave the task: those its definition listed, and those that its
+  // memory setting brought.
   readonly tools: readonly string[];
 
   // true when v1 kept the task's context from one run to the next.
   readonly isOngoing: boolean;
 
+  // Whether v1 gave the task the persona, and the memory its owner pinned.
+  readonly context: { readonly persona: boolean; readonly memory: boolean };
+
   // The limits the v1 definition set. A task takes the owner's default for each one it left out,
   // which the import sets from v1's task run limits.
   readonly limits: { readonly turns?: number; readonly dollars?: number };
+
+  // What the v1 definition set and v2 has no match for, each as a phrase for the report.
+  readonly dropped: readonly string[];
   readonly trigger: unknown;
   readonly afterMs: number;
 

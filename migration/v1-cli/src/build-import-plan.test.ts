@@ -1021,7 +1021,12 @@ test("it runs the held task metered, after a restart, once prices are set, and s
     tasks: [{ taskID: 'meterrun01', definitionID: 'meter', tools: ['reminder.set', 'time.now'] }],
   });
 
-  ctx.scripted.push({ text: 'Noted.' });
+  // The conversation's answer to the notice, whichever of the 2 threads asks first.
+  ctx.scripted.push({
+    when: (request) => !JSON.stringify(request.messages).includes('Read the water meter.'),
+    text: 'Noted.',
+  });
+
   ctx.clock.advance(8 * 3_600_000 + 1000);
 
   await waitFor(async () => {

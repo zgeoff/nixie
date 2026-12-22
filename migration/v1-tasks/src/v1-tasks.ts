@@ -254,6 +254,7 @@ async function runConversion(
         definitionID: task.definitionID,
         actions: collectActions(task, wait),
         isOngoing: task.isOngoing,
+        context: task.context,
         wait,
         afterMs: task.afterMs,
         v1TaskID,
@@ -267,7 +268,7 @@ async function runConversion(
       userZone,
     });
 
-    lists[outcome.list].push({ what, detail });
+    lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
 
     counts[outcome.list] += 1;
   }
@@ -419,6 +420,12 @@ async function writeCarriedAct(
 
 function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unknown> {
   const hasLimits = task.limits.turns !== undefined || task.limits.dollars !== undefined;
+  const hasWholeContext = task.context.persona && task.context.memory;
+
+  const context = {
+    ...(task.context.persona ? {} : { persona: false }),
+    ...(task.context.memory ? {} : { memory: false }),
+  };
 
   return {
     name: task.name,
@@ -427,6 +434,7 @@ function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unk
     actions: collectActions(task, wait),
     when: wait,
     ...(task.isOngoing ? { ongoing: true } : {}),
+    ...(hasWholeContext ? {} : { context }),
     ...(hasLimits ? { limits: task.limits } : {}),
   };
 }
@@ -501,6 +509,13 @@ function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): s
   return missed.kind === 'catch-up'
     ? `${counted}; ${fell}, and the task runs once for the newest when nixie starts`
     : `${counted}; ${fell}, and none runs, because ${SKIP_SENTENCES[missed.reason]}`;
+}
+
+// What the task goes without, for a schedule that became one or may once the owner approves it.
+function formatDropped(outcome: ConversionOutcome, task: PlannedTask): string {
+  return outcome.list === 'unrepresentable' || task.dropped.length === 0
+    ? ''
+    : `. Its v1 definition set what v2 leaves out: ${task.dropped.join('; ')}`;
 }
 
 // The newest v1 task of each schedule whose task doesn't keep its ID. Its files stay in the v1 task's

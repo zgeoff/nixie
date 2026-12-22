@@ -92,7 +92,9 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         brief: 'Sum up the overnight mail.\n\nKeep it short.',
         tools: ['notes.list'],
         isOngoing: false,
+        context: { persona: true, memory: false },
         limits: {},
+        dropped: [],
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -441,7 +443,9 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         brief: 'Sum up the mail.',
         tools: [],
         isOngoing: false,
+        context: { persona: true, memory: false },
         limits: {},
+        dropped: [],
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
         definedBy: null,
@@ -594,3 +598,158 @@ test.each([
 
   expect(plan.tasks.map((task) => task.isOngoing)).toStrictEqual([isOngoing]);
 });
+
+test.each([
+  [
+    'left out',
+    {},
+    {
+      context: { persona: true, memory: false },
+      tools: ['web.fetch'],
+      dropped: [],
+    },
+  ],
+  [
+    'none',
+    { memory: 'none' },
+    {
+      context: { persona: true, memory: false },
+      tools: ['web.fetch'],
+      dropped: [],
+    },
+  ],
+  [
+    'read',
+    { memory: 'read' },
+    {
+      context: { persona: true, memory: true },
+      tools: ['web.fetch', 'memory.recall'],
+      dropped: [
+        'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
+      ],
+    },
+  ],
+  [
+    'self_notes',
+    { memory: 'self_notes' },
+    {
+      context: { persona: true, memory: true },
+      tools: ['web.fetch', 'memory.recall', 'memory.remember', 'memory.edit', 'memory.retire'],
+      dropped: [
+        'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
+        'the limit to self-notes on what it writes to memory, since a v2 task may write any memory item',
+      ],
+    },
+  ],
+  [
+    'read, with a memory tool it also lists',
+    { memory: 'read', tools: ['memory.recall', 'web.fetch'] },
+    {
+      context: { persona: true, memory: true },
+      tools: ['memory.recall', 'web.fetch'],
+      dropped: [
+        'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
+      ],
+    },
+  ],
+])('it plans what v1 gave a task whose memory is %s', (_case, setting, expected) => {
+  const form = JSON.stringify({ name: 'Tides', brief: 'b', tools: ['web.fetch'], ...setting });
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    {
+      taskTools: [
+        { name: 'web_fetch', operation: 'web.fetch' },
+        { name: 'memory_recall', operation: 'memory.recall' },
+        { name: 'memory_remember', operation: 'memory.remember' },
+        { name: 'memory_edit', operation: 'memory.edit' },
+        { name: 'memory_retire', operation: 'memory.retire' },
+        { name: 'memory_restore', operation: 'memory.restore' },
+      ],
+      ownerZone: null,
+      toolRenames: {},
+    },
+  );
+
+  expect(
+    plan.tasks.map((task) => ({
+      context: task.context,
+      tools: task.tools,
+      dropped: task.dropped,
+    })),
+  ).toStrictEqual([expected]);
+});
+
+test.each([
+  ['persona', { persona: 'none' }, []],
+  ['model', { model: 'heron' }, ['the model heron, since v2 sets no model for a single task']],
+  [
+    'skills',
+    { skills: ['tides', 'knots'] },
+    ['the skills tides, knots, since v2 keeps no list of skills for a task'],
+  ],
+  [
+    'wakeable',
+    { wakeable: true },
+    ['a message starting it between runs, since only an ongoing v2 task takes one'],
+  ],
+  ['wakeable on a task that keeps its context', { wakeable: true, context: 'continuing' }, []],
+  ['step', { step: { file: 'gauge.ts', api: 1 } }, ['the step file gauge.ts, which v2 never runs']],
+  [
+    'destinations',
+    { destinations: ['quay.test', 'pier.test'] },
+    ['the destinations quay.test, pier.test, since v2 keeps no list of them for a task'],
+  ],
+  [
+    'connections',
+    { connections: { 'mail.send': ['k7'], 'mail.find': [] } },
+    [
+      'the connections each tool was held to (mail.send: k7; mail.find: none), so in v2 each tool may use any',
+    ],
+  ],
+  [
+    'report',
+    { report: 'none' },
+    ['sending no report, since every v2 task reports to the conversation'],
+  ],
+  [
+    'reportShape',
+    { reportShape: { fields: { height: { type: 'number' } } } },
+    ['the fields its report must hold, since a v2 report is plain text'],
+  ],
+  [
+    'nothing away from the default',
+    {
+      persona: 'default',
+      skills: [],
+      wakeable: false,
+      step: null,
+      destinations: [],
+      connections: {},
+      report: 'next_turn',
+      reportShape: null,
+    },
+    [],
+  ],
+])(
+  'it plans a task that names what v2 drops of a definition with %s',
+  (_case, setting, dropped) => {
+    const form = JSON.stringify({ name: 'Tides', brief: 'b', ...setting });
+
+    const plan = collectTaskPlan(
+      buildMockV1TaskSource({
+        versions: [buildMockV1VersionRow({ form })],
+        triggers: [buildMockV1TaskTriggerRow()],
+      }),
+      { taskTools: [], ownerZone: null, toolRenames: {} },
+    );
+
+    expect({
+      dropped: plan.tasks.map((task) => task.dropped),
+      refusals: plan.refusals,
+    }).toStrictEqual({ dropped: [dropped], refusals: [] });
+  },
+);

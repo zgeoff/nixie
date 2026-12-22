@@ -9,6 +9,7 @@ export interface ConvertedTask {
   // What the task was given: its tools' operations, and a trigger that it needs leave to wait for.
   readonly actions: readonly string[];
   readonly isOngoing: boolean;
+  readonly context: { readonly persona: boolean; readonly memory: boolean };
   readonly wait: TaskWait;
 
   // The time v1 last handled the schedule, which a repeat counts from.
@@ -83,6 +84,15 @@ function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string 
     return expected.isOngoing
       ? 'its task starts afresh each time, where v1 kept its context'
       : 'its task keeps its context, where v1 started afresh each time';
+  }
+
+  const context = isRecord(clear['context']) ? clear['context'] : {};
+
+  if (
+    context['persona'] !== expected.context.persona ||
+    context['memory'] !== expected.context.memory
+  ) {
+    return 'its task reads another persona or memory than v1 gave it';
   }
 
   const [wait] = task.waits;
