@@ -7,6 +7,7 @@ import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import { hasText } from './has-text.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
+import { removeNixieContainers } from './remove-nixie-containers.ts';
 import { serveControl } from './serve-control.ts';
 import { spawnNixie } from './spawn-nixie.ts';
 import { startScriptedModel } from './start-scripted-model.ts';
@@ -47,11 +48,14 @@ export async function runVerifyHarness(): Promise<void> {
   stack.defer(model.stop);
 
   // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
-  const nixie = await spawnNixie({
-    folder,
-    modelURL: model.url,
-    hasCode: process.env['NIXIE_VERIFY_CODE'] === '1',
-  });
+  const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
+
+  const nixie = await spawnNixie({ folder, modelURL: model.url, hasCode });
+
+  // The stop ends a removal that nixie had begun too, and only the store says which are its own.
+  if (hasCode) {
+    stack.defer(() => removeNixieContainers(nixie.dataPath));
+  }
 
   stack.defer(nixie.stop);
 

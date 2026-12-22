@@ -811,6 +811,7 @@
         "@heynixie/contract": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
         "@wringer/browser": "catalog:",
         "@wringer/core": "catalog:",
         "@wringer/db": "catalog:",
