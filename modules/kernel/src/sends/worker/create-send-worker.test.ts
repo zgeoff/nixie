@@ -6,7 +6,7 @@ import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
-import type { RetryRule } from '../../types.ts';
+import type { ProbeResult, RetryRule } from '../../types.ts';
 
 async function setupTest() {
   const requests: { key: string; text: string }[] = [];
@@ -27,7 +27,7 @@ async function setupTest() {
       migrations: [],
     });
 
-    const buildDeliver = (retry: RetryRule) =>
+    const buildDeliver = (retry: RetryRule, probe?: () => Promise<ProbeResult<null>>) =>
       kit.operation({
         description: 'Posts a note to the test service.',
         input: z.object({ text: z.string() }),
@@ -49,6 +49,7 @@ async function setupTest() {
         send: {
           intent: z.object({ text: z.string() }),
           retry,
+          ...(probe === undefined ? {} : { probe }),
           attempt: async (intent, context) => {
             const reply = Promise.withResolvers<number>();
 
@@ -92,6 +93,11 @@ async function setupTest() {
         'post.with-key': buildDeliver({ kind: 'with-key', windowMs: 60_000 }),
         'post.repeatable': buildDeliver({ kind: 'repeatable' }),
         'post.never-retried': buildDeliver({ kind: 'never' }),
+
+        // The service has every post that nixie asks it about.
+        'post.probed': buildDeliver({ kind: 'never' }, () =>
+          Promise.resolve({ kind: 'landed', sent: null }),
+        ),
       },
     });
   };
@@ -288,6 +294,15 @@ test.each([
     outcome: { kind: 'unknown', attempts: 1 },
     sources: [],
   },
+  {
+    title: 'sends once, and records the post that the service says it has,',
+    operation: 'post.probed',
+    requests: 1,
+    recorded: 1,
+    atRestart: { kind: 'sending', sendID: expect.any(String), sources: [] },
+    outcome: { kind: 'done', sent: null, confirmedBy: 'probe' },
+    sources: [{ type: 'post.record', id: expect.any(String) }],
+  },
 ] as const)(
   'it $title when nixie crashes before it records the answer to $operation',
   async (row) => {
@@ -307,7 +322,8 @@ test.each([
       .capability()
       .act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
 
-    second.clock.advance(30_000);
+    // Past the retry delay, and past the time before nixie asks the service about a post.
+    second.clock.advance(60_000);
 
     await waitForQuiet();
 
