@@ -14,6 +14,7 @@ import { HOLDS_PROJECTION } from './holds-projection.ts';
 
 async function setupTest() {
   const job = { type: 'pump.job', id: 'job-1' };
+  const ids = createTestIDs();
 
   const projection = await createProjectionStore({
     owner: KERNEL_OWNER,
@@ -23,7 +24,7 @@ async function setupTest() {
 
   const buildEvent = (kind: 'kernel.held' | 'kernel.released') => ({
     kind,
-    subject: { type: 'kernel.hold', id: crypto.randomUUID() },
+    subject: { type: 'kernel.hold', id: ids.uuid() },
     clear: { subject: job, reason: 'pump.limit' },
   });
 
@@ -36,7 +37,6 @@ async function setupTest() {
       { name: 'kernel', migrations: KERNEL_MIGRATIONS.slice(0, added) },
     ]);
 
-    const ids = createTestIDs();
     const keyRing = openLocalKeyRing(ids.bytes(32));
 
     const openLog = (holds: typeof HOLDS_PROJECTION) =>
