@@ -1,7 +1,11 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { buildIdentitySeeder } from '@heynixie/api/test-utils';
 import type { IdentitySeederDeps } from '@heynixie/api/test-utils';
 import { systemClock } from '@heynixie/clock';
 import { buildConnectorSeeder } from '@heynixie/connectors/test-utils';
+import { createDeviceStreams } from '@heynixie/devices';
+import { seedDevicePackage } from '@heynixie/devices/test-utils';
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { readTestRecordRows } from '@heynixie/log/test-utils';
@@ -75,6 +79,18 @@ export function buildBootSeeder(files: BootSeederFiles) {
             erasable: { text: 'A reply no step kept.' },
           },
         ]);
+      }),
+
+    // approved packages of the device pages whose files a restore from a backup left out
+    lostDevicePackages: (specs: readonly string[]) =>
+      runInDataLog(files, async (context) => {
+        const streams = createDeviceStreams({ clock: context.clock });
+
+        for (const spec of specs) {
+          await seedDevicePackage({ ...context, streams }, spec, { 'index.js': spec });
+        }
+
+        await rm(join(files.dataDir, 'device-packages'), { recursive: true });
       }),
 
     // a conversation step's kept reply, stored with its message, whose step never commits

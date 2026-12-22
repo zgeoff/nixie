@@ -481,15 +481,21 @@ export async function startConversationEndpoint(
 
     await options.cleanup.defer(stopFetches);
 
-    options.background.run('restore the packages of the devices', () =>
+    options.background.run('restore the packages of the devices', (signal) =>
       restoreDevicePackages({
         log: options.context.log,
         fetching,
         onFailure: (error) => {
           options.log('devices.package_restore_failed', toErrorFields(error), 'error');
         },
+        signal,
       }),
     );
+
+    // the restore downloads through the fetch sandbox, which stops after this
+    await options.cleanup.defer(async () => {
+      await options.background.stop(5000);
+    });
   }
 
   const connectorEntries =

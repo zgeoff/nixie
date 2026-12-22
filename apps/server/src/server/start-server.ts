@@ -107,7 +107,8 @@ export type ServerPartsOptions = ServerOptions & {
   readonly writer: Writer;
   readonly cleanup: Cleanup;
 
-  // the work that nothing waits for, which stops after every part and before the writer
+  // the work that nothing waits for, which stops before the writer, and earlier when a part that
+  // its work uses stops first
   readonly background: BackgroundWork;
 
   readonly encoder: ServerParts['encoder'];

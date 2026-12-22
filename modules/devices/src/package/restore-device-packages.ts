@@ -10,6 +10,9 @@ export interface PackageRestoreOptions {
   readonly log: Pick<Log, 'writer'>;
   readonly fetching: DeviceFetching;
   readonly onFailure: (error: unknown) => void;
+
+  // ends the restore before its next package
+  readonly signal: AbortSignal;
 }
 
 // Downloads again each approved package whose files are gone, as a restore from a backup leaves
@@ -21,6 +24,10 @@ export async function restoreDevicePackages(options: PackageRestoreOptions): Pro
       const directory = getPackageDir(options.log.writer.dataDir, found.name, found.version);
 
       const hasFiles = await probeFilesInPlace(directory, found);
+
+      if (options.signal.aborted) {
+        return;
+      }
 
       if (!hasFiles) {
         await restorePackage(options, directory, found);
