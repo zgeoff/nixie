@@ -14,6 +14,9 @@ import type {
 } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
 import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
+import { createWiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
   Feature,
   HostPlan,
@@ -27,8 +30,6 @@ import type {
 import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
-import { buildFeatureReadTx } from './build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
@@ -37,7 +38,6 @@ import { collectServices } from './collect-services.ts';
 import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
-import { createWiredRegistry } from './create-wired-registry.ts';
 import { describeSync } from './describe-sync.ts';
 import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';

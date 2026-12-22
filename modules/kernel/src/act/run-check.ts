@@ -1,8 +1,8 @@
 import invariant from 'tiny-invariant';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionOrigin, InvalidInput, Issue } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
 import { describeError } from './describe-error.ts';

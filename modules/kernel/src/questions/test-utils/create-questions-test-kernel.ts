@@ -19,7 +19,6 @@ import type {
 } from '../../core-tier/types.ts';
 import { wiredKey } from '../../feature-kit/wired-key.ts';
 import { createInstalledOperations } from '../../host/create-installed-operations.ts';
-import { mintShortID } from '../../host/mint-short-id.ts';
 import type {
   KernelContext,
   KernelParts,
@@ -32,6 +31,7 @@ import { createNotices } from '../../notices/create-notices.ts';
 import { NOTICES_PROJECTION } from '../../notices/notices-projection.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import type { KernelTables } from '../../schema/kernel-tables.ts';
+import { mintShortID } from '../../transactions/mint-short-id.ts';
 import type { LateNotice, OutboxReceipt, WiredTx } from '../../types.ts';
 import { createQuestions } from '../create-questions.ts';
 import { QUESTIONS_PROJECTION } from '../questions-projection.ts';

@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import type { EventLog, ReadTransaction } from '../core-tier/types.ts';
-import { SHORT_ID_BYTES, buildShortID } from '../host/build-short-id.ts';
+import { SHORT_ID_BYTES, buildShortID } from '../transactions/build-short-id.ts';
 import type { IDSource } from '../types.ts';
 
 export interface ImportShortIDRequest {

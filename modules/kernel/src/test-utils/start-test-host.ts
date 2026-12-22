@@ -7,8 +7,6 @@ import { allowAll } from '../authoring/allow-all.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import { buildPortScope } from '../host/bind-kits.ts';
-import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
-import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
@@ -16,6 +14,8 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
+import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import type {
   Actor,
   Capability,
