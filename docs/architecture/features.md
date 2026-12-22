@@ -38,7 +38,7 @@ the user, goes in the distribution's configuration and never in the kernel or a 
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason. The standard distribution's
 starter rules allow reads and undoable changes inside nixie, and allow others by name, such as
 cancelling a reminder. nixie asks before any other action, such as forgetting a note, unless the
-user is the one who takes it.
+user is the one who takes it. Declare `impact` truthfully, because the starter rules match on it.
 
 ## Operations
 
