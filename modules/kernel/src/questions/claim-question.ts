@@ -63,6 +63,7 @@ export async function claimQuestion(
             choice: claim.answer.choice,
             byActorID: claim.answerer.actor.id,
             presenceJSON: JSON.stringify(claim.answerer.presence),
+            ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
           },
 
           // The note is the user's own words, so it stays sealed, and a forget of the action
