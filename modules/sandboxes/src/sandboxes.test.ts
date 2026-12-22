@@ -1086,6 +1086,36 @@ test('it keeps the old sandbox when the carry-over fails, and tries again at the
   });
 });
 
+test('it ends a carry-over that never answers at the 120 s limit, and carries over at the next use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  ctx.cut.at = 'carried';
+
+  const reading = Promise.allSettled([ctx.getParts().studio.read('profile')]);
+
+  await ctx.cut.reached.promise;
+
+  ctx.clock.advance(120_000);
+
+  const [failed] = await reading;
+
+  ctx.cut.at = null;
+
+  const profile = await ctx.getParts().studio.read('profile');
+
+  expect({ failed: failed.status, profile, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    profile: 'signed in',
+    held: ['studio:2 awake'],
+  });
+});
+
 test('it puts the old sandbox back to sleep when the runtime refuses the new one', async () => {
   const ctx = await setupTest();
 
@@ -1140,7 +1170,7 @@ test('it puts a sandbox back to sleep when the runtime wakes it and then fails t
   expect(failed.status).toBe('rejected');
 });
 
-test('it ends an open whose wake fails though the sleep after it never answers, and gives a key that was given up a new sandbox at once', async () => {
+test('it ends an open whose wake fails though the sleep after it never answers, and gives a key that was given up a new sandbox at once, also after a clean-up', async () => {
   const ctx = await setupTest();
 
   const guest = ctx.getParts().guest;
@@ -1165,9 +1195,14 @@ test('it ends an open whose wake fails though the sleep after it never answers, 
     return new Promise(() => {});
   };
 
+  // long enough for the clean-up to want it gone
+  ctx.clock.advance(25 * 60 * 60 * 1000);
+
   const [failed] = await Promise.allSettled([guest.open('thread-1')]);
 
   await asleep.promise;
+
+  await ctx.cleanUp();
 
   await ctx
     .getHost()
@@ -1400,36 +1435,62 @@ test('it leaves a sandbox awake for its next caller when the wake that the last 
   expect(ctx.listHeld()).toStrictEqual(['guest:1 awake']);
 });
 
-test('it ends a close whose sleep never answers at the 120 s limit, and the next open of the key goes on', async () => {
+test('it ends a close and an open at the 120 s limit while the runtime answers neither a sleep nor a wake, lets a caller that waits its turn give up, and opens once the runtime answers', async () => {
   const ctx = await setupTest();
-  const box = await ctx.getParts().guest.open('thread-1');
 
-  const asked = Promise.withResolvers<void>();
+  const guest = ctx.getParts().guest;
+
+  const box = await guest.open('thread-1');
+
+  const asked = { sleep: Promise.withResolvers<void>(), open: Promise.withResolvers<void>() };
 
   ctx.fake.at = (moment) => {
-    if (moment !== 'sleep') {
-      return Promise.resolve();
+    if (moment === 'sleep' || moment === 'open') {
+      asked[moment].resolve();
     }
-
-    asked.resolve();
 
     return new Promise(() => {});
   };
 
   const closing = box.close();
 
-  await asked.promise;
+  await asked.sleep.promise;
+
+  const caller = new AbortController();
+
+  const waiting = Promise.allSettled([guest.open('thread-1', { signal: caller.signal })]);
+
+  caller.abort();
+
+  const [left] = await waiting;
 
   ctx.clock.advance(120_000);
 
   await closing;
 
-  await ctx.getParts().guest.open('thread-1');
+  const opening = Promise.allSettled([guest.open('thread-1')]);
+
+  await asked.open.promise;
+
+  ctx.clock.advance(120_000);
+
+  const [stuck] = await opening;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  await guest.open('thread-1');
 
   expect({
+    left: left.status,
+    stuck: stuck.status,
     doing: ctx.failures.map((failure) => failure.doing),
     held: ctx.listHeld(),
-  }).toStrictEqual({ doing: ['sleep'], held: ['guest:1 awake'] });
+  }).toStrictEqual({
+    left: 'rejected',
+    stuck: 'rejected',
+    doing: ['sleep'],
+    held: ['guest:1 awake'],
+  });
 });
 
 test('it never touches a sandbox that it has no note of', async () => {

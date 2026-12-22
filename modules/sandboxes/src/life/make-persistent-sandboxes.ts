@@ -14,7 +14,8 @@ export interface PersistentLife {
   // When each key this process opened was last closed, for the clean-up of what nobody uses.
   readonly readClosedAtMs: (key: string) => number | null;
 
-  // Does the work in the key's turn, unless somebody has its sandbox open.
+  // Does the work in the key's turn, unless somebody has its sandbox open or it is still going to
+  // sleep.
   readonly whileClosed: (key: string, work: () => Promise<void>) => Promise<void>;
 }
 
@@ -30,8 +31,8 @@ interface KeyHold {
   opened: Opened | null;
   closedAtMs: number | null;
 
-  // The last sleep after a wake or a replacement that failed. It holds no turn, so only an open of
-  // the same sandbox waits for it.
+  // A sleep still going after a wake or a replacement that failed. It holds no turn, so only an open
+  // of the same sandbox waits for it.
   sleeping: { readonly id: string; readonly done: Promise<void> } | null;
 
   // Opens, replacements and closes of one key take turns.
@@ -84,8 +85,7 @@ export function makePersistentSandboxes(
       const hold = getKey(key);
 
       return inTurn(hold, async () => {
-        if (hold.opened === null) {
-          await hold.sleeping?.done;
+        if (hold.opened === null && hold.sleeping === null) {
           await work();
         }
       });
@@ -93,55 +93,57 @@ export function makePersistentSandboxes(
     open: async (key, options = {}) => {
       const hold = getKey(key);
 
-      const opened = await inTurn(hold, async () => {
-        options.signal?.throwIfAborted();
+      const opened = await inTurn(
+        hold,
+        async () => {
+          // One given up while somebody had it open never serves another.
+          const noted = await readCurrent(key);
 
-        // One given up while somebody had it open never serves another.
-        const noted = await readCurrent(key);
+          if (hold.opened !== null && hold.opened.id === noted?.id) {
+            hold.opened.count += 1;
 
-        if (hold.opened !== null && hold.opened.id === noted?.id) {
-          hold.opened.count += 1;
+            return hold.opened;
+          }
+
+          const sleeping = hold.sleeping?.id === noted?.id ? hold.sleeping : null;
+
+          // A wake beside a sleep could end with the sandbox asleep under its caller.
+          if (sleeping !== null) {
+            await waitWithin(sleeping.done, {
+              clock: life.clock,
+              limitMs: RUNTIME_WAIT_MS,
+              signal: options.signal,
+            });
+          }
+
+          // The key may be given up during that wait.
+          const current = sleeping === null ? noted : await readCurrent(key);
+          const reply = kind.answer;
+
+          const answer: AnswerGuest | null =
+            reply === undefined ? null : (request) => reply(key, request);
+
+          const fresh = { kind: name, key, spec, matters: kind.carryOver !== null };
+
+          const ready = await readySandbox(life, {
+            kind,
+            current,
+            answer,
+            fresh,
+            sleepUnheld: (id, waking) => {
+              void sleepUnheld(life, hold, { id, waking });
+            },
+            ...(options.signal === undefined ? {} : { signal: options.signal }),
+          });
+
+          life.live.add(ready.id);
+
+          hold.opened = { ...ready, count: 1 };
 
           return hold.opened;
-        }
-
-        const sleeping = hold.sleeping?.id === noted?.id ? hold.sleeping : null;
-
-        // A wake beside a sleep could end with the sandbox asleep under its caller.
-        if (sleeping !== null) {
-          await waitWithin(sleeping.done, {
-            clock: life.clock,
-            limitMs: RUNTIME_WAIT_MS,
-            signal: options.signal,
-          });
-        }
-
-        // The key may be given up during that wait.
-        const current = sleeping === null ? noted : await readCurrent(key);
-        const reply = kind.answer;
-
-        const answer: AnswerGuest | null =
-          reply === undefined ? null : (request) => reply(key, request);
-
-        const fresh = { kind: name, key, spec, matters: kind.carryOver !== null };
-
-        const ready = await readySandbox(life, {
-          kind,
-          current,
-          answer,
-          fresh,
-          sleepUnheld: (id, waking) => {
-            void sleepUnheld(life, hold, { id, waking });
-          },
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-        });
-
-        life.live.add(ready.id);
-
-        hold.opened = { ...ready, count: 1 };
-
-        return hold.opened;
-      });
+        },
+        options.signal,
+      );
 
       const closing: { done: Promise<void> | null } = { done: null };
 
@@ -180,19 +182,39 @@ export function makePersistentSandboxes(
   };
 }
 
-async function inTurn<T>(hold: KeyHold, work: () => Promise<T>): Promise<T> {
+// A caller that gives up stops waiting at once, and the turns after it still wait for those before.
+async function inTurn<T>(hold: KeyHold, work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const before = hold.turn;
-  const ended = Promise.withResolvers<void>();
+  const ended = Promise.withResolvers<unknown>();
 
   hold.turn = ended.promise;
 
-  await before;
-
   try {
+    await waitForTurn(before, signal);
+
     return await work();
   } finally {
-    ended.resolve();
+    ended.resolve(before);
   }
+}
+
+async function waitForTurn(before: Promise<unknown>, signal?: AbortSignal): Promise<void> {
+  const cut = Promise.withResolvers<void>();
+
+  const onAbort = (): void => {
+    cut.resolve();
+  };
+
+  signal?.addEventListener('abort', onAbort, { once: true });
+
+  if (signal?.aborted === true) {
+    onAbort();
+  }
+
+  await Promise.race([before, cut.promise]);
+
+  signal?.removeEventListener('abort', onAbort);
+  signal?.throwIfAborted();
 }
 
 interface ReadyRequest {
@@ -230,7 +252,11 @@ async function readySandbox(
     });
 
     if (hasCarried) {
-      await carryOver(old, made.created.guest);
+      await waitWithin(carryOver(old, made.created.guest), {
+        clock: life.clock,
+        limitMs: RUNTIME_WAIT_MS,
+        signal: request.signal,
+      });
     }
 
     // Until this commits the old one stands, and after it the new one does.
@@ -321,11 +347,17 @@ async function sleepUnheld(life: SandboxLife, hold: KeyHold, unheld: UnheldSandb
 
   await inTurn(hold, () => {
     if (hold.opened?.id !== unheld.id) {
-      hold.sleeping = { id: unheld.id, done: sleepClosed(life, unheld.id) };
+      hold.sleeping = { id: unheld.id, done: sleepBeside(life, hold, unheld.id) };
     }
 
     return Promise.resolve();
   });
+}
+
+async function sleepBeside(life: SandboxLife, hold: KeyHold, id: string): Promise<void> {
+  await sleepClosed(life, id);
+
+  hold.sleeping = null;
 }
 
 async function sleepClosed(life: SandboxLife, id: string): Promise<void> {
