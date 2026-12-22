@@ -15,6 +15,8 @@ export type {
   Files,
   FilesWeb,
   GiveFiles,
+  GiveMarkedFiles,
+  GiveMarkedRequest,
   GiveRefusal,
   GiveRequest,
   NewFile,

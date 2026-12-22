@@ -35,6 +35,15 @@ async function setupTest() {
         },
         1_800_000_000_000,
       ),
+    hear: (waitID: string, refused: 'ended' | 'unknown' | 'no-file' | 'too-many-files') =>
+      projection.append(
+        {
+          kind: 'threads.wait-heard',
+          subject: { type: 'threads.wait', id: waitID },
+          clear: { keyDigest: 'digest-1', threadID: 'chores/water', wakeAtMs: null, refused },
+        },
+        1_800_000_000_300,
+      ),
     end: (waitID: string) =>
       projection.append(
         { kind: 'threads.wait-ended', subject: { type: 'threads.wait', id: waitID } },
@@ -146,3 +155,38 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
 
   expect(rows).toStrictEqual({ live: [current], rebuilt: [current] });
 });
+
+test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
+  'it keeps a wait live and after a rebuild, when its thread refuses a firing as %s',
+  async (refused) => {
+    const ctx = await setupTest();
+    const set = await ctx.set('wait-1', 1_800_000_001_000);
+
+    await ctx.hear('wait-1', refused);
+
+    const kept = {
+      wait_id: 'wait-1',
+      event_id: set.eventID,
+      set_seq: set.seq,
+      feature: 'chores',
+      key: 'water',
+      trigger_name: 'clock.daily',
+      kind: 'chores',
+      operations: null,
+      ceiling_kind: null,
+      ceiling_withheld: '[]',
+      cause: '[]',
+      since_ms: 1_800_000_000_000,
+      until_ms: 1_800_000_001_000,
+      window_ms: 0,
+      last_wake_at_ms: null,
+      gone_since_ms: null,
+      broken: null,
+      is_forgotten: 0 as const,
+    };
+
+    const rows = await ctx.readLiveAndRebuilt();
+
+    expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+  },
+);

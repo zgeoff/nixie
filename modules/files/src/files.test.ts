@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { field } from '@heynixie/kernel';
 import type { Actor, Ruling, SubjectRef, WiredTx } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
@@ -255,6 +256,16 @@ async function setupTest() {
           from: { kind: 'thread', threadID: from },
         }),
       ),
+    giveMarked: (from: string, threadID: string, schema: z.ZodType, value: unknown) =>
+      running.host.host.writePorts((wired) =>
+        current.parts.service.giveMarked(wired, {
+          schema,
+          value,
+          threadID,
+          message: { type: 'shed.sitting', id: `message-${threadID}` },
+          from: { kind: 'thread', threadID: from },
+        }),
+      ),
     forgetFirstSitting: async () => {
       const sitting = await running.host.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
@@ -451,6 +462,55 @@ test('it gives none of a message when the sender may not open one of its files',
     refused: { kind: 'no-file', fileID: theirs },
     kind: 'invalid',
   });
+});
+
+test('#giveMarked opens each file that the schema marks in the value to the thread', async () => {
+  const ctx = await setupTest();
+  const cover = await ctx.paint('home');
+  const inside = await ctx.paint('home');
+
+  const page = z.object({ label: z.string(), picture: field.file().exactOptional() });
+  const schema = z.object({ cover: field.file(), pages: z.array(page) });
+
+  const refused = await ctx.giveMarked('home', 'task', schema, {
+    cover,
+    pages: [{ label: 'seeds' }, { label: 'beds', picture: inside }],
+  });
+
+  const shown = [await ctx.readInfo('task', cover), await ctx.readInfo('task', inside)];
+
+  expect({ refused, shown: shown.map((info) => info?.id) }).toStrictEqual({
+    refused: null,
+    shown: [cover, inside],
+  });
+});
+
+test('#giveMarked gives none of a value when the sender may not open one of its files', async () => {
+  const ctx = await setupTest();
+  const mine = await ctx.paint('home');
+  const theirs = await ctx.paint('task');
+
+  const schema = z.object({ pictures: z.array(field.file()) });
+
+  const refused = await ctx.giveMarked('home', 'other', schema, { pictures: [mine, theirs] });
+  const info = await ctx.readInfo('other', mine);
+
+  expect({ refused, info }).toStrictEqual({
+    refused: { kind: 'no-file', fileID: theirs },
+    info: null,
+  });
+});
+
+test('#giveMarked gives nothing for a value that leaves its file out, and takes an unmarked ID as words', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+
+  const schema = z.object({ words: z.string(), picture: field.file().exactOptional() });
+
+  const refused = await ctx.giveMarked('home', 'task', schema, { words: picture });
+  const info = await ctx.readInfo('task', picture);
+
+  expect({ refused, info }).toStrictEqual({ refused: null, info: null });
 });
 
 test('it will not let another session claim an upload', async () => {

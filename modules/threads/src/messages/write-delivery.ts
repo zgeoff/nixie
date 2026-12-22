@@ -1,4 +1,5 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
+import type { z } from 'zod';
 import {
   MESSAGE_SUBJECT_TYPE,
   THREADS_SERVICE,
@@ -6,7 +7,7 @@ import {
   WAKE_LIMIT_REACHED_TYPE,
 } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
-import type { Delivered, Delivery, Sender, ThreadsScope } from '../types.ts';
+import type { Delivered, Delivery, GiveFiles, GivenFiles, Sender, ThreadsScope } from '../types.ts';
 
 export interface DeliveryRequest {
   readonly threadID: string;
@@ -43,10 +44,14 @@ export interface DeliveryFacts {
 
   // How many wakes in a row threads may give each other, and the thread told when they pass it.
   readonly wakeLimit: WakeLimit;
+
+  // The schema of a type that marks a file, or null for a type that marks none.
+  readonly findFileSchema: (type: string) => z.ZodType | null;
+  readonly giveFiles: GiveFiles;
 }
 
 // Writes one message on a thread, in the sender's transaction. A repeat of a key delivers nothing
-// new, and a thread that has ended takes nothing.
+// new, a thread that has ended takes nothing, and a message whose files can't be given keeps nothing.
 export async function writeDelivery(
   tx: WriteTx<ThreadsScope>,
   facts: DeliveryFacts,
@@ -95,6 +100,23 @@ export async function writeDelivery(
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
+  const schema = facts.findFileSchema(request.type);
+
+  // Before anything is written, so a refusal leaves nothing to take back.
+  const refused =
+    schema === null
+      ? null
+      : await facts.giveFiles(tx.wired, {
+          schema,
+          value: delivery.value,
+          threadID: request.threadID,
+          message,
+          from: toGiver(request),
+        });
+
+  if (refused !== null) {
+    return refused;
+  }
 
   await tx.append({
     kind: THREAD_KINDS.delivered,
@@ -193,6 +215,18 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
     wokenBy: sender.woken_by,
     from: sender.wakes_in_row_from,
   };
+}
+
+function toGiver(request: DeliveryRequest): GivenFiles['from'] {
+  const from = request.delivery.from;
+
+  if (from === undefined) {
+    return { kind: 'feature', name: request.sender };
+  }
+
+  return 'thread' in from
+    ? { kind: 'thread', threadID: from.thread }
+    : { kind: 'action', action: from.action };
 }
 
 interface StoredFrom {
