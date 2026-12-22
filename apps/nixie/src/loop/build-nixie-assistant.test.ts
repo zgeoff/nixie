@@ -5,7 +5,9 @@ import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
+import { openSqliteStore } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -256,6 +258,32 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       onTestFinished(() => started.nixie.stop());
 
       nixie = started.nixie;
+    },
+
+    // Stops the host and damages the prompt and tools that the transcript keeps, as a disk would.
+    stopAndDamageOpening: async () => {
+      const opened = { eventID: '' };
+
+      for await (const event of nixie.you.follow(0, new AbortController().signal)) {
+        if (event.kind === 'agent.opened') {
+          opened.eventID = event.eventID;
+          break;
+        }
+      }
+
+      await nixie.stop();
+
+      const stopped = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
+        onCommitHookError: (error: unknown) => {
+          throw error;
+        },
+      });
+
+      invariant(stopped.kind === 'opened', `the store was ${stopped.kind}`);
+
+      await seedDamagedPayload(stopped.store, opened.eventID);
+
+      await stopped.store.close();
     },
     advanceClock: testHost.advanceClock,
     readNowMs: () => testHost.clock.now(),
@@ -827,6 +855,83 @@ test('it tells the conversation what the owner decided after a forget renews the
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
     notices: texts.filter((text) => text.includes('An action settled: ')).length,
   }).toStrictEqual({ hasFerns: false, notices: 1 });
+});
+
+test('it tells the model to check again after a forget takes the calls of the turn in progress', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    { text: 'I will water the ferns.' },
+    { calls: [{ name: 'time_now', input: {} }] },
+    { calls: [{ name: 'time_now', input: {} }], gate: gate.promise },
+    { text: 'It is late.' },
+  ]);
+
+  const ferns = await ctx.post('Remind me to water the ferns.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.post('What time is it?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.forget(ferns);
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect(ctx.requests[3]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringContaining(
+        '\n- Your context was rebuilt after a forget, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
+      ),
+    },
+    { role: 'user', text: expect.stringContaining('I will water the ferns.') },
+    { role: 'user', text: expect.stringContaining('What time is it?') },
+    { role: 'user', text: expect.stringContaining('Your human forgot message ') },
+  ]);
+});
+
+test('it tells the model to check again when the opening of its transcript would not open in the middle of a turn', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'time_now', input: {} }] },
+    { calls: [{ name: 'time_now', input: {} }] },
+    { text: 'Held.', gate: Promise.withResolvers<void>().promise },
+    { text: 'It is late.' },
+  ]);
+
+  await ctx.post('What time is it?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.stopAndDamageOpening();
+  await ctx.restart();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect(ctx.requests[3]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringContaining(
+        '\n- Your context was rebuilt, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
+      ),
+    },
+    { role: 'user', text: expect.stringContaining('What time is it?') },
+  ]);
 });
 
 test('it keeps a held call outcome out of your conversation, page by page, while the model reads it once across a restart', async () => {

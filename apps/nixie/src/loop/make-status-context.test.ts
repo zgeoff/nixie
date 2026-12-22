@@ -76,7 +76,7 @@ test.each([
   },
   {
     opening: 'forget',
-    line: 'Your context was rebuilt after a forget. Earlier history is in the event log.',
+    line: 'Your context was rebuilt after a forget, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.',
   },
   {
     opening: 'expiry',
@@ -89,7 +89,7 @@ test.each([
   },
   {
     opening: 'definitions',
-    line: 'Your context was rebuilt. Earlier history is in the event log.',
+    line: 'Your context was rebuilt, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.',
   },
   { opening: 'model', line: 'Your context was rebuilt. Earlier history is in the event log.' },
 ] as const)('it says why a transcript opened for $opening', async (row) => {
