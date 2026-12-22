@@ -7,9 +7,12 @@ import type { Secrets } from '@heynixie/credentials';
 import type { Writer } from '@heynixie/log/storage';
 import { removePurgedRecordKeys, startWriter } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
+import { toErrorFields } from '@heynixie/logger';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { writeMissedTurns } from '@heynixie/spend';
+import type { BackgroundWork } from '@zgeoff/std';
+import { createBackgroundWork } from '@zgeoff/std';
 import { fillComputerLists } from '../computer/fill-computer-lists';
 import type { HeldSlot } from '../credential/create-held-slot';
 import type { DefinitionsExportSettings } from '../definition/resolve-definitions-export';
@@ -104,6 +107,10 @@ export type ServerPartsOptions = ServerOptions & {
   readonly writer: Writer;
   readonly cleanup: Cleanup;
 
+  // the work that nothing waits for, which stops before the writer, and earlier when a part that
+  // its work uses stops first
+  readonly background: BackgroundWork;
+
   readonly encoder: ServerParts['encoder'];
 };
 
@@ -138,6 +145,20 @@ export async function startServer(options: ServerOptions): Promise<Server> {
       clock: readServerClock(options),
     });
 
+    const background = createBackgroundWork({
+      onError: (error, label) => {
+        inputs.log('background.failed', { label, ...toErrorFields(error) }, 'error');
+      },
+    });
+
+    await cleanup.defer(async () => {
+      const stopped = await background.stop(5000);
+
+      if (stopped.unfinished.length > 0) {
+        inputs.log('background.unfinished', { labels: stopped.unfinished.join(', ') }, 'warn');
+      }
+    });
+
     // the release before writes turn records with no fold, so each start counts the ones it left
     await writeMissedTurns(writer);
 
@@ -149,6 +170,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
       isSpendUnanswered: spendStart === 'unanswered',
       writer,
       cleanup,
+      background,
     });
   } catch (error) {
     await cleanup.stop();

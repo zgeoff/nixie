@@ -17,7 +17,7 @@
         "@zgeoff/commitlint-config": "0.1.2",
         "@zgeoff/diet": "0.3.15",
         "@zgeoff/format-codemod": "0.4.2",
-        "@zgeoff/oxlint-config": "0.16.16",
+        "@zgeoff/oxlint-config": "0.16.17",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
         "knip": "6.53.0",
@@ -51,6 +51,7 @@
         "@atcx/contract": "catalog:",
         "@heynixie/coding": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
@@ -181,10 +182,10 @@
       "dependencies": {
         "@heynixie/sandbox": "workspace:*",
         "@impz/client": "catalog:",
+        "@zgeoff/std": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/async": "workspace:*",
         "@heynixie/testing": "workspace:*",
         "@impz/testing": "catalog:",
         "tiny-invariant": "catalog:",
@@ -240,6 +241,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/calls": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -459,6 +461,7 @@
       "dependencies": {
         "@heynixie/egress": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "playwright-core": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -478,6 +481,7 @@
       },
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
     },
     "guests/loop": {
@@ -553,6 +557,9 @@
     "libs/egress": {
       "name": "@heynixie/egress",
       "version": "0.0.0",
+      "dependencies": {
+        "@zgeoff/std": "catalog:",
+      },
     },
     "libs/logger": {
       "name": "@heynixie/logger",
@@ -611,6 +618,9 @@
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/std": "catalog:",
+      },
     },
     "modules/actions": {
       "name": "@heynixie/actions",
@@ -668,6 +678,7 @@
         "@heynixie/turn-inputs": "workspace:*",
         "@orpc/server": "catalog:",
         "@simplewebauthn/server": "catalog:",
+        "@zgeoff/std": "catalog:",
         "elysia": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -689,6 +700,7 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/tasks": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -734,6 +746,7 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -837,6 +850,7 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -859,6 +873,7 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/retry": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "tldts": "catalog:",
         "ts-pattern": "catalog:",
@@ -909,6 +924,7 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -943,6 +959,7 @@
         "@heynixie/egress": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/mock-server": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
         "msw": "catalog:",
       },
@@ -1011,6 +1028,7 @@
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -1042,6 +1060,7 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -1226,11 +1245,11 @@
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/async": "workspace:*",
         "@heynixie/db": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
@@ -1311,6 +1330,7 @@
         "@heynixie/periods": "workspace:*",
         "@heynixie/sessions": "workspace:*",
         "@heynixie/tasks": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
@@ -1365,6 +1385,7 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "@modelcontextprotocol/server": "catalog:",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -1576,6 +1597,7 @@
         "@wringer/http": "catalog:",
         "@wringer/stream": "catalog:",
         "@wringer/terminal": "catalog:",
+        "@zgeoff/std": "catalog:",
         "playwright-core": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -1642,7 +1664,7 @@
     "@zgeoff/chex": "0.10.10",
     "@zgeoff/kysely-bun-sqlite": "0.5.4",
     "@zgeoff/rig": "0.3.21",
-    "@zgeoff/std": "0.8.3",
+    "@zgeoff/std": "0.8.4",
     "@zgeoff/testing": "0.5.8",
     "babel-plugin-react-compiler": "1.0.0",
     "elysia": "1.4.32",
@@ -2848,11 +2870,11 @@
 
     "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.5", "", { "dependencies": { "@better-auth/mcp": "1.7.15", "@better-auth/oauth-provider": "1.7.15", "@simplewebauthn/server": "14.1.0", "@zgeoff/kysely-bun-sqlite": "0.5.4", "@zgeoff/std": "0.8.2", "better-auth": "1.7.15", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "5.10.0", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-zaeIuxp6jB9ugUKV0mGluI9P8H+V1lDBX7hjXK2OLnaBX1wsu2/3+OChyc1qftWAnZgDCcp4iEmUXfEyrkZGrg=="],
 
-    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.16", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.163.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-QsMKkV5JxC0zJ2cz5gBFweKxQpE7K1iroZnge/ePhyLNOOSlqZvJBLFRX2KWuB75hEuUuITub6q5pb+owwXoew=="],
+    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.17", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.163.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-4VXFom3zXl3iqieDonTx2FeERIBwIFmSiE4hi9L4/84AeHR7jcFHL+jHt5WXaHZEgiXtHDWYCe3CsWC+TSzKEA=="],
 
     "@zgeoff/rig": ["@zgeoff/rig@0.3.21", "", { "dependencies": { "@zgeoff/diet": "0.3.13", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-/jFolOwj2IWIlyiXhFKO/YrSm664grx7IQ+IPgUBk5zTpFX3YHVJPYB+yGn1sSufunkpwzcy85l80BxVN5WR8A=="],
 
-    "@zgeoff/std": ["@zgeoff/std@0.8.3", "", {}, "sha512-8qCneUgLNCZ3SvEFglo/paai18nbc8KsdD2hjLWxbkBDsuS29YYDEt3egMql96QaQ92pxcARFB6kMf/ZG5/xVw=="],
+    "@zgeoff/std": ["@zgeoff/std@0.8.4", "", {}, "sha512-YKw9QOtfCqtGXdZ8wkuIJ+yJOOrlYNuyWOWfv7xCiMLfwCHsAzaq7mi8s1yNiKdvsAUhXF/fll0CPPNEg9EdBw=="],
 
     "@zgeoff/testing": ["@zgeoff/testing@0.5.8", "", { "dependencies": { "@zgeoff/std": "0.8.2", "bun-pty": "0.6.0" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "msw": ">=3.0.4 <4" }, "optionalPeers": ["@mswjs/interceptors", "msw"] }, "sha512-Fb5JaALcSUSFO329edR3xyfy/EDHqxfOSXsQtEuNRNUEAS+4msWziNyQ811Pp1HmLE30Tl31lYFk9lb5pNns1A=="],
 

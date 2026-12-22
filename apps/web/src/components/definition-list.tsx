@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useLiveUnavailable } from '../live/use-live-unavailable';
 import { css } from '../styled-system/css';
@@ -38,7 +39,7 @@ export function DefinitionList(): ReactNode {
           The definitions did not load.{' '}
           <button
             onClick={() => {
-              void listed.refetch();
+              ignoreRejection(listed.refetch(), 'the query keeps its own error');
             }}
             type="button"
           >

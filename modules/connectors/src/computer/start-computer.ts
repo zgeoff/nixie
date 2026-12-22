@@ -3,6 +3,7 @@ import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildTabs } from './build-tabs';
 import type { ComputerTabs } from './build-tabs';
 import { computerOwner, legacyComputerOwners } from './computer-owner';
@@ -259,7 +260,10 @@ function holdAwake(context: ComputerContext, forMs: number | null): () => void {
   };
 
   if (forMs !== null) {
-    void releaseAfter(context.clock.sleep(forMs, ended.signal), release);
+    ignoreRejection(
+      releaseAfter(context.clock.sleep(forMs, ended.signal), release),
+      'the timer only sleeps, and an aborted sleep resolves',
+    );
   }
 
   return release;
@@ -278,7 +282,11 @@ function scheduleSleep(context: ComputerContext): void {
   const idle = new AbortController();
 
   state.idle = idle;
-  void sleepAfterIdle(context, idle, context.options.idleMs ?? defaultIdleMs);
+
+  ignoreRejection(
+    sleepAfterIdle(context, idle, context.options.idleMs ?? defaultIdleMs),
+    'a failed sleep is logged as computer.sleep_failed',
+  );
 }
 
 async function sleepAfterIdle(
@@ -328,7 +336,8 @@ async function stopGuest(state: DesktopState): Promise<void> {
   state.guest = null;
 
   state.tabs.clear();
-  void state.takeover?.end('restart');
+
+  ignoreRejection(state.takeover?.end('restart'), 'the take-over logs what fails when it ends');
 
   if (guest !== null) {
     try {
@@ -417,7 +426,7 @@ async function readyGuest(context: ComputerContext, sandbox: Sandbox): Promise<G
     logger: context.options.logger,
     onClosed: () => {
       if (state.guest === guest) {
-        void stopGuest(state);
+        ignoreRejection(stopGuest(state), 'a guest that is already gone has nothing to stop');
       }
     },
   });

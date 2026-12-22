@@ -5,6 +5,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
@@ -236,12 +237,15 @@ test('it sends a saved reply that arrives while a thread on screen waits', async
 
   const seen: unknown[] = [];
 
-  void (async () => {
-    for await (const event of events) {
-      // a record event is a proxy that carries its event ID, which a strict match refuses
-      seen.push({ ...event });
-    }
-  })();
+  ignoreRejection(
+    (async () => {
+      for await (const event of events) {
+        // a record event is a proxy that carries its event ID, which a strict match refuses
+        seen.push({ ...event });
+      }
+    })(),
+    'a failed stream leaves the test without the events it waits for',
+  );
 
   await waitFor(() => {
     invariant(seen.length === 1, 'the first read came back empty, and the stream waits');

@@ -10,20 +10,31 @@ export interface PackageRestoreOptions {
   readonly log: Pick<Log, 'writer'>;
   readonly fetching: DeviceFetching;
   readonly onFailure: (error: unknown) => void;
+
+  // ends the restore before its next package
+  readonly signal: AbortSignal;
 }
 
 // Downloads again each approved package whose files are gone, as a restore from a backup leaves
 // them, and checks each against the hash that was approved. A package that fails the check stays
 // without files, and its pages find it missing until the next start tries again.
 export async function restoreDevicePackages(options: PackageRestoreOptions): Promise<void> {
-  for (const found of await readDevicePackages(options.log.writer.db)) {
-    const directory = getPackageDir(options.log.writer.dataDir, found.name, found.version);
+  try {
+    for (const found of await readDevicePackages(options.log.writer.db)) {
+      const directory = getPackageDir(options.log.writer.dataDir, found.name, found.version);
 
-    const hasFiles = await probeFilesInPlace(directory, found);
+      const hasFiles = await probeFilesInPlace(directory, found);
 
-    if (!hasFiles) {
-      await restorePackage(options, directory, found);
+      if (options.signal.aborted) {
+        return;
+      }
+
+      if (!hasFiles) {
+        await restorePackage(options, directory, found);
+      }
     }
+  } catch (error) {
+    options.onFailure(error);
   }
 }
 

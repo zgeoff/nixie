@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestClient, sendClientMessage, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
@@ -48,7 +49,10 @@ test('it finishes a queued image forget on the first attempt after the calling t
     { text: 'Removed the drawing.' },
   );
 
-  void ctx.child.request('sendMessage', { thread: 'conversation', text: 'Forget that drawing.' });
+  ignoreRejection(
+    ctx.child.request('sendMessage', { thread: 'conversation', text: 'Forget that drawing.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const started = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'erasure.started' && record.payload['kind'] === 'image',

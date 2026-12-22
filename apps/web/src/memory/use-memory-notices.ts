@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { LiveRecord } from '../conversation/use-live-records';
 import type { MemoryNotice } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -27,7 +28,7 @@ export function useMemoryNotices(thread: string, records: readonly LiveRecord[])
     notices: notices.data?.notices ?? [],
     isFailed: notices.isError,
     retry: () => {
-      void notices.refetch();
+      ignoreRejection(notices.refetch(), 'the query keeps its own error');
     },
   };
 }

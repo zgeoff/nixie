@@ -6,6 +6,7 @@ import {
   startE2ENixie,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 
 async function setupTest() {
@@ -104,10 +105,13 @@ test('it removes the subject of a Gmail wake from the transcript and later reque
     { when: ctx.isConversationTurn, text: 'The rule is set.' },
   );
 
-  void ctx.server.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Wake me when mail from the library arrives.',
-  });
+  ignoreRejection(
+    ctx.server.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Wake me when mail from the library arrives.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.waitForTurns(1);
 
@@ -138,7 +142,11 @@ test('it removes the subject of a Gmail wake from the transcript and later reque
   await ctx.nixie.waitForRecord((record) => record.kind === 'erasure.finished');
 
   ctx.nixie.model.addReplies({ when: ctx.isConversationTurn, text: 'Nothing new.' });
-  void ctx.server.request('sendMessage', { thread: 'conversation', text: 'Anything new?' });
+
+  ignoreRejection(
+    ctx.server.request('sendMessage', { thread: 'conversation', text: 'Anything new?' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await ctx.waitForTurns(3);
 

@@ -1,5 +1,6 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect } from 'react';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
 import { useLiveUnavailable } from '../live/use-live-unavailable';
@@ -62,7 +63,7 @@ export function useLiveTaskList(options: LiveTaskListOptions = {}): LiveTaskList
     const delayMs = Math.min(Math.max(changesAtMs - clock.now(), 0), longestDelayMs);
 
     return startTimer(() => {
-      void refetch();
+      ignoreRejection(refetch(), 'the query keeps its own error');
     }, delayMs);
   }, [changesAtMs, clock, refetch, startTimer]);
 
@@ -71,7 +72,7 @@ export function useLiveTaskList(options: LiveTaskListOptions = {}): LiveTaskList
     tasks: listed.data?.tasks ?? [],
     unavailable,
     onRetry: () => {
-      void refetch();
+      ignoreRejection(refetch(), 'the query keeps its own error');
     },
   };
 }

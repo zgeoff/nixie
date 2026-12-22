@@ -1,6 +1,6 @@
-import { waitForSettled } from '@heynixie/async';
 import type { FeatureID } from '@heynixie/contract';
 import { featureIDs } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { AnyPartDeclaration, PartDeclaration, PartGraph, PartReader } from '../types';
 import { MissingPartError } from './missing-part-error';
 import { PartNotStartedError } from './part-not-started-error';
@@ -23,7 +23,7 @@ export function startPartGraph<Values>(
   const state = buildGraphState(order);
   const done = runParts(order, state, options);
 
-  void waitForSettled(done);
+  ignoreRejection(done, 'each caller of done or waitFor gets the failure');
 
   return {
     waitFor: (name) => state.getWaiter(name).promise,
@@ -46,7 +46,8 @@ function buildGraphState<Values>(order: readonly AnyPartDeclaration<Values>[]): 
   const addWaiter = <Name extends keyof Values>(name: Name): PromiseWithResolvers<Values[Name]> => {
     const waiter = Promise.withResolvers<Values[Name]>();
 
-    void waitForSettled(waiter.promise);
+    ignoreRejection(waiter.promise, 'each caller of done or waitFor gets the failure');
+
     waiters[name] = waiter;
 
     return waiter;

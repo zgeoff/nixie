@@ -1,3 +1,5 @@
+import { ignoreRejection } from '@zgeoff/std';
+
 // Forward connections to a port on the relay imp's loopback. Run this command in the imp.
 // `bun relay-forward.ts <listen_port> <target_port>`.
 
@@ -25,33 +27,36 @@ export function startRelayForward(input: RelayForwardInput): RelayForward {
       open(client) {
         client.data = { upstream: null, pending: [] };
 
-        void Bun.connect({
-          hostname: '127.0.0.1',
-          port: input.targetPort,
-          socket: {
-            open(upstream) {
-              client.data.upstream = upstream;
+        ignoreRejection(
+          Bun.connect({
+            hostname: '127.0.0.1',
+            port: input.targetPort,
+            socket: {
+              open(upstream) {
+                client.data.upstream = upstream;
 
-              for (const chunk of client.data.pending) {
-                upstream.write(chunk);
-              }
+                for (const chunk of client.data.pending) {
+                  upstream.write(chunk);
+                }
 
-              client.data.pending.length = 0;
+                client.data.pending.length = 0;
+              },
+              data(_upstream, chunk) {
+                client.write(chunk);
+              },
+              close() {
+                client.end();
+              },
+              error() {
+                client.end();
+              },
+              connectError() {
+                client.end();
+              },
             },
-            data(_upstream, chunk) {
-              client.write(chunk);
-            },
-            close() {
-              client.end();
-            },
-            error() {
-              client.end();
-            },
-            connectError() {
-              client.end();
-            },
-          },
-        });
+          }),
+          'connectError ends the client',
+        );
       },
       data(client, chunk) {
         if (client.data.upstream === null) {

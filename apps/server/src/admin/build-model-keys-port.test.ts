@@ -35,7 +35,11 @@ async function setupTest() {
     added,
     sandboxes: {
       probeSecret: () => Promise.resolve(false),
-      addSecret: (secret: SecretSpec) => Promise.resolve(void added.push(secret)),
+      addSecret: (secret: SecretSpec) => {
+        added.push(secret);
+
+        return Promise.resolve();
+      },
     },
     startDeployment: async () => {
       const origin = 'https://nixie.example.org';

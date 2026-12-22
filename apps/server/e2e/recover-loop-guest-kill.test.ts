@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { serializeInput } from '@heynixie/models';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -276,7 +277,11 @@ test.each([
       replies: [roundAnswer, ...cuts[row.cut], sendAnswer, textAnswer, laterAnswer],
     });
 
-    void nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+    ignoreRejection(
+      nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' }),
+      'a failed send never starts the turn that the test waits for',
+    );
+
     const released = { count: 0 };
 
     while (released.count < row.arrival - 1) {
@@ -314,7 +319,10 @@ test.each([
       (record) => record.kind === 'model.session_invalidated' && record.thread === 'conversation',
     );
 
-    void nixie.request('sendMessage', { thread: 'conversation', text: 'What did you send?' });
+    ignoreRejection(
+      nixie.request('sendMessage', { thread: 'conversation', text: 'What did you send?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     await ctx.nixie.advanceUntilRecord(
       10_000,

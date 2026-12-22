@@ -1,4 +1,5 @@
 import { sendInputSchema } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -57,14 +58,15 @@ export function useStoredOutbox(options: StoredOutboxOptions): void {
 
       writeStoredMessages(merged);
 
-      void writeStoredImages(
-        merged.map((record) => record.message),
-        writtenImages.current,
+      ignoreRejection(
+        writeStoredImages(
+          merged.map((record) => record.message),
+          writtenImages.current,
+        ),
+        'an image that was not written is written with the next change',
       );
 
-      void removeStaleOutboxImages(
-        () => new Set(readStoredMessages().map((record) => record.message.clientMessageId)),
-      );
+      ignoreRejection(removeUnstoredImages(), 'a failed removal is reported to the browser');
     }
   }, [loaded, now, options.entries, options.forgottenClientMessageIDs]);
 }
@@ -147,10 +149,13 @@ function sendStoredMessages(
     send.written.add(entry.message.clientMessageId);
 
     if (!entry.isStale && entry.audioRefusal === undefined) {
-      void send.sendEntry(entry.message);
+      ignoreRejection(send.sendEntry(entry.message), 'a failed send shows on its outbox entry');
     }
 
-    void loadStoredImages(entry.message, send.setEntries);
+    ignoreRejection(
+      loadStoredImages(entry.message, send.setEntries),
+      'a message whose images do not load keeps its image count',
+    );
   }
 }
 
@@ -236,4 +241,15 @@ async function writeStoredImages(
       }),
     ),
   );
+}
+
+// The images of a discarded message stay in the browser when this fails, and no page shows them.
+async function removeUnstoredImages(): Promise<void> {
+  try {
+    await removeStaleOutboxImages(
+      () => new Set(readStoredMessages().map((record) => record.message.clientMessageId)),
+    );
+  } catch (error) {
+    globalThis.reportError(error);
+  }
 }

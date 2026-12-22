@@ -38,7 +38,9 @@ export async function startNotebookPart(
 
   await parts.cleanup.defer(() => store.stop());
 
-  void waitForSemanticIndex(parts, store);
+  parts.background.run('log when the notebook index is ready', () =>
+    waitForSemanticIndex(parts, store),
+  );
 
   return store;
 }

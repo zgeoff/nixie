@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import type { WidgetSolution } from '@heynixie/connectors/computer';
 import { network } from '@heynixie/mock-server';
+import { ignoreRejection } from '@zgeoff/std';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
@@ -71,14 +72,17 @@ test('it polls the service every 2 seconds until the service reports the answer 
 
   let answer: WidgetSolution | undefined;
 
-  void (async () => {
-    answer = await ctx.solver.solveWidget({
-      family: 'turnstile',
-      siteKey: 'site-key-a',
-      pageURL: 'https://forms.test/signup',
-      waitMs: 60_000,
-    });
-  })();
+  ignoreRejection(
+    (async () => {
+      answer = await ctx.solver.solveWidget({
+        family: 'turnstile',
+        siteKey: 'site-key-a',
+        pageURL: 'https://forms.test/signup',
+        waitMs: 60_000,
+      });
+    })(),
+    'a failed solve leaves no answer, which fails the test',
+  );
 
   await runClockUntil(ctx.clock, () => answer !== undefined, { maxMs: 60_000 });
 
@@ -190,14 +194,17 @@ test('it answers timeout when the service is still processing when the wait runs
 
   let answer: WidgetSolution | undefined;
 
-  void (async () => {
-    answer = await ctx.solver.solveWidget({
-      family: 'recaptcha_v2',
-      siteKey: 'site-key-a',
-      pageURL: 'https://forms.test/signup',
-      waitMs: 3000,
-    });
-  })();
+  ignoreRejection(
+    (async () => {
+      answer = await ctx.solver.solveWidget({
+        family: 'recaptcha_v2',
+        siteKey: 'site-key-a',
+        pageURL: 'https://forms.test/signup',
+        waitMs: 3000,
+      });
+    })(),
+    'a failed solve leaves no answer, which fails the test',
+  );
 
   await runClockUntil(ctx.clock, () => answer !== undefined, { maxMs: 60_000 });
 

@@ -8,6 +8,7 @@ import {
   startStubToolEndpoint,
 } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startFakeImp } from '../test-utils/start-fake-imp';
 import { startSharedImpd } from '../test-utils/start-impd';
@@ -42,7 +43,10 @@ test('it lets a turn that starts during an idle sleep reach the tool endpoint on
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.imp.startIdleSleep(sandbox.id, snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep(sandbox.id, snapshot.promise),
+    'the exec and the read wait for the same sleep',
+  );
 
   const turn = sandbox.exec({
     argv: [
@@ -183,7 +187,11 @@ test('it fails the memory kill read on an abort while an idle sleep holds the ex
 
   const controller = new AbortController();
 
-  void ctx.imp.startIdleSleep(sandbox.id, snapshot.promise);
+  ignoreRejection(
+    ctx.imp.startIdleSleep(sandbox.id, snapshot.promise),
+    'the exec and the read wait for the same sleep',
+  );
+
   const read = sandbox.readMemoryKills(controller.signal);
 
   await waitForCondition(() => ctx.imp.events.some((event) => event.startsWith('wait ')));

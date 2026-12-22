@@ -1,5 +1,6 @@
 import type { ContractClient, LiveTopic, LogRecord } from '@heynixie/contract';
 import { liveTopicSchema } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReadonlyDeep } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { runLiveConnection } from './run-live-connection';
@@ -95,46 +96,49 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
     state.starting = connection;
 
-    void runLiveConnection({
-      client: options.client,
-      thread: view?.thread,
-      afterSequence: view?.afterSequence,
-      signal: connection.controller.signal,
-      startTimer: options.startTimer,
-      onOpened: () => {
-        setAvailable(true);
+    ignoreRejection(
+      runLiveConnection({
+        client: options.client,
+        thread: view?.thread,
+        afterSequence: view?.afterSequence,
+        signal: connection.controller.signal,
+        startTimer: options.startTimer,
+        onOpened: () => {
+          setAvailable(true);
 
-        if (state.starting === connection) {
-          state.live?.controller.abort();
-          state.live = connection;
-          state.starting = null;
-        }
+          if (state.starting === connection) {
+            state.live?.controller.abort();
+            state.live = connection;
+            state.starting = null;
+          }
 
-        // A change committed while this stream subscribed can reach only the stream it replaces,
-        // which closes now and may not have delivered it yet, so every open reads every topic.
-        options.invalidate(liveTopicSchema.options);
-        view?.onOpened?.();
-        queueReconcile();
-      },
-      onRecord: (record) => {
-        view?.onRecord(record);
-      },
-      onActivity: (text) => {
-        if (state.live === connection && state.views.at(-1) === view) {
-          view?.onActivity?.(text);
-        }
-      },
-      onChanged: options.invalidate,
-      onAttempt: (failures) => {
-        if (!connection.controller.signal.aborted) {
-          options.onDisconnect?.();
-        }
+          // A change committed while this stream subscribed can reach only the stream it replaces,
+          // which closes now and may not have delivered it yet, so every open reads every topic.
+          options.invalidate(liveTopicSchema.options);
+          view?.onOpened?.();
+          queueReconcile();
+        },
+        onRecord: (record) => {
+          view?.onRecord(record);
+        },
+        onActivity: (text) => {
+          if (state.live === connection && state.views.at(-1) === view) {
+            view?.onActivity?.(text);
+          }
+        },
+        onChanged: options.invalidate,
+        onAttempt: (failures) => {
+          if (!connection.controller.signal.aborted) {
+            options.onDisconnect?.();
+          }
 
-        if (failures >= unavailableAfterFailures) {
-          setAvailable(false);
-        }
-      },
-    });
+          if (failures >= unavailableAfterFailures) {
+            setAvailable(false);
+          }
+        },
+      }),
+      'onAttempt gets each failure, and the stream opens again',
+    );
   };
 
   const reconcile = (): void => {

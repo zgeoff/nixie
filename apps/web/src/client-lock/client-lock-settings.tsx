@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { use, useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
@@ -52,7 +53,10 @@ export function ClientLockSettings(): ReactNode {
 
         const minutes = Number(new FormData(event.currentTarget).get('idle-minutes'));
 
-        void writeInterval(minutes * 60_000);
+        ignoreRejection(
+          writeInterval(minutes * 60_000),
+          'a failed write shows an alert in the form',
+        );
       }}
     >
       <h2 className={css({ fontSize: 'lg', fontWeight: 'bold' })}>Lock this browser</h2>
@@ -83,7 +87,7 @@ export function ClientLockSettings(): ReactNode {
           type="button"
           disabled={busy}
           onClick={() => {
-            void writeInterval(null);
+            ignoreRejection(writeInterval(null), 'a failed write shows an alert in the form');
           }}
         >
           Turn off automatic locking

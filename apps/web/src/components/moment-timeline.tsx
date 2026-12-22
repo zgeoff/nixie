@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { formatMemoryDate } from '../memory/format-memory-date';
@@ -123,7 +124,7 @@ function MomentList(props: MomentListProps): ReactNode {
         <button
           disabled={moments.isFetchingNextPage}
           onClick={() => {
-            void moments.fetchNextPage();
+            ignoreRejection(moments.fetchNextPage(), 'the query keeps its own error');
           }}
           type="button"
         >

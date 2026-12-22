@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import type { Clock } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -147,4 +147,30 @@ test('it stops the timer of the clock it is given when it stops', async () => {
   started.stop();
 
   expect(clock.countPending()).toBe(0);
+});
+
+test('it locks the session when the browser has no storage left', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({});
+
+  const started = ctx.startLock(createFakeClock({ startMs: 1_900_000_000_000 }));
+
+  await waitFor(() => {
+    expect(started.lock.getSnapshot().phase).toBe('open');
+  });
+
+  const setItem = spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+  });
+
+  onTestFinished(() => {
+    setItem.mockRestore();
+  });
+
+  started.lock.lock();
+
+  await waitFor(() => {
+    expect(started.lock.getSnapshot().phase).toBe('locked');
+  });
 });

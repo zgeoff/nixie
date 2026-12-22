@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect, useMemo, useState } from 'react';
 import type { LockedHoldItem, UnknownOutcomeItem } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -50,7 +51,7 @@ export function useApprovalDigest(): ApprovalDigestState {
       proposals: results.flatMap((result) => result.data?.proposals ?? []),
       refetch: () => {
         for (const result of results) {
-          void result.refetch();
+          ignoreRejection(result.refetch(), 'the query keeps its own error');
         }
       },
     }),
@@ -65,7 +66,7 @@ export function useApprovalDigest(): ApprovalDigestState {
   useEffect(() => {
     const refresh = (): void => {
       if (document.visibilityState === 'visible') {
-        void refetchList();
+        ignoreRejection(refetchList(), 'the query keeps its own error');
         refetchRead();
       }
     };
@@ -88,7 +89,7 @@ export function useApprovalDigest(): ApprovalDigestState {
     lockedHolds,
     defer: listed.data?.defer ?? null,
     refresh: () => {
-      void refetchList();
+      ignoreRejection(refetchList(), 'the query keeps its own error');
       refetchRead();
     },
   };

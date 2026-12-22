@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildFakeSleeps } from './build-fake-sleeps';
 import { startImpd } from './start-impd';
 
@@ -19,7 +20,11 @@ test('it holds an exec until the idle sleep ends, then wakes the imp for that ex
 
   const snapshot = Promise.withResolvers<void>();
 
-  void ctx.sleeps.startIdleSleep('harbour', snapshot.promise);
+  ignoreRejection(
+    ctx.sleeps.startIdleSleep('harbour', snapshot.promise),
+    'the wait below awaits the same sleep',
+  );
+
   const waiting = ctx.sleeps.waitForAwake('harbour');
 
   snapshot.resolve();
@@ -51,7 +56,11 @@ test('it holds the adapter wake until the idle sleep ends', async () => {
     },
   });
 
-  void ctx.sleeps.startIdleSleep('harbour', snapshot.promise);
+  ignoreRejection(
+    ctx.sleeps.startIdleSleep('harbour', snapshot.promise),
+    'the wait below awaits the same sleep',
+  );
+
   const waking = guarded.wakeImp('harbour');
 
   snapshot.resolve();

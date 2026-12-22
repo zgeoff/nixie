@@ -3,6 +3,7 @@ import { buildStubResolver, startTestSite } from '@heynixie/egress/test-utils';
 import type { FetchRequest } from '@heynixie/wire/fetch';
 import { decodeFetchGuestFrame, decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 import { createWebTransports } from './create-web-transports';
 import { readPage } from './read-page';
 import { runFetcher } from './run-fetcher';
@@ -189,7 +190,10 @@ test('it finishes after its reply while the server still holds the input open an
   const write = mock<(bytes: Uint8Array) => Promise<void>>(() => Promise.resolve());
 
   await runFetcher({ input, write }, (_request, askHop) => {
-    void askHop?.('https://site.test/next', new AbortController().signal).catch(() => {});
+    ignoreRejection(
+      askHop?.('https://site.test/next', new AbortController().signal),
+      'the run ends before any answer comes',
+    );
 
     return Promise.resolve({ kind: 'failed', reason: 'done', isGated: true });
   });

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readModelRequest } from '../src/test-utils/read-model-request';
@@ -42,7 +43,10 @@ test('it fires the daily note-taking example and saves a memory that cites the m
     when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
   });
 
-  void process.request('sendMessage', { thread: 'conversation', text });
+  ignoreRejection(
+    process.request('sendMessage', { thread: 'conversation', text }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const message = await ctx.nixie.waitForRecord((record) => record.kind === 'owner_message');
 
@@ -115,7 +119,10 @@ test('it fires the daily note-taking example and saves a memory that cites the m
 
   const sequenceBefore = recordsBefore.at(-1)?.sequence ?? 0;
 
-  void process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' });
+  ignoreRejection(
+    process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   // The recall result sits before the system message that carries the report, so it is not the
   // last message of the request.

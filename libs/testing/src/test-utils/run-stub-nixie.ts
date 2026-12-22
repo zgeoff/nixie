@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { startHarnessLink } from '../harness/start-harness-link';
 
@@ -19,21 +20,27 @@ link.registerOperation('hold', z.string(), async (workID) => {
 });
 
 link.registerOperation('startStuckWork', z.number(), (durationMs) => {
-  void (async () => {
-    await link.clock.sleep(durationMs);
-    await link.workTracker.runWork(() => Promise.withResolvers<void>().promise);
-  })();
+  ignoreRejection(
+    (async () => {
+      await link.clock.sleep(durationMs);
+      await link.workTracker.runWork(() => Promise.withResolvers<void>().promise);
+    })(),
+    'the clock only sleeps, and the work itself never fails',
+  );
 
   return null;
 });
 
 link.registerOperation('startPoll', z.number(), (intervalMs) => {
-  void (async () => {
-    for (;;) {
-      await link.clock.sleep(intervalMs);
-      await link.workTracker.runWork(() => Promise.resolve());
-    }
-  })();
+  ignoreRejection(
+    (async () => {
+      for (;;) {
+        await link.clock.sleep(intervalMs);
+        await link.workTracker.runWork(() => Promise.resolve());
+      }
+    })(),
+    'the clock only sleeps, and the work itself never fails',
+  );
 
   return null;
 });

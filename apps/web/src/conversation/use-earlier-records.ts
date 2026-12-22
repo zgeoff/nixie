@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { hasTaskMessage } from './has-task-message';
@@ -65,7 +66,7 @@ export function useEarlierRecords(request: EarlierRecordsRequest): EarlierRecord
     const isNeeded = (isLinked && !isFound) || isWanted;
 
     if (isNeeded && !isFailed && hasNextPage && !isFetching) {
-      void fetchNextPage();
+      ignoreRejection(fetchNextPage(), 'the query keeps its own error');
     }
   }, [fetchNextPage, hasNextPage, isFailed, isFetching, isFound, isLinked, isWanted]);
 
@@ -74,7 +75,9 @@ export function useEarlierRecords(request: EarlierRecordsRequest): EarlierRecord
     isFailed,
     isLoading: isFetching,
     onRetry: () => {
-      void (earlier.isFetchNextPageError ? fetchNextPage() : earlier.refetch());
+      const retry = earlier.isFetchNextPageError ? fetchNextPage : earlier.refetch;
+
+      ignoreRejection(retry(), 'the query keeps its own error');
     },
   };
 }

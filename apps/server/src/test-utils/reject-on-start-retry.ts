@@ -1,5 +1,6 @@
 import type { NixieProcess } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 interface ExitState {
@@ -16,11 +17,14 @@ export async function rejectOnStartRetry(
 ): Promise<void> {
   const settled = { isDone: false };
 
-  void (async () => {
-    await Promise.allSettled([ready]);
+  ignoreRejection(
+    (async () => {
+      await Promise.allSettled([ready]);
 
-    settled.isDone = true;
-  })();
+      settled.isDone = true;
+    })(),
+    'the caller reads the same failure from ready below',
+  );
 
   const readRetryLine = () => findRetryLine(nixie.readStdout());
 

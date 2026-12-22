@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { useLiveUnavailable } from '../live/use-live-unavailable';
@@ -82,7 +83,7 @@ export function EndedTasks(): ReactNode {
             The ended runs did not load.{' '}
             <button
               onClick={() => {
-                void ended.refetch();
+                ignoreRejection(ended.refetch(), 'the query keeps its own error');
               }}
               type="button"
             >
@@ -114,7 +115,7 @@ export function EndedTasks(): ReactNode {
           <button
             disabled={ended.isFetchingNextPage}
             onClick={() => {
-              void ended.fetchNextPage();
+              ignoreRejection(ended.fetchNextPage(), 'the query keeps its own error');
             }}
             type="button"
           >

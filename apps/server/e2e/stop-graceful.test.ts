@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectUnvoidedReplies, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -16,7 +17,11 @@ test('it commits a step that finishes inside the grace window once, and claims n
   await nixie.ready;
 
   ctx.nixie.model.addReplies({ text: 'Hi.', gate: reply.promise });
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForModelCalls(1);
 
@@ -70,7 +75,10 @@ test('it stops with a step still running at the deadline, which the next start s
     { text: 'Hi.' },
   );
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.waitForModelCalls(1);
 

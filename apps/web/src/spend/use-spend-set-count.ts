@@ -9,9 +9,9 @@ export function useSpendSetCount() {
   return useMutation({
     mutationFn: (input: SpendSetCountInput) => nixie.client.spend.setCount(input),
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
-      void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
-      void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
+      queryClient.invalidateQueries({ queryKey: nixie.queryUtils.spend.key() });
+      queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+      queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
     },
   });
 }

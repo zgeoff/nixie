@@ -22,13 +22,13 @@ function NotebookCheck(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
       <NotebookCheckView
         onShowPrivateChange={(showPrivate) => {
-          void navigate({ search: makePrivateSearch(showPrivate) });
+          navigate({ search: makePrivateSearch(showPrivate) });
         }}
         showPrivate={search.private === 1}
       />

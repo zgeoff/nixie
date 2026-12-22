@@ -3,6 +3,7 @@ import {
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { ignoreRejection } from '@zgeoff/std';
 import { mcpHealthChangedCodec } from '../record/mcp-health-changed-codec';
 import type { McpContext } from '../types';
 import { hasHealthViewChanged } from './has-health-view-changed';
@@ -67,7 +68,8 @@ export function createHealthTracker(
     const timer = setTimeout(
       () => {
         timers.delete(serverID);
-        void tryListAgain(serverID);
+
+        ignoreRejection(tryListAgain(serverID), 'the next failed listing schedules the next try');
       },
       Math.max(0, nextTryAtMs - context.now()),
     );

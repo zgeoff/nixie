@@ -1,10 +1,12 @@
 import { expect, mock, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildSettleRecorder } from './build-settle-recorder';
 
 test('it records no settle while the wrapped call is still running', () => {
   const recorder = buildSettleRecorder(() => Promise.withResolvers<string>().promise);
 
-  void recorder.check('impd');
+  ignoreRejection(recorder.check('impd'), 'the wrapped call never ends');
+
   expect(recorder.settled).not.toHaveBeenCalled();
 });
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
@@ -60,10 +61,13 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
     { text: 'Saved both.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Remember that the bike shop closes at five and the library card expires in June.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Remember that the bike shop closes at five and the library card expires in June.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await waitForCondition(async () => {
     const saved = await ctx.nixie.readMemoryItems();

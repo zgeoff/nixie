@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useEffect, useRef } from 'react';
 import type { LiveRecord } from '../conversation/use-live-records';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -22,7 +23,7 @@ export function useThreadApprovals(records: readonly LiveRecord[]): ThreadApprov
       proposals: results.flatMap((result) => result.data?.proposals ?? []),
       refetch: () => {
         for (const result of results) {
-          void result.refetch();
+          ignoreRejection(result.refetch(), 'the query keeps its own error');
         }
       },
     }),

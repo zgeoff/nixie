@@ -1,3 +1,5 @@
+import { ignoreRejection } from '@zgeoff/std';
+
 export interface LoopbackProbe {
   // a URL on the probe's loopback server
   readonly url: string;
@@ -24,7 +26,7 @@ export function startLoopbackProbe(): LoopbackProbe {
     url: `http://127.0.0.1:${String(server.port)}/leak`,
     hits,
     stop: () => {
-      void server.stop(true);
+      ignoreRejection(server.stop(true), 'the stop drops every open request at once');
     },
   };
 }

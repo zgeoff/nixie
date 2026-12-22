@@ -1,5 +1,6 @@
 import type { SendVNCFrame, VNCFrame } from '@heynixie/wire/computer';
 import { vncChunkLimitBytes } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { isInputMessage } from './is-input-message';
 import type { ConnectVNC, VNCLink } from './types';
 
@@ -61,13 +62,20 @@ function openStream(context: RelayContext, stream: string, send: SendVNCFrame): 
   if (existing !== undefined) {
     context.streams.delete(stream);
     existing.link?.end();
-    void sendQuietly(send, { kind: 'vnc-close', stream });
+
+    ignoreRejection(
+      sendQuietly(send, { kind: 'vnc-close', stream }),
+      'a wire that is closed has nobody to tell',
+    );
 
     return;
   }
 
   if (context.streams.size >= context.options.maxStreams) {
-    void sendQuietly(send, { kind: 'vnc-close', stream });
+    ignoreRejection(
+      sendQuietly(send, { kind: 'vnc-close', stream }),
+      'a wire that is closed has nobody to tell',
+    );
 
     return;
   }
@@ -75,7 +83,11 @@ function openStream(context: RelayContext, stream: string, send: SendVNCFrame): 
   const entry: RelayStream = { link: null, pending: [] };
 
   context.streams.set(stream, entry);
-  void connectStream(context, { stream, entry }, send);
+
+  ignoreRejection(
+    connectStream(context, { stream, entry }, send),
+    'a failed connection closes its stream',
+  );
 }
 
 // The wire closes when the server stops the guest, and then no stream has anyone to tell.
@@ -127,13 +139,19 @@ function sendChunks(stream: string, bytes: Uint8Array, send: SendVNCFrame): void
   for (let start = 0; start < bytes.byteLength; start += vncChunkLimitBytes) {
     const data = new Uint8Array(bytes.subarray(start, start + vncChunkLimitBytes));
 
-    void sendQuietly(send, { kind: 'vnc-data', stream, data });
+    ignoreRejection(
+      sendQuietly(send, { kind: 'vnc-data', stream, data }),
+      'a wire that is closed has nobody to tell',
+    );
   }
 }
 
 function closeStream(context: RelayContext, stream: string, send: SendVNCFrame): void {
   if (context.streams.delete(stream)) {
-    void sendQuietly(send, { kind: 'vnc-close', stream });
+    ignoreRejection(
+      sendQuietly(send, { kind: 'vnc-close', stream }),
+      'a wire that is closed has nobody to tell',
+    );
   }
 }
 

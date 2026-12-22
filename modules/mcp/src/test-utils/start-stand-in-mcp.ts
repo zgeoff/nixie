@@ -2,6 +2,7 @@ import type { CredentialStore } from '@heynixie/credentials';
 import { createHeldTestStore } from '@heynixie/credentials/test-utils';
 import type { HeldTestStore } from '@heynixie/credentials/test-utils';
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { McpOverrides } from '../override/types';
 import type { FinishResult } from '../signin/create-sign-in';
@@ -139,7 +140,8 @@ export async function startStandInMcp(options: StandInMcpOptions = {}): Promise<
     mcp,
     restart: (changed, store) => {
       // a restart ends the proxy that ran before it, so only one proxy answers a change of the log
-      void mcp.stop();
+      ignoreRejection(mcp.stop(), 'a stop waits only for work that reports its own failures');
+
       const restarted = makeMcp(changed, store);
 
       holder.mcp = restarted;

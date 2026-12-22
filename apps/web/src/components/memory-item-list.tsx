@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
 import type { MemoryItem } from '../types';
@@ -46,7 +47,7 @@ export function MemoryItemList(props: MemoryItemListProps): ReactNode {
         isFetchingNextPage={pages.isFetchingNextPage}
         items={pages.data?.pages.flatMap((page) => page.items)}
         onShowMore={() => {
-          void pages.fetchNextPage();
+          ignoreRejection(pages.fetchNextPage(), 'the query keeps its own error');
         }}
         renderItem={props.renderItem}
       />

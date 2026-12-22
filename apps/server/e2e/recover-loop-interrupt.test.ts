@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { serializeInput } from '@heynixie/models';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -59,7 +60,10 @@ test("it ends an interrupted request as aborted and the turn as interrupted unde
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const sent = await nixie.waitForArrival('loop.request.sent');
 
@@ -75,7 +79,10 @@ test("it ends an interrupted request as aborted and the turn as interrupted unde
 
   const tasksAfterCut = await ctx.nixie.readTasks();
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await ctx.nixie.advanceUntilRecord(
     10_000,
@@ -172,7 +179,10 @@ test("it ends the turn as finished when an interrupt lands after the model's las
     ],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const stored = await nixie.waitForArrival('loop.message.stored');
 

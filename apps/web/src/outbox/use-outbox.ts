@@ -2,6 +2,7 @@ import type { ContractClient } from '@heynixie/contract';
 import { readErrorStatus } from '@heynixie/contract';
 import { planBackoffDelay } from '@heynixie/retry';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { isAudioFile } from '../audio/is-audio-file';
@@ -78,7 +79,10 @@ export function useOutbox(
       }
 
       if (chosen.current.has(clientMessageID) || !isOutboxMessageStale(entry.message, now())) {
-        void sendLatest.current(entry.message);
+        ignoreRejection(
+          sendLatest.current(entry.message),
+          'a failed send shows on its outbox entry',
+        );
       } else {
         setEntries((current) =>
           updateEntry(current, clientMessageID, { retryAt: undefined, status: 'held' }),
@@ -176,7 +180,7 @@ export function useOutbox(
       };
 
       setEntries((current) => [...current, { message, status: 'sending' }]);
-      void sendEntry(message);
+      ignoreRejection(sendEntry(message), 'a failed send shows on its outbox entry');
     },
     [now, sendEntry],
   );

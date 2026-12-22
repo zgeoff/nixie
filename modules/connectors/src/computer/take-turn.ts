@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import { labelAfter } from './label-after';
 
 // Waits for the calls ahead, up to the limit. A call that times out leaves its place in the chain,
@@ -28,7 +29,7 @@ export async function takeTurn(
   gave.abort();
 
   if (outcome === 'late') {
-    void resolveAfter(previous, ended);
+    ignoreRejection(resolveAfter(previous, ended), 'a turn only ever resolves');
 
     return null;
   }

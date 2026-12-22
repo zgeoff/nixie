@@ -23,7 +23,7 @@ function Note(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
@@ -31,7 +31,7 @@ function Note(): ReactNode {
         key={params.note}
         note={params.note}
         onShowPrivate={() => {
-          void navigate({ search: makePrivateSearch(true) });
+          navigate({ search: makePrivateSearch(true) });
         }}
         showPrivate={search.private === 1}
         version={search.version}

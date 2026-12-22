@@ -20,6 +20,7 @@ import {
 } from '@heynixie/server/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
 import { createBuiltWeb, createFrontProxy, readWebBuild } from '@heynixie/web/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
@@ -275,23 +276,26 @@ export async function runVerifyHarness(): Promise<void> {
   const running: RunningState = { isRunning: true };
   const restart: { failure: Error | null } = { failure: null };
 
-  void superviseNixie({
-    stopped: stopped.signal,
-    waitForExit: () => server.exited,
-    restart: async () => {
-      server = nixie.harness.start();
+  ignoreRejection(
+    superviseNixie({
+      stopped: stopped.signal,
+      waitForExit: () => server.exited,
+      restart: async () => {
+        server = nixie.harness.start();
 
-      api = await createTestClient(server, { token: api.token });
-    },
-    onRunningChange: (isRunning) => {
-      running.isRunning = isRunning;
-    },
-    onRestartFailed: (error) => {
-      restart.failure = error;
+        api = await createTestClient(server, { token: api.token });
+      },
+      onRunningChange: (isRunning) => {
+        running.isRunning = isRunning;
+      },
+      onRestartFailed: (error) => {
+        restart.failure = error;
 
-      stopped.abort();
-    },
-  });
+        stopped.abort();
+      },
+    }),
+    'onRestartFailed ends the harness with the error',
+  );
 
   const webServerPath = await readWebBuild();
 

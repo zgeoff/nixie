@@ -19,6 +19,7 @@ import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -1670,7 +1671,10 @@ test('it refuses a direct change of the desktop while a take-over waits for an a
     admission?.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
 
@@ -1688,7 +1692,10 @@ test('it runs a direct change inside an admitted call while a take-over waits fo
     admission.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await admission.run(() =>
     ctx.call('computer.browser_open', { url: 'https://site.test/form' }),
@@ -1710,7 +1717,10 @@ test('it runs a queued command inside an admitted call while a take-over waits f
     admission.release();
   });
 
-  void ctx.computer.takeover.start('laptop');
+  ignoreRejection(
+    ctx.computer.takeover.start('laptop'),
+    'the take-over waits for the admitted call, and the test never needs its end',
+  );
 
   const outcome = await admission.run(() => ctx.attempt('computer.run', { command: 'ls' }));
 

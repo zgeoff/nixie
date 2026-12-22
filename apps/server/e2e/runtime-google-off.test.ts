@@ -9,6 +9,7 @@ import {
   startE2ENixie,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 
 async function setupTest() {
@@ -155,10 +156,13 @@ test('it leaves a queued Gmail send pending while google is off', async () => {
     },
   });
 
-  void first.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Email sam@example.org the plum notes, subject Plum notes.',
-  });
+  ignoreRejection(
+    first.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Email sam@example.org the plum notes, subject Plum notes.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await nixie.waitForRecord(
     (record) => record.kind === 'action.queued' && record.payload['tool'] === 'gmail.send',
@@ -243,10 +247,13 @@ test('it holds a Gmail match that waits in its window while google is off, and w
     { when: isConversationTurn, text: 'The rule is set.' },
   );
 
-  void first.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Wake me when mail from the library arrives.',
-  });
+  ignoreRejection(
+    first.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Wake me when mail from the library arrives.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await nixie.waitForRecord((record) => record.kind === 'trigger.wake_rule_set');
 

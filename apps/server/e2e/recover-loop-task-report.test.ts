@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectLoopFacts, startE2ENixie, writeLoopGuestBundle } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-loop-report-'));
@@ -129,7 +130,11 @@ test('it goes on with the turn of a started task on the loop step after a host k
   const held = Promise.withResolvers<void>();
 
   ctx.addReplies(held.promise);
-  void first.request('sendMessage', { thread: 'conversation', text: 'Draft the seed order.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Draft the seed order.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const created = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',

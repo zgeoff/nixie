@@ -24,19 +24,19 @@ function Notebook(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
       <NotebookList
         onSearch={(query, tags) => {
-          void navigate({ search: makeQuerySearch(query, tags) });
+          navigate({ search: makeQuerySearch(query, tags) });
         }}
         onShowPrivateChange={(showPrivate) => {
-          void navigate({ search: makePrivateSearch(showPrivate) });
+          navigate({ search: makePrivateSearch(showPrivate) });
         }}
         onShowRetiredChange={(showRetired) => {
-          void navigate({ search: makeRetiredSearch(showRetired) });
+          navigate({ search: makeRetiredSearch(showRetired) });
         }}
         query={search.query ?? ''}
         showPrivate={search.private === 1}

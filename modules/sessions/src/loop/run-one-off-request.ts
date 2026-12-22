@@ -5,6 +5,7 @@ import { bindHarness, grantModelSecret } from '@heynixie/models';
 import { buildSandboxSpec, removeSandboxes, sandboxSizes } from '@heynixie/sandbox';
 import type { Sandbox } from '@heynixie/sandbox';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildGuestCommand } from '../task/build-guest-command';
 import { getHarnessImage } from '../task/get-harness-image';
 import type { SystemTaskOptions } from '../task/make-system-task-runner';
@@ -64,7 +65,10 @@ export async function runOneOffRequest(
   });
 
   const remove = (sandbox: Sandbox) => {
-    void removeSandboxes([sandbox], options.log);
+    ignoreRejection(
+      removeSandboxes([sandbox], options.log),
+      'each failed destroy is logged as sandbox.remove_failed',
+    );
   };
 
   const created = await resolveBeforeAbort(createSandbox(options, input, harness), signal, remove);
@@ -102,7 +106,7 @@ export async function runOneOffRequest(
       options.startGuest(sandbox, command),
       signal,
       (late) => {
-        void late.stop().catch(() => {});
+        ignoreRejection(late.stop(), 'the sandbox that holds the guest is removed next');
       },
     );
 

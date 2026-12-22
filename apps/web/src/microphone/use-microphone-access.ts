@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { use, useEffect, useReducer } from 'react';
 import type { EventFrom, SnapshotFrom } from 'xstate';
 import { initialTransition, transition } from 'xstate';
@@ -34,7 +35,10 @@ export function useMicrophoneAccess(): MicrophoneAccessState {
   useEffect(() => {
     const controller = new AbortController();
 
-    void followMicrophonePermission(microphone, send, controller.signal);
+    ignoreRejection(
+      followMicrophonePermission(microphone, send, controller.signal),
+      'a browser that hides the permission counts as not asked yet',
+    );
 
     return () => {
       controller.abort();
@@ -46,7 +50,11 @@ export function useMicrophoneAccess(): MicrophoneAccessState {
     request: () => {
       if (snapshot.can({ type: 'request' })) {
         send({ type: 'request' });
-        void runMicrophoneRequest(microphone, send);
+
+        ignoreRejection(
+          runMicrophoneRequest(microphone, send),
+          'a refused microphone changes the access state that the page shows',
+        );
       }
     },
   };

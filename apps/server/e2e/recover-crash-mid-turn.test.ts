@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
@@ -19,7 +20,11 @@ test('it leaves the action unknown and calls no provider when nixie dies after t
   await first.request('arm', { point: 'attempt.record.after' });
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const firstEnd = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -31,7 +36,10 @@ test('it leaves the action unknown and calls no provider when nixie dies after t
     toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } },
   });
 
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('attempt.record.after');
   await first.kill();
@@ -117,7 +125,11 @@ test('it leaves the action unknown and calls the provider once when nixie dies b
   await first.request('arm', { point: 'attempt.result.before' });
 
   ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Hello.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const firstEnd = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -130,7 +142,11 @@ test('it leaves the action unknown and calls the provider once when nixie dies b
   });
 
   ctx.nixie.provider.addReplies({ kind: 'success', result: { delivered: true } });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+  ignoreRejection(
+    first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' }),
+    'the test kills nixie, which can end the request with no answer',
+  );
 
   await first.waitForArrival('attempt.result.before');
   await first.kill();

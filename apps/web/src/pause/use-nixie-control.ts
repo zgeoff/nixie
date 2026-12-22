@@ -17,8 +17,8 @@ export function useNixieControl(control: NixieControl): NixieControlHandle {
   const [clientActionID, setClientActionID] = useState<string | null>(null);
 
   const refresh = (): void => {
-    void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
-    void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
+    queryClient.invalidateQueries({ queryKey: nixie.queryUtils.nixie.key() });
+    queryClient.invalidateQueries({ queryKey: nixie.queryUtils.tasks.key() });
   };
 
   const sent = useMutation({

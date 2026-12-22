@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { isAudioFile } from '../audio/is-audio-file';
@@ -98,7 +99,7 @@ function renderStatus(props: OutboxItemProps): ReactNode {
       )}{' '}
       <button
         onClick={() => {
-          void props.onRetry(entry.message);
+          ignoreRejection(props.onRetry(entry.message), 'a failed send shows on its outbox entry');
         }}
         type="button"
       >
@@ -117,7 +118,7 @@ function HeldStatus(props: OutboxItemProps): ReactNode {
       <span role="status">Not sent · {formatOutboxAge(message.writtenAt, nixie.clock.now())}</span>{' '}
       <button
         onClick={() => {
-          void props.onRetry(message);
+          ignoreRejection(props.onRetry(message), 'a failed send shows on its outbox entry');
         }}
         type="button"
       >

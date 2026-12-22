@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sessionCookieName } from '@heynixie/contract';
 import { buildGrokSpeech } from '@heynixie/speech-xai';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTestClient } from '../test-utils/create-test-client';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
@@ -21,7 +22,7 @@ async function setupTest() {
         messages: stream.readable,
         send: (text) => sent.push(text),
         close: () => {
-          void writer.close();
+          ignoreRejection(writer.close(), 'a stream that is closed already needs no close');
         },
       }),
   });

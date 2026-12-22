@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SpeechEvent } from '@heynixie/calls';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildGrokSpeech } from './build-grok-speech';
 
@@ -16,7 +17,7 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
       Promise.resolve({
         send: (text) => sent.push(text),
         close: () => {
-          void stream.close();
+          ignoreRejection(stream.close(), 'a stream that is closed already needs no close');
         },
         messages: input.readable,
       }),

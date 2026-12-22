@@ -1,4 +1,5 @@
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type {
   ExecStream,
@@ -158,7 +159,10 @@ async function spawnWatched(
     enqueueRead(entry, () => runEndRead(sandbox, entry, ctx));
   };
 
-  void waitForEnd(stream.exit, onEnd);
+  ignoreRejection(
+    waitForEnd(stream.exit, onEnd),
+    'whoever reads the exit of the stream gets the failure',
+  );
 
   return stream;
 }

@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import { ignoreRejection } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
@@ -44,7 +45,10 @@ test('it delivers what the screen shows when the stream opens', async () => {
 
   await createDeviceSession();
 
-  void ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent });
+  ignoreRejection(
+    ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent }),
+    'the stream runs until the test ends, and a failure goes to onConnection',
+  );
 
   await waitFor(() => {
     expect(ctx.onEvent).toHaveBeenCalledWith({
@@ -70,7 +74,11 @@ test('it opens the stream again after a break, with a pause that doubles', async
   await createDeviceSession();
 
   server.use(http.post('*/rpc/live/follow', () => HttpResponse.error()));
-  void ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent });
+
+  ignoreRejection(
+    ctx.subscribe({ onConnection: ctx.onConnection, onEvent: ctx.onEvent }),
+    'the stream runs until the test ends, and a failure goes to onConnection',
+  );
 
   const first = await ctx.timer.advanceToNext();
   const second = await ctx.timer.advanceToNext();

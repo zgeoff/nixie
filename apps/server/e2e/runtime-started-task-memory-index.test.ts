@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
@@ -42,10 +43,13 @@ test('it opens a started task that reads memory with the remembered items and no
     { text: 'Saved all three.' },
   );
 
-  void process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Remember that the bike pump is behind the shed door, the piano is tuned each March, and recycling goes out Thursday night.',
-  });
+  ignoreRejection(
+    process.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Remember that the bike pump is behind the shed door, the piano is tuned each March, and recycling goes out Thursday night.',
+    }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   await waitForCondition(async () => {
     const items = await ctx.nixie.readMemoryItems();
@@ -76,7 +80,10 @@ test('it opens a started task that reads memory with the remembered items and no
     },
   );
 
-  void process.request('sendMessage', { thread: 'conversation', text: 'Start the shed check.' });
+  ignoreRejection(
+    process.request('sendMessage', { thread: 'conversation', text: 'Start the shed check.' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const created = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',

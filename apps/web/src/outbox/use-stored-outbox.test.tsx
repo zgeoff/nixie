@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
 import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
@@ -706,4 +706,48 @@ test('it keeps a discarded message out of storage when a tab that slept for days
   expect(globalThis.localStorage.getItem('nixie.outbox') ?? '').not.toInclude(
     '7e3a9c1d-5b2f-4e8a-a6d4-1c9f3b7e5a20',
   );
+});
+
+test('it reports to the browser that it could not remove the images of a discarded message', async () => {
+  await createDeviceSession();
+
+  globalThis.localStorage.setItem(
+    'nixie.outbox',
+    JSON.stringify([
+      {
+        clientMessageId: '4d1b8e2f-6a7c-4f3d-b5e9-2c8a0f6d1e73',
+        spans: [{ end: 9, source: 'typed', start: 0 }],
+        text: 'A doormat',
+        thread: 'conversation',
+        timeZone: 'Europe/Lisbon',
+      },
+    ]),
+  );
+
+  const ctx = setupTest();
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.status).toBe('held');
+  });
+
+  const refused = new Error('IndexedDB is unavailable');
+
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  const opened = spyOn(globalThis.indexedDB, 'open').mockImplementation(() => {
+    throw refused;
+  });
+
+  onTestFinished(() => {
+    reported.mockRestore();
+    opened.mockRestore();
+  });
+
+  act(() => {
+    ctx.rendered.result.current.discard('4d1b8e2f-6a7c-4f3d-b5e9-2c8a0f6d1e73');
+  });
+
+  await waitFor(() => {
+    expect(reported).toHaveBeenCalledWith(refused);
+  });
 });

@@ -1,5 +1,6 @@
 import type { ContractInputs } from '@heynixie/contract';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
@@ -42,7 +43,7 @@ export function CompanySwitch(): ReactNode {
         type="button"
         className={control}
         onClick={() => {
-          void choice.refetch();
+          ignoreRejection(choice.refetch(), 'the query keeps its own error');
         }}
       >
         Reload “I have company”

@@ -16,10 +16,13 @@ async function setupTest() {
   const directory = getPackageDir(ctx.log.writer.dataDir, 'chart.js', '4.4.6');
   const failures: unknown[] = [];
 
+  const stopping = new AbortController();
+
   return {
     ...ctx,
     directory,
     failures,
+    stopping,
     restore: () =>
       restoreDevicePackages({
         log: ctx.log,
@@ -27,6 +30,7 @@ async function setupTest() {
         onFailure: (error) => {
           failures.push(error);
         },
+        signal: stopping.signal,
       }),
   };
 }
@@ -52,6 +56,21 @@ test('it downloads nothing for a package whose files are in place', async () => 
   expect(ctx.site.requests).toStrictEqual([]);
 });
 
+test('it downloads nothing once its signal aborts', async () => {
+  const ctx = await setupTest();
+
+  await rm(ctx.directory, { recursive: true });
+
+  ctx.stopping.abort();
+
+  await ctx.restore();
+
+  expect({ failures: ctx.failures, requests: ctx.site.requests }).toStrictEqual({
+    failures: [],
+    requests: [],
+  });
+});
+
 test('it leaves a package without files when the registry holds other bytes than the approved hash', async () => {
   const ctx = await setupTest();
 
@@ -64,5 +83,14 @@ test('it leaves a package without files when the registry holds other bytes than
   const isRestored = await Bun.file(`${ctx.directory}/dist/chart.js`).exists();
 
   expect(isRestored).toBeFalse();
+  expect(ctx.failures).toHaveLength(1);
+});
+
+test('it reports a failed read of the approved packages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.log.writer.db.schema.dropTable('device_packages').execute();
+  await ctx.restore();
+
   expect(ctx.failures).toHaveLength(1);
 });

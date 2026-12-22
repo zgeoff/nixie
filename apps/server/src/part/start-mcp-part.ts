@@ -7,6 +7,7 @@ import type { ModelCredentials } from '@heynixie/models';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { toSDKToolName } from '@heynixie/tools/names';
+import type { BackgroundWork } from '@zgeoff/std';
 import type { Cleanup, PartReader } from '../types';
 import type { ServerPartValues } from './server-part-values';
 
@@ -17,6 +18,7 @@ export interface McpPartParts {
   readonly heldSlot: { readonly read: () => Pick<HeldWiring, 'backend'> };
   readonly config: { readonly time: { readonly default_zone: string } };
   readonly cleanup: Pick<Cleanup, 'defer'>;
+  readonly background: Pick<BackgroundWork, 'run'>;
   readonly log: Logger;
 }
 
@@ -69,7 +71,9 @@ export async function startMcpPart(
   const servers = await mcp.readServers();
 
   for (const server of servers.filter((row) => row.state === 'added')) {
-    void listOne(parts, mcp, server.server_id);
+    parts.background.run('list the tools of an MCP server', () =>
+      listOne(parts, mcp, server.server_id),
+    );
   }
 
   return mcp;

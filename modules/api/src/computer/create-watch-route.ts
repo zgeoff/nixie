@@ -1,4 +1,5 @@
 import type { WatchConnection } from '@heynixie/connectors/computer';
+import { ignoreRejection } from '@zgeoff/std';
 import { watchClientLock } from '../client-lock/watch-client-lock';
 import { findSessionToken } from '../session/find-session-token';
 import { readSessionIdentity } from '../session/read-session-identity';
@@ -41,7 +42,10 @@ export function createWatchRoute(context: APIContext): WatchRoute {
     websocket: {
       maxPayloadLength: 1024 * 1024,
       open: (socket) => {
-        void openDevice(context, socket);
+        ignoreRejection(
+          openDevice(context, socket),
+          'a failed open closes the socket with an error code',
+        );
       },
       message: (socket, message) => {
         if (socket.data.attachAudio) {
@@ -178,7 +182,10 @@ async function openWatch(
     },
     onRevokedUnheard: () => {
       if (!socket.data.attachAudio) {
-        void context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID);
+        ignoreRejection(
+          context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID),
+          'the take-over logs what fails when it ends',
+        );
       }
     },
   });
@@ -220,7 +227,11 @@ async function openWatch(
     closeWatch(socket.data);
 
     socket.close(1008, 'client locked');
-    void context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID);
+
+    ignoreRejection(
+      context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID),
+      'the take-over logs what fails when it ends',
+    );
   });
 
   if (socket.data.isClosed) {

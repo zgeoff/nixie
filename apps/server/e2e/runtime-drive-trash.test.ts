@@ -6,6 +6,7 @@ import {
   startE2ENixie,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 
@@ -35,10 +36,13 @@ async function setupTest() {
       { when, text: 'Waiting for a decision.' },
     );
 
-    void process.request('sendMessage', {
-      thread: 'conversation',
-      text: 'Move the old garden inventory to trash.',
-    });
+    ignoreRejection(
+      process.request('sendMessage', {
+        thread: 'conversation',
+        text: 'Move the old garden inventory to trash.',
+      }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const card = await waitFor(async () => {
       const response = await api.client.approvals.listItems();

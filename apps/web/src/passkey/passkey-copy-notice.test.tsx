@@ -24,7 +24,7 @@ async function setupTest() {
       return (
         <button
           onClick={() => {
-            void queryClient.invalidateQueries();
+            queryClient.invalidateQueries();
           }}
           type="button"
         >

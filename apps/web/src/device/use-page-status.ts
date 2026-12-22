@@ -1,4 +1,5 @@
 import type { ContractInputs } from '@heynixie/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
 
@@ -42,7 +43,7 @@ export function usePageStatus(page: string | undefined) {
       state.pending = status;
 
       if (!state.sending) {
-        void flush();
+        ignoreRejection(flush(), 'a lost status is replaced by the next one');
       }
     };
 

@@ -3,6 +3,7 @@ import type { Definitions, Log } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { ignoreRejection } from '@zgeoff/std';
 import { watchChangedCodec } from './watch-changed-codec';
 
 // A hand-back replaces the desktop stream even while the viewer stays on the same page.
@@ -39,7 +40,10 @@ export function makeWatchNotifier(options: WatchNotifierOptions) {
       if (!isWatched && handBack !== undefined) {
         closing = new AbortController();
 
-        void close(handBack, closing.signal);
+        ignoreRejection(
+          close(handBack, closing.signal),
+          'a change that could not be written is logged',
+        );
       } else if (closing === null) {
         pending = writeChange(options, pending, isWatched);
       } else {

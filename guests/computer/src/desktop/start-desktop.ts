@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { DesktopProcess } from './build-desktop-processes';
 import type { StaleFileLocations } from './build-stale-file-paths';
@@ -50,12 +51,19 @@ async function runDesktopProcesses(start: DesktopStart): Promise<Desktop> {
   const displayChild = spawnProcess(displayProcess);
 
   supervision.running.add(displayChild);
-  void watchDisplay(displayChild, supervision, start.onDisplayExit);
+
+  ignoreRejection(
+    watchDisplay(displayChild, supervision, start.onDisplayExit),
+    'the exit of a child never rejects',
+  );
 
   await waitForDisplay();
 
   for (const process of rest) {
-    void superviseProcess(process, supervision);
+    ignoreRejection(
+      superviseProcess(process, supervision),
+      'each failed start is logged and tried again',
+    );
   }
 
   return {

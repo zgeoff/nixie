@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 import { assign, fromCallback, fromPromise, setup } from 'xstate';
 import type { BackupPass } from './run-backup-pass';
 import type { BackupStageOutcome, BackupStagePass } from './run-backup-stage-pass';
@@ -35,9 +36,12 @@ const backupScheduleActors = {
   timer: fromCallback<BackupScheduleEvent, BackupScheduleMachineInput>((timer) => {
     const controller = new AbortController();
 
-    void runTimer(timer.input, controller.signal, () => {
-      timer.sendBack({ type: 'tick' });
-    });
+    ignoreRejection(
+      runTimer(timer.input, controller.signal, () => {
+        timer.sendBack({ type: 'tick' });
+      }),
+      'the timer only sleeps, and an aborted sleep resolves',
+    );
 
     return () => {
       controller.abort();

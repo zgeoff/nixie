@@ -1,5 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
+import { ignoreRejection } from '@zgeoff/std';
 import type { WatchConnection } from '../watch/types';
 import type {
   HandBackRead,
@@ -170,7 +171,10 @@ async function waitAndHold(
     dependencies.logger('computer.takeover_record_failed', { reason: String(error) }, 'error');
   }
 
-  void watchIdle(dependencies, state, takeover);
+  ignoreRejection(
+    watchIdle(dependencies, state, takeover),
+    'the take-over logs what fails when it ends',
+  );
 
   return { kind: 'started', takenOverAt: startedAtMs };
 }

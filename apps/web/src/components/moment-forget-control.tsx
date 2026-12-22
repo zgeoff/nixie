@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { formatMemoryDate } from '../memory/format-memory-date';
@@ -147,7 +148,7 @@ function MomentForgotten(props: MomentForgottenProps): ReactNode {
       {props.backup === undefined ? null : <ForgetBackupLine backup={props.backup} />}
       <button
         onClick={() => {
-          void props.onLeave();
+          ignoreRejection(props.onLeave(), 'the query client and the router keep their own errors');
         }}
         type="button"
       >

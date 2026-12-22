@@ -1,5 +1,6 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelCallUsage } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema } from '@heynixie/wire/loop';
+import { ignoreRejection } from '@zgeoff/std';
 import { abortWaitMs } from './constants';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { LoopGuest } from './types';
@@ -71,7 +72,10 @@ export async function runLoopRequest(
 
   const deadline = AbortSignal.any([AbortSignal.timeout(abortWaitMs), watch.stop]);
 
-  void sendAbort(guest, frame.request);
+  ignoreRejection(
+    sendAbort(guest, frame.request),
+    'the guest stops next, which ends the request anyway',
+  );
 
   await stopOnStop(guest, watch.stop);
 

@@ -1,5 +1,6 @@
 import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
@@ -55,7 +56,7 @@ export function WidgetInspector(): ReactNode {
                 widget={item.widget}
                 refresh={() => {
                   setSelected(null);
-                  void list.refetch();
+                  ignoreRejection(list.refetch(), 'the query keeps its own error');
                 }}
               />
             )}

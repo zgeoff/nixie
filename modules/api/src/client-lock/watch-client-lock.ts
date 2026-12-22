@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { APIContext } from '../types';
 import { readClientLock } from '../utils/read-client-lock';
 
@@ -47,7 +48,7 @@ export async function watchClientLock(context: APIContext, identityID: string, o
       }
     };
 
-    void wait();
+    ignoreRejection(wait(), 'a failed wait locks the client');
   };
 
   listeners.add(update);

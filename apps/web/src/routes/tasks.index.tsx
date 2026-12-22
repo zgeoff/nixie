@@ -34,14 +34,14 @@ function Tasks(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
       <TaskDashboard
         filters={search}
         onFiltersChange={(filters) => {
-          void navigate({ search: filters });
+          navigate({ search: filters });
         }}
       />
     </SignedInPage>

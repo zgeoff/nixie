@@ -9,6 +9,7 @@ import {
   runComputerGuest,
 } from '@heynixie/wire/computer';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeScanChannel } from './make-scan-channel';
@@ -67,7 +68,10 @@ async function setupTest() {
       ? { kind: 'hop-refuse' as const, reason: 'holds a secret' }
       : { kind: 'hop-pass' as const };
 
-    void send(answer);
+    ignoreRejection(
+      send(answer),
+      'an answer that is not sent leaves the page held, which fails the test',
+    );
   };
 
   const browser = makeBrowserHandler({

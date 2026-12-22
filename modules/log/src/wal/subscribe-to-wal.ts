@@ -1,5 +1,6 @@
 import { watch } from 'node:fs';
 import type { Clock } from '@heynixie/clock';
+import { ignoreRejection } from '@zgeoff/std';
 
 const SETTLE_DELAYS_MS = [10, 50, 250];
 
@@ -19,7 +20,10 @@ export function subscribeToWAL(dataDir: string, clock: Clock, onChange: () => vo
     onChange();
 
     for (const delay of SETTLE_DELAYS_MS) {
-      void emitAfter(clock, { delayMs: delay, signal: settling.controller.signal }, onChange);
+      ignoreRejection(
+        emitAfter(clock, { delayMs: delay, signal: settling.controller.signal }, onChange),
+        'the timer only sleeps, and an aborted sleep resolves',
+      );
     }
   };
 

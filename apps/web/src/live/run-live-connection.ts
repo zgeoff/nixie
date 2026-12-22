@@ -1,5 +1,6 @@
 import type { ContractClient, LiveTopic, LogRecord } from '@heynixie/contract';
 import { ORPCError, isDefinedError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { pickReconnectDelay } from '../conversation/pick-reconnect-delay';
 import type { ReadonlyDeep } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
@@ -104,7 +105,13 @@ async function readLiveStream(
 
   // The iterator stops a read in flight when it returns, even where an abort does not reach the
   // response body.
-  signal.addEventListener('abort', () => void events.return(undefined), { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      ignoreRejection(events.return(undefined), 'the read loop below reports how the stream ended');
+    },
+    { once: true },
+  );
 
   const reading = { isConnected: false };
 

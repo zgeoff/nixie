@@ -1,4 +1,5 @@
 import { subscribeToRecords } from '@heynixie/log/records';
+import { ignoreRejection } from '@zgeoff/std';
 import { probeLiveSession } from '../session/probe-live-session';
 import type { APIContext } from '../types';
 import { readHeadSequence } from '../utils/read-head-sequence';
@@ -39,13 +40,19 @@ export async function watchSessionEnd(
 
   const watch = { identityID, signal: stopped.signal };
 
-  void followRevocation(context, { ...watch, afterSequence: head, subscribe, subscription }, end);
+  ignoreRejection(
+    followRevocation(context, { ...watch, afterSequence: head, subscribe, subscription }, end),
+    'the interval check takes over from a failed subscription',
+  );
 
-  void recheckSession(context, watch, {
-    end,
-    subscription,
-    onRevokedUnheard: hooks.onRevokedUnheard,
-  });
+  ignoreRejection(
+    recheckSession(context, watch, {
+      end,
+      subscription,
+      onRevokedUnheard: hooks.onRevokedUnheard,
+    }),
+    'a failed check ends the watch',
+  );
 
   return () => {
     stopped.abort();

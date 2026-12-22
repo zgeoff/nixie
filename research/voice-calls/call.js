@@ -45,7 +45,7 @@ function finish(s, message) {
   s.socket?.close();
   s.stream?.getTracks().forEach((t) => t.stop());
   s.node?.disconnect();
-  if (s.context) void s.context.close();
+  s.context?.close().catch(reportError);
   document.body.dataset.mode = 'idle';
   state.textContent = message;
   call.textContent = 'Start call';

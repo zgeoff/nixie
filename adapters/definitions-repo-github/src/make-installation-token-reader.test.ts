@@ -13,8 +13,12 @@ function setupTest() {
 
   const clock = {
     nowMs: 0,
-    set: (nowMs: number) => void (clock.nowMs = nowMs),
-    advance: (deltaMs: number) => void (clock.nowMs += deltaMs),
+    set: (nowMs: number) => {
+      clock.nowMs = nowMs;
+    },
+    advance: (deltaMs: number) => {
+      clock.nowMs += deltaMs;
+    },
   };
 
   const mints: string[] = [];

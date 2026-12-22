@@ -1,6 +1,7 @@
 import type { ContractClient, PageData } from '@heynixie/contract';
 import { devicePagePaths } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -77,7 +78,10 @@ export function PageRegion(props: PageRegionProps): ReactNode {
       } else if (message.type === 'touch') {
         onTouch?.();
       } else if (message.type === 'data') {
-        void answerData(client, frame.current?.contentWindow, { region, shown, ...message });
+        ignoreRejection(
+          answerData(client, frame.current?.contentWindow, { region, shown, ...message }),
+          'a failed read goes to the frame as an error code',
+        );
       } else if (message.type === 'error') {
         onFail(message.message);
       } else {

@@ -1,5 +1,6 @@
 import { forgettableKinds } from '@heynixie/contract';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
 import type { MomentSpanRecord } from '../types';
@@ -48,7 +49,7 @@ export function MomentSpan(props: MomentSpanProps): ReactNode {
         <button
           disabled={span.isFetchingNextPage}
           onClick={() => {
-            void span.fetchNextPage();
+            ignoreRejection(span.fetchNextPage(), 'the query keeps its own error');
           }}
           type="button"
         >
@@ -108,7 +109,7 @@ function SpanRecord(props: SpanRecordProps): ReactNode {
             kind={record.kind}
             label="Remove this record"
             onForgotten={() => {
-              void queryClient.invalidateQueries({
+              queryClient.invalidateQueries({
                 queryKey: nixie.queryUtils.memory.readMomentSpan.key(),
               });
             }}

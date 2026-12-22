@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { waitFor } from '@zgeoff/testing';
 import { makeStubFetcher } from './make-stub-fetcher';
 
 function setupTest() {
@@ -146,4 +147,34 @@ test('it sends each scripted hop and waits for a frame before the next, then ans
     '{"kind":"hop-pass"}',
     '{"kind":"hop-pass"}',
   ]);
+});
+
+test('it holds its answer until the gate opens', async () => {
+  const ctx = setupTest();
+  const opened = Promise.withResolvers<void>();
+  const answer = mock(() => ({ kind: 'refused' as const, reason: 'no', isGated: false }));
+  const gate = mock(() => opened.promise);
+
+  const frame = encodeFrame(
+    encodeFetchMessage({
+      url: 'https://example.com/',
+      limits: { bodyBytes: 100, timeoutMs: 1000, redirects: 1, textBytes: 100, imageBytes: 100 },
+      deniedRanges: [],
+      hops: 'none' as const,
+    }),
+  );
+
+  const running = makeStubFetcher(answer, { gate })(new Blob([frame]).stream(), ctx.writer);
+
+  await waitFor(() => {
+    expect(gate).toHaveBeenCalledOnce();
+  });
+
+  const answersWhileHeld = answer.mock.calls.length;
+
+  opened.resolve();
+
+  const code = await running;
+
+  expect({ answersWhileHeld, code }).toStrictEqual({ answersWhileHeld: 0, code: 0 });
 });

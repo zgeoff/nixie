@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@heynixie/calls": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "zod": "catalog:"
   }
 }

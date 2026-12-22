@@ -6,6 +6,7 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import { startE2ENixie } from '@heynixie/server/test-utils';
+import { ignoreRejection } from '@zgeoff/std';
 
 async function setupTest() {
   const nixie = await startE2ENixie({
@@ -100,7 +101,10 @@ test.each([
 
     await first.request('addLoopReplies', { replies: row.first.map((name) => ctx.replies[name]) });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const firstEnd = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -108,7 +112,10 @@ test.each([
 
     await first.request('arm', { point: row.point, times: 1 });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival(row.point);
     await first.kill();
@@ -236,7 +243,10 @@ test.each([
 
     await first.request('addLoopReplies', { replies: [ctx.replies.small, ctx.replies.overflow] });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+      'a failed send never starts the turn that the test waits for',
+    );
 
     const firstEnd = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -244,7 +254,10 @@ test.each([
 
     await first.request('arm', { point: row.point, times: 1 });
 
-    void first.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' });
+    ignoreRejection(
+      first.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' }),
+      'the test kills nixie, which can end the request with no answer',
+    );
 
     await first.waitForArrival(row.point);
     await first.kill();
@@ -348,7 +361,10 @@ test('it stores no compaction and ends the turn on one answer when the test kill
     replies: [ctx.replies.large, ctx.replies.heldSummary, ctx.replies.final],
   });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const firstEnd = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -356,7 +372,10 @@ test('it stores no compaction and ends the turn on one answer when the test kill
 
   await nixie.request('arm', { point: 'loop.compaction.sent', times: 1 });
 
-  void nixie.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' });
+  ignoreRejection(
+    nixie.request('sendMessage', { thread: 'conversation', text: 'And bed 4?' }),
+    'a failed send never starts the turn that the test waits for',
+  );
 
   const killed = await nixie.waitForArrival('loop.compaction.sent');
   const liveGuests = await nixie.request('killLoopGuests', null);

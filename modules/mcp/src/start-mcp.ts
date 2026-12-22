@@ -5,6 +5,7 @@ import { publishChanged, subscribeToChanged } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { ProposalConfig, ProposalKindHandler } from '@heynixie/proposals';
 import { renderChangedSentence } from '@heynixie/tools/run';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildActionConnector } from './call/build-action-connector';
 import { pickCallGate } from './call/pick-call-gate';
 import { runServerCall } from './call/run-server-call';
@@ -523,9 +524,9 @@ export function startMcp(options: McpOptions): Mcp {
         }
 
         if (topics.includes('definitions')) {
-          void runRefresh(refit);
+          ignoreRejection(runRefresh(refit), 'onRefreshFailed gets the failure');
         } else if (topics.includes('mcp')) {
-          void runRefresh(refreshTools);
+          ignoreRejection(runRefresh(refreshTools), 'onRefreshFailed gets the failure');
         }
       });
 

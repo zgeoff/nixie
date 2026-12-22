@@ -4,6 +4,7 @@ import { toErrorFields } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter, SandboxSpec } from '@heynixie/sandbox';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import type { ToolCall, ToolContext, ToolOutcome } from '@heynixie/tools/definition';
+import { ignoreRejection } from '@zgeoff/std';
 import type { z } from 'zod';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
@@ -100,7 +101,11 @@ async function runInSandbox(deps: CodeRunDeps, sandboxed: SandboxedCall): Promis
   const created = await createWithinLimit(creating, limit);
 
   if (created.kind === 'failed') {
-    void destroyLateSandbox(deps, creating);
+    ignoreRejection(
+      destroyLateSandbox(deps, creating),
+      'a create that failed left no sandbox, and a failed destroy is logged',
+    );
+
     deps.logger('code_run.create_failed', toErrorFields(created.error), 'warn');
 
     return {
@@ -145,7 +150,7 @@ async function runInSandbox(deps: CodeRunDeps, sandboxed: SandboxedCall): Promis
 
     // a call past its limit returns at the limit, and the destroy goes on in the background
     if (outcome.isTimedOut) {
-      void destroying;
+      ignoreRejection(destroying, 'each failed destroy is logged and tried again');
     } else {
       await destroying;
     }

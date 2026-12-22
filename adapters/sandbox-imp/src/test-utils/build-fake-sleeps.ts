@@ -1,4 +1,5 @@
 import type { ImpClient } from '@impz/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpForward, ImpPort } from '../types';
 
 export interface FakeSleeps {
@@ -63,7 +64,11 @@ export function buildFakeSleeps(client: SleepClient): FakeSleeps {
 
         if (snapshot !== undefined) {
           sleepsAfterWake.delete(name);
-          void startIdleSleep(state, name, snapshot);
+
+          ignoreRejection(
+            startIdleSleep(state, name, snapshot),
+            'whatever needs the imp awake awaits the same sleep',
+          );
         }
       },
     }),
@@ -129,7 +134,8 @@ function trackForward(state: SleepState, name: string, forward: ImpForward): voi
 
   state.forwards.set(name, open);
   open.add(forward);
-  void removeWhenEnded(open, forward);
+
+  ignoreRejection(removeWhenEnded(open, forward), 'a forward that fails has ended too');
 }
 
 async function removeWhenEnded(open: Set<ImpForward>, forward: ImpForward): Promise<void> {

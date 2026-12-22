@@ -20,6 +20,7 @@ import type { ProposalConfig } from '@heynixie/proposals';
 import { defaultProposalConfig } from '@heynixie/proposals';
 import { waitForCondition } from '@heynixie/testing';
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import { ignoreRejection } from '@zgeoff/std';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -4639,20 +4640,23 @@ test('it tries a failed call of a tool that reaches a provider again and returns
 
   const results: CallToolResult[] = [];
 
-  void (async () => {
-    const result = await runToolCall(
-      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        tools: ['notes_read'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      ctx.options,
-    );
+  ignoreRejection(
+    (async () => {
+      const result = await runToolCall(
+        { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+        {
+          runID: 'run-1',
+          thread: 'task-1',
+          tools: ['notes_read'],
+          model: { model: 'model-a', profile: 'chat-direct' },
+        },
+        ctx.options,
+      );
 
-    results.push(result);
-  })();
+      results.push(result);
+    })(),
+    'a failed call leaves no result, which fails the test',
+  );
 
   await runClockUntil(clock, () => results.length === 1, { maxMs: 3_600_000, stepMs: 500 });
 
@@ -4711,20 +4715,23 @@ test('it gives the model a failure that outlasts the attempts as one JSON error'
 
   const results: CallToolResult[] = [];
 
-  void (async () => {
-    const result = await runToolCall(
-      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        tools: ['notes_read'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      ctx.options,
-    );
+  ignoreRejection(
+    (async () => {
+      const result = await runToolCall(
+        { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+        {
+          runID: 'run-1',
+          thread: 'task-1',
+          tools: ['notes_read'],
+          model: { model: 'model-a', profile: 'chat-direct' },
+        },
+        ctx.options,
+      );
 
-    results.push(result);
-  })();
+      results.push(result);
+    })(),
+    'a failed call leaves no result, which fails the test',
+  );
 
   await runClockUntil(clock, () => results.length === 1, { maxMs: 3_600_000, stepMs: 500 });
 
@@ -4767,20 +4774,23 @@ test('it makes the attempts that the retry options set', async () => {
 
   const results: CallToolResult[] = [];
 
-  void (async () => {
-    const result = await runToolCall(
-      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        tools: ['notes_read'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      ctx.options,
-    );
+  ignoreRejection(
+    (async () => {
+      const result = await runToolCall(
+        { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+        {
+          runID: 'run-1',
+          thread: 'task-1',
+          tools: ['notes_read'],
+          model: { model: 'model-a', profile: 'chat-direct' },
+        },
+        ctx.options,
+      );
 
-    results.push(result);
-  })();
+      results.push(result);
+    })(),
+    'a failed call leaves no result, which fails the test',
+  );
 
   await runClockUntil(clock, () => results.length === 1, { maxMs: 3_600_000, stepMs: 500 });
 
@@ -4806,20 +4816,23 @@ test('it returns a refusal of a provider at once, with no second attempt', async
 
   const results: CallToolResult[] = [];
 
-  void (async () => {
-    const result = await runToolCall(
-      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        tools: ['notes_read'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      ctx.options,
-    );
+  ignoreRejection(
+    (async () => {
+      const result = await runToolCall(
+        { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+        {
+          runID: 'run-1',
+          thread: 'task-1',
+          tools: ['notes_read'],
+          model: { model: 'model-a', profile: 'chat-direct' },
+        },
+        ctx.options,
+      );
 
-    results.push(result);
-  })();
+      results.push(result);
+    })(),
+    'a failed call leaves no result, which fails the test',
+  );
 
   await runClockUntil(clock, () => results.length === 1, { maxMs: 3_600_000, stepMs: 500 });
 

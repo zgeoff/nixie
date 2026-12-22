@@ -72,7 +72,7 @@ const server = Bun.serve<{ call: Call | null }>({
   },
 });
 console.log('Voice trial listening on port', server.port);
-setTimeout(() => {
-  void server.stop(true);
+setTimeout(async () => {
+  await server.stop(true);
   process.exit(0);
 }, 3600000);

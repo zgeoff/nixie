@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import { ignoreRejection } from '@zgeoff/std';
 import { startFaultPointHold } from './start-fault-point-hold';
 
 test('it holds the first arrival at the fault point until the release', async () => {
@@ -21,7 +22,10 @@ test('it holds the first arrival at the fault point until the release', async ()
 test('it lets a later arrival at the held fault point through', async () => {
   const hold = startFaultPointHold('memory.lapse.read');
 
-  void waitAtFaultPoint('memory.lapse.read', { kind: 'memory', id: 'item-1' });
+  ignoreRejection(
+    waitAtFaultPoint('memory.lapse.read', { kind: 'memory', id: 'item-1' }),
+    'the hold keeps this arrival for the whole test',
+  );
 
   await hold.reached;
 

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ApprovalCard } from '../approval/approval-card';
@@ -76,7 +77,10 @@ export function CallScreen(props: CallScreenProps): ReactNode {
           callID={ring}
           isAnsweredHere={call.session.hasAnswered(ring)}
           onAnswer={() => {
-            void call.session.answer(ring);
+            ignoreRejection(
+              call.session.answer(ring),
+              'the session shows a failed answer as a refusal',
+            );
           }}
           onDismiss={() => {
             setHandledRing(ring);
@@ -89,7 +93,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
           disabled={!isHydrated}
           name="start-call"
           onClick={() => {
-            void call.session.start();
+            ignoreRejection(call.session.start(), 'the session shows a failed start as a refusal');
           }}
           type="button"
         >

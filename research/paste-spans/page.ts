@@ -102,14 +102,14 @@ if (area) {
   }
 }
 
-document.querySelector('#copy')?.addEventListener('click', () => {
-  void navigator.clipboard.writeText(copyText);
+document.querySelector('#copy')?.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(copyText);
 });
 
 // Chrome on Android lets a keyboard's voice typing reach a page only when the page's site holds
 // microphone permission, and a site gains that permission only by asking for it.
-document.querySelector('#microphone')?.addEventListener('click', () => {
-  void openMicrophone();
+document.querySelector('#microphone')?.addEventListener('click', async () => {
+  await openMicrophone();
 });
 
 async function openMicrophone(): Promise<void> {
@@ -131,7 +131,10 @@ function writeEntry(entry: LogEntry): void {
     view.textContent = log.map((line) => JSON.stringify(line)).join('\n');
   }
   if (location.protocol === 'http:') {
-    void fetch('/log', { body: JSON.stringify({ case: caseName, sequence, ...entry }), method: 'POST' });
+    fetch('/log', {
+      body: JSON.stringify({ case: caseName, sequence, ...entry }),
+      method: 'POST',
+    }).catch(reportError);
   }
 }
 

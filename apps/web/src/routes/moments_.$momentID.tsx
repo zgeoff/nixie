@@ -17,14 +17,14 @@ function Moment(): ReactNode {
   return (
     <SignedInPage
       onRefresh={() => {
-        void router.invalidate();
+        router.invalidate();
       }}
       session={data.session}
     >
       <MomentView
         momentID={params.momentID}
         onForgotten={() => {
-          void router.navigate({ to: '/moments' });
+          router.navigate({ to: '/moments' });
         }}
       />
     </SignedInPage>
