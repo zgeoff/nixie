@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { seedDamagedAttachment, seedDamagedPayload } from '@heynixie/events/test-utils';
+import {
+  seedDamagedAttachment,
+  seedDamagedClear,
+  seedDamagedPayload,
+} from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -500,6 +504,19 @@ test('#readPayloads gives each event of a mixed batch what reading it alone give
     [bean.eventID, { kind: 'present', payload: { crop: 'bean' } }],
     [dill.eventID, { kind: 'erased' }],
   ]);
+});
+
+test('#readPayloads refuses a batch with an event the log does not hold beside a damaged one', async () => {
+  const ctx = await setupTest();
+  const kale = await ctx.sow('kale');
+
+  await seedDamagedClear(ctx.store, kale.eventID);
+
+  const opening = ctx.readPayloads([kale.eventID, 'no-such-event']);
+
+  await expect(opening).rejects.toThrow(
+    'garden read the event no-such-event, which the log does not hold',
+  );
 });
 
 test('#readPayloads opens nothing for an empty list', async () => {
