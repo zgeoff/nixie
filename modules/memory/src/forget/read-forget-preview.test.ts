@@ -52,7 +52,8 @@ test('it refuses a preview bound to a version the item has moved past, and write
 
   const after = await readRecords(ctx.memory.log, { afterSequence: 0 });
 
-  expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  await expect(preview).rejects.toMatchObject({ code: 'STALE_VERSION' });
+
   expect(after).toStrictEqual(before);
 });
 
@@ -67,7 +68,5 @@ test('it refuses a preview of an item a forget began', async () => {
 
   const preview = ctx.memory.store.view.readForgetPreview(item);
 
-  await preview.catch(() => {});
-
-  expect(preview).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(preview).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

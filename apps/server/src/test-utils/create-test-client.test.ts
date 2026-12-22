@@ -40,7 +40,5 @@ test('it gives a signed-out client that the API refuses', async () => {
 
   const listed = created.signedOut.sessions.list();
 
-  await listed.catch(() => {});
-
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

@@ -26,7 +26,7 @@ test('it passes while the lease stands as claimed', async () => {
 
   await check;
 
-  expect(check).resolves.toBeUndefined();
+  await expect(check).resolves.toBeUndefined();
 });
 
 test('it throws once the lease expired', async () => {
@@ -45,9 +45,7 @@ test('it throws once the lease expired', async () => {
 
   const check = withWriteTransaction(ctx.writer, (tx) => requireLease(tx, lease, ctx.clock.now()));
 
-  await check.catch(() => {});
-
-  expect(check).rejects.toThrowWithMessage(
+  await expect(check).rejects.toThrowWithMessage(
     LeaseLostError,
     'lease lost on action work-1 at generation 1',
   );
@@ -76,9 +74,7 @@ test('it throws once another runner claimed the work', async () => {
 
   const check = withWriteTransaction(ctx.writer, (tx) => requireLease(tx, lease, ctx.clock.now()));
 
-  await check.catch(() => {});
-
-  expect(check).rejects.toThrowWithMessage(
+  await expect(check).rejects.toThrowWithMessage(
     LeaseLostError,
     'lease lost on action work-1 at generation 1',
   );

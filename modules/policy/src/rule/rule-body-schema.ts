@@ -134,7 +134,7 @@ export const ruleExceptFieldsSchema = z.strictObject(matchFields);
 
 export const ruleExceptBlockSchema = ruleExceptFieldsSchema
   .refine((block) => isBlockHeld(block), {
-    message: 'an except block needs at least one field, or it would skip every call',
+    error: 'an except block needs at least one field, or it would skip every call',
   })
   .meta({ minProperties: 1 })
   .describe(
@@ -188,7 +188,7 @@ export const ruleObjectSchema = z.strictObject({
 
 export const ruleBodySchema = ruleObjectSchema
   .refine(hasMandateExpiry, {
-    message: 'a mandate rule needs expires',
+    error: 'a mandate rule needs expires',
     path: ['expires'],
   })
   .meta({ dependentRequired: { mandate: ['expires'] } });

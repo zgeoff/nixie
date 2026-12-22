@@ -75,7 +75,7 @@ test('it reports mcp among the features that nixie.read reports when the config 
 test('it answers mcp.listServers with FEATURE_OFF when the config has no mcp section', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.api.client.mcp.listServers()).rejects.toMatchObject({
+  await expect(ctx.api.client.mcp.listServers()).rejects.toMatchObject({
     code: 'FEATURE_OFF',
     data: { feature: 'mcp' },
   });
@@ -84,7 +84,7 @@ test('it answers mcp.listServers with FEATURE_OFF when the config has no mcp sec
 test('it answers mcp.connect with FEATURE_OFF when the config has no mcp section', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.api.client.mcp.connect({ server: 'notes', origin: 'https://notes.example.org' }),
   ).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'mcp' } });
 });
@@ -92,7 +92,7 @@ test('it answers mcp.connect with FEATURE_OFF when the config has no mcp section
 test('it answers mcp.finishSignIn with FEATURE_OFF when the config has no mcp section', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.api.client.mcp.finishSignIn({ state: 'state-1', code: 'code-1', error: null, iss: null }),
   ).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'mcp' } });
 });
@@ -100,7 +100,7 @@ test('it answers mcp.finishSignIn with FEATURE_OFF when the config has no mcp se
 test('it answers mcp.readNotices with FEATURE_OFF when the config has no mcp section', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.api.client.mcp.readNotices({ limit: 10 })).rejects.toMatchObject({
+  await expect(ctx.api.client.mcp.readNotices({ limit: 10 })).rejects.toMatchObject({
     code: 'FEATURE_OFF',
     data: { feature: 'mcp' },
   });

@@ -33,9 +33,7 @@ test('it refuses to approve a mandate from the host rule route, which takes no p
 
   const approval = ctx.approveFromHost(proposed.proposalID);
 
-  await Promise.allSettled([approval]);
-
-  expect(approval).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(approval).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it starts no mandate when the host rule route refuses it', async () => {

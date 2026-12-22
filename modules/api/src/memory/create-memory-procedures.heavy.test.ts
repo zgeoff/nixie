@@ -47,7 +47,5 @@ test('#memory.readVersions refuses a caller with no session', async () => {
     versions: [{ itemID: 'item-a', version: 1 }],
   });
 
-  await read.catch(() => {});
-
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

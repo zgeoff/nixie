@@ -58,7 +58,7 @@ test('it reports a successful model response with no usage as a count failure', 
   ctx.queueUpstreamBody('data: {"type":"response.created"}\n\n');
   await ctx.sendModelRequest();
 
-  expect(ctx.proxy.waitForCounts()).rejects.toThrow('the proxy could not read 1 usage');
+  await expect(ctx.proxy.waitForCounts()).rejects.toThrow('the proxy could not read 1 usage');
 });
 
 test('it refuses a websocket upgrade with 426 and records it', async () => {

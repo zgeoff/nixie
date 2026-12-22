@@ -302,9 +302,7 @@ test('it aborts a retirement when a forget interrupts the calling step', async (
     requireUncut: () => Promise.reject(new Error('cut')),
   });
 
-  await Promise.allSettled([result]);
-
-  expect(result).rejects.toThrow('cut');
+  await expect(result).rejects.toThrow('cut');
 
   const written = await readWrittenSkills(ctx.writer.db);
 

@@ -83,9 +83,7 @@ test('it rejects with the status and the reason when the server refuses the requ
     client.sessions.label({ sessionID: '0b8f1d2e-4c6a-4e9b-8d3f-1a2b3c4d5e6f', label: 'work' }),
   );
 
-  await labelled.catch(() => {});
-
-  expect(labelled).rejects.toThrowWithMessage(
+  await expect(labelled).rejects.toThrowWithMessage(
     Error,
     'nixie answered the session label request with 404: no device session that is still signed in has that ID',
   );
@@ -96,7 +94,5 @@ test('it rejects when no server listens on the socket', async () => {
 
   const reset = sendHostRequest(ctx.path, 'reset', (client) => client.reset());
 
-  await reset.catch(() => {});
-
-  expect(reset).rejects.toThrow();
+  await expect(reset).rejects.toThrow();
 });

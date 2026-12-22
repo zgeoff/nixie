@@ -90,7 +90,5 @@ test('#surroundings.set refuses an unsigned caller', async () => {
 
   const change = buildTestClient(ctx.url).surroundings.set({ hasCompany: true, version: 0 });
 
-  await Promise.allSettled([change]);
-
-  expect(change).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(change).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

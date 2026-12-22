@@ -82,7 +82,7 @@ export function openGrokSession(
   const names = new Map(input.tools?.map((tool) => [tool.name.replaceAll('.', '__'), tool]));
 
   const waiting = setTimeout(() => {
-    close(true);
+    close('the provider sent no session within 12 s');
   }, 12_000);
 
   let attachTimer: ReturnType<typeof setTimeout> | undefined;
@@ -94,7 +94,8 @@ export function openGrokSession(
     }
   };
 
-  const close = (dropped = false) => {
+  // a reason marks a close that nobody asked for, which drops the call
+  const close = (dropReason: string | null = null) => {
     if (closed) {
       return;
     }
@@ -103,8 +104,8 @@ export function openGrokSession(
       recordSpeech(true);
     }
 
-    if (dropped) {
-      emit({ kind: 'dropped' });
+    if (dropReason !== null) {
+      emit({ kind: 'dropped', reason: dropReason });
     }
 
     closed = true;
@@ -131,8 +132,8 @@ export function openGrokSession(
 
     try {
       socket.send(JSON.stringify(event));
-    } catch {
-      close(true);
+    } catch (error) {
+      close(`a send failed: ${getMessage(error)}`);
     }
   };
 
@@ -199,7 +200,7 @@ export function openGrokSession(
     fresh.clear();
 
     clearTimer = setTimeout(() => {
-      close(true);
+      close('the provider did not clear its audio within 5 s');
     }, 5000);
 
     device?.send(`retry:${stage}`);
@@ -212,7 +213,7 @@ export function openGrokSession(
 
     if (typeof data !== 'string') {
       if (data.length !== 960) {
-        close(true);
+        close('the device sent an audio frame of the wrong size');
 
         return;
       }
@@ -246,7 +247,7 @@ export function openGrokSession(
         settlement = setTimeout(recover, 5000);
       }
     } else {
-      close(true);
+      close('the device sent an unknown signal');
     }
   };
 
@@ -273,7 +274,7 @@ export function openGrokSession(
   const readEvent = (event: z.infer<typeof incoming>) => {
     if (!connected) {
       if (event.type === 'error') {
-        close(true);
+        close('the provider refused the session');
 
         return;
       }
@@ -284,7 +285,7 @@ export function openGrokSession(
         clearTimeout(waiting);
 
         attachTimer = setTimeout(() => {
-          close(true);
+          close('no device attached within 15 s');
         }, 15_000);
 
         ready.resolve(true);
@@ -403,7 +404,7 @@ export function openGrokSession(
       if (turns.isInterrupted()) {
         recover();
       } else {
-        close(true);
+        close(describeProviderError(event.error?.code));
       }
 
       return;
@@ -447,7 +448,7 @@ export function openGrokSession(
       const tool = names.get(event.name);
 
       if (!tool || pending.length >= 16) {
-        close(true);
+        close('the model asked for an unknown tool, or for too many at once');
 
         return;
       }
@@ -475,7 +476,7 @@ export function openGrokSession(
 
     if (pending.length > 0) {
       if (++rounds > 5) {
-        close(true);
+        close('the model asked for tools in more than 5 rounds in a row');
 
         return;
       }
@@ -504,10 +505,10 @@ export function openGrokSession(
 
         readEvent(incoming.parse(JSON.parse(text)));
       }
-    } catch {
-      close(true);
+    } catch (error) {
+      close(describeReadFailure(error));
     } finally {
-      close(true);
+      close('the provider closed the socket');
     }
   };
 
@@ -549,7 +550,7 @@ export function openGrokSession(
       return {
         receive,
         end: () => {
-          close(true);
+          close('the device closed the audio');
         },
       };
     },
@@ -564,7 +565,7 @@ export function openGrokSession(
         results.length !== pending.length ||
         results.some((result, index) => result.id !== pending[index]?.id)
       ) {
-        close(true);
+        close('the tool results do not match the requests');
 
         return Promise.resolve(false);
       }
@@ -574,7 +575,7 @@ export function openGrokSession(
       receipt = batch;
 
       resultTimer = setTimeout(() => {
-        close(true);
+        close('the provider did not take the tool results within 5 s');
       }, 5000);
 
       pendingID = null;
@@ -595,4 +596,34 @@ export function openGrokSession(
       close();
     },
   };
+}
+
+function getMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+
+  return message.slice(0, 200);
+}
+
+// The reason goes to the log, so it holds a code only when it looks like one.
+function describeProviderError(code: string | null | undefined): string {
+  return code !== null && code !== undefined && /^[\w.-]{1,64}$/u.test(code)
+    ? `the provider sent the error ${code}`
+    : 'the provider sent an error with no readable code';
+}
+
+// The message of a parse error can quote what the provider sent, so the reason never holds it.
+function describeReadFailure(error: unknown): string {
+  if (error instanceof SyntaxError) {
+    return 'the provider sent text that is not JSON';
+  }
+
+  if (error instanceof z.ZodError) {
+    const fields = error.issues.map((issue) => issue.path.join('.')).filter((path) => path !== '');
+
+    return fields.length === 0
+      ? 'the provider sent JSON that is not an event'
+      : `the provider sent an event with an unreadable ${fields.join(', ')}`;
+  }
+
+  return `an event failed: ${getMessage(error)}`;
 }

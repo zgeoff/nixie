@@ -20,7 +20,7 @@ test('it fails the fsync of a file with the given name', async () => {
 
   await writeFile(join(ctx.directory, 'complete'), '');
 
-  expect(storage.files.writeFileToDisk(join(ctx.directory, 'complete'))).rejects.toThrow(
+  await expect(storage.files.writeFileToDisk(join(ctx.directory, 'complete'))).rejects.toThrow(
     'the stub fails the fsync of complete',
   );
 });

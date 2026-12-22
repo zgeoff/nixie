@@ -147,8 +147,7 @@ test('it stops the parts a failed start registered, then rethrows its error', as
     images: { loop: 'nixie-loop-0123456789ab' },
   });
 
-  await start.catch(() => {});
+  await expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
 
-  expect(start).rejects.toThrowWithMessage(Error, 'impd does not answer');
   expect(stopped).toStrictEqual(['endpoint']);
 });

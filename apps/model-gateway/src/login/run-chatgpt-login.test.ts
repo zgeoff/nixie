@@ -220,5 +220,5 @@ test('it gives up when nobody approves the code in 15 minutes', async () => {
 test('it fails on a code request that OpenAI refuses for another reason', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.run({ pendingPolls: 0, codeStatus: 500 })).rejects.toThrow(/status 500/u);
+  await expect(ctx.run({ pendingPolls: 0, codeStatus: 500 })).rejects.toThrow(/status 500/u);
 });

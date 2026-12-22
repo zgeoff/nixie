@@ -63,12 +63,12 @@ test('it advances the clock in every nixie still running', async () => {
   expect(ctx.harness.now()).toBe(1_060_000);
 });
 
-test('it refuses an advance while a nixie it started is not yet ready, which would miss it', () => {
+test('it refuses an advance while a nixie it started is not yet ready, which would miss it', async () => {
   const ctx = setupTest();
 
   ctx.harness.start();
 
-  expect(ctx.harness.advance(1000)).rejects.toThrow(
+  await expect(ctx.harness.advance(1000)).rejects.toThrow(
     'a nixie is not ready yet, so it would miss the advance',
   );
 });
@@ -92,7 +92,7 @@ test('it refuses a settled advance when the work of a runner it woke never ends'
 
   await nixie.request('startStuckWork', 1000);
 
-  expect(ctx.harness.advance(1000, { settle: true, settleTimeoutMs: 200 })).rejects.toThrow(
+  await expect(ctx.harness.advance(1000, { settle: true, settleTimeoutMs: 200 })).rejects.toThrow(
     'a runner the advance woke did not settle',
   );
 });

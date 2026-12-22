@@ -122,7 +122,7 @@ test('it answers readiness with 200 and the status degraded, and logs the imp ho
 
   expect(response.status).toBe(200);
 
-  expect(response.json()).resolves.toMatchObject({
+  await expect(response.json()).resolves.toMatchObject({
     status: 'degraded',
     dependencies: {
       imp_host: { isReady: false, reason: 'the check took longer than 2000 ms' },

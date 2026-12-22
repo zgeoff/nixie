@@ -128,7 +128,7 @@ test('it destroys an imp whose failed create could not roll it back', async () =
     expect(ctx.readInputs('imps/destroy')).toStrictEqual([{ name }, { name }]);
   });
 
-  expect(created).rejects.toThrow('INTERNAL_SERVER_ERROR');
+  await expect(created).rejects.toThrow('INTERNAL_SERVER_ERROR');
 });
 
 test('it removes a secret whose add was still running when the test finished', async () => {
@@ -161,7 +161,7 @@ test('it refuses a secret name impd holds already', async () => {
 
   await seedSecret(ctx.impd, 'nixie-test-a', ['api.anthropic.com']);
 
-  expect(
+  await expect(
     setupIsolationAdapter({
       port: ctx.imp.port,
       removeSecret: mock(),

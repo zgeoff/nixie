@@ -14,11 +14,11 @@ export const restoreCheckRecordSchema = z
   })
   .readonly()
   .refine((record) => (record.state === 'requested') === (record.finishedAt === null), {
-    message: 'a requested check has no finish time, and a finished one has its finish time',
+    error: 'a requested check has no finish time, and a finished one has its finish time',
     path: ['finishedAt'],
   })
   .refine((record) => (record.state === 'failed') === (record.detail !== null), {
-    message: 'a failed check names its reason, and no other check does',
+    error: 'a failed check names its reason, and no other check does',
     path: ['detail'],
   });
 

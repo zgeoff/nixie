@@ -24,7 +24,7 @@ export const modelRequestEndedCodec = defineRecordCodec(
     })
     .refine((payload) => (payload.outcome === 'failed') === (payload.error !== undefined), {
       path: ['error'],
-      message: 'error is set when the outcome is failed, and only then',
+      error: 'error is set when the outcome is failed, and only then',
     }),
 );
 

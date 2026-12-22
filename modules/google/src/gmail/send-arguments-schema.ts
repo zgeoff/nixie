@@ -18,7 +18,7 @@ const bodyFields = {
     .string()
     .regex(new RegExp(replyWakePattern, 'u'))
     .refine((text) => pickReplyExpiry(text, 0).status === 'ok', {
-      message: 'BAD_DURATION: replyWake is off, or a duration from 1m to 3650d',
+      error: 'BAD_DURATION: replyWake is off, or a duration from 1m to 3650d',
     })
     .exactOptional(),
   text: z.string().min(1).max(maxBodyChars),
@@ -41,7 +41,7 @@ const newMailFields = {
 
 export const sendArgumentsSchema = z
   .strictObject(newMailFields)
-  .refine(hasFewAddresses, { message: 'a mail takes up to 20 addresses in all' });
+  .refine(hasFewAddresses, { error: 'a mail takes up to 20 addresses in all' });
 
 interface AddressLists {
   readonly to: readonly string[];

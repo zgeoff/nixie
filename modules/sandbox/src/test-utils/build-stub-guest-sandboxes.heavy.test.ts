@@ -22,7 +22,7 @@ test('it reads no kills from a sandbox whose disk holds no count', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.stub.adapter.create(ctx.spec);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 0 });
 });
 
 test('it reads the count that writeMemoryKills copied into the sandbox', async () => {
@@ -31,7 +31,7 @@ test('it reads the count that writeMemoryKills copied into the sandbox', async (
 
   await writeMemoryKills(sandbox, 3);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 3 });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'count', kills: 3 });
 });
 
 test('it fails the read of a count that is not a whole number', async () => {
@@ -40,7 +40,7 @@ test('it fails the read of a count that is not a whole number', async () => {
 
   await sandbox.copyIn([{ path: memoryKillsPath, content: new TextEncoder().encode('many') }]);
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it fails the read of a destroyed sandbox', async () => {
@@ -49,12 +49,14 @@ test('it fails the read of a destroyed sandbox', async () => {
 
   await sandbox.destroy();
 
-  expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills()).resolves.toStrictEqual({ kind: 'failed' });
 });
 
 test('it fails the read of an aborted signal', async () => {
   const ctx = await setupTest();
   const sandbox = await ctx.stub.adapter.create(ctx.spec);
 
-  expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({ kind: 'failed' });
+  await expect(sandbox.readMemoryKills(AbortSignal.abort())).resolves.toStrictEqual({
+    kind: 'failed',
+  });
 });

@@ -310,7 +310,7 @@ test('it fails a hop that waits when the input closes', async () => {
 
   await running;
 
-  expect(asked).rejects.toThrow('the input closed before the server answered a hop');
+  await expect(asked).rejects.toThrow('the input closed before the server answered a hop');
 });
 
 test('it passes a VNC frame to its handler while a request is running, and sends its answer', async () => {

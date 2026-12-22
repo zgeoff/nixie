@@ -219,7 +219,7 @@ test('it accepts an empty entry to reset the last override', () => {
   expect(checkPromptProposal({ id: 'compaction', entry: {}, files: [] })).toStrictEqual([]);
 });
 
-test('it reports the problems that the definitions parse reports for the same entry and files', () => {
+test('it reports the problems that the definitions parse reports for the same entry and files', async () => {
   const manifest = [
     'format: 3',
     'prompts:',
@@ -246,7 +246,7 @@ test('it reports the problems that the definitions parse reports for the same en
     files: [{ path: 'prompts/compaction-instruction.md', text: instruction }],
   });
 
-  expect(
+  await expect(
     Promise.try(() =>
       parseDefinitions(
         { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },

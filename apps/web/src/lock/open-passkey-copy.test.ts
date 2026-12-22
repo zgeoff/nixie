@@ -45,7 +45,7 @@ test('it throws no_copy for a passkey with no copy in the challenge, whatever it
     salt: ctx.salt,
   });
 
-  expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_copy' });
+  await expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_copy' });
 });
 
 test('it throws no_prf for a passkey with a copy that returned no PRF output', async () => {
@@ -57,7 +57,7 @@ test('it throws no_prf for a passkey with a copy that returned no PRF output', a
     salt: ctx.salt,
   });
 
-  expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_prf' });
+  await expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_prf' });
 });
 
 test('it throws bad_copy for a PRF output that does not open the copy', async () => {
@@ -69,5 +69,5 @@ test('it throws bad_copy for a PRF output that does not open the copy', async ()
     salt: ctx.salt,
   });
 
-  expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'bad_copy' });
+  await expect(opening).rejects.toMatchObject({ name: 'LockCopyError', reason: 'bad_copy' });
 });

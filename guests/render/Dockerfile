@@ -11,14 +11,14 @@
 # so the same layer purges its packages after apt installs them, with dpkg's dependency check off.
 # Each apt package has an exact version, so a rebuild installs the same libraries and fonts.
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun build guests/render/src/main.ts --target bun --external playwright-core --outfile /out/render.js \
   && cp -rL guests/render/node_modules/playwright-core /out/playwright-core
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \

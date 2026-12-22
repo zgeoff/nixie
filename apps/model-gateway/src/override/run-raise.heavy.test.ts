@@ -171,7 +171,7 @@ test('it refuses a config that names no override file', async () => {
 
   await ctx.writeConfig(ctx.periodsLines(null));
 
-  expect(
+  await expect(
     runRaise({
       configPath: ctx.configPath,
       target: { kind: 'route', id: 'preview' },
@@ -186,7 +186,7 @@ test('it refuses a config with a limit that spans providers, which has no route 
 
   await ctx.writeConfig(['limits: { dollars: 5 }', ...ctx.periodsLines(ctx.overridePath)]);
 
-  expect(
+  await expect(
     runRaise({
       configPath: ctx.configPath,
       target: { kind: 'route', id: 'preview' },
@@ -230,7 +230,7 @@ test('it refuses a provider the config does not name and writes no override', as
 
   await ctx.writeConfig(ctx.periodsLines(ctx.overridePath));
 
-  expect(
+  await expect(
     runRaise({
       configPath: ctx.configPath,
       target: { kind: 'provider', id: 'ghost' },
@@ -255,7 +255,7 @@ test.each([
 
   await ctx.writeConfig(ctx.periodsLines(ctx.overridePath));
 
-  expect(
+  await expect(
     runRaise({
       configPath: ctx.configPath,
       target: { kind: 'route', id: route },

@@ -41,7 +41,7 @@ test('it rejects a value sealed for another place', async () => {
 
   const sealed = await codec.encode(ctx.key, 'item-a', { text: 'Owns a cat' });
 
-  expect(codec.decode(ctx.key, 'item-b', sealed)).rejects.toThrow();
+  await expect(codec.decode(ctx.key, 'item-b', sealed)).rejects.toThrow();
 });
 
 test("it rejects a value of another codec's shape sealed under the same prefix", async () => {
@@ -52,7 +52,7 @@ test("it rejects a value of another codec's shape sealed under the same prefix",
 
   const sealed = await share.encode(ctx.key, 'item-a', 'c2FsdA==');
 
-  expect(note.decode(ctx.key, 'item-a', sealed)).rejects.toThrow(z.ZodError);
+  await expect(note.decode(ctx.key, 'item-a', sealed)).rejects.toThrow(z.ZodError);
 });
 
 test('it rejects a value the schema refuses before it seals one', async () => {
@@ -60,5 +60,5 @@ test('it rejects a value the schema refuses before it seals one', async () => {
 
   const codec = defineSealedCodec('note/', z.base64());
 
-  expect(codec.encode(ctx.key, 'item-a', 'not base64!')).rejects.toThrow(z.ZodError);
+  await expect(codec.encode(ctx.key, 'item-a', 'not base64!')).rejects.toThrow(z.ZodError);
 });

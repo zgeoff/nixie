@@ -26,7 +26,8 @@ export function runProgram(
   });
 
   return {
-    exitCode: result.exitCode,
+    // A signal leaves no exit code, and a step that sets `process.exitCode = null` exits 0.
+    exitCode: result.exitCode ?? 1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
   };

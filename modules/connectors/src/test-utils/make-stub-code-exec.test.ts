@@ -63,9 +63,9 @@ test('it ends a hanging program on SIGTERM once its signal aborts', async () => 
   expect(exit).toMatchObject({ code: null, signal: 'SIGTERM' });
 });
 
-test('it refuses a command it does not know', () => {
+test('it refuses a command it does not know', async () => {
   const ctx = setupTest();
   const exec = makeStubCodeExec(() => ({}));
 
-  expect(exec({ argv: ['rm', '-rf', '/'] }, ctx.guest, undefined)).rejects.toThrow();
+  await expect(exec({ argv: ['rm', '-rf', '/'] }, ctx.guest, undefined)).rejects.toThrow();
 });

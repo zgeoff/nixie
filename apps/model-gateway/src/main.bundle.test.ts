@@ -74,3 +74,10 @@ test('it serves a periods config, sends a request on a route with no limits of i
 
   expect([response.status, code]).toStrictEqual([400, 0]);
 });
+
+test('it keeps the message of each failed invariant in the compiled binary', async () => {
+  const path = await readModelGatewayBinary();
+  const bytes = await readFile(path);
+
+  expect(bytes.includes('var isProduction = false;\nvar prefix = "Invariant failed";')).toBeTrue();
+});

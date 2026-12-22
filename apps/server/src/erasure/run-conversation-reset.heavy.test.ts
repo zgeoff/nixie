@@ -120,7 +120,7 @@ test('it records no reset when a logged request cannot be removed, and a rerun f
 
   const kindsAfterRerun = await ctx.readKinds();
 
-  expect(first).rejects.toThrowWithMessage(Error, '1 logged requests could not be removed');
+  await expect(first).rejects.toThrowWithMessage(Error, '1 logged requests could not be removed');
 
   expect(kindsAfterFailure).toStrictEqual([
     'definitions_seeded',
@@ -207,9 +207,7 @@ test('it writes neither erasure.finished nor log_reset before the turn inputs ar
 
   const failed = reset.run();
 
-  await Promise.allSettled([failed]);
-
-  expect(failed).rejects.toThrow('crash at erasure.turn_inputs_removed');
+  await expect(failed).rejects.toThrow('crash at erasure.turn_inputs_removed');
 
   const kinds = await ctx.readKinds();
 
@@ -244,9 +242,7 @@ test.each<ErasureFaultPoint>([
 
   const failed = reset.run();
 
-  await Promise.allSettled([failed]);
-
-  expect(failed).rejects.toThrow(`crash at ${point}`);
+  await expect(failed).rejects.toThrow(`crash at ${point}`);
 
   await ctx.start().runner.finishOpen();
 
@@ -405,7 +401,7 @@ test('it removes nothing when the conversation sandbox destroy fails', async () 
 
   const read = await readRecords(ctx.context.log, { afterSequence: 0 });
 
-  expect(reset).rejects.toThrowWithMessage(Error, 'the runtime refused the destroy');
+  await expect(reset).rejects.toThrowWithMessage(Error, 'the runtime refused the destroy');
 
   expect(read.map((entry) => [entry.record.kind, entry.record.erasable.status])).toStrictEqual([
     ['definitions_seeded', 'none'],

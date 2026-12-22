@@ -75,7 +75,10 @@ test('it lists each pending proposal with the version of its skill in force, or 
   const inForceHash = seeded.inForce?.skills[0]?.skillHash ?? '';
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {
@@ -164,7 +167,10 @@ test('it leaves out a proposal that an answer closed, and one whose lapse time h
   const proposedAt = Date.UTC(2026, 2, 3, 9, 30);
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {

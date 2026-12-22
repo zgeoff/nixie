@@ -142,7 +142,7 @@ test('it writes nothing for a speech event after the call ended', async () => {
 test('it waits 30 s for a reconnect request when the speech session drops, then ends the call as dropped with no more charges', async () => {
   const ctx = await setupTest();
 
-  ctx.speech.emit(ctx.sessionID, { kind: 'dropped' });
+  ctx.speech.emit(ctx.sessionID, { kind: 'dropped', reason: 'the socket closed' });
 
   await waitFor(async () => {
     const view = await readCallView(ctx.context, ctx.callID);
@@ -162,6 +162,21 @@ test('it waits 30 s for a reconnect request when the speech session drops, then 
     call?.minutes,
     ctx.context.sessions.has(ctx.callID),
   ]).toStrictEqual(['ended', 'dropped', 1, false]);
+});
+
+test('it logs why the speech session dropped', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'dropped', reason: 'the socket closed' });
+
+  await waitFor(() => {
+    expect(ctx.logged).toStrictEqual([
+      {
+        event: 'calls.speech_dropped',
+        fields: { callID: ctx.callID, reason: 'the socket closed' },
+      },
+    ]);
+  });
 });
 
 test('it lets the caller interrupt during the two seconds after a goodbye', async () => {

@@ -31,4 +31,4 @@ export const ruleContexts = {
 // A context that a list holds when a rule is read. The JSON schema of a rules file lists them.
 export const ruleContextSchema = z
   .string()
-  .refine((name) => ruleContexts.has(name), { message: 'no such rule context' });
+  .refine((name) => ruleContexts.has(name), { error: 'no such rule context' });

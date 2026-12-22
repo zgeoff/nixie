@@ -71,7 +71,7 @@ test.each([
 ])('it answers connections.$name with FEATURE_OFF', async (row) => {
   const ctx = await setupTest();
 
-  expect(row.call(ctx.api)).rejects.toMatchObject({
+  await expect(row.call(ctx.api)).rejects.toMatchObject({
     code: 'FEATURE_OFF',
     data: { feature: 'google' },
   });

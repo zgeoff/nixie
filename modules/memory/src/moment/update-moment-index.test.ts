@@ -98,7 +98,7 @@ test('it holds a vector for a moment kept since the last update, ready for the n
 
   await ctx.updateIndex();
 
-  expect(
+  await expect(
     ctx.vectors.readMatches('heating engineer visit', { limit: 5, minSimilarity: 0.3 }),
   ).resolves.toStrictEqual([{ itemID: kept.momentID, similarity: expect.toBeWithin(0.99, 1.02) }]);
 });
@@ -133,7 +133,7 @@ test('it drops the vector of a moment whose destroy started since the last updat
   await ctx.memory.destroyMoment({ momentID: kept.momentID, version: 1 });
   await ctx.updateIndex();
 
-  expect(
+  await expect(
     ctx.vectors.readMatches('heating engineer visit', { limit: 5, minSimilarity: 0 }),
   ).resolves.toStrictEqual([]);
 });
@@ -174,7 +174,7 @@ test('it replaces the vector of a moment whose title changed since the last upda
 
   await ctx.updateIndex();
 
-  expect(
+  await expect(
     ctx.vectors.readMatches('heating engineer visit', { limit: 5, minSimilarity: 0.3 }),
   ).resolves.toStrictEqual([]);
 });

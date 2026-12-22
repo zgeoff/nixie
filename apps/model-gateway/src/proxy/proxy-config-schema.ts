@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { ProxyConfig, RouteLimits } from '../types';
 
 const periodsSchema = z.strictObject({
-  zone: z.string().refine(isZone, { message: 'the zone is not an IANA zone' }),
+  zone: z.string().refine(isZone, { error: 'the zone is not an IANA zone' }),
 });
 
 const controlSchema = z.strictObject({
@@ -14,7 +14,7 @@ const controlSchema = z.strictObject({
     port: z.int().min(0).max(65_535),
   }),
   tokenFile: z.string().refine((path) => isAbsolute(path), {
-    message: 'the control token file is an absolute path',
+    error: 'the control token file is an absolute path',
   }),
 });
 
@@ -26,10 +26,10 @@ const providerIDSchema = z
 
 const loginSchema = z.strictObject({
   file: z.string().refine((path) => isAbsolute(path), {
-    message: 'the login file is an absolute path',
+    error: 'the login file is an absolute path',
   }),
   routeKeyFile: z.string().refine((path) => isAbsolute(path), {
-    message: 'the route key file is an absolute path',
+    error: 'the route key file is an absolute path',
   }),
 });
 
@@ -41,7 +41,7 @@ const routeLimitsSchema = z
     dayCap: z.number().positive().optional(),
   })
   .refine((limits) => limits.day <= (limits.dayCap ?? limits.day * 2), {
-    message: 'the day cap is below the day limit',
+    error: 'the day cap is below the day limit',
   });
 
 // a provider's limits are required, because they cap what nixie spends however many models it adds
@@ -61,7 +61,7 @@ const routeSchema = z.strictObject({
 
 const captureSchema = z.strictObject({
   spool: z.string().refine((spool) => isAbsolute(spool), {
-    message: 'the capture spool is an absolute path',
+    error: 'the capture spool is an absolute path',
   }),
   max_bytes: z.int().positive().default(536_870_912),
   max_pending: z.int().positive().default(16),
@@ -85,18 +85,18 @@ export const proxyConfigSchema = z
     countBySandbox: z.boolean().optional(),
     override: z
       .string()
-      .refine((path) => isAbsolute(path), { message: 'the override file is an absolute path' })
+      .refine((path) => isAbsolute(path), { error: 'the override file is an absolute path' })
       .optional(),
     capture: captureSchema.optional(),
     providers: z
       .record(providerIDSchema, providerSchema)
       .refine((providers) => Object.keys(providers).length > 0, {
-        message: 'the proxy names no provider',
+        error: 'the proxy names no provider',
       }),
     routes: z
       .record(routeIDSchema, routeSchema)
       .refine((routes) => Object.keys(routes).length > 0, {
-        message: 'the proxy names no route',
+        error: 'the proxy names no route',
       }),
   })
   .superRefine((config, ctx) => {

@@ -12,12 +12,12 @@ test('it encodes a query as the stub encoder does when no failure is set', async
   expect(first).toStrictEqual(second);
 });
 
-test('it rejects a query with the failure it is given', () => {
+test('it rejects a query with the failure it is given', async () => {
   const failure = new Error('the encoder is down');
 
   const semantic = buildStubSemanticSearch([['sister']], failure);
 
-  expect(semantic.encoder.encode(['my sister'], 'query')).rejects.toBe(failure);
+  await expect(semantic.encoder.encode(['my sister'], 'query')).rejects.toBe(failure);
 });
 
 test('it encodes a document even when it is set to fail queries', async () => {
@@ -28,10 +28,10 @@ test('it encodes a document even when it is set to fail queries', async () => {
   expect(encoded).toHaveLength(1);
 });
 
-test('it rejects a document with the failure it is given', () => {
+test('it rejects a document with the failure it is given', async () => {
   const failure = new Error('the encoder is down');
 
   const semantic = buildStubSemanticSearch([['sister']], undefined, failure);
 
-  expect(semantic.encoder.encode(['my sister'], 'document')).rejects.toBe(failure);
+  await expect(semantic.encoder.encode(['my sister'], 'document')).rejects.toBe(failure);
 });

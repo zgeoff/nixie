@@ -9,13 +9,13 @@ test('#readServedCommit returns the commit the preview checkout holds', async ()
   expect(commit).toBe('4f2a9c1e');
 });
 
-test('#readServedCommit refuses with an environment error when the checkout has no commit', () => {
+test('#readServedCommit refuses with an environment error when the checkout has no commit', async () => {
   const read = readServedCommit({
     run: () =>
       Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: not a git repository\n' }),
   });
 
-  expect(read).rejects.toMatchObject({
+  await expect(read).rejects.toMatchObject({
     code: 'environment',
     message: "the preview's checkout has no commit: fatal: not a git repository",
   });

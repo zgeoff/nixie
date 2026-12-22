@@ -41,7 +41,7 @@ test('it shows only the region of a stored image, enlarged', async () => {
   invariant(shown?.type === 'image');
 
   // the drawing is 100 by 50 pixels, so the region is 25 by 50
-  expect(new Bun.Image(Buffer.from(shown.data, 'base64')).metadata()).resolves.toMatchObject({
+  await expect(new Bun.Image(Buffer.from(shown.data, 'base64')).metadata()).resolves.toMatchObject({
     width: 784,
     height: 1568,
   });

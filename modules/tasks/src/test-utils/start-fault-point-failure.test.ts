@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { waitAtFaultPoint } from '../lease/wait-at-fault-point';
 import { startFaultPointFailure } from './start-fault-point-failure';
 
-test('it throws at the first arrival at the fault point', () => {
+test('it throws at the first arrival at the fault point', async () => {
   startFaultPointFailure('memory.lapse.read');
 
-  expect(
+  await expect(
     waitAtFaultPoint('memory.lapse.read', { kind: 'memory', id: 'item-1' }),
   ).rejects.toThrowWithMessage(Error, 'crashed at memory.lapse.read');
 });
@@ -25,7 +25,7 @@ test('it lets an arrival for another ID through, and throws at the first one for
 
   await expect(waitAtFaultPoint('memory.lapse.read', { kind: 'memory', id: 'item-1' })).toResolve();
 
-  expect(
+  await expect(
     waitAtFaultPoint('memory.lapse.read', { kind: 'memory', id: 'item-2' }),
   ).rejects.toThrowWithMessage(Error, 'crashed at memory.lapse.read');
 });

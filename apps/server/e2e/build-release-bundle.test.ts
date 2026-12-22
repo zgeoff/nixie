@@ -34,7 +34,7 @@ test('it builds a release bundle that answers live, and degraded while impd does
   expect(live.status).toBe(200);
   expect(ready.status).toBe(200);
 
-  expect(ready.json()).resolves.toMatchObject({
+  await expect(ready.json()).resolves.toMatchObject({
     status: 'degraded',
     dependencies: { imp_host: { isReady: false, reason: 'impd does not answer' } },
   });
@@ -53,5 +53,5 @@ test('it builds a release bundle that exits 0 on SIGTERM', async () => {
 
   release.signal('SIGTERM');
 
-  expect(release.exited).resolves.toStrictEqual({ code: 0, signal: null });
+  await expect(release.exited).resolves.toStrictEqual({ code: 0, signal: null });
 });

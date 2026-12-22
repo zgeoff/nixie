@@ -368,8 +368,7 @@ async function readResponse(
   isStreamAllowed: boolean,
 ): Promise<Response> {
   const nameForms = toCaseInsensitiveForms(forms);
-
-  const headers = new Headers();
+  const headers: [string, string][] = [];
 
   for (const [name, entry] of reply.headers) {
     // A header name that holds the value cannot carry the marker, so the header goes whole.
@@ -377,7 +376,7 @@ async function readResponse(
       ['content-encoding', 'content-length'].includes(name) || scrubText(name, nameForms) !== name;
 
     if (!isDropped) {
-      headers.append(name, scrubText(entry, forms));
+      headers.push([name, scrubText(entry, forms)]);
     }
   }
 

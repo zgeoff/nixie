@@ -44,6 +44,9 @@ export async function writeReleaseBundle(
     // a bundle cannot inline a native addon, so the image carries the package beside the bundle
     external: ['onnxruntime-node'],
     define: { NIXIE_TEST_BUILD: String(isTestBuild), NIXIE_SERVER_BUNDLE: 'true' },
+
+    // tiny-invariant drops each message in a production build, and the log reports that message
+    development: true,
     plugins: isTestBuild ? [sourceDirPlugin] : [],
   });
 

@@ -865,7 +865,7 @@ test('it rejects a queued request when the schedule stops', async () => {
   const staging = schedule.stage();
   const stopped = schedule.stop();
 
-  expect(staging).rejects.toThrow('the backup schedule stopped');
+  await expect(staging).rejects.toThrow('the backup schedule stopped');
 
   await stopped;
 });
@@ -877,7 +877,7 @@ test('it rejects a request sent after the schedule stopped', async () => {
 
   await schedule.stop();
 
-  expect(schedule.stage()).rejects.toThrow('the backup schedule stopped');
+  await expect(schedule.stage()).rejects.toThrow('the backup schedule stopped');
 });
 
 test('it asks for a restore check in a pass once a set is published, when the context allows one', async () => {

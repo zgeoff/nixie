@@ -59,7 +59,8 @@ test('it rolls the records back when the caller fails after writing them', async
   const notes = await sql`select title from notes`.execute(ctx.writer.db);
   const stored = await sql`select sequence from records`.execute(ctx.writer.db);
 
-  expect(write).rejects.toThrow('NOT NULL constraint failed');
+  await expect(write).rejects.toThrow('NOT NULL constraint failed');
+
   expect(notes.rows).toStrictEqual([]);
   expect(stored.rows).toStrictEqual([]);
 });
@@ -93,7 +94,8 @@ test('it sends the topics of a record the caller commits after catching its fail
 
   const stored = await sql`select kind from records`.execute(ctx.writer.db);
 
-  expect(committed.write).rejects.toThrowWithMessage(Error, 'the fold failed');
+  await expect(committed.write).rejects.toThrowWithMessage(Error, 'the fold failed');
+
   expect(stored.rows).toStrictEqual([{ kind: 'owner_message' }]);
   expect(ctx.changes).toStrictEqual([['tasks']]);
 });
@@ -130,7 +132,8 @@ test('it refuses a decision with an unknown context before writing its record', 
 
   const stored = await sql`select kind from records`.execute(ctx.writer.db);
 
-  expect(committed.write).rejects.toThrow('no such decision context');
+  await expect(committed.write).rejects.toThrow('no such decision context');
+
   expect(stored.rows).toStrictEqual([]);
   expect(ctx.changes).toStrictEqual([]);
 });
@@ -156,7 +159,8 @@ test('it sends no topic for a record whose insert the caller catches and commits
 
   const stored = await sql`select kind from records`.execute(ctx.writer.db);
 
-  expect(committed.write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(committed.write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+
   expect(stored.rows).toStrictEqual([{ kind: 'owner_message' }]);
   expect(ctx.changes).toStrictEqual([]);
 });

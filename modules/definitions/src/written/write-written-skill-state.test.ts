@@ -98,7 +98,8 @@ test('it refuses to move a written skill that left force, and writes nothing', a
 
   const rows = await sql`select state, updated_at from written_skills`.execute(ctx.writer.db);
 
-  expect(move).rejects.toMatchObject({ name: 'WrittenSkillStateError', state: 'adopted' });
+  await expect(move).rejects.toMatchObject({ name: 'WrittenSkillStateError', state: 'adopted' });
+
   expect(rows.rows).toStrictEqual([{ state: 'adopted', updated_at: 2 }]);
 });
 

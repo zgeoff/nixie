@@ -228,7 +228,9 @@ test('it lists the outage before an event queued during it in the next turn', as
 
   const ctx = await base.startNoteReader();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-loop-0123456789ab'),
@@ -291,7 +293,9 @@ test('it lists the outage in one turn only, and not again in the turn after', as
 
   const ctx = await base.startNoteReader();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-loop-0123456789ab'),
@@ -354,7 +358,9 @@ test('it starts the range of the turn after an outage from the position the outa
 
   const ctx = await base.startNoteReader();
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-loop-0123456789ab'),
@@ -505,7 +511,10 @@ test("it keeps a turn's failure out of the retry that recovered it", async () =>
   await conversation.sendForStep('When do the bins go out?');
 
   setSystemTime(new Date(Date.now() + 60_000));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const retry = await conversation.retryForStep();
 
@@ -538,7 +547,10 @@ test("it tells the turn of each failure once the turn's retry failed too", async
 
   await conversation.sendForStep('When do the bins go out?');
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
   setSystemTime(new Date(Date.now() + 60_000));
 
   await conversation.retryForStep();
@@ -583,7 +595,9 @@ test('it keeps each failed turn in the event log, the recovered ones included', 
     { text: 'The recycling goes out on Thursday.' },
   );
 
-  onTestFinished(() => setSystemTime());
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await conversation.sendForStep('When do the bins go out?');
 

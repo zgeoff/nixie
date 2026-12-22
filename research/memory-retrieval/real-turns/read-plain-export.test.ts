@@ -82,7 +82,7 @@ test('it rejects an item whose kind is unknown', async () => {
   await writeFile(join(ctx.dir, 'memory-versions.jsonl'), '');
   await writeFile(join(ctx.dir, 'rating-notes.jsonl'), '');
 
-  expect(readPlainExport(ctx.dir)).rejects.toThrow(`${items}:1 does not match its schema at kind`);
+  await expect(readPlainExport(ctx.dir)).rejects.toThrow(`${items}:1 does not match its schema at kind`);
 });
 
 test('#readErasableText reads no text from a shredded record', () => {

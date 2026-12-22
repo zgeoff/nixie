@@ -23,18 +23,22 @@ test('it starts the exec only once the wait resolves', async () => {
 
   expect(before).toBe('waiting');
   expect(started).toBe('running');
-  expect(new Response(exec.stdout).text()).resolves.toBe('out');
-  expect(exec.exit).resolves.toStrictEqual({ code: 0, signal: null });
+
+  await expect(new Response(exec.stdout).text()).resolves.toBe('out');
+  await expect(exec.exit).resolves.toStrictEqual({ code: 0, signal: null });
 });
 
-test('it rejects started and exit, and errors the output, when the exec fails to start', () => {
+test('it rejects started and exit, and errors the output, when the exec fails to start', async () => {
   const exec = createPendingExec(Promise.resolve(), () => {
     throw new Error('the broker is not ready for this exec');
   });
 
-  expect(exec.started).rejects.toThrow('the broker is not ready for this exec');
-  expect(exec.exit).rejects.toThrow('the broker is not ready for this exec');
-  expect(new Response(exec.stdout).text()).rejects.toThrow('the broker is not ready for this exec');
+  await expect(exec.started).rejects.toThrow('the broker is not ready for this exec');
+  await expect(exec.exit).rejects.toThrow('the broker is not ready for this exec');
+
+  await expect(new Response(exec.stdout).text()).rejects.toThrow(
+    'the broker is not ready for this exec',
+  );
 });
 
 test('it starts an exec whose start is async only once that start resolves', async () => {
@@ -60,5 +64,6 @@ test('it starts an exec whose start is async only once that start resolves', asy
   start.resolve();
 
   expect(before).toBe('waiting');
-  expect(exec.started).resolves.toBe('running');
+
+  await expect(exec.started).resolves.toBe('running');
 });

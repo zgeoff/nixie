@@ -28,5 +28,5 @@ test('it reads the row of one action by its ID', async () => {
 test('it throws for an unknown action ID', async () => {
   const ctx = await setupTest();
 
-  expect(readTestAction(ctx.writer, 'missing')).rejects.toThrow();
+  await expect(readTestAction(ctx.writer, 'missing')).rejects.toThrow();
 });

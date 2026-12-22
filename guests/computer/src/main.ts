@@ -134,6 +134,10 @@ await startDesktop({
     filesFolder,
   }),
   onDisplayExit: stopForDisplay,
+  log: (line) => {
+    process.stderr.write(`${line}\n`);
+  },
+  restoreFolder: restoreFilesFolder,
 });
 
 process.on('SIGTERM', handleStop);
@@ -188,6 +192,13 @@ await cgroup.kill();
 function stopForDisplay(): void {
   process.stderr.write('the display exited\n');
   process.exit(1);
+}
+
+// Someone at the terminal can remove or rename the files folder. A plain mkdir fails on a link that
+// they left in its place, so root never changes the owner of what a link points at.
+async function restoreFilesFolder(folder: string): Promise<void> {
+  await mkdir(folder, { mode: 0o700 });
+  await chown(folder, terminalAccount.uid, terminalAccount.gid);
 }
 
 function handleStop(): void {

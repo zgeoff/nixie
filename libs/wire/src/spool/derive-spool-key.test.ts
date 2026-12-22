@@ -52,7 +52,7 @@ test('it derives a different key for a different salt', async () => {
 
   const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: ctx.iv }, sealKey, ctx.plain);
 
-  expect(
+  await expect(
     crypto.subtle.decrypt({ name: 'AES-GCM', iv: ctx.iv }, otherKey, sealed),
   ).rejects.toThrow();
 });
@@ -60,7 +60,7 @@ test('it derives a different key for a different salt', async () => {
 test('it rejects a peer key that is not a P-256 point', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     deriveSpoolKey(ctx.sender.privateKey, new Uint8Array(65), ctx.sender.publicKey),
   ).rejects.toThrow();
 });

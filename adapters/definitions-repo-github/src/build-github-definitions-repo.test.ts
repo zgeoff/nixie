@@ -220,7 +220,7 @@ test('it refuses a size listing that GitHub cut short', async () => {
 
   const revision = await repo.readBaseRevision();
 
-  expect(repo.readFileSizes(revision)).rejects.toThrow(
+  await expect(repo.readFileSizes(revision)).rejects.toThrow(
     `the tree of ${revision} is too large to read whole`,
   );
 });
@@ -250,7 +250,7 @@ test('it refuses a folder listing that GitHub cut short', async () => {
 
   const revision = await repo.readBaseRevision();
 
-  expect(repo.readFolder('skills/tide-tables', revision)).rejects.toThrow(
+  await expect(repo.readFolder('skills/tide-tables', revision)).rejects.toThrow(
     `the tree of ${revision} is too large to read whole`,
   );
 });
@@ -530,7 +530,7 @@ test('it refuses a request GitHub refuses, with its status and never the token',
     { status: 'rejected', reason: { name: 'GitHubRequestError', status: 401 } },
   ]);
 
-  expect(refusal).rejects.toSatisfy(
+  await expect(refusal).rejects.toSatisfy(
     (raised: unknown) => raised instanceof Error && !raised.message.includes('token-b'),
   );
 });
@@ -563,7 +563,7 @@ test('it redacts the token that GitHub echoes in a refusal, and drops the rest o
     { status: 'rejected', reason: { name: 'GitHubRequestError', status: 401 } },
   ]);
 
-  expect(refusal).rejects.toSatisfy(
+  await expect(refusal).rejects.toSatisfy(
     (raised: unknown) =>
       raised instanceof Error &&
       !raised.message.includes('opaque-installation-secret') &&
@@ -603,7 +603,7 @@ test('it refuses an update when someone pushed to the open branch after the read
 
   await writeMockBranchFile({ repository, branch, path: 'persona.md', text: 'Keep dates.' });
 
-  expect(
+  await expect(
     repo.writePullRequest({ ...change, parentRevision: pull.revision }, revision),
   ).rejects.toThrow('The pull request changed');
 
@@ -642,7 +642,7 @@ test('it does not reopen a closed prompt change on a late update', async () => {
 
   await repo.closePullRequest(pull.number);
 
-  expect(
+  await expect(
     repo.writePullRequest({ ...change, parentRevision: pull.revision }, revision),
   ).rejects.toThrow('The pull request changed');
 

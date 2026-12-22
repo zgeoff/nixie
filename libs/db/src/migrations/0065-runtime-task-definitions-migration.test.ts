@@ -51,9 +51,7 @@ test('it refuses a second change in force for one definition', async () => {
 
   const second = ctx.writeChange({ changeID: 'c2', shortID: 'a2', state: 'in_force' });
 
-  await Promise.allSettled([second]);
-
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
 test('it accepts a change in force beside a superseded one', async () => {
@@ -75,9 +73,7 @@ test('it refuses a second change with one short ID', async () => {
 
   const second = ctx.writeChange({ changeID: 'c2', shortID: 'a1', state: 'superseded' });
 
-  await Promise.allSettled([second]);
-
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });
 
 test('it keeps the rows when it runs again', async () => {

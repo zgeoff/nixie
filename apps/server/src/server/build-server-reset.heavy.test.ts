@@ -142,8 +142,8 @@ test('it refuses a full reset while a reset of the conversations runs', async ()
 
   await Promise.allSettled([conversations, full]);
 
-  expect(full).rejects.toThrowWithMessage(Error, 'a reset of the conversations runs already');
-  expect(conversations).resolves.toMatchObject({ removedKeys: 0 });
+  await expect(full).rejects.toThrowWithMessage(Error, 'a reset of the conversations runs already');
+  await expect(conversations).resolves.toMatchObject({ removedKeys: 0 });
 });
 
 test('it refuses a reset of the conversations while a full reset runs', async () => {
@@ -170,8 +170,8 @@ test('it refuses a reset of the conversations while a full reset runs', async ()
 
   await Promise.allSettled([full, conversations]);
 
-  expect(conversations).rejects.toThrowWithMessage(Error, 'a full reset runs already');
-  expect(full).resolves.toMatchObject({ keptSessions: 0 });
+  await expect(conversations).rejects.toThrowWithMessage(Error, 'a full reset runs already');
+  await expect(full).resolves.toMatchObject({ keptSessions: 0 });
 });
 
 test('it answers a request that arrives while a reset runs with that reset', async () => {
@@ -226,9 +226,8 @@ test('it reports a failed reset as the server failing, and never resolves done',
 
   const run = reset.run();
 
-  await Promise.allSettled([run]);
+  await expect(run).rejects.toThrowWithMessage(AggregateError, 'a part failed to stop');
 
-  expect(run).rejects.toThrowWithMessage(AggregateError, 'a part failed to stop');
   expect(onFailure).toHaveBeenCalledExactlyOnceWith(expect.any(AggregateError));
   expect(Bun.peek.status(reset.done)).toBe('pending');
 });

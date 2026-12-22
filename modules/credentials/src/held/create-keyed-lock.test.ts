@@ -50,6 +50,6 @@ test('it lets the next holder run after a holder throws', async () => {
 
   await Promise.allSettled([failing, next]);
 
-  expect(failing).rejects.toThrow('refused');
-  expect(next).resolves.toBe('ran');
+  await expect(failing).rejects.toThrow('refused');
+  await expect(next).resolves.toBe('ran');
 });

@@ -16,6 +16,6 @@ test('it asks the server to mark the site known, and returns the short ID of the
   ]);
 });
 
-test('it fails when the server returns no short ID', () => {
-  expect(markSiteKnown(() => Promise.resolve(''), 'pages.test')).rejects.toThrow();
+test('it fails when the server returns no short ID', async () => {
+  await expect(markSiteKnown(() => Promise.resolve(''), 'pages.test')).rejects.toThrow();
 });

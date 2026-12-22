@@ -40,7 +40,5 @@ test('#unmark refuses an ID that no place at known holds', async () => {
 
   const unmarked = ctx.host.unmark({ placeID: crypto.randomUUID() });
 
-  await Promise.allSettled([unmarked]);
-
-  expect(unmarked).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(unmarked).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

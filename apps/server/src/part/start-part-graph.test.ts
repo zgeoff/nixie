@@ -124,7 +124,7 @@ test('it fails at start with the names of parts whose needs form a cycle', () =>
   );
 });
 
-test('it ends the start at a part that fails and starts none after it', () => {
+test('it ends the start at a part that fails and starts none after it', async () => {
   const started: string[] = [];
 
   const graph = startPartGraph<{ images: undefined; conversation: undefined }>([
@@ -144,18 +144,23 @@ test('it ends the start at a part that fails and starts none after it', () => {
     },
   ]);
 
-  expect(graph.done).rejects.toThrowWithMessage(Error, 'impd does not answer');
-  expect(graph.waitFor('conversation')).rejects.toThrowWithMessage(Error, 'impd does not answer');
+  await expect(graph.done).rejects.toThrowWithMessage(Error, 'impd does not answer');
+
+  await expect(graph.waitFor('conversation')).rejects.toThrowWithMessage(
+    Error,
+    'impd does not answer',
+  );
+
   expect(started).toStrictEqual([]);
 });
 
-test('it starts no part once the signal aborts', () => {
+test('it starts no part once the signal aborts', async () => {
   const graph = startPartGraph<{ store: string }>(
     [{ name: 'store', needs: [], start: () => Promise.resolve('store') }],
     { signal: AbortSignal.abort(new Error('nixie is stopping')) },
   );
 
-  expect(graph.done).rejects.toThrowWithMessage(Error, 'nixie is stopping');
+  await expect(graph.done).rejects.toThrowWithMessage(Error, 'nixie is stopping');
 });
 
 test('it lets a part read a part it uses once that part starts after it', async () => {
@@ -192,7 +197,7 @@ test('it finds no value for a part that a part uses before that part starts', as
   expect(found).toBeNull();
 });
 
-test('it throws with the name of a part that a part reads before that part starts', () => {
+test('it throws with the name of a part that a part reads before that part starts', async () => {
   const graph = startPartGraph<{ adapter: string; endpoint: string }>([
     {
       name: 'adapter',
@@ -203,19 +208,19 @@ test('it throws with the name of a part that a part reads before that part start
     { name: 'endpoint', needs: ['adapter'], start: () => Promise.resolve('endpoint') },
   ]);
 
-  expect(graph.done).rejects.toThrowWithMessage(
+  await expect(graph.done).rejects.toThrowWithMessage(
     PartNotStartedError,
     'part endpoint has not started',
   );
 });
 
-test('it throws when a part reads a part its declaration leaves out', () => {
+test('it throws when a part reads a part its declaration leaves out', async () => {
   const graph = startPartGraph<{ store: string; writer: string }>([
     { name: 'store', needs: [], start: () => Promise.resolve('store') },
     { name: 'writer', needs: [], start: (parts) => Promise.resolve(parts.get('store')) },
   ]);
 
-  expect(graph.done).rejects.toThrowWithMessage(
+  await expect(graph.done).rejects.toThrowWithMessage(
     MissingPartError,
     'part writer reads part store, which its declarations leave out',
   );

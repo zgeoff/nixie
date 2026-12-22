@@ -84,9 +84,7 @@ test('it refuses a call the decision point did not allow', async () => {
     decision: { outcome: 'ask', stage: 9, rule: null },
   });
 
-  await create.catch(() => {});
-
-  expect(create).rejects.toThrowWithMessage(
+  await expect(create).rejects.toThrowWithMessage(
     Error,
     'a call the decision point answered ask queues nothing',
   );
@@ -277,7 +275,8 @@ test('it queues nothing once the step lost its lease', async () => {
 
   const actions = await ctx.db.selectFrom('actions').select('action_id').execute();
 
-  expect(create).rejects.toThrow(LeaseLostError);
+  await expect(create).rejects.toThrow(LeaseLostError);
+
   expect(actions).toStrictEqual([]);
 });
 

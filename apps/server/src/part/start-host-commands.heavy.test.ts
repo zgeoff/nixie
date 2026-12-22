@@ -92,7 +92,7 @@ test('it refuses a host command once a reset closes the gate', async () => {
 
   await ctx.gate.close();
 
-  expect(ctx.client.sessions.issueCode()).rejects.toMatchObject({
+  await expect(ctx.client.sessions.issueCode()).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     cause: { response: { status: 503 } },
   });

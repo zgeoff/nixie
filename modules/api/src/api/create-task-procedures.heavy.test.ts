@@ -531,7 +531,7 @@ test('#tasks.readActions refuses a caller with no session', async () => {
 
   const stranger = buildTestClient(api.url);
 
-  expect(stranger.tasks.readActions({ taskID: 'conversation' })).rejects.toMatchObject({
+  await expect(stranger.tasks.readActions({ taskID: 'conversation' })).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
   });
 });
@@ -597,7 +597,7 @@ test('#tasks.list refuses a caller with no session', async () => {
 
   const stranger = buildTestClient(api.url);
 
-  expect(stranger.tasks.list({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(stranger.tasks.list({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#tasks.pause pauses a waiting task and records the pause', async () => {

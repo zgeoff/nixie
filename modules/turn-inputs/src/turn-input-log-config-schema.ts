@@ -43,7 +43,7 @@ const roleSchema = z
 const sourceSchema = z.strictObject({
   base_url: z.url({ protocol: /^https?$/u }),
 
-  dir: z.string().refine((path) => path.startsWith('/'), { message: 'an absolute path' }),
+  dir: z.string().refine((path) => path.startsWith('/'), { error: 'an absolute path' }),
 });
 
 const retentionSchema = z.strictObject({

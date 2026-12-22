@@ -65,7 +65,9 @@ export function runSpeechEvent(
 
       return Promise.resolve();
     })
-    .with({ kind: 'dropped' }, async () => {
+    .with({ kind: 'dropped' }, async (dropped) => {
+      context.logEvent('calls.speech_dropped', { callID: call.callID, reason: dropped.reason });
+
       if (context.runtime.hangUps.has(call.callID)) {
         await endCall(context, call.callID, 'nixie');
 

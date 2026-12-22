@@ -71,7 +71,7 @@ test('it throws no_copy for a tap from a passkey that holds no lock copy', async
 
   registerStubPasskeyPrompt();
 
-  expect(ctx.ask()).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_copy' });
+  await expect(ctx.ask()).rejects.toMatchObject({ name: 'LockCopyError', reason: 'no_copy' });
 });
 
 test('it throws bad_copy for a tap whose PRF output does not open the lock copy of its passkey', async () => {
@@ -85,7 +85,7 @@ test('it throws bad_copy for a tap whose PRF output does not open the lock copy 
 
   await ctx.ask().catch((error: unknown) => error);
 
-  expect(ctx.ask()).rejects.toStrictEqual(new LockCopyError('bad_copy', 'cred-desk'));
+  await expect(ctx.ask()).rejects.toStrictEqual(new LockCopyError('bad_copy', 'cred-desk'));
 });
 
 test.each(['forget'] as const)(

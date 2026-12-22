@@ -48,7 +48,7 @@ test('it answers nothing for a session revoked after the route checked it', asyn
     { proposalID: pending?.proposal.proposalID ?? 'missing', choice: 'approve' },
   );
 
-  expect(answer).rejects.toThrowWithMessage(Error, 'the session is revoked');
+  await expect(answer).rejects.toThrowWithMessage(Error, 'the session is revoked');
 
   await Promise.allSettled([answer]);
 

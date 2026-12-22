@@ -31,9 +31,7 @@ test('it refuses bytes sealed under another key ID', async () => {
 
   const decode = decodeAttachment(ctx.key, 'key-2', { position: 0, sealed });
 
-  await decode.catch(() => {});
-
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it refuses bytes sealed at another position', async () => {
@@ -45,9 +43,7 @@ test('it refuses bytes sealed at another position', async () => {
 
   const decode = decodeAttachment(ctx.key, 'key-1', { position: 1, sealed });
 
-  await decode.catch(() => {});
-
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });
 
 test('it refuses sealed bytes with a changed byte', async () => {
@@ -61,7 +57,5 @@ test('it refuses sealed bytes with a changed byte', async () => {
 
   const decode = decodeAttachment(ctx.key, 'key-1', { position: 0, sealed });
 
-  await decode.catch(() => {});
-
-  expect(decode).rejects.toThrow();
+  await expect(decode).rejects.toThrow();
 });

@@ -20,7 +20,7 @@ const indexTokensSchema = z
   .int()
   .nonnegative()
   .refine((tokens) => tokens === 0 || tokens >= minIndexTokens, {
-    message: `must be 0 or at least ${minIndexTokens}`,
+    error: `must be 0 or at least ${minIndexTokens}`,
   });
 
 export const memoryConfigSchema = z

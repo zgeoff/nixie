@@ -238,7 +238,7 @@ test('#approvals.answerProposal refuses a stale hash with CONFLICT and keeps the
     clientActionID: crypto.randomUUID(),
   });
 
-  expect(answer).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(answer).rejects.toMatchObject({ code: 'CONFLICT' });
 
   const after = await ctx.client.approvals.listItems();
 
@@ -296,7 +296,8 @@ test('#approvals.answerProposal refuses a prompt override approval once the over
 
   const row = await readProposal(ctx.api.context.log.writer.db, proposed.proposalID);
 
-  expect(answer).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(answer).rejects.toMatchObject({ code: 'CONFLICT' });
+
   expect(row?.state).toBe('pending');
 });
 
@@ -340,7 +341,7 @@ test('#approvals.answerProposal refuses always allow on a rule change with NOT_A
     clientActionID: crypto.randomUUID(),
   });
 
-  expect(answer).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  await expect(answer).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 });
 
 test('#approvals.answerProposal refuses an answer to a closed proposal with CLOSED', async () => {
@@ -365,7 +366,7 @@ test('#approvals.answerProposal refuses an answer to a closed proposal with CLOS
     clientActionID: crypto.randomUUID(),
   });
 
-  expect(again).rejects.toMatchObject({ code: 'CLOSED' });
+  await expect(again).rejects.toMatchObject({ code: 'CLOSED' });
 });
 
 test('#approvals.answerProposal gives a retry of a refused answer the same refusal', async () => {
@@ -377,11 +378,11 @@ test('#approvals.answerProposal gives a retry of a refused answer the same refus
   const answer = { proposalID, actionHash: 'stale', choice: 'approve', clientActionID } as const;
   const first = ctx.client.approvals.answerProposal(answer);
 
-  expect(first).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(first).rejects.toMatchObject({ code: 'CONFLICT' });
 
   const retry = ctx.client.approvals.answerProposal(answer);
 
-  expect(retry).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(retry).rejects.toMatchObject({ code: 'CONFLICT' });
 });
 
 test('#approvals.answerProposal defers a proposal, which then lists as deferred', async () => {
@@ -525,7 +526,10 @@ test('#runSeed withdraws a rule change a defer kept open past its first lapse ti
   });
 
   setSystemTime(new Date(Date.now() + 15 * dayMs));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const root = join(ctx.api.dataDir, 'definitions');
 
@@ -1135,7 +1139,8 @@ test('#approvals.readImage returns the stored picture of an image, and refuses a
 
   expect(new Uint8Array(received)).toStrictEqual(bytes);
   expect(file.type).toBe('image/png');
-  expect(missing).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
+
+  await expect(missing).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
 });
 
 test('#approvals.readProposals gives the card of a screen click its picture and the point', async () => {
@@ -1195,9 +1200,7 @@ test('#approvals.readImage refuses a screen picture ID that names no screen clic
 
   const refused = ctx.client.approvals.readImage({ imageID: `screen-${String(other.sequence)}` });
 
-  await Promise.allSettled([refused]);
-
-  expect(refused).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'IMAGE_NOT_FOUND' });
 });
 
 test('#approvals.readProposals and #approvals.listItems give the chain from the conversation through each task to the asking task, by short ID and name', async () => {

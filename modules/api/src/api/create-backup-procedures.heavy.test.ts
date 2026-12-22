@@ -46,7 +46,5 @@ test('#backups.readNotice refuses a caller with no session', async () => {
 
   const read = buildTestClient(api.url).backups.readNotice();
 
-  await read.catch(() => {});
-
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

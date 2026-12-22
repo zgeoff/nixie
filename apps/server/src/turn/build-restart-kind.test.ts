@@ -32,7 +32,10 @@ test('it renders a restart with its version and the one before, as the events bl
   await writeStartRecord(ctx.context, given, '0.11.0');
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(ctx.context, given, '0.12.0');
 
@@ -94,7 +97,10 @@ test('it names a tool a restart adds, on a line after the restart', async () => 
   await writeStartRecord(ctx.context, given, '0.11.0');
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 22, 40)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeStartRecord(
     ctx.context,

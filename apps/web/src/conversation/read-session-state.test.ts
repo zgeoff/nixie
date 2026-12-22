@@ -15,8 +15,8 @@ test('it leaves a session the API refuses during the server render unchecked', a
   expect(state).toBe('unchecked');
 });
 
-test('it throws any other failure of the first read', () => {
+test('it throws any other failure of the first read', async () => {
   const read = readSessionState(() => Promise.reject(new ORPCError('INTERNAL_SERVER_ERROR')));
 
-  expect(read).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+  await expect(read).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
 });

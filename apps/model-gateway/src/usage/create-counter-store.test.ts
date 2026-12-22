@@ -88,7 +88,7 @@ test('it fails a read when the counter file is gone', async () => {
 
   await rm(join(ctx.directory, 'counter.json'));
 
-  expect(store.read()).rejects.toThrow();
+  await expect(store.read()).rejects.toThrow();
 });
 
 test('it fails an add when the counter directory is gone, and the next add still runs', async () => {
@@ -130,5 +130,7 @@ test('it settles with no add made', async () => {
 test('it refuses to start when the counter directory does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(createCounterStore(join(ctx.directory, 'missing', 'counter.json'))).rejects.toThrow();
+  await expect(
+    createCounterStore(join(ctx.directory, 'missing', 'counter.json')),
+  ).rejects.toThrow();
 });

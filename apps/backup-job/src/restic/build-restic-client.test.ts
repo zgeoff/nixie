@@ -78,7 +78,7 @@ test('it names the step, the repo and the exit code of a failed restic', async (
     'key',
   );
 
-  expect(client.runPrune()).rejects.toThrowWithMessage(
+  await expect(client.runPrune()).rejects.toThrowWithMessage(
     ResticError,
     /^restic prune in the key repo exited 10: Fatal: repository does not exist/u,
   );
@@ -95,7 +95,7 @@ test('it refuses a repository whose password is wrong, rather than creating anot
     'key',
   );
 
-  expect(wrong.createRepository()).rejects.toThrowWithMessage(
+  await expect(wrong.createRepository()).rejects.toThrowWithMessage(
     ResticError,
     'restic cat config in the key repo exited 12: Fatal: wrong password or no key found',
   );
@@ -137,7 +137,7 @@ test('it names the step and the repo of a failed restore', async () => {
 
   await ctx.client.createRepository();
 
-  expect(
+  await expect(
     ctx.client.restoreSnapshot('d'.repeat(64), join(ctx.directory, 'restored')),
   ).rejects.toThrowWithMessage(ResticError, /^restic restore in the key repo exited 1: /u);
 });

@@ -131,7 +131,7 @@ test('it fails to open on a route key file that holds no key', async () => {
 
   await writeFile(join(ctx.loginPath, '..', 'route-key'), '\n');
 
-  expect(ctx.open()).rejects.toThrow(/holds no key/u);
+  await expect(ctx.open()).rejects.toThrow(/holds no key/u);
 });
 
 test('it reads the route key trimmed', async () => {

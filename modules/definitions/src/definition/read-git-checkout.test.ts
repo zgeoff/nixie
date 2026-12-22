@@ -27,10 +27,10 @@ test('it reads no checkout when the directory holds no git file', async () => {
   expect(checkout).toBeNull();
 });
 
-test('it fails on a git file that it cannot read for a reason other than a missing file', () => {
+test('it fails on a git file that it cannot read for a reason other than a missing file', async () => {
   const checkout = readGitCheckout('/srv/definitions', () =>
     Promise.reject(Object.assign(new Error('permission denied'), { code: 'EACCES' })),
   );
 
-  expect(checkout).rejects.toMatchObject({ code: 'EACCES' });
+  await expect(checkout).rejects.toMatchObject({ code: 'EACCES' });
 });

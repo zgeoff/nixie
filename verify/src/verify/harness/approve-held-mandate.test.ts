@@ -23,8 +23,8 @@ test('it asks the server to approve the mandate cards, and returns how many it a
   expect([approved, ctx.asked]).toStrictEqual([2, [['approveMandate', null]]]);
 });
 
-test('it fails when the server approved no card', () => {
+test('it fails when the server approved no card', async () => {
   const ctx = setupTest();
 
-  expect(ctx.approveWith(0)).rejects.toThrow();
+  await expect(ctx.approveWith(0)).rejects.toThrow();
 });

@@ -360,9 +360,7 @@ test('it refuses the answer with no entry key, and the sign-in fills nothing', a
     passkey: tap.assertion,
   });
 
-  await Promise.allSettled([answered]);
-
-  expect(answered).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
+  await expect(answered).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
 
   expect({
     taken: ctx.taken,
@@ -460,9 +458,7 @@ test.each([
     entryKey: row.entryKey ?? tap.entryKey,
   });
 
-  await Promise.allSettled([answered]);
-
-  expect(answered).rejects.toMatchObject({ code: row.code });
+  await expect(answered).rejects.toMatchObject({ code: row.code });
 
   expect({
     taken: ctx.taken,
@@ -525,9 +521,7 @@ test('it refuses the tap that resumes a held sign-in after the entry changed sin
     entryKey: resume.entryKey,
   });
 
-  await Promise.allSettled([answered]);
-
-  expect(answered).rejects.toMatchObject({
+  await expect(answered).rejects.toMatchObject({
     code: 'NOT_ALLOWED',
     data: { reason: 'entry_changed' },
   });

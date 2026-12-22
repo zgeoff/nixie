@@ -30,7 +30,7 @@ const limitsSchema = z.object({
 });
 
 export const sandboxSpecSchema = z.object({
-  kind: z.string().refine((kind) => sandboxKinds.has(kind), { message: 'no such sandbox kind' }),
+  kind: z.string().refine((kind) => sandboxKinds.has(kind), { error: 'no such sandbox kind' }),
   image: z.string(),
   owner: z.string(),
   egress: egressSchema,

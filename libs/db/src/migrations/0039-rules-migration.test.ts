@@ -32,7 +32,5 @@ test('it keeps one runtime change in force per rule', async () => {
     reason, changed_at, updated_at) values ('change-b', 'allow-team-mail', 'hash-a', 'in_force',
     'owner', 'Again.', 2, 2)`.execute(ctx.db);
 
-  await second.catch(() => {});
-
-  expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  await expect(second).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
 });

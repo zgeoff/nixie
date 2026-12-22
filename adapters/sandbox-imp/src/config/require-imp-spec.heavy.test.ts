@@ -40,7 +40,7 @@ test('it allows a model secret that sends to the gateway model URL', async () =>
     ],
   });
 
-  expect(
+  await expect(
     requireImpSpec(ctx.port, null, spec, { modelURL: 'http://10.1.2.3:18081/' }),
   ).resolves.toBeUndefined();
 });
@@ -61,7 +61,7 @@ test('it refuses a model secret that sends to another upstream, and names the se
     ],
   });
 
-  expect(
+  await expect(
     requireImpSpec(ctx.port, null, spec, { modelURL: 'http://10.1.2.3:18081' }),
   ).rejects.toThrow(/nixie-test-model must send to http:\/\/10\.1\.2\.3:18081/u);
 });
@@ -82,7 +82,7 @@ test('it refuses a model secret with no upstream, and names the secret', async (
     ],
   });
 
-  expect(
+  await expect(
     requireImpSpec(ctx.port, null, spec, { modelURL: 'http://10.1.2.3:18081' }),
   ).rejects.toThrow(/nixie-test-model must send to/u);
 });
@@ -101,7 +101,7 @@ test('it refuses a model secret that impd lacks, and names the secret', async ()
     ],
   });
 
-  expect(
+  await expect(
     requireImpSpec(ctx.port, null, spec, { modelURL: 'http://10.1.2.3:18081' }),
   ).rejects.toThrow(/nixie-test-absent/u);
 });
@@ -122,7 +122,7 @@ test('it checks no upstream when no gateway counts', async () => {
     ],
   });
 
-  expect(requireImpSpec(ctx.port, null, spec, null)).resolves.toBeUndefined();
+  await expect(requireImpSpec(ctx.port, null, spec, null)).resolves.toBeUndefined();
 });
 
 test('it refuses a grant with no route when the gateway counts, and names the secret', async () => {
@@ -137,7 +137,7 @@ test('it refuses a grant with no route when the gateway counts, and names the se
     ],
   });
 
-  expect(
+  await expect(
     requireImpSpec(ctx.port, null, spec, { modelURL: 'http://10.1.2.3:18081' }),
   ).rejects.toThrow(/grant nixie-test-model names no gateway route/u);
 });

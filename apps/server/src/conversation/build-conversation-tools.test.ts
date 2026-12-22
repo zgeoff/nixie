@@ -172,7 +172,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
 
   const recall = definitions.find((definition) => definition.name === 'memory.recall');
 
-  expect(
+  await expect(
     recall?.run(
       { callID: 'call-1', tool: 'memory.recall', input: {}, toolUseID: null },
       {

@@ -369,7 +369,8 @@ test('#writeStepCommit queues no action once its lease expired', async () => {
 
   const queued = await ctx.readQueued();
 
-  expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+  await expect(commit).rejects.toMatchObject({ name: 'LeaseLostError' });
+
   expect(queued).toStrictEqual([]);
 });
 

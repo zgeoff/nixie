@@ -14,7 +14,10 @@ test('it renders the heads-up as a system notice with the tokens left, as the ev
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 23, 3)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const [, turn] = await writeRecords(ctx.tasks.context.log, [
     {

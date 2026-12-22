@@ -66,7 +66,9 @@ test('it answers a PNG of the size the URL names', async () => {
 
   invariant(reply?.kind === 'image');
 
-  expect(new Bun.Image(Buffer.from(reply.base64, 'base64')).metadata()).resolves.toStrictEqual({
+  await expect(
+    new Bun.Image(Buffer.from(reply.base64, 'base64')).metadata(),
+  ).resolves.toStrictEqual({
     width: 40,
     height: 30,
     format: 'png',

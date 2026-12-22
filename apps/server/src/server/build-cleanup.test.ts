@@ -28,7 +28,8 @@ test('it stops every part when one fails, then throws the failure', async () => 
 
   await cleanup.defer(() => Promise.reject(new Error('the endpoint failed to stop')));
 
-  expect(cleanup.stop()).rejects.toThrow('a part failed to stop');
+  await expect(cleanup.stop()).rejects.toThrow('a part failed to stop');
+
   expect(stopped).toStrictEqual(['writer']);
 });
 

@@ -234,7 +234,5 @@ test('it refuses a path that exists', async () => {
 
   const second = runLogExport(ctx.log, ctx.path);
 
-  await Promise.allSettled([second]);
-
-  expect(second).rejects.toMatchObject({ code: 'EXPORT_PATH_EXISTS' });
+  await expect(second).rejects.toMatchObject({ code: 'EXPORT_PATH_EXISTS' });
 });

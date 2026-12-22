@@ -39,7 +39,5 @@ test('it refuses a charge of no money', async () => {
     (charge_id, budget_id, period_start, amount_micros, for_kind, for_id)
     values ('a', 'b', '2026-11-17', 0, 'action', 'x')`.execute(ctx.db);
 
-  await Promise.allSettled([insert]);
-
-  expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
+  await expect(insert).rejects.toThrowWithMessage(Error, /CHECK constraint failed/u);
 });

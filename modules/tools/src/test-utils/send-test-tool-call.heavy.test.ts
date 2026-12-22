@@ -101,7 +101,7 @@ test('it rejects a call that carries a token the endpoint does not know', async 
     model: { model: 'claude-test-1', profile: 'chat-direct' },
   });
 
-  expect(
+  await expect(
     sendTestToolCall({
       target: run.target,
       token: 'not-the-token',
@@ -111,8 +111,8 @@ test('it rejects a call that carries a token the endpoint does not know', async 
   ).rejects.toThrow();
 });
 
-test('it rejects a target that is not a Unix socket', () => {
-  expect(
+test('it rejects a target that is not a Unix socket', async () => {
+  await expect(
     sendTestToolCall({
       target: { host: '127.0.0.1', port: 8901 },
       token: 'token',

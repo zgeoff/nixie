@@ -347,7 +347,10 @@ test('it holds a gated reply until its gate resolves', async () => {
   const answered = await response;
 
   expect(statusBeforeGate).toBe('pending');
-  expect(answered.json()).resolves.toMatchObject({ content: [{ type: 'text', text: 'held' }] });
+
+  await expect(answered.json()).resolves.toMatchObject({
+    content: [{ type: 'text', text: 'held' }],
+  });
 });
 
 test('it answers a request with the first reply whose condition its body meets', async () => {

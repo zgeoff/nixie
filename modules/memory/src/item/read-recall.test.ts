@@ -539,9 +539,7 @@ test('it rejects a cursor that no page returned', async () => {
 
   const recall = ctx.memory.store.recall({ after: 'abc' });
 
-  await recall.catch(() => {});
-
-  expect(recall).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
+  await expect(recall).rejects.toMatchObject({ code: 'INVALID_CURSOR' });
 });
 
 test('it leaves a retired item out unless asked for retired items', async () => {

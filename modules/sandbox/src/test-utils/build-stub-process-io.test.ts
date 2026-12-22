@@ -29,12 +29,12 @@ test('it records each write to stdin in order', async () => {
   expect(stub.written).toStrictEqual([new Uint8Array([1]), new Uint8Array([2])]);
 });
 
-test('it ends the process with SIGTERM on a stop', () => {
+test('it ends the process with SIGTERM on a stop', async () => {
   const stub = buildStubProcessIO({ stdout: [], stderr: [] });
 
   stub.io.stop();
 
-  expect(stub.io.exit).resolves.toStrictEqual({ code: null, signal: 'SIGTERM' });
+  await expect(stub.io.exit).resolves.toStrictEqual({ code: null, signal: 'SIGTERM' });
 });
 
 test('it sends SIGTERM once when stop is called twice', () => {
@@ -46,10 +46,10 @@ test('it sends SIGTERM once when stop is called twice', () => {
   expect(stub.signals).toStrictEqual(['SIGTERM']);
 });
 
-test('it ends the process with the exit the test gives', () => {
+test('it ends the process with the exit the test gives', async () => {
   const stub = buildStubProcessIO({ stdout: [], stderr: [] });
 
   stub.end({ code: 0, signal: null });
 
-  expect(stub.io.exit).resolves.toStrictEqual({ code: 0, signal: null });
+  await expect(stub.io.exit).resolves.toStrictEqual({ code: 0, signal: null });
 });

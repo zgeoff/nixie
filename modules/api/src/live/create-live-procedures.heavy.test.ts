@@ -450,7 +450,7 @@ test('#live.follow refuses a revoked session before the stream opens', async () 
     sessionID: laptop.sessionID,
   });
 
-  expect(
+  await expect(
     laptopClient.live.follow({ afterSequence: 0, thread: 'conversation' }),
   ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

@@ -102,7 +102,7 @@ test('it fails to start the web fetch part when its declaration names no image',
   const others = serverPartDeclarations.filter((declaration) => declaration.name !== 'web_fetch');
   const withoutImages = [...others, ctx.webFetchWithoutImages];
 
-  expect(ctx.startWebFetch(withoutImages)).rejects.toThrow(
+  await expect(ctx.startWebFetch(withoutImages)).rejects.toThrow(
     'the sandbox manifest holds no fetch image',
   );
 });

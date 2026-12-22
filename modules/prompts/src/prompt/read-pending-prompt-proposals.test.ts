@@ -45,7 +45,10 @@ test('it lists a pending proposal with its lapse time and the override in force 
   const override = { parts: { safety: 'Answer in one line.' }, template: null };
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {
@@ -136,7 +139,10 @@ test('it leaves out a proposal that waited past its lapse time', async () => {
   const proposedAt = Date.UTC(2026, 2, 3, 9, 30);
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {
@@ -171,7 +177,10 @@ test('it leaves out a proposal that a rejection closed before its lapse time', a
   const proposedAt = Date.UTC(2026, 2, 3, 9, 30);
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {

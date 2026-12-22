@@ -39,7 +39,7 @@ test('it answers a procedure of the images with FEATURE_OFF', async () => {
 
   const listed = ctx.api.client.images.list({});
 
-  expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'images' } });
+  await expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'images' } });
 });
 
 test('it registers the image tools and lists the gallery when the config has an images section, so the checks above can fail', async () => {

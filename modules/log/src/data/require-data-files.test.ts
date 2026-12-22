@@ -27,7 +27,7 @@ test('it names the first data file the directory lacks', async () => {
 
   await writeFile(join(ctx.directory, 'keys.db'), '');
 
-  expect(
+  await expect(
     requireDataFiles(localDataStorage.files, ctx.directory, 'the backup'),
   ).rejects.toThrowWithMessage(Error, 'the backup holds no nixie.db');
 });

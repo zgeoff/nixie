@@ -432,7 +432,7 @@ test('it refuses a choice when only the condition of the repo version changed si
     repoHash: shown.repo?.ruleHash ?? null,
   });
 
-  expect(call).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(call).rejects.toMatchObject({ code: 'CONFLICT' });
 });
 
 test('it shows the rule as gone when a removal is kept and the page still holds the rule it read before', async () => {

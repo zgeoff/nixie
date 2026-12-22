@@ -34,7 +34,7 @@ test('it refuses an exec that requires the broker and replaces a broker variable
     requireBroker: true,
   });
 
-  expect(exec.started).rejects.toThrow(
+  await expect(exec.started).rejects.toThrow(
     "the broker is not ready for this exec: the exec's env sets NO_PROXY, which the broker sets",
   );
 });
@@ -89,7 +89,7 @@ test('it refuses an exec that requires the broker on an imp that holds no grant'
     requireBroker: true,
   });
 
-  expect(exec.started).rejects.toThrow(
+  await expect(exec.started).rejects.toThrow(
     'the broker is not ready for this exec: the imp has no grant, so impd sets no broker variables',
   );
 });
@@ -109,7 +109,7 @@ test('it refuses an exec that requires the broker once a rebind takes the imp gr
     requireBroker: true,
   });
 
-  expect(exec.started).rejects.toThrow('the imp has no grant');
+  await expect(exec.started).rejects.toThrow('the imp has no grant');
 });
 
 test('it runs an exec that does not require the broker on an imp whose grant a rebind took', async () => {
@@ -127,7 +127,7 @@ test('it runs an exec that does not require the broker on an imp whose grant a r
     requireBroker: false,
   });
 
-  expect(exec.exit).resolves.toStrictEqual({ code: 0, signal: null });
+  await expect(exec.exit).resolves.toStrictEqual({ code: 0, signal: null });
 });
 
 test('it reports an exec that a signal with no name ended with the signal as its number', async () => {
@@ -176,7 +176,7 @@ test('it rejects the exit of a session it loses on a stop, when told to', async 
 
   exec.sendSignal('SIGTERM');
 
-  expect(exec.exit).rejects.toThrow('CONNECTION_CLOSED');
+  await expect(exec.exit).rejects.toThrow('CONNECTION_CLOSED');
 });
 
 test('it carries a dial of the tool port in the guest to the reverse forward of the imp', async () => {
@@ -218,7 +218,7 @@ test('it carries a dial of the tool port in the guest to the reverse forward of 
 
   socket.write('ping');
 
-  expect(answered.promise).resolves.toBe('ping');
+  await expect(answered.promise).resolves.toBe('ping');
 });
 
 test('it ends a dial of the tool port that no forward pairs', async () => {
@@ -243,7 +243,7 @@ test('it ends a dial of the tool port that no forward pairs', async () => {
     },
   });
 
-  expect(closed.promise).resolves.toBe('closed');
+  await expect(closed.promise).resolves.toBe('closed');
 });
 
 test('it holds a wake and an exec until an idle sleep ends, then wakes the imp once', async () => {
@@ -308,7 +308,7 @@ test('it kills each exec process group and closes the tool port when the test fi
 
     expect(() => process.kill(-pid, 0)).toThrow();
 
-    expect(
+    await expect(
       Bun.connect({
         hostname: '127.0.0.1',
         port: ctx.imp.guestToolPort,
@@ -325,7 +325,7 @@ test('it records an image add, then refuses it as impd does a scoped token, when
 
   ctx.imp.refuseImageAdd = true;
 
-  expect(
+  await expect(
     ctx.imp.port.addImage({
       name: 'nixie-fetch',
       digest: `sha256:${'a'.repeat(64)}`,

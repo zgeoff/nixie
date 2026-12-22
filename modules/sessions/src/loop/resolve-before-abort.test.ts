@@ -43,9 +43,9 @@ test('it hands a value that comes after the abort to the late callback', async (
   expect(value).toBe('bed 3');
 });
 
-test('it rejects with the error of a promise that fails before the abort', () => {
+test('it rejects with the error of a promise that fails before the abort', async () => {
   const failing = Promise.reject(new Error('no guest'));
   const resolving = resolveBeforeAbort(failing, new AbortController().signal);
 
-  expect(resolving).rejects.toThrowWithMessage(Error, 'no guest');
+  await expect(resolving).rejects.toThrowWithMessage(Error, 'no guest');
 });

@@ -69,7 +69,7 @@ test.each([
   const stub = buildStubMicrophone({ permission: row.permission, answer: row.answer });
   const refusal = stub.microphone.openMedia({ audio: true });
 
-  expect(refusal).rejects.toMatchObject({ name: row.error });
+  await expect(refusal).rejects.toMatchObject({ name: row.error });
 
   const status = await stub.microphone.queryPermission();
 

@@ -239,6 +239,7 @@ test('it keeps no result when the change fails', async () => {
     .where('procedure', 'like', 'memory.%')
     .execute();
 
-  expect(change).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  await expect(change).rejects.toMatchObject({ code: 'WRONG_STATE' });
+
   expect(actions).toStrictEqual([]);
 });

@@ -40,8 +40,8 @@ test('it applies overrides on top of the defaults', () => {
   });
 });
 
-test('it rejects a call into the sandbox', () => {
-  expect(buildMockSandbox().exec({ argv: ['true'] })).rejects.toThrow(
+test('it rejects a call into the sandbox', async () => {
+  await expect(buildMockSandbox().exec({ argv: ['true'] })).rejects.toThrow(
     'the mock sandbox runs nothing',
   );
 });

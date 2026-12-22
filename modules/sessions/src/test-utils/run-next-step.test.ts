@@ -41,7 +41,7 @@ test('it runs one step of the task with work and commits its result', async () =
 test('it throws when no task has work', async () => {
   const ctx = await setupTest();
 
-  expect(runNextStep(ctx.context, () => Promise.reject(new Error('no step runs')))).rejects.toThrow(
-    'no task had work to claim',
-  );
+  await expect(
+    runNextStep(ctx.context, () => Promise.reject(new Error('no step runs'))),
+  ).rejects.toThrow('no task had work to claim');
 });

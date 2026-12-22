@@ -56,9 +56,7 @@ test('it creates the triggers again once the callback returns', async () => {
 
   const remove = sql`delete from entries`.execute(ctx.db);
 
-  await Promise.allSettled([remove]);
-
-  expect(remove).rejects.toThrowWithMessage(Error, 'entries are append-only');
+  await expect(remove).rejects.toThrowWithMessage(Error, 'entries are append-only');
 });
 
 test('it keeps the triggers when the callback throws', async () => {
@@ -76,7 +74,8 @@ test('it keeps the triggers when the callback throws', async () => {
 
   const triggers = await sql`select name from sqlite_master where type = 'trigger'`.execute(ctx.db);
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the callback failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the callback failed');
+
   expect(triggers.rows).toStrictEqual([{ name: 'entries_refuse_delete' }]);
 });
 
@@ -111,7 +110,5 @@ test('it refuses the commit while a row still points at a removed row', async ()
     }),
   );
 
-  await Promise.allSettled([committed]);
-
-  expect(committed).rejects.toThrowWithMessage(Error, /FOREIGN KEY constraint failed/u);
+  await expect(committed).rejects.toThrowWithMessage(Error, /FOREIGN KEY constraint failed/u);
 });

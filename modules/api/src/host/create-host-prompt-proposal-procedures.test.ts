@@ -123,7 +123,10 @@ test('#list lists each pending proposal with its files, its reason, the override
   const proposedAt = Date.UTC(2026, 2, 3, 9, 30);
 
   setSystemTime(new Date(proposedAt));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   await writeRecords(ctx.log, [
     {

@@ -117,7 +117,7 @@ const retiredForgetSchema = z.object({
     .min(1)
     .max(100)
     .refine((targets) => new Set(targets.map((target) => target.itemID)).size === targets.length, {
-      message: 'Each item appears once',
+      error: 'Each item appears once',
     }),
 });
 

@@ -109,7 +109,7 @@ export const spendRaiseInputSchema = z
     turns: z.int().positive().optional(),
   })
   .refine((input) => input.route === undefined || input.provider === undefined, {
-    message: 'a raise names a route or a provider, never both',
+    error: 'a raise names a route or a provider, never both',
   });
 
 export const spendRaiseOutputSchema = z.union([

@@ -10,9 +10,7 @@ test('it answers FEATURE_OFF to mcp.listServers when no mcp feature is mounted',
   const client = buildTestClient(api.url, owner.token, 'https://nixie.example.org');
   const answer = client.mcp.listServers();
 
-  await Promise.allSettled([answer]);
-
-  expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'mcp' } });
+  await expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'mcp' } });
 });
 
 test('it answers UNAUTHORIZED to mcp.listServers for a caller with no session when no mcp feature is mounted', async () => {
@@ -21,7 +19,5 @@ test('it answers UNAUTHORIZED to mcp.listServers for a caller with no session wh
   const client = buildTestClient(api.url, 'no-such-token', 'https://nixie.example.org');
   const answer = client.mcp.listServers();
 
-  await Promise.allSettled([answer]);
-
-  expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

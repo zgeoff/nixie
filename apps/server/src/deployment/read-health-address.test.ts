@@ -54,7 +54,7 @@ test('it refuses a file that is not YAML', async () => {
 
   await writeFile(ctx.path, 'server: [unclosed');
 
-  expect(readHealthAddress(ctx.path)).rejects.toThrow(/it is not YAML/u);
+  await expect(readHealthAddress(ctx.path)).rejects.toThrow(/it is not YAML/u);
 });
 
 test('it refuses a server port that is out of range', async () => {
@@ -62,7 +62,7 @@ test('it refuses a server port that is out of range', async () => {
 
   await writeFile(ctx.path, 'server:\n  port: 70000\n');
 
-  expect(readHealthAddress(ctx.path)).rejects.toThrow(/server\.port/u);
+  await expect(readHealthAddress(ctx.path)).rejects.toThrow(/server\.port/u);
 });
 
 test('it refuses a server section that is null, as the full loader does', async () => {
@@ -70,5 +70,5 @@ test('it refuses a server section that is null, as the full loader does', async 
 
   await writeFile(ctx.path, 'server: null\n');
 
-  expect(readHealthAddress(ctx.path)).rejects.toThrow(/server/u);
+  await expect(readHealthAddress(ctx.path)).rejects.toThrow(/server/u);
 });

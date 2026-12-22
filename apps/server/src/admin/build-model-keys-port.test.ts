@@ -179,7 +179,7 @@ test('it never grants a profile whose stored key is missing under the sandbox ho
     { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
   );
 
-  expect(granting).rejects.toThrow(/holds no key yet/u);
+  await expect(granting).rejects.toThrow(/holds no key yet/u);
 
   expect(
     ctx.added.some(

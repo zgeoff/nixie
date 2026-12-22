@@ -9,10 +9,10 @@ test('#buildStubCallEnvironment opens a microphone with one live track', async (
   expect([microphone.getTracks().length, stub.microphoneRequests()]).toStrictEqual([1, 1]);
 });
 
-test('#buildStubCallEnvironment refuses the microphone with the error it is given', () => {
+test('#buildStubCallEnvironment refuses the microphone with the error it is given', async () => {
   const stub = buildStubCallEnvironment({ microphoneError: new Error('blocked') });
 
-  expect(stub.environment.openMicrophone()).rejects.toThrow('blocked');
+  await expect(stub.environment.openMicrophone()).rejects.toThrow('blocked');
 });
 
 test('#buildStubCallEnvironment records the ticket supplied to a new relay', async () => {

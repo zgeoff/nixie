@@ -49,7 +49,7 @@ test('it fails to open a copy as another credential', async () => {
 
   const opened = lock.openCopy(wrapped, { ...wrap, credentialID: 'credential-pear' });
 
-  expect(opened).rejects.toThrow();
+  await expect(opened).rejects.toThrow();
 });
 
 test('it opens a recovery copy with the code and the salt that wrapped it', async () => {
@@ -73,7 +73,7 @@ test('it fails to open a recovery copy with another code', async () => {
     salt: ctx.salt,
   });
 
-  expect(opened).rejects.toThrow();
+  await expect(opened).rejects.toThrow();
 });
 
 test('it wraps a copy in an envelope that the contract accepts', async () => {

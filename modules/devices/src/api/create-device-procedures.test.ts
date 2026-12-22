@@ -463,7 +463,7 @@ test('it refuses a register that reuses the client action ID of another action',
 
   const refused = session.client.devices.register({ clientActionID, name: 'kitchen tab' });
 
-  expect(refused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(refused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('it refuses a register that reuses the client action ID with another name', async () => {
@@ -476,7 +476,7 @@ test('it refuses a register that reuses the client action ID with another name',
 
   const refused = session.client.devices.register({ clientActionID, name: 'hall tab' });
 
-  expect(refused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(refused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('it keeps the chat of a full session that holds a device row', async () => {
@@ -615,7 +615,7 @@ test('it refuses to list other devices for a screen session', async () => {
 
   const refused = screen.client.devices.list();
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FORBIDDEN',
     cause: { response: { status: 403 } },
   });
@@ -630,7 +630,7 @@ test('it refuses a register from a device session', async () => {
     name: 'second',
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FORBIDDEN',
     cause: { response: { status: 403 } },
   });
@@ -782,7 +782,7 @@ test('it refuses a resize with a time zone that does not exist', async () => {
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
 
-  expect(
+  await expect(
     device.client.devices.resize({ width: 800, height: 600, timeZone: 'Mars/Olympus' }),
   ).rejects.toThrow();
 });
@@ -791,7 +791,7 @@ test('it refuses a resize outside the screen bounds', async () => {
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
 
-  expect(device.client.devices.resize({ width: 0, height: 20_001 })).rejects.toThrow();
+  await expect(device.client.devices.resize({ width: 0, height: 20_001 })).rejects.toThrow();
 });
 
 test('it refuses a device session its request for the conversation', async () => {
@@ -800,7 +800,7 @@ test('it refuses a device session its request for the conversation', async () =>
 
   const refused = device.client.conversation.read({ thread: 'conversation' });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FORBIDDEN',
     cause: { response: { status: 403 } },
   });
@@ -970,7 +970,7 @@ test('it signs a device out, and its row goes', async () => {
 
   await device.client.sessions.signOut({});
 
-  expect(
+  await expect(
     device.client.devices.setCapability({ capability: 'screen', isOn: true }),
   ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
@@ -1104,7 +1104,7 @@ test('it refuses a live device session an enrolment', async () => {
     tokenDelivery: 'bearer',
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'FORBIDDEN',
     cause: { response: { status: 403 } },
   });
@@ -1188,7 +1188,7 @@ test('it refuses the page form of a live follow to a device session', async () =
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
 
-  expect(device.client.live.follow({ thread: 'conversation' })).rejects.toMatchObject({
+  await expect(device.client.live.follow({ thread: 'conversation' })).rejects.toMatchObject({
     code: 'FORBIDDEN',
   });
 });
@@ -1540,7 +1540,8 @@ test('it refuses a report for a different device', async () => {
 
   region.stop();
 
-  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  await expect(result).rejects.toMatchObject({ code: 'STALE' });
+
   expect(reports).toStrictEqual([]);
 });
 
@@ -1562,7 +1563,8 @@ test('it refuses a report for inputs the screen never received', async () => {
 
   region.stop();
 
-  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  await expect(result).rejects.toMatchObject({ code: 'STALE' });
+
   expect(reports).toStrictEqual([]);
 });
 
@@ -1596,7 +1598,7 @@ test('it refuses an error for content that its region no longer shows, and keeps
     message: 'boom',
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'STALE' });
+  await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   const outcome = await ctx.call('device.preview', { device: region.deviceID });
 
@@ -1651,7 +1653,7 @@ test('it refuses an event for content that its region no longer shows, and keeps
     wake: false,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'STALE' });
+  await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   const events = await readRecords(ctx.context.log, {
     afterSequence: 0,
@@ -1676,9 +1678,7 @@ test('it refuses an event from a region that shows no page', async () => {
     wake: false,
   });
 
-  await Promise.allSettled([refused]);
-
-  expect(refused).rejects.toMatchObject({ code: 'STALE' });
+  await expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
   region.stop();
 });
@@ -1695,7 +1695,7 @@ test('it refuses an event with data past 2 KiB', async () => {
     wake: false,
   });
 
-  expect(refused).rejects.toThrow();
+  await expect(refused).rejects.toThrow();
 
   page.stop();
 });
@@ -1758,7 +1758,7 @@ test('it refuses a widget status report once the client locks', async () => {
 
   region.stop();
 
-  expect(result).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(result).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('it stops serving a full session’s frame when the browser locks', async () => {

@@ -244,7 +244,10 @@ test('it recalls a version with its quote, its model and the line that says wher
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 9, 1, 9, 30)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const quote = 'Gerald the starter needs feeding again';
 
@@ -310,7 +313,10 @@ test('it recalls a version made from a photo with the event and number of its im
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 9, 3, 11, 0)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const item = await ctx.memory.store.remember({
     labels: { gist: 'a gist', topic: 'a topic', triggers: ['a trigger'] },
@@ -416,7 +422,10 @@ test('it recalls each past version with the version that replaced it', async () 
   const ctx = await setupTest();
 
   setSystemTime(new Date(Date.UTC(2026, 2, 2, 9, 30)));
-  onTestFinished(() => setSystemTime());
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const item = await ctx.memory.store.remember({
     text: 'Lives on Juniper Lane',

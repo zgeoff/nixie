@@ -677,7 +677,8 @@ test('#resolveConflict leaves the conflict and its choice unsaved when the seed 
   const conflictIDs = await ctx.readConflictIDs();
   const conflictRecords = await ctx.readConflictRecords();
 
-  expect(call).rejects.toThrow('the policy would not build');
+  await expect(call).rejects.toThrow('the policy would not build');
+
   expect(conflictIDs).toStrictEqual(['allow-mail']);
   expect(conflictRecords).toStrictEqual([]);
 });

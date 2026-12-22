@@ -252,9 +252,7 @@ test('#conversation.previewForget refuses an unknown sequence', async () => {
   const client = buildTestClient(ctx.url, laptop.token);
   const refused = client.conversation.previewForget({ thread: 'conversation', sequence: 9999 });
 
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
 });
 
 test('#conversation.previewForget refuses a record of another thread', async () => {
@@ -282,9 +280,7 @@ test('#conversation.previewForget refuses a record of another thread', async () 
     sequence: written.sequence,
   });
 
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
 });
 
 test('#conversation.previewForget refuses a record of a kind that cannot be forgotten', async () => {
@@ -312,9 +308,7 @@ test('#conversation.previewForget refuses a record of a kind that cannot be forg
     sequence: written.sequence,
   });
 
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+  await expect(refused).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
 });
 
 test('#conversation.forget answers with the backup as off when backups are off', async () => {
@@ -367,9 +361,7 @@ test('#conversation.forget refuses a queued action that has not run with ACTION_
     sequence: action.queued_sequence,
   });
 
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toMatchObject({ code: 'ACTION_NOT_FINISHED' });
+  await expect(refused).rejects.toMatchObject({ code: 'ACTION_NOT_FINISHED' });
 });
 
 test('#conversation.send keeps a photo without adding a caption or spans', async () => {

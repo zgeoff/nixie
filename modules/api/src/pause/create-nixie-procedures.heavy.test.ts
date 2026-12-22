@@ -51,9 +51,7 @@ test('#nixie.read refuses a caller with no session', async () => {
 
   const read = buildTestClient(ctx.url).nixie.read();
 
-  await Promise.allSettled([read]);
-
-  expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(read).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#nixie.pause pauses nixie for the owner, and writes the session as the actor', async () => {
@@ -141,9 +139,7 @@ test('#nixie.resume refuses a client action ID that a pause used', async () => {
 
   const reused = ctx.client.nixie.resume({ clientActionID });
 
-  await Promise.allSettled([reused]);
-
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#nixie.pause refuses a client action ID that another session used', async () => {
@@ -157,9 +153,7 @@ test('#nixie.pause refuses a client action ID that another session used', async 
 
   const reused = buildTestClient(ctx.url, phone.token).nixie.pause({ clientActionID });
 
-  await Promise.allSettled([reused]);
-
-  expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+  await expect(reused).rejects.toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
 test('#nixie.pause refuses a session that was revoked after it signed in, and writes nothing', async () => {
@@ -174,9 +168,7 @@ test('#nixie.pause refuses a session that was revoked after it signed in, and wr
     clientActionID: '4b2d6f8a-1c3e-4a5b-9d7f-0e2c4a6b8d1f',
   });
 
-  await Promise.allSettled([refused]);
-
-  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   const records = await ctx.readNixieRecords();
 
