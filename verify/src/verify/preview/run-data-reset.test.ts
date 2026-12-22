@@ -6,7 +6,7 @@ import { runDataReset } from './run-data-reset.ts';
 // again, which it does only after the marker and the restart.
 function setupTest() {
   const calls: string[] = [];
-  const preview = { restartExitCode: 0, servesAgain: true };
+  const preview = { restartExitCode: 0, keepExitCode: 0, servesAgain: true };
   const clock = { nowMs: 0 };
 
   const exec = (argv: readonly string[]) => {
@@ -14,7 +14,12 @@ function setupTest() {
 
     calls.push(command);
 
-    const exitCode = command === 'restart nixie' ? preview.restartExitCode : 0;
+    const exitCodes = new Map([
+      ['restart nixie', preview.restartExitCode],
+      ['exec -T nixie /app/preview/run-preview.sh keep-on-start', preview.keepExitCode],
+    ]);
+
+    const exitCode = exitCodes.get(command) ?? 0;
 
     return Promise.resolve({
       exitCode,
@@ -72,7 +77,7 @@ test('it marks the preview to be emptied, restarts nixie, and waits until it is 
   ]);
 });
 
-test('it fails when the container does not restart', async () => {
+test('it fails and takes the mark back when the container does not restart', async () => {
   const ctx = setupTest();
 
   ctx.preview.restartExitCode = 1;
@@ -80,6 +85,25 @@ test('it fails when the container does not restart', async () => {
   await expect(ctx.resetData()).rejects.toMatchObject({
     code: 'check-failed',
     message: "the preview's nixie container did not restart: no such service",
+  });
+
+  expect(ctx.calls).toStrictEqual([
+    'exec -T nixie /app/preview/run-preview.sh empty-on-start',
+    'restart nixie',
+    'exec -T nixie /app/preview/run-preview.sh keep-on-start',
+  ]);
+});
+
+test('it says that the next start empties the preview when it cannot take the mark back', async () => {
+  const ctx = setupTest();
+
+  ctx.preview.restartExitCode = 1;
+  ctx.preview.keepExitCode = 1;
+
+  await expect(ctx.resetData()).rejects.toMatchObject({
+    code: 'check-failed',
+    message:
+      "the preview's nixie container did not restart: no such service. The reset still waits, so nixie's next start empties the preview",
   });
 });
 

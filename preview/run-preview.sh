@@ -15,6 +15,12 @@ if [ "$1" = empty-on-start ]; then
   exit 0
 fi
 
+# takes the marker back when the restart failed, so no later start empties the preview unasked
+if [ "$1" = keep-on-start ]; then
+  rm -f "$marker"
+  exit 0
+fi
+
 if [ "$1" = start ]; then
   if [ -f "$marker" ]; then
     # the marker goes last, so a start that dies in between empties the folder again
