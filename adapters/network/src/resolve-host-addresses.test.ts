@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { resolveHostAddresses } from './resolve-host-addresses.ts';
-import { settle } from './test-utils/settle.ts';
 
 test('it returns every address of a host name', async () => {
   const addresses = await resolveHostAddresses('localhost');
@@ -12,8 +11,6 @@ test('it rejects a host name that does not resolve', async () => {
   const rejected = resolveHostAddresses('nothing.invalid');
 
   await expect(rejected).rejects.toThrow();
-
-  await settle(rejected);
 });
 
 test('it asks for the IPv6 records of a host that the system lookup finds no address for', async () => {
@@ -36,8 +33,6 @@ test('it rejects a host that has neither a lookup answer nor IPv6 records', asyn
   });
 
   await expect(rejected).rejects.toThrow('not found');
-
-  await settle(rejected);
 });
 
 test('it rejects a lookup failure that no missing address explains, without asking for IPv6 records', async () => {
@@ -49,6 +44,4 @@ test('it rejects a lookup failure that no missing address explains, without aski
   });
 
   await expect(rejected).rejects.toThrow('timed out');
-
-  await settle(rejected);
 });
