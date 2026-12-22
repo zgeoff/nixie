@@ -105,7 +105,7 @@ function applyPreview(
     .exhaustive();
 }
 
-// A stream that opened in the middle of a turn sees no start, so its first preview starts the turn.
+// A preview of a turn whose start the page missed starts the turn.
 function pickTurn(turn: TurnPreview | null, turnID: string): TurnPreview {
   return turn?.turnID === turnID ? turn : { turnID, text: '', calls: [] };
 }

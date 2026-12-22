@@ -3,7 +3,8 @@ import { formatSentenceStart } from './format-sentence-start.ts';
 
 test.each([
   ['no rule allows garden.water', 'No rule allows garden.water'],
+  ['nixie itself asked for this', 'nixie itself asked for this'],
   ['', ''],
-])('it starts %p with a capital', (text, expected) => {
+])('it writes %p as the start of a sentence, %p', (text, expected) => {
   expect(formatSentenceStart(text)).toBe(expected);
 });

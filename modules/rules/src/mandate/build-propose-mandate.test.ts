@@ -134,8 +134,11 @@ test('it shows each rule on the card in plain words, with its condition and its 
 
   const [question] = await ctx.readQuestions();
 
-  expect(question?.description).toMatchObject({
+  expect(question?.description).toStrictEqual({
+    kind: 'drawn',
+    version: expect.any(String),
     value: {
+      sentence: expect.stringMatching(/^Act without asking until .*: Notes today$/u),
       fields: [
         { label: 'Ends', value: expect.any(String) },
         { label: 'Rule 1', value: 'Allow notebook.write when it can be undone.' },
