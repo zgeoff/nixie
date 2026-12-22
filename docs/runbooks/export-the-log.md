@@ -9,7 +9,8 @@ it. For a copy that nixie can start from, [back up the store](backup-and-restore
 1. Check that nixie is running. The export goes through your rules, and only a running nixie judges
    them.
 2. Run the export with the same `NIXIE_DATA_PATH` as `nixie start`, and name a file that doesn't
-   exist yet:
+   exist yet. The user that runs nixie will own the file, because nixie writes it. When nixie runs
+   in a container, give a path inside that container:
 
    ```bash
    nixie export --to <export_file>
@@ -17,7 +18,8 @@ it. For a copy that nixie can start from, [back up the store](backup-and-restore
 
    Expect: `nixie wrote <count> events to <export_file>, with each text decrypted.` The next 2 lines
    count the texts that are missing, and why. The last line says that the file is in clear text and
-   readable by its owner only.
+   readable by its owner only. If the command prints `refused` instead, see
+   [When it refuses](#when-it-refuses).
 
 3. Open the file with any SQLite tool. Each event is a row of the `events` table:
 
@@ -27,10 +29,8 @@ it. For a copy that nixie can start from, [back up the store](backup-and-restore
 
    Expect: the last 20 events, newest first.
 
-[Exporting the log](../architecture/event-log.md#exporting-the-log) says what each column holds.
-
-The file's owner is the user that runs nixie, because nixie writes the file itself. When nixie runs
-in a container, `<export_file>` is a path inside that container.
+For what each column holds, read
+[Exporting the log](../architecture/event-log.md#exporting-the-log).
 
 ## When it refuses
 
@@ -48,10 +48,11 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 
 ## What the file leaves out
 
-- Each secret you gave nixie, such as a token. Its row says `withheld`.
+- Each secret you gave nixie, such as a token. Its row has `withheld` as its `payload_status`.
 - The contents of your files, and the keys that open them. The log records each file's name and
   size.
-- What you forgot before the export. Its row says `erased`, with the time.
+- What you forgot before the export. Its row has `erased` as its `payload_status`, and the time in
+  `erased_at`.
 
 When an old message quotes a secret, the export takes the secret out of the message, except for a
 value shorter than 8 characters or a secret you have since removed. If you ever typed such a secret
@@ -59,13 +60,13 @@ in a message, forget that message before you export.
 
 ## After a forget
 
-nixie can't change a file it already wrote. The export keeps what you forget while it is being
-written and everything you forget later. Delete the file when you no longer need it, with each copy
-you made.
+nixie can't change what it has already written to the file. The file can keep what you forget while
+nixie is writing it, and keeps everything you forget later. Delete the file when you no longer need
+it, with each copy you made.
 
-A forget is best effort, as [decision 0072](../decisions/0072-forget-is-narrow.md) says. It leaves
-text that the model wrote about what you forgot, and the export holds that text. In two rare cases,
-the answer to an approval can also keep a copy of the forgotten words:
+A forget is best effort ([decision 0072](../decisions/0072-forget-is-narrow.md)). It leaves text
+that the model wrote about what you forgot, and the export holds that text. In two rare cases, the
+answer to an approval can also keep a copy of the forgotten words:
 
 - the forget lands after an action you approved has run, and before nixie saves the answer;
 - you edit the card before you approve it, and the edited action fails a check whose message quotes

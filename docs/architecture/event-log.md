@@ -3,8 +3,7 @@
 Every change to nixie's state is an event in one log, which `@heynixie/events` owns. Append a
 feature's events inside the transaction of the operation that makes the change, and write
 projections that turn those events into the rows the feature reads. Live work, a projection rebuild
-and the offline import all write through the same log, so no feature carries code for any one of
-them.
+and the offline import all reach a feature's projections through the same log.
 
 A feature reaches the log only through the kernel. It appends its own events with `tx.append` in an
 operation, a port or a worker, and declares its projections with `kit.projection`.
@@ -170,7 +169,9 @@ judge it like any other action. The base rule `allow-log-export` lets it run wit
 user can write a rule that denies it or asks first.
 
 The export reads up to the newest event when it starts, in pages, each in a transaction of its own,
-so other work goes on between pages. The file has one table, `events`, with a row for each event:
+so other work goes on between pages. An event erased before the export reaches its page has `erased`
+as its `payload_status`. An erase that comes later leaves the file as it is. The file has one table,
+`events`, with a row for each event:
 
 | Column                                            | What it holds                                                                                           |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -193,11 +194,13 @@ Secret values are event payloads too, so the export leaves them out:
   says so for each event kind of its own that it doesn't know to be harmless, so a new kind of
   secret is withheld until someone lists it.
 - The row of a saved file leaves out the key that opens the file.
-- Each other text loses every secret value that nixie holds now, wherever the text quotes it.
+- Each other text loses the secret values that nixie holds now, wherever the text quotes them. A
+  value shorter than 8 characters, or one the user has since removed, can stay.
 
 The writer builds the file under a `.partial` name that only its owner can read, then links it to
-its final name. The link never replaces a file, and a failed or stopped export removes the partial
-file. For the steps, and for what the file keeps after a forget, read
+its final name. The link never replaces a file. An export that fails, or that ends because nixie
+stops, tries to remove what it wrote. A killed nixie process can leave the `.partial` file behind.
+For the steps, and for what the file keeps after a forget, read
 [Export the log](../runbooks/export-the-log.md).
 
 ## Importing history
@@ -224,11 +227,10 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
-Imported history is read-only. A record imported as erased stays erased. When the user forgets a
-note, a reminder or a message, its feature erases the imported records its own events copy, by their
-event IDs. An importer gives an imported copy a `copied-from` reference to `{ type: 'event', id }`
-of each record it copies. The two references point opposite ways: a `copies` reference erases the
-copy when its source is erased, and a forget of an imported copy follows its `copied-from`
-references back to the records it came from. The types each call takes and returns are in
-[`types.ts`](../../modules/events/src/types.ts), and the import types are in
-[`import-events.ts`](../../modules/events/src/import/import-events.ts).
+A record imported as erased stays erased. When the user forgets a note, a reminder or a message, its
+feature erases the imported records its own events copy, by their event IDs. An importer gives an
+imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it copies. The two
+references point opposite ways: a `copies` reference erases the copy when its source is erased, and
+a forget of an imported copy follows its `copied-from` references back to the records it came from.
+The types each call takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and
+the import types are in [`import-events.ts`](../../modules/events/src/import/import-events.ts).
