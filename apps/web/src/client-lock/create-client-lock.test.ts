@@ -1,7 +1,8 @@
-import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import type { Clock } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { createFullSession } from '../test-utils/create-full-session';
 import { store } from '../test-utils/mocks/store';
@@ -160,12 +161,21 @@ test('it locks the session when the browser has no storage left', async () => {
     expect(started.lock.getSnapshot().phase).toBe('open');
   });
 
-  const setItem = spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+  const setItem = mock(() => {
     throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
   });
 
+  // happy-dom binds a storage method to its object on first use, so a spy on the prototype can miss
+  // the shared storage or stay on it after its restore.
+  const fullStorage = Object.defineProperty(new Storage(), 'setItem', { value: setItem });
+  const shared = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+
+  invariant(shared);
+
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: fullStorage });
+
   onTestFinished(() => {
-    setItem.mockRestore();
+    Object.defineProperty(globalThis, 'localStorage', shared);
   });
 
   started.lock.lock();
@@ -173,4 +183,6 @@ test('it locks the session when the browser has no storage left', async () => {
   await waitFor(() => {
     expect(started.lock.getSnapshot().phase).toBe('locked');
   });
+
+  expect(setItem).toHaveBeenCalled();
 });
