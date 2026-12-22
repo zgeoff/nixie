@@ -128,6 +128,6 @@ async function removeTrustedTypes(response: Response): Promise<Response> {
 
   return new Response(document.replace('<script>', `${hide}<script>`), {
     status: response.status,
-    headers,
+    headers: [...headers],
   });
 }
