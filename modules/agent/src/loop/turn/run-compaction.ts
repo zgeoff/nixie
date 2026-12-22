@@ -4,7 +4,6 @@ import { toBlockID } from '../render/to-block-id.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { buildFittedMessages } from './build-fitted-messages.ts';
 import { collectAnswerText } from './build-model-request.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
@@ -25,9 +24,6 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
 
   const settings = run.runtime.settings;
 
-  const budgetTokens =
-    settings.contextWindow * settings.compactionThreshold - settings.summaryTokens;
-
   const instruction = renderCompactionInstruction({
     summaryTokens: settings.summaryTokens,
     ownerName: run.runtime.ownerName,
@@ -37,10 +33,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
 
   const request: ModelRequest = {
     ...built,
-    messages: [
-      ...buildFittedMessages(built.messages, budgetTokens),
-      { role: 'user', text: instruction },
-    ],
+    messages: [...built.messages, { role: 'user', text: instruction }],
   };
 
   const sent = await runModelRequest(run, turnID, request, {

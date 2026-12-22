@@ -7,7 +7,7 @@ import { findHeadsUp } from './find-heads-up.ts';
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
   | { readonly kind: 'unanswered'; readonly count: number }
-  | { readonly kind: 'overflow-after-compaction' };
+  | { readonly kind: 'overflow-after-rebuild' };
 
 // silent: a call ended the turn with nothing sent.
 export type TurnEnd =
@@ -259,7 +259,11 @@ function pickRequestStep(
   const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0);
 
   // The failures since the transcript last changed: an answer or a summary resets the count.
-  const ends = turn.filter((record) => record.kind === 'request-ended' && record.seq > sinceSeq);
+  const ends = turn.filter(
+    (record) =>
+      record.kind === 'request-ended' && record.seq > sinceSeq && !isFailedCompaction(record),
+  );
+
   const lastEnd = ends.at(-1);
 
   if (
@@ -295,11 +299,12 @@ function pickRequestStep(
     }
   }
 
-  // A summary with no answer after it that still overflows can't be shortened further.
-  if (ends.some((record) => record.kind === 'request-ended' && record.error === 'overflow')) {
-    return lastCompacted !== undefined && lastCompacted.seq > (lastMessage?.seq ?? 0)
-      ? failTurn(turnID, { kind: 'overflow-after-compaction' })
-      : { kind: 'compact', turnID, contextTokens: findContextTokens(records) };
+  const renewal = pickRenewalReason(records);
+  const overflow = pickOverflow(turn);
+
+  // A forget may have taken the oversized record, so its rebuild goes first and the request again.
+  if (renewal === null && overflow === 'final') {
+    return failTurn(turnID, { kind: 'overflow-after-rebuild' });
   }
 
   const requests = turn.filter(
@@ -310,10 +315,12 @@ function pickRequestStep(
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
-  const renewal = pickRenewalReason(records);
-
   if (renewal !== null) {
     return { kind: 'renew', turnID, reason: renewal };
+  }
+
+  if (overflow === 'rebuild') {
+    return { kind: 'renew', turnID, reason: 'overflow' };
   }
 
   // A turn that only woke reads no context, so the model gets nothing it didn't ask for.
@@ -332,6 +339,7 @@ function pickRequestStep(
   if (
     requests === 0 &&
     lastCompacted === undefined &&
+    !turn.some((record) => isFailedCompaction(record)) &&
     contextTokens !== null &&
     contextTokens >= settings.compactionThreshold * settings.contextWindow
   ) {
@@ -339,6 +347,16 @@ function pickRequestStep(
   }
 
   return { kind: 'request', turnID, cutBy: null };
+}
+
+// A compaction that failed leaves the turn on the transcript it has, so it counts for nothing in the
+// turn, and the next turn's start tries again. One that an interrupt or a restart cut is no failure.
+export function isFailedCompaction(record: LoopRecord): boolean {
+  return (
+    record.kind === 'request-ended' &&
+    record.purpose === 'compaction' &&
+    record.outcome === 'failed'
+  );
 }
 
 function failTurn(turnID: string, reason: FailureReason): Step {
@@ -363,7 +381,12 @@ function countTurnFailures(turn: readonly LoopRecord[]): number {
   let cuts = 0;
 
   for (const record of turn) {
-    if (record.kind === 'request-ended' && record.error !== null && record.error !== 'overflow') {
+    if (
+      record.kind === 'request-ended' &&
+      record.error !== null &&
+      record.error !== 'overflow' &&
+      !isFailedCompaction(record)
+    ) {
       errors += 1;
     }
 
@@ -385,7 +408,8 @@ function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number
   }
 
   const failures = ends.filter(
-    (record) => record.kind === 'request-ended' && record.error !== null,
+    (record) =>
+      record.kind === 'request-ended' && record.error !== null && record.error !== 'overflow',
   );
 
   return Math.min(settings.retryDelayMs * 2 ** (failures.length - 1), settings.maxRetryDelayMs);
@@ -435,6 +459,33 @@ function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null
   );
 
   return isErased ? 'forget' : null;
+}
+
+// rebuild: the model refused the newest request for its size. final: it refused one on a transcript
+// that a refusal for size rebuilt and no answer has grown since, which another rebuild can't shrink.
+// The turn's requests before its newest rebuild or summary went out on another transcript.
+function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
+  const index = turn.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = turn[index];
+  const sent = turn.slice(index + 1);
+
+  const newest = sent.findLast(
+    (record) =>
+      record.kind === 'message' ||
+      (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
+  );
+
+  if (newest?.kind !== 'request-ended' || newest.error !== 'overflow') {
+    return null;
+  }
+
+  const isRebuiltForSize = opening?.kind === 'renewed' && opening.reason === 'overflow';
+  const hasGrown = sent.some((record) => record.kind === 'message');
+
+  return isRebuiltForSize && !hasGrown ? 'final' : 'rebuild';
 }
 
 function isWakeTurn(turn: readonly LoopRecord[]): boolean {

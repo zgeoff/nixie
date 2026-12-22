@@ -7,7 +7,12 @@ import type { CallRef, LoopRecord, LoopTables, RenewalReason, RequestPurpose } f
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
-const RENEWAL_REASONS = ['forget', 'import'] as const satisfies readonly RenewalReason[];
+
+const RENEWAL_REASONS = [
+  'forget',
+  'import',
+  'overflow',
+] as const satisfies readonly RenewalReason[];
 
 const TURN_OUTCOMES = [
   'finished',

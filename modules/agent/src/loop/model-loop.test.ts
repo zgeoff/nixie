@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AGENT_THREAD_TYPE } from '../constants.ts';
 import type {
   ContextSource,
+  ModelEvent,
   ModelProvider,
   RequestEnded,
   Thread,
@@ -15,6 +16,7 @@ import type {
 import { modelLoop } from './model-loop.ts';
 import { readThreadRecords } from './state/read-thread-records.ts';
 import { buildScriptedProvider } from './test-utils/build-scripted-provider.ts';
+import type { ScriptedReply } from './test-utils/build-scripted-provider.ts';
 import type { ScriptedTool } from './test-utils/build-scripted-surface.ts';
 import { buildNoteTool, buildScriptedSurface } from './test-utils/build-scripted-surface.ts';
 import { createLeadingTestIDs } from './test-utils/create-leading-test-ids.ts';
@@ -127,6 +129,13 @@ async function setupTest(wiring: LoopWiring = {}) {
     letThrough: () =>
       host.capability().act('kernel.resume', { only: { type: AGENT_THREAD_TYPE, id: 'chat' } }),
     recordStatements: () => host.store.recordStatements(),
+    readPurposes: async (threadID = 'chat') => {
+      const records = await host.read(parts.loop.feature, (tx) => readThreadRecords(tx, threadID));
+
+      return records.flatMap((record) =>
+        record.kind === 'request-started' ? [record.purpose] : [],
+      );
+    },
     runTasks: (slot = 1) => host.runWorker(`agent.pool-tasks-${String(slot)}`),
     interrupt: () => host.capability().actByName('agent.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
@@ -604,32 +613,495 @@ test('it gives the turn the context a source returns, once', async () => {
   ]);
 });
 
-test('it summarises the transcript after an overflow and answers the turn on the summary', async () => {
-  const ctx = await setupTest();
+test('it rebuilds the transcript for a request refused for its size and answers the turn on it, with no summary asked for', async () => {
+  const ctx = await setupTest({
+    tools: [buildNoteTool()],
+    context: [
+      () => Promise.resolve([{ title: 'Memory', text: 'Robin shops on Saturdays.', sources: [] }]),
+    ],
+  });
 
   ctx.script(
+    { text: 'Good morning.' },
+    { calls: [{ name: 'notes_write', input: { text: 'a very long price list' } }] },
     { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    { text: 'Robin asked what time the market opens.' },
     { text: 'It opens at eight.' },
   );
 
+  await ctx.appendImported(
+    'compacted',
+    { turnID: null, requestID: null },
+    { summary: 'Robin keeps bees.' },
+  );
+
+  await ctx.say('Morning.');
+  await ctx.runWork();
   await ctx.say('When does the market open?');
+  await ctx.say('And where is it?');
+  await ctx.runWork();
+
+  const lines = await ctx.readLines();
+  const purposes = await ctx.readPurposes();
+
+  expect({
+    purposes,
+    rebuilt: ctx.requests[3]?.messages,
+    last: lines.at(-1)?.text,
+  }).toStrictEqual({
+    purposes: ['turn', 'turn', 'turn', 'turn'],
+    rebuilt: [
+      { role: 'user', text: expect.stringContaining('Robin keeps bees.') },
+      {
+        role: 'user',
+        text: expect.stringMatching(
+          /Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn\. Earlier history is in the event log\. These are the recent messages of this thread, oldest first:[^]*Morning\.[^]*Good morning\./u,
+        ),
+      },
+      { role: 'user', text: expect.stringContaining('When does the market open?') },
+      { role: 'user', text: expect.stringContaining('And where is it?') },
+      { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
+    ],
+    last: 'It opens at eight.',
+  });
+});
+
+test('it carries every message of the open turn whole into a rebuilt transcript, past the budget for recent messages', async () => {
+  const ctx = await setupTest({ settings: { recentTokens: 10 } });
+
+  const long = `Plant these: ${'a row of beans, '.repeat(40)}the end.`;
+
+  ctx.script({ fail: { error: 'overflow', detail: 'prompt is too long' } }, { text: 'Planted.' });
+
+  await ctx.say(long);
+  await ctx.runWork();
+
+  expect(ctx.requests[1]?.messages).toStrictEqual([
+    { role: 'user', text: expect.stringContaining('Your context was rebuilt') },
+    { role: 'user', text: expect.stringContaining(long) },
+  ]);
+});
+
+test('it rebuilds for a forget first when a refusal for size waits at the same moment', async () => {
+  const ctx = await setupTest();
+
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Noted.' });
+
+  const secret = await ctx.say('My locker code is QX7ZK.');
+
+  await ctx.runWork();
+
+  ctx.script(
+    {
+      fail: { error: 'overflow', detail: 'prompt is too long' },
+      gate: gate.promise,
+      when: () => {
+        entered.resolve();
+
+        return true;
+      },
+    },
+    { text: 'At eight.' },
+  );
+
+  await ctx.say('When does the market open?');
+
+  const work = ctx.runWork();
+
+  await entered.promise;
+
+  await ctx.forgetMessage(secret);
+
+  gate.resolve();
+
+  await work;
+
+  const records = await ctx.readRecords();
+
+  expect(
+    records.flatMap((record) => (record.kind === 'renewed' ? [record.reason] : [])),
+  ).toStrictEqual(['forget']);
+});
+
+test.each([
+  { thread: 'conversation', keepsRetrying: true, requestLimit: null },
+  { thread: 'task', keepsRetrying: false, requestLimit: 2 },
+])(
+  'it ends the turn of a $thread and says why when the rebuilt transcript is refused for its size too, and answers the next message',
+  async (row) => {
+    const ctx = await setupTest({
+      keepsRetrying: row.keepsRetrying,
+      requestLimit: row.requestLimit,
+    });
+
+    ctx.script(
+      { fail: { error: 'overflow', detail: 'prompt is too long' } },
+      { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    );
+
+    await ctx.say('Hi.');
+    await ctx.runWork();
+    await ctx.runWork();
+
+    const refused = await ctx.readPurposes();
+
+    ctx.script({ text: 'Hello again.' });
+
+    await ctx.say('Still there?');
+    await ctx.runWork();
+
+    const lines = await ctx.readLines();
+
+    expect({ refused, lines: lines.map((line) => line.text) }).toStrictEqual({
+      refused: ['turn', 'turn'],
+      lines: [
+        'Hi.',
+        'The newest message or tool result is larger than the context window of the model, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.',
+        'Still there?',
+        'Hello again.',
+      ],
+    });
+  },
+);
+
+test('it waits for the thread to have a model again before it names the window of one', async () => {
+  const models = { isSet: true };
+
+  const ctx = await setupTest({
+    modelFor: (_thread, provider) => {
+      const model = models.isSet ? { provider, contextWindow: 50_000 } : null;
+
+      return Promise.resolve(model);
+    },
+  });
+
+  ctx.script(
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    {
+      fail: { error: 'overflow', detail: 'prompt is too long' },
+      when: () => {
+        models.isSet = false;
+
+        return true;
+      },
+    },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.runWork();
+
+  const waiting = await ctx.readLines();
+
+  models.isSet = true;
+
   await ctx.runWork();
 
   const lines = await ctx.readLines();
 
-  expect({
-    instruction: ctx.requests[1]?.messages.at(-1),
-    summary: ctx.requests[2]?.messages[0],
-    lines: lines.map((line) => line.text),
-  }).toStrictEqual({
-    instruction: { role: 'user', text: expect.stringContaining('type="compaction"') },
-    summary: {
-      role: 'user',
-      text: expect.stringContaining('Robin asked what time the market opens.'),
-    },
-    lines: ['When does the market open?', 'It opens at eight.'],
+  expect([waiting, lines].map((read) => read.map((line) => line.text))).toStrictEqual([
+    ['Hi.'],
+    [
+      'Hi.',
+      'The newest message or tool result is larger than the context window of the model, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.',
+    ],
+  ]);
+});
+
+test.each<{ title: string; failure: ScriptedReply }>([
+  { title: 'a server error', failure: { fail: { error: 'server_error', detail: 'down' } } },
+  { title: 'an answer with no summary', failure: { text: '' } },
+  {
+    title: 'an invalid request',
+    failure: { fail: { error: 'invalid_request', detail: 'bad' } },
+  },
+  {
+    title: 'a refusal for its size',
+    failure: { fail: { error: 'overflow', detail: 'prompt is too long' } },
+  },
+])(
+  'it answers on the transcript it has when the compaction at the threshold ends with $title, and compacts again in the next turn',
+  async (row) => {
+    const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+    const ctx = await setupTest({
+      settings: { contextWindow: 1000, compactionThreshold: 0.8, summaryTokens: 100 },
+    });
+
+    ctx.script(
+      { text: 'Hello.', usage },
+      row.failure,
+      { text: 'Green tea.', usage },
+      { text: 'Robin likes green tea.' },
+      { text: 'Goodbye.' },
+    );
+
+    await ctx.say('Hi.');
+    await ctx.runWork();
+    await ctx.say('Which tea?');
+    await ctx.runWork();
+    await ctx.say('Bye.');
+    await ctx.runWork();
+
+    const purposes = await ctx.readPurposes();
+    const lines = await ctx.readLines();
+
+    expect({
+      purposes,
+      sent: ctx.requests[2]?.messages.map((message) => message.role),
+      lines: lines.map((line) => line.text),
+    }).toStrictEqual({
+      purposes: ['turn', 'compaction', 'turn', 'compaction', 'turn'],
+      sent: ['user', 'assistant', 'user'],
+      lines: ['Hi.', 'Hello.', 'Which tea?', 'Green tea.', 'Bye.', 'Goodbye.'],
+    });
+  },
+);
+
+test.each<{ title: string; last: ScriptedReply; text: string }>([
+  { title: 'answers', last: { text: 'Green tea.' }, text: 'Green tea.' },
+  {
+    title: 'says the transcript is too large',
+    last: { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    text: 'The newest message or tool result is larger than the context window of the model, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.',
+  },
+])(
+  'it rebuilds once and $title when the compaction at the threshold fails and the turn is then refused for its size',
+  async (row) => {
+    const usage = {
+      inputTokens: 170_000,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 10,
+    };
+
+    const ctx = await setupTest();
+
+    ctx.script(
+      { text: 'Hello.', usage },
+      { fail: { error: 'server_error', detail: 'down' } },
+      { fail: { error: 'overflow', detail: 'prompt is too long' } },
+      row.last,
+    );
+
+    await ctx.say('Hi.');
+    await ctx.runWork();
+    await ctx.say('Which tea?');
+    await ctx.runWork();
+
+    const records = await ctx.readRecords();
+    const purposes = await ctx.readPurposes();
+    const lines = await ctx.readLines();
+
+    expect({
+      purposes,
+      renewals: records.flatMap((record) => (record.kind === 'renewed' ? [record.reason] : [])),
+      last: lines.at(-1)?.text,
+    }).toStrictEqual({
+      purposes: ['turn', 'compaction', 'turn', 'turn'],
+      renewals: ['overflow'],
+      last: row.text,
+    });
+  },
+);
+
+test('it ends a task at its request limit when each rebuilt request calls the same tool and overflows again', async () => {
+  const ends: TurnEnded[] = [];
+
+  const ctx = await setupTest({
+    tools: [buildNoteTool()],
+    settings: { maxRequestsPerTurn: 5 },
+    tasks: [
+      {
+        threadID: 'prices',
+        turnEnded: (end) => {
+          ends.push(end);
+        },
+      },
+    ],
   });
+
+  const call: ScriptedReply = { calls: [{ name: 'notes_write', input: { text: 'price list' } }] };
+  const refusal: ScriptedReply = { fail: { error: 'overflow', detail: 'prompt is too long' } };
+
+  ctx.script(call, refusal, call, refusal, call, refusal, call);
+
+  await ctx.post('prices', 'Read the price list.');
+  await ctx.runTasks();
+
+  expect({ sent: ctx.requests.length, ends }).toStrictEqual({
+    sent: 5,
+    ends: [{ turnID: expect.any(String), outcome: 'limit' }],
+  });
+});
+
+test('it stops a conversation that rebuilds again and again at an interrupt between two rebuilds', async () => {
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    keepsRetrying: true,
+    requestLimit: null,
+    tools: [buildNoteTool()],
+  });
+
+  const call: ScriptedReply = { calls: [{ name: 'notes_write', input: { text: 'price list' } }] };
+  const refusal: ScriptedReply = { fail: { error: 'overflow', detail: 'prompt is too long' } };
+
+  ctx.script(call, refusal, call, refusal, {
+    ...call,
+    gate: gate.promise,
+    when: () => {
+      entered.resolve();
+
+      return true;
+    },
+  });
+
+  await ctx.say('Read the price list.');
+
+  const work = ctx.runWork();
+
+  onTestFinished(async () => {
+    gate.resolve();
+
+    await Promise.allSettled([work]);
+  });
+
+  await entered.promise;
+
+  await ctx.interrupt();
+
+  await work;
+
+  const records = await ctx.readRecords();
+
+  expect({
+    sent: ctx.requests.length,
+    renewals: records.flatMap((record) => (record.kind === 'renewed' ? [record.reason] : [])),
+    ends: records.flatMap((record) => (record.kind === 'turn-ended' ? [record.outcome] : [])),
+  }).toStrictEqual({ sent: 5, renewals: ['overflow', 'overflow'], ends: ['interrupted'] });
+});
+
+test.each([
+  {
+    title: 'the memory limit after its sandbox was killed for memory',
+    detail: 'the guest ran out of memory in its 512 MiB sandbox',
+    text: 'nixie could not answer: the guest ran out of memory in its 512 MiB sandbox. Write again to retry.',
+  },
+  {
+    title: 'how many requests went unanswered after another sandbox failure',
+    detail: 'no provider guest started: connect ECONNREFUSED 10.0.0.7:8443',
+    text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
+  },
+  {
+    title: "nothing of an error's own message that quotes the memory limit",
+    detail: 'no provider guest started: the guest ran out of memory in its 512 MiB sandbox',
+    text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
+  },
+])('it tells the owner $title when the turn ends unanswered', async (row) => {
+  const ctx = await setupTest({
+    keepsRetrying: true,
+    requestLimit: null,
+    settings: { retryDelayMs: 1000, maxRetryDelayMs: 1000 },
+  });
+
+  const failure: ScriptedReply = { fail: { error: 'guest', detail: row.detail } };
+
+  ctx.script(failure, failure, failure);
+
+  await ctx.say('Hi.');
+  await ctx.runWork();
+
+  ctx.advance(1000);
+
+  await ctx.runWork();
+
+  ctx.advance(1000);
+
+  await ctx.runWork();
+
+  const lines = await ctx.readLines();
+
+  expect(lines.map((line) => line.text)).toStrictEqual(['Hi.', row.text]);
+});
+
+test('it hands the thread what a failed request used and which model it went to', async () => {
+  const ctx = await setupTest();
+
+  const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
+  const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
+
+  ctx.script(
+    { usage, fail: { error: 'server_error', detail: 'down', source } },
+    { fail: { error: 'invalid_request', detail: 'bad' } },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.runWork();
+
+  ctx.advance(30_000);
+
+  await ctx.runWork();
+
+  expect(ctx.ends.map((end) => [end.isAnswered, end.usage, end.source])).toStrictEqual([
+    [false, usage, source],
+    [false, null, null],
+  ]);
+});
+
+test('it hands the thread what an interrupted request used and which model it went to', async () => {
+  const entered = Promise.withResolvers<void>();
+  const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
+  const source = { provider: 'orchard', api: 'orchard-api', model: 'orchard-large' };
+
+  const provider: ModelProvider = {
+    stream: (_request, signal) =>
+      new ReadableStream<ModelEvent>({
+        start: (controller) => {
+          signal.addEventListener('abort', () => {
+            controller.enqueue({
+              kind: 'failed',
+              error: 'unknown',
+              detail: 'the request was stopped',
+              usage,
+              source,
+            });
+
+            controller.close();
+          });
+
+          entered.resolve();
+        },
+      }),
+  };
+
+  const ctx = await setupTest({
+    modelFor: () => Promise.resolve({ provider, contextWindow: 200_000 }),
+  });
+
+  await ctx.say('Hi.');
+
+  const work = ctx.runWork();
+
+  await entered.promise;
+
+  await ctx.interrupt();
+
+  await work;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      turnID: expect.any(String),
+      requestID: expect.any(String),
+      startedAtMs: ctx.nowMs(),
+      purpose: 'turn',
+      isAnswered: false,
+      usage,
+      source,
+    },
+  ]);
 });
 
 test('it carries the previous summary into the next compaction', async () => {

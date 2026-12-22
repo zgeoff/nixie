@@ -4,7 +4,7 @@ import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'import';
+export type RenewalReason = 'forget' | 'import' | 'overflow';
 
 export interface CallRef {
   readonly id: string;

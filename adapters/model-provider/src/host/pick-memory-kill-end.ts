@@ -1,7 +1,8 @@
 import type { MemoryKillRead, ModelEvent } from '../types.ts';
 
 // A guest that its sandbox's memory limit killed closes its channel like any other failed guest, so
-// the sandbox's kill count, read before the request and after the channel ended, tells them apart.
+// the sandbox's kill count, read before the request and after the channel ended, tells them apart. The
+// loop shows the owner this sentence and matches it word for word.
 export function pickMemoryKillEnd(
   end: ModelEvent,
   before: MemoryKillRead,
@@ -18,6 +19,6 @@ export function pickMemoryKillEnd(
 
   return {
     ...end,
-    detail: `the provider guest ran out of memory in its ${String(limitMiB)} MiB sandbox`,
+    detail: `the guest ran out of memory in its ${String(limitMiB)} MiB sandbox`,
   };
 }

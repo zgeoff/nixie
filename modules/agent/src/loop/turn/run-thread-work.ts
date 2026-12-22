@@ -28,9 +28,6 @@ import { writeTurnEnd } from './write-turn-end.ts';
 
 const MAX_STEPS_PER_ROUND = 100;
 
-// The steps that send a request, or that the context window decides, wait for the thread's model.
-const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
-
 export interface ThreadRoundEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
@@ -84,7 +81,7 @@ export async function runThreadWork(
         : first;
 
     // A thread with no model may get one with no commit, even while its turn waits to retry.
-    if (model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind))) {
+    if (model === null && (step.kind === 'wait' || isModelStep(step))) {
       return endForRecheck(ctx, runtime);
     }
 
@@ -157,6 +154,19 @@ async function readNewestMessageID(
 
     after = last.messageID;
   }
+}
+
+const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
+
+// The steps that send a request, that the context window decides, or that tell the owner the window
+// wait for the thread's model.
+function isModelStep(step: Step): boolean {
+  return (
+    MODEL_STEPS.has(step.kind) ||
+    (step.kind === 'end-turn' &&
+      step.end.outcome === 'failed' &&
+      step.end.reason.kind === 'overflow-after-rebuild')
+  );
 }
 
 async function endForRecheck(ctx: WorkContext, runtime: LoopRuntime): Promise<ThreadRoundEnd> {

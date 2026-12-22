@@ -100,6 +100,12 @@ test.each([
     'nixie cleared your transcript after something was forgotten, so your earlier tool calls and their results are gone. Check again before you rely on one.',
   ],
   ['import', 'no message', [], 'nixie moved to a new version and kept this thread.'],
+  [
+    'overflow',
+    'no message',
+    [],
+    "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn. Earlier history is in the event log.",
+  ],
 ] as const)(
   'it says only why the transcript reopened, after a %s with %s, when no message renders under it',
   (reason, _held, messages, said) => {

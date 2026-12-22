@@ -1,19 +1,27 @@
 import { match } from 'ts-pattern';
 import type { FailureReason } from './pick-step.ts';
 
+export interface FailureFacts {
+  // What to say when a memory kill ended the turn's last request, or null when none did.
+  readonly memoryKill: string | null;
+
+  // The context window of the thread's model, in tokens.
+  readonly contextWindow: number;
+}
+
 // What the owner reads in the conversation when a turn fails, with how to get past it.
-export function renderTurnFailure(reason: FailureReason): string {
+export function renderTurnFailure(reason: FailureReason, facts: FailureFacts): string {
   return match(reason)
     .returnType<string>()
     .with(
-      { kind: 'overflow-after-compaction' },
+      { kind: 'overflow-after-rebuild' },
       () =>
-        'nixie could not answer: the transcript was still too long for the model after nixie summarised it, so one message or context block is larger than the model can read. Forget the oversized message, or choose a model with a larger context window, then write again.',
+        `The newest message or tool result is larger than the context window of the model, which is ${String(facts.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.`,
     )
     .with(
       { kind: 'unanswered' },
       (unanswered) =>
-        `nixie could not answer: the model did not answer ${unanswered.count} requests in a row. Write again to retry.`,
+        `nixie could not answer: ${facts.memoryKill ?? `the model did not answer ${unanswered.count} requests in a row`}. Write again to retry.`,
     )
     .with({ kind: 'model' }, (model) => renderModelFailure(model.error))
     .exhaustive();

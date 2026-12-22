@@ -159,7 +159,7 @@ test('it names the memory limit when the sandbox counts a kill of the guest proc
     {
       kind: 'failed',
       error: 'guest',
-      detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+      detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
 });

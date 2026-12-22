@@ -14,7 +14,7 @@ test('it names the memory limit when the kill count rose while the guest failed'
   ).toStrictEqual({
     kind: 'failed',
     error: 'unknown',
-    detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+    detail: 'the guest ran out of memory in its 512 MiB sandbox',
   });
 });
 
