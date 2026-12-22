@@ -16,17 +16,16 @@ export interface InputFacts {
 
   // whether the operation can mark an action private, which one that has gone may have done
   readonly mayBePrivate: boolean;
-  readonly isAsker: boolean;
 }
 
-// What a reader sees of an action's input. An input that is gone holds no words, so it reads as
+// What a reader sees of an action's input, the same for everyone, whoever asked. An input that is gone holds no words, so it reads as
 // forgotten before anything asks whether it was private.
 export function pickShownInput(facts: InputFacts): ShownInput {
   if (facts.input.kind === 'erased') {
     return { kind: 'forgotten' };
   }
 
-  if (!facts.isAsker && !isKnownPublic(facts)) {
+  if (!isKnownPublic(facts)) {
     return { kind: 'private' };
   }
 

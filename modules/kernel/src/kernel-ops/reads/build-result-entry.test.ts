@@ -46,10 +46,27 @@ async function setupTest() {
     apply: () => done(null),
   });
 
+  const copiesByTitle = z.record(z.string(), z.number());
+  const stocktake = z.object({ copies: copiesByTitle });
+
+  const stock = kit.operation({
+    description: 'Counts the copies of each title.',
+    input: stocktake,
+    output: stocktake,
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Count the copies.', fields: [] }),
+    apply: (_tx, input) => done({ copies: input.copies }),
+  });
+
   const testHost = await startTestHost({
     features: [
       kit.feature({
-        operations: { 'shelf.count': count, 'shelf.label': label, 'shelf.unlock': unlock },
+        operations: {
+          'shelf.count': count,
+          'shelf.label': label,
+          'shelf.stock': stock,
+          'shelf.unlock': unlock,
+        },
       }),
     ],
     resultsKeptMs: 31_536_000_000,
@@ -69,6 +86,7 @@ async function setupTest() {
     testHost.host.capability({ id, label: id }, [
       'shelf.count',
       'shelf.label',
+      'shelf.stock',
       'shelf.unlock',
       'kernel.answer',
       'kernel.forget',
@@ -90,6 +108,13 @@ async function setupTest() {
       invariant('actionID' in labelled, 'a label is recorded');
 
       return labelled.actionID;
+    },
+    stock: async (copies: Readonly<Record<string, number>>) => {
+      const stocked = await as('helper').act('shelf.stock', { copies });
+
+      invariant('actionID' in stocked, 'a stocktake is recorded');
+
+      return stocked.actionID;
     },
     unlock: async (code: string) => {
       const unlocked = await as('helper').act('shelf.unlock', { code });
@@ -176,7 +201,7 @@ test('it keeps a private result from anyone but the actor who asked', async () =
   });
 });
 
-test('it keeps a private input from anyone but the actor who asked', async () => {
+test('it keeps a private input from everyone, the actor who asked too', async () => {
   const ctx = await setupTest();
   const counted = await ctx.count('helper', 'diary');
 
@@ -187,7 +212,7 @@ test('it keeps a private input from anyone but the actor who asked', async () =>
 
   expect(inputs).toStrictEqual({
     owner: { kind: 'private' },
-    helper: { kind: 'present', value: { shelf: 'diary' } },
+    helper: { kind: 'private' },
   });
 });
 
@@ -257,6 +282,19 @@ test('it cuts a secret nixie knows out of an input', async () => {
   const input = await ctx.readInput('owner', actionID);
 
   expect(input).toStrictEqual({ kind: 'present', value: { text: 'open with [cut]' } });
+});
+
+test('it cuts a secret nixie knows out of the field names of an input and a result', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.stock({ 'violet-key': 2, Tulips: 1 });
+  const read = await ctx.readResult('owner', actionID);
+
+  expect(read).toMatchObject({
+    value: {
+      input: { kind: 'present', value: { copies: { '[cut]': 2, Tulips: 1 } } },
+      result: { kind: 'done', value: { copies: { '[cut]': 2, Tulips: 1 } } },
+    },
+  });
 });
 
 test('it refuses an ID no action has', async () => {

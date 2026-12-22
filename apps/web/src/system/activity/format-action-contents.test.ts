@@ -61,6 +61,22 @@ test.each([
   expect(contents).toStrictEqual({ kind: 'parts', parts: [{ label: null, text: row.text }] });
 });
 
+test('it keeps a private result closed', () => {
+  const ctx = setupTest();
+
+  const contents = ctx.formatResult({
+    kind: 'done',
+    actionID: 'action-1',
+    value: { title: 'Diary' },
+    isPrivate: true,
+  });
+
+  expect(contents).toStrictEqual({
+    kind: 'sentence',
+    text: 'This may hold words that the assistant marked private.',
+  });
+});
+
 test('it gives the reason a result is missing in the words of the result', () => {
   const ctx = setupTest();
 

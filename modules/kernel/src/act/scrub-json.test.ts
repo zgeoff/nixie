@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JsonValue } from '@heynixie/events';
+import type { JsonValue } from '../core-tier/types.ts';
 import { scrubJSON } from './scrub-json.ts';
 
 test.each<[string, JsonValue, JsonValue]>([

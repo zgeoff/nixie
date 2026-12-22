@@ -13,7 +13,6 @@ function setupTest() {
     result: null,
     isSummaryPrivate: null,
     mayBePrivate: true,
-    isAsker: false,
   };
 
   return {
@@ -63,15 +62,6 @@ test('it opens a waiting input of an operation that marks nothing private', () =
   const ctx = setupTest();
 
   expect(ctx.pick({ mayBePrivate: false })).toStrictEqual({
-    kind: 'present',
-    value: { title: 'Tulips' },
-  });
-});
-
-test('it opens a private input to the actor who gave it', () => {
-  const ctx = setupTest();
-
-  expect(ctx.pick({ isSummaryPrivate: true, isAsker: true })).toStrictEqual({
     kind: 'present',
     value: { title: 'Tulips' },
   });

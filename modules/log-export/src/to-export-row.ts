@@ -1,6 +1,6 @@
 import type { EventEnvelope, JsonObject, JsonValue } from '@heynixie/events';
+import { scrubJSON } from '@heynixie/kernel';
 import type { EXPORT_COLUMNS } from './constants.ts';
-import { scrubJSON } from './scrub-json.ts';
 import type { ExportRules, ExportValue, LoggedEvent, PayloadStatus } from './types.ts';
 
 export type ExportRow = Readonly<Record<(typeof EXPORT_COLUMNS)[number]['name'], ExportValue>> & {

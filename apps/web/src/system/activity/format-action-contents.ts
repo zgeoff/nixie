@@ -4,7 +4,7 @@ import { describeUnfinished } from '../errors/describe-call-error.ts';
 
 type ReadAction = OutputOf<'kernel.result'>;
 
-export interface ContentsPart {
+interface ContentsPart {
   // the field the text came from, or null for the rest of the value or for a whole one
   readonly label: string | null;
   readonly text: string;
@@ -22,13 +22,13 @@ export function formatActionContents(read: ReadAction): {
   return { input: formatInput(read.input), result: formatResult(read.result) };
 }
 
+const MAY_BE_PRIVATE = 'This may hold words that the assistant marked private.';
+
 function formatInput(input: ReadAction['input']): Contents {
   return match(input)
     .with({ kind: 'present' }, (present) => formatValue(present.value))
     .with({ kind: 'forgotten' }, () => toSentence('This was forgotten.'))
-    .with({ kind: 'private' }, () =>
-      toSentence('This may hold words that the assistant marked private.'),
-    )
+    .with({ kind: 'private' }, () => toSentence(MAY_BE_PRIVATE))
     .with({ kind: 'damaged' }, () => toSentence('This record is damaged.'))
     .exhaustive();
 }
@@ -75,6 +75,7 @@ function formatResult(result: ReadAction['result']): Contents {
   }
 
   return match(result)
+    .with({ kind: P.union('done', 'sent'), isPrivate: true }, () => toSentence(MAY_BE_PRIVATE))
     .with({ kind: 'done' }, (done) => formatValue(done.value))
     .with({ kind: 'sent' }, (sent) =>
       match(sent.outcome)
