@@ -113,6 +113,9 @@ export function buildGarden(parts: GardenParts) {
 
       return done(`The ${bed} bed is dug.`);
     },
+
+    // The result quotes only what the dig copied, and never the log line it wrote.
+    sources: (_output, touched) => touched.filter((subject) => subject.type !== 'garden.bed'),
   });
 
   const plant = kit.operation({

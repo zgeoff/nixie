@@ -628,6 +628,56 @@ test('it reports a subject as erased only once every event of it is erased', asy
   });
 });
 
+test('it reports a subject as erased after a seq only when one of its events was erased after it', async () => {
+  const ctx = await setupTest();
+
+  const subject = { type: 'notes.note', id: 'n-1' };
+  const by = { actorID: 'actor-a', atMs: 2 };
+
+  const writeNote = (eventID: string) =>
+    ctx.write((tx) =>
+      ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject,
+        payload: {},
+      }),
+    );
+
+  const readErasedAfter = (seq: number) => ctx.read((tx) => ctx.log.readIsErased(tx, subject, seq));
+
+  const written = await writeNote('e-1');
+
+  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
+
+  const firstErasedSeq = await ctx.read((tx) => ctx.log.readHeadSeq(tx));
+  const sinceWritten = await readErasedAfter(written.seq);
+
+  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
+
+  const sinceErased = await readErasedAfter(firstErasedSeq);
+
+  await writeNote('e-2');
+
+  const whileWrittenAgain = await readErasedAfter(written.seq);
+
+  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
+
+  expect({
+    sinceWritten,
+    sinceErased,
+    whileWrittenAgain,
+    sinceErasedAgain: await readErasedAfter(firstErasedSeq),
+  }).toStrictEqual({
+    sinceWritten: true,
+    sinceErased: false,
+    whileWrittenAgain: false,
+    sinceErasedAgain: true,
+  });
+});
+
 test('it refuses to read a payload or attachment under a key ring the log was not bound to', async () => {
   const ctx = await setupTest();
 

@@ -251,7 +251,13 @@ export interface ReadTx<S extends Scope> {
     eventIDs: readonly EventID[],
   ) => Promise<ReadonlyMap<EventID, PayloadOpened>>;
   readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
-  readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
+
+  // Whether every event of the subject is erased. With afterSeq, only when one of them was erased after
+  // that seq, so a caller can tell what it read since from what was already forgotten.
+  readonly readIsErased: (subject: SubjectRef, afterSeq?: number) => Promise<boolean>;
+
+  // The seq of the log's newest event, which a caller takes before a read to ask what was erased since.
+  readonly readHeadSeq: () => Promise<number>;
 
   // Those of this feature's own events whose words went because a result they quote grew too old, and
   // not because someone forgot it.

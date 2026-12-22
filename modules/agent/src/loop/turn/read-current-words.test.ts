@@ -158,6 +158,37 @@ test('it says that context failed to load when what it quotes is forgotten in th
   ]);
 });
 
+test('it keeps the context that quotes something forgotten before the reader read it', async () => {
+  const sources: ContextSource[] = [];
+
+  const ctx = await setupTest({ readContext: () => sources });
+
+  ctx.script({ text: 'Noted.' }, { text: 'Hello.' });
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.forget(secret);
+
+  sources.push(() =>
+    Promise.resolve([
+      {
+        title: 'Shed',
+        text: 'One message was forgotten. The beans are up.',
+        sources: [{ type: 'threads.message', id: secret }],
+      },
+    ]),
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect(ctx.requests[1]?.messages).toContainEqual({
+    role: 'user',
+    text: expect.stringContaining('## Shed\n\nOne message was forgotten. The beans are up.'),
+  });
+});
+
 test('it keeps no words of a tool result that quotes something forgotten before it is kept', async () => {
   const ctx = await setupTest({ bedSuffix: ' (code 4417)' });
 
@@ -262,11 +293,36 @@ test('it keeps the words of a tool result whose source was forgotten before the 
       isError: false,
       text: 'The north bed is dug.',
     },
-    sources: [
-      { type: 'garden.bed', id: expect.any(String) },
-      { type: 'threads.message', id: secret },
-    ],
+    sources: [{ type: 'threads.message', id: secret }],
   });
+});
+
+test('it keeps the words of a tool result whose source, forgotten before the tool read it, is forgotten again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+  );
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.forget(secret);
+
+  ctx.hooks.quotes = [{ type: 'threads.message', id: secret }];
+  ctx.hooks.acted = ctx.hold;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.waitForHold();
+  await ctx.forgetByName(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({ text: 'The north bed is dug.' });
 });
 
 test('it rebuilds a transcript with no word of a message that is forgotten as the step reads it back', async () => {

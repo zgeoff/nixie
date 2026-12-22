@@ -259,8 +259,9 @@ export interface EventLog {
   ) => Promise<ReadonlyMap<string, PayloadRead>>;
   readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
-  // True when the subject has events and every one of them is erased. Opens no payload.
-  readIsErased: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
+  // True when the subject has events and every one of them is erased. Opens no payload. With afterSeq,
+  // true only when one of them was erased after that seq, so it still had words then.
+  readIsErased: (tx: ReadTransaction, subject: SubjectRef, afterSeq?: number) => Promise<boolean>;
 
   // Who erased each event, by its event ID, from the log's own record of the erasure. An event
   // imported as erased has none.

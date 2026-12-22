@@ -11,6 +11,7 @@ import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findFreshStart } from './find-fresh-start.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readHasForgotten } from './read-has-forgotten.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import type { Moved, StepRun } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
@@ -21,7 +22,10 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
   const turn = collectOpenTurn(run.records)?.records ?? [];
   const inputs = collectUnmatchedInputs(turn).filter((record) => !record.erased);
 
-  const text = await run.ctx.read((tx) => readInputText(tx, inputs));
+  const read = await run.ctx.read(async (tx) => ({
+    text: await readInputText(tx, inputs),
+    startSeq: await tx.readHeadSeq(),
+  }));
 
   const opening = run.records.findLast(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -29,7 +33,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
 
   const query: ContextQuery = {
     threadID: run.thread.threadID,
-    text,
+    text: read.text,
     epoch: (opening ?? findFreshStart(run.records))?.eventID ?? 'start',
     ...collectGivenSources(run.records),
     contextWindow: run.runtime.model?.contextWindow ?? 0,
@@ -56,7 +60,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
       return;
     }
 
-    const current = await readCurrentBlocks(tx, blocks);
+    const current = await readCurrentBlocks(tx, blocks, read.startSeq);
 
     const sources = current.flatMap((block) => block.sources);
     const marks = current.flatMap((block) => block.marks ?? []);
@@ -156,15 +160,14 @@ async function readHasErased(
 async function readCurrentBlocks(
   tx: ReadTx<LoopScope>,
   blocks: readonly ContextBlock[],
+  startSeq: number,
 ): Promise<readonly ContextBlock[]> {
   const current: ContextBlock[] = [];
 
   for (const block of blocks) {
-    const erased = await Promise.all(block.sources.map((source) => tx.readIsErased(source)));
+    const hasForgotten = await readHasForgotten(tx, block.sources, startSeq);
 
-    const shown = erased.includes(true)
-      ? buildFailedBlocks('something it quotes was forgotten')
-      : [block];
+    const shown = hasForgotten ? buildFailedBlocks('something it quotes was forgotten') : [block];
 
     current.push(...shown);
   }
