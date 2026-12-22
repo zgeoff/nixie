@@ -84,6 +84,11 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       writeClaim(ktx, deps, marks, sendID),
     );
 
+    // Nothing asked the rules about it, so a send that waits for them still does.
+    if (claim === 'unchecked') {
+      return;
+    }
+
     // The rules were checked, so the send no longer waits for them, however long its attempt takes.
     deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
@@ -198,6 +203,9 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         backoffUntilMs.set(row.send_id, pickFaultRetryAt(nowMs, faults));
 
         await recordWaiting(row, error);
+
+        // The policy ran inside a write, so the store works again.
+        clearBroken(row.send_id);
       } else {
         backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
 

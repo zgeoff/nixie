@@ -11,6 +11,9 @@ import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 async function setupTest() {
   // The recipients whose mail the policy can't rule on now, and whether the store takes writes.
   const faults = { unruled: new Set<string | undefined>(), isDiskFull: false };
+
+  // Commits once, just before the next write.
+  const next: { commitFirst: (() => Promise<unknown>) | null } = { commitFirst: null };
   const mailInput = z.object({ to: z.string() });
 
   const kit = defineFeature<object>()({
@@ -72,8 +75,15 @@ async function setupTest() {
   const write = testHost.store.withWriteTransaction;
 
   Object.assign(testHost.store, {
-    withWriteTransaction: (work: Parameters<typeof write>[0]) =>
-      faults.isDiskFull ? Promise.reject(new Error('the disk is full')) : write(work),
+    withWriteTransaction: async (work: Parameters<typeof write>[0]) => {
+      const commitFirst = next.commitFirst;
+
+      next.commitFirst = null;
+
+      await commitFirst?.();
+
+      return faults.isDiskFull ? Promise.reject(new Error('the disk is full')) : write(work);
+    },
   });
 
   const owner = testHost.capability();
@@ -81,6 +91,7 @@ async function setupTest() {
   return {
     ...testHost,
     faults,
+    next,
     owner,
 
     // Queues a mail and returns once its first attempt was judged.
@@ -261,5 +272,58 @@ test('it lists the send worker while the store takes no write, and drops it once
   expect({ failing, after: await ctx.readFailing() }).toStrictEqual({
     failing: [{ worker: 'kernel.sends', times: 2, sinceMs: 30_000, reason: 'the disk is full' }],
     after: [],
+  });
+});
+
+test('it drops an old store error once the store works again, while the send still waits for its rules', async () => {
+  const ctx = await setupTest();
+
+  ctx.faults.unruled.add('fern@example.test');
+
+  const actionID = await ctx.mail('fern@example.test');
+
+  ctx.faults.isDiskFull = true;
+
+  await ctx.advance(30_000);
+  await ctx.advance(30_000);
+
+  ctx.faults.isDiskFull = false;
+
+  await ctx.advance(30_000);
+
+  const failing = await ctx.readFailing();
+
+  expect(failing).toStrictEqual([
+    {
+      worker: 'kernel.sends',
+      times: 2,
+      sinceMs: 0,
+      reason: 'the policy failed: the rules table was busy with [cut]',
+      send: { actionID, operation: 'courier.mail' },
+    },
+  ]);
+});
+
+test('it keeps a waiting send listed when a pause commits before its rules are checked again', async () => {
+  const ctx = await setupTest();
+
+  ctx.faults.unruled.add('fern@example.test');
+
+  const actionID = await ctx.mail('fern@example.test');
+
+  await ctx.advance(30_000);
+
+  ctx.next.commitFirst = () => ctx.owner.act('kernel.pause', {});
+
+  await ctx.advance(120_000);
+
+  const status = await ctx.owner.act('kernel.status', {});
+
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: {
+      holds: [{ subject: { type: 'kernel.everything' } }],
+      failing: [{ times: 2, send: { actionID } }],
+    },
   });
 });
