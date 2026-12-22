@@ -309,3 +309,38 @@ test('it repeats the news in a transcript that a forget rebuilt, apart from an o
     ],
   });
 });
+
+test('it erases the news that a rebuilt transcript repeats once the message it tells of is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.hooks.messageType = 'events';
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }, { text: 'Four.' });
+
+  const hi = await ctx.say('Hi.');
+
+  await ctx.settle();
+
+  const news = await ctx.tell('The gate code is 4821.');
+
+  await ctx.say('Open the gate.');
+  await ctx.settle();
+  await ctx.forget(hi);
+  await ctx.say('And now?');
+  await ctx.settle();
+
+  const before = await ctx.readRecordTexts();
+
+  await ctx.forget(news);
+
+  const after = await ctx.readRecordTexts();
+
+  await ctx.say('Is it shut?');
+  await ctx.settle();
+
+  expect({
+    before: before.filter((words) => words.includes('4821')).length,
+    after: after.filter((words) => words.includes('4821')),
+    rebuilt: ctx.readEvents(3),
+  }).toStrictEqual({ before: 2, after: [], rebuilt: [] });
+});

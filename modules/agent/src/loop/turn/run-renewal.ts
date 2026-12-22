@@ -1,8 +1,10 @@
-import type { JsonObject } from '@heynixie/kernel';
+import type { JsonObject, ReadTx } from '@heynixie/kernel';
 import type { ThreadMessage } from '../../types.ts';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
+import type { NewsItem } from '../render/render-news.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
@@ -15,6 +17,7 @@ import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { readCurrentWords } from './read-current-words.ts';
+import { toNewsWords } from './to-news-words.ts';
 import type { Moved, StepRun } from './types.ts';
 
 // Opens a new transcript with the thread's recent messages as the thread holds them now, so a
@@ -34,7 +37,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
 
-  const news = await readReplayedNews(run, recent[0]?.messageID);
+  const replayed = await readReplayedNews(run, recent[0]?.messageID);
 
   await run.ctx.write(async (tx) => {
     const current = await readCurrentWords(tx, recent);
@@ -43,10 +46,17 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
     const items = kept.map((message) => toHistoryItem(message, () => tx.newID()));
 
+    const news = await readCurrentNews(tx, replayed);
+
+    const newsSources = news.flatMap((item) => (item.source === undefined ? [] : [item.source]));
+
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },
-      payload: { messages: items, ...(news.length === 0 ? {} : { news }) },
-      references: sources.flatMap((target) => [
+      payload: {
+        messages: items,
+        ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
+      },
+      references: [...sources, ...newsSources].flatMap((target) => [
         { role: 'copies', target },
         { role: 'quotes', target },
       ]),
@@ -100,7 +110,7 @@ async function readThreadMessages(
 async function readReplayedNews(
   run: StepRun,
   oldestMessageID: string | undefined,
-): Promise<JsonObject[]> {
+): Promise<NewsItem[]> {
   const openTurnID = collectOpenTurn(run.records)?.turnID ?? null;
   const told = collectReplayedNews(run.records, oldestMessageID, openTurnID);
 
@@ -108,8 +118,7 @@ async function readReplayedNews(
 
   return told
     .flatMap((record) => pickNewsItems(opened.get(record.eventID), 'items'))
-    .filter((item) => !item.isLiveOnly)
-    .map((item) => ({ atMs: item.atMs, text: item.text }));
+    .filter((item) => !item.isLiveOnly);
 }
 
 // A delivered message gets its block ID now, from the host's ID source, so every request that
@@ -124,4 +133,24 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     ...pickDeviceFacts(message),
     ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
   };
+}
+
+// The items whose message still has its words. Ask in the transaction that copies them, since a forget
+// erases only copies already kept.
+async function readCurrentNews(
+  tx: ReadTx<LoopScope>,
+  items: readonly NewsItem[],
+): Promise<readonly NewsItem[]> {
+  const current: NewsItem[] = [];
+
+  for (const item of items) {
+    const source = item.source;
+    const isErased = source === undefined ? false : await tx.readIsErased(source);
+
+    if (!isErased) {
+      current.push(item);
+    }
+  }
+
+  return current;
 }

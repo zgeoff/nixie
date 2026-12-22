@@ -51,7 +51,7 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
         from: pickAuthor(message, reader.threadID),
         ...(message.from.kind === 'actor' || message.from.kind === 'user'
           ? {}
-          : { messageType: 'message' }),
+          : { messageType: hooks.messageType ?? 'message' }),
         text: wordValue(message, (operation) => reader.findOperation(operation)?.description),
         source: { type: 'threads.message', id: message.id },
         ...(message.from.kind === 'feature' ? { marks: hooks.marks ?? [] } : {}),

@@ -66,6 +66,9 @@ export interface GardenHooks {
 
   // The marks of what each message from the garden itself shows.
   marks?: readonly string[];
+
+  // The type that each message from the garden itself reads as, which is message when left out.
+  messageType?: string;
 }
 
 // The model that each step finds.

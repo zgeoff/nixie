@@ -7,6 +7,7 @@ import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { toNewsWords } from './to-news-words.ts';
 import type { StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
@@ -62,13 +63,12 @@ export async function writeNews(
     },
     payload: {
       tools,
-      items: news.items.map((item) => ({
-        atMs: item.atMs,
-        text: item.text,
-        isLiveOnly: item.isLiveOnly,
-      })),
+      items: news.items.map((item) => toNewsWords(item)),
     },
-    references: events.map((event) => ({ role: 'copies', target: event.source })),
+    references: events.flatMap((event) => [
+      { role: 'copies', target: event.source },
+      { role: 'quotes', target: event.source },
+    ]),
   });
 }
 
