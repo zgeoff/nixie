@@ -1,54 +1,54 @@
-import type { DeviceOperations } from '@heynixie/devices';
+import type { DeviceOperations, TokenSession } from '@heynixie/devices';
 import type { Capability } from '@heynixie/kernel';
 import type { CheckedSession, SessionPort } from '../types.ts';
 
 export interface SessionDeps {
-  // Bound to the http transport, for the caller before sign-in: it reaches enrol and check alone.
-  readonly signIn: Capability<Pick<DeviceOperations, 'devices.enrol' | 'devices.check'>>;
+  // Bound to the http transport, for the caller before sign-in: it reaches enrol alone.
+  readonly signIn: Capability<Pick<DeviceOperations, 'devices.enrol'>>;
 
   // Yours, so only you sign a session out.
   readonly you: Capability<Pick<DeviceOperations, 'devices.sign-out'>>;
 
-  // Records a live session's use outside any action, so a check leaves no noise in activity.
+  // Reads a token's session and records a live session's use, each outside any action, so a check
+  // leaves no noise in activity. Either throws once the host has stopped.
+  readonly readTokenSession: (token: string) => Promise<TokenSession>;
   readonly recordUse: (sessionID: string) => Promise<void>;
+
+  // Whether nixie has begun to stop, and still true once it has stopped.
+  readonly isStopping: () => boolean;
 }
 
 // Sessions on the devices feature. A stopped host answers stopped, so the transport keeps the
 // session and the client retries. Any other outcome is a wiring fault, such as a policy that asks
-// about a sign-in, and fails the check or throws.
+// about a sign-in, or a store that can't be read, and fails the check or throws.
 export function buildSessionPort(deps: SessionDeps): SessionPort {
   return {
     check: async (token) => {
-      const result = await deps.signIn.act('devices.check', { token });
-
-      if (result.kind === 'stopped') {
+      if (deps.isStopping()) {
         return { kind: 'stopped' };
       }
 
-      // A token the devices input refuses, such as one over its length, belongs to no session.
-      if (result.kind === 'invalid') {
-        return { kind: 'refused' };
+      let session: TokenSession;
+
+      try {
+        session = await deps.readTokenSession(token);
+      } catch (error) {
+        return toUnchecked(deps, 'reading the session failed', error);
       }
 
-      if (result.kind !== 'done') {
-        return { kind: 'failed', reason: `devices.check ended ${result.kind}` };
+      if (session.kind === 'refused') {
+        return session;
       }
 
-      if (result.value.kind === 'refused') {
-        return result.value;
-      }
-
-      const sessionID = result.value.sessionID;
-
-      if (result.value.isUseDue) {
-        const unrecorded = await recordSessionUse(deps, token, sessionID);
-
-        if (unrecorded !== null) {
-          return unrecorded;
+      if (session.isUseDue) {
+        try {
+          await deps.recordUse(session.sessionID);
+        } catch (error) {
+          return toUnchecked(deps, "recording the session's use failed", error);
         }
       }
 
-      return { kind: 'live', sessionID };
+      return { kind: 'live', sessionID: session.sessionID };
     },
     enrol: async (input) => {
       const result = await deps.signIn.act('devices.enrol', input);
@@ -83,27 +83,14 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
   };
 }
 
-// A use that can't be recorded answers stopped when the host has stopped, so the client keeps its
-// session and the next check records the use; the write gives no error a stop alone throws, so the
-// port asks the host again. Any other failure answers failed with its reason.
-async function recordSessionUse(
-  deps: SessionDeps,
-  token: string,
-  sessionID: string,
-): Promise<CheckedSession | null> {
-  try {
-    await deps.recordUse(sessionID);
-
-    return null;
-  } catch (error) {
-    const again = await deps.signIn.act('devices.check', { token });
-
-    if (again.kind === 'stopped') {
-      return { kind: 'stopped' };
-    }
-
-    const reason = error instanceof Error ? error.message : String(error);
-
-    return { kind: 'failed', reason: `recording the session's use failed: ${reason}` };
+// A read or a write that a stop cut off throws no error that names the stop, so the port asks whether
+// nixie is stopping. The client then keeps its session, and its next check records a use still due.
+function toUnchecked(deps: SessionDeps, what: string, error: unknown): CheckedSession {
+  if (deps.isStopping()) {
+    return { kind: 'stopped' };
   }
+
+  const reason = error instanceof Error ? error.message : String(error);
+
+  return { kind: 'failed', reason: `${what}: ${reason}` };
 }

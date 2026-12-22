@@ -1,5 +1,6 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
+import { buildTextDigest } from '../act/build-text-digest.ts';
 import { RESULT_EXPIRY_ACTOR } from '../act/constants.ts';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import type { OwnAction } from '../act/types.ts';
@@ -28,6 +29,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
   return {
     db: scope.owner.toTables(tx),
     nowMs: scope.nowMs,
+    fingerprint: (value) => buildTextDigest(scope.fingerprint, scope.feature, value),
     readPayload: (eventID) => openPayload(tx, scope, eventID),
     readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),

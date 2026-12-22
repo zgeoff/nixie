@@ -261,6 +261,9 @@ export interface ReadTx<S extends Scope> {
   readonly readSubjectState: (subject: SubjectRef) => Promise<SubjectState>;
   readonly nowMs: number;
 
+  // A keyed hex digest of the text, the same for the same text under this host's key ring.
+  readonly fingerprint: (value: string) => string;
+
   // Bytes derived from one of this feature's own events, such as search vectors. Another owner's
   // event throws.
   readonly derived: Pick<DerivedAttachments, 'read'>;
@@ -315,9 +318,6 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
     },
   ) => Promise<EventEnvelope>;
   readonly newID: () => string;
-
-  // A keyed hex digest of the text, the same for the same text under this host's key ring.
-  readonly fingerprint: (value: string) => string;
   readonly newSubject: <const Type extends S['subjects']>(
     type: Type,
   ) => { readonly type: Type; readonly id: SubjectID<Type> };

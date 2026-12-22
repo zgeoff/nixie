@@ -6,4 +6,4 @@ export {
 } from './constants.ts';
 
 export { devices } from './devices.ts';
-export type { DeviceOperations, Devices, DeviceScope } from './types.ts';
+export type { DeviceOperations, Devices, DeviceScope, TokenSession } from './types.ts';

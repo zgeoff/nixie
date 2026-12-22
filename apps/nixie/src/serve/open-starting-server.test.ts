@@ -2,11 +2,15 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemClock } from '@zgeoff/std';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makePreviewRelay } from '../loop/make-preview-relay.ts';
+import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openStartingServer } from './open-starting-server.ts';
 
@@ -17,16 +21,88 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  const clock = buildJourneyClock(Date.now());
+
   const opened = openStartingServer(
     { port: 0 },
-    { clock: systemClock, print: () => {}, previews: makePreviewRelay() },
+    { clock, print: () => {}, previews: makePreviewRelay() },
   );
 
   invariant(opened.kind === 'open', 'the server did not open');
   onTestFinished(() => opened.server.stop());
 
   return {
+    clock,
     attach: opened.attach,
+
+    // Serves the host, and counts the session checks that the server has had an answer to.
+    attachCounted: (nixie: NixieHost) => {
+      const checks = { answered: 0 };
+
+      opened.attach({
+        ...nixie,
+        sessions: {
+          ...nixie.sessions,
+          check: async (token) => {
+            const checked = await nixie.sessions.check(token);
+
+            checks.answered += 1;
+
+            return checked;
+          },
+        },
+      });
+
+      return checks;
+    },
+
+    // Signs a browser in, and holds its live stream open as an idle page does.
+    openIdlePage: async (nixie: NixieHost) => {
+      const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+      invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+      const enrolled = await nixie.sessions.enrol({
+        clientActionID: 'enrol-tablet',
+        code: issued.value.code,
+        deviceName: 'kitchen tablet',
+      });
+
+      invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+
+      const controller = new AbortController();
+
+      const client = buildNixieClient({
+        baseURL: opened.server.url,
+        fetch: (input, init) => fetch(input, init),
+        headers: {
+          [clientHeaderName]: 'idle-page',
+          authorization: `Bearer ${enrolled.token}`,
+        },
+      });
+
+      const stream = await client.follow({ previews: true }, { signal: controller.signal });
+
+      const seen: unknown[] = [];
+
+      const reading = toSettledResult(
+        (async () => {
+          for await (const event of stream) {
+            seen.push(event);
+          }
+        })(),
+      );
+
+      onTestFinished(async () => {
+        controller.abort();
+
+        await reading;
+      });
+
+      await waitFor(() => {
+        expect(seen).toHaveLength(1);
+      });
+    },
 
     // Starts nixie on an installed store, as a start does once every service is ready.
     startHost: async () => {
@@ -35,7 +111,7 @@ function setupTest() {
       const started = await startNixieHost(
         { ...installed, zone: 'UTC' },
         {
-          clock: systemClock,
+          clock,
           ids: systemIDs,
           onCommitHookError: (error) => {
             throw error;
@@ -80,4 +156,30 @@ test('it answers readiness as ready once the host joins', async () => {
   const health = await ctx.read('/health/ready');
 
   expect(health).toStrictEqual({ status: 200, body: '{"status":"ready"}' });
+});
+
+test('it adds nothing to the log while a page sits idle for 10 minutes of session checks', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startHost();
+
+  const checks = ctx.attachCounted(nixie);
+
+  await ctx.openIdlePage(nixie);
+
+  const headSeq = await nixie.host.readHeadSeq();
+
+  const first = checks.answered;
+
+  for (const step of Array.from({ length: 20 }, (_, index) => index + 1)) {
+    ctx.clock.advance(30_000);
+
+    await waitFor(() => {
+      expect(checks.answered).toBe(first + step);
+    });
+  }
+
+  const headSeqAfter = await nixie.host.readHeadSeq();
+
+  expect(headSeqAfter).toBe(headSeq);
 });

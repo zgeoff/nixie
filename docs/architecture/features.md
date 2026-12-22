@@ -221,7 +221,8 @@ kernel rolls back only those writes and hands the declined value to the caller.
 
 To bring outside input into a feature that has no operation for it, give the feature a write port,
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
-and records no action, so no capability and no model tool reaches it.
+and records no action, so no capability and no model tool reaches it. For a read that leaves no
+action, such as a session check, call a read port through `host.readPorts`.
 
 To send a message to another feature's thread, such as a reminder into the conversation, list
 `threads.messages.use` from `@heynixie/threads` in the feature's `uses`. Call its `deliver` in the

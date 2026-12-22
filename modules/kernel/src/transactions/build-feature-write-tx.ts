@@ -1,5 +1,4 @@
 import invariant from 'tiny-invariant';
-import { buildTextDigest } from '../act/build-text-digest.ts';
 import { isSubjectID } from '../authoring/field.ts';
 import type { WriteTransaction } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
@@ -41,7 +40,6 @@ export function buildFeatureWriteTx(
       });
     },
     newID: () => scope.ids.uuid(),
-    fingerprint: (value) => buildTextDigest(scope.fingerprint, scope.feature, value),
     newSubject: (type) => {
       refuseForeign(scope.feature, 'subject type', type);
 

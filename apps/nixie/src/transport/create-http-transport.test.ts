@@ -253,7 +253,7 @@ test('it answers 500 to a call whose session check failed, runs nothing, and pri
 
   const signedIn = await ctx.signIn('code-1');
 
-  ctx.sessions.fail('devices.check ended denied');
+  ctx.sessions.fail('reading the session failed: disk I/O error');
 
   const failure = await signedIn.client.operations
     .act({ operation: 'example.write', input: { text: 'hi' } })
@@ -266,7 +266,7 @@ test('it answers 500 to a call whose session check failed, runs nothing, and pri
   }).toStrictEqual({
     status: 500,
     acts: [],
-    printed: ['a session check failed: devices.check ended denied'],
+    printed: ['a session check failed: reading the session failed: disk I/O error'],
   });
 });
 
@@ -856,12 +856,12 @@ test('#live.follow keeps a stream open when its session check fails, and prints 
     expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
   });
 
-  ctx.sessions.fail('devices.check ended denied');
+  ctx.sessions.fail('reading the session failed: disk I/O error');
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
     expect({ printed: ctx.printed, error: live.state.error }).toStrictEqual({
-      printed: ['a session check failed: devices.check ended denied'],
+      printed: ['a session check failed: reading the session failed: disk I/O error'],
       error: null,
     });
   });

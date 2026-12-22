@@ -29,7 +29,6 @@ type HostCommandOperation = 'devices.issue-operator-code' | 'log.export';
 type NotYoursOperation =
   | HostCommandOperation
   | 'devices.enrol'
-  | 'devices.check'
   | 'tasks.send'
   | 'tasks.end'
   | 'kernel.withdraw';
@@ -223,8 +222,9 @@ async function startNixie(
 
   const signIn = host.capability(actors['sign-in'], capabilities.for('sign-in'), {
     transport: 'http',
-    inspection: true,
   });
+
+  let isStopping = false;
 
   return {
     kind: 'started',
@@ -242,6 +242,9 @@ async function startNixie(
             .for('you')
             .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
         ),
+        isStopping: () => isStopping,
+        readTokenSession: (token) =>
+          host.readPorts((wired) => nixie.built.signIn.readTokenSession(wired, token)),
         recordUse: (sessionID) =>
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
@@ -255,6 +258,8 @@ async function startNixie(
       },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
+        isStopping = true;
+
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop().catch((error: unknown) => {
           deps.stopNetwork();

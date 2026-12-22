@@ -1,5 +1,4 @@
 import type { Feature, FeatureKit, WiredPort, WiredReadPort } from '@heynixie/kernel';
-import type { buildCheckToken } from './operations/build-check-token.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
 import type { buildIssueOperatorCode } from './operations/build-issue-operator-code.ts';
@@ -58,14 +57,20 @@ export type DeviceOperations = {
   readonly 'devices.issue-code': ReturnType<typeof buildIssueCode>;
   readonly 'devices.issue-operator-code': ReturnType<typeof buildIssueOperatorCode>;
   readonly 'devices.enrol': ReturnType<typeof buildEnrol>;
-  readonly 'devices.check': ReturnType<typeof buildCheckToken>;
   readonly 'devices.list': ReturnType<typeof buildListSessions>;
   readonly 'devices.revoke': ReturnType<typeof buildRevoke>;
   readonly 'devices.sign-out': ReturnType<typeof buildSignOut>;
 };
 
+export type TokenSession =
+  | { readonly kind: 'live'; readonly sessionID: string; readonly isUseDue: boolean }
+  | { readonly kind: 'refused' };
+
 export interface Devices {
   readonly feature: Feature<DeviceScope, DeviceOperations>;
+
+  // The live session a token belongs to, read outside any action.
+  readonly readTokenSession: WiredReadPort<[token: string], TokenSession>;
 
   // Records a live session's use, at most once an hour, in the caller's transaction.
   readonly recordUse: WiredPort<[sessionID: string], void>;

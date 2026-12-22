@@ -1,11 +1,9 @@
 import { expect, test } from 'bun:test';
 import { devices } from '@heynixie/devices';
-import { EVENTS_OWNER } from '@heynixie/events';
-import type { Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildSessionPort } from './build-session-port.ts';
 
-async function setupTest(policy?: Policy) {
+async function setupTest() {
   const device = devices();
 
   const testHost = await startTestHost({
@@ -14,20 +12,23 @@ async function setupTest(policy?: Policy) {
       { id: 'owner', label: 'Owner' },
       { id: 'system/sign-in', label: 'sign-in' },
     ],
-    ...(policy === undefined ? {} : { policy }),
   });
 
   const owner = { id: 'owner', label: 'Owner' };
+  const stopping = { isStopping: false };
 
   const buildSessions = (recordUse: (sessionID: string) => Promise<void>) =>
     buildSessionPort({
       signIn: testHost.host.capability(
         { id: 'system/sign-in', label: 'sign-in' },
-        ['devices.enrol', 'devices.check'],
-        { transport: 'http', inspection: true },
+        ['devices.enrol'],
+        { transport: 'http' },
       ),
       you: testHost.host.capability(owner, ['devices.sign-out']),
+      readTokenSession: (token) =>
+        testHost.host.readPorts((wired) => device.readTokenSession(wired, token)),
       recordUse,
+      isStopping: () => stopping.isStopping,
     });
 
   return {
@@ -36,24 +37,19 @@ async function setupTest(policy?: Policy) {
     ),
     buildSessions,
     clock: testHost.clock,
-    readStartedActions: async () => {
-      const rows = await testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('clear')
-          .where('kind', '=', 'kernel.action-started')
-          .orderBy('seq')
-          .execute(),
-      );
-
-      return rows.map((row): unknown => JSON.parse(row.clear));
-    },
     listDevices: () => testHost.host.capability(owner, ['devices.list']).act('devices.list', {}),
     issueOperatorCode: () =>
       testHost.host
         .capability(owner, ['devices.issue-operator-code'])
         .act('devices.issue-operator-code', {}),
-    stop: () => testHost.host.stop(),
+    stop: () => {
+      stopping.isStopping = true;
+
+      return testHost.host.stop();
+    },
+
+    // Stops the host with nothing telling the port, so its next read throws.
+    breakReads: () => testHost.host.stop(),
   };
 }
 
@@ -115,16 +111,6 @@ test('it answers stopped for a check while the host is stopped', async () => {
   expect(checked).toStrictEqual({ kind: 'stopped' });
 });
 
-test('it fails a check that the policy denies, naming how it ended', async () => {
-  const ctx = await setupTest(() =>
-    Promise.resolve({ kind: 'deny', reason: { text: 'no sign-in today', credits: [] } }),
-  );
-
-  const checked = await ctx.sessions.check('any-token');
-
-  expect(checked).toStrictEqual({ kind: 'failed', reason: 'devices.check ended denied' });
-});
-
 test('it records the use of a session its check finds due', async () => {
   const ctx = await setupTest();
   const issued = await ctx.issueOperatorCode();
@@ -146,29 +132,6 @@ test('it records the use of a session its check finds due', async () => {
     kind: 'done',
     value: [{ lastUsedAtMs: enrolledAtMs + 60 * 60 * 1000 }],
   });
-});
-
-test('it marks each check routine, so activity leaves it out, and the enrolment not', async () => {
-  const ctx = await setupTest();
-  const issued = await ctx.issueOperatorCode();
-
-  const code = issued.kind === 'done' && issued.value.kind === 'issued' ? issued.value.code : '';
-
-  const enrolled = await ctx.sessions.enrol({ clientActionID: 'a-1', code, deviceName: 'Desk' });
-
-  const token = enrolled.kind === 'enrolled' ? enrolled.token : '';
-
-  await ctx.sessions.check(token);
-  await ctx.sessions.check('unknown-token');
-
-  const started = await ctx.readStartedActions();
-
-  expect(started).toStrictEqual([
-    expect.not.objectContaining({ routine: true }),
-    expect.not.objectContaining({ routine: true }),
-    expect.objectContaining({ operation: 'devices.check', routine: true }),
-    expect.objectContaining({ operation: 'devices.check', routine: true }),
-  ]);
 });
 
 test('it answers stopped to a check whose host stopped while recording its use', async () => {
@@ -232,9 +195,26 @@ test('it answers a code of spaces as an invalid code', async () => {
   expect(enrolled).toStrictEqual({ kind: 'invalid-code' });
 });
 
-test('it refuses a token longer than any session token', async () => {
+test.each([
+  ['nixie never issued', 'unknown-token'],
+  ['of spaces', '   '],
+  ['longer than any session token', 't'.repeat(201)],
+])('it refuses a token %s', async (_what, token) => {
   const ctx = await setupTest();
-  const checked = await ctx.sessions.check('t'.repeat(201));
+  const checked = await ctx.sessions.check(token);
 
   expect(checked).toStrictEqual({ kind: 'refused' });
+});
+
+test('it fails a check whose session could not be read, with the reason', async () => {
+  const ctx = await setupTest();
+
+  await ctx.breakReads();
+
+  const checked = await ctx.sessions.check('any-token');
+
+  expect(checked).toStrictEqual({
+    kind: 'failed',
+    reason: expect.stringMatching(/^reading the session failed: ./u),
+  });
 });

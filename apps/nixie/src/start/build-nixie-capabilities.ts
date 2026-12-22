@@ -140,6 +140,5 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Never reached by a signed-in client.
     'devices.enrol': ['sign-in'],
-    'devices.check': ['sign-in'],
   });
 }

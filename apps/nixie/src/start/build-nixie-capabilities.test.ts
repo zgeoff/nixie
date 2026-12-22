@@ -412,7 +412,6 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'devices.issue-operator-code',
     'log.export',
     'devices.enrol',
-    'devices.check',
   ]);
 });
 

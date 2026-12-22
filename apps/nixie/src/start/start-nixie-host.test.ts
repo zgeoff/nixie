@@ -216,7 +216,7 @@ test('it signs a browser in with the code the host command issued', async () => 
   expect(result).toMatchObject({ kind: 'enrolled', token: expect.any(String) });
 });
 
-test('it checks a signed-in session as live and leaves the check out of your activity', async () => {
+test('it checks a signed-in session as live, and an unknown token as refused, with nothing added to the log', async () => {
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
@@ -232,17 +232,34 @@ test('it checks a signed-in session as live and leaves the check out of your act
 
   invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
 
+  const headSeq = await nixie.host.readHeadSeq();
   const checked = await nixie.sessions.check(enrolled.token);
-  const activity = await nixie.you.act('kernel.activity', {});
+  const unknown = await nixie.sessions.check('unknown-token');
+  const headSeqAfter = await nixie.host.readHeadSeq();
 
-  invariant(activity.kind === 'done', 'activity did not read');
+  expect({ checked, unknown, headSeqAfter }).toStrictEqual({
+    checked: { kind: 'live', sessionID: enrolled.sessionID },
+    unknown: { kind: 'refused' },
+    headSeqAfter: headSeq,
+  });
+});
 
-  expect({
-    checked: checked.kind,
-    hasCheck: activity.value.records.some((record) => record.operation === 'devices.check'),
-  }).toStrictEqual({
-    checked: 'live',
-    hasCheck: false,
+test('it answers stopped to a check from the moment nixie begins to stop, and once it has stopped', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const stopping = nixie.stop();
+
+  const during = await nixie.sessions.check('any-token');
+
+  await stopping;
+
+  const after = await nixie.sessions.check('any-token');
+
+  expect({ during, after }).toStrictEqual({
+    during: { kind: 'stopped' },
+    after: { kind: 'stopped' },
   });
 });
 
