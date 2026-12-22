@@ -208,6 +208,9 @@ test('it runs the new guest script in a kept sandbox after a restart with anothe
     return read;
   });
 
+  // both hosts share a store, and the first one's clean-up removes it
+  await after.stop();
+
   expect({ texts, made: ctx.made.length }).toStrictEqual({
     texts: ['Who answers?', 'The old script answers.', 'And now?', 'The new script answers.'],
     made: 1,
