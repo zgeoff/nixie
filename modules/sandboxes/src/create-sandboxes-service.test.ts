@@ -127,6 +127,7 @@ function setupTest() {
     failures,
     listHeld,
     askHost: () => getHost().runWorker('sandboxes.host'),
+    pause: () => getHost().capability().act('kernel.pause', {}),
     countSlept: async () => {
       const payloads = await getHost().readKindPayloads(SANDBOX_KINDS.slept);
 
@@ -387,6 +388,22 @@ test('it starts while the sandbox host is down, refuses each use with the reason
     isNew: true,
     held: ['kind:1 awake'],
   });
+});
+
+test('it asks the sandbox host again while all of nixie is paused', async () => {
+  const ctx = setupTest();
+
+  ctx.late.isOn = true;
+  ctx.late.connect = () => Promise.resolve(ctx.fake.runtime);
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+
+  await ctx.pause();
+  await ctx.askHost();
+
+  const [opened] = await Promise.allSettled([runs.open()]);
+
+  expect(opened.status).toBe('fulfilled');
 });
 
 test('it makes no sandbox on a host that comes back without the network access a kind needs', async () => {
