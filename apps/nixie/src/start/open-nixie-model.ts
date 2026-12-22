@@ -1,9 +1,9 @@
 import { createSandboxHarness, makeBrokerSend } from '@heynixie/model-provider';
 import type { SendRequest } from '@heynixie/model-provider';
-import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
+import type { NixieRuntime } from '../types.ts';
 import type { NixieHostDeps } from './build-nixie.ts';
 import { readTrimmedFile } from './read-trimmed-file.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
@@ -16,11 +16,12 @@ export interface NixieSandboxImages {
 }
 
 export interface NixieModelPorts {
-  // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name.
+  // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name once
+  // its host answers.
   readonly openRuntime: (
     settings: NixieModelSettings,
     images: NixieSandboxImages,
-  ) => Promise<SandboxRuntime>;
+  ) => Promise<NixieRuntime>;
 
   // Reads the bundled program that sends each model request from its sandbox.
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;

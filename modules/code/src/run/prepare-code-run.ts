@@ -133,7 +133,9 @@ async function runWithinCallLimit(
     );
 
     if (outcome.kind === 'timed-out') {
-      writeRunFailure(plan, run, trace, new Error('it took more than 120 s'));
+      if (!signal.aborted) {
+        writeRunFailure(plan, run, trace, new Error('it took more than 120 s'));
+      }
 
       call.abort();
 

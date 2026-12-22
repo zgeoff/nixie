@@ -1,5 +1,6 @@
 import { renameSync } from 'node:fs';
 import { createFolderStorage } from '@heynixie/files';
+import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -28,6 +29,7 @@ import { makePreviewRelay } from './loop/make-preview-relay.ts';
 import { readOutage } from './outage/read-outage.ts';
 import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
+import type { NixieWorkerFailure } from './start/build-nixie.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { openCopiedHost } from './start/open-copied-host.ts';
@@ -323,6 +325,7 @@ async function runStart(
     return 1;
   }
 
+  const printWorkerFailure = makeWorkerWarnings(io.print);
   const alivePath = `${settings.dataPath}.alive`;
 
   const outage = await readOutage(alivePath, deps.clock.now());
@@ -332,9 +335,7 @@ async function runStart(
     deniedRanges: settings.deniedRanges,
     ...(outage === null ? {} : { outage }),
     onUpdate: previews.writeUpdate,
-    onWorkerFailure: (failure) => {
-      io.print(`worker warning: ${failure.worker}: ${failure.reason}`);
-    },
+    onWorkerFailure: printWorkerFailure,
     ...started.model,
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
@@ -450,6 +451,23 @@ async function openModel(
   } catch (error) {
     return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+// The worker that waits for the sandbox host may try for days, so each of its reasons prints once.
+function makeWorkerWarnings(print: CommandIO['print']): (failure: NixieWorkerFailure) => void {
+  const printedReasons = new Set<string>();
+
+  return (failure) => {
+    if (failure.worker === SANDBOX_HOST_WORKER) {
+      if (printedReasons.has(failure.reason)) {
+        return;
+      }
+
+      printedReasons.add(failure.reason);
+    }
+
+    print(`worker warning: ${failure.worker}: ${failure.reason}`);
+  };
 }
 
 function openHostSocket(

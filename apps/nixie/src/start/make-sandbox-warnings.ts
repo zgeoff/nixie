@@ -7,11 +7,14 @@ export interface SandboxWarnings {
   readonly warnCodeFailure: CodeOptions['onFailure'];
 }
 
+const LONGEST_LINE_CHARACTERS = 1000;
+
 // Tells the operator why a sandbox or a code run in one failed, in one line each, with every known
 // secret cut. The assistant and the pages never show the reason.
 export function makeSandboxWarnings(scrubText: (text: string) => string): SandboxWarnings {
   const warn = (text: string): void => {
-    console.warn(scrubText(`sandbox warning: ${text}`));
+    // Shortened last, because the scrub finds only a whole secret.
+    console.warn(scrubText(`sandbox warning: ${text}`).slice(0, LONGEST_LINE_CHARACTERS));
   };
 
   return {

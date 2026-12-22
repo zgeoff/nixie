@@ -1,6 +1,6 @@
 import type { ImpClient } from '@impz/client';
 import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
-import { isRecord } from '@zgeoff/std';
+import { isRecord, toExactOptional } from '@zgeoff/std';
 import type { ImpPort } from '../types.ts';
 
 export interface ImpConnection {
@@ -62,13 +62,13 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
         requireNotFound(error);
       }
     },
-    listImages: async () => {
-      const images = await client.images.list();
+    listImages: async (signal) => {
+      const images = await client.images.list(undefined, toExactOptional({ signal }));
 
       return images.map((image) => ({ name: image.name, digest: image.digest, ref: image.ref }));
     },
-    addImage: async (image) => {
-      await client.images.add({ ref: image.ref, name: image.name });
+    addImage: async (image, signal) => {
+      await client.images.add({ ref: image.ref, name: image.name }, toExactOptional({ signal }));
     },
     openExec: async (name, argv, options) => {
       const handle = await client.openExec(name, argv, {

@@ -1474,6 +1474,49 @@ test('it refuses a model whose impd token file is missing, naming the settings t
   });
 });
 
+test('it refuses a start with a token that impd refuses', async () => {
+  const ctx = setupTest();
+
+  const imp = await startFakeImp();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'another-garden-token');
+
+  const code = await ctx.run(['start'], { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused model: .+; check the NIXIE_MODEL, /u),
+  });
+});
+
+test('it starts while nothing answers at the impd address, and prints why it makes no sandbox', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'garden-impd-token');
+
+  const started = ctx.startUntilStopped(ctx.modelEnv);
+
+  await waitFor(() => {
+    expect(ctx.lines).toContainEqual(expect.stringMatching(/^worker warning: /u));
+  });
+
+  const code = await started.stop();
+
+  expect({ code, lines: ctx.lines.toSorted() }).toStrictEqual({
+    code: 0,
+    lines: [
+      `installed ${ctx.dataPath}`,
+      `running ${ctx.dataPath}`,
+      'stopped',
+      expect.stringMatching(/^worker warning: sandboxes\.host: ECONNREFUSED: /u),
+    ],
+  });
+});
+
 test('it refuses to start a store nobody installed before it reads the model settings files', async () => {
   const ctx = setupTest();
 

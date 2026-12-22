@@ -7,7 +7,6 @@ import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
-import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
@@ -18,6 +17,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
+import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
@@ -37,7 +37,7 @@ export interface NixieModelDeps {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
-  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: SandboxRuntime };
+  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
 type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
@@ -216,7 +216,7 @@ export function assembleNixieFeatures(
 // The one service runs the sandboxes of the model and of its code, so both name one runtime.
 function pickSandboxRuntime(
   options: Pick<NixieFeatureOptions, 'model' | 'codeRunner'>,
-): SandboxRuntime | null {
+): NixieRuntime | null {
   const forModel = options.model?.sandboxes?.runtime ?? null;
   const forCode = options.codeRunner?.runtime ?? null;
 

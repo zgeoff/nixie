@@ -1740,6 +1740,28 @@ test('it reports nothing when nixie stops during a create that then fails', asyn
   expect(ctx.failures.map((failure) => failure.doing)).not.toContain('create');
 });
 
+test("it fails an open with the runtime's error, and makes the next one, when the reporter throws", async () => {
+  const ctx = await setupTest();
+
+  ctx.reporter.onFailure = () => {
+    throw new Error('the report is lost');
+  };
+
+  ctx.fake.at = (moment) =>
+    moment === 'create' ? Promise.reject(new Error('the runtime is full')) : Promise.resolve();
+
+  const [refused] = await Promise.allSettled([ctx.getParts().press.runs.open()]);
+
+  ctx.fake.at = () => Promise.resolve();
+
+  await ctx.getParts().press.runs.open();
+
+  expect({
+    refused: refused.status === 'rejected' ? String(refused.reason) : 'opened',
+    held: ctx.fake.held.size,
+  }).toStrictEqual({ refused: 'Error: the runtime is full', held: 1 });
+});
+
 test('it never touches a sandbox that it has no note of', async () => {
   const ctx = await setupTest();
 

@@ -1,11 +1,11 @@
 import { code } from '@heynixie/code';
 import type { CodeOptions } from '@heynixie/code';
-import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { NixieRuntime } from '../types.ts';
 
 // Where the model's code runs: the runtime the sandboxes service makes each run's sandbox on, which
 // holds the code image under its name.
 export interface NixieCodeRunner {
-  readonly runtime: SandboxRuntime;
+  readonly runtime: NixieRuntime;
   readonly image: string;
 }
 

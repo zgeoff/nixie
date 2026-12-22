@@ -35,9 +35,3 @@ test.each([
 ])('it $title', (row) => {
   expect(buildFailureReason(row.error, row.held)).toBe(row.reason);
 });
-
-test('it keeps the first 500 characters of a long error', () => {
-  const reason = buildFailureReason(new Error('a'.repeat(600)), []);
-
-  expect(reason).toHaveLength(500);
-});

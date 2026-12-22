@@ -16,8 +16,11 @@ interface SandboxNotes {
   readonly readKeyRows: (kind: string, key: string) => Promise<readonly SandboxRow[]>;
 }
 
+// What a sandbox's life asks of the runtime.
+export type LifeRuntime = Omit<SandboxRuntime, 'networks'>;
+
 export interface SandboxLife {
-  readonly runtime: SandboxRuntime;
+  readonly runtime: LifeRuntime;
   readonly notes: SandboxNotes;
   readonly clock: Clock;
   readonly onFailure: (failure: SandboxFailure) => void;

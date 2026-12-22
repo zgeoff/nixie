@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import type { Service } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import type { Guest, NetworkAccess } from '@heynixie/sandbox';
+import type { Guest, NetworkAccess, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { SANDBOX_KINDS } from './constants.ts';
 import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
 import { createFakeRuntime } from './test-utils/index.ts';
-import type { DisposableSandboxes, PersistentSandboxes } from './types.ts';
+import type { DisposableSandboxes, PersistentSandboxes, SandboxFailure } from './types.ts';
 
 interface KindRow {
   readonly network: NetworkAccess;
@@ -21,6 +22,13 @@ interface KindRow {
 function setupTest() {
   const fake = createFakeRuntime();
   const settings = { image: 'kind:1' };
+  const failures: SandboxFailure[] = [];
+
+  // Whether nixie starts before the sandbox host answers, and what the host says when asked again.
+  const late: { isOn: boolean; connect: () => Promise<SandboxRuntime> } = {
+    isOn: false,
+    connect: () => Promise.reject(new Error('the host is still down')),
+  };
 
   // The sandboxes the runtime held each time a carry-over ran.
   const carriedWhile: string[][] = [];
@@ -87,7 +95,14 @@ function setupTest() {
   } = { host: null, service: null, feature: null };
 
   const startOn = async (feature: KindsFeature) => {
-    const service = sandboxes.create({ runtime: fake.runtime, onFailure: () => {} });
+    const service = sandboxes.create({
+      runtime: late.isOn
+        ? { reason: 'the host is down', connect: () => late.connect() }
+        : fake.runtime,
+      onFailure: (failure) => {
+        failures.push(failure);
+      },
+    });
 
     running.service = service;
     running.feature = feature;
@@ -108,7 +123,15 @@ function setupTest() {
     fake,
     settings,
     carriedWhile,
+    late,
+    failures,
     listHeld,
+    askHost: () => getHost().runWorker('sandboxes.host'),
+    countSlept: async () => {
+      const payloads = await getHost().readKindPayloads(SANDBOX_KINDS.slept);
+
+      return payloads.length;
+    },
     startDisposable: async (row: KindRow): Promise<DisposableSandboxes> => {
       const built = buildDisposable(row);
 
@@ -321,4 +344,131 @@ test.each<{ name: string; row: KindRow; lifetime: 'disposable' | 'persistent' }>
   const refusal = await ctx.readStartRefusal(entry.row, entry.lifetime);
 
   expect(refusal).toMatch(/needs the network access public/u);
+});
+
+test('it starts while the sandbox host is down, refuses each use with the reason, and holds no slot for it', async () => {
+  const ctx = setupTest();
+
+  ctx.late.isOn = true;
+
+  const runs = await ctx.startDisposable({ network: 'none', slots: 1 });
+  const settled = await Promise.allSettled([runs.open()]);
+
+  await Promise.allSettled([ctx.askHost()]);
+
+  settled.push(...(await Promise.allSettled([runs.open()])));
+
+  await waitFor(async () => {
+    const left = await ctx.readNotes();
+
+    expect(left).toStrictEqual([]);
+  });
+
+  ctx.late.connect = () => Promise.resolve(ctx.fake.runtime);
+
+  await ctx.askHost();
+
+  const opened = await runs.open();
+
+  expect({
+    refused: settled.map((open) => (open.status === 'rejected' ? String(open.reason) : 'opened')),
+    failures: ctx.failures.map((failure) => `${failure.doing} ${String(failure.error)}`),
+    isNew: opened.isNew,
+    held: ctx.listHeld(),
+  }).toStrictEqual({
+    refused: [
+      "RuntimeClosedError: the sandbox host can't be used yet: the host is down",
+      "RuntimeClosedError: the sandbox host can't be used yet: the host is still down",
+    ],
+    failures: [
+      "create RuntimeClosedError: the sandbox host can't be used yet: the host is down",
+      "create RuntimeClosedError: the sandbox host can't be used yet: the host is still down",
+    ],
+    isNew: true,
+    held: ['kind:1 awake'],
+  });
+});
+
+test('it makes no sandbox on a host that comes back without the network access a kind needs', async () => {
+  const ctx = setupTest();
+
+  ctx.late.isOn = true;
+  ctx.late.connect = () => Promise.resolve({ ...ctx.fake.runtime, networks: ['none'] });
+
+  const runs = await ctx.startDisposable({ network: 'public' });
+  const [asked] = await Promise.allSettled([ctx.askHost()]);
+  const [opened] = await Promise.allSettled([runs.open()]);
+
+  expect({
+    asked: asked.status === 'rejected' ? String(asked.reason) : 'answered',
+    opened: opened.status,
+    held: ctx.listHeld(),
+  }).toStrictEqual({
+    asked: expect.stringContaining('kinds.box needs the network access public'),
+    opened: 'rejected',
+    held: [],
+  });
+});
+
+test('it wakes a kept sandbox once the host is back, and notes no sleep for a wake it never asked for', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startPersistent({ network: 'none' });
+  const box = await first.open('k');
+
+  await box.close();
+
+  ctx.late.isOn = true;
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+  const [refused] = await Promise.allSettled([desk.open('k')]);
+  const sleptWhileDown = await ctx.countSlept();
+
+  ctx.late.connect = () => Promise.resolve(ctx.fake.runtime);
+
+  await ctx.askHost();
+
+  const woken = await desk.open('k');
+
+  expect({
+    refused: refused.status,
+    failures: ctx.failures.map((failure) => failure.doing),
+    sleptWhileDown,
+    woken: { sandboxID: woken.sandboxID, isNew: woken.isNew },
+  }).toStrictEqual({
+    refused: 'rejected',
+    failures: ['wake'],
+    sleptWhileDown: 1,
+    woken: { sandboxID: box.sandboxID, isNew: false },
+  });
+});
+
+test('it cleans up what an earlier nixie left only once the host is back', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startPersistent({ network: 'none' });
+
+  await first.open('k');
+
+  ctx.late.isOn = true;
+
+  await ctx.startPersistent({ network: 'none' });
+
+  const nextAtMs = await ctx.cleanUp();
+
+  const whileDown = ctx.listHeld();
+
+  ctx.late.connect = () => Promise.resolve(ctx.fake.runtime);
+
+  await ctx.askHost();
+  await ctx.cleanUp();
+
+  expect({ nextAtMs, whileDown, afterwards: ctx.listHeld(), failures: ctx.failures }).toStrictEqual(
+    {
+      nextAtMs: 30_000,
+      whileDown: ['kind:1 awake'],
+      afterwards: ['kind:1 asleep'],
+      failures: [],
+    },
+  );
 });

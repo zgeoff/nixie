@@ -11,7 +11,7 @@ import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
-import type { JourneyTurn } from './write-journey-model.ts';
+import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-served-journey-'));
@@ -461,5 +461,98 @@ test("it shows the model the owner name and wakes the idle conversation with the
     woke: [expect.stringMatching(/^It's 23:1\d\.$/u)],
     isWakeExplained: true,
     canEndSilently: true,
+  });
+});
+
+test('it starts while the sandbox host is down, shows what keeps failing, and answers the waiting message once the host is back', async () => {
+  const ctx = await setupTest();
+
+  const scripted = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The leeks went in.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const host = { isDown: true, tries: 0 };
+
+  const model: JourneyModel = {
+    ...scripted,
+    ports: {
+      ...scripted.ports,
+      openRuntime: (settings, images) =>
+        Promise.resolve({
+          reason: 'the host refused the connection',
+          connect: async () => {
+            host.tries += 1;
+
+            const runtime = await scripted.ports.openRuntime(settings, images);
+
+            if (host.isDown || 'connect' in runtime) {
+              throw new Error('the host refused the connection');
+            }
+
+            return runtime;
+          },
+        }),
+    },
+  };
+
+  const served = await ctx.start(0, { model });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const readTexts = async () => {
+    const read = await you.act('conversation.read', {});
+
+    return read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : [];
+  };
+
+  await you.act('conversation.post', { text: 'Which bed did I plant?' });
+
+  // Each advance ends the wait before one try.
+  await waitFor(() => {
+    ctx.clock.advance(1000);
+
+    expect(host.tries).toBeGreaterThan(2);
+  });
+
+  const failing = await waitFor(async () => {
+    const status = await you.act('kernel.status', {});
+
+    const shown = JSON.stringify(status);
+
+    expect(shown).toInclude('sandboxes.host');
+
+    return shown;
+  });
+
+  const whileDown = await readTexts();
+
+  host.isDown = false;
+
+  await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const texts = await readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  const answered = await readTexts();
+  const recovered = await you.act('kernel.status', {});
+
+  expect({
+    failing,
+    whileDown,
+    answered,
+    isStillFailing: JSON.stringify(recovered).includes('sandboxes.host'),
+    printed: served.lines.filter((line) => line.startsWith('worker warning: ')),
+  }).toStrictEqual({
+    failing: expect.stringContaining('the host refused the connection'),
+    whileDown: ['Which bed did I plant?'],
+    answered: ['Which bed did I plant?', 'The leeks went in.'],
+    isStillFailing: false,
+    printed: ['worker warning: sandboxes.host: the host refused the connection'],
   });
 });

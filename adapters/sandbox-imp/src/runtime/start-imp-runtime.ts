@@ -1,7 +1,7 @@
 import type { RuntimeSpec, SandboxRuntime } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT, requireSandboxSpec } from '@heynixie/sandbox';
 import { P, match } from 'ts-pattern';
-import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL } from '../constants.ts';
+import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL, START_CALL_LIMIT_MS } from '../constants.ts';
 import { addPinnedImage } from '../sandbox/add-pinned-image.ts';
 import type { PinnedImage } from '../sandbox/add-pinned-image.ts';
 import { buildImpGuest } from '../sandbox/build-imp-guest.ts';
@@ -16,13 +16,16 @@ export interface ImpRuntimeOptions {
 
   // The images that the sandboxes run, each under the name that a sandbox kind gives.
   readonly images: readonly PinnedImage[];
+
+  // Ends the start, such as when nixie stops during it.
+  readonly signal?: AbortSignal;
 }
 
 // impd's imps as a sandbox runtime. An answer reaches the guest through a reverse forward to a
 // server on this host's loopback. impd ends the forward whenever it sleeps the imp, idle ones on
 // its own, so each process in the guest opens it again first.
 export async function startImpRuntime(options: ImpRuntimeOptions): Promise<SandboxRuntime> {
-  const features = await options.port.readFeatures();
+  const features = await options.port.readFeatures(startCallLimit(options.signal));
 
   // Without enforced egress, a guest that may hold the user's words reaches the network.
   if (!features.isEgressEnforced) {
@@ -37,7 +40,10 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
   }
 
   for (const image of options.images) {
-    await addPinnedImage(options.port, image);
+    await addPinnedImage(options.port, image, {
+      list: startCallLimit(options.signal),
+      add: options.signal,
+    });
   }
 
   const networks = pickNetworks(features);
@@ -110,6 +116,12 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
       await options.port.removeImp(name);
     },
   };
+}
+
+function startCallLimit(signal: AbortSignal | undefined): AbortSignal {
+  const limit = AbortSignal.timeout(START_CALL_LIMIT_MS);
+
+  return signal === undefined ? limit : AbortSignal.any([limit, signal]);
 }
 
 // The service refuses at start a kind that needs a network the runtime lacks, or public network

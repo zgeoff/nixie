@@ -540,7 +540,7 @@ test('it refuses to start on an impd that does not enforce egress, naming the fe
   );
 });
 
-test('it refuses to start on an impd that does not answer', async () => {
+test('it does not start on an impd that is not serving', async () => {
   const ctx = await setupTest({});
 
   ctx.imp.impd.fail('system/info', { status: 503, body: {} });

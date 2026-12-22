@@ -1,11 +1,9 @@
-const REASON_CHARACTERS = 500;
 const CUT = '[cut]';
 
 // Why the run broke, for the operator's log, without what the error quotes of the held texts: the
 // program and what it printed.
 export function buildFailureReason(error: unknown, held: readonly string[]): string {
-  const whole = error instanceof Error ? error.message : String(error);
-  const reason = whole.slice(0, REASON_CHARACTERS);
+  const reason = error instanceof Error ? error.message : String(error);
   const cuts = [...collectPieces(reason, held), ...collectShortLines(reason, held)];
 
   return Array.from({ length: reason.length }, (_, at) => {

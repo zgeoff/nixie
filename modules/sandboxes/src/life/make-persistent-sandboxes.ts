@@ -1,6 +1,7 @@
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { OpenOptions, OpenSandbox, PersistentKind } from '../types.ts';
+import { RuntimeClosedError } from './create-runtime-gate.ts';
 import { createSandbox } from './create-sandbox.ts';
 import type { CreatedSandbox } from './create-sandbox.ts';
 import { removeSandbox } from './remove-sandbox.ts';
@@ -8,6 +9,7 @@ import { sleepSandbox } from './sleep-sandbox.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 import { watchRuntime } from './watch-runtime.ts';
+import { writeFailure } from './write-failure.ts';
 
 export interface PersistentLife {
   readonly open: (key: string, options?: OpenOptions) => Promise<OpenSandbox>;
@@ -339,8 +341,12 @@ async function wakeSandbox(
 
     return guest;
   } catch (error) {
-    // A runtime may wake the sandbox before the open fails, or after it was given up.
-    request.sleepUnheld(current.id, waking);
+    // A runtime may wake the sandbox before the open fails, or after it was given up. One that was
+    // never asked left it as it was.
+    if (!(error instanceof RuntimeClosedError)) {
+      request.sleepUnheld(current.id, waking);
+    }
+
     throw error;
   }
 }
@@ -397,7 +403,7 @@ async function sleepClosed(life: SandboxLife, id: string): Promise<void> {
     await sleepSandbox(life, id);
   } catch (error) {
     // It stays awake, which costs only memory.
-    life.onFailure({ sandboxID: id, doing: 'sleep', error });
+    writeFailure(life, { sandboxID: id, doing: 'sleep', error });
   } finally {
     life.live.delete(id);
   }

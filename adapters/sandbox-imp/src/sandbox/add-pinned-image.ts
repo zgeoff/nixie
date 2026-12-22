@@ -6,20 +6,32 @@ export interface PinnedImage {
   readonly ref: string;
 }
 
+export interface AddImageSignals {
+  // Ends the read of what impd holds, which impd answers at once.
+  readonly list: AbortSignal;
+
+  // Ends the add, for which impd may pull the image. Left out, only impd's client limits it.
+  readonly add?: AbortSignal | undefined;
+}
+
 // Makes impd hold the image under its name, at the reference's digest.
-export async function addPinnedImage(port: ImpPort, image: PinnedImage): Promise<void> {
+export async function addPinnedImage(
+  port: ImpPort,
+  image: PinnedImage,
+  signals?: AddImageSignals,
+): Promise<void> {
   const digest = findPinnedDigest(image.ref);
 
   if (digest === undefined) {
     throw new Error(`the image ${image.name} is not pinned by digest: ${image.ref}`);
   }
 
-  const images = await port.listImages();
+  const images = await port.listImages(signals?.list);
 
   const held = images.find((row) => row.name === image.name);
 
   if (held === undefined) {
-    await createImpImage(port, { name: image.name, digest, ref: image.ref });
+    await createImpImage(port, { name: image.name, digest, ref: image.ref }, signals?.add);
 
     return;
   }
@@ -37,9 +49,13 @@ function findPinnedDigest(ref: string): string | undefined {
 
 // impd's refusal names neither the image nor the reference, so the host owner could not tell which
 // image to add.
-async function createImpImage(port: ImpPort, image: Parameters<ImpPort['addImage']>[0]) {
+async function createImpImage(
+  port: ImpPort,
+  image: Parameters<ImpPort['addImage']>[0],
+  signal: AbortSignal | undefined,
+) {
   try {
-    await port.addImage(image);
+    await port.addImage(image, signal);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 
