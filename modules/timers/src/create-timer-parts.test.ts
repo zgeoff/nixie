@@ -831,7 +831,17 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
 });
 
 test('it backs off a handler that awaits a fetch while it writes, still delivers others in the same round, and reports the refused write', async () => {
-  const server = Bun.serve({ port: 0, routes: { '/': new Response('ok') } });
+  const laterDelivery = Promise.withResolvers<null>();
+
+  // Answers only once the round has moved on, so the reply never comes before the refusal.
+  const server = Bun.serve({
+    port: 0,
+    fetch: async () => {
+      await laterDelivery.promise;
+
+      return new Response('ok');
+    },
+  });
 
   onTestFinished(() => server.stop(true));
 
@@ -841,7 +851,11 @@ test('it backs off a handler that awaits a fetch while it writes, still delivers
 
       return recordDelivery(tx, due);
     },
-    lawn: recordDelivery,
+    lawn: (tx, due) => {
+      laterDelivery.resolve(null);
+
+      return recordDelivery(tx, due);
+    },
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });

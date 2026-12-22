@@ -150,9 +150,9 @@ export interface CopyRequest {
 }
 
 export interface Store {
-  // Commits when work resolves, then runs its hooks; rolls back and rethrows when it rejects, or at
-  // once with OutsideWaitError when it waits outside the database. Every handle refuses work after
-  // its transaction ends. Refuses a call inside another transaction; use a commit hook.
+  // Commits when work resolves, then runs its hooks; rolls back and rethrows when it rejects, or with
+  // OutsideWaitError when the store sees it wait outside the database. Every handle refuses work
+  // after its transaction ends. Refuses a call inside another transaction; use a commit hook.
   readonly withWriteTransaction: <T>(work: (tx: WriteTransaction) => Promise<T>) => Promise<T>;
 
   // Refuses every write inside work.
