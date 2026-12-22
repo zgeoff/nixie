@@ -84,9 +84,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
-- Find a page element by its role and accessible name, and wait for what a user would see next with
-  `browser snapshot --until-text`. Wait for a fixed time only to show that nothing happens, such as
-  a paused task that doesn't start.
+- Find a page element by its role and accessible name, or by its text where a map says so. Wait for
+  what a user would see next with `browser snapshot --until-text`. Wait for a fixed time only to
+  show that nothing happens, such as a paused task that doesn't start.
 - Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`. Add
   `--reset` to clear the browser's cookies, storage and tabs first. Skip it only to drive the enrol
   form, as the [sign-in map](references/feature-sign-in.md) says.
@@ -108,9 +108,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   the item's short ID:
   `db query "select kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where short_id = '<short ID>'"`.
   An erased event keeps its row and loses its payload, which held the text.
-- `model received` counts every request since `up`. To check that a forgotten text stays out of
-  later requests, count the requests that hold it just before the forget, and again after the next
-  turn. Expect the same count.
+- To check that a forgotten text stays out of later requests, use a text that no other check sends,
+  so only your own requests change the count. Count the requests that hold it with `model received`
+  just before the forget, and again after the next turn. Expect the same count, because
+  `model received` counts every request since `up`.
 - Click an entry or one of several buttons with the same name by its ref, from the last
   `browser snapshot`: `browser click --ref <ref>`.
 

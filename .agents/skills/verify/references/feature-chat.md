@@ -8,15 +8,15 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: while a turn runs, a collapsed group such as "Used 1 tool" stands above the reply.
-- stop: while a turn runs, the button "Stop" stands beside "Send", on a page you open partway
-  through the turn too. A stopped turn says "You stopped this turn."
+- stop: while a turn runs, the button "Stop" stands beside "Send". A page that you open partway
+  through the turn shows it too. A stopped turn says "You stopped this turn."
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Stop" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
   an alert with the button "Retry" stands above the composer.
-- forget: each message and reply has a "Forget" button. It tells you what text stays, and asks you
-  to confirm with "Forget for good" or "Keep". A forgotten message stays in the list as "—
-  forgotten".
+- forget: each message and reply has a "Forget" button. When you press it, nixie says what text
+  stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
+  as "— forgotten".
 - start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
