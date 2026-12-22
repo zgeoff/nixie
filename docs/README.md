@@ -1,5 +1,7 @@
 # nixie documentation
 
+- [Glossary](glossary.md): what cleared, erased, forgotten and fresh each do to the user's messages.
+
 ## Architecture
 
 - [Features and operations](architecture/features.md): the layers, what an operation declares, and a
