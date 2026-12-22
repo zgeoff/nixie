@@ -1,10 +1,10 @@
 # The transcript comparison
 
 The transcript comparison checks that v2 sends the model what v1 sent, apart from the differences
-the repo's owner accepted. One scripted conversation runs through both. Its replies, clock and IDs
-are fixed, and its text is invented. Its steps cover pictures, a pasted text, a late answer, a
-question the user puts off, a task, a search, a reminder, a forgotten message and a compaction. The
-package is `migration/v1-comparison`.
+the repo's owner accepted. One scripted conversation runs through both. Its replies are fixed, and
+its text is invented. Its steps cover pictures, a pasted text, a late answer, a question the user
+puts off, a task, a search, a reminder, a forgotten message and a compaction. The package is
+`migration/v1-comparison`.
 
 ## What it compares
 
@@ -54,7 +54,7 @@ The comparison fails in three cases:
   remove the entry, or fix v2.
 
 When a step of the build is done, add it to `doneSteps`. Add a difference to the list only after the
-repo's owner accepts it. A difference that traces to no decision is a defect in v2.
+repo's owner accepts it. A difference that has none of the reasons above is a defect in v2.
 
 ## v1's half
 

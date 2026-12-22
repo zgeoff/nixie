@@ -7,14 +7,14 @@
 
 ## Decision
 
-A core-tier agent package holds the model loop and the contracts that many features implement and
-the loop consumes: context sources, tool instructions and the harness contract. The loop is the
-agent's own. A feature lists the agent in its uses to have a model run its threads. The threads
-service, a core-tier package beneath the agent, owns the threads, delivers every message to them and
-wakes them, so a thread can also run with no model. Each harness is an adapter that implements the
-harness contract, and a distribution plugs in the ones it wants. Tool definitions come from the
-operations, dispatch goes through a capability, and the layer holds no roles. Tool instructions name
-operations, never tool names, because
+A core-tier agent package holds the model loop and the contracts the loop consumes: context sources,
+tool instructions and the harness contract. A feature, an adapter or the distribution implements
+each one. The loop is the agent's own. A feature lists the agent in its uses to have a model run its
+threads. The threads service, a core-tier package beneath the agent, owns the threads, delivers
+every message to them and wakes them, so a thread can also run with no model. The harness is an
+adapter that implements the harness contract, and a distribution plugs in the one it wants. Tool
+definitions come from the operations, dispatch goes through a capability, and the layer holds no
+roles. Tool instructions name operations, never tool names, because
 [each distribution chooses the tools the model sees](0070-a-distribution-chooses-the-model-tools.md).
 
 ## Why

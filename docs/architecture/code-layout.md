@@ -21,9 +21,9 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 Find what each package may import under [Edges](#edges).
 
 A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
-helpers, which only tests and other test helpers may import. `./import` holds a package's part of
-the v1 import, which the import extensions in `migration/` call. `./extension` is a migration
-package's import extension, and `./guest-main` is the entry that runs inside a sandbox.
+helpers, which only tests and other test helpers may import. `./import` holds what the import
+extensions in `migration/` call to write a package's records. `./extension` is a migration package's
+import extension, and `./guest-main` is the entry that runs inside a sandbox.
 
 <!-- generated:packages -->
 
