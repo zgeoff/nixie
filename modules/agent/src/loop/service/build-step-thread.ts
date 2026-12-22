@@ -23,9 +23,6 @@ export interface StepThreadParts {
   readonly readShortID: ShortIDs['readShortID'];
   readonly start: ProcessStart;
   readonly knownTurns: Map<string, KnownTurn>;
-
-  // The messages that no step had taken as this one began.
-  readonly unreadIDs: ReadonlySet<string>;
 }
 
 // What a use comes to when nobody waits for its action any more.
@@ -204,7 +201,6 @@ export function buildStepThread<S extends Scope>(
 
         return { operation: listing.operation, result, shortID };
       },
-      wasUnread: (messageID) => parts.unreadIDs.has(messageID),
       isInterrupted: () => step.interrupted.aborted,
       readUnread: async () => {
         const unread = await step.unread();

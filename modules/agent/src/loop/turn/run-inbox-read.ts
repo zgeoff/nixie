@@ -63,6 +63,10 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
   }
 
   const turnID = await run.ctx.write(async (tx) => {
+    if (run.thread.step?.isInterrupted() === true) {
+      return null;
+    }
+
     const id = tx.newID();
 
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
@@ -79,6 +83,10 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
     return id;
   });
+
+  if (turnID === null) {
+    return 'wait';
+  }
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
 

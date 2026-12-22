@@ -21,11 +21,13 @@ export async function runUnreadJoin(
   const hasWords = unread.some((message) => message.text !== null);
 
   return run.ctx.write(async (tx) => {
-    // The user may have started afresh since the turn's records were read, and then these messages
-    // are for the next transcript.
+    // The user may have started afresh or interrupted the turn since its records were read, and then
+    // these messages are for the next one.
     const records = await readThreadRecords(tx, run.thread.threadID);
 
-    if (hasStartedFresh(collectOpenTurn(records)?.records ?? [])) {
+    const turn = collectOpenTurn(records)?.records ?? [];
+
+    if (hasStartedFresh(turn) || turn.some((record) => record.kind === 'interrupt')) {
       return true;
     }
 

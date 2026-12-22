@@ -194,8 +194,9 @@ export interface Step<S extends Scope = AnyScope> {
   // kept.
   readonly stopped: AbortSignal;
 
-  // The user wants this turn over, and the run goes on: end the turn, and the thread waits for its
-  // next message. It also aborts once the step returns, so a runner that kept the step hears it.
+  // The user wants this turn over, and the run goes on: end the turn and return. A step hears one
+  // interrupt, so leave each message that came since for the next step, which hears its own. It also
+  // aborts once the step returns, so a runner that kept the step hears it.
   readonly interrupted: AbortSignal;
 }
 

@@ -59,10 +59,8 @@ export interface KeyedUse {
 // What a step of the threads service gives the loop. A thread without one is polled through its own
 // ports instead.
 export interface ThreadStep {
-  // Whether the message was unread as the step began. The step has to take each such one.
-  readonly wasUnread: (messageID: string) => boolean;
-
-  // The user ended the turn that this step ran.
+  // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
+  // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
   readonly readUnread: () => Promise<readonly UnreadMessage[]>;
   readonly readPast: (

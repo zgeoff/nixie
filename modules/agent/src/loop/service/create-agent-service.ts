@@ -82,8 +82,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           sources: await options.readContext(wired, feature, threadID),
         }));
 
-        const unread = await step.unread();
-
         const reader: MessageReader = { threadID, findOperation: context.findOperation };
 
         const ctx: WorkContext = {
@@ -137,7 +135,6 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           readShortID: context.shortIDs.readShortID,
           start: processStart,
           knownTurns,
-          unreadIDs: new Set(unread.map((message) => message.id)),
         });
 
         const ended = await runUntilHeard({

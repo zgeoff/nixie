@@ -11,12 +11,8 @@ import { writeNews } from './write-news.ts';
 export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Moved> {
   const unread = await step.readUnread();
 
-  const isInterrupted = step.isInterrupted();
-
   const plan = pickUnread(unread, {
     nowMs: run.ctx.atMs,
-    wasUnread: step.wasUnread,
-    isInterrupted,
     hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
   });
 
@@ -25,10 +21,14 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
   }
 
   if (plan.kind !== 'open') {
-    return isInterrupted ? 'wait' : writeWakeTurn(run);
+    return writeWakeTurn(run);
   }
 
   const turnID = await run.ctx.write(async (tx) => {
+    if (step.isInterrupted()) {
+      return null;
+    }
+
     const id = tx.newID();
 
     await step.take(tx.wired, plan.messages);
@@ -41,6 +41,10 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
 
     return id;
   });
+
+  if (turnID === null) {
+    return 'wait';
+  }
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
 

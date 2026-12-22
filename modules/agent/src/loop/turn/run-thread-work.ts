@@ -180,6 +180,11 @@ export async function runThreadWork(
     }
 
     if (moved === 'wait') {
+      // An interrupted step opens no turn, so the next one looks at once at what came since.
+      if (step.kind !== 'wait' && threadStep?.isInterrupted() === true) {
+        return { nextAtMs: read.nowMs, hasMoved: count > 0 };
+      }
+
       const nextAtMs =
         step.kind === 'wait' ? step.untilMs : pickIdleWakeAtMs(read.records, thread.idleWake);
 
@@ -362,6 +367,10 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 async function runIdle(run: StepRun): Promise<Moved> {
   const idleWake = run.thread.idleWake;
   const threadStep = run.thread.step;
+
+  if (threadStep?.isInterrupted() === true) {
+    return 'wait';
+  }
 
   const runInbox = () =>
     threadStep === undefined ? runInboxRead(run) : runUnreadTurn(run, threadStep);

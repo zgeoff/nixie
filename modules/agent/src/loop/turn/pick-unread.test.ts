@@ -18,8 +18,6 @@ function setupTest() {
     }),
     facts: {
       nowMs: 100,
-      wasUnread: (messageID: string) => messageID.startsWith('old'),
-      isInterrupted: false,
       hasPendingWake: false,
     },
   };
@@ -50,16 +48,4 @@ test('it takes a message with no words left, which opens no turn', () => {
     kind: 'take',
     messages: [empty],
   });
-});
-
-test('it leaves what came during an interrupted step to the next one, unless a message waited before it', () => {
-  const ctx = setupTest();
-  const facts = { ...ctx.facts, isInterrupted: true };
-  const later = [ctx.build('new-1', 0)];
-  const waited = [ctx.build('old-1', 0), ctx.build('new-1', 0)];
-
-  expect([pickUnread(later, facts), pickUnread(waited, facts)]).toStrictEqual([
-    { kind: 'leave' },
-    { kind: 'open', messages: waited },
-  ]);
 });

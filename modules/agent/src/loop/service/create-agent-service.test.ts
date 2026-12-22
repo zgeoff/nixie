@@ -545,6 +545,158 @@ test('it interrupts a turn that opened just after another was interrupted', asyn
   expect(log).toStrictEqual(['turn interrupted', 'turn interrupted']);
 });
 
+test('it retries the turn of a message sent just after an interrupt', async () => {
+  const ctx = await setupTest();
+
+  const busy = { fail: { error: 'overloaded', detail: 'busy' } } as const;
+
+  ctx.script(busy, busy, { text: 'Second, then.' });
+
+  await ctx.say('First.');
+  await ctx.settle();
+  await Promise.all([ctx.interrupt(), ctx.say('Second.')]);
+  await ctx.settle();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted', 'said: Second, then.', 'turn finished']);
+});
+
+test('it interrupts the turn of a message sent just after an interrupt', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'busy' } },
+    { text: 'Two', gate: new Promise(() => {}) },
+  );
+
+  await ctx.say('First.');
+  await ctx.settle();
+  await Promise.all([ctx.interrupt(), ctx.say('Second.')]);
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted', 'turn interrupted']);
+});
+
+test('it answers a message sent just after an interrupt that comes as the turn picks its next step', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Hello.' });
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.hooks.choosing = async () => {
+    if (ctx.dug.length === 1) {
+      reached.resolve();
+
+      await queued.promise;
+    }
+  };
+
+  await ctx.say('Dig the north bed.');
+
+  await reached.promise;
+
+  // The model is read in a transaction, so both writes wait for it and commit just after.
+  const written = Promise.all([ctx.interrupt(), ctx.say('Hi.')]);
+
+  queued.resolve();
+
+  await written;
+
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn interrupted', 'said: Hello.', 'turn finished']);
+});
+
+test('it interrupts the turn of a message that an interrupted step read and did not take', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One', gate: new Promise(() => {}) });
+
+  ctx.hooks.reading = async () => {
+    delete ctx.hooks.reading;
+
+    await ctx.interrupt();
+  };
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    count: 1,
+    log: ['turn interrupted'],
+  });
+});
+
+test('it opens the turn of an idle wake that was queued as the user interrupted', async () => {
+  const rendered = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    idleWake: {
+      afterMs: 1000,
+      renderText: () => {
+        rendered.resolve();
+
+        return 'It is quiet.';
+      },
+    },
+  });
+
+  ctx.script({ text: 'Hello.' }, { calls: [{ name: 'turn_end_silently', input: {} }] });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  // The wake is still in its transaction, so the interrupt commits just after it.
+  await rendered.promise;
+
+  await ctx.interrupt();
+  await ctx.settle();
+
+  expect(ctx.readWords(1).at(-1)).toBe('It is quiet.');
+});
+
+test('it wakes a thread that sat idle since the user interrupted its turn', async () => {
+  const ctx = await setupTest({
+    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+  });
+
+  ctx.script(
+    { text: 'One', gate: new Promise(() => {}) },
+    { calls: [{ name: 'turn_end_silently', input: {} }] },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
+    last: 'It is quiet.',
+    log: ['turn interrupted', 'turn finished'],
+  });
+});
+
 test('it aborts the model request of a stopped run, and two stopped ones never hold up a third', async () => {
   const ctx = await setupTest({ slots: 2 });
 

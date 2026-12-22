@@ -9,8 +9,6 @@ export async function runFreshUnread(run: StepRun, step: ThreadStep): Promise<bo
 
   const plan = pickUnread(unread, {
     nowMs: run.ctx.atMs,
-    wasUnread: step.wasUnread,
-    isInterrupted: false,
     hasPendingWake: false,
   });
 

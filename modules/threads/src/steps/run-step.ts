@@ -209,19 +209,15 @@ export async function runStep(
 
   const unreadBefore = await readWakingIDs(ctx, threadID);
 
-  let next: { readonly nextAtMs: number } | void;
+  let heardInterrupt = false;
 
   try {
-    next = await deps.options.runStep(step);
+    const next = await deps.options.runStep(step);
 
-    const heardInterrupt = running.interrupt.signal.aborted;
+    heardInterrupt = running.interrupt.signal.aborted;
 
-    // An interrupted thread waits for its next message, whatever time the step asked to look again.
     await commit((tx) =>
-      writeStepEnded(tx, threadID, {
-        nextAtMs: heardInterrupt ? null : (next?.nextAtMs ?? null),
-        heardInterrupt,
-      }),
+      writeStepEnded(tx, threadID, { nextAtMs: next?.nextAtMs ?? null, heardInterrupt }),
     );
   } catch (error) {
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
@@ -233,6 +229,11 @@ export async function runStep(
     throw error;
   } finally {
     roundOver.abort();
+  }
+
+  // What an interrupted step leaves wakes the next step, which hears an interrupt of its own.
+  if (heardInterrupt) {
+    return 'ended';
   }
 
   const unreadAfter = await readWakingIDs(ctx, threadID);
