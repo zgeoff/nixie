@@ -199,6 +199,11 @@ async function writeLastMissed(
   const isListening = await probeListening(tx, row, listening.keyDigest);
 
   const stored = isListening ? await readWaitMatch(tx, row) : undefined;
+
+  if (stored === undefined) {
+    return;
+  }
+
   const match = listening.offer.trigger.match.safeParse(stored);
 
   if (match.success && firing.isMatch(match.data, row.wait_id)) {
