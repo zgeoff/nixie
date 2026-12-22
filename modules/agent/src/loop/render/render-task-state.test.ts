@@ -95,6 +95,20 @@ test.each([
       reason: 'nixie keeps no result of this action',
     },
   },
+  {
+    result: {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason: 'the record of this action is missing',
+    },
+  },
+  {
+    result: {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason: 'the record of this action is damaged',
+    },
+  },
 ] satisfies readonly { result: ActionResult }[])(
   'it claims no approval when $result.kind leaves the answer unknown',
   (row) => {

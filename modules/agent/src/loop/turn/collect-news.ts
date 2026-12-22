@@ -18,6 +18,9 @@ export interface NewsFacts {
   readonly tools: readonly string[];
   readonly messages: readonly UnreadMessage[];
 
+  // When the turn took each message it already holds, none for a new turn.
+  readonly takenAtMs: readonly number[];
+
   // Each failed request a retry followed, with what the model may read of why.
   readonly retried: readonly { readonly atMs: number; readonly detail: string | null }[];
   readonly timeZone: string;
@@ -30,7 +33,8 @@ export function collectNews(facts: NewsFacts): readonly NewsItem[] {
   return items.toSorted((left, right) => left.atMs - right.atMs);
 }
 
-// An outage counts only when a message that wakes the thread was due before it ended.
+// An outage counts only when a message that wakes the thread was due before it ended, or when the
+// turn already held one.
 function collectOutage(facts: NewsFacts): readonly NewsItem[] {
   const outage = facts.start.outage;
 
@@ -38,10 +42,11 @@ function collectOutage(facts: NewsFacts): readonly NewsItem[] {
     return [];
   }
 
-  const isHeldUp = facts.messages.some(
-    (message) => message.wakesAtMs !== null && message.wakesAtMs < outage.toMs,
+  const dueAtMs = facts.messages.flatMap((message) =>
+    message.wakesAtMs === null ? [] : [message.wakesAtMs],
   );
 
+  const isHeldUp = [...dueAtMs, ...facts.takenAtMs].some((atMs) => atMs < outage.toMs);
   const text = formatHold(outage.fromMs, outage.toMs, facts.timeZone);
 
   return isHeldUp ? [{ atMs: outage.toMs, text, isLiveOnly: true }] : [];

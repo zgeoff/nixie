@@ -127,6 +127,48 @@ test('#startFresh keeps a late result that comes while a turn is open for the ne
   });
 });
 
+test('#startFresh keeps a message for the new transcript when both come as an open turn picks its next step', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+    { text: 'Hello.' },
+  );
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.hooks.choosing = async () => {
+    if (ctx.dug.length === 1) {
+      reached.resolve();
+
+      await queued.promise;
+    }
+  };
+
+  await ctx.say('Dig the north bed by the shed.');
+
+  await reached.promise;
+
+  // The model is read in a transaction, so both writes wait for it and commit just after.
+  const written = Promise.all([ctx.startFresh(), ctx.say('Hi.')]);
+
+  queued.resolve();
+
+  await written;
+
+  await ctx.settle();
+
+  expect({
+    old: ctx.readRequest(1).includes('Hi.'),
+    fresh: ctx.requests[2]?.messages,
+  }).toStrictEqual({
+    old: false,
+    fresh: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+  });
+});
+
 test.each([
   { waits: 'to retry its model', isModelSet: true },
   { waits: 'for a model', isModelSet: false },

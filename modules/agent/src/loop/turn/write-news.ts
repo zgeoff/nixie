@@ -28,12 +28,17 @@ export async function writeNews(
   const persona = tx.fingerprint(run.thread.system ?? run.runtime.system);
   const tools = run.surface.specs().map((spec) => spec.name);
 
+  const taken = run.records.filter(
+    (record) => record.kind === 'input' && !record.wake && record.turnID === turn.turnID,
+  );
+
   const items = collectNews({
     told,
     start,
     persona,
     tools,
     messages: turn.messages,
+    takenAtMs: taken.map((record) => record.atMs),
     retried,
     timeZone: run.runtime.timeZone,
   });

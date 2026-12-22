@@ -44,6 +44,8 @@ export const LOST_RESULT_TEXTS = [
   'the record of this action was forgotten',
   'the result of this action expired: it is old enough that it was removed, which is no error',
   'nixie keeps no result of this action',
+  'the record of this action is missing',
+  'the record of this action is damaged',
 ] as const;
 
 export const DEFAULT_LOOP_SETTINGS = {

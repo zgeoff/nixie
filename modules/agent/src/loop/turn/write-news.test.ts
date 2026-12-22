@@ -166,6 +166,32 @@ test('it tells an open turn of an outage and a restart with the message they hel
   });
 });
 
+test('it tells a message that joins a turn of the outage that cut the turn, though the message came later', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the provider is busy' } },
+    { fail: { error: 'overloaded', detail: 'the provider is busy' } },
+    { text: 'One.' },
+    { text: 'Two.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.sleepUntil(7_200_000, { outage: { fromMs: 0, toMs: 7_200_000 } });
+  await ctx.say('Are you there?');
+  await ctx.settle();
+  await ctx.say('Thanks.');
+  await ctx.settle();
+
+  const held = '- Thu 1 Jan, 02:00, UTC · You were held from 00:00 to 02:00 (2 h).';
+
+  expect([
+    ctx.readEvents(2).map((lines) => lines.filter((line) => line === held)),
+    ctx.readEvents(3).map((lines) => lines.filter((line) => line === held)),
+  ]).toStrictEqual([[[held]], [[held]]]);
+});
+
 test('it tells a message that joins a turn of the failures so far, and the next turn of none of them again', async () => {
   const ctx = await setupTest();
 
