@@ -718,7 +718,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "debeeaaa7ed9",
+          "digest": "0ae700e423aa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
