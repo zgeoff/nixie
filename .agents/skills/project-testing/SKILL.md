@@ -59,9 +59,8 @@ metadata:
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
   job built. To run it, set `NIXIE_CODE_IMAGE` to a local build of
   [the code image](../../../guests/code/Dockerfile).
-- Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
-  run `bun run test:related` by hand first. When the hook reports that `origin/main` is missing, run
-  `git fetch origin main` and push again.
+- Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
+  the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
 - Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
   package lacks them.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
@@ -101,7 +100,6 @@ metadata:
 - Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
   because `turbo boundaries` counts dev dependencies. Neither `startTestHost` nor `createTestStore`
   needs it.
-- Test pure logic beside its module in the package itself, with plain values.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
 
 ## Restarts, crashes and kills
