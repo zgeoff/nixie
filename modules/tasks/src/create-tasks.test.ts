@@ -41,6 +41,7 @@ async function setupTest() {
 
   const allowedJobs = new Set<string>();
 
+  const priceCheck: { at: () => void } = { at: () => {} };
   const carried: { job: CarriedJob | null } = { job: null };
   const asking: { isOn: boolean; expiresAtMs?: number } = { isOn: false };
   const ownerSpoke: { atMs: number | null } = { atMs: null };
@@ -106,7 +107,11 @@ async function setupTest() {
 
         return Promise.resolve(price);
       },
-      hasPrices: () => Promise.resolve(prices.isPriced),
+      hasPrices: () => {
+        priceCheck.at();
+
+        return Promise.resolve(prices.isPriced);
+      },
       system: (task) =>
         `${task.name}: ${task.restsBetweenRuns ? 'rests between runs' : 'runs once'}`,
     });
@@ -194,6 +199,45 @@ async function setupTest() {
       );
 
       live = wire(next, parts);
+    },
+
+    // A job with a dollar limit checks for prices inside the write that runs it.
+    crashAtPriceCheck: async () => {
+      const reached = Promise.withResolvers<ReturnType<typeof live.testHost.crash>>();
+      const parts = createParts();
+
+      priceCheck.at = () => {
+        priceCheck.at = () => {};
+
+        reached.resolve(
+          live.testHost.crash(
+            [parts.delegating.feature, parts.bench.feature],
+            [parts.timing.service, buildSubjectsService('agent', ['thread'])],
+          ),
+        );
+      };
+
+      const next = await reached.promise;
+
+      live = wire(next, parts);
+    },
+    readRunState: async () => {
+      const jobs = await live.ownerCapability.act('tasks.jobs', { include: 'all' });
+
+      invariant(jobs.kind === 'done', 'the owner lists jobs');
+
+      const threads = await listThreads();
+      const timers = await live.timing.readTimers();
+
+      return {
+        jobs: jobs.value.jobs.map((job) => ({
+          name: job.name,
+          state: job.state,
+          fires: job.fires,
+        })),
+        runs: threads.length,
+        timers: timers.map((timer) => ({ state: timer.state, attempts: timer.attempts })),
+      };
     },
     start: async (input: StartInput, cause: readonly SubjectRef[] = []) => {
       const capability = live.testHost.host.capability(owner, ['tasks.start'], { cause });
@@ -2234,6 +2278,69 @@ test('it runs a one-shot once that fell due since the time new jobs count from',
     fires: 1,
     skips: 0,
     runs: 1,
+  });
+});
+
+test('it keeps a job that already ran spent, with its one run, after a crash inside the write that ran a later job', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.schedule', {
+    name: 'Bins',
+    brief: 'Check the bins went out.',
+    at: '2026-03-02T09:00:00+11:00',
+  });
+
+  await ctx.act('tasks.schedule', {
+    name: 'Fern',
+    brief: 'Check whether the fern needs water.',
+    at: '2026-03-02T09:30:00+11:00',
+    limits: { dollars: 1 },
+  });
+
+  ctx.advance(3_600_000);
+
+  await ctx.runTimers();
+
+  const crashed = ctx.crashAtPriceCheck();
+
+  ctx.advance(1_800_000);
+  void ctx.runTimers();
+
+  await crashed;
+
+  const before = await ctx.readRunState();
+
+  await ctx.runTimers();
+
+  ctx.advance(86_400_000);
+
+  await ctx.runTimers();
+
+  const after = await ctx.readRunState();
+
+  expect({ before, after }).toStrictEqual({
+    before: {
+      jobs: expect.toIncludeSameMembers([
+        { name: 'Bins', state: 'spent', fires: 1 },
+        { name: 'Fern', state: 'scheduled', fires: 0 },
+      ]),
+      runs: 1,
+      timers: [
+        { state: 'fired', attempts: 1 },
+        { state: 'pending', attempts: 0 },
+      ],
+    },
+    after: {
+      jobs: expect.toIncludeSameMembers([
+        { name: 'Bins', state: 'spent', fires: 1 },
+        { name: 'Fern', state: 'spent', fires: 1 },
+      ]),
+      runs: 2,
+      timers: [
+        { state: 'fired', attempts: 1 },
+        { state: 'fired', attempts: 1 },
+      ],
+    },
   });
 });
 
