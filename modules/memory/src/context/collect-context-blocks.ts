@@ -1,45 +1,142 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import { MEMORY_ITEM_TYPE } from '../constants.ts';
+import { MEMORY_ITEM_TYPE, PINS_TOLD_MARK } from '../constants.ts';
+import type { ToldPin } from '../inputs/context-input.ts';
+import type { ContextOutput } from '../operations/reads/build-context.ts';
 import type { MemorySubject, RecalledItem } from '../types.ts';
+import { formatItemCount } from './format-item-count.ts';
 import { toContextMark } from './to-context-mark.ts';
+import { toPinMark } from './to-pin-mark.ts';
+import { toUnreadPinMark } from './to-unread-pin-mark.ts';
+
+export type ContextItems = Omit<ContextOutput, 'searchMode' | 'fallback'>;
 
 export interface MemoryContextBlock {
   readonly title: string;
   readonly text: string;
   readonly sources: readonly SubjectRef[];
   readonly marks: readonly string[];
+
+  // The type that the block takes in a transcript that it opens.
+  readonly opensAs?: string;
 }
 
-export interface ContextItems {
-  readonly pinned: readonly RecalledItem[];
-  readonly triggered: readonly RecalledItem[];
+export interface ContextView {
+  // The items the thread's next request says are pinned, so it needs only what changed, or null when it
+  // says nothing of them.
+  readonly told: readonly ToldPin[] | null;
+
+  // The user's day of a time, such as "8 May".
+  readonly formatDay: (atMs: number) => string;
 }
 
 // One block for the pinned items and one for the items that match the turn, each line naming the
 // item's short ID and version so the model can edit it. Each item is a source, so forgetting it
 // erases the transcript's copy, and each line's mark names the version it holds.
-export function collectContextBlocks(output: ContextItems): readonly MemoryContextBlock[] {
+export function collectContextBlocks(
+  output: ContextItems,
+  view: ContextView,
+): readonly MemoryContextBlock[] {
+  const told = view.told;
+  const pins = told === null ? renderPins(output, view) : renderPinChanges(output, told, view);
+  const pinned = output.pinned;
+  const triggered = output.triggered;
+
   return [
-    { title: 'Pinned memory', items: output.pinned },
-    { title: 'Memory that may bear on this turn', items: output.triggered },
-  ]
-    .filter((group) => group.items.length > 0)
-    .map((group) => ({
-      title: group.title,
-      text: group.items.map((item) => formatLine(item)).join('\n'),
-      sources: group.items.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.itemID })),
-      marks: group.items.map((item) => toContextMark(item.itemID, item.version)),
-    }));
+    ...(pins === null
+      ? []
+      : [
+          {
+            title: 'Pinned memory',
+            text: pins,
+            ...(told === null ? { opensAs: 'pinned-memory' } : {}),
+            sources: toSources(pinned),
+            marks: [
+              ...(told === null ? [PINS_TOLD_MARK] : []),
+              ...pinned.flatMap((item) => [
+                toContextMark(item.itemID, item.version),
+                toPinMark(item.itemID, item.version),
+              ]),
+              ...output.unread.map((item) => toUnreadPinMark(item.itemID, item.version)),
+              ...output.unpinned.map((item) => toPinMark(item.itemID, 0)),
+            ],
+          },
+        ]),
+    ...(triggered.length === 0
+      ? []
+      : [
+          {
+            title: 'Memory that may bear on this turn',
+            text: triggered.map((item) => formatLine(item, view)).join('\n'),
+            sources: toSources(triggered),
+            marks: triggered.map((item) => toContextMark(item.itemID, item.version)),
+          },
+        ]),
+  ];
 }
 
-const subjectLabels: Readonly<Record<MemorySubject, string>> = {
+// v1's words for every pinned item as a transcript opens, also when nothing is pinned.
+function renderPins(items: ContextItems, view: ContextView): string {
+  if (items.core.items === 0) {
+    return 'Nothing is pinned in your memory.';
+  }
+
+  return [
+    "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
+    ...items.pinned.map((item) => formatLine(item, view)),
+    ...items.unread.map((item) => formatUnread(item.shortID)),
+  ].join('\n');
+}
+
+const SUBJECT_LABELS: Readonly<Record<MemorySubject, string>> = {
   owner: 'about the owner',
   shared: 'shared',
   self: 'about you',
 };
 
-function formatLine(item: RecalledItem): string {
+function formatLine(item: RecalledItem, view: ContextView): string {
   const author = item.provenance === 'owner' ? '' : ', written by the assistant';
+  const first = view.formatDay(item.createdAtMs);
+  const current = view.formatDay(item.editedAtMs);
+  const days = first === current ? first : `${first} · edited ${current}`;
 
-  return `[${item.shortID} v${item.version}, ${subjectLabels[item.subject]}${author}] ${item.text}`;
+  return `[${item.shortID} v${item.version} · ${days}, ${SUBJECT_LABELS[item.subject]}${author}] ${item.text}`;
+}
+
+function formatUnread(shortID: string): string {
+  return `- [${shortID}] is pinned, and its words could not be read.`;
+}
+
+// v1's words for what changed since the thread was told of the pins, or null when nothing did.
+function renderPinChanges(
+  items: ContextItems,
+  told: readonly ToldPin[],
+  view: ContextView,
+): string | null {
+  const toldIDs = new Set(told.map((pin) => pin.itemID));
+
+  const lines = [
+    ...items.pinned.map((item) => {
+      const change = toldIDs.has(item.itemID) ? 'Changed' : 'Pinned';
+
+      return `- ${change} [${item.shortID}]:\n  ${formatLine(item, view)}`;
+    }),
+    ...items.unread.map((item) => formatUnread(item.shortID)),
+    ...items.unpinned.map((item) => `- ${item.isEnded ? 'Ended' : 'Unpinned'} [${item.shortID}]`),
+  ];
+
+  if (lines.length === 0) {
+    return null;
+  }
+
+  const core = items.core;
+
+  return [
+    'The pinned memory changed since your last turn. Where these differ from the pinned memory this session opened with, or from anything said earlier, these hold.',
+    ...lines,
+    `Pinned memory now: ${formatItemCount(core.items)}, ${core.tokens} of ${core.budgetTokens} tokens.`,
+  ].join('\n');
+}
+
+function toSources(items: readonly RecalledItem[]): readonly SubjectRef[] {
+  return items.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.itemID }));
 }

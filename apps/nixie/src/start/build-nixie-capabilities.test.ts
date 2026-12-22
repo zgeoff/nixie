@@ -111,6 +111,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'rule_list',
       'rule_propose_mandate',
       'rules_grant_task',
+      'turn_end_silently',
     ],
     task: [
       'notebook_write',
@@ -143,6 +144,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'log_read',
       'proposal_withdraw',
       'kernel_activity',
+      'turn_end_silently',
     ],
   });
 });
@@ -214,6 +216,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'rule_list',
       'rule_propose_mandate',
       'rules_grant_task',
+      'turn_end_silently',
     ],
     task: [
       'notebook_write',
@@ -244,6 +247,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'log_read',
       'proposal_withdraw',
       'kernel_activity',
+      'turn_end_silently',
     ],
   });
 });

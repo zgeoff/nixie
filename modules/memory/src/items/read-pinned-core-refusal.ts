@@ -2,6 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { PINNED_FLAG } from '../constants.ts';
 import type { MemoryRefusal, MemoryScope } from '../types.ts';
 import type { MemoryItems } from './build-memory-items.ts';
+import { countTokens } from './count-tokens.ts';
 
 export interface PinnedCoreCheck {
   readonly budgetTokens: number;
@@ -11,8 +12,7 @@ export interface PinnedCoreCheck {
   readonly text: string;
 }
 
-// The pinned core goes into every turn, so its texts together stay under a budget. About 4
-// characters make a token: a budget needs a stable count more than an exact one.
+// The pinned core goes into every turn, so its texts together stay under a budget.
 export async function readPinnedCoreRefusal(
   tx: ReadTx<MemoryScope>,
   items: MemoryItems,
@@ -38,8 +38,4 @@ export async function readPinnedCoreRefusal(
         code: 'PINNED_CORE_FULL',
         message: `pinning this needs ${neededTokens} tokens of a ${check.budgetTokens}-token pinned core; unpin another item or shorten this one`,
       };
-}
-
-function countTokens(text: string): number {
-  return Math.ceil(text.length / 4);
 }

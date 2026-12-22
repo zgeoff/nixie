@@ -66,11 +66,18 @@ export interface GardenHooks {
 
   // The marks of what each message from the garden itself shows.
   marks?: readonly string[];
+
+  // The type that each message from the garden itself reads as, which is message when left out.
+  messageType?: string;
+
+  // The garden's prompt from now on, in place of the one the host started with.
+  persona?: string;
 }
 
 // The model that each step finds.
 export interface GardenModel {
   isSet: boolean;
+  name: string;
 
   // What each turn waits for in place of a model, or null.
   waitsFor: ModelWait | null;

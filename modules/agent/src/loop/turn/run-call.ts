@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
+import { LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildToolUse } from './build-tool-use.ts';
@@ -11,7 +11,7 @@ import { writeLoopEvent } from './write-loop-event.ts';
 
 // Records the use's start, hands it to the tool surface under its key, and records its result.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
-  if (call.name === SILENT_END_TOOL.name && run.thread.idleWake !== undefined) {
+  if (call.name === SILENT_END_NAME) {
     return runSilentEnd(run, turnID, call);
   }
 
@@ -50,7 +50,7 @@ async function runSilentEnd(run: StepRun, turnID: string, call: CallRef): Promis
       ...(hasOwnerMessage ? {} : { endsTurn: true }),
     },
     payload: hasOwnerMessage
-      ? { text: 'This turn holds a message from the owner, so reply.', isError: true }
+      ? { text: `this turn has a message from ${run.runtime.ownerName}, so reply`, isError: true }
       : { text: 'This turn ends with nothing sent. Write no more text.', isError: false },
   });
 

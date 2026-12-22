@@ -1,5 +1,5 @@
 import type { PastHold, WriteTx } from '@heynixie/kernel';
-import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
+import { EVENTS_TYPE, LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -7,7 +7,8 @@ import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
-import type { StepRun, UnreadMessage } from './types.ts';
+import { toNewsWords } from './to-news-words.ts';
+import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
   readonly turnID: string;
@@ -21,6 +22,7 @@ export async function writeNews(
   tx: WriteTx<LoopScope>,
   run: StepRun,
   turn: NewTurn,
+  definitions: Definitions,
 ): Promise<void> {
   const step = run.thread.step;
   const start = step.start;
@@ -28,8 +30,13 @@ export async function writeNews(
   const told = await readToldNews(tx, run.allRecords);
 
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
-  const persona = tx.fingerprint(run.runtime.system);
-  const tools = run.surface.specs().map((spec) => spec.name);
+  const persona = tx.fingerprint(definitions.system);
+
+  // The silent end comes with every thread, so it is never news.
+  const tools = definitions.tools
+    .map((tool) => tool.name)
+    .filter((name) => name !== SILENT_END_NAME);
+
   const dueAtMs = collectDueTimes(run.records, turn);
   const events = turn.messages.filter((message) => message.messageType === EVENTS_TYPE);
 
@@ -62,13 +69,12 @@ export async function writeNews(
     },
     payload: {
       tools,
-      items: news.items.map((item) => ({
-        atMs: item.atMs,
-        text: item.text,
-        isLiveOnly: item.isLiveOnly,
-      })),
+      items: news.items.map((item) => toNewsWords(item)),
     },
-    references: events.map((event) => ({ role: 'copies', target: event.source })),
+    references: events.flatMap((event) => [
+      { role: 'copies', target: event.source },
+      { role: 'quotes', target: event.source },
+    ]),
   });
 }
 

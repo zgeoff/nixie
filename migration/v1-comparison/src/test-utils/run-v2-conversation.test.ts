@@ -8,6 +8,7 @@ import { parseExpectedDifferences } from '../comparison/parse-expected-differenc
 import { parseRecordedRequests } from '../recording/parse-recorded-requests.ts';
 import { buildMaskedTranscript } from '../transcript/build-masked-transcript.ts';
 import { buildUnprefixedTranscript } from '../transcript/build-unprefixed-transcript.ts';
+import { maskBuildNames } from '../transcript/mask-build-names.ts';
 import { maskCitedIDs } from '../transcript/mask-cited-ids.ts';
 import { maskClockSeconds } from '../transcript/mask-clock-seconds.ts';
 import { maskRandomIDs } from '../transcript/mask-random-ids.ts';
@@ -31,10 +32,14 @@ test('it sends the model what v1 sent, apart from the differences the list expec
   const expected = parseExpectedDifferences(expectedText);
 
   const differences = collectDifferences(
-    buildMaskedTranscript(buildUnprefixedTranscript(v1), maskClockSeconds),
-    buildMaskedTranscript(maskCitedIDs(v2), (text) =>
-      maskShortIDs(maskRandomIDs(maskClockSeconds(text))),
+    buildMaskedTranscript(buildUnprefixedTranscript(v1), (text) =>
+      maskBuildNames(maskClockSeconds(text)),
     ),
+    buildMaskedTranscript(maskCitedIDs(v2), (text) => {
+      const steady = maskBuildNames(maskClockSeconds(text));
+
+      return maskShortIDs(maskRandomIDs(steady));
+    }),
   );
 
   expect(

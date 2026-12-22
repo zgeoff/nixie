@@ -7,6 +7,7 @@ import type { Opened } from './types.ts';
 export const MODEL_WORDED_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'input',
   'context',
+  'opened',
   'heads-up',
   'message',
   'call-input',

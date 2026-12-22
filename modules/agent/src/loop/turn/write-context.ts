@@ -1,0 +1,37 @@
+import type { JsonObject, WriteTx } from '@heynixie/kernel';
+import type { ContextBlock } from '../../types.ts';
+import { LOOP_KINDS } from '../constants.ts';
+import type { LoopScope } from '../types.ts';
+import { appendLoopEvent } from './append-loop-event.ts';
+
+export interface KeptContext {
+  readonly threadID: string;
+  readonly turnID: string;
+  readonly blocks: readonly ContextBlock[];
+}
+
+// Keeps the blocks a turn was given. The marks commit with the blocks they describe, so a source never
+// counts an item as given that the record lost, and a forget that erases the record drops its marks.
+export async function writeContext(tx: WriteTx<LoopScope>, kept: KeptContext): Promise<void> {
+  const blocks = kept.blocks;
+  const sources = blocks.flatMap((block) => block.sources);
+  const marks = blocks.flatMap((block) => block.marks ?? []);
+
+  await appendLoopEvent(tx, kept.threadID, LOOP_KINDS.context, {
+    clear: {
+      turnID: kept.turnID,
+      sources: sources.map((source) => ({ type: source.type, id: source.id })),
+      marks,
+    },
+    payload: {
+      blocks: blocks.map((block) => toKeptBlock(block)),
+    },
+    references: sources.map((target) => ({ role: 'copies', target })),
+  });
+}
+
+function toKeptBlock(block: ContextBlock): JsonObject {
+  const kept = { title: block.title, text: block.text };
+
+  return block.opensAs === undefined ? kept : { ...kept, opensAs: block.opensAs };
+}

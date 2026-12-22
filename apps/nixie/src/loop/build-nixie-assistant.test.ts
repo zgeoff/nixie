@@ -1,13 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { ActionID, JsonObject, QuestionID } from '@heynixie/kernel';
-import { systemClock } from '@zgeoff/std';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
+import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
+import { openSqliteStore } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieFeatures } from '../start/build-nixie-features.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -241,12 +244,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
           zone: 'UTC',
         },
         {
-          clock: systemClock,
+          clock: testHost.clock,
           ids: systemIDs,
           onCommitHookError: (error: unknown) => {
             throw error;
           },
           model,
+          code: { runtime: fake.runtime, image: 'code-test' },
         },
       );
 
@@ -254,6 +258,32 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       onTestFinished(() => started.nixie.stop());
 
       nixie = started.nixie;
+    },
+
+    // Stops the host and damages the prompt and tools that the transcript keeps, as a disk would.
+    stopAndDamageOpening: async () => {
+      const opened = { eventID: '' };
+
+      for await (const event of nixie.you.follow(0, new AbortController().signal)) {
+        if (event.kind === 'agent.opened') {
+          opened.eventID = event.eventID;
+          break;
+        }
+      }
+
+      await nixie.stop();
+
+      const stopped = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
+        onCommitHookError: (error: unknown) => {
+          throw error;
+        },
+      });
+
+      invariant(stopped.kind === 'opened', `the store was ${stopped.kind}`);
+
+      await seedDamagedPayload(stopped.store, opened.eventID);
+
+      await stopped.store.close();
     },
     advanceClock: testHost.advanceClock,
     readNowMs: () => testHost.clock.now(),
@@ -414,6 +444,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
+
+      return remembered.value.itemID;
+    },
+    unpin: async (item: SubjectID<'memory.item'>) => {
+      const unpinned = await readYou().act('memory.pin', { item, version: 1, isPinned: false });
+
+      invariant(unpinned.kind === 'done', `the unpin ended ${unpinned.kind}`);
     },
     rememberUnpinned: async (text: string, triggers: readonly string[]) => {
       const remembered = await readYou().act('memory.remember', {
@@ -497,6 +534,60 @@ test('it answers a message you post in the conversation with the model reply', a
     'What needs doing in the garden?',
     'The tomatoes need water today.',
   ]);
+});
+
+test('it sends the same prompt and tools on each turn with nothing changed, and only adds to the messages, while a wait is set and fires and after a restart', async () => {
+  const ctx = await setupTest([
+    { text: 'Noted.' },
+    { text: 'Noted again.' },
+    { text: 'Time to water them.' },
+    { text: 'Good night.' },
+  ]);
+
+  await ctx.post('The beans went in today.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.setReminder('Water the beans.', ctx.readNowMs() + 3_600_000);
+  await ctx.post('And the peas.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(4);
+  });
+
+  ctx.advanceClock(3_600_000);
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('Time to water them.');
+  });
+
+  await ctx.restart();
+  await ctx.post('Good night.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const definitions = ctx.requests.map((request) =>
+    JSON.stringify({ system: request.system, tools: request.tools }),
+  );
+
+  const last = ctx.requests[3]?.messages ?? [];
+
+  expect(new Set(definitions).size).toBe(1);
+
+  expect(ctx.requests.map((request) => request.messages)).toSatisfyAll(
+    (messages: ModelRequest['messages']) =>
+      JSON.stringify(messages) === JSON.stringify(last.slice(0, messages.length)),
+  );
 });
 
 test("it tells a client that connects of the conversation's open turn, then of its wait for the model", async () => {
@@ -764,6 +855,83 @@ test('it tells the conversation what the owner decided after a forget renews the
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
     notices: texts.filter((text) => text.includes('An action settled: ')).length,
   }).toStrictEqual({ hasFerns: false, notices: 1 });
+});
+
+test('it tells the model to check again after a forget takes the calls of the turn in progress', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    { text: 'I will water the ferns.' },
+    { calls: [{ name: 'time_now', input: {} }] },
+    { calls: [{ name: 'time_now', input: {} }], gate: gate.promise },
+    { text: 'It is late.' },
+  ]);
+
+  const ferns = await ctx.post('Remind me to water the ferns.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.post('What time is it?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.forget(ferns);
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect(ctx.requests[3]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringContaining(
+        '\n- Your context was rebuilt after a forget, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
+      ),
+    },
+    { role: 'user', text: expect.stringContaining('I will water the ferns.') },
+    { role: 'user', text: expect.stringContaining('What time is it?') },
+    { role: 'user', text: expect.stringContaining('Your human forgot message ') },
+  ]);
+});
+
+test('it tells the model to check again when the opening of its transcript would not open in the middle of a turn', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'time_now', input: {} }] },
+    { calls: [{ name: 'time_now', input: {} }] },
+    { text: 'Held.', gate: Promise.withResolvers<void>().promise },
+    { text: 'It is late.' },
+  ]);
+
+  await ctx.post('What time is it?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.stopAndDamageOpening();
+  await ctx.restart();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect(ctx.requests[3]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringContaining(
+        '\n- Your context was rebuilt, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
+      ),
+    },
+    { role: 'user', text: expect.stringContaining('What time is it?') },
+  ]);
 });
 
 test('it keeps a held call outcome out of your conversation, page by page, while the model reads it once across a restart', async () => {
@@ -1090,7 +1258,11 @@ test('it reads an empty skill catalog, and no failure, while the conversation ha
     return read;
   });
 
-  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+  expect(texts).toStrictEqual([
+    JSON.stringify({
+      blocks: [{ title: 'Pinned memory', text: 'Nothing is pinned in your memory.' }],
+    }),
+  ]);
 });
 
 test('it asks the model for a readable time only in the fields that carry a time', async () => {
@@ -1221,7 +1393,74 @@ test('it brings a pinned memory into a conversation turn', async () => {
   expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
 });
 
-test('it brings a pinned memory into the first turn after a fresh start', async () => {
+test('it opens the conversation with its status lines, then what is pinned, then your message', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.post('Good morning!');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const [opening, ...rest] = ctx.readUserTexts(0);
+
+  expect({
+    opening: opening?.split('\n'),
+    rest,
+  }).toStrictEqual({
+    opening: [
+      expect.stringMatching(/^<system-message type="status" /u),
+      '- Start: a new session. Earlier history is in the event log.',
+      expect.stringMatching(/^- Session started: .+, UTC\. Each message carries its own time\.$/u),
+      `- nixie version: ${NIXIE_VERSION}`,
+      '- Model: orchard-large',
+      '- Pinned memory: 1 item',
+      '- Pinned memory tokens: 6 of 2000',
+      expect.stringMatching(/^<\/system-message /u),
+      '',
+      expect.stringMatching(/^<system-message type="pinned-memory" /u),
+      "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
+      expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about the owner\] Allergic to hazelnuts$/u),
+      expect.stringMatching(/^<\/system-message /u),
+    ],
+    rest: [expect.stringContaining('Good morning!')],
+  });
+});
+
+test('it tells the model once that you unpinned a memory', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Gone.' }, { text: 'Still here.' }]);
+  const itemID = await ctx.remember('Allergic to hazelnuts');
+
+  await ctx.post('Good morning!');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.unpin(itemID);
+  await ctx.post('I can eat them again.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(4);
+  });
+
+  await ctx.post('Are you there?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const texts = ctx.readUserTexts(2);
+
+  expect(texts.filter((text) => text.includes('- Unpinned ['))).toHaveLength(1);
+});
+
+test('it brings a pinned memory into the first turn after a fresh start, and says that you started afresh', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Hello.' }]);
 
   await ctx.remember('Allergic to hazelnuts');
@@ -1245,7 +1484,13 @@ test('it brings a pinned memory into the first turn after a fresh start', async 
   expect({
     hasMemory: request.includes('Allergic to hazelnuts'),
     hasOldWords: request.includes('Good morning!'),
-  }).toStrictEqual({ hasMemory: true, hasOldWords: false });
+    start: ctx.readUserTexts(1)[0]?.split('\n')[1],
+  }).toStrictEqual({
+    hasMemory: true,
+    hasOldWords: false,
+    start:
+      '- Start: a new session, because your human started afresh. Earlier history is in the event log.',
+  });
 });
 
 test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {
@@ -1260,7 +1505,17 @@ test('it leaves out an unpinned memory that shares only one word with your messa
 
   const texts = await ctx.readContextTexts();
 
-  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+  expect(texts).toStrictEqual([
+    JSON.stringify({
+      blocks: [
+        {
+          title: 'Pinned memory',
+          text: 'Nothing is pinned in your memory.',
+          opensAs: 'pinned-memory',
+        },
+      ],
+    }),
+  ]);
 });
 
 test('it brings an unpinned memory that matches your message into the conversation, through search', async () => {

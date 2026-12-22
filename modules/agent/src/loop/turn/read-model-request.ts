@@ -1,30 +1,33 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ModelRequest } from '../../types.ts';
-import { SILENT_END_TOOL } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
-import type { RequestPlan } from './build-model-request.ts';
+import type { RequestLayout } from './build-model-request.ts';
 import { buildModelRequest, collectRecent } from './build-model-request.ts';
+import { findOpened } from './find-opened.ts';
+import { pickDefinitions } from './pick-definitions.ts';
 import { pickRequestRecords } from './pick-request-records.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
 import type { OpenedPayloads, StepRun } from './types.ts';
 
-export async function readModelRequest(run: StepRun): Promise<ModelRequest> {
-  const plan: RequestPlan = {
+// The thread's next request, or null when the transcript's opening would not open, since nothing else
+// holds the prompt and tools it began with.
+export async function readModelRequest(run: StepRun): Promise<ModelRequest | null> {
+  const layout: RequestLayout = {
     threadID: run.thread.threadID,
-    system: run.runtime.system,
-    tools: [
-      ...run.surface.specs(),
-      ...(run.thread.idleWake === undefined ? [] : [SILENT_END_TOOL]),
-    ],
     settings: run.runtime.settings,
     timeZone: run.runtime.timeZone,
     ownerName: run.runtime.ownerName,
   };
 
-  const payloads = await run.ctx.read((tx) => readRequestPayloads(tx, run.records, plan));
+  const payloads = await run.ctx.read((tx) => readRequestPayloads(tx, run.records, layout));
 
-  return buildModelRequest(run.records, payloads, plan);
+  const opened = findOpened(run.records);
+  const definitions = opened === undefined ? null : pickDefinitions(payloads.get(opened.eventID));
+
+  return definitions === null
+    ? null
+    : buildModelRequest(run.records, payloads, { ...layout, ...definitions });
 }
 
 const RECENT_PAGE = 50;
@@ -34,7 +37,7 @@ const RECENT_PAGE = 50;
 export async function readRequestPayloads(
   tx: ReadTx<LoopScope>,
   records: readonly LoopRecord[],
-  plan: RequestPlan,
+  layout: RequestLayout,
 ): Promise<OpenedPayloads> {
   const picked = pickRequestRecords(records);
   const recent = picked.recent;
@@ -49,7 +52,7 @@ export async function readRequestPayloads(
 
   for (
     let count = RECENT_PAGE;
-    count < recent.length && !collectRecent(recent.slice(-count), payloads, plan).isCut;
+    count < recent.length && !collectRecent(recent.slice(-count), payloads, layout).isCut;
     count += RECENT_PAGE
   ) {
     const page = await readPayloads(

@@ -1,5 +1,6 @@
 import { agent } from '@heynixie/agent';
 import type { AgentService, ContextSource } from '@heynixie/agent';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import type { Feature, WiredRead } from '@heynixie/kernel';
@@ -24,6 +25,7 @@ import type {
   buildNixieAssistantFeatures,
 } from './build-nixie-assistant-features.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
+import { makeStatusContext } from './make-status-context.ts';
 import { readRoleModel } from './read-role-model.ts';
 
 // What the capabilities table gives the assistant, read as the assistant is built.
@@ -105,7 +107,14 @@ export function buildNixieAssistant(
       : { readCarriedTaskID: () => readCarriedTask()?.taskID ?? null }),
   });
 
-  const remember = makeMemoryContext({ includesThread: () => true });
+  const remember = makeMemoryContext({
+    includesThread: () => true,
+    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    zone: options.zone,
+    nowMs: () => options.clock.now(),
+  });
+
+  const status = { zone: options.zone, nowMs: () => options.clock.now(), ownerName };
 
   const readContext = async (
     wired: WiredRead,
@@ -113,12 +122,18 @@ export function buildNixieAssistant(
     threadID: string,
   ): Promise<readonly ContextSource[]> => {
     if (feature !== TASKS_FEATURE) {
-      return [built.skilling.catalog, remember];
+      return [
+        makeStatusContext({ ...status, version: NIXIE_VERSION }),
+        built.skilling.catalog,
+        remember,
+      ];
     }
 
     const context = await tasked.readTaskContext(wired, threadID);
 
-    return context.memory ? [remember] : [];
+    const opening = makeStatusContext({ ...status, version: null });
+
+    return context.memory ? [opening, remember] : [opening];
   };
 
   const source = options.model;

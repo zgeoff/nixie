@@ -8,6 +8,7 @@ import type {
   ClearReason,
   LoopRecord,
   LoopTables,
+  OpeningReason,
   RenewalReason,
   RequestPurpose,
 } from './types.ts';
@@ -20,9 +21,17 @@ const RENEWAL_REASONS = [
   'expiry',
   'import',
   'overflow',
+  'definitions',
+  'model',
 ] as const satisfies readonly RenewalReason[];
 
 const CLEAR_REASONS = [...RENEWAL_REASONS, 'fresh'] as const satisfies readonly ClearReason[];
+
+const OPENING_REASONS = [
+  ...CLEAR_REASONS,
+  'first',
+  'compaction',
+] as const satisfies readonly OpeningReason[];
 
 const TURN_OUTCOMES = [
   'finished',
@@ -144,6 +153,16 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       turnID: field('turnID'),
       sources: parseRefs(open['sources'], eventID),
       marks: parseMarks(open['marks'] ?? [], eventID),
+    };
+  }
+
+  if (kind === LOOP_KINDS.opened) {
+    return {
+      ...base,
+      kind: 'opened',
+      reason: pickLiteral(field('reason'), OPENING_REASONS, eventID),
+      digest: field('digest'),
+      model: field('model'),
     };
   }
 

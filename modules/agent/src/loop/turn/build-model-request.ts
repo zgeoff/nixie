@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
-import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
+import type { AnswerMessage, ModelMessage, ModelRequest } from '../../types.ts';
 import { FORGOTTEN_RESULT_TEXT } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
@@ -14,22 +14,24 @@ import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
-import { findFreshStart } from './find-fresh-start.ts';
+import { findOpened } from './find-opened.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { pickCacheKey } from './pick-cache-key.ts';
 import { pickNewsItems } from './pick-news-items.ts';
 import { isJsonObject } from './to-json-object.ts';
-import type { Opened, OpenedPayloads } from './types.ts';
+import type { Definitions, Opened, OpenedPayloads } from './types.ts';
 
-export interface RequestPlan extends InputFrame {
+// What a request takes beside its records and its prompt.
+export interface RequestLayout extends InputFrame {
   readonly threadID: string;
-  readonly system: string;
-  readonly tools: readonly ToolSpec[];
   readonly settings: Pick<LoopSettings, 'recentTokens'>;
 }
 
-// After a compaction the transcript opens with the summary, then the recent exchanges before it,
-// then the turn that compacted and everything after. A forgotten answer takes its calls' results
-// with it, since a result needs the call it answers.
+export type RequestPlan = RequestLayout & Definitions;
+
+// The status lines lead every transcript, with the blocks that open it. After a compaction the summary
+// follows, then the recent exchanges before it, then the turn that compacted and what came after. A
+// forgotten answer takes its calls' results with it.
 export function buildModelRequest(
   allRecords: readonly LoopRecord[],
   payloads: OpenedPayloads,
@@ -37,6 +39,7 @@ export function buildModelRequest(
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
   const findInput = makeCallInputFinder(records, payloads);
+  const cacheKey = pickCacheKey(records, plan.threadID);
 
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -46,7 +49,7 @@ export function buildModelRequest(
 
   if (opening?.kind === 'renewed') {
     return {
-      cacheKey: opening.eventID,
+      cacheKey,
       system: plan.system,
       tools: plan.tools,
       messages: buildRenewedMessages(records, payloads, openingIndex, plan),
@@ -55,14 +58,17 @@ export function buildModelRequest(
 
   const compactedIndex = openingIndex;
   const compacted = records[compactedIndex];
-  const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads, findInput, plan));
-
-    const cacheKey = findFreshStart(records)?.eventID ?? plan.threadID;
-
-    return { cacheKey, system: plan.system, tools: plan.tools, messages };
+    return {
+      cacheKey,
+      system: plan.system,
+      tools: plan.tools,
+      messages: [
+        ...buildLead(records, records, payloads, plan),
+        ...collectMessages(records, payloads, findInput, plan),
+      ],
+    };
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
@@ -73,25 +79,20 @@ export function buildModelRequest(
     (record) => turnID !== null && pickTurnID(record) === turnID && isKeptInCompaction(record),
   );
 
-  if (summary !== null) {
-    messages.push({ role: 'user', text: summary });
-  }
+  const sent = [...current, ...records.slice(compactedIndex + 1)];
 
-  messages.push(
+  const messages: ModelMessage[] = [
+    ...buildLead(records, sent, payloads, plan),
+    ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...collectRecent(
       before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
       payloads,
       plan,
     ).messages,
-    ...collectMessages(
-      [...current, ...records.slice(compactedIndex + 1)],
-      payloads,
-      findInput,
-      plan,
-    ),
-  );
+    ...collectMessages(sent, payloads, findInput, plan),
+  ];
 
-  return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
+  return { cacheKey, system: plan.system, tools: plan.tools, messages };
 }
 
 // Finds the input of an answer's call, by the answer's event and the call's ID.
@@ -152,16 +153,17 @@ function buildRenewedMessages(
   const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
   const replayed = opening === undefined ? null : renderReplayedNews(opening, payloads, plan);
 
+  const sent = [
+    ...collectOpenTurnStart(records.slice(0, openingIndex)),
+    ...records.slice(openingIndex + 1),
+  ];
+
   return [
+    ...buildLead(records, sent, payloads, plan),
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
     ...(replayed === null ? [] : [{ role: 'user' as const, text: replayed }]),
-    ...collectMessages(
-      [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
-      payloads,
-      findInput,
-      plan,
-    ),
+    ...collectMessages(sent, payloads, findInput, plan),
   ];
 }
 
@@ -219,6 +221,75 @@ function renderReplayedNews(
   const body = renderNews(items, 'replay', plan.timeZone);
 
   return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
+}
+
+// What the transcript opened with, in one message as v1 sent it: the status lines, then each block that
+// opens it, from the context that the request sends.
+function buildLead(
+  records: readonly LoopRecord[],
+  sent: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+  plan: RequestPlan,
+): ModelMessage[] {
+  const status = renderStatus(findOpened(records), payloads, plan.timeZone);
+
+  const blocks = sent
+    .filter((record) => record.kind === 'context')
+    .flatMap((record) =>
+      collectBlocks(payloads.get(record.eventID)).flatMap((block) =>
+        block.opensAs === null
+          ? []
+          : [frameRecord(record, block.opensAs, block.text, plan.timeZone)],
+      ),
+    );
+
+  const parts = [...(status === null ? [] : [status]), ...blocks];
+
+  return parts.length === 0 ? [] : [{ role: 'user', text: parts.join('\n\n') }];
+}
+
+// The lines the transcript opened with, or null when it has none.
+function renderStatus(
+  opened: LoopRecord | undefined,
+  payloads: OpenedPayloads,
+  timeZone: string,
+): string | null {
+  const payload = opened === undefined ? undefined : payloads.get(opened.eventID);
+  const status = payload?.kind === 'present' ? payload.payload['status'] : undefined;
+
+  if (opened === undefined || !Array.isArray(status) || status.length === 0) {
+    return null;
+  }
+
+  const lines = status.map((line) => `- ${String(line)}`);
+
+  return frameRecord(opened, 'status', lines.join('\n'), timeZone);
+}
+
+interface KeptBlock {
+  readonly title: string;
+  readonly text: string;
+
+  // The system-message type of a block that leads the transcript, or null for any other.
+  readonly opensAs: string | null;
+}
+
+function collectBlocks(opened: Opened | undefined): readonly KeptBlock[] {
+  const blocks = opened?.kind === 'present' ? opened.payload['blocks'] : undefined;
+
+  return Array.isArray(blocks)
+    ? blocks.flatMap((block: unknown) =>
+        isRecord(block) && typeof block['title'] === 'string' && typeof block['text'] === 'string'
+          ? [
+              {
+                title: block['title'],
+                text: block['text'],
+                opensAs: typeof block['opensAs'] === 'string' ? block['opensAs'] : null,
+              },
+            ]
+          : [],
+      )
+    : [];
 }
 
 function collectMessages(
@@ -303,24 +374,13 @@ function collectMessages(
   return messages;
 }
 
+// The blocks of a context record beside those that lead the transcript, or null when it has none.
 function renderContext(opened: Opened | undefined): string | null {
-  if (opened?.kind !== 'present') {
-    return null;
-  }
+  const blocks = collectBlocks(opened).filter((block) => block.opensAs === null);
 
-  const blocks = opened.payload['blocks'];
-
-  if (!Array.isArray(blocks) || blocks.length === 0) {
-    return null;
-  }
-
-  return blocks
-    .flatMap((block: unknown) =>
-      isRecord(block) && typeof block['title'] === 'string' && typeof block['text'] === 'string'
-        ? [`## ${block['title']}\n\n${block['text']}`]
-        : [],
-    )
-    .join('\n\n');
+  return blocks.length === 0
+    ? null
+    : blocks.map((block) => `## ${block.title}\n\n${block.text}`).join('\n\n');
 }
 
 function pickAnswer(opened: Opened | undefined): AnswerMessage | null {
@@ -395,7 +455,7 @@ interface RecentExchanges {
 export function collectRecent(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  plan: RequestPlan,
+  plan: RequestLayout,
 ): RecentExchanges {
   const recent: ModelMessage[] = [];
   const budgetTokens = plan.settings.recentTokens;

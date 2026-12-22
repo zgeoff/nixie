@@ -42,10 +42,21 @@ async function setupTest(
 
         return wait;
       }),
-    listGuestProcesses: async (id: string) => {
-      const table = await Bun.$`docker top nixie-sandboxes-${id} -eo pid,args`.quiet().text();
 
-      return table.split('\n').filter((line) => line.includes('model-guest.js'));
+    // The model's program in a sandbox, or null once the sandbox is gone.
+    listGuestProcesses: async (id: string) => {
+      const top = await Bun.$`docker top nixie-sandboxes-${id} -eo pid,args`.quiet().nothrow();
+
+      if (top.stderr.toString().includes('No such container')) {
+        return null;
+      }
+
+      invariant(top.exitCode === 0, `docker top failed: ${top.stderr.toString()}`);
+
+      return top.stdout
+        .toString()
+        .split('\n')
+        .filter((line) => line.includes('model-guest.js'));
     },
     killSandbox: async (id: string) => {
       await Bun.$`docker kill nixie-sandboxes-${id}`.quiet();
@@ -68,7 +79,7 @@ async function setupTest(
   };
 }
 
-test("it answers from a sandbox on the role's profile, and adds the provider's key only on the way out", async () => {
+test("it answers from a sandbox on the role's profile, in a new one in place of the old once the model changes, and adds the provider's key only on the way out", async () => {
   const ctx = await setupTest([
     buildMessagesStream({
       blocks: [{ type: 'text', text: 'Sow the peas in March.' }],
@@ -99,7 +110,14 @@ test("it answers from a sandbox on the role's profile, and adds the provider's k
     return read;
   });
 
-  const guestsLeft = await Promise.all([...ctx.made].map((id) => ctx.listGuestProcesses(id)));
+  // The old sandbox goes soon after the new transcript opens.
+  const guestsLeft = await waitFor(async () => {
+    const left = await Promise.all([...ctx.made].map((id) => ctx.listGuestProcesses(id)));
+
+    expect(left[0]).toBeNull();
+
+    return left;
+  });
 
   expect({
     texts,
@@ -116,7 +134,7 @@ test("it answers from a sandbox on the role's profile, and adds the provider's k
       'And the onions?',
       'Plant the onions in April.',
     ],
-    guestsLeft: [[]],
+    guestsLeft: [null, []],
     requests: [
       {
         url: 'https://models.example.test/anthropic/v1/messages?beta=true',

@@ -132,6 +132,23 @@ export interface ContextQuery {
   // How much the thread's model can hold, which a source may fit its blocks to.
   readonly contextWindow: number;
 
+  // The name of the thread's model, or null while it has none.
+  readonly model: string | null;
+
+  // Why a transcript opens now, so a source can add its status lines, or null when none does.
+  // definitions says that the prompt or the tools changed, or that nixie kept none.
+  readonly opening:
+    | 'first'
+    | 'fresh'
+    | 'compaction'
+    | 'forget'
+    | 'expiry'
+    | 'import'
+    | 'overflow'
+    | 'definitions'
+    | 'model'
+    | null;
+
   // Runs an operation the distribution lets a source run, for the thread and under its rules, so a
   // stopped run stops a source's reads too. The model never sees it as a tool.
   readonly act: (operation: string, input: unknown) => Promise<ActionResult>;
@@ -145,6 +162,15 @@ export interface ContextBlock {
   // One mark per item the block gave, as <namespace>:<id>@<version>, such as memory:k3f9@4. The
   // loop stores marks in the clear, so a mark holds an ID and a version, never words.
   readonly marks?: readonly string[];
+
+  // The text is one status line, which leads the transcript that opens. The model reads no title of it,
+  // and the loop keeps no mark. A read that opens no transcript drops the block.
+  readonly isStatus?: true;
+
+  // The system-message type that the block takes in a transcript that it opens. It follows the status
+  // lines there, ahead of the summary and the recent messages, with no title. A read that opens no
+  // transcript shows the block as any other.
+  readonly opensAs?: string;
 }
 
 export type ContextSource = (

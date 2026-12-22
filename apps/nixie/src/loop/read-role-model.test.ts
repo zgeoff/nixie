@@ -37,7 +37,7 @@ test("it picks the deployment's profile with that profile's window", async () =>
 
   const model = await ctx.readModel();
 
-  expect([model?.contextWindow, model?.profile.model]).toStrictEqual([200_000, 'orchard-large']);
+  expect([model?.contextWindow, model?.model]).toStrictEqual([200_000, 'orchard-large']);
 });
 
 test('it gives no model while the role has no profile, so the turn waits', async () => {
@@ -72,7 +72,7 @@ test("it picks the profile the owner chose for the role, at that profile's windo
 
   const model = await ctx.readModel();
 
-  expect([model?.contextWindow, model?.profile.model]).toStrictEqual([50_000, 'orchard-small']);
+  expect([model?.contextWindow, model?.model]).toStrictEqual([50_000, 'orchard-small']);
 });
 
 test('it reports a picked model stale once the role moves to another profile', async () => {

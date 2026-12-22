@@ -1,3 +1,4 @@
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
 import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -67,6 +68,19 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       );
 
       return rows.map((row) => row.change_id);
+    },
+
+    // Damages the words of an item's version as the log keeps them, so they no longer open.
+    damage: async (itemID: string) => {
+      const row = await host.read(built.memory, (tx) =>
+        tx.db
+          .selectFrom('memory_item_items')
+          .select('event_id')
+          .where('item_id', '=', itemID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(host.store, row.event_id);
     },
     readStoreText: () => new TextDecoder().decode(host.store.readBytes()),
     approve: async (actionID: string) => {

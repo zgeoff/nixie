@@ -1,10 +1,13 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
+import type { ContextQuery, FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'expiry' | 'import' | 'overflow';
+// Why a transcript opened.
+export type OpeningReason = NonNullable<ContextQuery['opening']>;
+
+export type RenewalReason = Exclude<OpeningReason, 'first' | 'fresh' | 'compaction'>;
 
 // fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
 export type ClearReason = RenewalReason | 'fresh';
@@ -75,6 +78,19 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly sources: readonly SubjectRef[];
         readonly marks: readonly string[];
+      }
+
+    // The prompt, the tools and the status lines that every request of the transcript sends. It names no
+    // turn, since a quiet wake may open a transcript and its turn's records leave the requests.
+    | {
+        readonly kind: 'opened';
+        readonly reason: OpeningReason;
+
+        // A keyed digest of the prompt and the tools.
+        readonly digest: string;
+
+        // The name of the model it opened on.
+        readonly model: string;
       }
     | { readonly kind: 'heads-up'; readonly turnID: string }
     | {

@@ -60,7 +60,7 @@ test('it runs a tool use and offers the model no operation of a context source',
     dug: ctx.dug,
     result: ctx.requests[1]?.messages.at(-1),
   }).toStrictEqual({
-    tools: ['garden_dig'],
+    tools: ['garden_dig', 'turn_end_silently'],
     dug: ['north'],
     result: {
       role: 'result',
@@ -228,7 +228,7 @@ test('it words a message with the name of an operation that the thread may not r
 
   expect({ found, tools: ctx.requests[0]?.tools.map((tool) => tool.name) }).toStrictEqual({
     found: ['kernel.questions'],
-    tools: ['garden_dig'],
+    tools: ['garden_dig', 'turn_end_silently'],
   });
 });
 
@@ -1200,7 +1200,6 @@ test('it reads context as the thread, with a key of its own for each read', asyn
   await ctx.settle();
 
   expect(ctx.readWords(1)).toStrictEqual([
-    expect.stringContaining('Your context was rebuilt'),
     expect.stringContaining('## Garden\n\nThe beans are up, on look 2. unreachable'),
     expect.stringContaining('How are the beans?'),
   ]);

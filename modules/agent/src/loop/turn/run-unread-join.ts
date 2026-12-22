@@ -17,6 +17,8 @@ export async function runUnreadJoin(run: StepRun, turnID: string): Promise<boole
     return false;
   }
 
+  const definitions = await run.readDefinitions();
+
   return run.ctx.write(async (tx) => {
     // The user may have started afresh or interrupted the turn since its records were read, and then
     // these messages are for the next one.
@@ -35,7 +37,7 @@ export async function runUnreadJoin(run: StepRun, turnID: string): Promise<boole
     await step.take(tx.wired, messages);
 
     if (hasWords) {
-      await writeNews(tx, run, { turnID, messages });
+      await writeNews(tx, run, { turnID, messages }, definitions);
     }
 
     await writeInputs(tx, run.thread, { turnID, messages });

@@ -38,7 +38,7 @@ export function buildGarden(parts: GardenParts) {
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: options.slots ?? 1,
-    renderSystem: () => Promise.resolve(facts.persona),
+    renderSystem: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onReplied: async (tx, reply) => {
       await tx.append({

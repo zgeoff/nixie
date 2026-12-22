@@ -1,10 +1,18 @@
 import type { FailureKind } from '../../types.ts';
-import type { CallRef, LoopRecord, RenewalReason, RequestPurpose } from '../state/types.ts';
+import type {
+  CallRef,
+  LoopRecord,
+  OpeningReason,
+  RenewalReason,
+  RequestPurpose,
+} from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { pickOpening } from './pick-opening.ts';
+import type { OpeningFacts } from './pick-opening.ts';
 
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
@@ -50,6 +58,7 @@ export type Step =
       readonly reason: TurnStop;
     }
   | { readonly kind: 'call'; readonly turnID: string; readonly call: CallRef }
+  | { readonly kind: 'open'; readonly turnID: string; readonly reason: OpeningReason }
   | { readonly kind: 'context'; readonly turnID: string }
   | { readonly kind: 'compact'; readonly turnID: string; readonly contextTokens: number | null }
   | { readonly kind: 'renew'; readonly turnID: string; readonly reason: RenewalReason }
@@ -57,7 +66,7 @@ export type Step =
   | { readonly kind: 'request'; readonly turnID: string; readonly cutBy: string | null }
   | { readonly kind: 'end-turn'; readonly turnID: string; readonly end: TurnEnd };
 
-export interface StepFacts {
+export interface StepFacts extends OpeningFacts {
   readonly settings: Pick<
     LoopSettings,
     | 'contextWindow'
@@ -328,6 +337,7 @@ export function collectLostRecords(records: readonly LoopRecord[]): readonly Loo
         record.kind === 'context' ||
         record.kind === 'message' ||
         record.kind === 'call-ended' ||
+        record.kind === 'opened' ||
         record.kind === 'renewed'),
   );
 }
@@ -431,6 +441,12 @@ function pickRequestStep(
 
   if (pickOverflow(turn) === 'rebuild') {
     return { kind: 'renew', turnID, reason: 'overflow' };
+  }
+
+  const opening = pickOpening(records, facts);
+
+  if (opening !== null) {
+    return { ...opening, turnID };
   }
 
   if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {

@@ -232,6 +232,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       readModel: () =>
         Promise.resolve({
           profile: null,
+          model: 'orchard-large',
           contextWindow: model.contextWindow,
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         }),

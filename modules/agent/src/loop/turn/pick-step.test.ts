@@ -26,6 +26,8 @@ function setupTest(hasContext = false) {
     requestLimit: 3,
     scopeID: null,
     nowMs: 1_000_000,
+    model: null,
+    digest: null,
   };
 
   const source = { type: 'conversation.message', id: 'm-1' };

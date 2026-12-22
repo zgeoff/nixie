@@ -1,4 +1,5 @@
 export const LOOP_KINDS = {
+  opened: 'agent.opened',
   input: 'agent.input',
   cursor: 'agent.cursor',
   context: 'agent.context',
@@ -25,15 +26,7 @@ export const LOOP_KINDS = {
 export const EVENTS_TYPE = 'events';
 
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
-export const SILENT_END_TOOL = {
-  name: 'turn_end_silently',
-  description:
-    'Ends this turn with nothing sent: no reply and no message. Use it when only a wake, a ' +
-    "task's message or a delivered notice woke you and nothing needs saying, in place of a " +
-    'reply that only says so. Call it last, and write nothing after it. When this turn holds a ' +
-    'message from the owner, it refuses, and you reply.',
-  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-} as const;
+export const SILENT_END_NAME = 'turn_end_silently';
 
 export const UNKNOWN_RESULT_TEXT =
   'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';

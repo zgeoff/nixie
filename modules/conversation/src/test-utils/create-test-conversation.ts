@@ -53,6 +53,7 @@ export function createTestConversation(options: TestConversationOptions) {
       ? null
       : {
           profile: null,
+          model: 'orchard-large',
           contextWindow: 200_000,
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
