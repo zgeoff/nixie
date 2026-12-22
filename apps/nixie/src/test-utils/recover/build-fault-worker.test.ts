@@ -162,6 +162,41 @@ test.each(['before-commit', 'after-commit'])(
   },
 );
 
+test.each(['before-commit', 'after-commit'])(
+  'it passes %s of a transaction that holds the kind only in another column',
+  async (moment) => {
+    const ctx = setupTest();
+    const heard: string[] = [];
+
+    const FaultWorker = buildFaultWorker(
+      Worker,
+      parseFaultPoint(`${moment}:garden.watered`),
+      () => {
+        heard.push('kill');
+      },
+    );
+
+    const store = ctx.open(FaultWorker, heard);
+
+    await store.open();
+    await store.query('create table events_log (subject_id text, kind text)');
+    await store.query('begin immediate');
+
+    await store.query('insert into "events_log" ("subject_id", "kind") values (?, ?)', [
+      'garden.watered',
+      'garden.weeded',
+    ]);
+
+    await store.query('commit');
+
+    expect(heard).not.toContain('kill');
+
+    const kept = await ctx.readKept();
+
+    expect(kept).toStrictEqual([{ kind: 'garden.weeded' }]);
+  },
+);
+
 test('it passes a commit that the worker refuses', async () => {
   const ctx = setupTest();
   const heard: string[] = [];

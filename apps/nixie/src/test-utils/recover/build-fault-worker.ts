@@ -41,7 +41,7 @@ function watchCommits(worker: Worker, point: FaultPoint, kill: () => void): Work
     }
 
     if (statement.sql.startsWith('insert into "events_log"')) {
-      watch.holdsKind ||= statement.parameters.includes(point.eventKind);
+      watch.holdsKind ||= getAppendedKind(statement) === point.eventKind;
     }
 
     if (statement.sql === 'commit' && watch.holdsKind) {
@@ -75,4 +75,19 @@ function toStatement(message: unknown): Statement {
     sql: typeof sql === 'string' ? sql.trim().toLowerCase() : '',
     parameters: Array.isArray(parameters) ? parameters : [],
   };
+}
+
+// The insert names its columns in the order of its parameters, one row at a time. Any other shape
+// throws, so a change to how nixie writes an event can't leave a fault point that never matches.
+function getAppendedKind(statement: Statement): unknown {
+  const listed = /^insert into "events_log" \((?<columns>[^)]+)\)/u.exec(statement.sql);
+  const columns = listed?.groups?.['columns']?.split(',').map((column) => column.trim()) ?? [];
+  const index = columns.indexOf('"kind"');
+
+  invariant(
+    index !== -1 && columns.length === statement.parameters.length,
+    `the fault watcher finds no event kind in: ${statement.sql}`,
+  );
+
+  return statement.parameters[index];
 }
