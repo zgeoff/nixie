@@ -80,7 +80,6 @@
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",
     "test": "rig unit",
-    "test:boundary-proofs": "rig unit import-edges.test.ts",
     "test:browser": "rig browser",
     "test:docker": "rig docker",
     "test:e2e": "rig e2e",
