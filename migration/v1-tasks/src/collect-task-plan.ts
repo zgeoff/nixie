@@ -1,7 +1,9 @@
 import { V1_SDK_PREFIX } from '@heynixie/v1-definitions';
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import { collectDroppedSettings } from './collect-dropped-settings';
+import { collectDisabledNames } from './definition/collect-disabled-names';
+import { collectDroppedSettings } from './definition/collect-dropped-settings';
+import { parseJson } from './definition/parse-json';
 import type {
   Excluded,
   PlannedTask,
@@ -117,11 +119,22 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     addExcluded(excluded, 'runtime_task_definitions', pickChangeReason(change, tasks), 1);
   }
 
+  const disabled = collectDisabledNames(source.versions, armed);
+
+  for (const name of disabled) {
+    addExcluded(
+      excluded,
+      'task_definition_versions',
+      `the disabled definition "${name}"; v2 keeps no disabled task, so create it in v2 to use it again`,
+      1,
+    );
+  }
+
   addExcluded(
     excluded,
     'task_definition_versions',
     'a definition version no imported task runs; its records stay in imported history',
-    source.versions.filter((row) => !usedHashes.has(row.definition_hash)).length,
+    source.versions.filter((row) => !usedHashes.has(row.definition_hash)).length - disabled.length,
   );
 
   addExcluded(
@@ -259,6 +272,7 @@ function pickTask(
       context: { persona: form.hasPersona, memory: form.memory !== 'none' },
       limits: form.limits,
       dropped: [...memoryTools.dropped, ...form.dropped],
+      hasDefaultReport: form.hasDefaultReport,
       trigger: parsedTrigger,
       afterMs,
       definedBy: pickDefinedBy(change?.caller),
@@ -280,6 +294,7 @@ interface Form {
   readonly hasPersona: boolean;
   readonly memory: V1Memory;
   readonly dropped: readonly string[];
+  readonly hasDefaultReport: boolean;
   readonly limits: PlannedTask['limits'];
   readonly hasCallCaps: boolean;
 }
@@ -327,17 +342,10 @@ function parseForm(version: V1VersionRow): Form | null {
     hasPersona: form['persona'] !== 'none',
     memory: parseMemory(form['memory']),
     dropped: collectDroppedSettings(form),
+    hasDefaultReport: form['report'] === undefined,
     limits,
     hasCallCaps: isRecord(maxCalls) && Object.keys(maxCalls).length > 0,
   };
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }
 
 // Each limit a v1 definition sets replaces the deployment's default, as v1 read it.
@@ -451,7 +459,8 @@ const V1_MEMORY_READ_TOOLS = [
   'proposal.list_pending',
 ];
 
-// What self-notes gave past those. v1 gave memory.retopic too, whose work memory.edit does in v2.
+// The tools that write, which self-notes gave past those. v1 gave memory.retopic too, whose work
+// memory.edit does in v2.
 const V1_SELF_NOTE_TOOLS = ['memory.remember', 'memory.edit', 'memory.retire'];
 
 interface MemoryTools {
@@ -459,7 +468,7 @@ interface MemoryTools {
   readonly dropped: readonly string[];
 }
 
-// The v2 tools that match what the memory setting brought a v1 task on top of its own list. No
+// The v2 tools that match what the memory setting let a v1 task read on top of its own list. No
 // definition listed these, so one with no match is reported and refuses nothing.
 function pickMemoryTools(
   form: Form,
@@ -470,10 +479,7 @@ function pickMemoryTools(
     return { operations: [], dropped: [] };
   }
 
-  const isWriting = form.memory === 'self_notes';
-  const brought = [...V1_MEMORY_READ_TOOLS, ...(isWriting ? V1_SELF_NOTE_TOOLS : [])];
-
-  const pairs = brought.map((v1Name) => ({
+  const pairs = V1_MEMORY_READ_TOOLS.map((v1Name) => ({
     v1Name,
     operation: pickOperation(v1Name, taskTools, toolRenames),
   }));
@@ -482,15 +488,12 @@ function pickMemoryTools(
 
   const listed = new Set(form.tools?.map((tool) => toV2ToolName(toBareToolName(tool))));
 
-  // v1 held each write tool to self-notes unless the definition listed it by name.
-  const isLimitLost =
-    isWriting &&
-    pairs.some(
-      (pair) =>
-        pair.operation !== null &&
-        V1_SELF_NOTE_TOOLS.includes(pair.v1Name) &&
-        !listed.has(toV2ToolName(pair.v1Name)),
-    );
+  // v1 held each write tool to self-notes unless the definition listed it by name, and v2 has no such
+  // limit, so the task goes without it rather than write any memory item.
+  const unheld =
+    form.memory === 'self_notes'
+      ? V1_SELF_NOTE_TOOLS.filter((v1Name) => !listed.has(toV2ToolName(v1Name)))
+      : [];
 
   return {
     operations: pairs.flatMap((pair) => pair.operation ?? []),
@@ -498,9 +501,9 @@ function pickMemoryTools(
       ...(missing.length > 0
         ? [`the tools ${missing.join(', ')}, which v1 gave with memory and v2 has no match for`]
         : []),
-      ...(isLimitLost
+      ...(unheld.length > 0
         ? [
-            'the limit to self-notes on what it writes to memory, since a v2 task may write any memory item',
+            `the tools ${unheld.join(', ')}, which v1 let write only self-notes, since in v2 they write any memory item`,
           ]
         : []),
     ],

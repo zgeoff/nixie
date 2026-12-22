@@ -111,6 +111,10 @@ export interface PlannedTask {
 
   // What the v1 definition set and v2 has no match for, each as a phrase for the report.
   readonly dropped: readonly string[];
+
+  // true when the definition left out when its report arrives, which one line of the report tells for
+  // every such task.
+  readonly hasDefaultReport: boolean;
   readonly trigger: unknown;
   readonly afterMs: number;
 

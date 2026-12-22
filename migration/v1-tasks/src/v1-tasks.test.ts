@@ -254,6 +254,38 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
   });
 });
 
+test('it says once that reports come sooner than v1 sent them, for the tasks that set no time for theirs', async () => {
+  const form = '{"name":"Digest","brief":"Sum up the mail."}';
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({ form }),
+        buildMockV1VersionRow({
+          definition_hash: 'h2',
+          definition_id: 'tides',
+          form: '{"name":"Tides","brief":"Read the tides."}',
+        }),
+      ],
+      triggers: [
+        buildMockV1TaskTriggerRow(),
+        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2' }),
+      ],
+    }),
+    { kind: 'done', value: { taskID: 'task-1' } },
+  );
+
+  const report = await ctx.convert();
+
+  expect(report.unrepresentable).toStrictEqual([
+    {
+      what: 'when a v1 task reports',
+      detail:
+        "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+    },
+  ]);
+});
+
 test('it lists a schedule the policy asks about as pending, with no catch-up, and its newest v1 task as kept by no task', async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
@@ -823,7 +855,7 @@ test('it converts a due one-off and a repeating task that each run once at start
       .toSorted((first, second) => first.taskID.localeCompare(second.taskID)),
     runs: threads.map((threadID) => threadID.split('/').slice(0, 2).join('/')).toSorted(),
   }).toStrictEqual({
-    unrepresentable: ['v1 task dentist-1'],
+    unrepresentable: ['when a v1 task reports', 'v1 task dentist-1'],
     tasks: [
       { taskID: 'bins-1', state: 'done' },
       { taskID: 'meter-1', state: 'waiting' },
@@ -936,7 +968,7 @@ test("it keeps v1's dollar limits and an armed schedule's task while the task mo
       ],
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Digest","brief":"Sum up the mail.","limits":{"dollars":1}}',
+          form: '{"name":"Digest","brief":"Sum up the mail.","report":"wake","limits":{"dollars":1}}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],

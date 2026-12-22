@@ -95,6 +95,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         context: { persona: true, memory: false },
         limits: {},
         dropped: [],
+        hasDefaultReport: true,
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -446,6 +447,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         context: { persona: true, memory: false },
         limits: {},
         dropped: [],
+        hasDefaultReport: false,
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
         definedBy: null,
@@ -582,6 +584,24 @@ test('it refuses a schedule whose definition caps calls per tool, which v2 canno
   });
 });
 
+test('it names a disabled v1 definition among the rows it leaves out', () => {
+  const form = '{"name":"Tides","brief":"b","enabled":false}';
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({ versions: [buildMockV1VersionRow({ form })] }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect(plan.excluded).toStrictEqual([
+    {
+      table: 'task_definition_versions',
+      reason:
+        'the disabled definition "Tides"; v2 keeps no disabled task, so create it in v2 to use it again',
+      rows: 1,
+    },
+  ]);
+});
+
 test.each([
   ['continuing', true],
   ['fresh', false],
@@ -634,10 +654,22 @@ test.each([
     { memory: 'self_notes' },
     {
       context: { persona: true, memory: true },
-      tools: ['web.fetch', 'memory.recall', 'memory.remember', 'memory.edit', 'memory.retire'],
+      tools: ['web.fetch', 'memory.recall'],
       dropped: [
         'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
-        'the limit to self-notes on what it writes to memory, since a v2 task may write any memory item',
+        'the tools memory.remember, memory.edit, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
+      ],
+    },
+  ],
+  [
+    'self_notes, with a tool that writes memory it also lists',
+    { memory: 'self_notes', tools: ['web.fetch', 'memory.remember'] },
+    {
+      context: { persona: true, memory: true },
+      tools: ['web.fetch', 'memory.remember', 'memory.recall'],
+      dropped: [
+        'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
+        'the tools memory.edit, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
       ],
     },
   ],

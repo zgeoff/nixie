@@ -180,6 +180,12 @@ interface ConversionOutcome {
   readonly taskID: string | null;
 }
 
+const DEFAULT_REPORT_ITEM: ConversionItem = {
+  what: 'when a v1 task reports',
+  detail:
+    "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+};
+
 async function runConversion(
   source: V1Source,
   session: ConversionSession,
@@ -200,6 +206,7 @@ async function runConversion(
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
 
+  let hasMovedReport = false;
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
@@ -241,6 +248,8 @@ async function runConversion(
 
     if (outcome.list !== 'unrepresentable') {
       names.add(task.name.trim());
+
+      hasMovedReport ||= task.hasDefaultReport;
     }
 
     if (outcome.taskID !== null) {
@@ -274,6 +283,11 @@ async function runConversion(
   }
 
   options.onTasks(taskIDs);
+
+  if (hasMovedReport) {
+    lists.unrepresentable.push(DEFAULT_REPORT_ITEM);
+  }
+
   lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {

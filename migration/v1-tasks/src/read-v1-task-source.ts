@@ -38,7 +38,9 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         withdrawn_sequence: readOptionalInteger(row, 'withdrawn_sequence'),
       })),
     versions: source
-      .all('SELECT definition_hash, definition_id, form, files FROM task_definition_versions')
+      .all(
+        'SELECT definition_hash, definition_id, form, files FROM task_definition_versions ORDER BY rowid',
+      )
       .map((row) => ({
         definition_hash: readText(row, 'definition_hash'),
         definition_id: readText(row, 'definition_id'),
