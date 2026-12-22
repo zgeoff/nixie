@@ -8,3 +8,7 @@ test.each([
 ])('it fences %s', (_title, text, expected) => {
   expect(renderCodeSpan(text)).toBe(expected);
 });
+
+test('it says that a text with nothing in it is empty, and opens no fence', () => {
+  expect(renderCodeSpan('')).toBe('empty');
+});
