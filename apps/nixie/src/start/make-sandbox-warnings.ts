@@ -1,4 +1,4 @@
-import type { CodeOptions } from '@heynixie/code';
+import type { CodeOptions, CodeStep } from '@heynixie/code';
 import type { SandboxFailure, SandboxesOptions } from '@heynixie/sandboxes';
 import { P, match } from 'ts-pattern';
 
@@ -8,6 +8,14 @@ export interface SandboxWarnings {
 }
 
 const LONGEST_LINE_CHARACTERS = 1000;
+
+const CODE_STEP_TEXTS = {
+  'copy-in': 'copied its files in',
+  'set-up': 'set up its work folder',
+  run: 'ran the program',
+  'copy-out': 'copied its files out',
+  close: 'closed the sandbox',
+} as const satisfies Record<CodeStep, string>;
 
 // Tells the operator why a sandbox or a code run in one failed, in one line each, with every known
 // secret cut. The assistant and the pages never show the reason.
@@ -24,7 +32,9 @@ export function makeSandboxWarnings(scrubText: (text: string) => string): Sandbo
       );
     },
     warnCodeFailure: (failure) => {
-      warn(`a code run broke in the code.run sandbox ${failure.sandboxID}: ${failure.reason}`);
+      warn(
+        `a code run broke in the code.run sandbox ${failure.sandboxID} while it ${CODE_STEP_TEXTS[failure.step]}: ${failure.code}`,
+      );
     },
   };
 }

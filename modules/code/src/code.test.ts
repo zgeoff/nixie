@@ -56,7 +56,6 @@ async function setupTest() {
       clock,
       threadID: 'conversation',
       onFailure: () => {},
-      scrubText: (text) => text,
     });
 
     const sandboxesService = sandboxes.create({

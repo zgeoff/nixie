@@ -7,15 +7,14 @@ import type { codeRunInput } from '../inputs/code-run-input.ts';
 import type {
   CodeFile,
   CodeOptions,
-  CodeSandbox,
   CodeScope,
-  CollectedOutput,
+  CodeStep,
   FinishedRun,
   PreparedRun,
 } from '../types.ts';
-import { buildFailureReason } from './build-failure-reason.ts';
 import { buildPreparedRun } from './build-prepared-run.ts';
 import { formatCodeRunSize } from './format-code-run-size.ts';
+import { pickFailureCode } from './pick-failure-code.ts';
 import { readInputFiles } from './read-input-files.ts';
 import { readInputSize } from './read-input-size.ts';
 import { runCodeProgram } from './run-code-program.ts';
@@ -29,7 +28,6 @@ export interface CodeRunPlan {
   readonly clock: Clock;
   readonly files: Pick<Files, 'readInfo' | 'readBytes' | 'stage'>;
   readonly onFailure: CodeOptions['onFailure'];
-  readonly scrubText: CodeOptions['scrubText'];
 }
 
 // Checks the inputs' total size from their facts, reads the inputs the caller may open, then runs
@@ -90,13 +88,11 @@ interface SandboxedRun {
   readonly files: readonly CodeFile[];
 }
 
-// What the run leaves to its report, should it break.
+// Where the run is, for its report should it break.
 interface RunTrace {
   // null until the sandbox is open
   sandboxID: string | null;
-
-  // what each command in the sandbox printed
-  readonly outputs: CollectedOutput[];
+  step: CodeStep;
 }
 
 // Answers within the call limit, whichever step hangs: create, copy in, the program, copy out or
@@ -111,7 +107,7 @@ async function runWithinCallLimit(
 
   const call = new AbortController();
 
-  const trace: RunTrace = { sandboxID: null, outputs: [] };
+  const trace: RunTrace = { sandboxID: null, step: 'copy-in' };
 
   // A host that stops closes the sandbox at once, which ends the program with it, so the stop need
   // not wait out the program's grace for a signal it may ignore.
@@ -135,7 +131,7 @@ async function runWithinCallLimit(
 
     if (outcome.kind === 'timed-out') {
       if (!signal.aborted) {
-        writeRunFailure(plan, run, trace, new Error('it took more than 120 s'));
+        writeRunFailure(plan, trace, 'CALL_TIME_LIMIT');
       }
 
       call.abort();
@@ -191,12 +187,15 @@ async function runInSandbox(
 
   try {
     const program = await runCodeProgram({
-      sandbox: withTracedOutput(sandbox, control.trace),
+      sandbox,
       clock: plan.clock,
       language: run.input.language,
       program: run.input.program,
       files: run.files,
       stop,
+      onStep: (step) => {
+        control.trace.step = step;
+      },
     });
 
     return buildPreparedRun(program);
@@ -204,7 +203,7 @@ async function runInSandbox(
     // The end of the call closes the sandbox under the program, which fails the step that was
     // running. A stop is no failure, and the call's limit is reported already.
     if (!control.call.signal.aborted) {
-      writeRunFailure(plan, run, control.trace, error);
+      writeRunFailure(plan, control.trace, pickFailureCode(error));
     }
 
     const message = control.hostSignal.aborted
@@ -214,6 +213,8 @@ async function runInSandbox(
     return { kind: 'refused', message };
   } finally {
     control.call.signal.removeEventListener('abort', onCallEnd);
+
+    control.trace.step = 'close';
 
     // A destroy that hangs past the call limit would lose the program's output. The service holds
     // the slot until the sandbox is gone, and a stop waits, so no sandbox outlives the host.
@@ -246,38 +247,18 @@ async function openRunSandbox(runs: RefusingSandboxes, control: CallControl): Pr
   }
 }
 
-function withTracedOutput(sandbox: CodeSandbox, trace: RunTrace): CodeSandbox {
-  return {
-    ...sandbox,
-    exec: async (command, signal) => {
-      const result = await sandbox.exec(command, signal);
-
-      trace.outputs.push(result.stdout, result.stderr);
-
-      return result;
-    },
-  };
-}
-
 // A run with no sandbox yet has nothing to report, because the sandboxes service reports the create.
 function writeRunFailure(
-  plan: SandboxedPlan,
-  run: SandboxedRun,
-  trace: RunTrace,
-  error: unknown,
+  plan: Pick<CodeRunPlan, 'onFailure'>,
+  trace: Readonly<RunTrace>,
+  code: string,
 ): void {
   if (trace.sandboxID === null) {
     return;
   }
 
-  const decoder = new TextDecoder();
-
-  const held = [run.input.program, ...trace.outputs.map((output) => decoder.decode(output.bytes))];
-
   try {
-    const reason = buildFailureReason(error, held, plan.scrubText);
-
-    plan.onFailure({ sandboxID: trace.sandboxID, reason });
+    plan.onFailure({ sandboxID: trace.sandboxID, step: trace.step, code });
   } catch {
     // The report is lost, and the run still answers.
   }

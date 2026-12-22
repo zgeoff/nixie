@@ -13,7 +13,7 @@ import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import { code } from '../code.ts';
 import { CODE_RUN_SANDBOX_LIMITS } from '../constants.ts';
-import type { CodeFailure } from '../types.ts';
+import type { CodeFailure, CodeStep } from '../types.ts';
 import type { CodeRunPlan } from './prepare-code-run.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
 import type { CodeRunFileInput } from './read-input-files.ts';
@@ -102,7 +102,6 @@ async function setupTest() {
     clock,
     threadID: 'conversation',
     onFailure: () => {},
-    scrubText: (text) => text,
   });
 
   const store = await startTestHost({
@@ -144,7 +143,6 @@ async function setupTest() {
     onFailure: (failure) => {
       runFailures.push(failure);
     },
-    scrubText: (text) => text,
   };
 
   return {
@@ -322,8 +320,32 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
   expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
     result: { kind: 'refused', message: 'The code run took more than 120 s, so nixie stopped it.' },
     calls: ['destroy', 'destroyed'],
-    runFailures: [{ sandboxID: expect.any(String), reason: 'it took more than 120 s' }],
+    runFailures: [{ sandboxID: expect.any(String), step: 'copy-out', code: 'CALL_TIME_LIMIT' }],
   });
+});
+
+test('it reports the close as the step under way when a destroy hangs past the call limit', async () => {
+  const ctx = await setupTest();
+
+  ctx.steps.destroy = () => {
+    ctx.advance(70_000);
+
+    return Promise.withResolvers<never>().promise;
+  };
+
+  const running = ctx.run();
+
+  await waitFor(() => {
+    expect(ctx.calls).toContain('destroy');
+  });
+
+  ctx.advance(50_000);
+
+  await running;
+
+  expect(ctx.runFailures).toStrictEqual([
+    { sandboxID: expect.any(String), step: 'close', code: 'CALL_TIME_LIMIT' },
+  ]);
 });
 
 test('it answers with the run 60 s after a destroy that never answers', async () => {
@@ -397,23 +419,61 @@ test('it refuses with the start error when the create fails, and the next call s
   });
 });
 
-test('it returns the run error and destroys the sandbox when an exec throws', async () => {
+test('it reports the copy in when the sandbox is gone before its files are in', async () => {
   const ctx = await setupTest();
 
-  ctx.fake.exec = () => Promise.reject(new Error('the guest went away'));
+  ctx.steps.created = () => {
+    ctx.fake.held.clear();
 
-  const result = await ctx.run();
+    return Promise.resolve();
+  };
 
-  expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
-    result: {
-      kind: 'refused',
-      message:
-        'nixie could not finish the code run in its sandbox. A second call starts a new one.',
-    },
-    calls: ['destroy', 'destroyed'],
-    runFailures: [{ sandboxID: expect.any(String), reason: 'the guest went away' }],
-  });
+  await ctx.run();
+
+  expect(ctx.runFailures).toStrictEqual([
+    { sandboxID: expect.any(String), step: 'copy-in', code: 'Error' },
+  ]);
 });
+
+test.each<{ step: CodeStep; program: string; thrown: unknown; code: string }>([
+  {
+    step: 'set-up',
+    program: 'sh',
+    thrown: Object.assign(new Error('the guest went away'), { code: 'ECONNRESET' }),
+    code: 'ECONNRESET',
+  },
+  { step: 'run', program: 'setpriv', thrown: new TypeError('the guest left'), code: 'TypeError' },
+  { step: 'copy-out', program: 'find', thrown: 'the guest went away', code: 'UNKNOWN' },
+])(
+  'it returns the run error, reports $step and $code, and destroys the sandbox when $program throws',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const runCommand = ctx.fake.exec;
+
+    ctx.fake.exec = async (command, held, signal) => {
+      if (command.argv[0] === row.program) {
+        throw row.thrown;
+      }
+
+      const result = await runCommand(command, held, signal);
+
+      return result;
+    };
+
+    const result = await ctx.run();
+
+    expect({ result, calls: ctx.calls.slice(-2), runFailures: ctx.runFailures }).toStrictEqual({
+      result: {
+        kind: 'refused',
+        message:
+          'nixie could not finish the code run in its sandbox. A second call starts a new one.',
+      },
+      calls: ['destroy', 'destroyed'],
+      runFailures: [{ sandboxID: expect.any(String), step: row.step, code: row.code }],
+    });
+  },
+);
 
 test('it runs nothing, and destroys the sandbox, when the host stops during the create', async () => {
   const ctx = await setupTest();

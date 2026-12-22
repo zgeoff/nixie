@@ -263,7 +263,6 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     files,
     readDeviceName: signIn.readDeviceName,
     onCodeFailure: warnings.warnCodeFailure,
-    scrubText: vault.scrubText,
   });
 
   const logExport = createLogExport({

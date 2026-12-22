@@ -42,7 +42,6 @@ export function code(options: CodeOptions) {
     clock: options.clock,
     files: kit.uses.files,
     onFailure: options.onFailure,
-    scrubText: options.scrubText,
   };
 
   return kit.feature({

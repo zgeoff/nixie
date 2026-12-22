@@ -105,10 +105,9 @@ test('it prints the kind, the sandbox and the reason of a create that failed', a
   ]);
 });
 
-test('it prints a code run that broke, without the program, its output and a secret that the error quotes', async () => {
+test('it prints the step and the code of a run that broke, without the program, its output and a secret that the error quotes', async () => {
   const ctx = await setupTest();
 
-  // It holds part of the secret, and the rest must not stay behind once the program is cut.
   const program = 'grep --count shed-door-4417 ponds.txt';
 
   await ctx.putSecret('shed-door-4417-secret');
@@ -118,7 +117,10 @@ test('it prints a code run that broke, without the program, its output and a sec
   ctx.runtime.exec = (command, files, signal) =>
     command.argv[0] === 'find'
       ? Promise.reject(
-          new Error(`lost "${program}" after "42 herons counted" with shed-door-4417-secret`),
+          Object.assign(
+            new Error(`lost "${program}" after "42 herons counted" with shed-door-4417-secret`),
+            { code: 'ECONNRESET' },
+          ),
         )
       : runCommand(command, files, signal);
 
@@ -136,7 +138,7 @@ test('it prints a code run that broke, without the program, its output and a sec
     },
     lines: [
       expect.stringMatching(
-        /^sandbox warning: a code run broke in the code\.run sandbox [\da-f-]{36}: lost "\[cut\]" after "\[cut\]" with \[secret removed\]$/u,
+        /^sandbox warning: a code run broke in the code\.run sandbox [\da-f-]{36} while it copied its files out: ECONNRESET$/u,
       ),
     ],
   });
