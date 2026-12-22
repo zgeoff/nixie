@@ -119,7 +119,7 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     addExcluded(excluded, 'runtime_task_definitions', pickChangeReason(change, tasks), 1);
   }
 
-  const disabled = collectDisabledNames(source.versions, armed);
+  const disabled = collectDisabledNames(source);
 
   for (const name of disabled) {
     addExcluded(
@@ -459,9 +459,8 @@ const V1_MEMORY_READ_TOOLS = [
   'proposal.list_pending',
 ];
 
-// The tools that write, which self-notes gave past those. v1 gave memory.retopic too, whose work
-// memory.edit does in v2.
-const V1_SELF_NOTE_TOOLS = ['memory.remember', 'memory.edit', 'memory.retire'];
+// The tools that write, which self-notes gave past those.
+const V1_SELF_NOTE_TOOLS = ['memory.remember', 'memory.edit', 'memory.retopic', 'memory.retire'];
 
 interface MemoryTools {
   readonly operations: readonly string[];

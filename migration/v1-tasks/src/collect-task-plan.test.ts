@@ -657,7 +657,7 @@ test.each([
       tools: ['web.fetch', 'memory.recall'],
       dropped: [
         'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
-        'the tools memory.remember, memory.edit, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
+        'the tools memory.remember, memory.edit, memory.retopic, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
       ],
     },
   ],
@@ -669,7 +669,7 @@ test.each([
       tools: ['web.fetch', 'memory.remember', 'memory.recall'],
       dropped: [
         'the tools memory.list_unused, moment.find, moment.read, proposal.list_pending, which v1 gave with memory and v2 has no match for',
-        'the tools memory.edit, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
+        'the tools memory.edit, memory.retopic, memory.retire, which v1 let write only self-notes, since in v2 they write any memory item',
       ],
     },
   ],
