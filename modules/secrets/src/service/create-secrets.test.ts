@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
+import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import type { Network } from '../use/types.ts';
 import { secrets } from './secrets.ts';
@@ -21,9 +22,6 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
   const renewed: string[] = [];
   const told: string[] = [];
 
-  // Answers the provider's end of an account, and told holds the token each one named. Set it to a
-  // promise that never ends to cut nixie there. renewal answers each renewal, and renewed holds the
-  // token each one sent.
   const provider = {
     told,
     answer: () => Promise.resolve(new Response('')),
@@ -219,6 +217,21 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   await ctx.host.host.writePorts(async (wired) => {
     await ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' });
 
+    await ctx.signIn.put(
+      { wired },
+      {
+        value: 'refresh-parsnip-1',
+        label: 'mail',
+        signIn: {
+          tokenURL: 'https://accounts.test/token',
+          revokeURL: 'https://accounts.test/revoke',
+          origins: ['https://accounts.test'],
+          clientID: 'nixie-orchard',
+          clientSecret: 'client-secret-quince',
+        },
+      },
+    );
+
     return ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
   });
 
@@ -226,9 +239,13 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
 
   await ctx.host.restart(next.features, [next.service]);
 
-  const scrubbed = next.service.scrubText('token-turnip-1 and 4000 0012 3456 7899');
+  const scrubbed = next.service.scrubText(
+    'token-turnip-1 and 4000 0012 3456 7899 and refresh-parsnip-1 and client-secret-quince',
+  );
 
-  expect(scrubbed).toBe('[secret removed] and [secret removed]');
+  expect(scrubbed).toBe(
+    '[secret removed] and [secret removed] and [secret removed] and [secret removed]',
+  );
 });
 
 test('it scrubs a saved card code from a result with no page fill open', async () => {
@@ -678,11 +695,12 @@ test('it tells the provider again, writes one removal and keeps no value when ni
   const next = ctx.build();
   const crashed = Promise.withResolvers<typeof ctx.host>();
 
-  ctx.provider.answer = () => {
-    crashed.resolve(ctx.host.crash(next.features, [next.service]));
-
-    return Promise.resolve(new Response(''));
-  };
+  ctx.provider.answer = () =>
+    Promise.resolve(
+      buildReadResponse('{}', () => {
+        crashed.resolve(ctx.host.crash(next.features, [next.service]));
+      }),
+    );
 
   void ctx.host.runWorker('secrets.remove-secrets');
 

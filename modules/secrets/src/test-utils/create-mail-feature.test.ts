@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { secrets } from '../service/secrets.ts';
 import type { Network } from '../use/types.ts';
 import { buildPurse } from './build-purse.ts';
+import { buildReadResponse } from './build-read-response.ts';
 import { createMailFeature } from './create-mail-feature.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 
@@ -106,8 +108,6 @@ async function setupTest() {
     browser,
     abandoned,
     swept,
-
-    // the address of each request that left, with the token it carried
     listSentTokens: () =>
       sent.map((request) => {
         const form = new URLSearchParams(request.body);
@@ -130,7 +130,6 @@ async function setupTest() {
       return list.kept.some((entry) => entry.ref === ref);
     },
 
-    // a fresh start with nothing kept in memory, after a clean stop or a crash
     startAgainAfter: async (end: 'restart' | 'crash') => {
       const next = create();
 
@@ -430,7 +429,7 @@ test('it leaves another feature’s secret in use when a disconnect names its re
   expect({ ended, paid }).toMatchObject({ ended: { kind: 'refused' }, paid: { kind: 'done' } });
 });
 
-test('it gives nothing more of a stream after a disconnect, however the service writes its type', async () => {
+test('it gives a stream as it comes, and nothing more of it after a disconnect, however the service writes its type', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
@@ -447,13 +446,21 @@ test('it gives nothing more of a stream after a disconnect, however the service 
     secret: ctx.mail.accounts.seal(account),
   });
 
+  const reader = reply.body?.getReader();
+
+  invariant(reader !== undefined, 'the reply has a body');
+  void writer.write(Buffer.from('data: first letter\n\n'));
+
+  const first = await reader.read();
+
   await ctx.disconnect(account);
 
   void writer.write(Buffer.from('data: new mail\n\n'));
-  const reading = reply.text();
+  const reading = reader.read();
 
   await Promise.allSettled([reading]);
 
+  expect(new TextDecoder().decode(first.value)).toBe('data: first letter\n\n');
   expect(reading).rejects.toThrow('nixie may no longer use this secret');
 });
 
@@ -524,14 +531,16 @@ test('it renews with the old token alone, and does not know, after a crash befor
 
   const crashed = Promise.withResolvers<Awaited<ReturnType<typeof ctx.startAgainAfter>>>();
 
-  ctx.answers.set('https://accounts.test/token', () => {
-    crashed.resolve(ctx.startAgainAfter('crash'));
-
-    return Response.json({
-      access_token: 'access-token-turnip-1',
-      refresh_token: 'refresh-token-parsnip-2',
-    });
+  const renewal = JSON.stringify({
+    access_token: 'access-token-turnip-1',
+    refresh_token: 'refresh-token-parsnip-2',
   });
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    buildReadResponse(renewal, () => {
+      crashed.resolve(ctx.startAgainAfter('crash'));
+    }),
+  );
 
   void ctx.capability().act('mail.read', { account });
 
@@ -613,7 +622,7 @@ test('it renews with the new token it kept before a crash, and ends the account 
 });
 
 test.each(['restart', 'crash'] as const)(
-  'it still does not know after a %s cut the renewal',
+  'it keeps the account, and still does not know, after a %s cut the renewal',
   async (end) => {
     const ctx = await setupTest();
     const account = await ctx.connect();
@@ -624,9 +633,18 @@ test.each(['restart', 'crash'] as const)(
     await waitForQuiet();
 
     const next = await ctx.startAgainAfter(end);
+    const list = await next.host.readPorts((wired) => next.mail.accounts.list({ wired }));
     const ended = await ctx.disconnectOn(next, account);
 
-    expect(ended).toMatchObject({ kind: 'done', provider: 'unknown' });
+    expect({
+      isEnded: list.kept.map((kept) => kept.isEnded),
+      ended,
+      sent: ctx.listSentTokens(),
+    }).toStrictEqual({
+      isEnded: [false],
+      ended: { kind: 'done', provider: 'unknown' },
+      sent: [['https://accounts.test/revoke', 'refresh-token-parsnip-1']],
+    });
   },
 );
 
