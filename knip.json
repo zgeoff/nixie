@@ -28,7 +28,6 @@
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
-        "src/threads/test-utils/run-threads-child.ts",
         "src/loop/test-utils/run-call-child.ts",
         "src/loop/test-utils/kill-before-commit-preload.ts",
         "src/test-utils/route-guest-fetch.ts",

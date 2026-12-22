@@ -52,7 +52,7 @@ export interface DeskScope extends Scope {
 export interface DeskOptions {
   readonly model: DeskModel;
 
-  // Runs at each named moment of a step, so a test can hold or kill the process there.
+  // Runs at each named moment of a step, so a test can crash nixie there.
   readonly at?: (moment: string) => Promise<void>;
 
   // What the desk does in the transaction that ends a turn, as tasks report and finish there.

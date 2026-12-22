@@ -1,5 +1,5 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { Scope } from '@heynixie/kernel';
+import type { Scope, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { lateResult, runStopped, text } from '../messages/own-types.ts';
@@ -262,7 +262,20 @@ export function buildCrew(
     ],
   });
 
-  return { feature, messages, work };
+  return {
+    feature,
+    messages,
+    work,
+    readSessions: async (tx: Pick<WriteTx<CrewScope>, 'db'>) => {
+      const rows = await tx.db
+        .selectFrom('crew_sessions')
+        .select('session')
+        .orderBy('thread_id')
+        .execute();
+
+      return rows.map((row) => row.session);
+    },
+  };
 }
 
 interface SpawnResult {

@@ -7,6 +7,7 @@ import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { RecordQuery } from './record/types.ts';
+import { readThreadRow } from './state/read-thread-row.ts';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
 import { buildScript } from './test-utils/build-script.ts';
@@ -36,15 +37,23 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const screen: Actor = { id: 'screen', label: 'Wall screen' };
 
-  const outside: Omit<YardOutside, 'plant'> & { digs: string[]; fetches: string[] } = {
+  const outside: Omit<YardOutside, 'plant'> & {
+    digs: string[];
+    fetches: string[];
+    plants: string[];
+  } = {
     digs: [],
     fetches: [],
+    plants: [],
     dig: (bed) => Promise.resolve(`dug ${bed}`),
     fetch: (page) => Promise.resolve(`page ${page}`),
   };
 
-  const session: { calls: string[]; spawn: () => Promise<string> } = {
+  const session: { calls: string[]; spawnKeys: string[]; spawn: () => Promise<string> } = {
     calls: [],
+
+    // The key of each request to start a session, by which the service tells a repeat.
+    spawnKeys: [],
     spawn: () => Promise.resolve('session-1'),
   };
 
@@ -63,8 +72,8 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
   const rulings = new Map<string, Ruling>();
 
-  // The crew's step dies after it acted, before it kept anything.
-  const cutCrew = { isOn: false };
+  // Runs at each named moment of a step, and in-attempt once a send has reached outside nixie.
+  const at = (moment: string) => script.at?.(moment) ?? Promise.resolve();
 
   const buildAll = () => {
     const desk = buildDesk({
@@ -75,7 +84,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       },
       turnEnded: (tx, end) => script.turnEnded?.(tx, end) ?? Promise.resolve(),
       onWoken: (tx, threadID) => script.onWoken?.(tx, threadID) ?? Promise.resolve(),
-      at: (moment) => script.at?.(moment) ?? Promise.resolve(),
+      at,
       onTaken: (message) => {
         script.taken.push(message);
       },
@@ -83,8 +92,11 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
     const crew = buildCrew(
       {
-        spawn: (brief) => {
+        spawn: async (brief, key) => {
           session.calls.push(`spawn ${brief}`);
+          session.spawnKeys.push(key);
+
+          await at('in-attempt');
 
           return session.spawn();
         },
@@ -99,7 +111,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           return Promise.resolve();
         },
       },
-      () => (cutCrew.isOn ? Promise.reject(new Error('cut')) : Promise.resolve()),
+      at,
     );
 
     const yard = buildYard({
@@ -108,15 +120,20 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
         return outside.dig(bed, signal);
       },
-      fetch: (page, signal) => {
+      fetch: async (page, signal) => {
         outside.fetches.push(page);
+
+        await at('in-attempt');
 
         return outside.fetch(page, signal);
       },
-      plant: () => {},
+      plant: (seed) => {
+        outside.plants.push(seed);
+      },
     });
 
     const bench = buildBench({
+      at,
       runStep: (step) => script.bench(step),
       onWoken: (tx, threadID) => script.benchWoken?.(tx, threadID) ?? Promise.resolve(),
     });
@@ -165,6 +182,22 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
   });
 
   const running = { host: first };
+  const crashed = { next: Promise.withResolvers<null>() };
+
+  const crash = (): Promise<never> => {
+    current.parts = buildAll();
+
+    const start = async () => {
+      running.host = await running.host.crash(listFeatures(), [current.parts.service]);
+
+      return null;
+    };
+
+    crashed.next.resolve(start());
+
+    // The crashed host's own work never goes on.
+    return new Promise(() => {});
+  };
 
   const inDesk = <T>(work: (tx: WriteTx<DeskScope>) => Promise<T>): Promise<T> =>
     running.host.write(current.parts.desk.feature, work);
@@ -207,7 +240,29 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     askAbout: (operation: string) => {
       rulings.set(operation, { kind: 'ask', reason: { text: 'check first', credits: [] } });
     },
-    cutCrew,
+    crash,
+
+    // Crashes nixie the first time a step or a send reaches the moment.
+    crashAt: (moment: string) => {
+      script.at = (reached) => {
+        if (reached !== moment) {
+          return Promise.resolve();
+        }
+
+        delete script.at;
+
+        return crash();
+      };
+    },
+
+    // Returns once nixie has crashed and the next one is up.
+    waitForCrash: async () => {
+      await crashed.next.promise;
+
+      crashed.next = Promise.withResolvers();
+
+      await waitForQuiet();
+    },
     waitForSends: () =>
       waitFor(() => {
         expect(session.calls).not.toStrictEqual([]);
@@ -342,6 +397,14 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.write(current.parts.bench.feature, (tx) =>
         current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
       ),
+    readBenchResults: (threadID: string) =>
+      running.host.read(current.parts.bench.feature, (tx) =>
+        current.parts.bench.readResults(tx, threadID),
+      ),
+    readCrewSessions: () =>
+      running.host.read(current.parts.crew.feature, (tx) => current.parts.crew.readSessions(tx)),
+    readThreadRow: (threadID: string) =>
+      running.host.read(current.parts.service.owner, (tx) => readThreadRow(tx, threadID)),
     readMessageRows: (threadID: string) =>
       running.host.read(current.parts.service.owner, (tx) =>
         tx.db
@@ -938,6 +1001,51 @@ test('it hears one answer once when a cut step learns it by repeating the call',
   });
 });
 
+test('it hears one answer once when a crash cuts the step that learned it by repeating the call', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant peas': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.plant', input: { seed: 'peas' } }],
+    },
+  });
+
+  ctx.crashAt('after-act');
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'plant peas');
+
+  void ctx.runDesk();
+
+  await ctx.waitForCrash();
+  await ctx.approve();
+  await ctx.runDue();
+
+  // The step has the answer from repeating the call, and has not kept it.
+  ctx.crashAt('after-act');
+  void ctx.runDesk();
+
+  await ctx.waitForCrash();
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('home');
+  const waiting = await ctx.countLate('home');
+
+  expect({ transcript, waiting, plants: ctx.outside.plants }).toStrictEqual({
+    transcript: [
+      'heard: plant peas',
+      '',
+      'yard.plant: {"kind":"done","value":"planted peas"}',
+      'ok',
+    ],
+    waiting: 0,
+    plants: ['peas'],
+  });
+});
+
 test('it goes on with a step that a restart cut off after it read its messages', async () => {
   const ctx = await setupTest();
 
@@ -957,6 +1065,187 @@ test('it goes on with a step that a restart cut off after it read its messages',
   expect(transcript).toStrictEqual(['heard: hello', 'ok']);
 });
 
+test('it goes on with a step that a crash cut off after it read its messages', async () => {
+  const ctx = await setupTest('running');
+
+  ctx.script.model = () => {
+    ctx.script.model = buildScript({});
+
+    return ctx.crash();
+  };
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'hello');
+  await ctx.waitForCrash();
+
+  const transcript = await ctx.readTranscript('home');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'ok']);
+});
+
+test('it hears a late result once when a crash cuts its step before the first commit', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.bench = (step) => ctx.parts().bench.runPlantStep(step);
+
+  await ctx.openBench('bench');
+  await ctx.tell('bench', 'go');
+  await ctx.runBench();
+
+  // The step has ended, and its question waits for the user.
+  void ctx.crash();
+
+  await ctx.waitForCrash();
+  await ctx.approve();
+  await ctx.runDue();
+
+  // The step has its late result from repeating the call, and has kept nothing.
+  ctx.crashAt('after-act');
+  void ctx.runBench();
+
+  await ctx.waitForCrash();
+  await ctx.runBench();
+
+  const results = await ctx.readBenchResults('bench');
+  const waiting = await ctx.countLate('bench');
+
+  expect({ results, waiting, plants: ctx.outside.plants }).toStrictEqual({
+    results: ['yard.plant: {"kind":"asked"}', 'yard.plant: {"kind":"done","value":"planted peas"}'],
+    waiting: 0,
+    plants: ['peas'],
+  });
+});
+
+test.each([
+  {
+    operation: 'yard.dig',
+    input: { bed: 'north' },
+    moment: 'before-act',
+    digs: ['north'],
+    fetches: [],
+    value: 'dug north',
+  },
+  {
+    operation: 'yard.dig',
+    input: { bed: 'north' },
+    moment: 'after-act',
+    digs: ['north'],
+    fetches: [],
+    value: 'dug north',
+  },
+  {
+    operation: 'yard.dig',
+    input: { bed: 'north' },
+    moment: 'after-commit',
+    digs: ['north'],
+    fetches: [],
+    value: 'dug north',
+  },
+  {
+    operation: 'yard.fetch',
+    input: { page: 'peas' },
+    moment: 'after-act',
+    digs: [],
+    fetches: ['peas'],
+    value: 'page peas',
+  },
+  {
+    operation: 'yard.fetch',
+    input: { page: 'peas' },
+    moment: 'after-commit',
+    digs: [],
+    fetches: ['peas'],
+    value: 'page peas',
+  },
+
+  // A page is safe to fetch again, so the send goes out twice, and the thread hears one answer.
+  {
+    operation: 'yard.fetch',
+    input: { page: 'peas' },
+    moment: 'in-attempt',
+    digs: [],
+    fetches: ['peas', 'peas'],
+    value: 'page peas',
+  },
+])('it hears one result of $operation when nixie crashes $moment', async (row) => {
+  const ctx = await setupTest('running');
+
+  ctx.script.model = buildScript({
+    'heard: go': {
+      text: '',
+      calls: [{ id: 'call-1', operation: row.operation, input: row.input }],
+    },
+  });
+
+  ctx.crashAt(row.moment);
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'go');
+  await ctx.waitForCrash();
+
+  // A send cut during its attempt goes out again after a wait.
+  ctx.clock.advance(30_000);
+
+  await ctx.waitForQuiet();
+
+  const transcript = await ctx.readTranscript('home');
+  const waiting = await ctx.countLate('home');
+
+  expect({
+    transcript,
+    waiting,
+    digs: ctx.outside.digs,
+    fetches: ctx.outside.fetches,
+  }).toStrictEqual({
+    transcript: ['heard: go', '', `${row.operation}: {"kind":"done","value":"${row.value}"}`, 'ok'],
+    waiting: 0,
+    digs: [...row.digs],
+    fetches: [...row.fetches],
+  });
+});
+
+test.each([
+  { moment: 'in-attempt', calls: ['spawn build a shed', 'spawn build a shed'] },
+  { moment: 'after-act', calls: ['spawn build a shed'] },
+  { moment: 'after-commit', calls: ['spawn build a shed'] },
+])('it starts one outside session under one key when nixie crashes $moment', async (row) => {
+  const ctx = await setupTest('running');
+
+  ctx.crashAt(row.moment);
+
+  await ctx.openDesk('home');
+  await ctx.openCrew('job');
+  await ctx.tell('job', 'build a shed');
+  await ctx.waitForCrash();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.waitForQuiet();
+
+  const home = await ctx.readTranscript('home');
+  const sessions = await ctx.readCrewSessions();
+  const waiting = await ctx.countLate('job');
+  const thread = await ctx.readThreadRow('job');
+
+  expect({
+    calls: ctx.session.calls,
+    keys: [...new Set(ctx.session.spawnKeys)],
+    home,
+    sessions,
+    waiting,
+    isStepping: thread?.is_stepping,
+  }).toStrictEqual({
+    calls: [...row.calls],
+    keys: [expect.stringMatching(/\S/u)],
+    home: [],
+    sessions: ['session-1'],
+    waiting: 0,
+    isStepping: 0,
+  });
+});
+
 test('it hears one answer once when a cut step keeps everything in one commit', async () => {
   const ctx = await setupTest();
 
@@ -974,11 +1263,13 @@ test('it hears one answer once when a cut step keeps everything in one commit', 
     }),
   );
 
-  ctx.cutCrew.isOn = true;
+  // The step dies after it acted, before it kept anything.
+  ctx.script.at = (moment) =>
+    moment === 'after-act' ? Promise.reject(new Error('cut')) : Promise.resolve();
 
   await ctx.runCrew().catch(() => {});
 
-  ctx.cutCrew.isOn = false;
+  delete ctx.script.at;
 
   await ctx.approve();
   await ctx.waitForSends();
