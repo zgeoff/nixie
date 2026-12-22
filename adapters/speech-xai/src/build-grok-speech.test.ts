@@ -134,3 +134,50 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
     'input_audio_buffer.append',
   );
 });
+
+async function setupTest() {
+  const input = new TransformStream<string, string>();
+
+  const stream = input.writable.getWriter();
+
+  const speech = buildGrokSpeech({
+    openSocket: () =>
+      Promise.resolve({ send: () => {}, close: () => {}, messages: input.readable }),
+  });
+
+  const opening = speech.open({ voice: 'eve', instructions: 'Speak briefly.' });
+
+  await stream.write(JSON.stringify({ type: 'session.updated' }));
+
+  const result = await opening;
+
+  const opened = z.object({ sessionID: z.string() }).parse(result);
+
+  return { stream, readEvents: () => Array.fromAsync(speech.events(opened.sessionID)) };
+}
+
+test('it says which part of an event it could not read when that drops the call', async () => {
+  const ctx = await setupTest();
+
+  const reading = ctx.readEvents();
+
+  await ctx.stream.write(JSON.stringify({ type: 'response.output_audio.delta', delta: null }));
+
+  const events = await reading;
+
+  expect(events).toStrictEqual([
+    { kind: 'dropped', reason: expect.stringMatching(/^an event failed: .*"delta"/su) },
+  ]);
+});
+
+test('it says that the provider closed the socket when that drops the call', async () => {
+  const ctx = await setupTest();
+
+  const reading = ctx.readEvents();
+
+  await ctx.stream.close();
+
+  const events = await reading;
+
+  expect(events).toStrictEqual([{ kind: 'dropped', reason: 'the provider closed the socket' }]);
+});

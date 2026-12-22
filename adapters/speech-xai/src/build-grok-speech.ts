@@ -85,7 +85,7 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
       const session = sessions.get(id);
 
       if (session === undefined) {
-        yield { kind: 'dropped' };
+        yield { kind: 'dropped', reason: 'the session had already ended' };
 
         return;
       }

@@ -235,7 +235,7 @@ test('it signals a dropped speech session on the live stream, and a reconnect re
 
   const opened = await stream.next();
 
-  ctx.calls.speech.emit('fake-session-1', { kind: 'dropped' });
+  ctx.calls.speech.emit('fake-session-1', { kind: 'dropped', reason: 'the socket closed' });
 
   let signalled = false;
 
@@ -282,7 +282,7 @@ test('#conversation.read carries the captions of a call that its first and its r
   });
 
   ctx.calls.speech.emit('fake-session-1', { kind: 'spoke', text: 'Let me look.', heardChars: 12 });
-  ctx.calls.speech.emit('fake-session-1', { kind: 'dropped' });
+  ctx.calls.speech.emit('fake-session-1', { kind: 'dropped', reason: 'the socket closed' });
 
   await waitFor(async () => {
     const waiting = await ctx.client.calls.get({ callID: started.callID });

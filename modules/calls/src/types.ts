@@ -97,7 +97,9 @@ export type SpeechEvent =
       readonly heardChars: number;
     }
   | { readonly kind: 'session_ending' }
-  | { readonly kind: 'dropped' };
+
+  // the reason goes to the log alone
+  | { readonly kind: 'dropped'; readonly reason: string };
 
 export interface VoiceLines {
   readonly reconnect: string;
