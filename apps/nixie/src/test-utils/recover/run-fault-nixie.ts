@@ -3,6 +3,7 @@
 // run as processes of this host and the model's code in Docker, because the tests have no impd.
 import { writeSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Guest } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { runNixieCommand } from '../../run-nixie-command.ts';
 import { startProcessSandboxes } from '../start-process-sandboxes.ts';
@@ -57,14 +58,21 @@ process.exitCode = await runNixieCommand({
 
       return {
         ...docker,
-        create: (id, spec, answer) => {
+        create: async (id, spec, answer) => {
           // printed first, so a test can find and remove a container this process leaves behind
           console.log(`making sandbox ${id}`);
 
           // nixie asks for the code image by the name impd holds it under, which Docker lacks
           const image = process.env['NIXIE_CODE_IMAGE'] ?? spec.image;
 
-          return docker.create(id, { ...spec, image }, answer);
+          const guest = await docker.create(id, { ...spec, image }, answer);
+
+          return printCommands(id, guest);
+        },
+        open: async (id, spec, answer) => {
+          const guest = await docker.open(id, spec, answer);
+
+          return guest === null ? null : printCommands(id, guest);
         },
       };
     },
@@ -77,3 +85,16 @@ process.exitCode = await runNixieCommand({
 });
 
 process.exit();
+
+// Prints each command before the sandbox runs it, so a test can count how often a program ran, even
+// one whose sandbox is gone and whose result nixie never kept.
+function printCommands(id: string, guest: Guest): Guest {
+  return {
+    ...guest,
+    exec: (command, signal) => {
+      console.log(`sandbox ${id} runs ${command.argv.join(' ')}`);
+
+      return guest.exec(command, signal);
+    },
+  };
+}

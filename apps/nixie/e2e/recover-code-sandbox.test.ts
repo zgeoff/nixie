@@ -37,6 +37,12 @@ async function setupTest(program: string) {
     model,
     nixie,
     listContainers,
+
+    // How many times any nixie of this test ran the program, in whichever sandbox.
+    countProgramRuns: () =>
+      started.flatMap((process) => [
+        ...process.output().matchAll(/^sandbox \S+ runs .*\/opt\/nixie\/main\.sh$/gmu),
+      ]).length,
     start: async (faultPoint: string | null) => {
       const process = await nixie.start(faultPoint);
 
@@ -103,6 +109,7 @@ test('it removes the sandbox that a kill left running, and never runs the progra
     expect(running).toMatch(/no such container/iu);
   });
 
+  expect(ctx.countProgramRuns()).toBe(1);
   expect(ctx.listContainers()).toHaveLength(1);
   expect(ctx.model.requests).toHaveLength(2);
 });
@@ -135,6 +142,7 @@ test.each([
     keptRuns: row.keptRuns,
   });
 
+  expect(ctx.countProgramRuns()).toBe(1);
   expect(ctx.listContainers()).toHaveLength(1);
   expect(ctx.model.requests).toHaveLength(2);
 });
