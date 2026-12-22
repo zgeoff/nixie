@@ -75,7 +75,11 @@ test('it shows a failure and its recovery on an open page, with no reload', asyn
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'kernel.worker-failing' }),
+    event: buildMockWireEvent({
+      eventKind: 'kernel.worker-failing',
+      subject: { type: 'kernel.worker', id: 'worker-1' },
+      clear: { worker: 'kernel.due', sinceMs: 0 },
+    }),
   });
 
   const row = await rendered.findByText(/kernel\.due keeps failing/u);
@@ -84,7 +88,12 @@ test('it shows a failure and its recovery on an open page, with no reload', asyn
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ seq: 2, eventKind: 'kernel.worker-recovered' }),
+    event: buildMockWireEvent({
+      seq: 2,
+      eventKind: 'kernel.worker-recovered',
+      subject: { type: 'kernel.worker', id: 'worker-1' },
+      clear: { worker: 'kernel.due', sinceMs: 0 },
+    }),
   });
 
   await rendered.findByText('Nothing keeps failing.');

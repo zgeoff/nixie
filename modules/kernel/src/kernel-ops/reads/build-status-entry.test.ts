@@ -154,6 +154,20 @@ test('it lists an index in memory at its first failure, until a restart, with kn
   ]);
 });
 
+test('it lists an index that stops as nixie starts, while it reads the log again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('garden.dig', {});
+
+  const restarted = await ctx.restart();
+  const status = await restarted.capability().act('kernel.status', {});
+
+  expect(status).toMatchObject({
+    kind: 'done',
+    value: { failing: [{ worker: 'garden-beds', untilRestart: true }] },
+  });
+});
+
 test('it keeps a send out of the list after one check of the rules that failed', async () => {
   const ctx = await setupTest();
 
