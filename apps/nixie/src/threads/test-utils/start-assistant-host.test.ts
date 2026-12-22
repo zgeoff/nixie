@@ -450,7 +450,7 @@ test('it brings the conversation a result that waited for the user, with a file 
   await ctx.answer('approve');
 
   expect(ctx.readLastInput()).toMatch(
-    /^<system-message type="outcome"[^>]*>\nYour call to shed\.order settled:\n\{"picture":\{"file":"fle_/u,
+    /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
   );
 });
 
@@ -629,8 +629,8 @@ test('it takes a late result out of the transcript a year on, from a copy that a
   const log = await ctx.readLogText();
 
   expect({
-    before: before.includes('yard.fetch settled'),
-    after: after.includes('yard.fetch settled'),
-    log: log.includes('yard.fetch settled'),
+    before: before.includes('An action settled: '),
+    after: after.includes('An action settled: '),
+    log: log.includes('An action settled: '),
   }).toStrictEqual({ before: true, after: false, log: false });
 });

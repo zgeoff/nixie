@@ -63,6 +63,7 @@ its action is settled:
 ```wringer
 bun verify proposals --tool notebook.forget
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
+bun verify model received --text 'Approved by your human'
 ```
 
 For the other answers, hold a new call each time. Type a note into the textbox "Note (optional),

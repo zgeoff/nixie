@@ -1,61 +1,39 @@
 import { expect, test } from 'bun:test';
+import type { ActionResult } from '@heynixie/kernel';
 import { buildLateResult } from '../test-utils/build-late-result.ts';
 import { pickLateNoticeText } from './pick-late-notice-text.ts';
+import type { LateSettled } from './pick-late-notice-text.ts';
 
 function setupTest() {
   return {
-    words: {
-      ownerName: 'Robin',
-      formatTime: (atMs: number) => `the time ${String(atMs)}`,
-    },
+    pickText: (result: ActionResult, facts: Pick<LateSettled, 'question' | 'later'> = {}) =>
+      pickLateNoticeText(
+        { operation: 'garden.prune', toolName: 'garden_prune', result, ...facts },
+        (atMs) => `the time ${String(atMs)}`,
+      ),
   };
 }
 
 test.each([
-  ['done', 'Your call to garden.prune that waited for the owner was approved, and it ran.'],
   [
     'sending',
     'Your call to garden.prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
-  ],
-  [
-    'failed',
-    'Your call to garden.prune that waited for the owner was approved, but it failed when it ran.',
   ],
   [
     'invalid',
     'Your call to garden.prune that waited for the owner was approved, but its input was refused when it ran.',
   ],
   [
-    'denied',
-    "Your call to garden.prune that waited for the owner was approved, but the owner's rules now refuse it, so it did not run.",
-  ],
-  [
-    'rejected',
-    'Your call to garden.prune that waited for the owner was rejected by the owner, so it did not run.',
-  ],
-  [
     'withdrawn',
     'Your call to garden.prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
   ],
-] as const)('it words a held call that settled as %s in one sentence', (kind, expected) => {
+] as const)('it keeps one sentence of its own for a held call that is %s', (kind, expected) => {
   const ctx = setupTest();
-  const settled = { result: buildLateResult(kind), hasSend: false };
 
-  expect(pickLateNoticeText('garden.prune', settled, ctx.words)).toStrictEqual({
+  expect(ctx.pickText(buildLateResult(kind))).toStrictEqual({
     kind: 'text',
     text: expected,
-  });
-});
-
-test('it gives the owner note on a rejection word for word after the sentence', () => {
-  const ctx = setupTest();
-  const rejected = { ...buildLateResult('rejected'), note: 'Prune it in autumn instead.' };
-
-  expect(
-    pickLateNoticeText('garden.prune', { result: rejected, hasSend: false }, ctx.words),
-  ).toStrictEqual({
-    kind: 'text',
-    text: 'Your call to garden.prune that waited for the owner was rejected by the owner, so it did not run. Prune it in autumn instead.',
+    type: 'outcome',
   });
 });
 
@@ -67,24 +45,38 @@ test('it words a call withdrawn because what it would use changed as withdrawn, 
     by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b-1' } },
   } as const;
 
-  expect(
-    pickLateNoticeText('garden.prune', { result: withdrawn, hasSend: false }, ctx.words),
-  ).toStrictEqual({
+  expect(ctx.pickText(withdrawn)).toStrictEqual({
     kind: 'text',
     text: 'Your call to garden.prune that waited for the owner no longer waits: it was withdrawn before the owner decided, so it did not run.',
+    type: 'outcome',
   });
 });
 
 test.each([
-  ['Robin', 'Your call to garden.prune expired before Robin decided, so it did not run.'],
-  [null, 'Your call to garden.prune expired before the owner decided, so it did not run.'],
-] as const)('it words an expired held call for the owner named %p', (ownerName, expected) => {
+  ['with no note', {}, 'Declined `q7`.'],
+  [
+    'with the note word for word',
+    { note: 'Prune it in autumn instead.' },
+    'Declined `q7`. Prune it in autumn instead.',
+  ],
+] as const)('it says that the owner declined the question, %s', (_title, note, expected) => {
   const ctx = setupTest();
-  const settled = { result: buildLateResult('expired'), hasSend: false };
+  const rejected = { ...buildLateResult('rejected'), ...note };
 
-  expect(pickLateNoticeText('garden.prune', settled, { ...ctx.words, ownerName })).toStrictEqual({
+  expect(ctx.pickText(rejected, { question: { shortID: 'q7' } })).toStrictEqual({
     kind: 'text',
     text: expected,
+    type: 'approval',
+  });
+});
+
+test('it says that a question the owner never answered lapsed, and names the call', () => {
+  const ctx = setupTest();
+
+  expect(ctx.pickText(buildLateResult('expired'), { question: { shortID: 'q7' } })).toStrictEqual({
+    kind: 'text',
+    text: 'Your action q7 (garden_prune) lapsed.',
+    type: 'approval',
   });
 });
 
@@ -106,23 +98,103 @@ test.each([
   ],
 ] as const)('it words a question the owner %s in v1 words', (_title, later, expected) => {
   const ctx = setupTest();
-  const settled = { result: buildLateResult('asked'), hasSend: false, later };
 
-  expect(pickLateNoticeText('garden.prune', settled, ctx.words)).toStrictEqual({
+  expect(ctx.pickText(buildLateResult('asked'), { later })).toStrictEqual({
     kind: 'text',
     text: expected,
+    type: 'approval',
   });
 });
 
-test.each(['done', 'sent', 'refused', 'unreachable', 'revoked', 'diverged'] as const)(
-  'it leaves the late %s result of a send to the regular tools wording',
+test.each([
+  ['done', buildLateResult('done'), { status: 'done', showsResult: true }],
+  [
+    'a send that went through',
+    { ...buildLateResult('sent'), outcome: { kind: 'done', sent: null, confirmedBy: null } },
+    { status: 'done', showsResult: true },
+  ],
+  [
+    'a send whose end is unknown',
+    { ...buildLateResult('sent'), outcome: { kind: 'unknown', attempts: 1 } },
+    { status: 'unknown', showsResult: true },
+  ],
+  [
+    'a send that failed',
+    buildLateResult('sent'),
+    {
+      status: 'failed',
+      failure: { sentence: 'it did not run to completion' },
+      detail: 'frost',
+      showsResult: false,
+    },
+  ],
+  [
+    'a send the owner dropped',
+    { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'owner' } },
+    {
+      status: 'failed',
+      failure: { sentence: 'the user dropped it', reason: 'dropped' },
+      showsResult: false,
+    },
+  ],
+  [
+    'a send that a rule stopped',
+    { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'ruling' } },
+    {
+      status: 'failed',
+      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      showsResult: false,
+    },
+  ],
+  [
+    'a send given up for a stop',
+    { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'stop' } },
+    {
+      status: 'failed',
+      failure: { sentence: 'it did not run to completion' },
+      showsResult: true,
+    },
+  ],
+  [
+    'refused',
+    buildLateResult('refused'),
+    {
+      status: 'failed',
+      failure: { sentence: 'the call was refused', reason: 'refused' },
+      showsResult: true,
+    },
+  ],
+  [
+    'denied',
+    buildLateResult('denied'),
+    {
+      status: 'failed',
+      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      showsResult: false,
+    },
+  ],
+  [
+    'failed',
+    buildLateResult('failed'),
+    {
+      status: 'failed',
+      failure: { sentence: 'it did not run to completion' },
+      detail: 'frost',
+      showsResult: false,
+    },
+  ],
+] as const)('it reports %s as a settled action', (_title, result, expected) => {
+  const ctx = setupTest();
+
+  expect(ctx.pickText(result)).toStrictEqual({ kind: 'settled', ...expected });
+});
+
+test.each(['unreachable', 'revoked', 'diverged'] as const)(
+  'it leaves the late %s result to the regular tools wording',
   (kind) => {
     const ctx = setupTest();
-    const settled = { result: buildLateResult(kind), hasSend: true };
 
-    expect(pickLateNoticeText('garden.post', settled, ctx.words)).toStrictEqual({
-      kind: 'result',
-    });
+    expect(ctx.pickText(buildLateResult(kind))).toStrictEqual({ kind: 'result' });
   },
 );
 
@@ -130,9 +202,8 @@ test.each(['asked', 'stopped'] as const)(
   'it waits on an action whose result is still %s',
   (kind) => {
     const ctx = setupTest();
-    const settled = { result: buildLateResult(kind), hasSend: false };
 
-    expect(pickLateNoticeText('garden.prune', settled, ctx.words)).toStrictEqual({
+    expect(ctx.pickText(buildLateResult(kind))).toStrictEqual({
       kind: 'wait',
       reason: 'the action has not settled yet',
     });

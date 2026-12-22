@@ -893,8 +893,8 @@ test('it keeps a run open while its question waits, and goes on with the answer'
     after: await ctx.readTask(taskID),
   }).toStrictEqual({
     waiting: 'running',
-    told: expect.stringContaining(
-      'Your call to yard.plant that waited for the owner was approved, and it ran.',
+    told: expect.stringMatching(
+      /\nAn action settled: \{"actionID":"act_\w+","tool":"yard_plant","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n"planted peas"\n/u,
     ),
     after: expect.objectContaining({ state: 'done', report: 'Sown.' }),
   });
@@ -998,8 +998,10 @@ test('it runs a third task once you stop two whose model requests hang', async (
   });
 });
 
-test('it brings the conversation a picture that came after the run ended, which the user can open', async () => {
+test('it brings the conversation a picture that came after the run ended, which the user and the conversation can open', async () => {
   const ctx = await startTaskHost({ asks: ['shed.order'] });
+
+  ctx.columns.set('conversation', ['shed.look']);
 
   const arrival = Promise.withResolvers<void>();
 
@@ -1036,18 +1038,35 @@ test('it brings the conversation a picture that came after the run ended, which 
   const heard = ctx.readConversationInput() ?? '';
   const fileID = /fle_\w+/u.exec(heard)?.[0] ?? '';
 
+  ctx.script(
+    {
+      calls: [{ name: 'shed_look', input: { file: fileID } }],
+      when: ctx.isForConversation,
+    },
+    { text: 'A plum.', when: ctx.isForConversation },
+  );
+
+  await ctx.post({ text: 'Look at it.' });
+
   expect({
     ended: ended.state,
     transcripts,
     after: await ctx.readTaskTranscripts(),
     heard,
     bytes: await ctx.openFile(fileID),
+    looked: ctx.requests.at(-1)?.messages.findLast((message) => message.role === 'result'),
   }).toStrictEqual({
     ended: 'done',
     transcripts: [[]],
     after: [[]],
-    heard: expect.stringContaining('Your call to shed.order settled:'),
+    heard: expect.stringMatching(
+      /\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
+    ),
     bytes: 8,
+    looked: expect.objectContaining({
+      isError: false,
+      text: '{"name":"plum.png","starts":"504e47"}',
+    }),
   });
 });
 
