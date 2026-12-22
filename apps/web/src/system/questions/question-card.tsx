@@ -498,6 +498,14 @@ function renderOutcome(outcome: CardOutcome): ReactNode {
         </Link>
       </p>
     ))
+    .with({ kind: 'released' }, () => (
+      <p role="status">
+        Approved. nixie no longer holds this.{' '}
+        <Link className={link} to="/activity">
+          See Activity for how it ended.
+        </Link>
+      </p>
+    ))
     .with({ kind: 'gone' }, () => (
       <p role="status">
         This no longer waits: it was answered elsewhere, withdrawn, or it expired.{' '}
