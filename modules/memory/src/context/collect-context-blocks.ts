@@ -121,7 +121,7 @@ function renderPinChanges(
       return `- ${change} [${item.shortID}]:\n  ${formatLine(item, view)}`;
     }),
     ...items.unread.map((item) => formatUnread(item.shortID)),
-    ...items.unpinned.map((item) => `- Unpinned [${item.shortID}]`),
+    ...items.unpinned.map((item) => `- ${item.isEnded ? 'Ended' : 'Unpinned'} [${item.shortID}]`),
   ];
 
   if (lines.length === 0) {

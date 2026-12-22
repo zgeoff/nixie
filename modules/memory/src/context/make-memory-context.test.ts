@@ -120,6 +120,38 @@ test('it says once that an item was unpinned', async () => {
   });
 });
 
+test('it says once that a pinned item ended, and nothing when it is unpinned after that', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      isPinned: true,
+      until: ctx.clock.now() + 60_000,
+    }),
+  );
+
+  const opened = await ctx.readContext([]);
+
+  ctx.clock.advance(60_000);
+
+  const changed = await ctx.readContext(opened);
+
+  await ctx.unpin(pinned.itemID);
+
+  const after = await ctx.readContext([...opened, ...changed]);
+
+  expect({ changed: changed.map((block) => block.text), after }).toStrictEqual({
+    changed: [
+      expect.stringContaining(
+        `\n- Ended [${pinned.shortID}]\nPinned memory now: 0 items, 0 of 2000 tokens.`,
+      ),
+    ],
+    after: [],
+  });
+});
+
 test('it says that an item is pinned when it is pinned again at the version it had, and then keeps quiet', async () => {
   const ctx = await setupTest();
   const pinned = await ctx.pin('Name is Robin');

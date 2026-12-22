@@ -750,10 +750,10 @@
       ]
     },
     {
-      "what": "v1 opens the conversation's transcript with 2 status lines that v2 lacks, on moments and on company",
+      "what": "v1 opens the conversation's transcript with a status line on moments that v2 lacks",
       "why": {
         "kind": "feature",
-        "feature": "moments and company"
+        "feature": "moments"
       },
       "parts": [
         {
@@ -1662,7 +1662,7 @@
       ]
     },
     {
-      "what": "v1 opens a transcript that a forget or a compaction shortened with the memory index and a status line on moments, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them",
+      "what": "v1 opens a transcript that a forget or a compaction shortened with the memory index and a status line on moments, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them, and warns after a forget that the earlier tool calls and results are gone",
       "why": {
         "kind": "feature",
         "feature": "moments, and memory until its port"

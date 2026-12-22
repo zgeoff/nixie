@@ -121,7 +121,7 @@ test("it says in v1's words what was pinned, changed and unpinned since the thre
     {
       ...ctx.none,
       pinned: [ctx.base, ctx.other],
-      unpinned: [{ itemID: toItemID('item-c'), shortID: 'icccc' }],
+      unpinned: [{ itemID: toItemID('item-c'), shortID: 'icccc', isEnded: false }],
       core: { items: 2, tokens: 9, budgetTokens: 2000 },
     },
     {

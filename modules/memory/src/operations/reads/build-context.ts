@@ -28,11 +28,14 @@ import { readVisibleItems } from './read-visible-items.ts';
 const pinName = z.object({ itemID: field.id('memory.item'), shortID: z.string() });
 const unreadPin = pinName.extend({ version: z.int() });
 
+// isEnded tells a pin past its end time from one that was unpinned or retired.
+const lostPin = pinName.extend({ isEnded: z.boolean() });
+
 export const contextOutput = z.object({
   pinned: z.array(recalledItemOutput),
 
   // The told items that are pinned no more, apart from a forgotten one, which nothing names again.
-  unpinned: z.array(pinName),
+  unpinned: z.array(lostPin),
 
   // The pinned items whose words would not open.
   unread: z.array(unreadPin),
@@ -109,7 +112,7 @@ export function buildContext(
 
       return done({
         pinned: pinned.filter((item) => !isTold(told.get(item.itemID), item.version, false)),
-        unpinned: await readUnpinnedNames(tx, parts, new Set(unpinnedIDs)),
+        unpinned: await readUnpinnedNames(tx, parts, new Set(unpinnedIDs), pins.endedIDs),
         unread: unread.filter((item) => !isTold(told.get(item.itemID), item.version, true)),
         core: {
           items: pinnedIDs.size,
@@ -130,6 +133,9 @@ interface PinnedItems {
 
   // Those that would not open. They are still pinned, so nothing may say that they aren't.
   readonly unread: ContextOutput['unread'];
+
+  // Those past their end time, which no turn brings in.
+  readonly endedIDs: ReadonlySet<string>;
 }
 
 async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<PinnedItems> {
@@ -137,6 +143,8 @@ async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pro
 
   const items: RecalledItem[] = [];
   const unread: ContextOutput['unread'] = [];
+
+  const endedIDs = new Set<string>();
 
   const lookups = await readMemoryItems(
     tx,
@@ -149,8 +157,14 @@ async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pro
 
     if (
       lookup?.kind === 'found' &&
-      (lookup.item.body.untilMs === null || lookup.item.body.untilMs > tx.nowMs)
+      lookup.item.body.untilMs !== null &&
+      lookup.item.body.untilMs <= tx.nowMs
     ) {
+      endedIDs.add(head.item.id);
+      continue;
+    }
+
+    if (lookup?.kind === 'found') {
       const item = await readRecalledItem(tx, parts.items, lookup, { includeHistory: false });
 
       items.push(item);
@@ -170,7 +184,7 @@ async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pro
       left.createdAtMs - right.createdAtMs || left.itemID.localeCompare(right.itemID),
   );
 
-  return { pinned, unread };
+  return { pinned, unread, endedIDs };
 }
 
 // Whether the thread was told of the version as it reads now: with its words, or that they won't open.
@@ -182,6 +196,7 @@ async function readUnpinnedNames(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   itemIDs: ReadonlySet<string>,
+  endedIDs: ReadonlySet<string>,
 ): Promise<ContextOutput['unpinned']> {
   if (itemIDs.size === 0) {
     return [];
@@ -191,5 +206,9 @@ async function readUnpinnedNames(
 
   return heads
     .filter((head) => itemIDs.has(head.item.id))
-    .map((head) => ({ itemID: toItemID(head.item.id), shortID: head.shortID }));
+    .map((head) => ({
+      itemID: toItemID(head.item.id),
+      shortID: head.shortID,
+      isEnded: endedIDs.has(head.item.id),
+    }));
 }

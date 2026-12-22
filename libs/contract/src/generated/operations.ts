@@ -1776,6 +1776,7 @@ export interface Operations {
         // field: id of memory.item
         readonly itemID: string;
         readonly shortID: string;
+        readonly isEnded: boolean;
       }[];
       readonly unread: readonly {
         // field: id of memory.item
