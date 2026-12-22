@@ -1161,37 +1161,6 @@ test('it runs a task the model scheduled, once you approve it, when nixie starts
   });
 });
 
-test('it shows the model the device each message came from', async () => {
-  const ctx = await setupTest();
-
-  const model = await ctx.writeModel([
-    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
-    () => ({ blocks: [{ type: 'text', text: 'Noted too.' }], stopReason: 'end_turn' }),
-  ]);
-
-  const served = await ctx.start(0, { model });
-  const laptop = await served.enrol('Laptop');
-  const tablet = await served.enrol('Hallway tablet');
-
-  await served.client(laptop.token).act('conversation.post', { text: 'Sow the beans.' });
-
-  await waitFor(() => {
-    expect(model.requests).toHaveLength(1);
-  });
-
-  await served.client(tablet.token).act('conversation.post', { text: 'And the peas.' });
-
-  await waitFor(() => {
-    expect(model.requests).toHaveLength(2);
-  });
-
-  // The helper reads the newest message of each request.
-  expect(model.requests.flatMap((body) => ctx.readTexts(body))).toStrictEqual([
-    expect.stringMatching(/^<owner-message [^>]*session="Laptop"[^>]*>\nSow the beans\./u),
-    expect.stringMatching(/^<owner-message [^>]*session="Hallway tablet"[^>]*>\nAnd the peas\./u),
-  ]);
-});
-
 test('it tells the model nixie runs no code when nixie starts with no code image', async () => {
   const ctx = await setupTest();
 

@@ -467,12 +467,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       return fileID;
     },
 
-    // Reminds the user in the conversation, as a feature of its own.
-    remind: async (about: string, dueAtMs = clock.now()) => {
+    // Reminds the user in the conversation, as a feature of its own, in words that name atMs.
+    remind: async (about: string, dueAtMs = clock.now(), atMs = dueAtMs) => {
       await testHost.host.writePorts((wired) =>
         parts.devices.messages.deliver(wired, 'conversation', 'nudge', {
           key: about,
-          value: { atMs: dueAtMs, about },
+          value: { atMs, about },
           copies: [],
           wake: true,
           dueAtMs,

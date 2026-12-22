@@ -166,6 +166,25 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return posted.value.messageID;
     },
+    postFromDevice: async (deviceName: string, text: string) => {
+      const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+      invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
+
+      const enrolled = await nixie.sessions.enrol({
+        clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
+        code: issued.value.code,
+        deviceName,
+      });
+
+      invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+
+      const writer = nixie.host.capability(nixie.actors.owner, ['conversation.post'], {
+        cause: [{ type: 'devices.session', id: enrolled.sessionID }],
+      });
+
+      await writer.act('conversation.post', { text });
+    },
     forget: (messageID: string) => readYou().act('conversation.forget', { messageID }),
     writeCodeFile,
     openFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
@@ -373,10 +392,10 @@ test('it answers a message you post in the conversation with the model reply', a
   ]);
 });
 
-test('it shows the model your message framed with its short ID and the time you sent it', async () => {
+test('it shows the model the device you wrote from', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
-  await ctx.post('Plant the garlic in March.');
+  await ctx.postFromDevice('Hallway tablet', 'Plant the garlic in March.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -385,7 +404,7 @@ test('it shows the model your message framed with its short ID and the time you 
   expect(ctx.requests[0]?.messages.at(-1)).toStrictEqual({
     role: 'user',
     text: expect.stringMatching(
-      /^<owner-message id="m\w+" from="your human" sent="[^"]+">\nPlant the garlic in March\.\n<\/owner-message>$/u,
+      /^<owner-message [^>]*session="Hallway tablet"[^>]*>\nPlant the garlic in March\./u,
     ),
   });
 });

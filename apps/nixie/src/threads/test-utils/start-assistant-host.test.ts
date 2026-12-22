@@ -142,17 +142,21 @@ test('it forgets a message, and tells the model which one by its short ID', asyn
   const shortID = await ctx.readShortID({ type: 'threads.message', id: messageID });
   const forgotten = await ctx.act('conversation.forget', { messageID });
 
+  const turns = ctx.requests.length;
+
   await ctx.post({ text: 'Hi.' });
 
   const request = JSON.stringify(ctx.requests.at(-1)?.messages);
 
   expect({
     forgotten,
+    turns,
     isGone: !request.includes('fern'),
     news: request.includes(`Your human forgot message ${String(shortID)}`),
     texts: await ctx.readTexts(),
   }).toStrictEqual({
     forgotten: { kind: 'forgotten', sources: [] },
+    turns: 1,
     isGone: true,
     news: true,
     texts: [null, 'Noted.', 'Hi.', 'Hello.'],
@@ -258,7 +262,9 @@ test('it tries again after a failed turn once the user presses Retry, and adds n
     ?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : []));
 
   expect({ asked: asked?.join('\n'), texts: await ctx.readTexts() }).toStrictEqual({
-    asked: expect.stringMatching(/Are you there\?[\s\S]*Your human asked you to try again/u),
+    asked: expect.stringMatching(
+      /Are you there\?[\s\S]*<system-message type="retry"[^>]*>\nYour human asked you to try again\n<\/system-message/u,
+    ),
     texts: ['Are you there?', expect.stringContaining('could not answer'), 'Here now.'],
   });
 });
@@ -292,6 +298,19 @@ test('it shows the user and the model a reminder that came through a pause of ni
     input: expect.stringMatching(/^<system-message[^>]*reminder[\s\S]*water the beans/u),
     texts: [expect.stringContaining('water the beans'), 'Time to water.'],
   });
+});
+
+test('it goes on, and says so, when nixie can not word a message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.remind('water the beans', ctx.startMs, Number.MAX_SAFE_INTEGER);
+  await ctx.post({ text: 'Hi.' });
+
+  const texts = await ctx.readTexts();
+
+  expect(texts).toStrictEqual(['nixie could not show this message.', 'Hello.', 'Hi.']);
 });
 
 test('it posts a repeat of a key once, with its first message, after a restart', async () => {

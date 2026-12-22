@@ -606,14 +606,96 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
+        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or the answer didn't say what it used. Make sure the model has a price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work, and goes on once the model has a price in the model settings and the owner then raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
+      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or the answer didn\'t say what it used. It keeps its work, and goes on once the owner raises its limits. If the model has no price, it needs one in the model settings first. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
     early: 'refused',
     after: 'done',
+  });
+});
+
+test('it holds a run with a dollar limit at an answer that did not say what it used', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = 0.1;
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 1,
+  });
+});
+
+test("it counts what a summary of the transcript costs toward the run's dollar limit", async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.model.contextWindow = 1000;
+  ctx.prices.dollarsEach = 0.4;
+
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script(
+    {
+      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      usage,
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I asked.', usage, when: ctx.isFor('Sow') },
+    { text: 'I asked to plant peas.', usage, when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+
+  await ctx.answer('approve');
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 3,
+  });
+});
+
+test('it holds a run at the maximum in force as the run opens, below the limit its task was given', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = 2;
+
+  ctx.script(
+    {
+      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    limits: { dollars: 5 },
+    when: ctx.daily,
+  });
+
+  await ctx.act('tasks.set-limits', { default: { dollars: 1 }, max: { dollars: 1 } });
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    state: 'limited',
+    requests: 1,
   });
 });
 
@@ -1050,34 +1132,31 @@ test('it offers one card for the rules of a task, and takes them back once the t
   });
 });
 
-test('it offers no rules for a task that runs once at a time you name', async () => {
+test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
-  const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
-
-  await ctx.act('rules.change', { kind: 'write', body: own });
-
-  const sow = {
+  await ctx.createTask({
     name: 'Sow',
     brief: 'Sow peas.',
-    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    when: ctx.daily,
     actions: ['yard_plant'],
-  };
+  });
 
-  const taskID = await ctx.createTask(sow);
-  const again = await ctx.act('tasks.create', sow);
-  const granted = await ctx.attempt('rules.grant-task', { taskID });
+  const [task] = await ctx.readTasks();
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
 
-  expect({ again, granted }).toStrictEqual({
-    again: expect.objectContaining({ rules: null }),
-    granted: expect.objectContaining({
-      kind: 'refused',
-      refusal: {
-        code: 'nothing_to_change',
-        message:
-          'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
-      },
-    }),
+  ctx.script(
+    { calls: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { text: 'I offered them.' },
+  );
+
+  await ctx.post({ text: 'Let it.' });
+
+  const [question] = await ctx.readQuestions();
+
+  expect(question?.expiry).toStrictEqual({
+    atMs: ctx.startMs + 14 * 24 * 60 * 60 * 1000,
+    source: 'policy',
   });
 });
 
