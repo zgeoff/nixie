@@ -5,7 +5,6 @@ import type { Clock, Feature, HostPlan, IDSource, Service } from '@heynixie/kern
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
-import type { SecretScrub } from '@heynixie/secrets';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
@@ -52,10 +51,6 @@ export interface NixieHostDeps {
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
-
-  // Holds each secret that nixie reads outside its vault, such as the sandbox host's token, and the
-  // vault adds its own. Left out, nixie read none.
-  readonly scrub?: SecretScrub;
 
   // The host's own addresses, then the deny list, which the network a start opens never reaches.
   // Left out, it denies only what is not public.
@@ -112,7 +107,6 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
-    scrub: parts.scrub ?? null,
     logExport: parts.logExport ?? null,
   };
 }

@@ -1498,12 +1498,12 @@ test('it cuts the impd token from the refusal of a start', async () => {
 
   await ctx.run(['install']);
 
-  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, imp.token);
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'bean42');
 
   imp.impd.fail('system/info', {
     code: 'FORBIDDEN',
     status: 403,
-    message: `the token ${imp.token} may not read this`,
+    message: 'the token bean42 may not read this',
   });
 
   const code = await ctx.run(['start'], { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });
@@ -1523,12 +1523,12 @@ test('it cuts the impd token from what the running nixie prints of an impd that 
 
   await ctx.run(['install']);
 
-  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, imp.token);
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'bean42');
 
   imp.impd.fail('system/info', {
     code: 'SERVICE_UNAVAILABLE',
     status: 503,
-    message: `can't check the token ${imp.token} yet`,
+    message: "can't check the token bean42 yet",
   });
 
   ctx.startUntilStopped({ ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });

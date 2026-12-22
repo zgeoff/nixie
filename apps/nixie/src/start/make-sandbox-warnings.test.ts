@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime } from '@heynixie/code/test-utils';
 import { defineFeature } from '@heynixie/kernel';
+import { buildImpPort } from '@heynixie/sandbox-imp';
+import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -83,8 +85,17 @@ async function setupTest() {
   };
 }
 
-test('it prints the kind, the sandbox and the reason of a create that failed', async () => {
+test("it prints the kind, the sandbox and the reason of a create that failed, without impd's token", async () => {
   const ctx = await setupTest();
+  const imp = await startFakeImp();
+
+  const port = buildImpPort({ url: imp.impd.url, token: 'bean42' });
+
+  imp.impd.fail('imps/create', {
+    code: 'PRECONDITION_FAILED',
+    status: 412,
+    message: 'no room for bean42',
+  });
 
   const ids: string[] = [];
 
@@ -95,13 +106,21 @@ test('it prints the kind, the sandbox and the reason of a create that failed', a
 
     ids.push(id);
 
-    return Promise.reject(new Error('impd refused the create: PRECONDITION_FAILED no room'));
+    return port.createImp({
+      name: 'shed',
+      image: 'code-test',
+      vcpus: 1,
+      memoryMib: 256,
+      diskMib: 1024,
+      labels: {},
+      policy: 'none',
+    });
   };
 
   await ctx.runProgram('seq 3');
 
   expect(ctx.readLines()).toStrictEqual([
-    `sandbox warning: could not create the code.run sandbox ${String(ids[0])}: impd refused the create: PRECONDITION_FAILED no room`,
+    `sandbox warning: could not create the code.run sandbox ${String(ids[0])}: impd refused the create: PRECONDITION_FAILED no room for [secret removed]`,
   ]);
 });
 

@@ -10,7 +10,6 @@ import { createRules } from '@heynixie/rules';
 import type { PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
-import type { SecretScrub } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -62,9 +61,6 @@ export interface NixieFeatureOptions extends Omit<
   // What the vault's renewals and revokes leave through: the network's fetch. null for install and
   // a plan that is only listed, which fetch nothing, so each send there throws.
   readonly vaultSend: VaultSend | null;
-
-  // Holds each secret that nixie read outside its vault. null when it read none.
-  readonly scrub: SecretScrub | null;
 
   // The reader of the whole log, and what writes an export's file. null for install and a plan that
   // is only listed, which export nothing.
@@ -123,7 +119,6 @@ const NO_MODEL: NixieFeatureOptions = {
   outage: null,
   fileStorage: null,
   vaultSend: null,
-  scrub: null,
   logExport: null,
 };
 
@@ -250,12 +245,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
-
-  const vault = secrets.create({
-    send: options.vaultSend ?? sendNothing,
-    ...(options.scrub === null ? {} : { scrub: options.scrub }),
-  });
-
+  const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
   const warnings = makeSandboxWarnings(vault.scrubText);
 
   const assistant = buildNixieAssistantFeatures(actors, {

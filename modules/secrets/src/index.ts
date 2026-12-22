@@ -1,4 +1,3 @@
-export { createSecretScrub } from './scrub/create-secret-scrub.ts';
 export type { SealedSecret } from './sealed/create-sealed-secret.ts';
 export type { FetchInitWithSecret, FetchWithSecret } from './sealed/types.ts';
 export { withSecrets, type NetworkWithSecrets } from './sealed/with-secrets.ts';
@@ -17,4 +16,3 @@ export type {
 } from './service/attach-use.ts';
 
 export { secrets } from './service/secrets.ts';
-export type { SecretScrub } from './types.ts';

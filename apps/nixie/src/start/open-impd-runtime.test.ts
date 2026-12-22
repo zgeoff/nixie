@@ -3,7 +3,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
-import { createSecretScrub } from '@heynixie/secrets';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openImpdRuntime } from './open-impd-runtime.ts';
@@ -54,11 +53,7 @@ async function setupTest() {
     signal: new AbortController().signal,
     writeToken: (token: string) => writeFile(impdTokenPath, token),
     open: () =>
-      openImpdRuntime(
-        { impdURL: imp.impd.url, impdTokenPath },
-        { model: image, code: null },
-        createSecretScrub(),
-      ),
+      openImpdRuntime({ impdURL: imp.impd.url, impdTokenPath }, { model: image, code: null }),
   };
 }
 
@@ -123,12 +118,12 @@ test('it stops waiting for an image that impd never adds at the start, and waits
 
   expect({
     reason: late.reason,
-    connected: connected.status === 'rejected' ? connected.reason : 'connected',
+    connected: connected.status === 'rejected' ? String(connected.reason) : 'connected',
   }).toStrictEqual({
     reason: expect.stringContaining(
       `impd did not add the image nixie-model-guest from ${ctx.image.ref}`,
     ),
-    connected: expect.objectContaining({ message: expect.stringContaining('nixie stopped') }),
+    connected: expect.stringContaining('nixie stopped'),
   });
 });
 

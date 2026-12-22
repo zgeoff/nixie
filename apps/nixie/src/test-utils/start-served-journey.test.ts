@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildImpPort } from '@heynixie/sandbox-imp';
+import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -464,30 +466,41 @@ test("it shows the model the owner name and wakes the idle conversation with the
   });
 });
 
-test('it starts while the sandbox host is down, shows what keeps failing, and answers the waiting message once the host is back', async () => {
+test('it starts while the sandbox host is down, shows what keeps failing without its token, and answers the waiting message once the host is back', async () => {
   const ctx = await setupTest();
 
   const scripted = await ctx.writeModel([
     () => ({ blocks: [{ type: 'text', text: 'The leeks went in.' }], stopReason: 'end_turn' }),
   ]);
 
+  const imp = await startFakeImp();
+
+  imp.impd.fail('system/info', {
+    code: 'SERVICE_UNAVAILABLE',
+    status: 503,
+    message: "can't check bean42 yet",
+  });
+
+  const port = buildImpPort({ url: imp.impd.url, token: 'bean42' });
   const host = { isDown: true, tries: 0 };
 
   const model: JourneyModel = {
     ...scripted,
     ports: {
       ...scripted.ports,
-      openRuntime: (settings, images, scrub) =>
+      openRuntime: (settings, images) =>
         Promise.resolve({
           reason: 'the host refused the connection',
           connect: async () => {
             host.tries += 1;
 
-            const runtime = await scripted.ports.openRuntime(settings, images, scrub);
-
-            if (host.isDown || 'connect' in runtime) {
-              throw new Error('the host refused the connection');
+            if (host.isDown) {
+              await port.readFeatures();
             }
+
+            const runtime = await scripted.ports.openRuntime(settings, images);
+
+            invariant(!('connect' in runtime), 'the scripted runtime waits for no host');
 
             return runtime;
           },
@@ -549,10 +562,10 @@ test('it starts while the sandbox host is down, shows what keeps failing, and an
     isStillFailing: JSON.stringify(recovered).includes('sandboxes.host'),
     printed: served.lines.filter((line) => line.startsWith('worker warning: ')),
   }).toStrictEqual({
-    failing: expect.stringContaining('the host refused the connection'),
+    failing: expect.stringContaining("can't check [secret removed] yet"),
     whileDown: ['Which bed did I plant?'],
     answered: ['Which bed did I plant?', 'The leeks went in.'],
     isStillFailing: false,
-    printed: ['worker warning: sandboxes.host: the host refused the connection'],
+    printed: ["worker warning: sandboxes.host: can't check [secret removed] yet"],
   });
 });
