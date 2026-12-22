@@ -10,9 +10,10 @@ page, and can stop it there. When a task finishes, its report comes into the con
   time when it has one, and a "Stop" button. "Show tasks that ended" adds the others.
 - report: the conversation shows the task's report after "nixie · tasks", and the model reads it in
   a turn of its own.
-- file-handover: a task sends the user a file and names the file's ID in its report, and the
-  conversation can then open that file. Can't be driven: a scripted task only saves a memory and
-  replies, so it makes no file, and no reply can name the ID of a file.
+- file-handover: a task sends the user a file, and names the file's ID in its report so that the
+  model can open the file in the conversation. You can drive the send. Can't be driven: the ID in
+  the report, because you queue the report's text before the file has an ID, and the model opening
+  the file, because no scripted reply opens one.
 - stop: "Stop" ends the task, and withdraws a question the task asked that waits for an answer.
 - task-memory: a task can save a memory, as the conversation does.
 - fresh-reader: a task can start with none of the user's persona. Can't be seen: `model input` reads
@@ -53,6 +54,22 @@ Press "Stop" on the tasks page, then "Stop the task", and read the task's state 
 
 ```wringer
 bun verify task --name 'Harbour log'
+```
+
+To see a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
+Create the daily task of the [triggers map](feature-triggers.md), and move the clock a day. That
+first task run takes the `reply` in the JSON of `--task`. For the second task run, queue a program
+that writes a file and sends it, then the reply for the turn that the report starts. Move the clock
+again, and read that the file came into the conversation, and that it is open to the thread
+`conversation` as well as the task's own:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo high,low > out/tides.csv","send":true}' --text 'The tide table is ready.'
+bun verify action script-reply --text 'I have the table.'
+bun verify action advance-clock --minutes 1440
+bun verify browser goto /
+bun verify browser snapshot --until-text 'I have the table.'
+bun verify db query "select thread_id from files_opens"
 ```
 
 To start a task with no persona, add `"persona":"none"` to the JSON of `--task`. Read that the task
