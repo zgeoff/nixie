@@ -503,6 +503,37 @@ test('#readRetry gives why a turn waits for its model and when it tries again, a
   });
 });
 
+test('it reads context for a message that joins the turn, from the words of that message alone', async () => {
+  const queries: string[] = [];
+
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) => {
+        queries.push(query.text);
+
+        return Promise.resolve([{ title: 'Garden', text: `On ${query.text}`, sources: [] }]);
+      },
+    ],
+  });
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
+
+  ctx.hooks.digging = async () => {
+    await ctx.say('Mind the peas.');
+  };
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  expect({ queries, words: ctx.readWords(1).slice(-2) }).toStrictEqual({
+    queries: ['Dig the north bed.', 'Mind the peas.'],
+    words: [
+      expect.stringContaining('On Mind the peas.'),
+      expect.stringContaining('\nMind the peas.\n'),
+    ],
+  });
+});
+
 test('it reads context as the thread, with a key of its own for each read', async () => {
   const ctx = await setupTest({
     readContext: () => [
