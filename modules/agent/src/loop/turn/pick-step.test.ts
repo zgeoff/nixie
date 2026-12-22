@@ -647,6 +647,36 @@ test('it closes each unanswered call of the round before it ends an interrupted 
   ]);
 });
 
+test('it rebuilds once for a refusal for size that follows a summary written in the same turn', () => {
+  const ctx = setupTest();
+
+  const refused = [
+    ctx.input(),
+    ctx.compacting('r-1'),
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-1' } satisfies RecordSpec,
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+  ];
+
+  const again = ctx.build(
+    ...refused,
+    ctx.renewed('overflow'),
+    ctx.started('r-3'),
+    ctx.failed('r-3', 'overflow'),
+  );
+
+  const once = ctx.build(...refused);
+
+  expect([pickStep(once, ctx.facts), pickStep(again, ctx.facts)]).toStrictEqual([
+    { kind: 'renew', turnID: 't-1', reason: 'overflow' },
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild' } },
+    },
+  ]);
+});
+
 test('it sends the turn again after a rebuild for size', () => {
   const ctx = setupTest();
 
