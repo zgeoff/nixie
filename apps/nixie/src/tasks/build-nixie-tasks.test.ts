@@ -321,6 +321,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return { fires: job.fires, skips: job.skips, nextFireAtMs: job.nextFireAtMs };
     },
 
+    // What each of the conversation's calls returned to the model, across its requests.
+    readConversationResults: () =>
+      testHost.scripted.requests
+        .filter((request) => !isTaskRequest(request))
+        .flatMap((request) => request.messages)
+        .flatMap((message) => (message.role === 'result' ? [message.text] : [])),
+
     // What the conversation's model read from the user's side, across its requests.
     readHeardTexts: () =>
       testHost.scripted.requests
@@ -1551,3 +1558,52 @@ test("it skips a quiet-time job's slot when its hours end before your conversati
     ['tasks.fired', 'system/timers'],
   ]);
 });
+
+test.each([
+  ['start', 'tasks.start', 'tasks_start', {}],
+  [
+    'schedule',
+    'tasks.schedule',
+    'tasks_schedule',
+    { schedule: { repeat: { frequency: 'daily' } } },
+  ],
+] as const)(
+  'it refuses to %s a task with a tool nobody has before it asks you',
+  async (_title, effect, name, timing) => {
+    const ctx = await setupTest([
+      {
+        calls: [
+          {
+            name,
+            input: {
+              name: 'Prune the figs',
+              brief: 'Prune the figs.',
+              tools: ['fig_prune'],
+              ...timing,
+            },
+          },
+        ],
+        stop: 'calls',
+      },
+      { text: 'I tried.' },
+    ]);
+
+    await ctx.writeRule({ name: 'ask first', ruling: 'ask', effects: [effect] });
+    await ctx.post('Prune the figs.');
+
+    const result = await waitFor(() => {
+      const last = ctx.readConversationResults().at(-1);
+
+      invariant(last !== undefined, 'the call has a result');
+
+      return last;
+    });
+
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect({ result, openQuestions }).toStrictEqual({
+      result: expect.stringContaining('the tool fig_prune is unknown'),
+      openQuestions: 0,
+    });
+  },
+);

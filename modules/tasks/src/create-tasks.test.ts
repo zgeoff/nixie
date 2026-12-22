@@ -909,6 +909,7 @@ test('it refuses a start that names a tool a task may not hold, and starts nothi
         kind: 'unknown-tools',
         unknown: ['tasks_start'],
         available: ['bench_note', 'bench_post'],
+        sentence: 'the tool tasks_start is unknown',
       },
     },
     listed: [],
@@ -2824,9 +2825,35 @@ test('it refuses a job with a tool no task may be granted, and lists the tools a
       kind: 'unknown-tools',
       unknown: ['bench_shell'],
       available: ['bench_note', 'bench_post'],
+      sentence: 'the tool bench_shell is unknown',
     },
   });
 });
+
+test.each([
+  ['a task', 'tasks.start', {}],
+  ['a job', 'tasks.schedule', { at: '2026-03-02T09:00:00+11:00' }],
+] as const)(
+  'it refuses %s with a tool nobody has before the rules judge it, so no card opens',
+  async (_title, operation, timing) => {
+    const ctx = await setupTest();
+
+    const refused = await ctx.act(operation, {
+      name: 'Fern',
+      brief: 'Check whether the fern needs water.',
+      tools: ['bench_note', 'fern_prune', 'fern_pot'],
+      ...timing,
+    });
+
+    expect({ refused, judged: ctx.readImpacts(operation) }).toMatchObject({
+      refused: {
+        kind: 'refused',
+        refusal: { sentence: 'the tool fern_prune is unknown; the tool fern_pot is unknown' },
+      },
+      judged: [],
+    });
+  },
+);
 
 test("it offers a job's run only the granted tools this deployment can run now", async () => {
   const ctx = await setupTest();
