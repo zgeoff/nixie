@@ -31,8 +31,11 @@ export function renderTaskChange(
       ? `Add the rule ${name}: ${after}`
       : `Change your rule ${name} from: ${renderRuleWords(before, zone, wording)} To: ${after}`;
 
-  return words
-    .replaceAll(`"${task.type} ${task.id}"`, 'this task')
+  // Only plain wording quotes the ID itself. In marked wording, quotes around it are part of a value.
+  const unquoted =
+    wording === 'plain' ? words.replaceAll(`"${task.type} ${task.id}"`, 'this task') : words;
+
+  return unquoted
     .replaceAll(`${task.type} ${task.id}`, 'this task')
     .replaceAll(`the task ${task.id}`, 'this task');
 }

@@ -129,6 +129,7 @@ test('it shows each rule on the card in plain words, with its condition and its 
         condition: 'now.getHours("UTC") < 17',
         note: 'Only before five.',
       },
+      { ruling: 'allow', effects: ['notebook.read'], note: 'Read before adding an entry.' },
     ],
   });
 
@@ -145,6 +146,8 @@ test('it shows each rule on the card in plain words, with its condition and its 
         { label: 'Rule 2', value: 'Allow notebook.tag, when its condition holds.' },
         { label: 'Rule 2 condition', value: 'now.getHours("UTC") < 17' },
         { label: 'Rule 2 note', value: 'Only before five.' },
+        { label: 'Rule 3', value: 'Allow notebook.read.' },
+        { label: 'Rule 3 note', value: 'Read before adding an entry.' },
       ],
     },
   });

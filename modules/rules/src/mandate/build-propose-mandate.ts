@@ -77,15 +77,14 @@ export function buildProposeMandate(
           { label: 'Ends', value: ends },
           ...input.rules.flatMap((rule, index) => {
             const label = `Rule ${index + 1}`;
-            const words = { label, value: renderRuleWords(rule, zone, 'plain') };
 
-            return rule.condition === undefined
-              ? [words]
-              : [
-                  words,
-                  { label: `${label} condition`, value: rule.condition },
-                  { label: `${label} note`, value: rule.note ?? '' },
-                ];
+            return [
+              { label, value: renderRuleWords(rule, zone, 'plain') },
+              ...(rule.condition === undefined
+                ? []
+                : [{ label: `${label} condition`, value: rule.condition }]),
+              ...(rule.note === undefined ? [] : [{ label: `${label} note`, value: rule.note }]),
+            ];
           }),
         ],
       };
