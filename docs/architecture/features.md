@@ -16,14 +16,14 @@ A capability is an actor's handle on a set of operations, which the distribution
 A port is a function that a feature or the core tier declares and something else implements: another
 feature, such as the receiver that reminders deliver to, or an adapter, such as a sandbox. The
 policy rules on each call, and the standard distribution builds it from the user's rules. Find the
-folders, tags and boundary checks in [the code layout](code-layout.md), and how events, projections
+folders, edges and boundary checks in [the code layout](code-layout.md), and how events, projections
 and erasure work in [the event log](event-log.md).
 
 ## Layers
 
-A package depends only on the layers its tag allows, as [the code layout](code-layout.md#tags) says.
+A package imports only the layers its edges allow, as [the code layout](code-layout.md#edges) says.
 
-| Layer        | Tag          | Holds                                                                                                                                          |
+| Layer        | Kind         | Holds                                                                                                                                          |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit |
 | Core tier    | core         | storage, the event log, search, versions, settings and secrets, each a mechanism that names no feature                                         |
@@ -196,9 +196,8 @@ test('it adds each logged glass to the total', async () => {
 
 To install the feature:
 
-1. Give the package a `package.json` named `@heynixie/water` with a `description`, and a
-   `turbo.json` with the `feature` tag. Find the tag rules in
-   [the code layout](code-layout.md#tags).
+1. Give the package a `package.json` named `@heynixie/water` with a `description`. Find what a
+   feature may import in [the code layout](code-layout.md#edges).
 2. Add the feature to the `features` list that `buildNixieFeatures` returns in
    `apps/nixie/src/start/build-nixie-features.ts`, and list `@heynixie/water` in
    `apps/nixie/package.json`.
@@ -217,7 +216,7 @@ The feature writes no tool, because the distribution makes `water_log` from `wat
 
 ## Wiring between features
 
-Keep each feature free of every other feature, which the [boundary checks](code-layout.md#tags)
+Keep each feature free of every other feature, which the [boundary checks](code-layout.md#edges)
 enforce. When a feature needs another's help, it declares the port it needs in its own types, and
 the distribution passes an implementation in. Make a port that writes with `kit.port`. It runs in
 the caller's transaction and appends only the implementing feature's own events, which that

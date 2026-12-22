@@ -5,8 +5,8 @@ description:
   test preload does to requests and temp folders; how to test a feature or core-tier code on a real
   SQLite store; when to crash, restart or really kill a host; how to test a web client screen; how
   to start nixie from a copied installed store, and add a feature or a row to it; how to wait on the
-  model and on workers that wake on a commit; and the boundary proofs. Load it beside testing before
-  you design, write, run or review a nixie test."
+  model and on workers that wake on a commit; and where to prove an import edge or a nixie lint
+  rule. Load it beside testing before you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -40,18 +40,17 @@ metadata:
 
 ## Test commands
 
-| Files                                                            | Command                       | Limit | In CI                          |
-| ---------------------------------------------------------------- | ----------------------------- | ----- | ------------------------------ |
-| the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>`   | 5 s   | every pull request, `main.yml` |
-| every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
-| `*.docker.test.ts`, which need Docker                            | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
-| `apps/nixie/e2e/*.test.ts`, which run the real nixie             | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
-| `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
-| `*.imp.test.ts`, which need a real impd                          | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
+| Files                                                   | Command                       | Limit | In CI                          |
+| ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------ |
+| `*.heavy.test.ts`                                       | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
+| `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
+| `apps/nixie/e2e/*.test.ts`, which run the real nixie    | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`      |
+| `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
+| `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
 - Before you push, run each heavy, e2e, docker and browser file your change reaches, by name. No
-  pull request runs them, apart from the boundary proofs, so yours stays green when you break one.
+  pull request runs them, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
 - Before an imp test, set up its impd and variables as
@@ -101,9 +100,8 @@ metadata:
   `@heynixie/kernel/test-utils`.
 - Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
   the code.
-- Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
-  because `turbo boundaries` counts dev dependencies. Neither `startTestHost` nor `createTestStore`
-  needs it.
+- Never import `@heynixie/store-sqlite` in a core or feature package, because lint refuses it there
+  in tests too. Neither `startTestHost` nor `createTestStore` needs it.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
 
 ## Restarts, crashes and kills
@@ -153,12 +151,13 @@ metadata:
 - Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer
   commits when it lands, and that commit can start another turn.
 
-## The boundary proofs
+## Import edges and lint rules
 
-- [`turbo.heavy.test.ts`](../../../turbo.heavy.test.ts) copies the repo's boundary config into a
-  scratch workspace, adds one violation per test, and runs `bun run boundaries`, lint, the name
-  check and a typecheck there. When you add or change a tag rule or a lint zone, add the violation
-  it refuses to that file, and check that the test fails with the rule loosened.
+- When you add or change an edge in [`.oxlintrc.json`](../../../.oxlintrc.json), add an import it
+  refuses to [`import-edges.test.ts`](../../../import-edges.test.ts), and check that the test fails
+  with the edge loosened.- When you add or change a `nixie/*` lint rule, add the code it refuses to
+  [`nixie-plugin.test.ts`](../../../scripts/oxlint/nixie-plugin.test.ts), which runs each rule in
+  the test process.
 
 ## Time limits
 
