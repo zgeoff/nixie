@@ -32,7 +32,7 @@
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
-      "why": { "kind": "step", "step": "8e" },
+      "why": { "kind": "step", "step": "10c" },
       "parts": [
         {
           "side": "v1",
@@ -64,7 +64,7 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools, which v2 lacks",
+      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools, which v2 lacks. v2's file_send tells a task to name the file in its report",
       "why": {
         "kind": "feature",
         "feature": "skills, images, the computer and mail, until their ports"
@@ -95,7 +95,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool file_send",
-          "digest": "4ea9b5469ec9",
+          "digest": "e4b87df2babc",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -724,8 +724,8 @@
       ]
     },
     {
-      "what": "v1 opens a transcript with status lines and the pinned memory",
-      "why": { "kind": "step", "step": "8e" },
+      "what": "v1 opens the conversation's transcript with status lines, one of them on moments, and the pinned memory",
+      "why": { "kind": "feature", "feature": "moments" },
       "parts": [
         {
           "side": "v1",
@@ -733,7 +733,13 @@
           "part": "a message",
           "digest": "ca360869b60e",
           "steps": [1]
-        },
+        }
+      ]
+    },
+    {
+      "what": "v1 opens a task's transcript with status lines and the pinned memory",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
         {
           "side": "v1",
           "thread": "task",
@@ -846,8 +852,8 @@
       ]
     },
     {
-      "what": "v1 and v2 word a late result differently",
-      "why": { "kind": "step", "step": "8e" },
+      "what": "v1 and v2 name the memory tool and show its result differently in a late result. v1 numbers the message too, and gives the attempt",
+      "why": { "kind": "feature", "feature": "memory, until its port" },
       "parts": [
         {
           "side": "v1",
@@ -860,7 +866,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "31f9afbd9df3",
+          "digest": "b2d358793053",
           "steps": [2]
         }
       ]
@@ -914,8 +920,11 @@
       ]
     },
     {
-      "what": "v1 numbers the message that a question was put off and sends it as an approval, where v2 sends it as an outcome",
-      "why": { "kind": "step", "step": "8e" },
+      "what": "v1 numbers the message that a question was put off, where v2 gives it no number",
+      "why": {
+        "kind": "decision",
+        "decision": "Short IDs are global, minted by the kernel, so you and the model share one ID for each message"
+      },
       "parts": [
         {
           "side": "v1",
@@ -928,7 +937,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a61db76aa806",
+          "digest": "397c06d0b627",
           "steps": [6]
         }
       ]
@@ -1119,7 +1128,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool file_send",
-          "digest": "4ea9b5469ec9",
+          "digest": "e4b87df2babc",
           "steps": [6]
         },
         {
@@ -1590,13 +1599,13 @@
     },
     {
       "what": "v1 opens a transcript that a forget or a compaction shortened with status lines, the pinned memory and the memory index, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them",
-      "why": { "kind": "step", "step": "8e" },
+      "why": { "kind": "feature", "feature": "moments, and memory until its port" },
       "parts": [
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "31f9afbd9df3",
+          "digest": "b2d358793053",
           "steps": [10]
         },
         {
@@ -1624,7 +1633,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a61db76aa806",
+          "digest": "397c06d0b627",
           "steps": [10]
         },
         {
@@ -1680,7 +1689,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "86ed9d62fa43",
+          "digest": "620ebb8edaa5",
           "steps": [9]
         },
         {
