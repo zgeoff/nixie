@@ -346,37 +346,53 @@ test.each([
     requests: Array.from({ length: 60 }, (_, index) =>
       [5, 30, 60].includes(index + 1) ? 'failed' : 'answered',
     ),
-    step: 'request',
+    step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
   {
     title: 'ends at the third failure in a row',
     requests: ['answered', 'failed', 'failed', 'failed'],
-    step: 'end-turn',
+    step: {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
+    },
   },
   {
     title: 'ends at the third failure in a row when a message joined between them',
     requests: ['failed', 'failed', 'joined', 'failed'],
-    step: 'end-turn',
+    step: {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
+    },
   },
   {
     title: 'lets the first cut after an answer go free again',
     requests: ['cut', 'cut', 'cut', 'answered', 'cut', 'cut', 'cut'],
-    step: 'request',
+    step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
   {
     title: 'ends at the fourth cut after an answer',
     requests: ['cut', 'answered', 'cut', 'cut', 'cut', 'cut'],
-    step: 'end-turn',
+    step: {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
+    },
   },
   {
     title: 'ends at the third failure when a summary came between them',
     requests: ['failed', 'failed', 'summarised', 'failed'],
-    step: 'end-turn',
+    step: {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
+    },
   },
   {
     title: 'counts no cut summary',
     requests: ['failed', 'failed', 'cut-summary', 'cut-summary', 'cut-summary'],
-    step: 'request',
+    step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
 ] as const)('it $title, on a thread with a run and a limit of 3', (row) => {
   const ctx = setupTest();
@@ -404,7 +420,7 @@ test.each([
     settings: { ...ctx.facts.settings, unansweredLimit: 3 },
   };
 
-  expect(pickStep(records, facts).kind).toBe(row.step);
+  expect(pickStep(records, facts)).toStrictEqual(row.step);
 });
 
 test.each([

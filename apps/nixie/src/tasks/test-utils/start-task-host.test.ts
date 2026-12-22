@@ -1615,7 +1615,7 @@ test('it says nothing of a missed start when a message that starts the task alre
   });
 });
 
-test('it says that an ongoing task at its limit missed its only start', async () => {
+test('it says that an ongoing task at its limit missed its only start, until the task ends', async () => {
   const ctx = await startTaskHost();
 
   ctx.script(
@@ -1635,12 +1635,19 @@ test('it says that an ongoing task at its limit missed its only start', async ()
   await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
   await ctx.pass(3_600_000);
 
-  const task = await ctx.readTask(taskID);
+  const held = await ctx.readTask(taskID);
 
-  expect({ state: task.state, problem: task.problem }).toStrictEqual({
-    state: 'limited',
-    problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
-  });
+  await ctx.act('tasks.stop', { taskID });
+
+  const stopped = await ctx.readTask(taskID);
+
+  expect([held, stopped]).toStrictEqual([
+    expect.objectContaining({
+      state: 'limited',
+      problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
+    }),
+    expect.objectContaining({ state: 'stopped', problem: null }),
+  ]);
 });
 
 test('it skips the time of an ongoing task that is at its limit', async () => {
