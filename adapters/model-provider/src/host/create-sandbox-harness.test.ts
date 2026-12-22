@@ -1,0 +1,492 @@
+import { expect, test } from 'bun:test';
+import type { OpenGuest, RequestGuest, SendOut } from '@heynixie/agent';
+import type { ExecStream, FileSpec, StreamExit } from '@heynixie/sandbox';
+import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { runModelGuest } from '../guest/run-model-guest.ts';
+import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
+import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
+import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
+import type { ModelEvent, ModelRequest, ProviderProfile } from '../types.ts';
+import { createSandboxHarness } from './create-sandbox-harness.ts';
+import { makeBrokerSend } from './make-broker-send.ts';
+
+interface WayOut {
+  readonly profile: ProviderProfile;
+  readonly send: SendOut;
+}
+
+function setupTest() {
+  const clock = createFakeClock();
+
+  const script = new TextEncoder().encode('the guest script');
+
+  const createHarness = () =>
+    createSandboxHarness({ image: 'guest:1', guestScript: script, clock });
+
+  const built = createHarness();
+
+  // Each request that a guest sent out of its sandbox, in order.
+  const asked: string[] = [];
+
+  // What the sandboxes held under each path, each time a script was written.
+  const written: string[][] = [];
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  const answerGuest = (key: string | null, request: Request) => {
+    asked.push(new URL(request.url).pathname);
+
+    return built.kind.answer?.(key, request) ?? Promise.resolve(Response.error());
+  };
+
+  // Runs the real guest's code in this process, whose way out is the kind's answer.
+  const startStream = (key: string): ExecStream => {
+    const input = new TransformStream<unknown, unknown>();
+    const output = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>();
+
+    const frames = input.writable.getWriter();
+    const messages = output.writable.getWriter();
+    const exit = Promise.withResolvers<StreamExit>();
+
+    void runModelGuest({
+      frames: input.readable,
+      write: (frame) => messages.write(encoder.encode(JSON.stringify(frame))),
+      send: (url, init) => answerGuest(key, new Request(url, init)),
+    });
+
+    return {
+      messages: output.readable,
+      send: (message) => frames.write(JSON.parse(decoder.decode(message))),
+      exit: exit.promise,
+      stop: () =>
+        Promise.resolve({
+          code: 0,
+          signal: null,
+          stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+        }),
+    };
+  };
+
+  const createGuest = (key: string, isNew = true): RequestGuest => ({
+    isNew,
+    exec: () => Promise.reject(new Error('the harness runs no other command')),
+    spawn: () => Promise.resolve(startStream(key)),
+    copyIn: (files: readonly FileSpec[]) => {
+      written.push(files.map((file) => `${file.path}: ${decoder.decode(file.content)}`));
+
+      return Promise.resolve();
+    },
+    copyOut: () => Promise.reject(new Error('the harness reads no file')),
+    readFilePaths: () => Promise.reject(new Error('the harness reads no file')),
+    readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
+  });
+
+  const profile: ProviderProfile = {
+    api: 'anthropic-messages',
+    model: 'claude-haiku-5-5',
+    baseURL: 'https://models.example.test/anthropic',
+    credential: { kind: 'api_key' },
+    effort: 'medium',
+    cacheLifetime: 'short',
+  };
+
+  const request: ModelRequest = {
+    cacheKey: 'conversation',
+    system: 'You help with the garden.',
+    tools: [],
+    messages: [{ role: 'user', text: 'What should I plant?' }],
+  };
+
+  return {
+    built,
+    clock,
+    asked,
+    written,
+    profile,
+    request,
+    createHarness,
+    createGuest,
+    answerGuest,
+
+    openWith:
+      (guest: RequestGuest): OpenGuest =>
+      () =>
+        Promise.resolve(guest),
+    buildAnswer: (text: string): ScriptedAnswer =>
+      buildMessagesStream({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' }),
+
+    // One provider, with the way out that adds its own credential.
+    createProvider: (name: string, answers: readonly ScriptedAnswer[]) => {
+      const api = buildScriptedFetch(answers);
+      const own: ProviderProfile = { ...profile, baseURL: `https://${name}.example.test/api` };
+
+      const send = makeBrokerSend({
+        profile: own,
+        readSecret: () => Promise.resolve(`${name}-secret`),
+        send: api.send,
+      });
+
+      return { profile: own, send, requests: api.requests };
+    },
+    readEvents: (
+      way: WayOut,
+      openGuest: OpenGuest,
+      signal: AbortSignal = new AbortController().signal,
+    ): Promise<ModelEvent[]> =>
+      Array.fromAsync(built.harness(way.profile, way.send, openGuest).stream(request, signal)),
+  };
+}
+
+test('it runs its guests with no network, in the limits v1 gave them', () => {
+  const ctx = setupTest();
+
+  expect(ctx.built.kind).toStrictEqual({
+    name: 'guest',
+    image: 'guest:1',
+    limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
+    answer: expect.any(Function),
+    carryOver: null,
+  });
+});
+
+test('it sends two requests at once in one sandbox each to its own provider, with its own credential', async () => {
+  const ctx = setupTest();
+  const north = ctx.createProvider('north', [ctx.buildAnswer('Peas.')]);
+  const south = ctx.createProvider('south', [ctx.buildAnswer('Beans.')]);
+  const guest = ctx.createGuest('conversation');
+
+  const [fromNorth, fromSouth] = await Promise.all([
+    ctx.readEvents(north, ctx.openWith(guest)),
+    ctx.readEvents(south, ctx.openWith(guest)),
+  ]);
+
+  const readRequests = (provider: typeof north) =>
+    provider.requests.map((sent) => `${sent.url} ${String(sent.headers['x-api-key'])}`);
+
+  expect({
+    north: { first: fromNorth[0], requests: readRequests(north) },
+    south: { first: fromSouth[0], requests: readRequests(south) },
+    scripts: ctx.written.length,
+  }).toStrictEqual({
+    north: {
+      first: { kind: 'text-delta', text: 'Peas.' },
+      requests: ['https://north.example.test/api/v1/messages?beta=true north-secret'],
+    },
+    south: {
+      first: { kind: 'text-delta', text: 'Beans.' },
+      requests: ['https://south.example.test/api/v1/messages?beta=true south-secret'],
+    },
+    scripts: 1,
+  });
+});
+
+test('it refuses a guest that asks under an ID that is unknown, has ended or belongs to another sandbox', async () => {
+  const ctx = setupTest();
+  const way = ctx.createProvider('north', [{ kind: 'stream', events: [], isHeldOpen: true }]);
+
+  const stop = new AbortController();
+
+  const reading = ctx.readEvents(
+    way,
+    () => Promise.resolve(ctx.createGuest('conversation')),
+    stop.signal,
+  );
+
+  await waitFor(() => {
+    expect(way.requests).toHaveLength(1);
+  });
+
+  const [open = ''] = ctx.asked;
+
+  const askWith = async (key: string | null, path: string) => {
+    const response = await ctx.answerGuest(
+      key,
+      new Request(`http://127.0.0.1:8901${path}`, {
+        method: 'POST',
+        headers: { 'x-api-key': CREDENTIAL_STAND_IN },
+        body: '{}',
+      }),
+    );
+
+    return response.status;
+  };
+
+  const unknown = await askWith('conversation', open.replace(/^\/[^/]+/u, '/another-id'));
+  const elsewhere = await askWith('task-roses', open);
+  const keyless = await askWith(null, open);
+
+  stop.abort();
+
+  await reading;
+
+  const ended = await askWith('conversation', open);
+
+  expect({ unknown, elsewhere, keyless, ended, sent: way.requests.length }).toStrictEqual({
+    unknown: 404,
+    elsewhere: 404,
+    keyless: 404,
+    ended: 404,
+    sent: 1,
+  });
+});
+
+test("it sends the provider no host or hop-by-hop header of the guest's, and gives the guest no framing header of the provider's", async () => {
+  const ctx = setupTest();
+  const held = Promise.withResolvers<Response>();
+  const forwarded: string[][] = [];
+
+  const stop = new AbortController();
+
+  const reading = ctx.readEvents(
+    {
+      profile: ctx.profile,
+      send: (_url, init) => {
+        forwarded.push([...new Headers(init.headers).keys()]);
+
+        return forwarded.length === 1
+          ? held.promise
+          : Promise.resolve(
+              new Response('{}', {
+                headers: { 'content-encoding': 'gzip', 'transfer-encoding': 'chunked', etag: 'a' },
+              }),
+            );
+      },
+    },
+    () => Promise.resolve(ctx.createGuest('conversation')),
+    stop.signal,
+  );
+
+  await waitFor(() => {
+    expect(forwarded).toHaveLength(1);
+  });
+
+  const response = await ctx.answerGuest(
+    'conversation',
+    new Request(`http://127.0.0.1:8901${String(ctx.asked[0])}`, {
+      method: 'POST',
+      headers: {
+        host: '127.0.0.1:8901',
+        connection: 'keep-alive',
+        'keep-alive': 'timeout=5',
+        'proxy-authorization': 'Basic Z3Vlc3Q6Z3Vlc3Q=',
+        'anthropic-version': '2023-06-01',
+      },
+    }),
+  );
+
+  held.resolve(Response.json({ error: { message: 'down' } }, { status: 400 }));
+
+  await reading;
+
+  expect({ forwarded: forwarded[1], relayed: [...response.headers.keys()] }).toStrictEqual({
+    forwarded: ['anthropic-version'],
+    relayed: ['etag'],
+  });
+});
+
+test('it ends what a request has out to the provider when the request is stopped, though the guest never hears of it', async () => {
+  const ctx = setupTest();
+  const sent = Promise.withResolvers<AbortSignal | null | undefined>();
+
+  const stop = new AbortController();
+
+  const guest = ctx.createGuest('conversation');
+
+  const reading = ctx.readEvents(
+    {
+      profile: ctx.profile,
+      send: (_url, init) => {
+        sent.resolve(init.signal);
+
+        return new Promise(() => {});
+      },
+    },
+    () =>
+      Promise.resolve({
+        ...guest,
+        spawn: async (command) => {
+          const stream = await guest.spawn(command);
+
+          // The abort frame never reaches the guest, as when its sandbox hangs.
+          return {
+            ...stream,
+            send: (message) =>
+              new TextDecoder().decode(message).includes('"type":"abort"')
+                ? new Promise(() => {})
+                : stream.send(message),
+          };
+        },
+      }),
+    stop.signal,
+  );
+
+  const signal = await sent.promise;
+
+  stop.abort();
+
+  await runClockUntil(ctx.clock, () => signal?.aborted === true, { maxMs: 10_000 });
+
+  const events = await reading;
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'unknown',
+      detail: 'the provider guest did not end the request within 5000 ms of the abort',
+    },
+  ]);
+});
+
+test('it ends what a request has out to the provider when its sandbox dies', async () => {
+  const ctx = setupTest();
+  const sent = Promise.withResolvers<AbortSignal | null | undefined>();
+  const died = Promise.withResolvers<void>();
+  const guest = ctx.createGuest('conversation');
+
+  const reading = ctx.readEvents(
+    {
+      profile: ctx.profile,
+      send: (_url, init) => {
+        sent.resolve(init.signal);
+
+        return new Promise(() => {});
+      },
+    },
+    () =>
+      Promise.resolve({
+        ...guest,
+        spawn: async (command) => {
+          const stream = await guest.spawn(command);
+
+          return {
+            ...stream,
+            messages: new ReadableStream({
+              start: async (controller) => {
+                await died.promise;
+
+                controller.close();
+              },
+            }),
+          };
+        },
+      }),
+  );
+
+  const signal = await sent.promise;
+
+  died.resolve();
+
+  const events = await reading;
+
+  expect({ events, isCut: signal?.aborted }).toStrictEqual({
+    events: [
+      {
+        kind: 'failed',
+        error: 'sandbox',
+        detail: 'the provider guest closed its channel before it answered',
+      },
+    ],
+    isCut: true,
+  });
+});
+
+test('it writes the guest script on the first use of a key in each process, and again once the sandbox is new', async () => {
+  const ctx = setupTest();
+
+  const way = ctx.createProvider(
+    'north',
+    ['One.', 'Two.', 'Three.', 'Four.'].map((text) => ctx.buildAnswer(text)),
+  );
+
+  const readWith = async (guest: RequestGuest) => {
+    await ctx.readEvents(way, () => Promise.resolve(guest));
+
+    return ctx.written.length;
+  };
+
+  // The sandbox outlived the process before, whose script may be an older one.
+  const first = await readWith(ctx.createGuest('conversation', false));
+  const again = await readWith(ctx.createGuest('conversation', false));
+
+  const fresh = ctx.createGuest('conversation');
+
+  const replaced = await readWith(fresh);
+  const kept = await readWith(fresh);
+
+  expect({ first, again, replaced, kept, script: ctx.written[0] }).toStrictEqual({
+    first: 1,
+    again: 1,
+    replaced: 2,
+    kept: 2,
+    script: ['/tmp/model-guest.js: the guest script'],
+  });
+});
+
+test('it writes the guest script again after a write that failed', async () => {
+  const ctx = setupTest();
+  const way = ctx.createProvider('north', [ctx.buildAnswer('Peas.')]);
+  const guest = ctx.createGuest('conversation', false);
+
+  const [failed] = await ctx.readEvents(way, () =>
+    Promise.resolve({ ...guest, copyIn: () => Promise.reject(new Error('the disk is full')) }),
+  );
+
+  const [answered] = await ctx.readEvents(way, () => Promise.resolve(guest));
+
+  expect({ failed, answered }).toStrictEqual({
+    failed: {
+      kind: 'failed',
+      error: 'sandbox',
+      detail: 'no provider guest started: the disk is full',
+    },
+    answered: { kind: 'text-delta', text: 'Peas.' },
+  });
+});
+
+test('it fails a request whose sandbox starts no guest within 120 s, and stops the guest that starts late', async () => {
+  const ctx = setupTest();
+  const guest = ctx.createGuest('conversation');
+  const spawning = Promise.withResolvers<void>();
+  const late = Promise.withResolvers<ExecStream>();
+  const stopped = Promise.withResolvers<void>();
+
+  const reading = ctx.readEvents(ctx.createProvider('north', []), () =>
+    Promise.resolve({
+      ...guest,
+      spawn: () => {
+        spawning.resolve();
+
+        return late.promise;
+      },
+    }),
+  );
+
+  await spawning.promise;
+
+  ctx.clock.advance(120_000);
+
+  const events = await reading;
+  const stream = await guest.spawn({ argv: [], maxMessageBytes: 1 });
+
+  late.resolve({
+    ...stream,
+    stop: () => {
+      stopped.resolve();
+
+      return stream.stop();
+    },
+  });
+
+  await stopped.promise;
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'sandbox',
+      detail: 'no provider guest started: the sandbox started no guest within 120000 ms',
+    },
+  ]);
+});

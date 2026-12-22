@@ -1,5 +1,7 @@
 export { CREDENTIAL_STAND_IN } from './constants.ts';
 export { streamModelAnswer } from './guest/stream-model-answer.ts';
+export { createSandboxHarness } from './host/create-sandbox-harness.ts';
+export type { SandboxHarness, SandboxHarnessPlan } from './host/create-sandbox-harness.ts';
 export { makeBrokerSend } from './host/make-broker-send.ts';
 export { inProcessModelProvider } from './host/in-process-model-provider.ts';
 export type { ModelProviderPlan } from './host/in-process-model-provider.ts';

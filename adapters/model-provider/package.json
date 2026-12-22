@@ -16,6 +16,7 @@
     "@earendil-works/pi-ai": "catalog:",
     "@heynixie/agent": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:"
