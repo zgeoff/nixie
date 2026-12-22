@@ -10,7 +10,8 @@ describes one action, and the guidance the model reads. In the distribution, cho
 run, wire each port a feature declares, and settle every consent question. Give each operation of a
 new feature a row in the distribution's capabilities table that names who may call it, as
 [step 4](#a-feature-from-start-to-end) says. The model then gets each operation whose row names
-`conversation` or `tasks`. A row naming `you` lets the web client call one, and you add its screen.
+`conversation` or `tasks`. The web client can call each operation whose row names `you`, but shows
+it only once you add a screen for it.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and another feature or an adapter
