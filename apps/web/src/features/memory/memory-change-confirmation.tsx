@@ -9,7 +9,6 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { MemoryChange } from './types.ts';
 
-// v1's words for each change, and for a forget, what it leaves.
 const questions = {
   pin: 'Pin this item? Every session opens with it.',
   unpin: 'Unpin this item? Sessions stop opening with it.',
