@@ -85,7 +85,7 @@ test('it gives the files of a text as the feature that sends it, when it names n
 
   const sent = await ctx.sendText({ key: 'look', value, copies: [], wake: true });
 
-  expect<unknown>({ sent, given: ctx.given }).toStrictEqual({
+  expect({ sent, given: ctx.given }).toStrictEqual({
     sent: { kind: 'accepted', messageID: expect.any(String), wakes: true },
     given: [
       {
@@ -94,7 +94,7 @@ test('it gives the files of a text as the feature that sends it, when it names n
         threadID: 'job',
         message: {
           type: 'threads.message',
-          id: sent.kind === 'accepted' ? sent.messageID : null,
+          id: sent.kind === 'accepted' ? sent.messageID : '',
         },
         from: { kind: 'feature', name: 'desk' },
       },

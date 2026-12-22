@@ -122,9 +122,14 @@ test('it answers a repeated key with the first message once its file was forgott
   const forgotten = await ctx.forgetFile(picture);
   const repeat = await ctx.sendFrom('home', 'job', 'look', [picture]);
 
-  expect<unknown>({ forgotten: forgotten.kind, repeat }).toStrictEqual({
+  expect({ forgotten: forgotten.kind, repeat }).toStrictEqual({
     forgotten: 'done',
-    repeat: { ...first, isRepeat: true },
+    repeat: {
+      kind: 'accepted',
+      messageID: first.kind === 'accepted' ? first.messageID : '',
+      wakes: true,
+      isRepeat: true,
+    },
   });
 });
 
