@@ -66,6 +66,9 @@ export interface EventEnvelope {
   readonly shortID: string | null;
   readonly references: readonly Reference[];
   readonly clear: JsonObject;
+
+  // An erased event whose clear fields no longer opened, so clear reads as empty.
+  readonly isClearLost?: true;
   readonly origin: 'native' | 'imported';
 
   // Whether the payload is still here. erasedAtMs is null for an event imported as already erased at

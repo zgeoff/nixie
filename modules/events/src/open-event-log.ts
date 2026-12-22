@@ -11,6 +11,7 @@ import { EVENTS_OWNER } from './log/events-owner.ts';
 import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
+import { hasContentLeft } from './log/has-content-left.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
   isClearIntact,
@@ -30,17 +31,16 @@ import { readPresent } from './log/read-present.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
-import { applyToProjections, forgetInProjections } from './projections/apply-to-projections.ts';
+import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createMemoryFeed } from './projections/create-memory-feed.ts';
 import { findAbsentProjection } from './projections/find-absent-projection.ts';
+import { forgetInProjections } from './projections/forget-in-projections.ts';
 import { readProjectionLedger } from './projections/read-projection-ledger.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
 import type {
-  BoundProjection,
   EraseTarget,
   Eraser,
-  EventEnvelope,
   EventLog,
   IDSource,
   KeyRing,
@@ -202,10 +202,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
         const rows = [...found.values()];
         const erasedKinds = rows.map((row) => row.kind);
-
-        const unclearIDs = new Set(
-          rows.filter((row) => !isClearIntact(row)).map((row) => row.event_id),
-        );
+        const hasUnclear = rows.some((row) => !isClearIntact(row));
 
         const ledger = await readProjectionLedger(inner);
 
@@ -226,9 +223,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
             continue;
           }
 
-          await (unclearIDs.has(eventID)
-            ? forgetUnclear(inner, projections, envelope)
-            : forgetInProjections(inner, projections, envelope));
+          await forgetInProjections(inner, projections, envelope);
 
           memory.queueForget(inner, envelope);
         }
@@ -244,7 +239,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
         return {
           erasedEventIDs: matched,
           erasedSubjectTypes: [...new Set(rows.map((row) => row.subject_type))],
-          ...(unclearIDs.size === 0 ? {} : { mayLeaveQuotes: true }),
+          ...(hasUnclear ? { mayLeaveQuotes: true } : {}),
         };
       });
     },
@@ -445,7 +440,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
   return log;
 }
 
-// Events not yet erased that the target names: one event, or a subject's events plus every event
+// Events with content left that the target names: one event, or a subject's events plus every event
 // that copies from that subject. The log's own records are never erased.
 async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<string[]> {
   const db = EVENTS_OWNER.toTables(tx);
@@ -455,7 +450,7 @@ async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<
       .selectFrom('events_log')
       .select('event_id')
       .where('event_id', '=', target.eventID)
-      .where('erased', '=', 0)
+      .where(hasContentLeft)
       .where('kind', '<>', ERASED_KIND)
       .execute();
 
@@ -467,7 +462,7 @@ async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<
   const rows = await db
     .selectFrom('events_log')
     .select('event_id')
-    .where('erased', '=', 0)
+    .where(hasContentLeft)
     .where('kind', '<>', ERASED_KIND)
     .where((eb) =>
       eb.or([
@@ -488,23 +483,6 @@ async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<
     .execute();
 
   return rows.map((row) => row.event_id);
-}
-
-// Tells the projections of an erased event whose clear fields are lost. One that needs those fields
-// throws, and then keeps its rows, which never hold a person's words. A store that fails here also
-// fails the writes that follow, so its error still ends the erase.
-async function forgetUnclear(
-  tx: WriteTransaction,
-  projections: readonly BoundProjection[],
-  envelope: EventEnvelope,
-): Promise<void> {
-  for (const projection of projections) {
-    try {
-      await tx.withSavepoint((inner) => forgetInProjections(inner, [projection], envelope));
-    } catch {
-      // The other projections still forget the event.
-    }
-  }
 }
 
 interface Erasure {
@@ -581,15 +559,20 @@ async function readDamageAsValue<T>(read: () => Promise<T>): Promise<T | Damage>
   }
 }
 
-// Whether both the envelope and the payload of the event open.
+// Whether the envelope, the payload and every attachment of the event open.
 async function probeIntact(
   tx: ReadTransaction,
   keyRing: KeyRing,
   eventID: string,
 ): Promise<boolean> {
   try {
-    await readEnvelope(tx, eventID);
+    const envelope = await readEnvelope(tx, eventID);
+
     await readPayloadOf(tx, keyRing, eventID);
+
+    for (const attachment of envelope?.attachments ?? []) {
+      await readAttachmentOf(tx, keyRing, attachment.attachmentID);
+    }
 
     return true;
   } catch (error) {

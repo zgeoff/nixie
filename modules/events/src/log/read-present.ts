@@ -2,6 +2,7 @@ import type { ReadTransaction } from '@heynixie/storage';
 import { ERASED_KIND } from '../constants.ts';
 import type { SubjectRef } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
+import { hasContentLeft } from './has-content-left.ts';
 
 export async function readPresent(
   tx: ReadTransaction,
@@ -12,7 +13,7 @@ export async function readPresent(
     .select('event_id')
     .where('subject_type', '=', subject.type)
     .where('subject_id', '=', subject.id)
-    .where('erased', '=', 0)
+    .where(hasContentLeft)
     .where('kind', '<>', ERASED_KIND)
     .orderBy('seq')
     .execute();

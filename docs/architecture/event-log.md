@@ -69,10 +69,11 @@ now and read the kind of an event the erase would reach. That projection's rows 
 copy that only its own `forget` can clear. Install it, sync, and erase again.
 
 `erase` also erases a damaged record, because it opens none. The key goes, so nothing can read the
-record again. When a record's `clear` part does not parse, `erase` empties it and sets
-`mayLeaveQuotes` in its result, because an event that quotes the record may be left. A store that
-fails, or a key ring that is missing or is not the log's own, still fails the erase, which then
-changes nothing.
+record again. When a record's `clear` part does not parse, `erase` marks it as lost and sets
+`mayLeaveQuotes` in its result, because an event that quotes the record may be left. When a
+projection's `forget` then throws because it needs the lost `clear` part, the projection keeps its
+rows, and the erase and each later rebuild go on. A store that fails, or a key ring that is missing
+or is not the log's own, still fails the erase, which then changes nothing.
 
 `log.eraseQuotes` erases what quotes a subject, for the kernel's removal of old results. It skips
 each damaged event and returns its ID, because only a forget may destroy a damaged record.

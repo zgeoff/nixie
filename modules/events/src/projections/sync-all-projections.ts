@@ -4,6 +4,7 @@ import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
 import { readEnvelopes, readSealedRecords } from '../log/read-envelope.ts';
 import type { BoundProjection, EventEnvelope, KeyRing, ProjectionSync } from '../types.ts';
+import { forgetInProjection } from './forget-in-projections.ts';
 import { openReplayPayload } from './open-replay-payload.ts';
 import { ReplayError } from './replay-error.ts';
 
@@ -141,7 +142,7 @@ async function replayEvent(
   try {
     await (payload.kind === 'present'
       ? projection.apply(tx, { ...envelope, data: payload.payload })
-      : projection.forget(tx, envelope));
+      : forgetInProjection(tx, projection, envelope));
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
 

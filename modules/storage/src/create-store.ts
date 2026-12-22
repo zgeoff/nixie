@@ -12,6 +12,7 @@ import { readMigrations } from './migrations/read-migrations.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
 import { NestedTransactionError } from './nested-transaction-error.ts';
 import { readRowNumber } from './rows/read-row-number.ts';
+import { runStatement } from './run-statement.ts';
 import type { Frame } from './transaction-states.ts';
 import { transactionStates } from './transaction-states.ts';
 import type {
@@ -343,7 +344,7 @@ function guardConnection(connection: DatabaseConnection, watch: Watch): Database
     executeQuery: (compiledQuery) => {
       ensureStatementAllowed(compiledQuery.sql);
 
-      return runCounted(watch, () => connection.executeQuery(compiledQuery));
+      return runStatement(() => runCounted(watch, () => connection.executeQuery(compiledQuery)));
     },
     streamQuery: (compiledQuery, chunkSize) => {
       ensureStatementAllowed(compiledQuery.sql);

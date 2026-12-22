@@ -66,6 +66,10 @@ async function readEnvelopesOfRows(
   );
 }
 
+// What an erase stores in place of clear fields that no longer open. No append writes it, because
+// clear fields are always an object.
+export const LOST_CLEAR = 'null';
+
 interface EnvelopeParts {
   readonly references: readonly ReferenceRow[];
   readonly attachments: readonly AttachmentRow[];
@@ -75,6 +79,8 @@ interface EnvelopeParts {
 // The one path that turns a row into an envelope. Throws a DamagedRecordError for a damaged record.
 export function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
   assertRecordIntact(row, parts.attachments.length);
+
+  const isClearLost = row.erased === 1 && row.clear === LOST_CLEAR;
 
   return {
     eventID: row.event_id,
@@ -88,9 +94,12 @@ export function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
       role: reference.role,
       target: { type: reference.target_type, id: reference.target_id },
     })),
-    clear: openStoredPart(row.event_id, 'clear fields', () =>
-      parseJsonObject(new TextEncoder().encode(row.clear)),
-    ),
+    clear: isClearLost
+      ? {}
+      : openStoredPart(row.event_id, 'clear fields', () =>
+          parseJsonObject(new TextEncoder().encode(row.clear)),
+        ),
+    ...(isClearLost ? { isClearLost } : {}),
     origin: row.origin,
     payload:
       row.erased === 1 ? { kind: 'erased', erasedAtMs: row.erased_at_ms } : { kind: 'present' },
