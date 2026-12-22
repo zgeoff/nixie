@@ -10,6 +10,7 @@ import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
+import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
@@ -196,7 +197,7 @@ function collectMessages(
 
   const callNames = new Map<string, string>();
 
-  for (const record of records) {
+  for (const record of collectSentOrder(records)) {
     const opened = payloads.get(record.eventID);
 
     if (record.kind === 'input') {

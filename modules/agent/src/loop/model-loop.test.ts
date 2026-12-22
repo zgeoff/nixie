@@ -605,10 +605,13 @@ test('it gives the turn the context a source returns, once', async () => {
   await ctx.runWork();
 
   expect(ctx.requests[0]?.messages).toStrictEqual([
-    { role: 'user', text: expect.stringContaining('Pick a colour.') },
     {
       role: 'user',
       text: expect.stringContaining('## Memory\n\nRobin likes blue. Asked: Pick a colour.'),
+    },
+    {
+      role: 'user',
+      text: expect.stringContaining('sent="Thu 1 Jan, 00:00, UTC">\nPick a colour.'),
     },
   ]);
 });
@@ -657,9 +660,9 @@ test('it rebuilds the transcript for a request refused for its size and answers 
           /Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn\. Earlier history is in the event log\. These are the recent messages of this thread, oldest first:[^]*Morning\.[^]*Good morning\./u,
         ),
       },
+      { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
       { role: 'user', text: expect.stringContaining('When does the market open?') },
       { role: 'user', text: expect.stringContaining('And where is it?') },
-      { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
     ],
     last: 'It opens at eight.',
   });
