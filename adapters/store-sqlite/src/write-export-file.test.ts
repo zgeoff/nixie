@@ -239,8 +239,6 @@ test('it throws the error of the rows as it is, and leaves no file', async () =>
     },
   ]);
 
-  await Promise.allSettled([write]);
-
   await expect(write).rejects.toBe(failure);
 
   expect(ctx.readNames()).toStrictEqual([]);
@@ -286,8 +284,6 @@ test('it leaves no file when it is aborted after its last row', async () => {
     ],
     controller.signal,
   );
-
-  await Promise.allSettled([write]);
 
   await expect(write).toReject();
 
