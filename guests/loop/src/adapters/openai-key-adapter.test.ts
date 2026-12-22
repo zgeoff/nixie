@@ -706,7 +706,7 @@ test('it refuses a result that loads a tool the input lacks, and sends nothing',
 });
 
 // The package declares the tools in the top-level list for a model that takes no additional_tools
-// item, such as o3.
+// item, such as gpt-5.5.
 test('it takes each deferred tool out of the top-level tool list', async () => {
   const ctx = setupTest();
 
@@ -719,7 +719,7 @@ test('it takes each deferred tool out of the top-level tool list', async () => {
 
   await ctx.requestAnswer(
     buildMockRequestFrame({
-      profile: { api: 'openai-responses', model: 'o3' },
+      profile: { api: 'openai-responses', model: 'gpt-5.5' },
       input: {
         tools: [
           {
