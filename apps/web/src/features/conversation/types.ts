@@ -34,8 +34,13 @@ export interface EndedTurn {
   readonly afterMessageID: string | null;
 }
 
-// Why the running turn waits to try its model again, and when it does.
-export type RetryWait = Pick<Extract<WirePreview, { kind: 'retry-wait' }>, 'reason' | 'nextAtMs'>;
+// What the running turn needs before it can reach its model.
+export type ModelWait = Pick<Extract<WirePreview, { kind: 'model-wait' }>, 'waitsFor'>;
+
+// Why the running turn waits: to try its model again at a time, or for what its model needs.
+export type RetryWait =
+  | Pick<Extract<WirePreview, { kind: 'retry-wait' }>, 'reason' | 'nextAtMs'>
+  | ModelWait;
 
 // One record of the conversation's transcript, newest last.
 export type TranscriptRecord = OutputOf<'agent.transcript'>[number];

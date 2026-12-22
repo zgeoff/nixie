@@ -15,6 +15,22 @@ test('it holds the wait that the stream tells of', () => {
   expect(wait).toStrictEqual({ reason: 'overloaded', nextAtMs: 30_000 });
 });
 
+test('it holds what the turn waits for in place of the time of its next try', () => {
+  const wait = pickRetryWait(
+    { reason: 'overloaded', nextAtMs: 30_000 },
+    {
+      kind: 'preview',
+      preview: {
+        kind: 'model-wait',
+        threadID: 'conversation',
+        waitsFor: { kind: 'sandbox-host' },
+      },
+    },
+  );
+
+  expect(wait).toStrictEqual({ waitsFor: { kind: 'sandbox-host' } });
+});
+
 test.each([
   ['the turn tries again', { kind: 'retry-wait-ended', threadID: 'conversation' }],
   ['a turn starts', { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' }],

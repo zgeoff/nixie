@@ -7,7 +7,6 @@ import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
-import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
@@ -18,12 +17,14 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
+import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
+import { makeSandboxWarnings } from './make-sandbox-warnings.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
@@ -36,7 +37,7 @@ export interface NixieModelDeps {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
-  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: SandboxRuntime };
+  readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
 type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
@@ -97,7 +98,7 @@ type PlanFeatures = readonly [
 export type NixieOperations = OperationsOf<
   readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
   readonly [
-    ...ReturnType<typeof buildNixieServices>,
+    ...ReturnType<typeof buildNixieServices>['services'],
     NixieFeatureParts['files'],
     NixieFeatureParts['vault'],
     NixieAssistant['threads'],
@@ -155,6 +156,12 @@ export function assembleNixieFeatures(
   const capabilities = tables.capabilities;
   const searching = buildNixieSearch(options.encoder, options.ownerName);
 
+  const own = buildNixieServices(
+    options.zone(),
+    pickSandboxRuntime(options),
+    parts.warnings.warnSandboxFailure,
+  );
+
   const assistantOptions = {
     ...options,
     model:
@@ -165,6 +172,7 @@ export function assembleNixieFeatures(
             send: options.model.send,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
+            readIsHostReady: own.readIsHostReady,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signIn.readDeviceName,
@@ -198,7 +206,7 @@ export function assembleNixieFeatures(
     vault: parts.vault,
     search: searching,
     services: [
-      ...buildNixieServices(options.zone(), pickSandboxRuntime(options)),
+      ...own.services,
       searching,
       parts.files,
       parts.vault,
@@ -211,7 +219,7 @@ export function assembleNixieFeatures(
 // The one service runs the sandboxes of the model and of its code, so both name one runtime.
 function pickSandboxRuntime(
   options: Pick<NixieFeatureOptions, 'model' | 'codeRunner'>,
-): SandboxRuntime | null {
+): NixieRuntime | null {
   const forModel = options.model?.sandboxes?.runtime ?? null;
   const forCode = options.codeRunner?.runtime ?? null;
 
@@ -241,11 +249,13 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
   const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
+  const warnings = makeSandboxWarnings(vault.scrubText);
 
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
     readDeviceName: signIn.readDeviceName,
+    onCodeFailure: warnings.warnCodeFailure,
   });
 
   const logExport = createLogExport({
@@ -261,6 +271,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     modelChoice,
     files,
     vault,
+    warnings,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.

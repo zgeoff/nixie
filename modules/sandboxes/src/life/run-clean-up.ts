@@ -4,6 +4,7 @@ import type { CleanUpFacts } from './collect-clean-up.ts';
 import { removeSandbox } from './remove-sandbox.ts';
 import { sleepSandbox } from './sleep-sandbox.ts';
 import type { SandboxLife } from './types.ts';
+import { writeFailure } from './write-failure.ts';
 
 export interface CleanUpRequest {
   readonly isUnused: CleanUpFacts['isUnused'];
@@ -38,7 +39,7 @@ export async function runCleanUp(life: SandboxLife, request: CleanUpRequest): Pr
         try {
           await sleepSandbox(life, row.id);
         } catch (error) {
-          life.onFailure({ sandboxID: row.id, doing: 'sleep', error });
+          writeFailure(life, { sandboxID: row.id, doing: 'sleep', error });
         }
       });
     }

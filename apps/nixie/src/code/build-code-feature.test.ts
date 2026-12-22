@@ -12,6 +12,7 @@ async function setupTest() {
     runner: undefined,
     threadID: 'conversation',
     clock: createFakeClock(),
+    onFailure: () => {},
   });
 
   const filing = files.create({

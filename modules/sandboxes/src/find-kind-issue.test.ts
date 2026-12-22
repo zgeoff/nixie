@@ -17,6 +17,28 @@ test.each<{ name: string; kind: Partial<SandboxKind> }>([
   expect(findKindIssue('press.run', kind, ['none', 'public'])).toBeNull();
 });
 
+test.each<{ name: string; kind: Partial<SandboxKind>; issue: string | null }>([
+  {
+    name: 'takes a kind whose network access it can check only later',
+    kind: { network: 'public' },
+    issue: null,
+  },
+  {
+    name: 'refuses an empty list of hosts',
+    kind: { network: { hosts: [] } },
+    issue: 'press.run allows a list of hosts and names none; list them, or leave network out',
+  },
+])('it $name while the host is down', (row) => {
+  const kind = {
+    name: 'run',
+    image: 'press:1',
+    limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
+    ...row.kind,
+  };
+
+  expect(findKindIssue('press.run', kind, null)).toBe(row.issue);
+});
+
 test.each<{ name: string; kind: Partial<SandboxKind>; issue: RegExp }>([
   {
     name: 'public network and an answer',

@@ -32,6 +32,7 @@ async function setupTest(image = TEST_IMAGE) {
     runner: { runtime: docker.runtime, image },
     threadID: 'conversation',
     clock,
+    onFailure: () => {},
   });
 
   // Each container of a sandbox this test's runtime made, so another run on the same Docker daemon

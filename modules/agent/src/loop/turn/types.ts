@@ -16,7 +16,7 @@ import type {
 import type { KeptAction } from '../render/render-task-state.ts';
 import type { GuestHolder } from '../service/create-guest-holder.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { LoopModel, LoopScope, LoopSettings, WriteUpdate } from '../types.ts';
+import type { LoopModel, LoopScope, LoopSettings, ModelWait, WriteUpdate } from '../types.ts';
 import type { SentRequest } from './run-model-request.ts';
 
 export type Opened =
@@ -26,10 +26,15 @@ export type Opened =
 
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
+// Stands in for a model that can't be reached yet.
+export interface WaitingModel {
+  readonly waitsFor: ModelWait;
+}
+
 export interface LoopRuntime {
-  // Read before each step of an open turn, outside any transaction. null leaves the turn waiting,
+  // Read before each step of an open turn, outside any transaction. null leaves the turn waiting too,
   // such as until the user sets up a model for the thread.
-  readonly readModel: () => Promise<LoopModel | null>;
+  readonly readModel: () => Promise<LoopModel | WaitingModel | null>;
 
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
@@ -141,6 +146,9 @@ export interface KnownTurn {
   // When the turn tries its model again, 0 for a wait that began before a restart, or null while it
   // doesn't wait.
   retryAtMs: number | null;
+
+  // What the turn waits for before it can reach its model, or null while it waits for nothing.
+  waitsFor: ModelWait | null;
 }
 
 // One thread as the loop reads and answers it, for one step.

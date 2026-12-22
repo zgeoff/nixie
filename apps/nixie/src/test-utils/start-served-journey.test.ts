@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildImpPort } from '@heynixie/sandbox-imp';
+import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -11,7 +13,7 @@ import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
-import type { JourneyTurn } from './write-journey-model.ts';
+import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-served-journey-'));
@@ -29,8 +31,78 @@ async function setupTest() {
 
   const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
 
+  const writeModel = (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns);
+
   return {
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+    writeModel,
+
+    // A model whose sandbox host is down until the test brings it back.
+    writeModelOnDownHost: async (turns: readonly JourneyTurn[]) => {
+      const scripted = await writeModel(turns);
+      const imp = await startFakeImp();
+
+      imp.impd.fail('system/info', {
+        code: 'SERVICE_UNAVAILABLE',
+        status: 503,
+        message: "can't check bean42 yet",
+      });
+
+      const port = buildImpPort({ url: imp.impd.url, token: 'bean42' });
+      const host = { isDown: true, tries: 0 };
+
+      const waitForNextTry = async () => {
+        const before = host.tries;
+
+        // A try comes after two waits, the second of which starts only once the first ends.
+        await waitFor(() => {
+          clock.advance(10_000);
+
+          expect(host.tries).toBeGreaterThan(before);
+        });
+      };
+
+      const model: JourneyModel = {
+        ...scripted,
+        ports: {
+          ...scripted.ports,
+          openRuntime: (settings, images) =>
+            Promise.resolve({
+              reason: 'the host refused the connection',
+              connect: async () => {
+                host.tries += 1;
+
+                if (host.isDown) {
+                  await port.readFeatures();
+                }
+
+                const runtime = await scripted.ports.openRuntime(settings, images);
+
+                invariant(!('connect' in runtime), 'the scripted runtime waits for no host');
+
+                return runtime;
+              },
+            }),
+        },
+      };
+
+      return {
+        model,
+
+        // Lets 12 minutes pass one try at a time, so each wait that a try or a turn starts ends too.
+        waitThroughOutage: async () => {
+          const endAtMs = clock.now() + 12 * 60_000;
+
+          while (clock.now() < endAtMs) {
+            await waitForNextTry();
+          }
+        },
+        bringBack: async () => {
+          host.isDown = false;
+
+          await waitForNextTry();
+        },
+      };
+    },
     readTexts: readModelRequestTexts,
 
     // The system prompt and the tool names of one model request.
@@ -55,6 +127,14 @@ async function setupTest() {
       });
 
       invariant(written.kind === 'done', `the rule ended ${written.kind}`);
+    },
+
+    readTurnRequests: async (you: ReturnType<ServedJourney['client']>) => {
+      const read = await you.act('agent.transcript', { threadID: 'conversation' });
+
+      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
+
+      return read.value.map((record) => record.kind).filter((kind) => kind.startsWith('request-'));
     },
 
     // The clock every nixie in the test reads, pinned so the dates are the same on every run.
@@ -461,5 +541,168 @@ test("it shows the model the owner name and wakes the idle conversation with the
     woke: [expect.stringMatching(/^It's 23:1\d\.$/u)],
     isWakeExplained: true,
     canEndSilently: true,
+  });
+});
+
+test('it starts while the sandbox host is down, shows what keeps failing without its token, and answers the waiting message once the host is back after 12 minutes', async () => {
+  const ctx = await setupTest();
+
+  const down = await ctx.writeModelOnDownHost([
+    () => ({ blocks: [{ type: 'text', text: 'The leeks went in.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(0, { model: down.model });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const readTexts = async () => {
+    const read = await you.act('conversation.read', {});
+
+    return read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : [];
+  };
+
+  const readStatus = async () => {
+    const status = await you.act('kernel.status', {});
+
+    return JSON.stringify(status);
+  };
+
+  await you.act('conversation.post', { text: 'Which bed did I plant?' });
+  await down.waitThroughOutage();
+
+  // A page that opens partway through the outage.
+  const controller = new AbortController();
+
+  const stream = await you.follow({ previews: true }, { signal: controller.signal });
+
+  const previews: string[] = [];
+
+  const following = (async () => {
+    try {
+      for await (const event of stream) {
+        if (event.kind === 'preview') {
+          const preview = event.preview;
+          const waitsFor = preview.kind === 'model-wait' ? preview.waitsFor.kind : null;
+          const shown = waitsFor === null ? preview.kind : `waits for ${waitsFor}`;
+
+          previews.push(shown);
+        }
+      }
+    } catch {
+      // nixie stops before this test's own cleanup, which resets the stream
+    }
+  })();
+
+  onTestFinished(async () => {
+    controller.abort();
+
+    await following;
+  });
+
+  await waitFor(() => {
+    expect(previews).toContain('waits for sandbox-host');
+  });
+
+  const failing = await readStatus();
+  const whileDown = await readTexts();
+  const requestsWhileDown = await ctx.readTurnRequests(you);
+
+  await down.bringBack();
+
+  await waitFor(async () => {
+    const status = await readStatus();
+
+    expect(status).not.toInclude('sandboxes.host');
+  });
+
+  // The longest wait before the turn looks for its model again.
+  ctx.clock.advance(60_000);
+
+  const answered = await waitFor(async () => {
+    const texts = await readTexts();
+
+    expect(texts.length).toBeGreaterThan(1);
+
+    return texts;
+  });
+
+  const requests = await ctx.readTurnRequests(you);
+
+  expect({
+    failing,
+    whileDown,
+    requestsWhileDown,
+    answered,
+    requests,
+    previews: previews.filter((kind) => kind !== 'text-delta'),
+    printed: served.lines.filter((line) => line.startsWith('worker warning: ')),
+  }).toStrictEqual({
+    failing: expect.stringContaining("can't check [secret removed] yet"),
+    whileDown: ['Which bed did I plant?'],
+    requestsWhileDown: [],
+    answered: ['Which bed did I plant?', 'The leeks went in.'],
+    requests: ['request-started'],
+    previews: ['turn-started', 'waits for sandbox-host', 'retry-wait-ended', 'turn-ended'],
+    printed: ["worker warning: sandboxes.host: can't check [secret removed] yet"],
+  });
+});
+
+test('it holds a task that you make while the sandbox host is down, and runs it once the host is back after 12 minutes', async () => {
+  const ctx = await setupTest();
+
+  const down = await ctx.writeModelOnDownHost([
+    () => ({
+      blocks: [{ type: 'text', text: 'The copper kettle is quietest.' }],
+      stopReason: 'end_turn',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(0, { model: down.model });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const readTask = async () => {
+    const listed = await you.act('tasks.list', { include: 'all' });
+
+    const task = listed.kind === 'done' ? listed.value.tasks[0] : undefined;
+
+    return { state: task?.state, report: task?.report, problem: task?.problem };
+  };
+
+  await you.act('tasks.create', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles and report the quietest.',
+  });
+
+  await down.waitThroughOutage();
+
+  const whileDown = await readTask();
+
+  await down.bringBack();
+
+  await waitFor(async () => {
+    const status = await you.act('kernel.status', {});
+
+    expect(JSON.stringify(status)).not.toInclude('sandboxes.host');
+  });
+
+  ctx.clock.advance(60_000);
+
+  const afterwards = await waitFor(async () => {
+    const task = await readTask();
+
+    expect(task.state).not.toBe('running');
+
+    return task;
+  });
+
+  expect({ whileDown, afterwards }).toStrictEqual({
+    whileDown: { state: 'running', report: null, problem: null },
+    afterwards: { state: 'done', report: 'The copper kettle is quietest.', problem: null },
   });
 });

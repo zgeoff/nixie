@@ -432,6 +432,24 @@ test('it adds the image of a sandbox again before the create when impd dropped i
   ]);
 });
 
+test('it names the image and its reference when impd refuses to add it again at a create', async () => {
+  const ctx = await setupTest({});
+
+  const ref = `example.test/code@sha256:${'c'.repeat(64)}`;
+
+  const runtime = await ctx.startRuntime({ name: 'nixie-code', ref });
+
+  ctx.imp.images.clear();
+
+  ctx.imp.refuseImageAdd = true;
+
+  const creating = runtime.create('run-1', { ...ctx.specOf('none'), image: 'nixie-code' }, null);
+
+  await expect(creating).rejects.toThrow(
+    `impd did not add the image nixie-code from ${ref}: this token may not add images`,
+  );
+});
+
 test.each([
   { title: 'at the same digest', digest: 'a', ref: 'example.test/guest', heldRef: 'a' },
   {
@@ -522,7 +540,7 @@ test('it refuses to start on an impd that does not enforce egress, naming the fe
   );
 });
 
-test('it refuses to start on an impd that does not answer', async () => {
+test('it does not start on an impd that is not serving', async () => {
   const ctx = await setupTest({});
 
   ctx.imp.impd.fail('system/info', { status: 503, body: {} });

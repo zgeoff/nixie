@@ -1,15 +1,43 @@
 import type { ImpClient } from '@impz/client';
 import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
-import { isRecord } from '@zgeoff/std';
-import type { ImpPort } from '../types.ts';
+import { isRecord, toExactOptional } from '@zgeoff/std';
+import type { ImpExec, ImpPort } from '../types.ts';
 
 export interface ImpConnection {
   readonly url: string;
   readonly token: string;
 }
 
-// The one place that speaks @impz/client.
+// The one place that speaks @impz/client. impd can quote the token in an error, so each error leaves
+// here without it.
 export function buildImpPort(connection: ImpConnection): ImpPort {
+  const port = buildClientPort(connection);
+  const token = connection.token;
+
+  return {
+    readFeatures: (signal) => waitWithoutToken(port.readFeatures(signal), token),
+    createImp: (input) => waitWithoutToken(port.createImp(input), token),
+    listImps: () => waitWithoutToken(port.listImps(), token),
+    removeImp: (name) => waitWithoutToken(port.removeImp(name), token),
+    readImpState: (name) => waitWithoutToken(port.readImpState(name), token),
+    sleepImp: (name) => waitWithoutToken(port.sleepImp(name), token),
+    wakeImp: (name) => waitWithoutToken(port.wakeImp(name), token),
+    listImages: (signal) => waitWithoutToken(port.listImages(signal), token),
+    addImage: (image, signal) => waitWithoutToken(port.addImage(image, signal), token),
+    openExec: async (name, argv, options) => {
+      const exec = await waitWithoutToken(port.openExec(name, argv, options), token);
+
+      return toExecWithoutToken(exec, token);
+    },
+    openReverseForward: (name, guestPort, onConnection) => {
+      const forward = port.openReverseForward(name, guestPort, onConnection);
+
+      return { ...forward, listening: watchWithoutToken(forward.listening, token) };
+    },
+  };
+}
+
+function buildClientPort(connection: ImpConnection): ImpPort {
   const client = createImpClient({ url: connection.url, token: connection.token });
 
   return {
@@ -62,13 +90,13 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
         requireNotFound(error);
       }
     },
-    listImages: async () => {
-      const images = await client.images.list();
+    listImages: async (signal) => {
+      const images = await client.images.list(undefined, toExactOptional({ signal }));
 
       return images.map((image) => ({ name: image.name, digest: image.digest, ref: image.ref }));
     },
-    addImage: async (image) => {
-      await client.images.add({ ref: image.ref, name: image.name });
+    addImage: async (image, signal) => {
+      await client.images.add({ ref: image.ref, name: image.name }, toExactOptional({ signal }));
     },
     openExec: async (name, argv, options) => {
       const handle = await client.openExec(name, argv, {
@@ -156,4 +184,56 @@ function requireNotFound(error: unknown): void {
   if (!(error instanceof ORPCError && error.code === 'NOT_FOUND')) {
     throw error;
   }
+}
+
+async function waitWithoutToken<T>(work: Promise<T>, token: string): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    removeToken(error, token);
+    throw error;
+  }
+}
+
+// Cuts the token in place, from the error and each cause, so a caller still reads the class, the
+// status and the code.
+function removeToken(error: unknown, token: string): void {
+  // every text holds an empty token
+  if (token === '') {
+    return;
+  }
+
+  const seen = new Set<unknown>();
+
+  for (let held = error; held instanceof Error && !seen.has(held); held = held.cause) {
+    seen.add(held);
+
+    if (held.message.includes(token)) {
+      // defined, because a DOMException's message can't be assigned
+      Object.defineProperty(held, 'message', {
+        value: held.message.replaceAll(token, '[secret removed]'),
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+}
+
+function toExecWithoutToken(exec: ImpExec, token: string): ImpExec {
+  return {
+    ...exec,
+    started: watchWithoutToken(exec.started, token),
+    write: (data) => waitWithoutToken(exec.write(data), token),
+    closeStdin: () => waitWithoutToken(exec.closeStdin(), token),
+    exit: watchWithoutToken(exec.exit, token),
+  };
+}
+
+// For a promise that a caller may never await, whose rejection would then end the process.
+function watchWithoutToken<T>(work: Promise<T>, token: string): Promise<T> {
+  const waited = waitWithoutToken(work, token);
+
+  void Promise.allSettled([waited]);
+
+  return waited;
 }

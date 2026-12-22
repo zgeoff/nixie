@@ -37,7 +37,12 @@ export function code(options: CodeOptions) {
     },
   });
 
-  const plan = { runs, clock: options.clock, files: kit.uses.files };
+  const plan = {
+    runs,
+    clock: options.clock,
+    files: kit.uses.files,
+    onFailure: options.onFailure,
+  };
 
   return kit.feature({
     operations: {

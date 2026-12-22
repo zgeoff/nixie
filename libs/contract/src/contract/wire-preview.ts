@@ -3,6 +3,9 @@ import { z } from 'zod';
 const threadID = z.string();
 const turnID = z.string();
 
+// What a turn needs before it can reach its model.
+const modelWait = z.object({ kind: z.enum(['sandbox-host']) });
+
 // The model loop's live view of a turn. A stream gets these only when it asks, and a reconnect
 // replays none of them: the durable record is the event log.
 export const wirePreview = z.discriminatedUnion('kind', [
@@ -65,5 +68,15 @@ export const wirePreview = z.discriminatedUnion('kind', [
     ]),
     nextAtMs: z.int(),
   }),
+
+  // The turn waits for what its model needs, and goes on by itself. A stream that opens during the
+  // wait gets this at once.
+  z.object({
+    kind: z.literal('model-wait'),
+    threadID,
+    waitsFor: modelWait,
+  }),
+
+  // Ends either wait.
   z.object({ kind: z.literal('retry-wait-ended'), threadID }),
 ]);

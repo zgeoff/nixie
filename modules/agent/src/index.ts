@@ -27,6 +27,7 @@ export type {
   LoopModel,
   LoopUpdate,
   ModelRetry,
+  ModelWait,
   TranscriptEntry,
   TranscriptInput,
   WriteUpdate,

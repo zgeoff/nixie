@@ -3,6 +3,7 @@ import type { ContextSource, IdleWake, ModelProvider, RequestVerdict } from '../
 import type { LOOP_KINDS } from '../constants.ts';
 import type { MessageReader, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
+import type { ModelWait } from '../types.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
 import type { FakeGuests } from './create-fake-guests.ts';
 
@@ -70,6 +71,9 @@ export interface GardenHooks {
 // The model that each step finds.
 export interface GardenModel {
   isSet: boolean;
+
+  // What each turn waits for in place of a model, or null.
+  waitsFor: ModelWait | null;
   contextWindow: number;
 
   // Whether the model a step read is still the one to send to.

@@ -15,7 +15,7 @@ import type { Actors } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
-interface NixieWorkerFailure {
+export interface NixieWorkerFailure {
   readonly worker: string;
   readonly reason: string;
 }

@@ -76,7 +76,9 @@ export async function runThreadWork(
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
-    const model = turn === null ? null : await runtime.readModel();
+    const found = turn === null ? null : await runtime.readModel();
+    const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
+    const model = found !== null && 'waitsFor' in found ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
 
     let step = pickStep(records, {
@@ -115,10 +117,17 @@ export async function runThreadWork(
       }
     }
 
+    // A thread with no model may get one with no commit, even while its turn waits to retry.
+    const isModelMissing = model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind));
+
     if (turn !== null) {
       const known = resolveKnownTurn(thread, turn);
 
-      sendRetryUpdate(run, known, step, turn.records);
+      sendRetryUpdate(run, known, {
+        step,
+        turn: turn.records,
+        waitsFor: isModelMissing ? waitsFor : null,
+      });
 
       // A rebuilt transcript holds none of the turn's calls, so it reads of none.
       if (step.kind === 'renew') {
@@ -135,8 +144,7 @@ export async function runThreadWork(
 
     const recheckMs = pickRecheckMs(records, read.nowMs, runtime.settings);
 
-    // A thread with no model may get one with no commit, even while its turn waits to retry.
-    if (model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind))) {
+    if (isModelMissing) {
       return endForRecheck(ctx, recheckMs);
     }
 

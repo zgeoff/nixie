@@ -17,6 +17,7 @@ export function pickRetryWait(current: RetryWait | null, event: LiveEvent): Retr
   return match(event.preview)
     .returnType<RetryWait | null>()
     .with({ kind: 'retry-wait' }, (wait) => ({ reason: wait.reason, nextAtMs: wait.nextAtMs }))
+    .with({ kind: 'model-wait' }, (wait) => ({ waitsFor: wait.waitsFor }))
     .with({ kind: P.union('turn-started', 'retry-wait-ended', 'turn-ended') }, () => null)
     .otherwise(() => current);
 }

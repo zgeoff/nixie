@@ -19,6 +19,9 @@ export interface FakeExec {
 export interface FakeImp {
   readonly impd: TestImpd;
   readonly port: ImpPort;
+
+  // the one token that impd takes
+  readonly token: string;
   readonly execs: FakeExec[];
   readonly images: Map<string, ImpImage>;
   readonly imageAdds: ImpImage[];
@@ -32,7 +35,7 @@ export interface FakeImp {
   refuseImageAdd: boolean;
 }
 
-type FakeState = Omit<FakeImp, 'port' | 'readForwardedBody'>;
+type FakeState = Omit<FakeImp, 'port' | 'readForwardedBody' | 'token'>;
 
 export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeImp> {
   const impd = await startTestImpd({
@@ -116,6 +119,7 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
 
   return Object.assign(state, {
     port,
+    token: TEST_TOKEN,
     readForwardedBody: (impName: string, guestPort: number) =>
       readForwardedBody(getGuest(impName), guestPort),
   });

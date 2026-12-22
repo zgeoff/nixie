@@ -1,11 +1,11 @@
 import { code } from '@heynixie/code';
 import type { CodeOptions } from '@heynixie/code';
-import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { NixieRuntime } from '../types.ts';
 
 // Where the model's code runs: the runtime the sandboxes service makes each run's sandbox on, which
 // holds the code image under its name.
 export interface NixieCodeRunner {
-  readonly runtime: SandboxRuntime;
+  readonly runtime: NixieRuntime;
   readonly image: string;
 }
 
@@ -17,6 +17,7 @@ export interface CodeWiring {
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];
+  readonly onFailure: CodeOptions['onFailure'];
 }
 
 // The code feature as the distribution wires it. Without a runner it uses no sandboxes, and every
@@ -26,5 +27,6 @@ export function buildCodeFeature(wiring: CodeWiring) {
     image: wiring.runner?.image ?? null,
     clock: wiring.clock,
     threadID: wiring.threadID,
+    onFailure: wiring.onFailure,
   });
 }

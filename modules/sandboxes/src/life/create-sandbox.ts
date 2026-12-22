@@ -3,6 +3,7 @@ import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { NewSandbox } from '../state/write-notes.ts';
 import type { LateCreate, SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
+import { watchRuntime } from './watch-runtime.ts';
 
 export interface CreatedSandbox {
   readonly id: string;
@@ -36,6 +37,7 @@ export async function createSandbox(
 
   // Started before any wait on the create, so a create that settled is never read as pending.
   void markSettled(creating, outcome);
+  void watchRuntime(life, { sandboxID: id, doing: 'create', kind: sandbox.kind }, creating);
 
   try {
     const guest = await waitWithin(creating, {

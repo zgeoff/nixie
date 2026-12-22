@@ -6,6 +6,7 @@ import type {
   CodeFile,
   CodeLanguage,
   CodeSandbox,
+  CodeStep,
   MemoryKillRead,
 } from '../types.ts';
 import type { OutFile } from './collect-out-listing.ts';
@@ -38,6 +39,9 @@ export interface ProgramTarget {
 
   // aborting it stops the program, and the call's own timeout aborts it too
   readonly stop: AbortController;
+
+  // hears each step as it begins
+  readonly onStep: (step: CodeStep) => void;
 }
 
 const PROGRAM_DIRECTORY = '/opt/nixie';
@@ -58,16 +62,24 @@ export async function runCodeProgram(target: ProgramTarget): Promise<ProgramRun>
   const command = LANGUAGE_COMMANDS[target.language];
   const programPath = `${PROGRAM_DIRECTORY}/${command.file}`;
 
+  target.onStep('copy-in');
+
   await target.sandbox.copyIn([
     ...target.files,
     { path: programPath, content: new TextEncoder().encode(target.program) },
   ]);
 
+  target.onStep('set-up');
+
   await requireSetup(target.sandbox);
+
+  target.onStep('run');
 
   const before = await target.sandbox.readMemoryKills();
   const ran = await runProgramWithinWallTime(target, [...command.argv, programPath]);
   const after = await target.sandbox.readMemoryKills();
+
+  target.onStep('copy-out');
 
   const listing = await target.sandbox.exec({
     argv: ['find', `${WORK_DIRECTORY}/out`, '-type', 'f', '-printf', String.raw`%s %P\0`],
@@ -102,7 +114,9 @@ async function requireSetup(sandbox: CodeSandbox): Promise<void> {
   });
 
   if (setup.code !== 0) {
-    throw new Error(`the sandbox setup exited with ${setup.code ?? setup.signal ?? 'no code'}`);
+    const code = setup.code === null ? (setup.signal ?? 'NO_EXIT') : `EXIT_${setup.code}`;
+
+    throw Object.assign(new Error('the sandbox setup failed'), { code });
   }
 }
 

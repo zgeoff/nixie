@@ -22,7 +22,7 @@ import { skills } from '@heynixie/skills';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
-import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { CodeWiring, NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import type { Actors } from '../start/types.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
@@ -44,6 +44,9 @@ interface NixieModelSource {
 
   // The kind of sandbox the harness sends from, or null for a harness that opens none.
   readonly guest: PersistentKind | null;
+
+  // Whether the sandbox host can hold that sandbox. While it can't, each turn waits for it.
+  readonly readIsHostReady: () => boolean;
 }
 
 // What a one-time import carries over into the task it creates next.
@@ -114,7 +117,12 @@ export function buildNixieAssistantFeatures(
     | 'wakeAfterMs'
     | 'readCarriedTask'
     | 'readDeviceName'
-  > & { readonly files: FilesService },
+  > & {
+    readonly files: FilesService;
+
+    // Gets each code run that broke partway.
+    readonly onCodeFailure: CodeWiring['onFailure'];
+  },
 ) {
   const held: HeldAssistant = { host: null, features: [] };
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
@@ -202,6 +210,7 @@ export function buildNixieAssistantFeatures(
     runner: options.codeRunner ?? undefined,
     threadID: CONVERSATION_THREAD_ID,
     clock: options.clock,
+    onFailure: options.onCodeFailure,
   });
 
   // What a thread reads and does through: the regular tools, with each trigger the thread may wait

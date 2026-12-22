@@ -3,20 +3,37 @@ import type { InstalledUse, Service } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable } from './attach-key.ts';
-import { SANDBOXES_SERVICE, SANDBOX_SUBJECT_TYPE, UNUSED_MS } from './constants.ts';
+import {
+  HOST_FIRST_WAIT_MS,
+  HOST_LONGEST_WAIT_MS,
+  HOST_WORKER_NAME,
+  SANDBOXES_SERVICE,
+  SANDBOX_SUBJECT_TYPE,
+  UNUSED_MS,
+} from './constants.ts';
 import { findKindIssue } from './find-kind-issue.ts';
+import { createRuntimeGate } from './life/create-runtime-gate.ts';
+import type { RuntimeGate } from './life/create-runtime-gate.ts';
+import { makeHostWork } from './life/make-host-work.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
-import type { SandboxLife } from './life/types.ts';
+import type { LifeRuntime, SandboxLife } from './life/types.ts';
 import { SANDBOXES_MIGRATIONS } from './schema/sandboxes-migrations.ts';
 import { readKeyRows, readSandboxRows } from './state/read-sandbox-rows.ts';
 import { SANDBOXES_PROJECTION } from './state/sandboxes-projection.ts';
 import { writeNotes } from './state/write-notes.ts';
-import type { SandboxFailure, SandboxRow, SandboxesTables } from './types.ts';
+import type { LateRuntime, SandboxFailure, SandboxRow, SandboxesTables } from './types.ts';
 
 export interface SandboxesOptions {
-  readonly runtime: SandboxRuntime;
+  // A late one lets nixie start while the sandbox host is down. The service asks it again until it
+  // answers, and makes no sandbox before then.
+  readonly runtime: SandboxRuntime | LateRuntime;
   readonly onFailure: (failure: SandboxFailure) => void;
+}
+
+export interface SandboxesService extends Service<typeof SANDBOXES_SERVICE> {
+  // Whether the sandbox host can hold nixie's sandboxes. While it can't, each open fails at once.
+  readonly readIsHostReady: () => boolean;
 }
 
 const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
@@ -24,9 +41,7 @@ const CLEAN_UP_BACK_OFF_MS = 10_000;
 
 // The sandboxes service: it notes each sandbox before the runtime makes it, finds persistent ones
 // again, and cleans up what nobody holds.
-export function createSandboxesService(
-  options: SandboxesOptions,
-): Service<typeof SANDBOXES_SERVICE> {
+export function createSandboxesService(options: SandboxesOptions): SandboxesService {
   const kit = defineFeature<SandboxesTables>()({
     name: SANDBOXES_SERVICE,
     subjects: { sandbox: { shortIDPrefix: 'sbx' } },
@@ -45,33 +60,32 @@ export function createSandboxesService(
   };
 
   const removeKey = kit.port(writeNotes.keyRemoved);
+  const held = createHeldRuntime(options.runtime);
+  const waiting = held.waiting;
 
   return {
     key: SANDBOXES_SERVICE,
+    readIsHostReady: () => waiting?.gate.readIsOpen() ?? true,
     owner: kit.feature({ operations: {}, projections: [kit.projection(SANDBOXES_PROJECTION)] }),
     check: (uses) => {
       const named = readNamed(uses);
+      const names = named.map(([name]) => name);
+      const repeated = names.find((name, index) => names.indexOf(name) !== index);
 
-      for (const [name, use] of named) {
-        if (named.filter(([other]) => other === name).length > 1) {
-          return `two kinds of sandbox have the name ${name}`;
-        }
-
-        const issue = findKindIssue(name, use[attachKey].kind, options.runtime.networks);
-
-        if (issue !== null) {
-          return issue;
-        }
+      if (repeated !== undefined) {
+        return `two kinds of sandbox have the name ${repeated}`;
       }
 
-      return null;
+      const networks = isLate(options.runtime) ? null : options.runtime.networks;
+
+      return findNamedIssue(named, networks);
     },
     start: (uses, context) => {
       const live = new Set<string>();
       const stopping = new AbortController();
 
       const life: SandboxLife = {
-        runtime: options.runtime,
+        runtime: held.runtime,
         clock: context.clock,
         onFailure: options.onFailure,
         stopping: stopping.signal,
@@ -126,6 +140,12 @@ export function createSandboxesService(
         // A remove commits its note, and the sandbox goes soon after.
         wakesOn: { subjectTypes: [SANDBOX_SUBJECT_TYPE] },
         work: async () => {
+          // Nothing can be destroyed or put to sleep before the host answers, and its own worker
+          // shows that it is down.
+          if (waiting?.gate.readIsOpen() === false) {
+            return { nextAtMs: context.clock.now() + HOST_LONGEST_WAIT_MS };
+          }
+
           await runCleanUp(life, {
             isUnused: readIsUnused,
             putsToSleep: round.isFirst,
@@ -139,8 +159,25 @@ export function createSandboxesService(
         },
       });
 
+      const asking =
+        waiting === null
+          ? []
+          : [
+              kit.worker({
+                name: HOST_WORKER_NAME,
+                everyMs: CLEAN_UP_EVERY_MS,
+                backOffMs: HOST_FIRST_WAIT_MS,
+                runsWhileHeld: true,
+                work: makeHostWork({
+                  ...waiting,
+                  clock: context.clock,
+                  findIssue: (networks) => findNamedIssue(named, networks),
+                }),
+              }),
+            ];
+
       return {
-        workers: [cleanUp],
+        workers: [cleanUp, ...asking],
         stop: () => {
           stopping.abort();
 
@@ -155,10 +192,41 @@ export function createSandboxesService(
   };
 }
 
+interface HeldRuntime {
+  readonly runtime: LifeRuntime;
+
+  // null for a runtime whose host answered before nixie started
+  readonly waiting: { readonly late: LateRuntime; readonly gate: RuntimeGate } | null;
+}
+
+function createHeldRuntime(runtime: SandboxesOptions['runtime']): HeldRuntime {
+  if (!isLate(runtime)) {
+    return { runtime, waiting: null };
+  }
+
+  const gate = createRuntimeGate(runtime.reason);
+
+  return { runtime: gate.runtime, waiting: { late: runtime, gate } };
+}
+
+function isLate(runtime: SandboxesOptions['runtime']): runtime is LateRuntime {
+  return 'connect' in runtime;
+}
+
 function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, Attachable])[] {
   return uses.map((installed) => {
     const use = readAttachable(installed, installed.feature);
 
     return [`${installed.feature}.${use[attachKey].kind.name}`, use] as const;
   });
+}
+
+// Why the service refuses one of the kinds, or null.
+function findNamedIssue(
+  named: ReturnType<typeof readNamed>,
+  networks: SandboxRuntime['networks'] | null,
+): string | null {
+  const issues = named.map(([name, use]) => findKindIssue(name, use[attachKey].kind, networks));
+
+  return issues.find((issue) => issue !== null) ?? null;
 }

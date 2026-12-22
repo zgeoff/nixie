@@ -40,7 +40,7 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
       {failure === null ? null : (
         <div className={notice}>
           <p role="alert">{failure}</p>
-          <RetryControl />
+          {isRetryOffered(props.retryWait) ? <RetryControl /> : null}
         </div>
       )}
     </>
@@ -55,6 +55,11 @@ function pickFailureText(props: TurnTroubleNoticeProps): string | null {
   return props.trouble.hasFailedTurn
     ? 'nixie failed to answer. It waits until you retry or send a message.'
     : null;
+}
+
+// A retry can't bring back what the model needs, and the turn goes on by itself once it is back.
+function isRetryOffered(wait: RetryWait | null): boolean {
+  return wait === null || !('waitsFor' in wait);
 }
 
 const button = css({

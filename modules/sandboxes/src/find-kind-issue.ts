@@ -1,11 +1,12 @@
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { SandboxKind } from './types.ts';
 
-// Why the service refuses the kind, or null.
+// Why the service refuses the kind, or null. networks is null while the runtime's host is still down,
+// which leaves that check for when it answers.
 export function findKindIssue(
   name: string,
   kind: SandboxKind,
-  networks: SandboxRuntime['networks'],
+  networks: SandboxRuntime['networks'] | null,
 ): string | null {
   const network = kind.network ?? 'none';
 
@@ -20,7 +21,7 @@ export function findKindIssue(
 
   const needed = typeof network === 'object' ? 'hosts' : network;
 
-  return networks.includes(needed)
+  return networks === null || networks.includes(needed)
     ? null
     : `${name} needs the network access ${needed}, which this sandbox runtime can't enforce; leave the feature out, or set the runtime up for it`;
 }

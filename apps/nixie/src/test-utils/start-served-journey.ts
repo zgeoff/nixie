@@ -44,6 +44,9 @@ export interface ServedJourney {
   // The served API as a device signed in with token reaches it.
   readonly client: (token: string) => NixieClient;
 
+  // Every line that nixie printed, in order.
+  readonly lines: readonly string[];
+
   // Stops nixie as SIGTERM does and returns the command's exit code.
   readonly stop: () => Promise<number>;
 }
@@ -143,6 +146,7 @@ export async function startServedJourney(
     issueCode,
     enrol,
     client,
+    lines,
     stop: () => {
       stopRequested.resolve();
 

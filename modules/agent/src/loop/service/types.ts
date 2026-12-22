@@ -24,8 +24,8 @@ import type {
   TurnEnded,
   TurnFailure,
 } from '../../types.ts';
-import type { Outage } from '../turn/types.ts';
-import type { LoopFeature, LoopModel, ModelRetry, WriteUpdate } from '../types.ts';
+import type { Outage, WaitingModel } from '../turn/types.ts';
+import type { LoopFeature, LoopModel, ModelRetry, ModelWait, WriteUpdate } from '../types.ts';
 
 // The thread that reads a message.
 export interface MessageReader {
@@ -63,13 +63,13 @@ export interface AgentOptions<Profile> {
   // Left out, the harness has no sandbox to open, as one that answers from a script needs none.
   readonly guest?: GuestUse;
 
-  // The model for one of the feature's threads now, or null while its turn must wait, such as until
-  // the user sets one up.
+  // The model for one of the feature's threads now, or what its turn waits for. null leaves the turn
+  // waiting with no reason told, such as until the user sets one up.
   readonly readModel: (
     wired: WiredRead,
     feature: string,
     threadID: string,
-  ) => Promise<ChosenModel<Profile> | null>;
+  ) => Promise<ChosenModel<Profile> | WaitingModel | null>;
   readonly buildSurface: (host: SurfaceHost) => AgentSurface;
 
   // The context sources one of the feature's threads reads, such as memory.
@@ -104,6 +104,9 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 
   // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
   readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;
+
+  // What the thread's open turn waits for before it can reach its model, or null.
+  readonly readModelWait: (threadID: string) => ModelWait | null;
 }
 
 // What the model said to the thread, in the transaction that keeps it.

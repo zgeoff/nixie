@@ -95,8 +95,8 @@ export interface ImpPort {
   // keeps the imp's disk; a name impd does not hold is no error
   readonly sleepImp: (name: string) => Promise<void>;
   readonly wakeImp: (name: string) => Promise<void>;
-  readonly listImages: () => Promise<readonly ImpImage[]>;
-  readonly addImage: (image: ImpImage) => Promise<void>;
+  readonly listImages: (signal?: AbortSignal) => Promise<readonly ImpImage[]>;
+  readonly addImage: (image: ImpImage, signal?: AbortSignal) => Promise<void>;
   readonly openExec: (
     name: string,
     argv: readonly string[],

@@ -50,7 +50,13 @@ async function setupTest() {
     });
 
     const bench = buildBench({});
-    const feature = code({ image: 'code-test', clock, threadID: 'conversation' });
+
+    const feature = code({
+      image: 'code-test',
+      clock,
+      threadID: 'conversation',
+      onFailure: () => {},
+    });
 
     const sandboxesService = sandboxes.create({
       runtime: fake.runtime,
