@@ -108,6 +108,7 @@ test('it refuses a fetch with a sealed secret to a name that resolves into the d
       actionID: expect.any(String),
       sources: [],
       value: {
+        input: { kind: 'present', value: { ref: sent } },
         result: {
           kind: 'failed',
           actionID: expect.any(String),
@@ -132,6 +133,7 @@ test("it refuses the vault's renewal to an address on the deny list, on the netw
     actionID: expect.any(String),
     sources: [],
     value: {
+      input: { kind: 'present', value: { ref: sent } },
       result: {
         kind: 'failed',
         actionID: expect.any(String),

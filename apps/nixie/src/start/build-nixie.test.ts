@@ -71,7 +71,7 @@ test('it turns on the timers, search, the files, the secrets, the threads and th
   ]);
 });
 
-test('it gives the conversation and a task the activity, and never the value of a past result', () => {
+test('it gives the conversation and a task the activity, and only you what a past action was given and returned', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
@@ -83,7 +83,10 @@ test('it gives the conversation and a task the activity, and never the value of 
       conversation.has(operation),
     ),
     tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
-  }).toStrictEqual({ conversation: [true, false], tasks: [true, false] });
+    result: ['you', 'conversation', 'tasks', 'host', 'sign-in', 'context'].filter((kind) =>
+      built.capabilities.forKind(kind).includes('kernel.result'),
+    ),
+  }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
 test('it installs every operation the consent config waits 14 days on', () => {

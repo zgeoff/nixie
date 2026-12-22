@@ -131,7 +131,7 @@ test('#runAnswerSweep settles an answer a stopped host left running as failed, a
 });
 
 test.each(['restart', 'crash'] as const)(
-  '#runAnswerSweep settles a held action whose approval a %s cut short in prepare as failed, as one that may have run',
+  '#runAnswerSweep settles a held action whose approval a %s cut short in prepare as failed, as one that may have run, and tells its caller',
   async (end) => {
     const ctx = await setupTest();
     const asked = await ctx.askToPrune();
@@ -154,7 +154,15 @@ test.each(['restart', 'crash'] as const)(
             .map((record) => record.result)
         : null;
 
-    expect({ states, prunes }).toStrictEqual({
+    await restarted.runWorker('kernel.due');
+
+    const told = restarted.notices.map((notice) => ({
+      actionID: notice.actionID,
+      once: notice.once,
+      result: notice.result,
+    }));
+
+    expect({ states, prunes, told }).toStrictEqual({
       states: [
         {
           kind: 'answered',
@@ -165,6 +173,13 @@ test.each(['restart', 'crash'] as const)(
         },
       ],
       prunes: ['failed'],
+      told: [
+        {
+          actionID: asked.actionID,
+          once: 'thread-1/call-1',
+          result: { kind: 'failed', actionID: asked.actionID, reason: BEGUN_APPROVAL_REASON },
+        },
+      ],
     });
   },
 );

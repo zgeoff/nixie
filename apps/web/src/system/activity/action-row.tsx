@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../actors/use-actors.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
+import { ActionContents } from './action-contents.tsx';
 import type { RulingLine } from './format-action-record.ts';
 import { formatActionRecord } from './format-action-record.ts';
 import type { ActionRecord } from './types.ts';
@@ -22,10 +24,22 @@ const row = css({
 
 const muted = css({ color: 'textMuted' });
 
-// One action in the activity list, with each ruling and the items it credits by name.
+const opener = css({
+  cursor: 'pointer',
+  textAlign: 'start',
+  _before: { content: '"▸ "' },
+  _expanded: { _before: { content: '"▾ "' } },
+  _hover: { textDecoration: 'underline' },
+});
+
+const opened = css({ gridColumn: '1 / -1', minWidth: '0' });
+
+// One action in the activity list, with each ruling and the items it credits by name. Its words are
+// the button that opens it, and what it was given and returned loads only then.
 export function ActionRow(props: ActionRowProps): ReactNode {
   const line = formatActionRecord(props.record, props.actors.youID, props.actors.labels);
   const causeNames = useSubjectNames(props.record.cause);
+  const [isOpen, setOpen] = useState(false);
 
   return (
     <li className={row}>
@@ -37,7 +51,16 @@ export function ActionRow(props: ActionRowProps): ReactNode {
       </time>
       <span>{line.who}</span>
       <span>
-        {line.what}
+        <button
+          aria-expanded={isOpen}
+          className={opener}
+          onClick={() => {
+            setOpen(!isOpen);
+          }}
+          type="button"
+        >
+          {line.what}
+        </button>
         {causeNames.length === 0 ? null : (
           <span className={muted}> · for {causeNames.join(', then ')}</span>
         )}
@@ -46,6 +69,11 @@ export function ActionRow(props: ActionRowProps): ReactNode {
           <RulingText key={index} ruling={ruling} />
         ))}
       </span>
+      {isOpen ? (
+        <div className={opened}>
+          <ActionContents actionID={props.record.id} shows="input-and-result" />
+        </div>
+      ) : null}
     </li>
   );
 }

@@ -62,7 +62,14 @@ export function buildRunCode(
       return {
         sentence: `Run a ${input.language} program in a sandbox with no network`,
         fields: [
-          { label: 'Program', value: input.program },
+          {
+            label: 'Runs in',
+            value:
+              'a new code sandbox from the code image that nixie destroys when the call returns',
+          },
+          { label: 'Network', value: 'none' },
+          { label: 'Credentials', value: 'none' },
+          ...(files.length === 0 ? [{ label: 'Input files', value: 'none' }] : []),
           ...files.map((entry) => ({
             label: `Input file ${entry.path}`,
             file: { type: FILE_SUBJECT_TYPE, id: entry.file },

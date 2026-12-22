@@ -192,7 +192,14 @@ export type KernelOperations = {
   readonly 'kernel.result': Operation<
     KernelScope,
     { readonly actionID: ActionID },
-    { readonly result: ActionResult | null },
+    {
+      readonly result: ActionResult | null;
+
+      // What the action was given, with the user's edit when there was one.
+      readonly input:
+        | { readonly kind: 'present'; readonly value?: unknown }
+        | { readonly kind: 'forgotten' | 'private' | 'damaged' };
+    },
     { readonly code: 'unknown-action' }
   >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;

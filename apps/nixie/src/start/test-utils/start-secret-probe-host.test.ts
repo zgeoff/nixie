@@ -65,6 +65,7 @@ test('it renews the grant through the network it was given, and scrubs a secret 
       actionID: expect.any(String),
       sources: [],
       value: {
+        input: { kind: 'present', value: { ref: sent } },
         result: {
           kind: 'done',
           actionID: expect.any(String),
@@ -98,6 +99,7 @@ test('it returns each read its own result when one host reads twice', async () =
       actionID: expect.any(String),
       sources: [],
       value: {
+        input: { kind: 'present', value: { ref: sent } },
         result: {
           kind: 'done',
           actionID: expect.any(String),
@@ -111,6 +113,7 @@ test('it returns each read its own result when one host reads twice', async () =
       actionID: expect.any(String),
       sources: [],
       value: {
+        input: { kind: 'present', value: { ref: sent } },
         result: {
           kind: 'done',
           actionID: expect.any(String),

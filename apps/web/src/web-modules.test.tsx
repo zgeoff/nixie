@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
 import { readOperationNames } from '@heynixie/contract/test-utils';
+import { userEvent } from '@testing-library/user-event';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './system/forget/constants.ts';
+import { LiveProvider } from './system/live/live-provider.tsx';
 import { QuestionCard } from './system/questions/question-card.tsx';
+import { buildLiveStreams } from './system/test-utils/build-live-streams.ts';
 import { buildMockQuestion } from './system/test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from './system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from './system/test-utils/build-stub-nixie.ts';
 import { render } from './system/test-utils/render.tsx';
 import { webModules } from './web-modules.ts';
@@ -70,4 +74,69 @@ test('it says nothing of backups when approving a forget changes nothing', () =>
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
+});
+
+test('it keeps the program off the card that asks to run code until you open it, and shows each edit of the input, and never the result', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.result': {
+      result: null,
+      input: { kind: 'present', value: { program: 'print(9)' } },
+    },
+  });
+
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionCard
+        areNamesSettled
+        onSettled={() => {}}
+        outcome={null}
+        question={buildMockQuestion({ operation: 'code.run', actionID: 'action-9' })}
+      />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: webModules,
+    },
+  );
+
+  const readsBefore = stub.calls.filter((call) => call.operation === 'kernel.result');
+
+  await user.click(rendered.getByText('What nixie will run'));
+  await rendered.findByText('print(9)');
+
+  stub.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { program: 'print(10)' } },
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-edited' }),
+  });
+
+  await rendered.findByText('print(10)');
+
+  stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-9', value: { stdout: 'ten' } },
+    input: { kind: 'present', value: { program: 'print(11)' } },
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+  });
+
+  await rendered.findByText('print(11)');
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).not.toBeInTheDocument();
+
+  expect({
+    readsBefore,
+    reads: stub.calls.find((call) => call.operation === 'kernel.result')?.input,
+  }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
 });

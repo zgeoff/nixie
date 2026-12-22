@@ -21,14 +21,17 @@ export interface LiveProviderProps {
 }
 
 // The system views' own reads: open questions change with each question event, the pause with each
-// hold or release, what keeps failing as an entry comes or goes, and activity with any event, since
-// every action writes one.
+// hold or release, what keeps failing as an entry comes or goes, an opened action when one is
+// edited, ends or is erased, and activity with any event, since every action writes one.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-recovered', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
+  { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
+  { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 
@@ -37,6 +40,10 @@ const systemWatches: readonly LiveWatch[] = [
 const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity']);
 
 const batchDelayMs = 1000;
+
+// The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
+// none stays on the page while the new read is on its way.
+const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
 
 // Holds the tab's one live stream above every page, so a route change keeps it open.
 export function LiveProvider(props: LiveProviderProps): ReactNode {
@@ -66,6 +73,10 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             batcher.schedule(operation);
 
             return Promise.resolve();
+          }
+
+          if (eventKind === 'events.erased' && erasableOperations.has(operation)) {
+            return queryClient.resetQueries({ queryKey: buildActKey(operation) });
           }
 
           return readAgain(queryClient, buildActKey(operation));

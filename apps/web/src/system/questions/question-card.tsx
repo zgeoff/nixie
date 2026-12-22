@@ -6,6 +6,7 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
 import { runRead } from '../act/run-read.ts';
+import { ActionContents } from '../activity/action-contents.tsx';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -86,7 +87,7 @@ const fieldList = css({
   padding: '3',
   '& > div': {
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, min(28%, 8rem)) minmax(0, 1fr)',
+    gridTemplateColumns: 'clamp(6rem, 28%, 8rem) minmax(0, 1fr)',
     gap: '2',
   },
   '& dt': { color: 'textMuted', fontWeight: 'medium' },
@@ -153,9 +154,9 @@ const permission = css({
 
 const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
 
-// One question as a card. Its words come from the operation that drew the description, the rule
-// that asked and the API's answer, never from a model's reply, and never the raw input. The answer
-// names the description the card shows, and the card says so once nixie refuses that one as stale.
+// One question as a card. Its words come from the drawn description, the rule that asked and the
+// API's answer, never from a model's reply, and the raw input shows only in the closed part of a
+// card that runs a program. The answer names the description shown, which nixie refuses once stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -170,6 +171,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const edits = collectEdits(fields, drafts);
   const offer = findRuleOffer(question, edits);
   const failedConditions = collectFailedConditions(question);
+
+  const isProgram = modules.some(
+    (module) => module.programOperations?.some((name) => name === question.operation) === true,
+  );
 
   const isErasing = modules.some(
     (module) => module.erasingOperations?.some((name) => name === question.operation) === true,
@@ -301,6 +306,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ))}
         </dl>
       )}
+      {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
       {outcome === null && isErasing && isApprovable ? (
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
@@ -414,6 +420,28 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
 function formatTime(atMs: number): string {
   return new Date(atMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+interface ProgramPartProps {
+  readonly actionID: string;
+}
+
+// Loads only while it is open, so a card holds no program until the user asks for it.
+function ProgramPart(props: ProgramPartProps): ReactNode {
+  const [isOpen, setOpen] = useState(false);
+
+  return (
+    <details
+      aria-label="What nixie will run"
+      className={disclosure}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+      }}
+    >
+      <summary>What nixie will run</summary>
+      {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
+    </details>
+  );
 }
 
 const link = css({ color: 'link', textDecoration: 'underline' });

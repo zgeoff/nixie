@@ -1,4 +1,4 @@
-import type { JsonValue } from '@heynixie/events';
+import type { JsonValue } from '../core-tier/types.ts';
 
 // The same value with every string and number put through the scrub, the keys included, because a key
 // can be a word the user chose. A number the scrub changes becomes its scrubbed text.

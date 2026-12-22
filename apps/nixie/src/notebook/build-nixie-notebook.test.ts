@@ -65,6 +65,43 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
     },
+    askBeforeNotes: () =>
+      nixie.you.act('rules.change', {
+        kind: 'write',
+        body: { name: 'ask notes', ruling: 'ask', effects: ['notebook.write'] },
+      }),
+    approve: async () => {
+      const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const [question] = questions.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      await nixie.you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+
+    // The row of the activity for the assistant's note, and what opens under it.
+    readNoteRow: async () => {
+      const activity = await nixie.you.act('kernel.activity', { newestFirst: true });
+
+      invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+      const record = activity.value.records.find((listed) => listed.operation === 'notebook.write');
+
+      invariant(record !== undefined, 'the activity lists the note');
+
+      const opened = await nixie.you.act('kernel.result', { actionID: record.id });
+
+      invariant(opened.kind === 'done', `the result read ended ${opened.kind}`);
+
+      return { input: opened.value.input, text: JSON.stringify([record, opened.value]) };
+    },
     readTranscriptText: async () => {
       const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
@@ -434,5 +471,33 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
       kind: 'done',
       value: [expect.objectContaining({ text: 'Glaze the bowls.', state: 'delivered' })],
     }),
+  });
+});
+
+test("it keeps the words of the assistant's private note out of its activity row, while the note waits and once it is written", async () => {
+  const ctx = await setupTest();
+
+  await ctx.askBeforeNotes();
+
+  await ctx.assistant.act('notebook.write', {
+    title: 'Diary',
+    body: 'The spare key is under the boot.',
+    isPrivate: true,
+  });
+
+  const waiting = await ctx.readNoteRow();
+
+  await ctx.approve();
+
+  const written = await ctx.readNoteRow();
+
+  expect({
+    waiting: waiting.input,
+    written: written.input,
+    hasWords: /Diary|spare key/u.test(waiting.text + written.text),
+  }).toStrictEqual({
+    waiting: { kind: 'private' },
+    written: { kind: 'private' },
+    hasWords: false,
   });
 });

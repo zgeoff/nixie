@@ -1,0 +1,112 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { buildActKey } from '../act/build-act-query.ts';
+import { runRead } from '../act/run-read.ts';
+import { describeCallError } from '../errors/describe-call-error.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
+import type { Contents } from './format-action-contents.ts';
+import { formatActionContents } from './format-action-contents.ts';
+
+export interface ActionContentsProps {
+  readonly actionID: string;
+
+  // An approval card shows the input alone, since the card says how the action ended.
+  readonly shows: 'input' | 'input-and-result';
+}
+
+const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
+const muted = css({ color: 'textMuted' });
+
+// What one action was given and what came back. It reads as it mounts and keeps nothing once it
+// goes. A failed read hides what came before it, since a forget may have been what set it off.
+export function ActionContents(props: ActionContentsProps): ReactNode {
+  const nixie = useNixieClient();
+  const input = { actionID: props.actionID };
+
+  // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
+  // cache keeps the words it held until the read ends, and the next opening would show them.
+  const read = useQuery({
+    queryKey: [...buildActKey('kernel.result'), input],
+    queryFn: async (context) => {
+      const signal = context.signal;
+
+      const contentsRead = await runRead(nixie, 'kernel.result', input);
+
+      signal.throwIfAborted();
+
+      return contentsRead;
+    },
+    gcTime: 0,
+  });
+
+  if (read.isError) {
+    return (
+      <p role="alert">
+        This did not load. {describeCallError(read.error)}{' '}
+        <button
+          onClick={() => {
+            void read.refetch();
+          }}
+          type="button"
+        >
+          Load it again
+        </button>
+      </p>
+    );
+  }
+
+  if (read.data === undefined) {
+    return <p className={muted}>Loading…</p>;
+  }
+
+  const shown = formatActionContents(read.data);
+
+  return (
+    <div className={contents}>
+      <ContentsSection contents={shown.input} title="Input" />
+      {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
+    </div>
+  );
+}
+
+interface ContentsSectionProps {
+  readonly title: string;
+  readonly contents: Contents;
+}
+
+const title = css({ fontWeight: 'semibold' });
+
+const value = css({
+  backgroundColor: 'surface',
+  borderRadius: 'md',
+  fontFamily: 'mono',
+  fontSize: 'xs',
+  maxHeight: '96',
+  overflow: 'auto',
+  overflowWrap: 'anywhere',
+  padding: '2',
+  whiteSpace: 'pre-wrap',
+});
+
+function ContentsSection(props: ContentsSectionProps): ReactNode {
+  return (
+    <section aria-label={props.title}>
+      <p className={title}>{props.title}</p>
+      {props.contents.kind === 'sentence' ? (
+        <p>{props.contents.text}</p>
+      ) : (
+        props.contents.parts.map((part) => (
+          <div key={part.label ?? ''}>
+            {part.label === null ? null : <p className={muted}>{part.label}</p>}
+            {part.text === '' ? (
+              <p className={muted}>empty</p>
+            ) : (
+              <pre className={value}>{part.text}</pre>
+            )}
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
