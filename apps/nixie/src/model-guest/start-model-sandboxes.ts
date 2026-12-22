@@ -166,7 +166,7 @@ async function createSessionSandbox(holder: Holder, sessionID: string): Promise<
 
   try {
     const ready = await Promise.race([
-      writeGuestScript(creating, plan.guestScript),
+      writeGuestScript(creating, plan.guestScript, waited.signal),
       plan.clock.sleep(CREATE_WAIT_MS, waited.signal).then(() => null),
     ]);
 
@@ -184,8 +184,14 @@ async function createSessionSandbox(holder: Holder, sessionID: string): Promise<
 async function writeGuestScript(
   creating: Promise<Sandbox>,
   guestScript: Uint8Array<ArrayBuffer>,
+  signal: AbortSignal,
 ): Promise<Sandbox> {
   const sandbox = await creating;
+
+  // The request gave up on it, so it is destroyed as it is.
+  if (signal.aborted) {
+    return sandbox;
+  }
 
   try {
     await sandbox.copyIn([{ path: GUEST_PATH, content: guestScript }]);

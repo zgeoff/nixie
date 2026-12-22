@@ -27,6 +27,9 @@ function setupTest() {
     copyIn: null,
   };
 
+  // the sandboxes that a copy of the guest's script began in
+  const copied: string[] = [];
+
   // the sandbox calls a guest start makes, in order
   const steps: string[] = [];
 
@@ -75,7 +78,11 @@ function setupTest() {
 
           return Promise.resolve(stream);
         },
-        copyIn: () => waits.copyIn ?? Promise.resolve(),
+        copyIn: () => {
+          copied.push(id);
+
+          return waits.copyIn ?? Promise.resolve();
+        },
         copyOut: () => Promise.resolve([]),
         readFilePaths: () => Promise.resolve([]),
         toolRoute: () => Promise.resolve({ url: 'http://127.0.0.1:8901' }),
@@ -116,7 +123,19 @@ function setupTest() {
     },
   });
 
-  return { clock, runtime, slowness, waits, models, failures, destroyed, finished, created, steps };
+  return {
+    clock,
+    runtime,
+    slowness,
+    waits,
+    models,
+    failures,
+    destroyed,
+    finished,
+    created,
+    copied,
+    steps,
+  };
 }
 
 test('it reports a destroy that fails at idle, and keeps serving', async () => {
@@ -307,6 +326,34 @@ test.each([{ step: 'create' }, { step: 'copyIn' }] as const)(
     });
   },
 );
+
+test('it copies nothing into a sandbox that arrives after the limit, and destroys it once', async () => {
+  const ctx = setupTest();
+  const stuck = Promise.withResolvers<void>();
+
+  ctx.waits.create = stuck.promise;
+
+  const starting = ctx.models.startGuest('session-garden');
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(120_000);
+
+  await Promise.allSettled([starting]);
+
+  stuck.resolve();
+
+  await waitFor(() => {
+    expect(ctx.finished).toStrictEqual(['sandbox-1']);
+  });
+
+  expect({ copied: ctx.copied, destroyed: ctx.destroyed }).toStrictEqual({
+    copied: [],
+    destroyed: ['sandbox-1'],
+  });
+});
 
 test('it reports a late sandbox whose destroy fails', async () => {
   const ctx = setupTest();
