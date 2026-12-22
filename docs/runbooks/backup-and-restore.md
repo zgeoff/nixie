@@ -106,7 +106,7 @@ backups yourself:
    ```
 
    Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
-   When the command ends with any other line, keep your older backups. Fix what that line names,
+   When it prints an error in place of that line, keep your older backups. Fix what the error names,
    delete `<trial_folder>`, and start again from step 1 with another new backup.
 
 5. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy

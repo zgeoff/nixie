@@ -79,21 +79,26 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await view.type(text);
       await view.press('Enter');
     },
+
+    // Clicks as a person does, so a button that is hidden or covered fails the test.
     clickButton: async (label: string) => {
       const script = `(() => {
         const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)});
-        button?.click();
+        document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
+        button?.setAttribute('data-clicked-by-test', '');
         return button !== undefined;
       })()`;
 
       await waitFor(
         async () => {
-          const isClicked: unknown = await view.evaluate(script);
+          const isFound: unknown = await view.evaluate(script);
 
-          expect(isClicked).toBe(true);
+          expect(isFound).toBe(true);
         },
         { label },
       );
+
+      await view.click('[data-clicked-by-test]');
     },
     setOffline: async (isOffline: boolean) => {
       await view.cdp('Network.emulateNetworkConditions', {
