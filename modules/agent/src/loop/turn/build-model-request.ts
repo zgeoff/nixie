@@ -29,8 +29,8 @@ export interface RequestLayout extends InputFrame {
 
 export type RequestPlan = RequestLayout & Definitions;
 
-// The status lines lead every transcript. After a compaction the transcript opens with the summary, then the recent exchanges before it,
-// then the turn that compacted and everything after. A forgotten answer takes its calls' results
+// The status lines lead every transcript, with the blocks that open it. After a compaction the summary
+// follows, then the recent exchanges before it, then the turn that compacted and everything after. A forgotten answer takes its calls' results
 // with it, since a result needs the call it answers.
 export function buildModelRequest(
   allRecords: readonly LoopRecord[],
@@ -45,15 +45,13 @@ export function buildModelRequest(
   );
 
   const opening = records[openingIndex];
-  const status = renderStatus(findOpened(records), payloads, plan.timeZone);
-  const messages: ModelMessage[] = status === null ? [] : [{ role: 'user', text: status }];
 
   if (opening?.kind === 'renewed') {
     return {
       cacheKey: opening.eventID,
       system: plan.system,
       tools: plan.tools,
-      messages: [...messages, ...buildRenewedMessages(records, payloads, openingIndex, plan)],
+      messages: buildRenewedMessages(records, payloads, openingIndex, plan),
     };
   }
 
@@ -61,11 +59,15 @@ export function buildModelRequest(
   const compacted = records[compactedIndex];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads, findInput, plan));
-
-    const cacheKey = findFreshStart(records)?.eventID ?? plan.threadID;
-
-    return { cacheKey, system: plan.system, tools: plan.tools, messages };
+    return {
+      cacheKey: findFreshStart(records)?.eventID ?? plan.threadID,
+      system: plan.system,
+      tools: plan.tools,
+      messages: [
+        ...buildLead(records, records, payloads, plan),
+        ...collectMessages(records, payloads, findInput, plan),
+      ],
+    };
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
@@ -76,23 +78,18 @@ export function buildModelRequest(
     (record) => turnID !== null && pickTurnID(record) === turnID && isKeptInCompaction(record),
   );
 
-  if (summary !== null) {
-    messages.push({ role: 'user', text: summary });
-  }
+  const sent = [...current, ...records.slice(compactedIndex + 1)];
 
-  messages.push(
+  const messages: ModelMessage[] = [
+    ...buildLead(records, sent, payloads, plan),
+    ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...collectRecent(
       before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
       payloads,
       plan,
     ).messages,
-    ...collectMessages(
-      [...current, ...records.slice(compactedIndex + 1)],
-      payloads,
-      findInput,
-      plan,
-    ),
-  );
+    ...collectMessages(sent, payloads, findInput, plan),
+  ];
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
@@ -132,34 +129,6 @@ function makeCallInputFinder(
   return (answer, callID) => own.get(`${answer}/${callID}`) ?? newest.get(callID) ?? {};
 }
 
-// The lines the transcript opened with, or null when it has none.
-function renderStatus(
-  opened: LoopRecord | undefined,
-  payloads: OpenedPayloads,
-  timeZone: string,
-): string | null {
-  const payload = opened === undefined ? undefined : payloads.get(opened.eventID);
-  const status = payload?.kind === 'present' ? payload.payload['status'] : undefined;
-
-  if (opened === undefined || !Array.isArray(status) || status.length === 0) {
-    return null;
-  }
-
-  const lines = status.map((line) => `- ${String(line)}`);
-
-  return frameRecord(opened, 'status', lines.join('\n'), timeZone);
-}
-
-// A record's own text in v1's system element, stamped with when the record was written.
-function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
-  return frameSystemMessage({
-    type,
-    blockID: toBlockID(record.eventID),
-    at: formatMessageTime(record.atMs, timeZone, record.atMs),
-    body,
-  });
-}
-
 // A renewal opens with the newest summary, which a forget never erases, then the thread's recent
 // messages, then everything after the renewal.
 function buildRenewedMessages(
@@ -183,16 +152,17 @@ function buildRenewedMessages(
   const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
   const replayed = opening === undefined ? null : renderReplayedNews(opening, payloads, plan);
 
+  const sent = [
+    ...collectOpenTurnStart(records.slice(0, openingIndex)),
+    ...records.slice(openingIndex + 1),
+  ];
+
   return [
+    ...buildLead(records, sent, payloads, plan),
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
     ...(replayed === null ? [] : [{ role: 'user' as const, text: replayed }]),
-    ...collectMessages(
-      [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
-      payloads,
-      findInput,
-      plan,
-    ),
+    ...collectMessages(sent, payloads, findInput, plan),
   ];
 }
 
@@ -220,6 +190,16 @@ function pickText(opened: Opened | undefined, key: string): string | null {
   return typeof value === 'string' ? value : null;
 }
 
+// A record's own text in v1's system element, stamped with when the record was written.
+function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
+  return frameSystemMessage({
+    type,
+    blockID: toBlockID(record.eventID),
+    at: formatMessageTime(record.atMs, timeZone, record.atMs),
+    body,
+  });
+}
+
 function renderRenewalMessage(
   opening: LoopRecord,
   payloads: OpenedPayloads,
@@ -240,6 +220,75 @@ function renderReplayedNews(
   const body = renderNews(items, 'replay', plan.timeZone);
 
   return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
+}
+
+// What the transcript opened with, in one message as v1 sent it: the status lines, then each block that
+// opens it, from the context that the request sends.
+function buildLead(
+  records: readonly LoopRecord[],
+  sent: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+  plan: RequestPlan,
+): ModelMessage[] {
+  const status = renderStatus(findOpened(records), payloads, plan.timeZone);
+
+  const blocks = sent
+    .filter((record) => record.kind === 'context')
+    .flatMap((record) =>
+      collectBlocks(payloads.get(record.eventID)).flatMap((block) =>
+        block.opensAs === null
+          ? []
+          : [frameRecord(record, block.opensAs, block.text, plan.timeZone)],
+      ),
+    );
+
+  const parts = [...(status === null ? [] : [status]), ...blocks];
+
+  return parts.length === 0 ? [] : [{ role: 'user', text: parts.join('\n\n') }];
+}
+
+// The lines the transcript opened with, or null when it has none.
+function renderStatus(
+  opened: LoopRecord | undefined,
+  payloads: OpenedPayloads,
+  timeZone: string,
+): string | null {
+  const payload = opened === undefined ? undefined : payloads.get(opened.eventID);
+  const status = payload?.kind === 'present' ? payload.payload['status'] : undefined;
+
+  if (opened === undefined || !Array.isArray(status) || status.length === 0) {
+    return null;
+  }
+
+  const lines = status.map((line) => `- ${String(line)}`);
+
+  return frameRecord(opened, 'status', lines.join('\n'), timeZone);
+}
+
+interface KeptBlock {
+  readonly title: string;
+  readonly text: string;
+
+  // The system-message type of a block that leads the transcript, or null for any other.
+  readonly opensAs: string | null;
+}
+
+function collectBlocks(opened: Opened | undefined): readonly KeptBlock[] {
+  const blocks = opened?.kind === 'present' ? opened.payload['blocks'] : undefined;
+
+  return Array.isArray(blocks)
+    ? blocks.flatMap((block: unknown) =>
+        isRecord(block) && typeof block['title'] === 'string' && typeof block['text'] === 'string'
+          ? [
+              {
+                title: block['title'],
+                text: block['text'],
+                opensAs: typeof block['opensAs'] === 'string' ? block['opensAs'] : null,
+              },
+            ]
+          : [],
+      )
+    : [];
 }
 
 function collectMessages(
@@ -324,24 +373,13 @@ function collectMessages(
   return messages;
 }
 
+// The blocks of a context record beside those that lead the transcript, or null when it has none.
 function renderContext(opened: Opened | undefined): string | null {
-  if (opened?.kind !== 'present') {
-    return null;
-  }
+  const blocks = collectBlocks(opened).filter((block) => block.opensAs === null);
 
-  const blocks = opened.payload['blocks'];
-
-  if (!Array.isArray(blocks) || blocks.length === 0) {
-    return null;
-  }
-
-  return blocks
-    .flatMap((block: unknown) =>
-      isRecord(block) && typeof block['title'] === 'string' && typeof block['text'] === 'string'
-        ? [`## ${block['title']}\n\n${block['text']}`]
-        : [],
-    )
-    .join('\n\n');
+  return blocks.length === 0
+    ? null
+    : blocks.map((block) => `## ${block.title}\n\n${block.text}`).join('\n\n');
 }
 
 function pickAnswer(opened: Opened | undefined): AnswerMessage | null {

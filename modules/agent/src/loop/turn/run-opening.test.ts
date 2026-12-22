@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
@@ -35,6 +36,16 @@ async function setupTest(options: GardenOptions = {}) {
           ],
         };
       }),
+
+    // The type of each system message that a request holds, in order.
+    readTypes: (index: number) =>
+      (garden.requests[index]?.messages ?? []).flatMap((message) =>
+        message.role === 'user'
+          ? [...message.text.matchAll(/^<system-message type="(?<type>[a-z-]+)"/gmu)].map(
+              (found) => found.groups?.['type'],
+            )
+          : [],
+      ),
   };
 }
 
@@ -314,5 +325,132 @@ test('it sends one opening after a crash that follows it', async () => {
   expect({ kinds, status: ctx.readLeads().map((lead) => lead.status) }).toStrictEqual({
     kinds: ['news', 'input', 'opened', 'context', 'request-started', 'message', 'turn-ended'],
     status: ['- first on greenhouse-1'],
+  });
+});
+
+test.each([
+  { name: 'before a request', inputTokens: 10 },
+  { name: 'before a summary', inputTokens: 170_000 },
+])(
+  'it rebuilds a transcript whose opening holds no prompt that opens, with its status lines, $name',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.script(
+      {
+        text: 'Hello.',
+        usage: {
+          inputTokens: row.inputTokens,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          outputTokens: 10,
+        },
+      },
+      { text: 'Still here.' },
+    );
+
+    await ctx.say('Hi.');
+    await ctx.settle();
+
+    const records = await ctx.readRecords();
+
+    const opened = records.find((record) => record.kind === 'opened');
+
+    invariant(opened?.kind === 'opened', 'the first turn opened a transcript');
+
+    await ctx.appendRecord({
+      kind: 'agent.opened',
+      clear: { reason: 'first', digest: opened.digest, model: opened.model },
+      payload: {},
+    });
+
+    await ctx.say('Are you there?');
+    await ctx.settle();
+
+    expect({
+      status: ctx.readLeads().map((lead) => lead.status),
+      isMoved: ctx.requests[1]?.cacheKey !== ctx.requests[0]?.cacheKey,
+    }).toStrictEqual({
+      status: ['- first on greenhouse-1', '- definitions on greenhouse-1'],
+      isMoved: true,
+    });
+  },
+);
+
+test('it puts a block that opens a transcript after the status lines and before the recent messages, and any other beside its turn', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) =>
+        Promise.resolve([
+          { title: 'Status', text: 'Open.', sources: [], isStatus: true },
+          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
+          { title: 'Beds', text: `North, for ${query.text}`, sources: [] },
+        ]),
+    ],
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Plums.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.hooks.persona = 'You tend an orchard.';
+
+  await ctx.say('What grows here?');
+  await ctx.settle();
+
+  expect([ctx.readTypes(0), ctx.readTypes(1)]).toStrictEqual([
+    ['status', 'garden-rules', 'context'],
+    ['status', 'garden-rules', 'recent-turns', 'context'],
+  ]);
+});
+
+test('it puts a block that opens a transcript before the summary', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      () =>
+        Promise.resolve([
+          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
+        ]),
+    ],
+  });
+
+  ctx.script(
+    {
+      text: 'Noted.',
+      usage: { inputTokens: 170_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    },
+    { text: 'The beans are up.' },
+    { text: 'Water them.' },
+  );
+
+  await ctx.say('The beans are up.');
+  await ctx.settle();
+  await ctx.say('What now?');
+  await ctx.settle();
+
+  expect(ctx.readTypes(2).slice(0, 2)).toStrictEqual(['garden-rules', 'summary']);
+});
+
+test('it shows a block that opens a transcript with its title when a later turn reads it', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      () =>
+        Promise.resolve([
+          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
+        ]),
+    ],
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'It is shut.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Is it shut?');
+  await ctx.settle();
+
+  expect(ctx.requests[1]?.messages.at(-2)).toStrictEqual({
+    role: 'user',
+    text: expect.stringContaining('\n## Rules\n\nShut the gate.\n'),
   });
 });

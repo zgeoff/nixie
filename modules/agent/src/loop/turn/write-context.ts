@@ -1,4 +1,4 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { JsonObject, WriteTx } from '@heynixie/kernel';
 import type { ContextBlock } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopScope } from '../types.ts';
@@ -23,7 +23,15 @@ export async function writeContext(tx: WriteTx<LoopScope>, kept: KeptContext): P
       sources: sources.map((source) => ({ type: source.type, id: source.id })),
       marks,
     },
-    payload: { blocks: blocks.map((block) => ({ title: block.title, text: block.text })) },
+    payload: {
+      blocks: blocks.map((block) => toKeptBlock(block)),
+    },
     references: sources.map((target) => ({ role: 'copies', target })),
   });
+}
+
+function toKeptBlock(block: ContextBlock): JsonObject {
+  const kept = { title: block.title, text: block.text };
+
+  return block.opensAs === undefined ? kept : { ...kept, opensAs: block.opensAs };
 }

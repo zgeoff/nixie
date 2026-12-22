@@ -166,6 +166,11 @@ export interface ContextBlock {
   // The text is one status line, which leads the transcript that opens. The model reads no title of it,
   // and the loop keeps no mark. A read that opens no transcript drops the block.
   readonly isStatus?: true;
+
+  // The system-message type that the block takes in a transcript that it opens. It follows the status
+  // lines there, ahead of the summary and the recent messages, with no title. A read that opens no
+  // transcript shows the block as any other.
+  readonly opensAs?: string;
 }
 
 export type ContextSource = (
