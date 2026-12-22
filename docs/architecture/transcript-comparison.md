@@ -54,20 +54,13 @@ The comparison fails in three cases:
 When a step of the build is done, add it to `doneSteps`. Add a difference to the list only after the
 repo's owner accepts it. A difference that traces to no decision is a defect in v2.
 
-## Record v1 again
+## v1's half
 
-Record v1 again when you change the script, or when v1 changes what it sends the model. From the
-repo root, run the command with the path of a clean checkout of v1, such as a worktree of `main`.
-Then format `v1-requests.json`, because the formatter rejects the layout that the command writes:
+v1's half is a recording, so it goes out of date when the script changes or when v1 changes what it
+sends the model. Either change calls for a new recording, which the
+[runbook for recording v1](../runbooks/record-v1-for-the-comparison.md) makes. The recorder masks
+v1's random IDs, so two recordings of the same v1 commit match.
 
-```sh
-bun run comparison:record-v1 <v1-checkout>
-bunx --no-install oxfmt migration/v1-comparison/src/recording/v1-requests.json
-```
-
-`comparison:record-v1` copies the v1 driver, `recorder/v1-recorder.ts`, into the checkout, runs it,
-then removes it. It masks v1's random IDs and writes both files of v1's half. Add `--check` to
-compare a new run with the recording and write nothing.
-
-Update the expected differences in the same change as the recording. When you change the script,
-change both drivers in that change too.
+Two drivers hold the script, one for v1 and one for v2, so a change to the script changes both
+drivers, the recording and the expected differences together. Without that, the comparison lines up
+two different conversations.
