@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildTestTower } from '../sends/test-utils/build-test-tower.ts';
 import type { Belfry } from '../sends/test-utils/build-test-tower.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -22,11 +24,19 @@ async function setupTest() {
     features: [buildTestShed(outside), buildTestTower(belfry)],
   });
 
+  const record = z.object({ operation: z.string() });
+  const page = z.object({ records: z.array(record) });
+
   return {
     ...testHost,
     outside,
     belfry,
     you: testHost.capability(),
+    listOperations: (result: ActionResult) => {
+      invariant(result.kind === 'done', `the read ended ${result.kind}`);
+
+      return page.parse(result.value).records.map((found) => found.operation);
+    },
     restartWithTitle: () => testHost.restart([buildTestShed(outside, 'title')]),
   };
 }
@@ -96,6 +106,7 @@ test('it finds null for an operation outside the capability', async () => {
 
 test.each([
   ['shed.dig', true],
+  ['kernel.activity', true],
   ['shed.unlock', false],
 ])('it lists whether nixie keeps the result of %s as %p', async (operation, keepsResult) => {
   const ctx = await setupTest();
@@ -103,6 +114,23 @@ test.each([
   const listing = ctx.you.list().find((entry) => entry.operation === operation);
 
   expect(listing?.keepsResult).toBe(keepsResult);
+});
+
+test('it reads a live view of the kernel again for a repeat under the same key', async () => {
+  const ctx = await setupTest();
+
+  const once = 'thread-1/call-1';
+
+  const first = await ctx.you.actByName('kernel.activity', { newestFirst: true }, { once });
+
+  await ctx.you.act('shed.dig', { bed: 'north' });
+
+  const repeat = await ctx.you.actByName('kernel.activity', { newestFirst: true }, { once });
+
+  expect([ctx.listOperations(first), ctx.listOperations(repeat)]).toStrictEqual([
+    [],
+    ['shed.dig', 'kernel.activity'],
+  ]);
 });
 
 test('it answers a repeat under a key with what the first became after its operation has gone', async () => {

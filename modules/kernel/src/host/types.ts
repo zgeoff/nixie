@@ -323,8 +323,8 @@ export interface ActOptions {
   readonly signal?: AbortSignal;
 
   // Names this action for good, such as a thread's call. The same key with the same operation acts
-  // at most once: a repeat, after a crash too, returns what the first became, as it stands now. The
-  // key is unique across the whole store, so a caller prefixes it with its own ID.
+  // at most once, and a repeat returns what the first became, as it stands now, or reads a live view
+  // of the kernel again. A caller prefixes its key with its own ID.
   readonly once?: string;
 }
 
