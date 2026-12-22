@@ -15,6 +15,7 @@ import { buildOpusBytes } from './test-utils/build-opus-bytes.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
 import { PNG, createOutsideStorage, createShed, readStoredFiles } from './test-utils/index.ts';
+import type { StorageMoment } from './test-utils/index.ts';
 import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
 async function setupTest() {
@@ -24,7 +25,7 @@ async function setupTest() {
 
   const asks = new Set<string>();
 
-  // Runs when the shed has staged a picture; set it to a promise that never ends to cut the action.
+  // Runs when the shed has staged a picture.
   const moments: { at: () => Promise<void> } = { at: () => Promise.resolve() };
   const dead = Promise.withResolvers<never>();
 
@@ -259,7 +260,26 @@ async function setupTest() {
     crash: async () => {
       running.host = await endHost('crash');
     },
-    cut: (): Promise<void> => dead.promise,
+
+    // Cuts what runs at the moment and never lets it go on, and resolves once something got there.
+    cutAt: (moment: StorageMoment | 'before-save') => {
+      const reached = Promise.withResolvers<void>();
+
+      const stopAt = (at: StorageMoment | 'before-save'): Promise<void> => {
+        if (at !== moment) {
+          return Promise.resolve();
+        }
+
+        reached.resolve();
+
+        return dead.promise;
+      };
+
+      outside.at = stopAt;
+      moments.at = () => stopAt('before-save');
+
+      return reached.promise;
+    },
     giveAs: (actor: Actor, cause: readonly SubjectRef[], fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {
@@ -720,23 +740,11 @@ test.each([
 ] as const)('it removes what an action had staged when a %s cut it at %s', async (end, moment) => {
   const ctx = await setupTest();
 
-  const reached = Promise.withResolvers<void>();
-
-  const stop = (): Promise<void> => {
-    reached.resolve();
-
-    return ctx.cut();
-  };
-
-  if (moment === 'before-save') {
-    ctx.moments.at = stop;
-  } else {
-    ctx.outside.at = (at) => (at === moment ? stop() : Promise.resolve());
-  }
+  const reached = ctx.cutAt(moment);
 
   void ctx.inThread('home', 'shed.paint', { subject: 'beans' });
 
-  await reached.promise;
+  await reached;
 
   await ctx[end]();
   await ctx.cleanUp();
@@ -792,17 +800,11 @@ test.each([
 
   ctx[row.use]();
 
-  const reached = Promise.withResolvers<void>();
-
-  ctx.moments.at = () => {
-    reached.resolve();
-
-    return ctx.cut();
-  };
+  const reached = ctx.cutAt('before-save');
 
   void ctx.inThread('home', 'shed.paint', { subject: 'beans' });
 
-  await reached.promise;
+  await reached;
 
   await ctx.crash();
   await ctx.host.writeRestored({ copyID: 'copy-1', takenAtMs: ctx.host.clock.now() });
@@ -827,21 +829,11 @@ test.each(['remove', 'removed'] as const)(
     await ctx.paint('home');
     await ctx.forgetFirstSitting();
 
-    const reached = Promise.withResolvers<void>();
-
-    ctx.outside.at = (at) => {
-      if (at !== moment) {
-        return Promise.resolve();
-      }
-
-      reached.resolve();
-
-      return ctx.cut();
-    };
+    const reached = ctx.cutAt(moment);
 
     void ctx.cleanUp();
 
-    await reached.promise;
+    await reached;
 
     await ctx.crash();
     await ctx.cleanUp();
