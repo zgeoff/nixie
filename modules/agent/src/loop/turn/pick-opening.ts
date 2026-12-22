@@ -16,8 +16,7 @@ export type Opening =
   | { readonly kind: 'renew'; readonly reason: RenewalReason };
 
 // How the transcript opens before the next request, or null when it is open already. A changed prompt,
-// tool list or model opens another one. So does a transcript that a version of nixie without openings
-// began, apart from in the middle of a turn, which goes on as it began.
+// tool list or model opens another one.
 export function pickOpening(records: readonly LoopRecord[], facts: OpeningFacts): Opening | null {
   if (facts.model === null) {
     return null;
@@ -40,13 +39,7 @@ export function pickOpening(records: readonly LoopRecord[], facts: OpeningFacts)
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
   );
 
-  const isSent = records.slice(startIndex + 1).some((record) => record.kind === 'request-started');
-
-  if (!isSent) {
-    return { kind: 'open', reason: pickOpeningReason(records, records[startIndex]) };
-  }
-
-  return facts.digest === null ? null : { kind: 'renew', reason: 'definitions' };
+  return { kind: 'open', reason: pickOpeningReason(records, records[startIndex]) };
 }
 
 function pickOpeningReason(

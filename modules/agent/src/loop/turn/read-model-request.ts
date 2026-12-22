@@ -23,12 +23,7 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest | nul
   const payloads = await run.ctx.read((tx) => readRequestPayloads(tx, run.records, layout));
 
   const opened = findOpened(run.records);
-
-  // A turn that an earlier version of nixie began goes on with no opening.
-  const definitions =
-    opened === undefined
-      ? await run.readDefinitions()
-      : pickDefinitions(payloads.get(opened.eventID));
+  const definitions = opened === undefined ? null : pickDefinitions(payloads.get(opened.eventID));
 
   return definitions === null
     ? null

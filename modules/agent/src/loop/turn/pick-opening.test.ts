@@ -69,11 +69,6 @@ test.each([
     records: ['wake', 'opened', 'sent'],
     facts: { model: 'greenhouse-2', digest: null },
   },
-  {
-    name: 'the turn sent a request with no opening',
-    records: ['wake', 'sent'],
-    facts: { digest: null },
-  },
 ] as const)('it leaves the transcript as it is when $name', (row) => {
   const ctx = setupTest();
 
@@ -92,12 +87,6 @@ test.each([
     records: ['wake', 'opened', 'sent'],
     facts: { model: 'greenhouse-2' },
     reason: 'model',
-  },
-  {
-    name: 'an earlier turn sent a request with no opening',
-    records: ['wake', 'sent', 'wake'],
-    facts: {},
-    reason: 'definitions',
   },
 ] as const)('it rebuilds the transcript when $name', (row) => {
   const ctx = setupTest();

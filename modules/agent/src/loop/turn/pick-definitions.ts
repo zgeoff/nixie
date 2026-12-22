@@ -16,7 +16,7 @@ export function pickDefinitions(opened: Opened | undefined): Definitions | null 
     return null;
   }
 
-  const specs = tools.flatMap((tool) => pickToolSpec(tool));
+  const specs = tools.flatMap((tool: JsonValue) => pickToolSpec(tool));
 
   return specs.length === tools.length ? { system, tools: specs } : null;
 }

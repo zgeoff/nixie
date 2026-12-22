@@ -150,7 +150,7 @@ test('it keeps the opening of a transcript that a quiet wake opened, and gives t
     readContext: () => [
       (query) => {
         const isGiven = query.givenMarks.includes('beds:north@1');
-        const status = { title: 'Status', text: `${String(query.opening)}`, sources: [] };
+        const status = { title: 'Status', text: String(query.opening), sources: [] };
         const bed = { title: 'Beds', text: 'North is dug.', sources: [], marks: ['beds:north@1'] };
 
         const blocks = [
