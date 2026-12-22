@@ -1,5 +1,6 @@
 import { P, match } from 'ts-pattern';
-import { scrubStrings } from '../../act/scrub-strings.ts';
+import { z } from 'zod';
+import { scrubJSON } from '../../act/scrub-json.ts';
 import type { DescriptionField } from '../../types.ts';
 
 type ScrubText = (text: string) => string;
@@ -24,14 +25,17 @@ export function scrubField(field: DescriptionField, scrubText: ScrubText): Descr
 
 type FieldEdit = NonNullable<Extract<DescriptionField, { value: string }>['edit']>;
 
+const schemaText = z.string().transform((text): unknown => JSON.parse(text));
+const jsonSchema = z.record(z.string(), z.json());
+
+// The names of a schema's properties show on the card too. The log keeps the schema as JSON, so it
+// is read as JSON here.
 function scrubEdit(edit: FieldEdit, scrubText: ScrubText): FieldEdit {
   if (edit.kind !== 'schema') {
     return edit;
   }
 
-  const schema = Object.fromEntries(
-    Object.entries(edit.schema).map(([key, part]) => [key, scrubStrings(part, scrubText)]),
-  );
+  const schema = schemaText.pipe(jsonSchema).parse(JSON.stringify(edit.schema));
 
-  return { ...edit, schema };
+  return { ...edit, schema: jsonSchema.parse(scrubJSON(schema, scrubText)) };
 }

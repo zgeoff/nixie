@@ -189,7 +189,11 @@ test("it scrubs the service's question before the log keeps it", async () => {
             edit: {
               path: ['reply'],
               kind: 'schema',
-              schema: { type: 'string', description: 'Quote hose-key-77' },
+              schema: {
+                type: 'object',
+                description: 'Quote hose-key-77',
+                properties: { 'hose-key-77': { type: 'string' } },
+              },
             },
           },
         ],
@@ -217,7 +221,11 @@ test("it scrubs the service's question before the log keeps it", async () => {
         edit: {
           path: ['reply'],
           kind: 'schema',
-          schema: { type: 'string', description: 'Quote [cut]' },
+          schema: {
+            type: 'object',
+            description: 'Quote [cut]',
+            properties: { '[cut]': { type: 'string' } },
+          },
         },
       },
     ],
