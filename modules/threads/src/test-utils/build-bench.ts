@@ -20,7 +20,7 @@ export interface BenchScope extends Scope {
 }
 
 export interface BenchOptions {
-  // Runs at each named moment of a step, so a test can hold or kill the process there.
+  // Runs at each named moment of a step, so a test can crash nixie there.
   readonly at?: (moment: string) => Promise<void>;
 
   // Replaces the planting step, for a test that drives the step itself.
@@ -110,6 +110,7 @@ export function buildBench(options: BenchOptions) {
   return {
     feature,
     work: kit.uses.work,
+    runPlantStep,
     readResults: async (tx: Pick<WriteTx<BenchScope>, 'db'>, threadID: string) => {
       const rows = await tx.db
         .selectFrom('bench_results')
