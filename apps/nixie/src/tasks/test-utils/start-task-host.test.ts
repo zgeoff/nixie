@@ -51,6 +51,65 @@ test('it returns the same task for the same name and brief, and refuses the name
   });
 });
 
+test('it names each part of a repeat that it did not change, and sets the time all the same', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.' };
+
+  const taskID = await ctx.createTask({
+    ...sow,
+    actions: ['yard_plant'],
+    limits: { dollars: 5 },
+    when: ctx.daily,
+  });
+
+  const again = await ctx.act('tasks.create', {
+    ...sow,
+    ongoing: true,
+    actions: ['yard.plant', 'shed_paint'],
+    limits: { turns: 3, dollars: 1 },
+    context: { memory: false },
+    when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
+  });
+
+  expect(again).toMatchObject({
+    taskID,
+    isRepeat: true,
+    tools: ['yard_plant'],
+    firstAtMs: ctx.startMs + 7_200_000,
+    sentence:
+      'This task was already there, and this call did not change whether it is ongoing, its tools, its limit of turns, its dollar limit or whether it reads the memory. To change that, stop the task with tasks_stop, then create it again.',
+  });
+});
+
+test('it says nothing of a repeat that gives what the task has', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: ['yard_plant'],
+    limits: { dollars: 5 },
+    context: { memory: false },
+  };
+
+  const taskID = await ctx.createTask(sow);
+  const same = await ctx.act('tasks.create', { ...sow, actions: ['yard.plant'] });
+  const less = await ctx.act('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
+
+  const repeat = {
+    kind: 'created',
+    taskID,
+    isRepeat: true,
+    tools: ['yard_plant'],
+    firstAtMs: null,
+    rules: expect.any(Object),
+  };
+
+  expect({ same, less }).toStrictEqual({ same: repeat, less: repeat });
+});
+
 test('it refuses a taken name before it asks you, and again once you say yes', async () => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
 

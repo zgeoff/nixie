@@ -30,6 +30,9 @@ const createTaskOutput = z.object({
   kind: z.literal('created'),
   taskID: field.id('tasks.task'),
   isRepeat: z.boolean(),
+
+  // Set when a repeat gives something that the task keeps as it was.
+  sentence: z.string().optional(),
   tools: words,
   firstAtMs: field.time().nullable(),
   rules: proposedRules.nullable(),
@@ -43,7 +46,7 @@ const DESCRIPTION = [
   'With no when, a task starts on its brief now. With a when, it starts each time that comes, as a new run that knows nothing of the last, and firstAtMs is the first time.',
   'Its report comes back to you as a message from the task, after this turn.',
   'An ongoing task stays open after its report, and a message from you wakes it for more work; stop it with tasks_stop once you no longer need it. Any other task ends when its work does, so you cannot message it after that.',
-  'The same name and brief as a task that has not ended returns that task, and sets its when again if you give one.',
+  'The same name and brief as a task that has not ended returns that task, and sets its when again if you give one. It changes nothing else, so when you give anything else that differs, sentence names what stayed as it was and how to change it.',
   'When rules comes back with changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task with its ID to offer them on one card.',
 ].join(' ');
 
@@ -108,6 +111,7 @@ export function buildCreateTask(
         kind: 'created',
         taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE),
         isRepeat: plan.kind === 'repeat',
+        ...(plan.kind === 'repeat' && plan.sentence !== null ? { sentence: plan.sentence } : {}),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
         rules: await readRules(tx, parts, task, { hasWait: wait !== null }),

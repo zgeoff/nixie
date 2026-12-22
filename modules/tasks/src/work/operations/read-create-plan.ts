@@ -16,6 +16,7 @@ import { readTaskTools } from '../read-task-tools.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import type { TaskAction, TaskParts } from '../types.ts';
 import type { nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
+import { pickRepeatSentence } from './pick-repeat-sentence.ts';
 
 type CreateRefusal =
   | z.infer<typeof unknownToolsRefusal>
@@ -25,8 +26,8 @@ type CreateRefusal =
 export type CreatePlan =
   | { readonly kind: 'new'; readonly actions: readonly TaskAction[] | null }
 
-  // The task that already has the name and the brief.
-  | { readonly kind: 'repeat'; readonly task: TaskItemRow }
+  // The task that already has the name and the brief, and what the create asks of it in vain.
+  | { readonly kind: 'repeat'; readonly task: TaskItemRow; readonly sentence: string | null }
   | { readonly kind: 'refused'; readonly refusal: CreateRefusal }
   | InvalidInput;
 
@@ -85,9 +86,29 @@ export async function readCreatePlan(
     return invalid(['when', refused.path], refused.reason);
   }
 
-  return named === null
-    ? { kind: 'new', actions: choice.actions }
-    : { kind: 'repeat', task: named.task };
+  if (named === null) {
+    return { kind: 'new', actions: choice.actions };
+  }
+
+  const kept = {
+    isOngoing: named.task.is_ongoing === 1,
+    turns: named.task.limit_turns,
+    dollars: named.task.limit_dollars,
+    actions,
+    persona: named.task.has_persona === 1,
+    memory: named.task.has_memory === 1,
+  };
+
+  const sentence = pickRepeatSentence(kept, {
+    isOngoing: input.ongoing,
+    turns: input.limits?.turns,
+    dollars: input.limits?.dollars,
+    actions: choice.actions?.map((action) => action.name),
+    persona: input.context?.persona,
+    memory: input.context?.memory,
+  });
+
+  return { kind: 'repeat', task: named.task, sentence };
 }
 
 // A refusal outlives a forget of the task it names, so it never holds the task's name.
