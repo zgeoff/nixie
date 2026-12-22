@@ -8,6 +8,7 @@ import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
+import { removeContainers } from '../src/test-utils/recover/remove-containers.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
 import { waitForKill } from '../src/test-utils/recover/wait-for-kill.ts';
 
@@ -30,9 +31,7 @@ async function setupTest(program: string) {
       .flatMap((process) => [...process.output().matchAll(/^making sandbox (?<id>\S+)$/gmu)])
       .map((match) => `nixie-sandboxes-${match.groups?.['id'] ?? ''}`);
 
-  registerTestCleanup(async () => {
-    await run(['docker', 'rm', '--force', ...listContainers()]);
-  });
+  registerTestCleanup(() => removeContainers(listContainers()));
 
   return {
     model,
