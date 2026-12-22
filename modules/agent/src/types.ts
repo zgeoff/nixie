@@ -107,12 +107,14 @@ export interface IdleWake {
   readonly renderText: (nowMs: number) => string;
 }
 
-export interface Thread {
+// A thread as its tools see it: they act through this capability, whose cause holds the thread's
+// reference.
+export interface ToolHolder {
   readonly threadID: string;
+  readonly capability: Pick<UntypedCapability, 'actByName' | 'cause' | 'list' | 'onlyUses'>;
+}
 
-  // The thread acts through this capability; its cause holds the thread's reference.
-  readonly capability: UntypedCapability;
-
+export interface Thread extends ToolHolder {
   // Messages after the one named, oldest first, at most limit of them. A read port, so polling the
   // thread writes nothing to the action log.
   readonly read: WiredReadPort<[afterMessageID: string | null, limit: number], ThreadRead>;
@@ -330,7 +332,7 @@ export interface ToolSurface {
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 }
 
-export type ToolSurfaceFor = (thread: Thread) => ToolSurface;
+export type ToolSurfaceFor = (holder: ToolHolder) => ToolSurface;
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.
 
@@ -424,11 +426,9 @@ export interface ModelProvider {
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 
-export type HarnessCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+// Sends a harness's request, with the credential added on the way out.
+export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
-// One adapter per harness; model APIs are settings of a harness.
-export interface Harness {
-  readonly provider: () => ModelProvider;
-  readonly check: () => Promise<HarnessCheck>;
-  readonly stop: () => Promise<void>;
-}
+// One adapter per harness; model APIs are settings of a harness. A harness sees no credential, and
+// send is its only way out. It refuses a profile it can't run as it is built, by throwing.
+export type Harness<Profile> = (profile: Profile, send: SendOut) => ModelProvider;

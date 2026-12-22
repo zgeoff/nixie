@@ -80,3 +80,16 @@ test.each([
 ] as const)('it carries %p to the client as %p', (update, preview) => {
   expect(toWirePreview(update)).toStrictEqual(preview);
 });
+
+test.each([
+  {
+    kind: 'retry-wait',
+    threadID: 'conversation',
+    turnID: 't-1',
+    reason: 'overloaded',
+    nextAtMs: 30_000,
+  },
+  { kind: 'retry-wait-ended', threadID: 'conversation', turnID: 't-1' },
+] as const)('it sends the client nothing for %p', (update) => {
+  expect(toWirePreview(update)).toBeNull();
+});

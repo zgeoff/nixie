@@ -1,0 +1,227 @@
+import { expect, test } from 'bun:test';
+import type { ContextSource } from '../../types.ts';
+import { startGarden } from '../test-utils/start-garden.ts';
+import type { GardenOptions } from '../test-utils/start-garden.ts';
+
+async function setupTest(options: GardenOptions = {}) {
+  const garden = await startGarden(options);
+
+  const reached = Promise.withResolvers<void>();
+  const opened = Promise.withResolvers<void>();
+
+  return {
+    ...garden,
+
+    // Holds the step at the point that calls it, until open.
+    hold: () => {
+      reached.resolve();
+
+      return opened.promise;
+    },
+    waitForHold: () => reached.promise,
+    open: opened.resolve,
+
+    // Everything each request says, as one text.
+    readRequests: () => garden.requests.map((request) => JSON.stringify(request.messages)),
+  };
+}
+
+test('it opens no turn for a message that is forgotten while the step reads it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' });
+
+  ctx.hooks.reading = () => {
+    delete ctx.hooks.reading;
+
+    return ctx.hold();
+  };
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect(ctx.requests.map((request) => request.messages)).toStrictEqual([
+    [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+  ]);
+});
+
+test('it keeps no words of a message that is forgotten as it joins a turn', async () => {
+  const ctx = await setupTest();
+
+  const joining = Promise.withResolvers<string>();
+
+  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+
+  ctx.hooks.digging = async () => {
+    ctx.hooks.reading = () => {
+      delete ctx.hooks.reading;
+
+      return ctx.hold();
+    };
+
+    const secret = await ctx.say('The shed code is 4417.');
+
+    joining.resolve(secret);
+  };
+
+  await ctx.say('Dig the north bed.');
+  await ctx.waitForHold();
+
+  const secret = await joining.promise;
+
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  expect(ctx.readRequests().map((words) => words.includes('4417'))).toStrictEqual([false, false]);
+});
+
+test('it keeps no context that was read for a message forgotten in the meantime', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      async (query) => {
+        await ctx.hold();
+
+        return [{ title: 'Garden', text: `On ${query.text}`, sources: [] }];
+      },
+    ],
+  });
+
+  ctx.script({ text: 'Hello.' });
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  const texts = await ctx.readRecordTexts();
+
+  expect(texts.filter((text) => text.includes('4417'))).toStrictEqual([]);
+});
+
+test('it says that context failed to load when what it quotes is forgotten in the meantime', async () => {
+  const sources: ContextSource[] = [];
+
+  const ctx = await setupTest({ readContext: () => sources });
+
+  ctx.script({ text: 'Noted.' }, { text: 'Hello.' });
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.startFresh();
+
+  sources.push(async () => {
+    await ctx.hold();
+
+    return [
+      {
+        title: 'Shed',
+        text: 'The code is 4417.',
+        sources: [{ type: 'threads.message', id: secret }],
+      },
+      { title: 'Garden', text: 'The beans are up.', sources: [] },
+    ];
+  });
+
+  await ctx.say('Hi.');
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  expect(ctx.requests[1]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringMatching(
+        /## Context that could not be read\n\nPart of your context failed to load: something it quotes was forgotten\n\n## Garden\n\nThe beans are up\./u,
+      ),
+    },
+    { role: 'user', text: expect.stringContaining('\nHi.\n') },
+  ]);
+});
+
+test('it keeps no words of a tool result that quotes something forgotten before it is kept', async () => {
+  const ctx = await setupTest({ bedSuffix: ' (code 4417)' });
+
+  ctx.script(
+    { text: 'Noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+  );
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.startFresh();
+
+  ctx.hooks.quotes = [{ type: 'threads.message', id: secret }];
+  ctx.hooks.acted = ctx.hold;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  const results = ctx.requests[2]?.messages.filter((message) => message.role === 'result');
+
+  expect(results?.map((result) => result.text)).toStrictEqual(['(This result was forgotten.)']);
+});
+
+test('it rebuilds a transcript with no word of a message that is forgotten as the step reads it back', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
+
+  const first = await ctx.say('The beans are up.');
+
+  await ctx.settle();
+
+  const secret = await ctx.say('The shed code is 4417.');
+
+  await ctx.settle();
+  await ctx.forget(first);
+
+  // The step words the new message first, then the old ones for the transcript it rebuilds.
+  ctx.hooks.reading = () => {
+    ctx.hooks.reading = () => {
+      delete ctx.hooks.reading;
+
+      return ctx.hold();
+    };
+
+    return Promise.resolve();
+  };
+
+  await ctx.say('Hi.');
+  await ctx.waitForHold();
+  await ctx.forget(secret);
+
+  ctx.open();
+
+  await ctx.settle();
+
+  expect({
+    isRebuilt: ctx.readRequests()[2]?.includes('nixie cleared your transcript'),
+    hasSecret: ctx.readRequests()[2]?.includes('4417'),
+  }).toStrictEqual({ isRebuilt: true, hasSecret: false });
+});

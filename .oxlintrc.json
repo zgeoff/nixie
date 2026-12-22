@@ -63,9 +63,10 @@
           "events": ["modules/events{,/**}"],
           "kernel": ["modules/kernel{,/**}"],
           "core-service": [
-            "modules/{agent,files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
+            "modules/{files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
           ],
           "threads": ["modules/threads{,/**}"],
+          "agent": ["modules/agent{,/**}"],
           "search": ["modules/search{,/**}"],
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
@@ -154,6 +155,13 @@
             "allow": ["kernel", "events", "storage", "search", "timers", "lib"],
             "allowWithin": "*/*",
             "reason": "threads' tests also use timers, and no other service"
+          },
+          {
+            "name": "agent",
+            "from": ["agent"],
+            "allow": ["kernel", "events", "storage", "threads", "lib"],
+            "allowWithin": "*/*",
+            "reason": "the agent runs a model on each thread, so threads is the one service it uses"
           },
           {
             "name": "adapter",

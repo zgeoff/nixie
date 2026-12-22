@@ -1,25 +1,30 @@
-import type { JsonObject } from '@heynixie/kernel';
+import type { JsonObject, ReadTx } from '@heynixie/kernel';
+import { StepOverError } from '@heynixie/threads';
 import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { CallRef } from '../state/types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
+import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
-import type { AnswerEvent, SentRequest } from './run-model-request.ts';
+import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
+import type { AnswerEvent } from './run-model-request.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
-import type { StepRun } from './types.ts';
+import type { AnsweredRequest, StepRun } from './types.ts';
 import { writeReply } from './write-reply.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
-type AnsweredRequest = Extract<SentRequest, { kind: 'answer' }>;
-
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
-// nor deliver it twice. A rollback still hands the thread the request's end, with its usage.
+// nor deliver it twice. A rollback still hands the thread the request's end, with its usage, so a
+// repeat counts it no more. A repeat that no longer fits what the thread holds is dropped.
 export async function writeAnswer(
   run: StepRun,
   turnID: string,
   answer: AnsweredRequest,
+  isRepeat: boolean,
 ): Promise<void> {
   const requestID = answer.requestID;
   const event = answer.event;
@@ -29,7 +34,15 @@ export async function writeAnswer(
   const text = collectAnswerText(event.message);
   const isFinal = event.stop !== 'calls';
 
-  const kept = run.ctx.write(async (tx) => {
+  const keeping = run.ctx.write(async (tx) => {
+    if (isRepeat) {
+      const isStale = await readIsStale(tx, run, answer);
+
+      if (isStale) {
+        return false;
+      }
+    }
+
     const receipt =
       text === ''
         ? null
@@ -46,7 +59,10 @@ export async function writeAnswer(
         ...(reply === null ? {} : { reply }),
         ...(event.usage === undefined
           ? {}
-          : { contextTokens: toContextTokens(event.usage), usage: { ...event.usage } }),
+          : {
+              contextTokens: toContextTokens(event.usage),
+              ...(isRepeat ? {} : { usage: { ...event.usage } }),
+            }),
       },
       payload: { message: toJsonObject(buildMessageWithoutInputs(event)) },
       references: reply === null ? [] : [{ role: 'copies', target: reply }],
@@ -59,15 +75,17 @@ export async function writeAnswer(
       });
     }
 
-    await writeRequestVerdict(tx, run, {
-      turnID,
-      requestID,
-      startedAtMs: answer.startedAtMs,
-      purpose: 'turn',
-      isAnswered: true,
-      usage: event.usage ?? null,
-      source: event.message.source,
-    });
+    if (!isRepeat) {
+      await writeRequestVerdict(tx, run, {
+        turnID,
+        requestID,
+        startedAtMs: answer.startedAtMs,
+        purpose: 'turn',
+        isAnswered: true,
+        usage: event.usage ?? null,
+        source: event.message.source,
+      });
+    }
 
     if (isFinal) {
       await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
@@ -81,17 +99,32 @@ export async function writeAnswer(
         ...pickOpenedScope(run.records, turnID),
       });
     }
+
+    return true;
   });
 
+  let isKept = false;
+
   try {
-    await kept;
+    isKept = await keeping;
   } catch (error) {
-    await writeUnkeptAnswer(run, { turnID, answer, error });
+    // The thread's step is over, so nothing more of it is kept, the request's end included.
+    if (error instanceof StepOverError) {
+      throw error;
+    }
+
+    const known = run.thread.step?.knownTurns.get(threadID);
+
+    if (known !== undefined) {
+      known.unkept = answer;
+    }
+
+    await writeUnkeptAnswer(run, { turnID, answer, error, isRepeat });
 
     throw error;
   }
 
-  if (isFinal) {
+  if (isKept && isFinal) {
     sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: 'finished' });
   }
 }
@@ -108,6 +141,26 @@ function collectCallInputs(event: AnswerEvent): Map<string, JsonObject> {
     event.message.content.flatMap((block) =>
       block.type === 'call' ? [[block.id, block.input] as const] : [],
     ),
+  );
+}
+
+// Whether a held answer no longer fits what the thread holds now: the user interrupted, something came
+// that the model has yet to read, or a record was erased since the step read them.
+async function readIsStale(
+  tx: ReadTx<LoopScope>,
+  run: StepRun,
+  answer: AnsweredRequest,
+): Promise<boolean> {
+  const stored = await readThreadRecords(tx, run.thread.threadID);
+
+  const records = pickCurrentTranscript(stored);
+
+  const erased = new Set(run.records.flatMap((record) => (record.erased ? [record.eventID] : [])));
+
+  return (
+    run.thread.step?.isInterrupted() === true ||
+    pickUnkeptAnswer(answer, records) === null ||
+    records.some((record) => record.erased && !erased.has(record.eventID))
   );
 }
 
@@ -129,6 +182,7 @@ interface UnkeptAnswer {
   readonly turnID: string;
   readonly answer: AnsweredRequest;
   readonly error: unknown;
+  readonly isRepeat: boolean;
 }
 
 // The failure waits out the retry delay, so a receiver that keeps refusing isn't asked at once.
@@ -141,7 +195,7 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
         purpose: 'turn',
         outcome: 'failed',
         error: 'unknown',
-        ...(unkept.answer.event.usage === undefined
+        ...(unkept.isRepeat || unkept.answer.event.usage === undefined
           ? {}
           : { usage: { ...unkept.answer.event.usage } }),
       },
@@ -149,6 +203,10 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
         detail: `the answer was not kept: ${unkept.error instanceof Error ? unkept.error.message : String(unkept.error)}`,
       },
     });
+
+    if (unkept.isRepeat) {
+      return;
+    }
 
     await writeRequestVerdict(tx, run, {
       turnID: unkept.turnID,

@@ -6,6 +6,9 @@ export type RequestPurpose = 'turn' | 'compaction';
 
 export type RenewalReason = 'forget' | 'import' | 'overflow';
 
+// fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
+export type ClearReason = RenewalReason | 'fresh';
+
 export interface CallRef {
   readonly id: string;
   readonly name: string;
@@ -121,6 +124,9 @@ export type LoopRecord = RecordBase &
 
         // A stopped call that the host stopped before any of it ran, so it may run again.
         readonly isUnstarted: boolean;
+
+        // The short ID of the question that the user was asked first, left out when none was.
+        readonly questionShortID?: string;
       }
     | {
         readonly kind: 'request-ended';
@@ -138,6 +144,9 @@ export type LoopRecord = RecordBase &
 
         // The turn leaves the model's transcript: it only woke, and ended silently with no word.
         readonly omitted: boolean;
+
+        // The message that told the user why the turn failed, left out when none did.
+        readonly noticeID?: string;
       }
     | {
         readonly kind: 'compacted';
@@ -149,8 +158,23 @@ export type LoopRecord = RecordBase &
     // The thread's verdict on a request's end said its limit is reached.
     | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
-    // Asks for a renewal without a forget, such as after an import.
-    | { readonly kind: 'cleared'; readonly reason: RenewalReason }
+    // Asks for a renewal without a forget, such as after an import, or for a fresh start.
+    | { readonly kind: 'cleared'; readonly reason: ClearReason }
+
+    // What the model was told of what happened outside the thread, with the version and the persona
+    // that later news is held against. It commits just before the turn's messages.
+    | {
+        readonly kind: 'news';
+        readonly turnID: string;
+        readonly version: string;
+        readonly persona: string;
+
+        // When the newest outage told of ended, or null before any was.
+        readonly outageToMs: number | null;
+      }
+
+    // Where the turn's own actions stood once a restart had cut the turn.
+    | { readonly kind: 'task-state'; readonly turnID: string }
 
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
     | {

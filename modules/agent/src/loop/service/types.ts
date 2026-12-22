@@ -1,0 +1,153 @@
+import type {
+  Listing,
+  ReadTx,
+  Scope,
+  Service,
+  ShortIDs,
+  SubjectRef,
+  WiredRead,
+  WiredTx,
+  WriteTx,
+} from '@heynixie/kernel';
+import type { Message, OwnThreads, RunnerOptions } from '@heynixie/threads';
+import type { AGENT_SERVICE } from '../../constants.ts';
+import type {
+  ContextSource,
+  Harness,
+  IdleWake,
+  RequestEnded,
+  RequestVerdict,
+  SendOut,
+  ThreadMessage,
+  ToolSurfaceFor,
+  TurnEnded,
+} from '../../types.ts';
+import type { LoopModel, ModelLoop, ModelRetry, WriteUpdate } from '../types.ts';
+
+// The thread that reads a message.
+export interface MessageReader {
+  readonly threadID: string;
+
+  // The operation behind a late result, whether or not this thread may run it. null once no
+  // installed feature has it.
+  readonly findOperation: (operation: string) => Listing | null;
+}
+
+// What the model reads and does through, such as the regular tools.
+export interface AgentSurface {
+  readonly tools: ToolSurfaceFor;
+
+  // Words a message as the model reads it. One with nothing left to read has null text, and one the
+  // thread itself said is from the assistant.
+  readonly wordMessage: (message: Message, reader: MessageReader) => Promise<ThreadMessage>;
+}
+
+// What a thread's requests go out on now.
+export interface ChosenModel<Profile> extends Pick<LoopModel, 'contextWindow' | 'isCurrent'> {
+  readonly profile: Profile;
+
+  // Sends with the profile's credential on the request.
+  readonly send: SendOut;
+}
+
+// A stretch in which nixie was down or held.
+export interface Outage {
+  readonly fromMs: number;
+  readonly toMs: number;
+}
+
+export interface AgentOptions<Profile> {
+  readonly harness: Harness<Profile>;
+
+  // The model for one of the feature's threads now, or null while its turn must wait, such as until
+  // the user sets one up.
+  readonly readModel: (
+    wired: WiredRead,
+    feature: string,
+    threadID: string,
+  ) => Promise<ChosenModel<Profile> | null>;
+  readonly buildSurface: (shortIDs: ShortIDs) => AgentSurface;
+
+  // The context sources one of the feature's threads reads, such as memory.
+  readonly readContext: (
+    wired: WiredRead,
+    feature: string,
+    threadID: string,
+  ) => Promise<readonly ContextSource[]>;
+
+  // The operations a context source may run for a thread. The model never sees one as a tool.
+  readonly contextOperations?: readonly string[];
+
+  // The user's IANA zone, such as Australia/Sydney, in which each time reaches the model.
+  readonly zone: string;
+
+  // The name the user's messages show as their sender.
+  readonly ownerName: string;
+  readonly onUpdate?: WriteUpdate;
+
+  // The version of nixie that runs now, which the model reads of once it changes.
+  readonly appVersion: string;
+
+  // The outage that ended as nixie came back, or null when none did.
+  readonly outage: Outage | null;
+}
+
+export interface AgentService extends Service<typeof AGENT_SERVICE, ModelLoop['feature']> {
+  readonly owner: ModelLoop['feature'];
+
+  // Why the thread's turn waits to try its model again, and when it does, or null when it doesn't.
+  readonly readRetry: (threadID: string) => Promise<ModelRetry | null>;
+}
+
+// What the model said to the thread, in the transaction that keeps it.
+export interface ModelReply {
+  readonly threadID: string;
+  readonly run: SubjectRef | null;
+
+  // Stable for one reply.
+  readonly key: string;
+  readonly text: string;
+
+  // true for the words that end the turn, false for words beside a tool use.
+  readonly isFinal: boolean;
+}
+
+export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
+  readonly threadID: string;
+  readonly run: SubjectRef | null;
+}
+
+export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {
+  readonly threadID: string;
+  readonly run: SubjectRef | null;
+}
+
+// How a model runs a feature's threads. Each hook runs in the transaction that keeps what it tells
+// of, as the feature, so a crash keeps both or neither.
+export interface ModelThreadsOptions<S extends Scope> extends Pick<
+  RunnerOptions<S>,
+  'slots' | 'onWoken' | 'runsWhileHeld'
+> {
+  // The system prompt, read as each step begins.
+  readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
+
+  // Wakes a thread that sat idle, whose turn may then end with nothing said.
+  readonly idleWake?: IdleWake;
+
+  // Returns the feature's own copies of the words, so forgetting one erases the thread's copy too.
+  readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<readonly SubjectRef[]>;
+  readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;
+
+  // limit ends the turn before another request.
+  readonly onRequestEnded?: (tx: WriteTx<S>, end: ModelRequestEnd) => Promise<RequestVerdict>;
+}
+
+// What a feature does with the threads a model runs for it.
+export interface ModelThreads extends OwnThreads {
+  // Erases what the model read and said on the thread, as forgetting a task does.
+  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
+  // forget still erases it.
+  readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
+}

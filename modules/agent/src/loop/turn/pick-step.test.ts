@@ -26,6 +26,7 @@ function setupTest(hasContext = false) {
     newMessageID: null,
     requestLimit: 3,
     scopeID: null,
+    isScopeStrict: false,
     nowMs: 1_000_000,
   };
 
@@ -175,6 +176,33 @@ test('it reads the context once before the first request when a reader is wired'
   const read = ctx.build(ctx.input(), { kind: 'context', turnID: 't-1', sources: [], marks: [] });
 
   expect([pickStep(fresh, ctx.facts), pickStep(read, ctx.facts)]).toStrictEqual([
+    { kind: 'context', turnID: 't-1' },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
+});
+
+test('it reads the context again for a message that joined the turn, and for a rebuilt transcript', () => {
+  const ctx = setupTest(true);
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+
+  const joined = ctx.build(
+    ctx.input(),
+    context,
+    ctx.started(),
+    ctx.calls('r-1', ['c-1']),
+    ctx.ended('c-1'),
+    ctx.input(),
+  );
+
+  const rebuilt = ctx.build(ctx.input(), context, ctx.renewed('forget'));
+  const reread = ctx.build(ctx.input(), context, ctx.renewed('forget'), context);
+
+  expect([
+    pickStep(joined, ctx.facts),
+    pickStep(rebuilt, ctx.facts),
+    pickStep(reread, ctx.facts),
+  ]).toStrictEqual([
+    { kind: 'context', turnID: 't-1' },
     { kind: 'context', turnID: 't-1' },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
@@ -365,6 +393,26 @@ test.each([
     expect(pickStep(records, facts)).toStrictEqual(row.step);
   },
 );
+
+test('it reads the context and rebuilds the transcript before a request that a message sends early', () => {
+  const ctx = setupTest(true);
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+  const failed = [ctx.input(), context, ctx.started(), ctx.failed('r-1', 'rate_limit')];
+  const joined = ctx.build(...failed, ctx.input());
+  const forgotten = ctx.build(...failed, { kind: 'cleared', reason: 'forget' }, ctx.input());
+  const read = ctx.build(...failed, ctx.input(), context);
+  const facts = { ...ctx.facts, keepsRetrying: true, newMessageID: 'm-2', nowMs: 10 };
+
+  expect([
+    pickStep(joined, facts),
+    pickStep(forgotten, facts),
+    pickStep(read, facts),
+  ]).toStrictEqual([
+    { kind: 'context', turnID: 't-1' },
+    { kind: 'renew', turnID: 't-1', reason: 'forget' },
+    { kind: 'request', turnID: 't-1', cutBy: 'm-2' },
+  ]);
+});
 
 test('it rebuilds the transcript once for a request refused for its size, and fails the turn when the next one is refused too, at the request limit or not', () => {
   const ctx = setupTest();
@@ -1297,5 +1345,19 @@ test.each([
     };
 
     expect(pickStep(records, facts)).toStrictEqual(row.step);
+  },
+);
+
+test.each([
+  { title: 'ends', isScopeStrict: true, kind: 'end-turn' },
+  { title: 'goes on with', isScopeStrict: false, kind: 'request' },
+])(
+  'it $title a turn opened under no scope once the thread lists one, with a strict check $isScopeStrict',
+  (row) => {
+    const ctx = setupTest();
+    const facts = { ...ctx.facts, scopeID: 'run-1', isScopeStrict: row.isScopeStrict };
+    const records = ctx.build(ctx.input());
+
+    expect(pickStep(records, facts).kind).toBe(row.kind);
   },
 );

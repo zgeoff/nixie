@@ -65,6 +65,9 @@ export interface Message<V = unknown> {
   // null once something it copies was forgotten.
   readonly value: V | null;
   readonly atMs: number;
+
+  // The earliest time it may start a step, or null when it starts none.
+  readonly wakesAtMs: number | null;
   readonly from: Sender;
   readonly answers: string | null;
 
@@ -191,8 +194,9 @@ export interface Step<S extends Scope = AnyScope> {
   // kept.
   readonly stopped: AbortSignal;
 
-  // The user wants this turn over, and the run goes on: end the turn, and the thread waits for its
-  // next message. It also aborts once the step returns, so a runner that kept the step hears it.
+  // The user wants this turn over, and the run goes on: end the turn and return. A step hears one
+  // interrupt, so leave each message that came since for the next step, which hears its own. It also
+  // aborts once the step returns, so a runner that kept the step hears it.
   readonly interrupted: AbortSignal;
 }
 
@@ -279,8 +283,9 @@ export interface OwnThreads {
   readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
 
   // Ends the turn now running, and keeps the run. A thread that neither steps nor waits keeps
-  // nothing of it.
-  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
+  // nothing of it. Returns true when the feature opened the thread, even if nothing was kept, and
+  // false for any other, so a service that only knows the thread can ask each feature in turn.
+  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<boolean>;
 
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;

@@ -88,20 +88,21 @@ tests included.
 
 <!-- generated:edges -->
 
-| Edge            | Files in                                                                  | May import                                    |
-| --------------- | ------------------------------------------------------------------------- | --------------------------------------------- |
-| `lib`           | `libs/`                                                                   | lib                                           |
-| `client`        | `apps/web`                                                                | lib                                           |
-| `module`        | `modules/`                                                                | core, lib                                     |
-| `storage`       | `modules/storage`                                                         | lib                                           |
-| `events`        | `modules/events`                                                          | storage, lib                                  |
-| `kernel`        | `modules/kernel`                                                          | events, storage, lib                          |
-| `core-service`  | `modules/{agent,files,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
-| `threads`       | `modules/threads`                                                         | kernel, events, storage, search, lib          |
-| `threads-tests` | `modules/threads`                                                         | kernel, events, storage, search, timers, lib  |
-| `adapter`       | `adapters/`                                                               | core, lib                                     |
-| `distribution`  | `apps/nixie`                                                              | module, lib, adapter                          |
-| `migration`     | `migration/`                                                              | module, lib, adapter, distribution, migration |
+| Edge            | Files in                                                            | May import                                    |
+| --------------- | ------------------------------------------------------------------- | --------------------------------------------- |
+| `lib`           | `libs/`                                                             | lib                                           |
+| `client`        | `apps/web`                                                          | lib                                           |
+| `module`        | `modules/`                                                          | core, lib                                     |
+| `storage`       | `modules/storage`                                                   | lib                                           |
+| `events`        | `modules/events`                                                    | storage, lib                                  |
+| `kernel`        | `modules/kernel`                                                    | events, storage, lib                          |
+| `core-service`  | `modules/{files,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
+| `threads`       | `modules/threads`                                                   | kernel, events, storage, search, lib          |
+| `threads-tests` | `modules/threads`                                                   | kernel, events, storage, search, timers, lib  |
+| `agent`         | `modules/agent`                                                     | kernel, events, storage, threads, lib         |
+| `adapter`       | `adapters/`                                                         | core, lib                                     |
+| `distribution`  | `apps/nixie`                                                        | module, lib, adapter                          |
+| `migration`     | `migration/`                                                        | module, lib, adapter, distribution, migration |
 
 <!-- end generated:edges -->
 

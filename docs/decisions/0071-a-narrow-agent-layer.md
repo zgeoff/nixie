@@ -1,23 +1,26 @@
 # 0071: A narrow agent layer in the core tier
 
 - Date: 2026-12-17
+- Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-A core-tier agent package holds only the contracts that many features implement and the model loop
-consumes: threads, context sources, tool instructions, delivery and wake, the journal port and the
-harness contract. Each harness is an adapter that implements that contract. The model loop is a
-feature, one implementation of those contracts. Tool definitions come from the operations, dispatch
-goes through a capability, and the layer holds no roles. Tool instructions name operations, never
-tool names.
+A core-tier agent package holds the model loop and the contracts that many features implement and
+the loop consumes: threads, context sources, tool instructions, delivery, wake and the harness
+contract. The loop is the agent's own. Each harness is an adapter that implements the harness
+contract, and a distribution plugs in the ones it wants. Tool definitions come from the operations,
+dispatch goes through a capability, and the layer holds no roles. Tool instructions name operations,
+never tool names, because
+[each distribution chooses the tools the model sees](0070-a-distribution-chooses-the-model-tools.md).
 
 ## Why
 
 - A contract that many features plug into drifts when each side declares its own copy. v2's tool
   spec had a copy in each of 7 packages, and one copy lost a field (counted 2026-12).
-- A loop you can replace needs a contract that no one loop owns.
+- The loop is part of what an agent is. The part worth replacing is the harness, which decides how a
+  request reaches a model.
 
 ## Rejected alternatives
 
@@ -25,3 +28,4 @@ tool names.
 | ----------------------------------------------- | ------------------------------------------------------------------------------------- |
 | ports declared only by each consumer            | The copies drift, as the tool spec did.                                               |
 | a loop that owns tool specs, dispatch and roles | Operations and capabilities already hold those, so the loop would keep a second copy. |
+| the loop in a package of its own                | A second loop could reuse the contracts, but the loop is part of what an agent is.    |

@@ -1,16 +1,22 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
+import { FORGOTTEN_RESULT_TEXT } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
+import { renderNews } from '../render/render-news.ts';
 import { renderRenewal } from '../render/render-renewal.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
+import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
+import { findFreshStart } from './find-fresh-start.ts';
+import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { pickNewsItems } from './pick-news-items.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
 
@@ -30,7 +36,7 @@ export function buildModelRequest(
   plan: RequestPlan,
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
-  const inputs = collectCallInputs(records, payloads);
+  const findInput = makeCallInputFinder(records, payloads);
 
   const openingIndex = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -52,22 +58,19 @@ export function buildModelRequest(
   const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads, inputs, plan));
+    messages.push(...collectMessages(records, payloads, findInput, plan));
 
-    return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
+    const cacheKey = findFreshStart(records)?.eventID ?? plan.threadID;
+
+    return { cacheKey, system: plan.system, tools: plan.tools, messages };
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
 
-  // The compacting turn's own messages and context stay word for word; its answers and results
-  // are in the summary.
   const current = before.filter(
-    (record) =>
-      turnID !== null &&
-      pickTurnID(record) === turnID &&
-      (record.kind === 'input' || record.kind === 'context' || record.kind === 'heads-up'),
+    (record) => turnID !== null && pickTurnID(record) === turnID && isKeptInCompaction(record),
   );
 
   if (summary !== null) {
@@ -80,20 +83,37 @@ export function buildModelRequest(
       payloads,
       plan,
     ).messages,
-    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs, plan),
+    ...collectMessages(
+      [...current, ...records.slice(compactedIndex + 1)],
+      payloads,
+      findInput,
+      plan,
+    ),
   );
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
 
-// Each call's input from its input record. An input that would not open reads as an empty one.
-function collectCallInputs(
+// Finds the input of an answer's call, by the answer's event and the call's ID.
+type FindCallInput = (answerID: string, callID: string) => JsonObject;
+
+// Each call's input from its input record, which the loop writes right after the answer. A provider
+// may number its calls afresh in each answer, so an ID alone names no call. An input that would not
+// open, or that the log doesn't hold, reads as an empty one.
+function makeCallInputFinder(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-): ReadonlyMap<string, JsonObject> {
-  const inputs = new Map<string, JsonObject>();
+): FindCallInput {
+  const own = new Map<string, JsonObject>();
+  const newest = new Map<string, JsonObject>();
+
+  let answerID = '';
 
   for (const record of records) {
+    if (record.kind === 'message') {
+      answerID = record.eventID;
+    }
+
     if (record.kind !== 'call-input') {
       continue;
     }
@@ -102,10 +122,11 @@ function collectCallInputs(
     const input = opened?.kind === 'present' ? opened.payload['input'] : undefined;
     const readable = isJsonObject(input) ? input : {};
 
-    inputs.set(record.callID, readable);
+    own.set(`${answerID}/${record.callID}`, readable);
+    newest.set(record.callID, readable);
   }
 
-  return inputs;
+  return (answer, callID) => own.get(`${answer}/${callID}`) ?? newest.get(callID) ?? {};
 }
 
 // A renewal opens with the newest summary, which a forget never erases, then the thread's recent
@@ -116,7 +137,7 @@ function buildRenewedMessages(
   openingIndex: number,
   plan: RequestPlan,
 ): ModelMessage[] {
-  const inputs = collectCallInputs(records, payloads);
+  const findInput = makeCallInputFinder(records, payloads);
   const opening = records[openingIndex];
 
   const compacted = records
@@ -129,14 +150,16 @@ function buildRenewedMessages(
       : renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
 
   const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
+  const replayed = opening === undefined ? null : renderReplayedNews(opening, payloads, plan);
 
   return [
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
+    ...(replayed === null ? [] : [{ role: 'user' as const, text: replayed }]),
     ...collectMessages(
       [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
       payloads,
-      inputs,
+      findInput,
       plan,
     ),
   ];
@@ -186,21 +209,52 @@ function renderRenewalMessage(
   return body === null ? null : frameRecord(opening, 'recent-turns', body, plan.timeZone);
 }
 
+// The news of the turns whose messages the renewal carries, told again.
+function renderReplayedNews(
+  opening: LoopRecord,
+  payloads: OpenedPayloads,
+  plan: RequestPlan,
+): string | null {
+  const items = pickNewsItems(payloads.get(opening.eventID), 'news');
+  const body = renderNews(items, 'replay', plan.timeZone);
+
+  return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
+}
+
 function collectMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  inputs: ReadonlyMap<string, JsonObject>,
+  findInput: FindCallInput,
   plan: RequestPlan,
 ): ModelMessage[] {
   const messages: ModelMessage[] = [];
 
   const callNames = new Map<string, string>();
 
-  for (const record of records) {
+  for (const record of collectSentOrder(records)) {
     const opened = payloads.get(record.eventID);
 
     if (record.kind === 'input') {
       messages.push({ role: 'user', text: renderInput(record, opened, plan) });
+    }
+
+    if (record.kind === 'news') {
+      const text = renderNews(pickNewsItems(opened, 'items'), 'live', plan.timeZone);
+
+      if (text !== null) {
+        messages.push({ role: 'user', text: frameRecord(record, 'events', text, plan.timeZone) });
+      }
+    }
+
+    if (record.kind === 'task-state') {
+      const text = pickText(opened, 'text');
+
+      if (text !== null) {
+        messages.push({
+          role: 'user',
+          text: frameRecord(record, 'task-state', text, plan.timeZone),
+        });
+      }
     }
 
     if (record.kind === 'heads-up') {
@@ -234,7 +288,7 @@ function collectMessages(
         callNames.set(call.id, call.name);
       }
 
-      messages.push(restoreCallInputs(message, inputs));
+      messages.push(restoreCallInputs(message, (callID) => findInput(record.eventID, callID)));
     }
 
     if (record.kind === 'call-ended' && record.outcome !== 'stopped') {
@@ -298,19 +352,19 @@ function buildTextAnswer(text: string): AnswerMessage {
 
 function restoreCallInputs(
   message: AnswerMessage,
-  inputs: ReadonlyMap<string, JsonObject>,
+  findInput: (callID: string) => JsonObject,
 ): AnswerMessage {
   return {
     ...message,
     content: message.content.map((block) =>
-      block.type === 'call' ? { ...block, input: inputs.get(block.id) ?? {} } : block,
+      block.type === 'call' ? { ...block, input: findInput(block.id) } : block,
     ),
   };
 }
 
 function buildResult(callID: string, name: string, opened: Opened | undefined): ModelMessage {
   if (opened?.kind !== 'present') {
-    return { role: 'result', callID, name, isError: false, text: '(This result was forgotten.)' };
+    return { role: 'result', callID, name, isError: false, text: FORGOTTEN_RESULT_TEXT };
   }
 
   const text = opened.payload['text'];

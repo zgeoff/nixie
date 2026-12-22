@@ -9,7 +9,7 @@ import type { LoopTables } from './types.ts';
 export function buildRecordsProjection(kit: FeatureKit<LoopScope>): Projection<LoopTables> {
   return kit.projection({
     name: 'records',
-    version: '2',
+    version: '3',
     kinds: Object.values(LOOP_KINDS),
     reset: async (db) => {
       await db.deleteFrom('agent_records').execute();

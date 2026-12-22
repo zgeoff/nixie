@@ -13,6 +13,10 @@ import type {
 export interface ScriptedCall {
   readonly name: string;
   readonly input: JsonObject;
+
+  // The call's ID, for a provider that numbers its calls afresh in each answer. Left out, each call
+  // of the script gets one of its own.
+  readonly id?: string;
 }
 
 // One answer of the script. A gate holds the stream after its first delta until the test opens it,
@@ -118,7 +122,7 @@ async function* streamScriptedReply(
 
     content.push({
       type: 'call',
-      id: `call-${script.callCount}`,
+      id: call.id ?? `call-${script.callCount}`,
       name: call.name,
       input: { ...call.input },
     });

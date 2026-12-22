@@ -2443,7 +2443,66 @@ test('it tells the home thread once when home writes on after the wake limit', a
   expect(home).toStrictEqual(['the wake limit', 'ok']);
 });
 
-test('it waits for the next message after an interrupt, though the step asked to look again', async () => {
+test('it leaves a waking message that an interrupted step did not take to the next step', async () => {
+  const ctx = await setupTest();
+
+  const heard: { isInterrupted: boolean; count: number }[] = [];
+
+  ctx.script.bench = async (step) => {
+    const isInterrupted = step.interrupted.aborted;
+
+    const unread = await step.unread();
+
+    heard.push({ isInterrupted, count: unread.length });
+
+    if (!isInterrupted) {
+      await step.commit((tx) => tx.take(unread));
+    }
+
+    return { nextAtMs: ctx.clock.now() + 3_600_000 };
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'check back in an hour');
+  await ctx.runBench();
+  await ctx.inBench((tx) => ctx.parts().bench.work.interrupt(tx.wired, 'job'));
+  await ctx.tell('job', 'check back in two');
+  await ctx.runBench();
+
+  expect(heard).toStrictEqual([
+    { isInterrupted: false, count: 1 },
+    { isInterrupted: true, count: 1 },
+    { isInterrupted: false, count: 1 },
+  ]);
+});
+
+test('#interrupt answers false for a thread that another feature opened, and changes nothing', async () => {
+  const ctx = await setupTest();
+
+  const heard: boolean[] = [];
+
+  ctx.script.bench = async (step) => {
+    heard.push(step.interrupted.aborted);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    return { nextAtMs: ctx.clock.now() + 3_600_000 };
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'check back in an hour');
+  await ctx.runBench();
+
+  const isOwn = await ctx.interruptDesk('job');
+
+  await ctx.runBench();
+
+  expect({ isOwn, heard }).toStrictEqual({ isOwn: false, heard: [false] });
+});
+
+test('it looks again when an interrupted step asks to', async () => {
   const ctx = await setupTest();
 
   const heard: boolean[] = [];
@@ -2468,7 +2527,7 @@ test('it waits for the next message after an interrupt, though the step asked to
 
   await ctx.runBench();
 
-  expect(heard).toStrictEqual([false, true]);
+  expect(heard).toStrictEqual([false, true, false]);
 });
 
 test.each([

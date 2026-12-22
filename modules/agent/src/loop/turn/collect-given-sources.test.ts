@@ -93,7 +93,7 @@ test("it keeps the compacting turn's context and drops what came before the summ
   expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:after@1']);
 });
 
-test("it keeps only the open turn's context and what came after a renewal", () => {
+test('it keeps only the context that came after a renewal', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -106,7 +106,7 @@ test("it keeps only the open turn's context and what came after a renewal", () =
     ctx.context('t-2', 'after', 1),
   );
 
-  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:after@1']);
+  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:after@1']);
 });
 
 test('it drops the marks and sources of a context record a forget erased', () => {

@@ -16,6 +16,7 @@ export function toMessage(
     type: row.type,
     value: payload?.kind === 'present' ? (payload.payload['value'] ?? null) : null,
     atMs: row.at_ms,
+    wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
     from: toSender(row),
     answers: row.answers,
     [typeKey]: types.get(row.type) ?? null,

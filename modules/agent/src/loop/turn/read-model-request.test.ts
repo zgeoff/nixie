@@ -313,7 +313,7 @@ test.each([
   {
     history: 'renewed after a compaction',
     recentTokens: 20_000,
-    messageCount: 6,
+    messageCount: 5,
     writeHistory: async (seed: Seeder) => {
       await seed.turns(1, 2);
       await seed.summary(null, 'Robin asked about rows.');

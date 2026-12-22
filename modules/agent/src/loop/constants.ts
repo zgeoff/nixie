@@ -16,6 +16,8 @@ export const LOOP_KINDS = {
   cleared: 'agent.cleared',
   renewed: 'agent.renewed',
   wake: 'agent.wake',
+  news: 'agent.news',
+  taskState: 'agent.task-state',
 } as const;
 
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
@@ -32,6 +34,23 @@ export const SILENT_END_TOOL = {
 export const UNKNOWN_RESULT_TEXT =
   'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';
 
+// What the kernel says of an action that a restart cut, word for word, so the loop tells it from any
+// other failure.
+export const CUT_ACTION_TEXT =
+  'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
+
+// What the model reads in place of a result that quoted something forgotten.
+export const FORGOTTEN_RESULT_TEXT = '(This result was forgotten.)';
+
+// What the kernel says of an action whose result it no longer holds, word for word.
+export const LOST_RESULT_TEXTS = [
+  'the record of this action was forgotten',
+  'the result of this action expired: it is old enough that it was removed, which is no error',
+  'nixie keeps no result of this action',
+  'the record of this action is missing',
+  'the record of this action is damaged',
+] as const;
+
 export const DEFAULT_LOOP_SETTINGS = {
   everyMs: 60_000,
   backOffMs: 500,
@@ -40,6 +59,7 @@ export const DEFAULT_LOOP_SETTINGS = {
   headsUp: 0.7,
   summaryTokens: 2000,
   recentTokens: 20_000,
+  rebuildTokens: 30_000,
   maxRequestsPerTurn: 100,
   unansweredLimit: 3,
   retryDelayMs: 30_000,

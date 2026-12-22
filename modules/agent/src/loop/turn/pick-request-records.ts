@@ -1,6 +1,7 @@
 import type { LoopRecord } from '../state/types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
+import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 
 interface RequestRecords {
   // The records the request uses whatever their words say.
@@ -52,11 +53,7 @@ export function pickRequestRecords(allRecords: readonly LoopRecord[]): RequestRe
   return {
     shown: [
       ...inputs,
-      ...before.filter(
-        (record) =>
-          isOfTurn(record) &&
-          (record.kind === 'input' || record.kind === 'context' || record.kind === 'heads-up'),
-      ),
+      ...before.filter((record) => isOfTurn(record) && isKeptInCompaction(record)),
       opening,
       ...after,
     ],

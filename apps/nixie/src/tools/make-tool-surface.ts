@@ -1,5 +1,5 @@
-import type { ToolOutcome, ToolSpec, ToolSurfaceFor, ToolUse } from '@heynixie/agent';
-import type { Listing, UntypedCapability } from '@heynixie/kernel';
+import type { ToolHolder, ToolOutcome, ToolSpec, ToolSurfaceFor, ToolUse } from '@heynixie/agent';
+import type { Listing } from '@heynixie/kernel';
 import { runToolUse } from './run-tool-use.ts';
 import { buildToolSchema } from './schema/build-tool-schema.ts';
 import { fillTriggerFields } from './schema/fill-trigger-fields.ts';
@@ -34,7 +34,7 @@ function buildToolSpec(
 
 function makeToolUseRunner(
   options: ToolSurfaceOptions,
-  capability: UntypedCapability,
+  capability: ToolHolder['capability'],
 ): (toolUse: ToolUse) => Promise<ToolOutcome> {
   return (toolUse) => runToolUse(options, capability, toolUse);
 }

@@ -1,3 +1,4 @@
+import { formatZoneCity } from './format-zone-city.ts';
 import { pickMessageZone } from './pick-message-zone.ts';
 import { splitDateParts } from './split-date-parts.ts';
 
@@ -9,8 +10,4 @@ export function formatMessageTime(atMs: number, zone: string, nowMs: number): st
   const year = sent.year === splitDateParts(nowMs, shown).year ? '' : ` ${sent.year}`;
 
   return `${sent.weekday} ${sent.day} ${sent.month}${year}, ${sent.hour}:${sent.minute}, ${formatZoneCity(shown)}`;
-}
-
-function formatZoneCity(zone: string): string {
-  return (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');
 }

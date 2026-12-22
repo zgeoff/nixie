@@ -285,6 +285,34 @@ test("it runs a tool use through the thread's surface and sends its result back"
   });
 });
 
+test('it sends each answer back with its own call input when two answers of a turn use one call ID', async () => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  ctx.script(
+    { calls: [{ id: 'call-1', name: 'notes_write', input: { text: 'rope' } }] },
+    { calls: [{ id: 'call-1', name: 'notes_write', input: { text: 'twine' } }] },
+    { text: 'Saved both.' },
+  );
+
+  await ctx.say('Note rope, then twine.');
+  await ctx.runWork();
+
+  const sent = ctx.requests[2]?.messages
+    .slice(1)
+    .map((message) =>
+      message.role === 'assistant'
+        ? message.content.flatMap((block) => (block.type === 'call' ? [block.input] : []))
+        : message.text,
+    );
+
+  expect(sent).toStrictEqual([
+    [{ text: 'rope' }],
+    'Saved note n1: {"text":"rope"}',
+    [{ text: 'twine' }],
+    'Saved note n1: {"text":"twine"}',
+  ]);
+});
+
 test("it hands the thread each request's end once, across a restart, and ends the turn at the thread's limit", async () => {
   const ctx = await setupTest({
     tools: [buildNoteTool()],
@@ -605,10 +633,13 @@ test('it gives the turn the context a source returns, once', async () => {
   await ctx.runWork();
 
   expect(ctx.requests[0]?.messages).toStrictEqual([
-    { role: 'user', text: expect.stringContaining('Pick a colour.') },
     {
       role: 'user',
       text: expect.stringContaining('## Memory\n\nRobin likes blue. Asked: Pick a colour.'),
+    },
+    {
+      role: 'user',
+      text: expect.stringContaining('sent="Thu 1 Jan, 00:00, UTC">\nPick a colour.'),
     },
   ]);
 });
@@ -657,16 +688,67 @@ test('it rebuilds the transcript for a request refused for its size and answers 
           /Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn\. Earlier history is in the event log\. These are the recent messages of this thread, oldest first:[^]*Morning\.[^]*Good morning\./u,
         ),
       },
+      { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
       { role: 'user', text: expect.stringContaining('When does the market open?') },
       { role: 'user', text: expect.stringContaining('And where is it?') },
-      { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
     ],
     last: 'It opens at eight.',
   });
 });
 
+test('it reads the context again for a rebuilt transcript, which holds that copy alone', async () => {
+  let reads = 0;
+
+  const ctx = await setupTest({
+    context: [
+      () => {
+        reads += 1;
+
+        return Promise.resolve([{ title: 'Memory', text: `Read ${String(reads)}.`, sources: [] }]);
+      },
+    ],
+  });
+
+  ctx.script(
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    { text: 'It opens at eight.' },
+  );
+
+  await ctx.say('When does the market open?');
+  await ctx.runWork();
+
+  expect(ctx.requests[1]?.messages).toStrictEqual([
+    { role: 'user', text: expect.stringContaining('Your context was rebuilt') },
+    { role: 'user', text: expect.stringContaining('## Memory\n\nRead 2.') },
+    { role: 'user', text: expect.stringContaining('When does the market open?') },
+  ]);
+});
+
+test('it carries up to 30,000 tokens of recent messages into the transcript a forget rebuilds', async () => {
+  const ctx = await setupTest();
+
+  const long = 'a row of beans, '.repeat(5500);
+
+  ctx.script({ text: 'Noted.' }, { text: 'Noted too.' }, { text: 'Done.' });
+
+  await ctx.say(`Plant these: ${long}`);
+  await ctx.runWork();
+
+  const secret = await ctx.say('My locker code is QX7ZK.');
+
+  await ctx.runWork();
+  await ctx.forgetMessage(secret);
+  await ctx.say('Carry on.');
+  await ctx.runWork();
+
+  expect(ctx.requests[2]?.messages[0]).toStrictEqual({
+    role: 'user',
+    text: expect.stringContaining(`Plant these: ${long}`),
+  });
+});
+
 test('it carries every message of the open turn whole into a rebuilt transcript, past the budget for recent messages', async () => {
-  const ctx = await setupTest({ settings: { recentTokens: 10 } });
+  const ctx = await setupTest({ settings: { rebuildTokens: 10 } });
 
   const long = `Plant these: ${'a row of beans, '.repeat(40)}the end.`;
 

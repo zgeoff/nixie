@@ -1,0 +1,331 @@
+import { expect, test } from 'bun:test';
+import { startGarden } from '../test-utils/start-garden.ts';
+import type { GardenOptions } from '../test-utils/start-garden.ts';
+
+async function setupTest(options: GardenOptions = {}) {
+  const garden = await startGarden(options);
+
+  return {
+    ...garden,
+
+    // Everything one request says, as one text.
+    readRequest: (index: number) => JSON.stringify(garden.requests[index]?.messages ?? null),
+  };
+}
+
+test('#startFresh opens the next turn on a transcript with no word of the one before', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Beans, noted.' }, { text: 'Hello.' });
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const [before, after] = ctx.requests;
+
+  const kinds = await ctx.readRecordKinds();
+
+  expect({
+    messages: after?.messages,
+    isSameCache: before?.cacheKey === after?.cacheKey,
+    turns: kinds.filter((kind) => kind === 'input'),
+  }).toStrictEqual({
+    messages: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+    isSameCache: false,
+    turns: ['input', 'input'],
+  });
+});
+
+test('#startFresh keeps nothing when a crash cuts its commit, and starts afresh when asked again', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Beans, noted.' }, { text: 'Yes.' }, { text: 'Hello.' });
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+
+  void ctx.startFreshAndCrash();
+
+  await ctx.waitForStart();
+  await ctx.say('Do you still know?');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect([
+    ctx.readRequest(1).includes('shed'),
+    ctx.readRequest(2).includes('shed'),
+    ctx.readRequest(2).includes('Do you still know?'),
+  ]).toStrictEqual([true, false, false]);
+});
+
+test('#startFresh lets an open turn end in its own transcript first', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Beans, noted.', gate: gate.promise }, { text: 'Hello.' });
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+
+  gate.resolve();
+
+  await ctx.settle();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect({ log: await ctx.readLog(), words: ctx.requests[1]?.messages }).toStrictEqual({
+    log: ['said: Beans, noted.', 'turn finished', 'said: Hello.', 'turn finished'],
+    words: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+  });
+});
+
+test('#startFresh brings nothing back from before an earlier fresh start while a turn is open', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Beans, noted.' },
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }], gate: gate.promise },
+    { text: 'Dug.' },
+  );
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.startFresh();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    hasOld: ctx.readRequest(2).includes('shed'),
+    hasTurn: ctx.readRequest(2).includes('Dig the north bed.'),
+  }).toStrictEqual({ hasOld: false, hasTurn: true });
+});
+
+test('#startFresh keeps a late result that comes while a turn is open for the new transcript', async () => {
+  const ctx = await setupTest({ asks: ['garden.dig'], hasPlanting: true });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    {
+      text: 'Looking.',
+      calls: [{ name: 'garden_plant', input: { bed: 'south' } }],
+      gate: gate.promise,
+    },
+    { text: 'Asked about the shed.' },
+    { text: 'Good.' },
+  );
+
+  await ctx.say('Dig the north bed by the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.approve();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    old: ctx.readRequest(2).includes('Late:'),
+    fresh: ctx.requests[3]?.messages,
+  }).toStrictEqual({
+    old: false,
+    fresh: [
+      {
+        role: 'user',
+        text: expect.stringMatching(
+          /^<system-message [^>]+>\nLate: Digs a bed\. The north bed is dug\.\n<\/system-message [^>]+>$/u,
+        ),
+      },
+    ],
+  });
+});
+
+test('#startFresh keeps a message for the new transcript when both come as an open turn picks its next step', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+    { text: 'Hello.' },
+  );
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.hooks.choosing = async () => {
+    if (ctx.dug.length === 1) {
+      reached.resolve();
+
+      await queued.promise;
+    }
+  };
+
+  await ctx.say('Dig the north bed by the shed.');
+
+  await reached.promise;
+
+  // The model is read in a transaction, so both writes wait for it and commit just after.
+  const written = Promise.all([ctx.startFresh(), ctx.say('Hi.')]);
+
+  queued.resolve();
+
+  await written;
+
+  await ctx.settle();
+
+  expect({
+    old: ctx.readRequest(1).includes('Hi.'),
+    fresh: ctx.requests[2]?.messages,
+  }).toStrictEqual({
+    old: false,
+    fresh: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+  });
+});
+
+test.each([
+  { waits: 'to retry its model', isModelSet: true },
+  { waits: 'for a model', isModelSet: false },
+])(
+  '#startFresh ends an open turn that waits $waits once a message comes for the new transcript',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'Hello.' });
+
+    ctx.model.isSet = row.isModelSet;
+
+    await ctx.say('The beans are in the shed.');
+    await ctx.settle();
+    await ctx.startFresh();
+    await ctx.say('Hi.');
+    await ctx.settle();
+
+    const log = await ctx.readLog();
+
+    ctx.model.isSet = true;
+
+    ctx.clock.advance(60_000);
+
+    await ctx.settle();
+
+    expect({ log: log[0], words: ctx.requests.at(-1)?.messages }).toStrictEqual({
+      log: 'turn interrupted',
+      words: [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
+    });
+  },
+);
+
+test('#startFresh brings nothing back when a forget reaches the old transcript, or rebuilds the new one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Beans, noted.' },
+    { text: 'Peas, noted.' },
+    { text: 'Hello.' },
+    { text: 'Leeks, noted.' },
+    { text: 'Still here.' },
+  );
+
+  const beans = await ctx.say('The beans are in the shed.');
+
+  await ctx.settle();
+  await ctx.say('The peas are in the attic.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.forget(beans);
+
+  const hi = await ctx.say('Hi.');
+
+  await ctx.settle();
+  await ctx.say('The leeks are in the cellar.');
+  await ctx.settle();
+  await ctx.forget(hi);
+  await ctx.say('Are you there?');
+  await ctx.settle();
+
+  const old = ['shed', 'attic', 'Beans', 'Peas'];
+
+  expect({
+    fresh: old.filter((word) => ctx.readRequest(2).includes(word)),
+    rebuilt: old.filter((word) => ctx.readRequest(4).includes(word)),
+    isRebuilt: ctx.readRequest(4).includes('nixie cleared your transcript'),
+    kept: ctx.readRequest(4).includes('cellar'),
+  }).toStrictEqual({ fresh: [], rebuilt: [], isRebuilt: true, kept: true });
+});
+
+test('#startFresh gives the new transcript a late result of the work before with its own words alone', async () => {
+  const ctx = await setupTest({ asks: ['garden.dig'] });
+
+  ctx.script(
+    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Asked about the shed.' },
+    { text: 'Good.' },
+  );
+
+  await ctx.say('Dig the north bed by the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.approve();
+
+  expect(ctx.requests[2]?.messages).toStrictEqual([
+    {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message [^>]+>\nLate: Digs a bed\. The north bed is dug\.\n<\/system-message [^>]+>$/u,
+      ),
+    },
+  ]);
+});
+
+test('#startFresh leaves out why a turn failed when the new transcript is rebuilt', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'auth', detail: 'bad key' } },
+    { text: 'Hello.' },
+    { text: 'Still here.' },
+  );
+
+  await ctx.say('The beans are in the shed.');
+  await ctx.settle();
+  await ctx.startFresh();
+
+  const hi = await ctx.say('Hi.');
+
+  await ctx.settle();
+  await ctx.forget(hi);
+  await ctx.say('Are you there?');
+  await ctx.settle();
+
+  expect({
+    log: await ctx.readLog(),
+    hasNotice: ctx.readRequest(2).includes('refused the credential'),
+    hasReply: ctx.readRequest(2).includes('Hello.'),
+  }).toStrictEqual({
+    log: [
+      'said: nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
+      'turn failed',
+      'said: Hello.',
+      'turn finished',
+      'said: Still here.',
+      'turn finished',
+    ],
+    hasNotice: false,
+    hasReply: true,
+  });
+});

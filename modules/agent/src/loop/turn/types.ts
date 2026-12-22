@@ -1,13 +1,18 @@
-import type { JsonObject, WorkerContext } from '@heynixie/kernel';
+import type { JsonObject, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextQuery,
   ContextSource,
   Thread,
+  ThreadMessage,
+  ToolOutcome,
   ToolSurface,
   ToolSurfaceFor,
+  ToolUse,
 } from '../../types.ts';
+import type { KeptAction } from '../render/render-task-state.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
+import type { SentRequest } from './run-model-request.ts';
 
 export type Opened =
   | { readonly kind: 'present'; readonly payload: JsonObject }
@@ -29,11 +34,96 @@ export interface LoopRuntime {
   readonly timeZone: string;
   readonly ownerName: string;
 
-  // The abort of each thread's running request, so an interrupt can cut it.
+  // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;
 }
 
 export type WorkContext = WorkerContext<LoopScope>;
+
+// A message no step has taken yet.
+export interface UnreadMessage extends ThreadMessage {
+  // The earliest time it may start a step, or null when it starts none.
+  readonly wakesAtMs: number | null;
+}
+
+// What one tool use under a key came to.
+export interface KeyedUse {
+  readonly outcome: ToolOutcome;
+
+  // A crash or an interrupt cut the action, so nobody knows whether it ran.
+  readonly isCut: boolean;
+
+  // The short ID of the question that the user was asked first, or null when none was.
+  readonly questionShortID: string | null;
+}
+
+// What a step of the threads service gives the loop. A thread without one is polled through its own
+// ports instead.
+export interface ThreadStep {
+  // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
+  // turn: the next step does, and can be interrupted afresh.
+  readonly isInterrupted: () => boolean;
+  readonly readUnread: () => Promise<readonly UnreadMessage[]>;
+  readonly readPast: (
+    afterMessageID: string | null,
+    limit: number,
+  ) => Promise<readonly ThreadMessage[]>;
+
+  // Marks messages as read, in the caller's transaction.
+  readonly take: (wired: WiredTx, messages: readonly UnreadMessage[]) => Promise<void>;
+
+  // Runs a tool use under a key, which acts once: a repeat returns what the first try became. An
+  // interrupt ends the wait at once: null before the action began, and cut while it ran, since the
+  // action goes on alone.
+  readonly runKeyed: (
+    key: string,
+    use: ToolUse,
+    interrupted: AbortSignal,
+  ) => Promise<KeyedUse | null>;
+
+  // What a use under the key became, or null when none began. It never acts.
+  readonly readKeyed: (key: string, use: ToolUse) => Promise<KeyedUse | null>;
+
+  // What the action under the key stands at now, by the tool's name, or null when none began.
+  readonly readKept: (
+    key: string,
+    toolName: string,
+  ) => Promise<Omit<KeptAction, 'questionShortID'> | null>;
+
+  // What the thread's news is told from, or null for a thread that works for a run.
+  readonly start: ProcessStart | null;
+
+  // By thread, kept for as long as the process runs.
+  readonly knownTurns: Map<string, KnownTurn>;
+}
+
+// The start of the process that runs the thread, for what it tells the model of itself.
+export interface ProcessStart {
+  readonly atMs: number;
+  readonly version: string;
+  readonly outage: { readonly fromMs: number; readonly toMs: number } | null;
+}
+
+export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;
+
+// What this process knows of a thread's open turn, which no record holds.
+export interface KnownTurn {
+  readonly turnID: string;
+
+  // A restart cut the turn, and the model has yet to read where its actions stand.
+  isCut: boolean;
+
+  // The answer that a hook of the feature refused, so its next try commits it and asks for no other.
+  unkept: AnsweredRequest | null;
+
+  // When the turn tries its model again, 0 for a wait that began before a restart, or null while it
+  // doesn't wait.
+  retryAtMs: number | null;
+}
+
+export interface LoopThread extends Thread {
+  readonly step?: ThreadStep;
+}
 
 // The runtime as one step sees it: the thread's model, when it has one, and its context window in
 // the settings.
@@ -47,9 +137,14 @@ export interface StepRuntime extends LoopRuntime {
 export interface StepRun {
   readonly ctx: WorkContext;
   readonly runtime: StepRuntime;
-  readonly thread: Thread;
+  readonly thread: LoopThread;
   readonly surface: ToolSurface;
+
+  // The thread's current transcript, which starts at its newest fresh start.
   readonly records: readonly LoopRecord[];
+
+  // Every record of the thread.
+  readonly allRecords: readonly LoopRecord[];
 }
 
 // continue: run the next step now. wait: end the work until a commit or the thread's next due time.

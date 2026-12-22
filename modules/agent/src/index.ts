@@ -6,8 +6,24 @@ export type * from './types.ts';
 export { LOOP_KINDS, SILENT_END_TOOL } from './loop/constants.ts';
 export { modelLoop } from './loop/model-loop.ts';
 export type { FixedThread } from './loop/model-loop.ts';
+export { agent } from './loop/service/agent.ts';
 export { pollingLoop } from './loop/service/polling-loop.ts';
 export type { PollingLoop, PollingLoopOptions } from './loop/service/create-polling-loop.ts';
+
+export type {
+  AgentOptions,
+  AgentService,
+  AgentSurface,
+  ChosenModel,
+  MessageReader,
+  ModelReply,
+  ModelRequestEnd,
+  ModelThreads,
+  ModelThreadsOptions,
+  ModelTurnEnd,
+  Outage,
+} from './loop/service/types.ts';
+
 export { formatClockText } from './loop/time/format-clock-text.ts';
 export { formatMessageTime } from './loop/time/format-message-time.ts';
 
@@ -27,6 +43,7 @@ export type {
   ModelFor,
   ModelLoop,
   ModelLoopOptions,
+  ModelRetry,
   RenewedClear,
   TranscriptEntry,
   TranscriptInput,

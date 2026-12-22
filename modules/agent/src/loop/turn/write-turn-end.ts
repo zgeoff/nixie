@@ -20,19 +20,21 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
   const failure = end.outcome === 'failed' ? await readFailureText(run, turnID, end.reason) : null;
 
   await run.ctx.write(async (tx) => {
-    if (failure !== null) {
-      await writeReply(tx, run.thread, {
-        key: `${turnID}:failed`,
-        text: failure,
-        final: true,
-      });
-    }
+    const noticeID =
+      failure === null
+        ? null
+        : await writeReply(tx, run.thread, {
+            key: `${turnID}:failed`,
+            text: failure,
+            final: true,
+          });
 
     await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
       clear: {
         turnID,
         outcome: end.outcome,
         ...(end.outcome === 'failed' ? { reason: end.reason.kind } : {}),
+        ...(noticeID === null ? {} : { noticeID }),
         ...(isSilent ? { silent: true } : {}),
         ...(isSilent && isOmittedTurn(run.records, turnID) ? { omitted: true } : {}),
       },

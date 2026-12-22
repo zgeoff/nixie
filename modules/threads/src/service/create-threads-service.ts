@@ -261,19 +261,23 @@ export function createThreadsService(
       return run;
     }),
     interrupt: kit.port(async (tx, feature, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      if (thread?.feature !== feature) {
+        return false;
+      }
+
       const step = steps.get(threadID);
 
-      const isKept = await writeInterrupted(tx, {
-        feature,
-        threadID,
-        isRunning: step !== undefined,
-      });
+      const isKept = await writeInterrupted(tx, { thread, isRunning: step !== undefined });
 
       if (isKept) {
         tx.afterCommit(() => {
           step?.interrupt.abort();
         });
       }
+
+      return true;
     }),
     readAllowed: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);

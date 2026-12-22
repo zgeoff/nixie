@@ -13,6 +13,8 @@ export const MODEL_WORDED_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'call-ended',
   'compacted',
   'renewed',
+  'news',
+  'task-state',
 ]);
 
 // Those, and why each request ended, which the owner reads in the transcript and the model never.
