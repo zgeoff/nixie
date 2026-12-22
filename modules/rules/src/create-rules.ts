@@ -16,6 +16,7 @@ import type { RuledTask } from './grant/types.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
+import type { InstalledNames } from './match/collect-rule-issues.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
@@ -96,6 +97,13 @@ export function createRules(options: RulesOptions) {
   let config: RulesPolicyConfig | null = null;
   const readPlaceLists = (): Readonly<Record<string, ListKeeper>> => config?.placeLists ?? {};
 
+  // What a rule's names are checked against, for the issues you see beside it.
+  const readInstalled = (): InstalledNames => ({
+    effects: readKnown(),
+    placeLists: new Set(Object.keys(readPlaceLists())),
+    causeTypes: config?.causeTypes ?? null,
+  });
+
   const readKnown = (): ReadonlySet<string> | null => {
     if (config === null) {
       return null;
@@ -124,10 +132,7 @@ export function createRules(options: RulesOptions) {
     tx: ReadTx<RulesScope>,
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
-    const known = readKnown();
-
-    const kept = new Set(Object.keys(readPlaceLists()));
-
+    const installed = readInstalled();
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
@@ -150,7 +155,7 @@ export function createRules(options: RulesOptions) {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, known, kept);
+        const issues = collectRuleIssues(read.item.body, installed);
 
         stored.push({
           ...base,
@@ -365,10 +370,7 @@ export function createRules(options: RulesOptions) {
         const stored = await readStoredRules(tx, 'active');
 
         const known = readKnown();
-
-        const listNames = new Set(Object.keys(readPlaceLists()));
-
-        const issues = collectRuleIssues(input.draft.body, known, listNames);
+        const issues = collectRuleIssues(input.draft.body, readInstalled());
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 

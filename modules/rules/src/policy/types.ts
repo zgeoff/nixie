@@ -23,6 +23,10 @@ export interface RulesPolicyConfig {
   // Read each time, because a feature can bring operations while nixie runs.
   readonly operations: () => readonly Pick<Listing, 'operation' | 'effects' | 'content'>[];
 
+  // Every subject type that an installed feature or service declares, so a rule that names another in
+  // its cause gets a warning. Left out, no cause gets one.
+  readonly causeTypes?: ReadonlySet<string>;
+
   // whether another feature brought the operation, such as a connected server's tool
   readonly isBrought: (operation: string) => boolean;
 

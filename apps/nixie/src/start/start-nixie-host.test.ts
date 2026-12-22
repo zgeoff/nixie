@@ -7,6 +7,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { buildNixieFeatures } from './build-nixie-features.ts';
+import { LISTED_ACTORS } from './constants.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
@@ -261,6 +263,64 @@ test('it answers stopped to a check from the moment nixie begins to stop, and on
     during: { kind: 'stopped' },
     after: { kind: 'stopped' },
   });
+});
+
+test('it flags a rule whose cause names a type that nothing installed has, in the list and in the tester', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const body = { name: 'no night jobs', ruling: 'deny' as const, cause: ['tasks.jbo'] };
+
+  await nixie.you.act('rules.change', { kind: 'write', body });
+
+  const listed = await nixie.you.act('rules.list', {});
+
+  const tested = await nixie.you.act('rules.test', {
+    draft: { body },
+    action: {
+      operation: 'notebook.write',
+      actorID: nixie.actors.assistant.id,
+      input: {},
+      impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
+    },
+  });
+
+  invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
+  invariant(tested.kind === 'done', `the rule test ended ${tested.kind}`);
+
+  const issue =
+    'it names the cause tasks.jbo, which nothing installed has, so that name matches no action until something that has it is installed';
+
+  expect({
+    listed: listed.value.find((rule) => rule.body?.name === body.name)?.issues,
+    tested: tested.value.issues,
+  }).toStrictEqual({ listed: [issue], tested: [issue] });
+});
+
+test('it flags no cause type that an installed feature or service has', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const built = buildNixieFeatures(LISTED_ACTORS);
+
+  const cause = [
+    ...built.features,
+    ...built.services.flatMap((service) => ('owner' in service ? [service.owner] : [])),
+  ].flatMap((owner) => Object.keys(owner.subjects).map((subject) => `${owner.name}.${subject}`));
+
+  await nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'every cause', ruling: 'deny', cause },
+  });
+
+  const listed = await nixie.you.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
+
+  expect(cause).toIncludeAllMembers(['devices.session', 'tasks.run', 'threads.thread']);
+  expect(listed.value.find((rule) => rule.body?.name === 'every cause')?.issues).toStrictEqual([]);
 });
 
 test.each(['allow', 'ask', 'deny'] as const)(

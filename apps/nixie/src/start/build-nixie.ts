@@ -1,7 +1,7 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
-import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
+import type { Clock, Feature, HostPlan, IDSource, Service } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
@@ -119,6 +119,7 @@ export function assembleNixie(
 ): Nixie {
   const features = built.features;
   const services = built.services;
+  const causeTypes = collectSubjectTypes(features, services);
 
   return {
     built,
@@ -131,6 +132,7 @@ export function assembleNixie(
         () => parts.zone,
         () => listOperations(features, services),
         {
+          causeTypes,
           isBrought: (operation) =>
             features.some((installed) =>
               (installed.features?.() ?? []).some((brought) =>
@@ -146,4 +148,18 @@ export function assembleNixie(
     scrubText: built.vault.scrubText,
     outbox: { get: () => built.assistant.outbox },
   };
+}
+
+// Every subject type that a feature or a service's owner declares, which a cause may name.
+function collectSubjectTypes(
+  features: readonly Feature[],
+  services: readonly Service[],
+): ReadonlySet<string> {
+  const owners = [...features, ...services.flatMap((service) => service.owner ?? [])];
+
+  return new Set(
+    owners.flatMap((owner) =>
+      Object.keys(owner.subjects).map((subject) => `${owner.name}.${subject}`),
+    ),
+  );
 }
