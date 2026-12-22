@@ -599,5 +599,7 @@ export function openGrokSession(
 }
 
 function getMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+
+  return message.slice(0, 200);
 }
