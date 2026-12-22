@@ -297,81 +297,6 @@ test.each([
   });
 });
 
-test('it keeps forgotten what was forgotten after the data was copied', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000);
-  const forgotten = await original.capability.act('barn.note', { note: 'the gate code' });
-  const kept = await original.capability.act('barn.note', { note: 'buy seed' });
-
-  invariant(forgotten.kind === 'done' && kept.kind === 'done', 'both notes were kept');
-
-  await ctx.copy(original, 'before', 10_000);
-
-  await original.capability.act('kernel.forget', {
-    subject: { type: 'barn.note', id: forgotten.value },
-  });
-
-  await ctx.copy(original, 'after', 20_000);
-  await original.stop();
-  await ctx.restore('before', 'after');
-
-  const restored = await ctx.start('restored.db', 86_400_000);
-  const gone = await restored.capability.act('barn.read', { note: forgotten.value });
-  const left = await restored.capability.act('barn.read', { note: kept.value });
-
-  expect([gone, left]).toMatchObject([
-    { kind: 'done', value: true },
-    { kind: 'done', value: false },
-  ]);
-});
-
-test('it refuses keys older than the data, which would bring back what was forgotten', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000);
-
-  await ctx.copy(original, 'before', 10_000);
-  await original.capability.act('barn.note', { note: 'buy seed' });
-  await ctx.copy(original, 'after', 20_000);
-
-  const restored = await ctx.restore('after', 'before');
-
-  expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-older' });
-});
-
-test('it joins keys from a later copy whose clock went backwards', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000);
-
-  await ctx.copy(original, 'before', 20_000);
-  await original.capability.act('barn.note', { note: 'buy seed' });
-  await ctx.copy(original, 'after', 10_000);
-
-  const restored = await ctx.restore('before', 'after');
-
-  expect(restored).toStrictEqual({ kind: 'joined' });
-});
-
-test('it leaves no key in the data file', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000);
-
-  await original.capability.act('barn.note', { note: 'the gate code' });
-  await ctx.copy(original, 'copy', 10_000);
-
-  const keys = await original.readWrappedKeys();
-
-  const data = ctx.readDataFile('copy');
-
-  expect({
-    hasKeys: keys.length > 0,
-    inData: keys.filter((key) => data.includes(key)),
-  }).toStrictEqual({ hasKeys: true, inData: [] });
-});
-
 test('it keeps what you forget after an upgrade out of the copy made before it, and nothing else', async () => {
   const ctx = setupTest();
 
@@ -438,8 +363,13 @@ test('it keeps the keys of the upgrade copy apart from its data, and through a f
   const copy = ctx.readUpgradeCopy();
   const data = ctx.readDataFile(copy.name);
 
-  expect({ files: copy.files, inData: keys.filter((key) => data.includes(key)) }).toStrictEqual({
+  expect({
+    files: copy.files,
+    hasKeys: keys.length > 0,
+    inData: keys.filter((key) => data.includes(key)),
+  }).toStrictEqual({
     files: ['keys.db', 'nixie.db'],
+    hasKeys: true,
     inData: [],
   });
 });

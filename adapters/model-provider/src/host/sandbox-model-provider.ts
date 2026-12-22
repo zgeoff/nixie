@@ -12,7 +12,7 @@ import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
 import { toPriceableEvent } from './to-priceable-event.ts';
 
-export interface GuestMemory {
+interface GuestMemory {
   readonly limitMiB: number;
 
   // the kill count the sandbox read as it started this guest, so no request waits on a read of its own

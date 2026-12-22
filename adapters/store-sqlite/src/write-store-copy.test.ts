@@ -1,6 +1,14 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DemoTables } from '@heynixie/storage/test-utils';
@@ -81,6 +89,13 @@ async function setupTest() {
       }),
     probeRestored: (file = 'restored.db') => existsSync(join(folder, file)),
 
+    // The permission bits of a copy's folder and of each file in it.
+    readCopyModes: (name: string) => ({
+      folder: (statSync(join(folder, name)).mode & 0o777).toString(8),
+      data: (statSync(join(folder, name, COPY_FILES.data)).mode & 0o777).toString(8),
+      apart: (statSync(join(folder, name, COPY_FILES.apart)).mode & 0o777).toString(8),
+    }),
+
     // A folder with a copy's two file names, each a SQLite file that no copy wrote.
     writeBareCopy: (name: string) => {
       mkdirSync(join(folder, name));
@@ -130,6 +145,20 @@ test('#writeStoreCopy keeps the rows kept apart out of the data file, in the sec
       },
     ],
   });
+});
+
+test('#writeStoreCopy lets only the store user open the copy under a umask that lets others read', async () => {
+  const ctx = await setupTest();
+
+  const umask = process.umask(0o022);
+
+  onTestFinished(() => {
+    process.umask(umask);
+  });
+
+  await ctx.copy('copy', 10_000);
+
+  expect(ctx.readCopyModes('copy')).toStrictEqual({ folder: '700', data: '600', apart: '600' });
 });
 
 test('#restoreStoreCopy joins old data with newer keys, and what they no longer hold stays gone', async () => {
