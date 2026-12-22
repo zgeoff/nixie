@@ -232,6 +232,8 @@ async function setupTest() {
 
       return answered.value;
     },
+    forgetAction: (actionID: string) =>
+      capability.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     answerOnce: (answer: Answer) =>
       capability.act('kernel.answer', answer, { once: 'thread-1/call-1' }),
     readQuestions,
@@ -384,28 +386,85 @@ test('#kernel.answer runs an approval with its edit at an editable field', async
   expect(beds).toStrictEqual(['south']);
 });
 
-test('#kernel.answer refuses an edit the operation schema refuses and runs nothing', async () => {
+test('#kernel.answer records the edited input on the answer and keeps the held input as asked', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask('north');
   const version = await ctx.readVersion(asked.questionID);
 
-  const result = await ctx.answer({
+  await ctx.answer({
     questionID: asked.questionID,
     choice: 'approve',
     seenDescriptionVersion: version,
-    edits: [{ path: ['name'], value: '' }],
+    edits: [{ path: ['name'], value: 'south' }],
   });
 
-  const beds = await ctx.readBedNames();
+  const answered = await ctx.readKindPayloads('kernel.question-answered');
+  const held = await ctx.readActionPayloads(asked.actionID);
 
-  expect({ result, beds }).toStrictEqual({
-    result: {
-      kind: 'invalid-edit',
-      issues: [{ path: ['name'], message: expect.any(String), code: 'too_small' }],
-    },
-    beds: [],
+  expect({ answered, held: held.started }).toMatchObject({
+    answered: [{ kind: 'present', payload: { inputJSON: JSON.stringify({ name: 'south' }) } }],
+    held: { kind: 'present', payload: { input: { name: 'north' } } },
   });
 });
+
+test('#kernel.answer leaves no copy of the action in its question once the action is forgotten', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.ask('north');
+  const version = await ctx.readVersion(asked.questionID);
+
+  await ctx.answer({
+    questionID: asked.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: version,
+    edits: [{ path: ['name'], value: 'south' }],
+  });
+
+  await ctx.forgetAction(asked.actionID);
+
+  const raised = await ctx.readKindPayloads('kernel.question-raised');
+  const answered = await ctx.readKindPayloads('kernel.question-answered');
+
+  expect([...raised, ...answered].map((payload) => payload.kind)).toStrictEqual([
+    'erased',
+    'erased',
+  ]);
+});
+
+test.each([
+  {
+    name: 'a value the operation schema refuses',
+    edits: [{ path: ['name'], value: '' }],
+    issues: [{ path: ['name'], message: expect.any(String), code: 'too_small' }],
+  },
+  {
+    name: 'a field the description does not mark editable',
+    edits: [{ path: ['depth'], value: 1 }],
+    issues: [{ path: ['depth'], message: 'this field can not be edited' }],
+  },
+])(
+  '#kernel.answer refuses an edit of $name, runs nothing and keeps the question open',
+  async (row) => {
+    const ctx = await setupTest();
+    const asked = await ctx.ask('north');
+    const version = await ctx.readVersion(asked.questionID);
+
+    const result = await ctx.answer({
+      questionID: asked.questionID,
+      choice: 'approve',
+      seenDescriptionVersion: version,
+      edits: row.edits,
+    });
+
+    const beds = await ctx.readBedNames();
+    const open = await ctx.readQuestions();
+
+    expect({ result, beds, open: open.map((question) => question.id) }).toStrictEqual({
+      result: { kind: 'invalid-edit', issues: row.issues },
+      beds: [],
+      open: [asked.questionID],
+    });
+  },
+);
 
 test('#kernel.answer answers closed as expired once the expiry worker has expired the question', async () => {
   const ctx = await setupTest();
