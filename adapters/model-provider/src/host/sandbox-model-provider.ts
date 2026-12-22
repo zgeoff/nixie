@@ -10,6 +10,8 @@ import type {
 } from '../types.ts';
 import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
+import { startSandboxWatch } from './start-sandbox-watch.ts';
+import type { SandboxWatch } from './start-sandbox-watch.ts';
 import { toPriceableEvent } from './to-priceable-event.ts';
 
 interface GuestMemory {
@@ -39,9 +41,9 @@ export interface SandboxProviderPlan {
   readonly startGuest: () => Promise<GuestChannel>;
 }
 
-// The production provider: each request runs in a fresh guest, which reads the provider's stream
-// with only the stand-in. The host checks every frame, and stops the guest once the request ends.
-// No wait on the guest outlasts an abort by more than ABORT_WAIT_MS, so a stuck guest holds nothing.
+// The production provider: each request runs in a fresh guest that holds only the stand-in, and the
+// host checks every frame. A stuck guest holds nothing: an abort waits for it at most ABORT_WAIT_MS,
+// and a sandbox that stops answering fails the request.
 export function sandboxModelProvider(plan: SandboxProviderPlan): ModelProvider {
   return {
     stream: (request, signal) => streamPriceable(plan, request, signal),
@@ -92,9 +94,16 @@ async function* streamFromGuest(
 
   const channel = started.value.channel;
 
+  const watch =
+    channel.memory === undefined
+      ? null
+      : startSandboxWatch({ readKills: channel.memory.readKills, clock: plan.clock, signal });
+
   try {
-    yield* readGuestAnswer(channel, { plan, request, signal });
+    yield* readGuestAnswer(channel, { plan, request, signal, watch });
   } finally {
+    watch?.stop();
+
     await stopWithinWait(channel, plan.clock);
   }
 }
@@ -150,10 +159,14 @@ interface GuestRequest {
   readonly plan: SandboxProviderPlan;
   readonly request: ModelRequest;
   readonly signal: AbortSignal;
+
+  // null for a guest whose sandbox can't be asked whether it still works
+  readonly watch: SandboxWatch | null;
 }
 
 const REQUEST_NUMBER = 0;
 const CLOSED_DETAIL = 'the provider guest closed its channel before it answered';
+const LOST_DETAIL = 'the sandbox of the provider guest stopped answering';
 
 // Streams the guest's events until its end frame. On an abort it sends the abort frame without
 // waiting for it to leave, and waits at most ABORT_WAIT_MS for the end frame, whose usage it keeps.
@@ -188,7 +201,10 @@ async function* readGuestAnswer(
     body: guest.request,
   };
 
-  const sent = await resolveBeforeAbort(sendFrame(channel, requestFrame), guest.signal);
+  const cut =
+    guest.watch === null ? guest.signal : AbortSignal.any([guest.signal, guest.watch.lost]);
+
+  const sent = await resolveBeforeAbort(sendFrame(channel, requestFrame), cut);
 
   if (sent.kind === 'value' && !sent.value) {
     yield await resolveMemoryKillEnd(channel, buildGuestFailure(CLOSED_DETAIL), before.value);
@@ -197,14 +213,14 @@ async function* readGuestAnswer(
   }
 
   while (sent.kind === 'value') {
-    const read = await resolveBeforeAbort(reader.read(), guest.signal);
+    const read = await resolveBeforeAbort(reader.read(), cut);
 
     if (read.kind === 'aborted') {
       break;
     }
 
     reader.take();
-
+    guest.watch?.noteFrame();
     const step = pickStep(read.value);
 
     if (step.isGuestFailure) {
@@ -218,6 +234,12 @@ async function* readGuestAnswer(
     if (step.isEnd) {
       return;
     }
+  }
+
+  if (!guest.signal.aborted) {
+    yield buildGuestFailure(LOST_DETAIL);
+
+    return;
   }
 
   yield await readAbortEnd(channel, reader, guest.plan.clock);
