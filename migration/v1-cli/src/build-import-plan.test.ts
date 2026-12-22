@@ -734,6 +734,31 @@ test('it refuses the assistant the forget of a note that a converted v1 deny nam
   expect(forgotten).toMatchObject({ kind: 'denied' });
 });
 
+test.each([
+  { outcome: 'ask', result: 'asked' },
+  { outcome: 'deny', result: 'denied' },
+])(
+  "it answers $result to the assistant's cancel of a reminder that a converted v1 $outcome names",
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.retireRule('ask-schedules');
+
+    const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
+
+    invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+
+    await ctx.writeV1Rules(
+      [{ id: 'cancels', outcome: row.outcome, tools: ['reminder.cancel'] }],
+      [],
+    );
+
+    const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
+
+    expect(cancelled).toMatchObject({ kind: row.result });
+  },
+);
+
 test('it lets the host issue the first code on an imported store that nobody signed in to', async () => {
   const ctx = await setupTest();
   const issued = await ctx.issueOperatorCode();

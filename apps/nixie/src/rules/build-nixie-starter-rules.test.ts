@@ -861,6 +861,8 @@ test('it erases the note once you approve the forget', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote('Garlic');
 
+  await ctx.writeNote('Shed');
+
   invariant(note.kind === 'done', `the note write ended ${note.kind}`);
 
   await ctx.actAsAssistant('notebook.forget', {
@@ -876,7 +878,7 @@ test('it erases the note once you approve the forget', async () => {
       kind: 'done',
       value: { kind: 'answered', result: { kind: 'done', value: { kind: 'forgotten' } } },
     },
-    notes: { kind: 'done', value: [] },
+    notes: { kind: 'done', value: [{ title: 'Shed' }] },
   });
 });
 
