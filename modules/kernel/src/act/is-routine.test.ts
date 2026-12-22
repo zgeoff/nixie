@@ -75,7 +75,7 @@ test.each([
     widensAccess: false,
   };
 
-  const judged = { kind: 'ruled', ruling, atMs: 0, impact } as const;
+  const judged = { kind: 'ruled', ruling, isFault: false, atMs: 0, impact } as const;
 
   expect(
     isRoutine({ inspection: row.inspection, once: row.once }, judged, row.isLook),

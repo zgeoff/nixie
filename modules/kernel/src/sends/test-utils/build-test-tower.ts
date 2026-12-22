@@ -10,12 +10,22 @@ export interface Belfry {
   isBellUp: boolean;
   basis: string;
   ring: (tune: string, signal: AbortSignal) => Promise<string>;
+
+  // Runs in the bell's impact, so a throw here is an impact that fails.
+  weigh?: () => void;
+
+  // The one tune the bell's input takes now, for an input that a later version of the bell refuses.
+  onlyTune?: string;
 }
 
 // A feature that brings a bell, whose ring is a send, while the test keeps it up, so the bell's
 // operation comes and goes as one a connected server brings would.
 export function buildTestTower(belfry: Belfry) {
-  const kit = defineFeature()({ name: 'tower', subjects: {}, migrations: [] });
+  const kit = defineFeature()({
+    name: 'tower',
+    subjects: { visit: { shortIDPrefix: 'vis' } },
+    migrations: [],
+  });
 
   return kit.feature({
     operations: {},
@@ -31,14 +41,20 @@ function buildBell(belfry: Belfry): Feature {
 
   const ring = kit.operation({
     description: 'Rings a tune on the bell.',
-    input: TUNE,
-    output: z.string(),
-    impact: () => ({
-      changesData: false,
-      undoable: false,
-      destinations: [{ kind: 'host', id: 'bell.test' }],
-      widensAccess: false,
+    input: z.object({
+      tune: z.string().refine((tune) => belfry.onlyTune === undefined || belfry.onlyTune === tune),
     }),
+    output: z.string(),
+    impact: () => {
+      belfry.weigh?.();
+
+      return {
+        changesData: false,
+        undoable: false,
+        destinations: [{ kind: 'host', id: 'bell.test' }],
+        widensAccess: false,
+      };
+    },
     describe: (input) => ({
       sentence: `Ring the ${input.tune} tune.`,
       fields: [{ label: 'Tune', value: input.tune }],

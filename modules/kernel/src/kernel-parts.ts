@@ -343,6 +343,10 @@ export interface PolicyCheckRequest {
   readonly destination?: Destination;
 }
 
+// A ruling, or why the policy can't be asked: the action's input is gone or no longer parses, which
+// no wait can mend.
+export type PolicyCheck = Ruling | { readonly kind: 'unusable-input'; readonly reason: string };
+
 export interface TouchedSubjects {
   readonly reads: SubjectRef[];
   readonly writes: SubjectRef[];
@@ -371,7 +375,7 @@ export interface Actions {
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
   ) => Promise<ActionResult>;
-  readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<Ruling>;
+  readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
   readonly readAction: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,

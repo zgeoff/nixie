@@ -126,6 +126,13 @@ export interface WaitMarks {
   readonly signal: AbortSignal;
 }
 
+// The policy broke, so nobody ruled. It refuses a new action and an answer as a deny does, and makes
+// a send wait.
+export interface PolicyFault {
+  readonly kind: 'fault';
+  readonly reason: string;
+}
+
 export interface ActDeps {
   readonly context: KernelContext;
   readonly parts: KernelParts;

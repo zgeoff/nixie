@@ -4,9 +4,9 @@ import type { SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
 import type { ClaimedAttempt } from './write-claim.ts';
 
-// Asks the policy whether a running attempt may contact a place it found, and records the ruling
-// with the action. The user approved the action before anyone knew of this place, so the check
-// carries no answer, and the policy rules on the place as if nobody had been asked.
+// Asks the policy whether a running attempt may contact a place it found, and records the ruling.
+// The user approved the action before anyone knew of this place, so the check carries no answer. A
+// fault throws into the attempt, whose outcome is then unknown.
 export async function writeDestinationCheck(
   deps: SendsDeps,
   claim: ClaimedAttempt,
@@ -32,5 +32,8 @@ export async function writeDestinationCheck(
     });
   });
 
-  return { kind: ruling.kind, reason: ruling.reason.text };
+  // The action was forgotten while the attempt was out, so nothing can allow another place.
+  return ruling.kind === 'unusable-input'
+    ? { kind: 'deny', reason: ruling.reason }
+    : { kind: ruling.kind, reason: ruling.reason.text };
 }

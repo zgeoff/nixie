@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 
 async function setupTest() {
   const requests: { key: string | null; text: string }[] = [];
@@ -64,7 +65,16 @@ async function setupTest() {
 
   const post = kit.feature({ operations: { 'post.deliver': deliver } });
 
-  const testHost = await startTestHost({ features: [post] });
+  // Whether the policy breaks now before each attempt. It allows everything else.
+  const policy = { isBroken: false };
+
+  const testHost = await startTestHost({
+    features: [post],
+    policy: (_wired, input) =>
+      policy.isBroken && input.check.kind === 'attempt'
+        ? Promise.reject(new Error('the rules table was busy'))
+        : Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } }),
+  });
 
   // After the host's own stop, so the host aborts its attempts before the service goes.
   onTestFinished(async () => {
@@ -80,6 +90,7 @@ async function setupTest() {
 
   return {
     ...testHost,
+    policy,
     requests,
     post: (text: string, waitForOutcomeMs: number) =>
       owner.act('post.deliver', { text }, { waitForOutcomeMs }),
@@ -192,5 +203,35 @@ test('it asks the owner at once when the retry delay would land past the key win
     nextAttemptAtMs: null,
     requests: 1,
     questions: [{ reason: 'unknown-send', send_id: send.send_id, state: 'open' }],
+  });
+});
+
+test('it asks the owner once the key window closes on a retry that waits for a broken policy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.post('north', 0);
+  await ctx.requestArrived(1);
+
+  ctx.policy.isBroken = true;
+
+  ctx.reply(500);
+
+  await ctx.sendReaches({ state: 'queued', attempts: 1, next_attempt_at_ms: 30_000 });
+
+  await waitForQuiet();
+
+  ctx.clock.advance(30_000);
+
+  await waitForQuiet();
+
+  const waiting = await ctx.readSend();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+
+  expect({ waited: waiting.state, requests: ctx.requests.length }).toStrictEqual({
+    waited: 'queued',
+    requests: 1,
   });
 });

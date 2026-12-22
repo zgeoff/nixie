@@ -1,5 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import { describeError } from '../../act/describe-error.ts';
+import { PolicyFaultError } from '../../act/policy-fault-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
@@ -7,6 +8,7 @@ import type { ActionID, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from '../constants.ts';
+import { pickFaultRetryAt } from '../decide/pick-fault-retry-at.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
@@ -27,6 +29,9 @@ export interface SendWorker {
 export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const running = new Map<string, Promise<void>>();
   const backoffUntilMs = new Map<string, number>();
+
+  // How often in a row the policy broke on each send. A restart forgets it, and asks again at once.
+  const policyFaults = new Map<string, number>();
   const stopping = new AbortController();
 
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
@@ -135,8 +140,18 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       await (row.state === 'unknown' ? runProbe(row) : runAttempt(row.send_id));
 
       backoffUntilMs.delete(row.send_id);
-    } catch {
-      backoffUntilMs.set(row.send_id, deps.context.clock.now() + failedWorkBackoffMs);
+      policyFaults.delete(row.send_id);
+    } catch (error) {
+      const nowMs = deps.context.clock.now();
+
+      if (error instanceof PolicyFaultError) {
+        const faults = (policyFaults.get(row.send_id) ?? 0) + 1;
+
+        policyFaults.set(row.send_id, faults);
+        backoffUntilMs.set(row.send_id, pickFaultRetryAt(nowMs, faults));
+      } else {
+        backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
+      }
     } finally {
       running.delete(row.send_id);
       deps.wake();

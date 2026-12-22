@@ -37,7 +37,8 @@ export interface ClaimedAttempt {
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
-// when the send is no longer due, is held, has ended, or waits on the owner.
+// when the send is no longer due, is held, has ended, or waits on the owner. Throws, which leaves the
+// send queued as it was, when a stop or a fault kept the policy from ruling.
 export async function writeClaim(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -118,6 +119,17 @@ export async function writeClaim(
       answeredAtMs: row.answered_at_ms,
     },
   });
+
+  if (ruling.kind === 'unusable-input') {
+    await (hasOnlyRefusals(row)
+      ? writeSendOutcome(ktx, deps, row, {
+          kind: 'failed',
+          reason: `${ruling.reason}, so nothing was sent`,
+        })
+      : writeUnknownForOwner(ktx, deps, row, 'intent-missing'));
+
+    return null;
+  }
 
   const step = pickAttemptCheckStep(ruling.kind, {
     askedAtMs: row.asked_at_ms,
