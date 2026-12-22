@@ -14,9 +14,9 @@ new feature a row in the distribution's capabilities table that names who may ca
 it only once you add a screen for it.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
-A port is a function that a feature or the core tier declares and another feature or an adapter
-implements, such as a sandbox. The policy rules on each call, and the standard distribution builds
-it from the user's rules. When a capability names the work it was made for, such as a task run,
+A port is a function that one part of nixie calls on another, not as an operation. The policy rules
+on each operation call, and the standard distribution builds it from the user's rules. When a
+capability names the work it was made for, such as a task run,
 [a rejection lasts as long as that work](../decisions/0062-the-kernel-holds-mechanism.md#decision).
 
 ## Layers
@@ -214,15 +214,15 @@ To install the feature:
 
 Keep each feature free of every other feature, which the [boundary checks](code-layout.md#edges)
 enforce. When a feature needs another's help, it declares the port it needs in its own types, and
-the distribution passes an implementation in. Make a port that writes with `kit.port`. It runs in
+the distribution passes an implementation in. Use `kit.port` to make a port that writes. It runs in
 the caller's transaction and appends only the implementing feature's own events, which that
 feature's projection turns into its own tables. When the implementation returns `declined`, the
 kernel rolls back only those writes and hands the declined value to the caller.
 
 To bring outside input into a feature that has no operation for it, give the feature a write port,
-and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
-and records no action, so no capability and no model tool reaches it. For a read that leaves no
-action, such as a session check, call a read port through `host.readPorts`.
+and call it from the distribution through `host.writePorts`. That call runs in one transaction and
+records no action, so no capability or model tool can make it. For a read that leaves no action,
+such as a session check, make a port with `kit.readPort` and call it through `host.readPorts`.
 
 To send a message to another feature's thread, such as a reminder into the conversation, list
 `threads.messages.use` from `@heynixie/threads` in the feature's `uses`. Call its `deliver` in the
