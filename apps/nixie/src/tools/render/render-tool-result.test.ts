@@ -109,6 +109,57 @@ test.each<[string, ActionResult, string, boolean]>([
     true,
   ],
   [
+    'asked because no rule allows it, beside an allow rule whose condition failed',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: {
+        text: 'no rule allows garden.prune',
+        credits: [],
+        detail: {
+          held: { by: 'no-rule', effects: ['garden.prune'] },
+          conditionErrors: [
+            { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+          ],
+        },
+      },
+    },
+    "Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because no allow rule matched. The call's effects are garden.prune.\nThe rule `spring` could not check its condition (no_such_key). The call omitted `season`.",
+    false,
+  ],
+  [
+    'asked for a reason of its own, beside a rule whose condition failed',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: {
+        text: 'it widens access, so it always asks',
+        credits: [],
+        detail: { conditionErrors: [{ rule: 'spring', ruling: 'ask', code: 'not_bool' }] },
+      },
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because it widens access, so it always asks.\nThe condition of the rule `spring` failed with the error not_bool.',
+    false,
+  ],
+  [
+    'denied, beside a rule whose condition failed',
+    {
+      kind: 'denied',
+      actionID: toTagged<ActionID>('a1'),
+      reason: {
+        text: 'no digging after dark',
+        credits: [],
+        detail: { conditionErrors: [{ rule: 'dusk', ruling: 'deny', code: 'no_such_overload' }] },
+      },
+    },
+    "The owner's rules refuse this call: no digging after dark\nThe condition of the rule `dusk` failed with the error no_such_overload.",
+    true,
+  ],
+  [
     'rejected',
     { kind: 'rejected', actionID: toTagged<ActionID>('a1'), byActorID: 'owner' },
     'This call was rejected by the owner, so it did not run.',

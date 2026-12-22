@@ -73,6 +73,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     readZone: () => 'Australia/Sydney',
     readCarriedJob: () => carried.job,
     readLastOwnerMessageAtMs: () => Promise.resolve(null),
+    renderOutsideText: (text) => text,
     priceAnswer: () => Promise.resolve(null),
     hasPrices: () => Promise.resolve(false),
   });

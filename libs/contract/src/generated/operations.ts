@@ -4254,6 +4254,7 @@ export interface Operations {
           readonly kind: 'unknown-tools';
           readonly unknown: readonly string[];
           readonly available: readonly string[];
+          readonly sentence: string;
         }
       | {
           readonly kind: 'in-the-past';
@@ -4342,6 +4343,7 @@ export interface Operations {
           readonly kind: 'unknown-tools';
           readonly unknown: readonly string[];
           readonly available: readonly string[];
+          readonly sentence: string;
         }
       | {
           readonly kind: 'hop-limit';

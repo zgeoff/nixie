@@ -6,12 +6,30 @@ import { findRuleOffer } from './find-rule-offer.ts';
 test.each<[string, unknown, RuleOffer | null]>([
   [
     'a rule to allow',
+    {
+      always: { name: 'always garden.prune', ruling: 'allow' },
+      alwaysWords: '**Allow** `garden.prune`.',
+    },
+    {
+      rule: { name: 'always garden.prune', ruling: 'allow' },
+      words: '**Allow** `garden.prune`.',
+    },
+  ],
+  [
+    'a rule to allow and no words for it',
     { always: { name: 'always garden.prune', ruling: 'allow' } },
-    { name: 'always garden.prune', ruling: 'allow' },
+    null,
   ],
   ['no detail', undefined, null],
   ['a detail of another kind', { needs: 'presence' }, null],
-  ['a rule to deny', { always: { name: 'never garden.prune', ruling: 'deny' } }, null],
+  [
+    'a rule to deny',
+    {
+      always: { name: 'never garden.prune', ruling: 'deny' },
+      alwaysWords: '**Deny** `garden.prune`.',
+    },
+    null,
+  ],
 ])('it finds the rule to save in a ruling with %s', (_name, detail, expected) => {
   const question = buildMockQuestion({
     reason: {
@@ -32,7 +50,10 @@ test('it offers no rule once the user edited the card', () => {
       reason: {
         text: 'no rule',
         credits: [],
-        detail: { always: { name: 'always garden.water', ruling: 'allow' } },
+        detail: {
+          always: { name: 'always garden.water', ruling: 'allow' },
+          alwaysWords: '**Allow** `garden.water`.',
+        },
       },
     },
   });

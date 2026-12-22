@@ -77,6 +77,10 @@ export interface WebModule {
   // answer credits, as a noun phrase: the task “Seed order”.
   readonly subjects?: SubjectNamer;
 
+  // The operations of this module's feature that erase the user's text for good. The card that asks
+  // about one says that backups made before it keep the text.
+  readonly erasingOperations?: readonly OperationName[];
+
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 

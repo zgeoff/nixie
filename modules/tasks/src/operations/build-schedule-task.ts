@@ -23,6 +23,7 @@ import type { CarriedJob, JobTiming, TaskTool, TasksScope, Timers } from '../typ
 import { pickReach } from './build-start-task.ts';
 import type { StartPorts } from './build-start-task.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
+import { refuseUnknownTools, unknownToolsRefusal } from './refuse-unknown-tools.ts';
 
 const scheduled = z.object({
   kind: z.literal('scheduled'),
@@ -35,11 +36,10 @@ const scheduled = z.object({
   sentence: z.string().optional(),
 });
 
-const toolNames = z.array(z.string());
 const meterName = z.enum(['turns', 'dollars']);
 
 const scheduleRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('unknown-tools'), unknown: toolNames, available: toolNames }),
+  unknownToolsRefusal,
   z.object({ kind: z.literal('in-the-past'), nowMs: field.time() }),
   z.object({
     kind: z.literal('refused'),
@@ -85,6 +85,13 @@ export function buildScheduleTask(
     content: ['name', 'brief'],
     output: scheduled,
     refusal: scheduleRefusal,
+    check: (input) => {
+      const picked = pickTaskTools(input.tools ?? available, grantable);
+
+      return picked.kind === 'unknown-tools'
+        ? refuseUnknownTools(picked.unknown, available)
+        : undefined;
+    },
     impact: () => CHANGES_TASKS,
     describe: (input) => ({
       sentence: 'Schedule a task',
@@ -101,7 +108,7 @@ export function buildScheduleTask(
       const picked = pickTaskTools(input.tools ?? available, grantable);
 
       if (picked.kind === 'unknown-tools') {
-        return refuse({ kind: 'unknown-tools', unknown: [...picked.unknown], available });
+        return refuseUnknownTools(picked.unknown, available);
       }
 
       const nameDigest = tx.fingerprint(input.name);

@@ -1,9 +1,8 @@
 import { match } from 'ts-pattern';
-import type { RuleMatch, RuledAction, RulingKind, StoredRule } from '../types.ts';
+import type { ConditionError, RuleMatch, RuledAction, RulingKind, StoredRule } from '../types.ts';
+import { findConditionError } from './find-condition-error.ts';
 import type { MatchContext } from './match-rule.ts';
 import { matchRule } from './match-rule.ts';
-
-const MISSING_RATE_TEXT = 'nixie has no exchange rate today, so it does not know what it costs';
 
 type HeldBy =
   | { readonly by: 'ask-rule'; readonly rule: string }
@@ -17,6 +16,9 @@ export interface RulesRuling {
 
   // why an ask held the action, by the rule's name, for the words a client puts on it
   readonly held?: HeldBy;
+
+  // each rule that might have applied and whose condition failed, left out when none did
+  readonly conditionErrors?: readonly ConditionError[];
 }
 
 // The fixed order, whatever the rules' names or read order: a matching deny refuses; then a rule
@@ -27,10 +29,29 @@ export function pickRuling(
   action: RuledAction,
   toContext: (rule: StoredRule) => MatchContext,
 ): RulesRuling {
-  const matched = rules
-    .toSorted((left, right) => (left.item.id < right.item.id ? -1 : 1))
-    .map((rule) => ({ rule, result: pickMatch(rule, action, toContext) }));
+  const sorted = rules.toSorted((left, right) => (left.item.id < right.item.id ? -1 : 1));
 
+  const conditionErrors = sorted.flatMap((rule) =>
+    rule.body === null ? [] : (findConditionError(rule.body, action, toContext(rule)) ?? []),
+  );
+
+  return {
+    ...pickDecision(
+      sorted.map((rule) => ({ rule, result: pickMatch(rule, action, toContext) })),
+      action,
+    ),
+    ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
+  };
+}
+
+interface Matched {
+  readonly rule: StoredRule;
+  readonly result: RuleMatch;
+}
+
+const MISSING_RATE_TEXT = 'nixie has no exchange rate today, so it does not know what it costs';
+
+function pickDecision(matched: readonly Matched[], action: RuledAction): RulesRuling {
   const denied = matched.filter(
     (entry) => entry.rule.body?.ruling === 'deny' && entry.result === 'match',
   );
@@ -71,19 +92,6 @@ export function pickRuling(
     credits: [],
     held: { by: 'no-rule' },
   };
-}
-
-function pickMatch(
-  rule: StoredRule,
-  action: RuledAction,
-  toContext: (rule: StoredRule) => MatchContext,
-): RuleMatch {
-  return rule.body === null ? 'error' : matchRule(rule.body, action, toContext(rule));
-}
-
-interface Matched {
-  readonly rule: StoredRule;
-  readonly result: RuleMatch;
 }
 
 function buildRuling(kind: RulingKind, entries: readonly Matched[], operation: string) {
@@ -133,4 +141,12 @@ function pickHeldBy(asked: readonly Matched[]): HeldBy | null {
   return failed === undefined || failed === null
     ? null
     : { by: 'condition-error', rule: failed.name };
+}
+
+function pickMatch(
+  rule: StoredRule,
+  action: RuledAction,
+  toContext: (rule: StoredRule) => MatchContext,
+): RuleMatch {
+  return rule.body === null ? 'error' : matchRule(rule.body, action, toContext(rule));
 }

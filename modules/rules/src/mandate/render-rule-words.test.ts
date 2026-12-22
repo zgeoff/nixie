@@ -61,6 +61,29 @@ test.each<[string, WordedRule, string]>([
     '**Ask** before any action when `subject` is `self` and `count` is above 3.',
   ],
   [
+    'a value that holds a backtick, fenced so that it reads as one value',
+    { ruling: 'allow', checks: [{ arg: 'title', op: 'eq', value: 'peas` or `beans' }] },
+    '**Allow** any action when `title` is `` peas` or `beans ``.',
+  ],
+  [
+    'one empty value',
+    { ruling: 'allow', effects: ['garden.move'], checks: [{ arg: 'tag', op: 'eq', value: '' }] },
+    '**Allow** `garden.move` when `tag` is empty.',
+  ],
+  [
+    'two empty values around a third, so that no value reads as part of another',
+    {
+      ruling: 'allow',
+      effects: ['garden.move'],
+      checks: [
+        { arg: 'from', op: 'eq', value: '' },
+        { arg: 'to', op: 'eq', value: 'shed' },
+        { arg: 'tag', op: 'in', value: ['', 'spring'] },
+      ],
+    },
+    '**Allow** `garden.move` when `from` is empty, `to` is `shed` and `tag` is empty or `spring`.',
+  ],
+  [
     'an end, a condition and an except block',
     {
       ruling: 'allow',

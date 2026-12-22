@@ -7,6 +7,7 @@ import { runAct } from '../../system/act/run-act.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatTaskState, isStoppable } from './format-task-state.ts';
 
@@ -92,7 +93,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
       <span className={pageStyles.muted}>
         Started <ShownTime atMs={task.createdAtMs} /> · {formatTaskState(task.state)}
       </span>
-      {task.report === null ? null : <p>{task.report}</p>}
+      {task.report === null ? null : <p>{formatOutsideText(task.report)}</p>}
       {canStop && !isOpen ? (
         <button
           className={pageStyles.button}

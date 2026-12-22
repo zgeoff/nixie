@@ -3,15 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { conversationModule } from './features/conversation/conversation-module.ts';
-import { filesModule } from './features/files/files-module.ts';
-import { memoryModule } from './features/memory/memory-module.tsx';
-import { notebookModule } from './features/notebook/notebook-module.tsx';
-import { remindersModule } from './features/reminders/reminders-module.ts';
-import { rulesModule } from './features/rules/rules-module.tsx';
-import { tasksModule } from './features/tasks/tasks-module.ts';
 import { buildBrowserClient } from './system/client/build-browser-client.ts';
-import type { WebModule } from './system/modules/types.ts';
 import { EnrolForm } from './system/session/enrol-form.tsx';
 import { SessionWait } from './system/session/session-wait.tsx';
 import { useSession } from './system/session/use-session.ts';
@@ -20,17 +12,7 @@ import { SignedInApp } from './system/shell/signed-in-app.tsx';
 import { themeStorageKey } from './system/theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './system/theme/update-document-theme.ts';
 import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
-
-// The content modules this build includes, in the order the bar lists them.
-const modules: readonly WebModule[] = [
-  conversationModule,
-  filesModule,
-  notebookModule,
-  remindersModule,
-  tasksModule,
-  memoryModule,
-  rulesModule,
-];
+import { webModules } from './web-modules.ts';
 
 updateDocumentTheme(themeStorageKey);
 
@@ -64,7 +46,7 @@ function App(): ReactNode {
       <SignedInApp
         client={client}
         key={signedIn.generation}
-        modules={modules}
+        modules={webModules}
         now={readNow}
         onSignedOut={session.markSignedOut}
         you={signedIn.you}

@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MatchFields, RuleCheck, RulingKind } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
+import { renderCodeSpan } from './render-code-span.ts';
 
 export interface WordedRule extends MatchFields {
   readonly ruling: RulingKind;
@@ -21,7 +22,9 @@ export function renderRuleWords(rule: WordedRule, zone: string): string {
     .exhaustive();
 
   const subject =
-    rule.effects === undefined ? 'any action' : joinOr(rule.effects.map((effect) => code(effect)));
+    rule.effects === undefined
+      ? 'any action'
+      : joinOr(rule.effects.map((effect) => renderCodeSpan(effect)));
 
   const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow);
   const when = phrases.length === 0 ? '' : ` when ${joinAnd(phrases)}`;
@@ -51,10 +54,6 @@ function joinList(items: readonly string[], word: string): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} ${word} ${last}`;
 }
 
-function code(text: string): string {
-  return `\`${text}\``;
-}
-
 function collectPhrases(fields: MatchFields, isAllow: boolean): readonly string[] {
   const impact = fields.impact;
 
@@ -76,22 +75,22 @@ function collectPhrases(fields: MatchFields, isAllow: boolean): readonly string[
     ...(impact?.price?.over === undefined ? [] : [`it costs over $${impact.price.over}`]),
     ...(fields.cause === undefined
       ? []
-      : [`its cause is a ${joinOr(fields.cause.map((type) => code(type)))}`]),
+      : [`its cause is a ${joinOr(fields.cause.map((type) => renderCodeSpan(type)))}`]),
     ...(fields.subjects === undefined
       ? []
       : [
-          `its cause is ${joinOr(fields.subjects.map((subject) => code(`${subject.type} ${subject.id}`)))}`,
+          `its cause is ${joinOr(fields.subjects.map((subject) => renderCodeSpan(`${subject.type} ${subject.id}`)))}`,
         ]),
     ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow)]),
     ...(fields.actors === undefined
       ? []
-      : [`the actor is ${joinOr(fields.actors.map((actor) => code(actor)))}`]),
+      : [`the actor is ${joinOr(fields.actors.map((actor) => renderCodeSpan(actor)))}`]),
     ...(fields.checks ?? []).map((check) => renderCheck(check)),
   ];
 }
 
 function renderEffects(effects: readonly string[], isAllow: boolean): string {
-  const listed = joinOr(effects.map((effect) => code(effect)));
+  const listed = joinOr(effects.map((effect) => renderCodeSpan(effect)));
 
   return isAllow ? `every effect it has is ${listed}` : `it has the effect ${listed}`;
 }
@@ -107,7 +106,7 @@ function renderDestinations(destinations: Destinations, isAllow: boolean): strin
     destinations.map((destination) =>
       destination.in === undefined
         ? `any ${destination.kind}`
-        : `${destination.kind} ${joinOr(destination.in.map((place) => code(place)))}`,
+        : `${destination.kind} ${joinOr(destination.in.map((place) => renderCodeSpan(place)))}`,
     ),
   );
 
@@ -118,8 +117,8 @@ function renderUses(uses: NonNullable<MatchFields['uses']>, isAllow: boolean): s
   const listed = joinOr(
     uses.map((used) =>
       used.in === undefined
-        ? `any ${code(used.type)}`
-        : `${code(used.type)} ${joinOr(used.in.map((id) => code(id)))}`,
+        ? `any ${renderCodeSpan(used.type)}`
+        : `${renderCodeSpan(used.type)} ${joinOr(used.in.map((id) => renderCodeSpan(id)))}`,
     ),
   );
 
@@ -127,15 +126,15 @@ function renderUses(uses: NonNullable<MatchFields['uses']>, isAllow: boolean): s
 }
 
 function renderCheck(check: RuleCheck): string {
-  const arg = code(check.arg);
+  const arg = renderCodeSpan(check.arg);
 
   return match(check)
-    .with({ op: 'eq' }, (eq) => `${arg} is ${code(String(eq.value))}`)
+    .with({ op: 'eq' }, (eq) => `${arg} is ${renderCodeSpan(String(eq.value))}`)
     .with(
       { op: 'in' },
-      (within) => `${arg} is ${joinOr(within.value.map((value) => code(String(value))))}`,
+      (within) => `${arg} is ${joinOr(within.value.map((value) => renderCodeSpan(String(value))))}`,
     )
-    .with({ op: 'matches' }, (pattern) => `${arg} matches ${code(pattern.value)}`)
+    .with({ op: 'matches' }, (pattern) => `${arg} matches ${renderCodeSpan(pattern.value)}`)
     .with({ op: 'lt' }, (below) => `${arg} is below ${below.value}`)
     .with({ op: 'gt' }, (above) => `${arg} is above ${above.value}`)
     .exhaustive();

@@ -53,6 +53,16 @@ export interface ReplyItem {
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
+// Why a turn failed, for a thread that words its own failures.
+export interface TurnFailure {
+  // The loop's own sentence, with no advice to write again.
+  readonly text: string;
+
+  // The provider's own words for the last request that failed, which come from outside nixie, or null
+  // when none are left or the text already gives them.
+  readonly lastError: string | null;
+}
+
 export interface TurnEnded {
   readonly turnID: string;
   readonly outcome: TurnOutcome;
@@ -133,6 +143,10 @@ export interface Thread {
   // What the thread's turns act for, such as a task's run, as a token. A turn opened under one
   // scope ends as interrupted once the thread lists another, so it never acts for the next one.
   readonly scopeID?: string;
+
+  // The reply a failed turn delivers, for a thread whose reader can't retry by writing again, such as a
+  // task's. Left out, the loop says how to retry.
+  readonly renderFailure?: (failure: TurnFailure) => string;
 
   // Runs in the transaction that records the turn's end, after any final reply.
   readonly turnEnded?: WiredPort<[end: TurnEnded], void>;

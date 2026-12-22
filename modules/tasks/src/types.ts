@@ -122,6 +122,10 @@ export interface TasksOptions {
   // loop's own.
   readonly system?: RenderTaskSystem;
 
+  // Marks text from outside nixie, such as a provider's error in a failed task's report, so the model
+  // never reads it as nixie's own words.
+  readonly renderOutsideText: (text: string) => string;
+
   // The owner's IANA zone, read on each use, so a schedule in the owner's zone follows a change.
   readonly readZone: () => string;
 

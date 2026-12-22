@@ -1,9 +1,18 @@
 import { match } from 'ts-pattern';
 import type { FailureReason } from './pick-step.ts';
 
-// What the owner reads in the conversation when a turn fails, with how to get past it. outOfMemory says
-// that a memory kill ended the turn's last request, or is null when none did.
-export function renderTurnFailure(reason: FailureReason, outOfMemory: string | null): string {
+export interface TurnFailureFacts {
+  // Says that a memory kill ended the turn's last request, or is null when none did.
+  readonly outOfMemory: string | null;
+
+  // Whether the reader can retry by writing to the thread again, which the text then says.
+  readonly canWriteAgain: boolean;
+}
+
+// What the reader of a thread is told when a turn fails, with how to get past it.
+export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts): string {
+  const retry = facts.canWriteAgain ? ' Write again to retry.' : '';
+
   return match(reason)
     .returnType<string>()
     .with(
@@ -14,34 +23,36 @@ export function renderTurnFailure(reason: FailureReason, outOfMemory: string | n
     .with(
       { kind: 'unanswered' },
       (unanswered) =>
-        `nixie could not answer: ${outOfMemory ?? `the model did not answer ${unanswered.count} requests in a row`}. Write again to retry.`,
+        `nixie could not answer: ${facts.outOfMemory ?? `the model did not answer ${unanswered.count} requests in a row`}.${retry}`,
     )
-    .with({ kind: 'model' }, (model) => renderModelFailure(model.error))
+    .with({ kind: 'model' }, (model) => renderModelFailure(model.error, facts.canWriteAgain))
     .exhaustive();
 }
 
-function renderModelFailure(error: string): string {
+function renderModelFailure(error: string, canWriteAgain: boolean): string {
+  const retry = canWriteAgain ? ' Write again to retry.' : '';
+  const afterFix = canWriteAgain ? ', then write again' : '';
+
   return match(error)
     .returnType<string>()
     .with(
       'auth',
       () =>
-        'nixie could not answer: the model provider refused the credential. Check the model key, then write again.',
+        `nixie could not answer: the model provider refused the credential. Check the model key${afterFix}.`,
     )
     .with(
       'billing',
       'quota',
       'account',
       () =>
-        'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
+        `nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account${afterFix}.`,
     )
     .with(
       'model_not_found',
       () =>
-        'nixie could not answer: the model provider has no such model. Check the configured model, then write again.',
+        `nixie could not answer: the model provider has no such model. Check the configured model${afterFix}.`,
     )
     .otherwise(
-      () =>
-        `nixie could not answer: the model provider refused the request (${error}). Write again to retry.`,
+      () => `nixie could not answer: the model provider refused the request (${error}).${retry}`,
     );
 }

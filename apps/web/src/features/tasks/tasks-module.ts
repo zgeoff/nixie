@@ -11,5 +11,6 @@ export const tasksModule: WebModule = {
     createRoute({ getParentRoute: () => root, path: '/tasks', component: TasksPage }),
   ],
   watches: [{ eventKindPrefix: 'tasks.', operations: ['tasks.list'] }],
+  erasingOperations: ['tasks.forget', 'tasks.forget-job'],
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
 };

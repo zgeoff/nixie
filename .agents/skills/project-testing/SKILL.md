@@ -3,9 +3,10 @@ name: project-testing
 description:
   "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
   test preload does to requests and temp folders; how to test a feature or core-tier code on a real
-  SQLite store; when to crash, restart or really kill a host; how to start nixie from a copied
-  installed store; how to wait on the model and on workers that wake on a commit; and the boundary
-  proofs. Load it beside testing before you design, write, run or review a nixie test."
+  SQLite store; when to crash, restart or really kill a host; how to test a web client screen; how
+  to start nixie from a copied installed store; how to wait on the model and on workers that wake on
+  a commit; and the boundary proofs. Load it beside testing before you design, write, run or review
+  a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -15,6 +16,7 @@ metadata:
 ## References
 
 - [The e2e lane](./references/e2e-lane.md): a test that kills nixie.
+- [Web screens](./references/web-screens.md): a screen test, or a new preload.
 
 ## Facts
 
@@ -61,8 +63,8 @@ metadata:
   [the code image](../../../guests/code/Dockerfile).
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
   the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
-- Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
-  package lacks them.
+- Run each test command from the repo root, because only the root
+  [`package.json`](../../../package.json) has the `test*` scripts.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
   test preload refuses a bare `bun test` that names no test file, because the host may have little
   memory. rig runs only files that git tracks, so `git add` a new test file first.

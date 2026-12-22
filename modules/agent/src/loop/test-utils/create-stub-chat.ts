@@ -74,6 +74,9 @@ export interface ThreadExtras {
   // Answers each request's end the loop hands the thread, as a task's limits would.
   readonly requestEnded?: (end: RequestEnded) => RequestVerdict;
 
+  // Words the thread's own failed turns, as a task does.
+  readonly renderFailure?: Thread['renderFailure'];
+
   // Sees each turn's end in the transaction that records it; a throw rolls that transaction back.
   readonly turnEnded?: (end: TurnEnded) => void;
 }
@@ -251,6 +254,7 @@ export function createStubChat(threads: readonly ThreadExtras[]) {
               return requestEnded(end);
             }),
           }),
+      ...(extras.renderFailure === undefined ? {} : { renderFailure: extras.renderFailure }),
       ...(turnEnded === undefined
         ? {}
         : {

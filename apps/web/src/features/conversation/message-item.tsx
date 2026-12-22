@@ -6,6 +6,7 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { ForgetControl } from './forget-control.tsx';
 import type { Message } from './types.ts';
@@ -45,7 +46,13 @@ export function MessageItem(props: MessageItemProps): ReactNode {
               {isYours ? (
                 <span className={ownerText}>{present.text}</span>
               ) : (
-                <ReplyText text={present.text} />
+                <ReplyText
+                  text={
+                    present.author.kind === 'sender'
+                      ? formatOutsideText(present.text)
+                      : present.text
+                  }
+                />
               )}
               {(present.files ?? []).map((file) =>
                 FileView === undefined ? (

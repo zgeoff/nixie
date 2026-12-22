@@ -321,6 +321,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return { fires: job.fires, skips: job.skips, nextFireAtMs: job.nextFireAtMs };
     },
 
+    // What each of the conversation's calls returned to the model, across its requests.
+    readConversationResults: () =>
+      testHost.scripted.requests
+        .filter((request) => !isTaskRequest(request))
+        .flatMap((request) => request.messages)
+        .flatMap((message) => (message.role === 'result' ? [message.text] : [])),
+
     // What the conversation's model read from the user's side, across its requests.
     readHeardTexts: () =>
       testHost.scripted.requests
@@ -1550,4 +1557,84 @@ test("it skips a quiet-time job's slot when its hours end before your conversati
     ['tasks.skipped', 'system/timers'],
     ['tasks.fired', 'system/timers'],
   ]);
+});
+
+test.each([
+  ['start', 'tasks.start', 'tasks_start', {}],
+  [
+    'schedule',
+    'tasks.schedule',
+    'tasks_schedule',
+    { schedule: { repeat: { frequency: 'daily' } } },
+  ],
+] as const)(
+  'it refuses to %s a task with a tool nobody has before it asks you',
+  async (_title, effect, name, timing) => {
+    const ctx = await setupTest([
+      {
+        calls: [
+          {
+            name,
+            input: {
+              name: 'Prune the figs',
+              brief: 'Prune the figs.',
+              tools: ['fig_prune'],
+              ...timing,
+            },
+          },
+        ],
+        stop: 'calls',
+      },
+      { text: 'I tried.' },
+    ]);
+
+    await ctx.writeRule({ name: 'ask first', ruling: 'ask', effects: [effect] });
+    await ctx.post('Prune the figs.');
+
+    const result = await waitFor(() => {
+      const last = ctx.readConversationResults().at(-1);
+
+      invariant(last !== undefined, 'the call has a result');
+
+      return last;
+    });
+
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect({ result, openQuestions }).toStrictEqual({
+      result: expect.stringContaining('the tool fig_prune is unknown'),
+      openQuestions: 0,
+    });
+  },
+);
+
+test("it reports a failed task with the provider's own error fenced as outside text, and never says to write again", async () => {
+  const ctx = await setupTest([
+    {
+      fail: { error: 'invalid_request', detail: 'the kettle model refused it' },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.');
+
+  const heard = await waitFor(() => {
+    const [report] = ctx.readHeardTexts();
+
+    invariant(report !== undefined, 'the conversation hears the report');
+
+    return report;
+  });
+
+  const task = await ctx.readTask('Compare kettles');
+
+  expect({ heard, report: task?.report }).toStrictEqual({
+    heard: expect.stringMatching(
+      /The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/u,
+    ),
+    report: expect.stringMatching(
+      /^(?![\s\S]*again)[\s\S]*The last error:[\s\S]*the kettle model refused it/iu,
+    ),
+  });
 });

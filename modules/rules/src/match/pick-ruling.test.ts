@@ -139,13 +139,22 @@ test('it asks about an action whose effects an allow rule covers only in part', 
 });
 
 test.each([
-  ['allow', { kind: 'ask', text: 'no rule allows notebook.write', held: { by: 'no-rule' } }],
+  [
+    'allow',
+    {
+      kind: 'ask',
+      text: 'no rule allows notebook.write',
+      held: { by: 'no-rule' },
+      conditionErrors: [{ rule: 'cond', ruling: 'allow', code: 'no_such_key', missing: 'missing' }],
+    },
+  ],
   [
     'ask',
     {
       kind: 'ask',
       text: "the rule cond may decide notebook.write, and can't be checked (a note)",
       held: { by: 'condition-error', rule: 'cond' },
+      conditionErrors: [{ rule: 'cond', ruling: 'ask', code: 'no_such_key', missing: 'missing' }],
     },
   ],
   [
@@ -154,6 +163,7 @@ test.each([
       kind: 'ask',
       text: "the rule cond may decide notebook.write, and can't be checked (a note)",
       held: { by: 'condition-error', rule: 'cond' },
+      conditionErrors: [{ rule: 'cond', ruling: 'deny', code: 'no_such_key', missing: 'missing' }],
     },
   ],
 ] as const)('it reads a condition that errors on a %s rule', (ruling, expected) => {
@@ -187,6 +197,79 @@ test('it lets a deny that matches win over a deny whose condition errors', () =>
     kind: 'deny',
     text: 'the rule b-deny refuses notebook.write',
     credits: [deny],
+    conditionErrors: [{ rule: 'a-deny', ruling: 'deny', code: 'no_such_key', missing: 'missing' }],
+  });
+});
+
+test('it reports the failed condition of an allow rule with the argument the call lacked, and credits no rule', () => {
+  const ctx = setupTest();
+
+  const rule = buildMockStoredRule({
+    name: 'allow-spring-notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    condition: "args.season == 'spring'",
+    note: 'Only spring notes.',
+  });
+
+  expect(ctx.pick([rule], buildMockRuledAction())).toStrictEqual({
+    kind: 'ask',
+    text: 'no rule allows notebook.write',
+    credits: [],
+    held: { by: 'no-rule' },
+    conditionErrors: [
+      { rule: 'allow-spring-notes', ruling: 'allow', code: 'no_such_key', missing: 'season' },
+    ],
+  });
+});
+
+test.each([
+  ['an argument it marks as content', "args.title == 'groceries'", new Set(['title'])],
+  ['an argument while it marks no content', "args.title == 'groceries'", 'all'],
+  [
+    'an argument, when a key inside another is missing',
+    "args.plot.title == 'beans'",
+    new Set(['body']),
+  ],
+] as const)(
+  'it names no missing argument when the call sent %s',
+  (_title, condition, contentArgs) => {
+    const ctx = setupTest();
+
+    const rule = buildMockStoredRule({
+      name: 'allow-groceries',
+      ruling: 'allow',
+      condition,
+      note: 'Only groceries.',
+    });
+
+    const action = buildMockRuledAction({
+      input: { title: 'groceries', plot: { row: 2 } },
+      contentArgs,
+    });
+
+    expect(ctx.pick([rule], action).conditionErrors).toStrictEqual([
+      { rule: 'allow-groceries', ruling: 'allow', code: 'no_such_key' },
+    ]);
+  },
+);
+
+test('it reports no failed condition for a rule whose fixed fields match another action', () => {
+  const ctx = setupTest();
+
+  const rule = buildMockStoredRule({
+    name: 'allow-spring-tags',
+    ruling: 'allow',
+    effects: ['notebook.tag'],
+    condition: "args.season == 'spring'",
+    note: 'Only spring tags.',
+  });
+
+  expect(ctx.pick([rule], buildMockRuledAction())).toStrictEqual({
+    kind: 'ask',
+    text: 'no rule allows notebook.write',
+    credits: [],
+    held: { by: 'no-rule' },
   });
 });
 

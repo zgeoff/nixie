@@ -14,6 +14,7 @@ import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
 import type { TaskStartedClear, TaskTool, TasksOptions, TasksScope } from '../types.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
+import { refuseUnknownTools, unknownToolsRefusal } from './refuse-unknown-tools.ts';
 
 const startTaskOutput = z.object({
   kind: z.literal('started'),
@@ -22,11 +23,10 @@ const startTaskOutput = z.object({
   isRepeat: z.boolean(),
 });
 
-const toolNames = z.array(z.string());
 const meterName = z.enum(['turns', 'dollars']);
 
 export const startRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('unknown-tools'), unknown: toolNames, available: toolNames }),
+  unknownToolsRefusal,
   z.object({ kind: z.literal('hop-limit'), hopLimit: z.int() }),
   z.object({ kind: z.literal('over-limit'), limit: meterName, max: z.number() }),
   z.object({ kind: z.literal('unpriced') }),
@@ -63,6 +63,13 @@ export function buildStartTask(
     content: ['name', 'brief'],
     output: startTaskOutput,
     refusal: startRefusal,
+    check: (input) => {
+      const picked = pickTaskTools(input.tools, available);
+
+      return picked.kind === 'unknown-tools'
+        ? refuseUnknownTools(picked.unknown, available)
+        : undefined;
+    },
     impact: () => CHANGES_TASKS,
     describe: (input) => ({
       sentence: 'Start a task',
@@ -76,7 +83,7 @@ export function buildStartTask(
       const picked = pickTaskTools(input.tools, available);
 
       if (picked.kind === 'unknown-tools') {
-        return refuse({ kind: 'unknown-tools', unknown: [...picked.unknown], available });
+        return refuseUnknownTools(picked.unknown, available);
       }
 
       const nameDigest = tx.fingerprint(input.name);

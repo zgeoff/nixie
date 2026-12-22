@@ -1,6 +1,7 @@
 import type { PolicyInput, Ruling } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
 import type { RuledUse } from '../types.ts';
@@ -86,9 +87,23 @@ function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Rul
     return buildAllow('you approved it, and no rule written since refuses it');
   }
 
+  return buildRuledDeny(ruled);
+}
+
+function buildRuledDeny(ruled: RulesRuling): Ruling {
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
-  return { kind: 'deny', reason: { text: ruled.text, credits } };
+  return withDetail({ kind: 'deny', reason: { text: ruled.text, credits } }, pickErrors(ruled));
+}
+
+function withDetail<Held extends Ruling>(ruling: Held, detail: Readonly<Record<string, unknown>>) {
+  return Object.keys(detail).length === 0
+    ? ruling
+    : { ...ruling, reason: { ...ruling.reason, detail: z.json().parse(detail) } };
+}
+
+function pickErrors(ruled: RulesRuling) {
+  return ruled.conditionErrors === undefined ? {} : { conditionErrors: ruled.conditionErrors };
 }
 
 function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
@@ -96,9 +111,7 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
   const ruled = facts.ruleRuling(null);
 
   if (ruled?.kind === 'deny') {
-    const denyCredits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
-
-    return { kind: 'deny', reason: { text: ruled.text, credits: denyCredits } };
+    return buildRuledDeny(ruled);
   }
 
   const isByRule =
@@ -108,7 +121,9 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
     );
 
   if (input.impact.widensAccess && !isByRule && input.check.kind === 'new') {
-    return buildAsk(config, input, 'it widens access, so it always asks', []);
+    const ask = buildAsk(config, input, 'it widens access, so it always asks', []);
+
+    return ruled === null ? ask : withDetail(ask, pickErrors(ruled));
   }
 
   if (ruled === null) {
@@ -134,9 +149,9 @@ function buildAsk(
   return { kind: 'ask', reason: { text, credits }, expiresAtMs: input.atMs + limitMs };
 }
 
-// The question carries why the rules held the action, with its effects, for each client to word.
-// When only a missing rule made it ask, it also offers the rule that allows this action and nothing
-// wider. No allow rule beats an ask rule, so a question an ask rule raised offers none.
+// The question carries the hold for each client to word. When only a missing rule made it ask, it
+// also offers the rule that allows this action and nothing wider, in words that name the actor by
+// its label. No allow rule beats an ask rule, so a question an ask rule raised offers none.
 function buildRuledAsk(
   config: ConsentConfig,
   facts: ConsentFacts,
@@ -147,14 +162,17 @@ function buildRuledAsk(
   const ask = buildAsk(config, input, ruled.text, credits);
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
   const always = credits.length > 0 ? null : buildOffer(facts);
-  const offered = always?.kind === 'rule' ? { always: always.body } : {};
-  const detail = { ...held, ...offered };
 
-  if (Object.keys(detail).length === 0) {
-    return ask;
-  }
+  // an offered rule never ends, so its words hold no time for a zone to read
+  const offered =
+    always?.kind === 'rule'
+      ? {
+          always: always.body,
+          alwaysWords: renderRuleWords({ ...always.body, actors: [input.actor.label] }, 'UTC'),
+        }
+      : {};
 
-  return { ...ask, reason: { ...ask.reason, detail: z.json().parse(detail) } };
+  return withDetail(ask, { ...held, ...offered, ...pickErrors(ruled) });
 }
 
 function buildOffer(facts: ConsentFacts) {

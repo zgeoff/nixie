@@ -1,0 +1,11 @@
+[test]
+# rig runs this package's unit tests from this folder, so this list repeats the root's preloads. It
+# adds a browser DOM and the matchers for one, which only the web client's tests need.
+preload = [
+  "../../scripts/test-run/refuse-wide-test-run.ts",
+  "../../scripts/test-run/set-test-tmpdir.ts",
+  "@zgeoff/bun-test-extended",
+  "@zgeoff/testing/preload",
+  "@zgeoff/bun-test-react",
+  "../../scripts/test-run/refuse-outside-request.ts",
+]

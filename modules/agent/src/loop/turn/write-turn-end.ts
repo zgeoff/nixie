@@ -12,7 +12,8 @@ import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
 import { writeReply } from './write-reply.ts';
 
-// A failed turn tells the owner why, in the same transaction as its end, so the notice comes once.
+// A failed turn tells the thread's reader why, in the same transaction as its end, so the notice comes
+// once.
 export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): Promise<void> {
   const threadID = run.thread.threadID;
   const isSilent = end.outcome === 'finished' && end.silent === true;
@@ -54,11 +55,17 @@ async function readFailureText(
   reason: FailureReason,
 ): Promise<string> {
   const outOfMemory = reason.kind === 'unanswered' ? await readLimitKill(run, turnID) : null;
+  const renderFailure = run.thread.renderFailure;
 
-  return renderTurnFailure(reason, outOfMemory);
+  if (renderFailure === undefined) {
+    return renderTurnFailure(reason, { outOfMemory, canWriteAgain: true });
+  }
+
+  return renderFailure({
+    text: renderTurnFailure(reason, { outOfMemory, canWriteAgain: false }),
+    lastError: outOfMemory === null ? await readLastError(run, turnID) : null,
+  });
 }
-
-const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-ended']);
 
 // The turn's last failed request in nixie's own words when the memory limit of its sandbox killed it.
 async function readLimitKill(run: StepRun, turnID: string): Promise<string | null> {
@@ -71,10 +78,33 @@ async function readLimitKill(run: StepRun, turnID: string): Promise<string | nul
     return null;
   }
 
-  const payloads = await run.ctx.read((tx) => readPayloads(tx, [last], REQUEST_ENDED_KIND));
+  const detail = await readDetail(run, last);
 
-  const opened = payloads.get(last.eventID);
+  return detail !== null && isLimitKill(detail) ? detail : null;
+}
+
+const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-ended']);
+
+async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | null> {
+  const payloads = await run.ctx.read((tx) => readPayloads(tx, [ended], REQUEST_ENDED_KIND));
+
+  const opened = payloads.get(ended.eventID);
   const detail = opened?.kind === 'present' ? opened.payload['detail'] : undefined;
 
-  return typeof detail === 'string' && isLimitKill(detail) ? detail : null;
+  return typeof detail === 'string' ? detail : null;
+}
+
+// The detail of the turn's newest request that failed. A request that a restart cut has none.
+async function readLastError(run: StepRun, turnID: string): Promise<string | null> {
+  const last = run.records.findLast(
+    (record) =>
+      record.kind === 'request-ended' &&
+      record.turnID === turnID &&
+      record.error !== null &&
+      !isFailedCompaction(record),
+  );
+
+  const detail = last === undefined ? null : await readDetail(run, last);
+
+  return detail === '' ? null : detail;
 }

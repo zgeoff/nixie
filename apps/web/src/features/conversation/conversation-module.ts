@@ -11,5 +11,6 @@ export const conversationModule: WebModule = {
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/', component: Conversation }),
   ],
+  erasingOperations: ['conversation.forget'],
   Provider: OutboxProvider,
 };

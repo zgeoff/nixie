@@ -1,30 +1,33 @@
 import type { InputOf } from '@heynixie/contract';
+import { pickField } from '../utils/pick-field.ts';
 import type { FieldChange } from './collect-edits.ts';
 import type { Question } from './types.ts';
 
-export type RuleOffer = Extract<InputOf<'rules.change'>, { kind: 'write' }>['body'];
+export type OfferedRule = Extract<InputOf<'rules.change'>, { kind: 'write' }>['body'];
+
+export interface RuleOffer {
+  // the rule to save, exactly as nixie offered it
+  readonly rule: OfferedRule;
+
+  // the rule in words, as the rules wrote it
+  readonly words: string;
+}
 
 // The rule that the question's ruling offers to save beside an approval, or null. The rule pins the
-// action as nixie asked about it, so an edited card offers none. The rules feature wrote the rule and
-// checks it again when it is saved.
+// action as nixie asked about it, so an edited card offers none, and a rule with no words to show
+// is never offered. The rules feature checks the rule again when it is saved.
 export function findRuleOffer(question: Question, edits: readonly FieldChange[]): RuleOffer | null {
   const reason = question.reason;
   const detail = reason.kind === 'ruling' ? reason.reason.detail : undefined;
+  const rule = pickField(detail, 'always');
+  const words = pickField(detail, 'alwaysWords');
   const isApprovable = question.choices.some((choice) => choice.choice === 'approve');
 
-  return edits.length === 0 && isApprovable && isOffering(detail) ? detail.always : null;
+  return edits.length === 0 && isApprovable && isOfferedRule(rule) && typeof words === 'string'
+    ? { rule, words }
+    : null;
 }
 
-function isOffering(detail: unknown): detail is { readonly always: RuleOffer } {
-  const always: unknown =
-    typeof detail === 'object' && detail !== null && 'always' in detail ? detail.always : null;
-
-  return (
-    typeof always === 'object' &&
-    always !== null &&
-    'name' in always &&
-    typeof always.name === 'string' &&
-    'ruling' in always &&
-    always.ruling === 'allow'
-  );
+function isOfferedRule(rule: unknown): rule is OfferedRule {
+  return typeof pickField(rule, 'name') === 'string' && pickField(rule, 'ruling') === 'allow';
 }
