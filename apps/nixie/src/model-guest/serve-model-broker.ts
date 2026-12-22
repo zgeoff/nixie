@@ -145,8 +145,8 @@ function pickForwardedHeaders(headers: Headers): Headers {
   return kept;
 }
 
-// fetch has already undone the body's encoding and framing, so the headers that describe them
-// would make the guest undo them again.
+// The broker's send has already undone the body's encoding and framing, so the headers that describe
+// them would make the guest undo them again.
 const DROPPED_HEADERS = new Set(['content-encoding', 'content-length', 'transfer-encoding']);
 
 function pickRelayedHeaders(headers: Headers): [string, string][] {

@@ -62,7 +62,7 @@ export interface ModelPrices extends PriceRates {
 
 export type { MemoryKillRead } from '@heynixie/sandbox';
 
-export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
+export type SendRequest = (url: string, init: BunFetchRequestInit) => Promise<Response>;
 
 // A model API's error: the HTTP status when it answered with an error response, null when the
 // stream failed after it began, and the error's code, or its type when it has no code.
