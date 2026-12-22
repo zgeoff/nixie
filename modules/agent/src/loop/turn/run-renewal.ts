@@ -37,7 +37,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
 
-  const replayed = await readReplayedNews(run, recent[0]?.messageID);
+  const replayed = await readReplayedNews(run, recent[0]?.messageID, read);
 
   await run.ctx.write(async (tx) => {
     const current = await readCurrentWords(tx, recent);
@@ -110,6 +110,7 @@ async function readThreadMessages(
 async function readReplayedNews(
   run: StepRun,
   oldestMessageID: string | undefined,
+  messages: readonly ThreadMessage[],
 ): Promise<NewsItem[]> {
   const openTurnID = collectOpenTurn(run.records)?.turnID ?? null;
   const told = collectReplayedNews(run.records, oldestMessageID, openTurnID);
@@ -118,7 +119,24 @@ async function readReplayedNews(
 
   return told
     .flatMap((record) => pickNewsItems(opened.get(record.eventID), 'items'))
-    .filter((item) => !item.isLiveOnly);
+    .filter((item) => !item.isLiveOnly)
+    .map((item) => restoreSource(item, messages));
+}
+
+// A record may name no message for an event, as an earlier version of nixie wrote it. The thread's own
+// event of that time names it, and an item that matches none is in nixie's own words.
+function restoreSource(item: NewsItem, messages: readonly ThreadMessage[]): NewsItem {
+  if (item.source !== undefined) {
+    return item;
+  }
+
+  const events = messages.filter(
+    (message) => message.messageType === EVENTS_TYPE && message.atMs === item.atMs,
+  );
+
+  const event = events.find((message) => message.text === item.text) ?? events[0];
+
+  return event === undefined ? item : { ...item, source: event.source };
 }
 
 // A delivered message gets its block ID now, from the host's ID source, so every request that
