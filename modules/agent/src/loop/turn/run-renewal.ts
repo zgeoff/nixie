@@ -46,7 +46,10 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },
       payload: { messages: items, ...(news.length === 0 ? {} : { news }) },
-      references: sources.map((target) => ({ role: 'copies', target })),
+      references: sources.flatMap((target) => [
+        { role: 'copies', target },
+        { role: 'quotes', target },
+      ]),
     });
   });
 

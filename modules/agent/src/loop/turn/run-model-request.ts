@@ -1,3 +1,4 @@
+import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type {
   AnswerMessage,
@@ -9,6 +10,7 @@ import type {
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { RequestPurpose } from '../state/types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendUpdate } from './send-update.ts';
@@ -68,7 +70,13 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
 
   const started = await run.ctx.write(async (tx) => {
     if (model.isCurrent !== undefined && !(await model.isCurrent(tx.wired))) {
-      return null;
+      return { kind: 'stale' } as const;
+    }
+
+    const isErased = await probeErased(tx, run);
+
+    if (isErased) {
+      return { kind: 'ended' } as const;
     }
 
     const id = tx.newID();
@@ -84,11 +92,11 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
       payload: {},
     });
 
-    return { requestID: id, startedAtMs: tx.nowMs };
+    return { kind: 'started', requestID: id, startedAtMs: tx.nowMs } as const;
   });
 
-  if (started === null) {
-    return { kind: 'stale' };
+  if (started.kind !== 'started') {
+    return started;
   }
 
   const requestID = started.requestID;
@@ -139,6 +147,20 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
   });
 
   return { kind: 'ended' };
+}
+
+// Whether a record has lost its words since the step read it, so the request must be built again.
+async function probeErased(tx: ReadTx<LoopScope>, run: StepRun): Promise<boolean> {
+  const rows = await tx.db
+    .selectFrom('agent_records')
+    .select('event_id')
+    .where('thread_id', '=', run.thread.threadID)
+    .where('erased', '=', 1)
+    .execute();
+
+  const erased = new Set(rows.map((row) => row.event_id));
+
+  return run.records.some((record) => !record.erased && erased.has(record.eventID));
 }
 
 interface StreamPlan {

@@ -556,3 +556,38 @@ test('it takes the result of a tool out of the transcript a year on', async () =
     ],
   });
 });
+
+test('it takes a late result out of the transcript a year on, from a copy that a rebuild made too', async () => {
+  const ctx = await setupTest({ asks: ['yard.fetch'] });
+
+  ctx.columns.set('conversation', ['yard.fetch']);
+
+  ctx.script(
+    { calls: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
+    { text: 'Asked.' },
+    { text: 'Fetched.' },
+    { text: 'Noted.' },
+    { text: 'Still here.' },
+  );
+
+  const messageID = await ctx.post({ text: 'Fetch the page.' });
+
+  await ctx.answer('approve');
+  await ctx.act('conversation.forget', { messageID });
+  await ctx.post({ text: 'Next.' });
+
+  const before = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  await ctx.pass(366 * 86_400_000);
+  await ctx.post({ text: 'Hello again.' });
+
+  const after = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  const log = await ctx.readLogText();
+
+  expect({
+    before: before.includes('yard.fetch settled'),
+    after: after.includes('yard.fetch settled'),
+    log: log.includes('yard.fetch settled'),
+  }).toStrictEqual({ before: true, after: false, log: false });
+});

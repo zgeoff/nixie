@@ -1343,6 +1343,56 @@ test('it renews the turn after a forget that lands while a request streams, and 
   });
 });
 
+test('it renews before it sends a request whose words a forget erased as nixie prepared it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Noted.' }, { text: 'Sure.' });
+
+  const secret = await ctx.say('My locker code is QX7ZK-LOCKER-4417.');
+
+  await ctx.settle();
+
+  const reached = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.hooks.choosing = async () => {
+    reached.resolve();
+
+    await queued.promise;
+  };
+
+  await ctx.say('What else?');
+
+  await reached.promise;
+
+  // The model is read in a transaction, so the forget waits for it and commits just after.
+  const forgotten = ctx.forget(secret);
+
+  queued.resolve();
+
+  await forgotten;
+
+  await ctx.settle();
+
+  expect({
+    sent: ctx.requests.slice(1).map((request) => request.messages),
+    renewals: await ctx.readRenewals(),
+  }).toStrictEqual({
+    sent: [
+      [
+        {
+          role: 'user',
+          text: expect.stringContaining(
+            'nixie cleared your transcript after something was forgotten',
+          ),
+        },
+        { role: 'user', text: expect.stringContaining('What else?') },
+      ],
+    ],
+    renewals: ['forget'],
+  });
+});
+
 test("it erases every record of a thread's transcript", async () => {
   const ctx = await setupTest();
 
