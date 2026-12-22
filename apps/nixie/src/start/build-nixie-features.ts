@@ -1,7 +1,7 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import type { FileStorage } from '@heynixie/files';
-import type { OperationsOf } from '@heynixie/kernel';
+import type { Feature, OperationsOf } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { Encoder } from '@heynixie/search';
@@ -47,11 +47,15 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
 
 export type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
 
-// The table of what each caller reaches now, and the one with a code runner set, whose tasks column
-// is every tool a job may be granted.
 export interface NixieTables {
+  // What each caller reaches now.
   readonly capabilities: NixieCapabilities;
+
+  // The same with a code runner set, whose tasks column is every tool a job may be granted.
   readonly grantable: NixieCapabilities;
+
+  // Each feature's operations as it declares them, which name their own tools.
+  readonly operations: Feature['operations'];
 }
 
 type NixieAssistant = ReturnType<typeof buildNixieAssistant>;
@@ -98,19 +102,19 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
   const options = given ?? NO_MODEL;
   const parts = buildNixieFeatureParts(actors, options);
 
-  return assembleNixieFeatures(actors, parts, buildNixieTables(parts, options), options);
+  return assembleNixieFeatures(actors, parts, buildNixieTables(parts.features, options), options);
 }
 
 export function buildNixieTables(
-  parts: NixieFeatureParts,
+  features: readonly Feature[],
   options: Pick<NixieFeatureOptions, 'codeRunner'>,
 ): NixieTables {
   return {
-    capabilities: buildNixieCapabilities({
-      hasCode: options.codeRunner !== null,
-      features: parts.features,
-    }),
-    grantable: buildNixieCapabilities({ hasCode: true, features: parts.features }),
+    capabilities: buildNixieCapabilities({ hasCode: options.codeRunner !== null, features }),
+    grantable: buildNixieCapabilities({ hasCode: true, features }),
+    operations: Object.fromEntries(
+      features.flatMap((feature) => Object.entries(feature.operations)),
+    ),
   };
 }
 
@@ -136,7 +140,11 @@ export function assembleNixieFeatures(
   const assistant = buildNixieAssistant(
     actors,
     parts.assistant,
-    { forKind: capabilities.forKind, grantable: tables.grantable.forKind('tasks') },
+    {
+      forKind: capabilities.forKind,
+      grantable: tables.grantable.forKind('tasks'),
+      operations: tables.operations,
+    },
     assistantOptions,
   );
 

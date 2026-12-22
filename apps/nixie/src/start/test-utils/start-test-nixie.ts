@@ -55,7 +55,7 @@ export function buildTestNixie(
   const options = toFeatureOptions(parts);
   const featureParts = buildNixieFeatureParts(actors, options);
   const added = add(featureParts.vault);
-  const tables = buildNixieTables(featureParts, options);
+  const tables = buildNixieTables([...featureParts.features, ...added.features], options);
 
   const built = assembleNixieFeatures(
     actors,
@@ -63,6 +63,7 @@ export function buildTestNixie(
     {
       capabilities: addRows(tables.capabilities, added.rows),
       grantable: addRows(tables.grantable, added.rows),
+      operations: tables.operations,
     },
     options,
   );

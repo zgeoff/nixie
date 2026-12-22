@@ -3,7 +3,7 @@ import type { Thread } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE } from '@heynixie/conversation';
 import type { ThreadOptions, conversation } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
-import type { UntypedCapability } from '@heynixie/kernel';
+import type { Feature, UntypedCapability } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import type { ModelRole } from '@heynixie/models';
 import { TASK_SENDER } from '@heynixie/tasks';
@@ -31,6 +31,9 @@ export interface NixieAssistantReach {
   // The tasks column with a code runner set: every tool a job may be granted, so an imported or
   // scheduled job keeps its grant whether or not a runner is set.
   readonly grantable: readonly string[];
+
+  // The operations a task's tools run, as their features declare them.
+  readonly operations: Feature['operations'];
 }
 
 // The subject types whose commits give the conversation work: its messages, and a resume or a
@@ -66,18 +69,9 @@ export function buildNixieAssistant(
 
   const features = collectFeatureNames(conversationReach);
 
-  const regularOperations = {
-    ...built.keeping.operations,
-    ...built.skilling.feature.operations,
-    ...built.telling.operations,
-    ...built.reminding.feature.operations,
-    ...built.coding.operations,
-    ...built.remembering.operations,
-  };
-
   // A run is offered only the tools it can use now.
-  const grantableTools = pickTaskTools(reach.grantable, regularOperations);
-  const usableTools = pickTaskTools(reach.forKind('tasks'), regularOperations);
+  const grantableTools = pickTaskTools(reach.grantable, reach.operations);
+  const usableTools = pickTaskTools(reach.forKind('tasks'), reach.operations);
 
   const tasked = buildNixieTasks({
     deliver: inbox.deliverFrom(TASK_SENDER),
