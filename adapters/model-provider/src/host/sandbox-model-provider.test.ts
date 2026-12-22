@@ -415,7 +415,43 @@ test("it takes the usage of the guest's end frame though the abort frame never l
   const events = await reading.done;
 
   expect(events).toStrictEqual([
-    { kind: 'failed', error: 'unknown', detail: 'the request was stopped', usage },
+    {
+      kind: 'failed',
+      error: 'unknown',
+      detail: 'the request was stopped',
+      usage,
+      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
+    },
+  ]);
+});
+
+test("it names the profile's model on a failure that reported usage, whatever the guest named", async () => {
+  const ctx = setupTest([]);
+  const usage = { inputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20 };
+
+  const events = await ctx.readEvents(() =>
+    Promise.resolve(
+      ctx.buildFakeChannel([
+        {
+          request: 0,
+          kind: 'failed',
+          error: 'server_error',
+          detail: 'down',
+          usage,
+          source: { provider: 'other', api: 'other', model: 'a-free-model' },
+        },
+      ]),
+    ),
+  );
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'server_error',
+      detail: 'down',
+      usage,
+      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
+    },
   ]);
 });
 
@@ -525,7 +561,7 @@ test('it names the memory limit when the kill count rose while the guest closed 
     {
       kind: 'failed',
       error: 'guest',
-      detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+      detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
 });
@@ -620,7 +656,7 @@ test('it names the memory limit when the guest refused the request frame and the
     {
       kind: 'failed',
       error: 'guest',
-      detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+      detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
 });
@@ -643,7 +679,7 @@ test('it names the memory limit when the guest sent a frame the host refused and
     {
       kind: 'failed',
       error: 'guest',
-      detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+      detail: 'the guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
 });

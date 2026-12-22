@@ -15,8 +15,3 @@ export function frameSystemMessage(message: SystemMessage): string {
     `</system-message id="${message.blockID}">`,
   ].join('\n');
 }
-
-// Whether a user message is a summary, so a compaction can tell it from the messages after it.
-export function isSummaryText(text: string): boolean {
-  return text.startsWith('<system-message type="summary" ');
-}

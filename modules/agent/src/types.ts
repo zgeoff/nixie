@@ -80,7 +80,8 @@ export interface RequestEnded {
   // null when the provider reported none.
   readonly usage: ModelUsage | null;
 
-  // What answered, so the thread can price the usage; null for a request that failed.
+  // The model that answered, or that a failed request went to, so the thread can price the usage; null
+  // when the provider named none.
   readonly source: AnswerMessage['source'] | null;
 
   // The scope the request's turn opened under, as on its turn end.
@@ -400,6 +401,9 @@ export type ModelEvent =
       readonly error: FailureKind;
       readonly detail: string;
       readonly usage?: ModelUsage;
+
+      // The model the request went to, which prices the usage of a request that never answered.
+      readonly source?: AnswerMessage['source'];
     };
 
 export interface ModelProvider {

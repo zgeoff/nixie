@@ -21,6 +21,15 @@ function setupTest() {
     memoryKills: 0,
   };
 
+  // what each create or copy waits for before it goes on, as a stuck runtime's would
+  const waits: { create: Promise<void> | null; copyIn: Promise<void> | null } = {
+    create: null,
+    copyIn: null,
+  };
+
+  // the sandboxes that a copy of the guest's script began in
+  const copied: string[] = [];
+
   // the sandbox calls a guest start makes, in order
   const steps: string[] = [];
 
@@ -46,10 +55,12 @@ function setupTest() {
   };
 
   const sandboxes: SandboxAdapter = {
-    create: (spec) => {
+    create: async (spec) => {
       const id = `sandbox-${String(created.length + 1)}`;
 
       created.push(id);
+
+      await waits.create;
 
       const stream: ExecStream = {
         messages: new ReadableStream<Uint8Array<ArrayBuffer>>(),
@@ -67,7 +78,11 @@ function setupTest() {
 
           return Promise.resolve(stream);
         },
-        copyIn: () => Promise.resolve(),
+        copyIn: () => {
+          copied.push(id);
+
+          return waits.copyIn ?? Promise.resolve();
+        },
         copyOut: () => Promise.resolve([]),
         readFilePaths: () => Promise.resolve([]),
         toolRoute: () => Promise.resolve({ url: 'http://127.0.0.1:8901' }),
@@ -91,7 +106,7 @@ function setupTest() {
         },
       };
 
-      return Promise.resolve(sandbox);
+      return sandbox;
     },
     removeOwned: () => Promise.resolve(0),
     checkRuntime: () => Promise.resolve({ isReady: true, reason: null }),
@@ -108,7 +123,19 @@ function setupTest() {
     },
   });
 
-  return { clock, runtime, slowness, models, failures, destroyed, finished, created, steps };
+  return {
+    clock,
+    runtime,
+    slowness,
+    waits,
+    models,
+    failures,
+    destroyed,
+    finished,
+    created,
+    copied,
+    steps,
+  };
 }
 
 test('it reports a destroy that fails at idle, and keeps serving', async () => {
@@ -245,4 +272,129 @@ test("it hands each guest the sandbox's memory limit, the kill count read before
     before: { kind: 'count', kills: 4 },
     after: { kind: 'count', kills: 5 },
   });
+});
+
+test.each([{ step: 'create' }, { step: 'copyIn' }] as const)(
+  'it fails a start whose $step never ends after 120 s, gives the next start a new sandbox, and destroys the late one',
+  async (row) => {
+    const ctx = setupTest();
+    const stuck = Promise.withResolvers<void>();
+
+    ctx.waits[row.step] = stuck.promise;
+
+    const starting = ctx.models.startGuest('session-garden');
+
+    await waitFor(() => {
+      expect(ctx.clock.countPending()).toBe(1);
+    });
+
+    ctx.clock.advance(119_999);
+
+    const pendingEarly = ctx.clock.countPending();
+
+    ctx.clock.advance(1);
+
+    const [failed] = await Promise.allSettled([starting]);
+
+    ctx.waits[row.step] = null;
+
+    await ctx.models.startGuest('session-garden');
+
+    stuck.resolve();
+
+    await waitFor(() => {
+      expect(ctx.finished).toContain('sandbox-1');
+    });
+
+    expect({
+      pendingEarly,
+      failed,
+      created: ctx.created,
+      failures: ctx.failures,
+      isNextKept: !ctx.finished.includes('sandbox-2'),
+    }).toStrictEqual({
+      pendingEarly: 1,
+      failed: {
+        status: 'rejected',
+        reason: expect.objectContaining({
+          message: 'the model sandbox was not ready within 120000 ms',
+        }),
+      },
+      created: ['sandbox-1', 'sandbox-2'],
+      failures: [],
+      isNextKept: true,
+    });
+  },
+);
+
+test('it copies nothing into a sandbox that arrives after the limit, and destroys it once', async () => {
+  const ctx = setupTest();
+  const stuck = Promise.withResolvers<void>();
+
+  ctx.waits.create = stuck.promise;
+
+  const starting = ctx.models.startGuest('session-garden');
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(120_000);
+
+  await Promise.allSettled([starting]);
+
+  stuck.resolve();
+
+  await waitFor(() => {
+    expect(ctx.finished).toStrictEqual(['sandbox-1']);
+  });
+
+  expect({ copied: ctx.copied, destroyed: ctx.destroyed }).toStrictEqual({
+    copied: [],
+    destroyed: ['sandbox-1'],
+  });
+});
+
+test('it reports a late sandbox whose destroy fails', async () => {
+  const ctx = setupTest();
+  const stuck = Promise.withResolvers<void>();
+
+  ctx.waits.create = stuck.promise;
+  ctx.runtime.isDestroyRefused = true;
+
+  const starting = ctx.models.startGuest('session-garden');
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(120_000);
+
+  await Promise.allSettled([starting]);
+
+  stuck.resolve();
+
+  await waitFor(() => {
+    expect(ctx.failures).toStrictEqual([
+      { sessionID: 'session-garden', action: 'destroy', error: expect.any(Error) },
+    ]);
+  });
+});
+
+test('it stops without waiting for a create that outlived its limit', async () => {
+  const ctx = setupTest();
+
+  ctx.waits.create = new Promise(() => {});
+
+  const starting = ctx.models.startGuest('session-garden');
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(120_000);
+
+  await Promise.allSettled([starting]);
+
+  expect(ctx.models.stop()).resolves.toBeUndefined();
 });

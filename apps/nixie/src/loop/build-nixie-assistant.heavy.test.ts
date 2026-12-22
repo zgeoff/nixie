@@ -152,7 +152,7 @@ test('it ends the request, not the turn, with the memory limit when the sandbox 
     expect.objectContaining({
       detail: expect.objectContaining({ outcome: 'failed', error: 'guest' }),
       text: JSON.stringify({
-        detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
+        detail: 'the guest ran out of memory in its 512 MiB sandbox',
       }),
     }),
   ]);

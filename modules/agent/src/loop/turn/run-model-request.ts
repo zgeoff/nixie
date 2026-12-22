@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import type {
+  AnswerMessage,
   FailureKind,
   ModelEvent,
   ModelProvider,
@@ -58,6 +59,7 @@ export async function runModelRequest(
         turnID,
         requestID: id,
         purpose: start.purpose,
+        contextWindow: model.contextWindow,
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
       },
       payload: {},
@@ -105,6 +107,7 @@ export async function runModelRequest(
         error: null,
         detail: 'interrupted',
         usage: ended.usage,
+        source: ended.source,
       });
 
       return { kind: 'ended' };
@@ -120,6 +123,7 @@ export async function runModelRequest(
       error: ended.event.error,
       detail: ended.event.detail,
       usage: ended.usage,
+      source: ended.source,
     });
 
     return { kind: 'ended' };
@@ -139,6 +143,7 @@ interface StreamPlan {
 interface StreamEnd {
   readonly event: Extract<ModelEvent, { kind: 'answer' | 'failed' }>;
   readonly usage: ModelUsage | null;
+  readonly source: AnswerMessage['source'] | null;
 }
 
 async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
@@ -155,14 +160,19 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
         });
       }
 
-      if (event.kind === 'answer' || event.kind === 'failed') {
-        return { event, usage: event.usage ?? null };
+      if (event.kind === 'answer') {
+        return { event, usage: event.usage ?? null, source: event.message.source };
+      }
+
+      if (event.kind === 'failed') {
+        return { event, usage: event.usage ?? null, source: event.source ?? null };
       }
     }
 
     return {
       event: { kind: 'failed', error: 'unknown', detail: 'the model stream ended with no answer' },
       usage: null,
+      source: null,
     };
   } catch (error) {
     return {
@@ -172,6 +182,7 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
         detail: `the model stream failed: ${error instanceof Error ? error.message : String(error)}`,
       },
       usage: null,
+      source: null,
     };
   }
 }
@@ -185,6 +196,7 @@ interface RequestEnd {
   readonly error: FailureKind | null;
   readonly detail: string;
   readonly usage: ModelUsage | null;
+  readonly source: AnswerMessage['source'] | null;
 }
 
 async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
@@ -208,7 +220,7 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
       purpose: end.purpose,
       isAnswered: false,
       usage: end.usage,
-      source: null,
+      source: end.source,
     });
   });
 }

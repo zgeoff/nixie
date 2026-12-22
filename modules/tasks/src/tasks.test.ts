@@ -608,6 +608,44 @@ test.each([
   },
 );
 
+test('it tells the main thread why the turn failed too when it pauses a run whose failed turn reached its limit', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.start({
+    name: 'Kettles',
+    brief: 'Compare the kettles.',
+    limits: { turns: 1 },
+  });
+
+  const thread = await ctx.readThread(taskID);
+
+  await ctx.endRequest(thread, {
+    turnID: 'turn-1',
+    requestID: 'request-1',
+    purpose: 'turn',
+    startedAtMs: 0,
+    isAnswered: false,
+    usage: null,
+    source: null,
+  });
+
+  await ctx.reply(thread, { key: 'turn-1:failed', text: 'The list is too long.', final: true });
+  await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'failed' });
+
+  const listed = await ctx.readTasks();
+  const messages = await ctx.readMessages();
+
+  expect({
+    states: listed.map((task) => task.state),
+    texts: messages.map((message) => message.text),
+  }).toStrictEqual({
+    states: ['limited'],
+    texts: [
+      'The task "Kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits.\n\nThe list is too long.',
+    ],
+  });
+});
+
 test('it wakes a limited run with a note when the owner raises its limits', async () => {
   const ctx = await setupTest();
 
@@ -1712,6 +1750,52 @@ test('it counts the usage of a failed request toward the dollar limit', async ()
   ];
 
   expect(verdicts).toStrictEqual(['go-on', 'limit']);
+});
+
+test('it counts nothing toward the dollar limit for a failed request that reported no usage', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare.', limits: { dollars: 1 } });
+  const thread = await ctx.readThread(taskID);
+
+  const verdict = await ctx.endRequest(thread, {
+    turnID: 'turn-1',
+    requestID: 'request-1',
+    purpose: 'turn',
+    startedAtMs: 0,
+    isAnswered: false,
+    usage: null,
+    source: { provider: 'test', api: 'test', model: 'unpriced-model' },
+  });
+
+  const listed = await ctx.readTasks();
+
+  expect({ verdict, states: listed.map((task) => task.state) }).toStrictEqual({
+    verdict: 'go-on',
+    states: ['running'],
+  });
+});
+
+test('it stops a run with a dollar limit when a failed request used a model with no price', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare.', limits: { dollars: 1 } });
+  const thread = await ctx.readThread(taskID);
+
+  const verdict = await ctx.endRequest(thread, {
+    turnID: 'turn-1',
+    requestID: 'request-1',
+    purpose: 'turn',
+    startedAtMs: 0,
+    isAnswered: false,
+    usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    source: { provider: 'test', api: 'test', model: 'unpriced-model' },
+  });
+
+  const listed = await ctx.readTasks();
+
+  expect({ verdict, states: listed.map((task) => task.state) }).toStrictEqual({
+    verdict: 'limit',
+    states: ['limited'],
+  });
 });
 
 test('it refuses a start and holds messages past the hop limit, and tells the owner once', async () => {

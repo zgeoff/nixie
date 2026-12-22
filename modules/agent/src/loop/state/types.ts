@@ -4,7 +4,7 @@ import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'import';
+export type RenewalReason = 'forget' | 'import' | 'overflow';
 
 export interface CallRef {
   readonly id: string;
@@ -78,6 +78,9 @@ export type LoopRecord = RecordBase &
 
         // The message that cut the retry's wait short before this request, so it cuts no other.
         readonly cutBy?: string;
+
+        // The context window of the model it went to, left out by a version that didn't record it.
+        readonly contextWindow?: number;
       }
     | {
         readonly kind: 'message';

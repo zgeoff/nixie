@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { LoopRecord } from '../state/types.ts';
+import type { FailureKind } from '../../types.ts';
+import type { LoopRecord, RenewalReason, RequestPurpose } from '../state/types.ts';
 import { pickStep } from './pick-step.ts';
 import type { StepFacts } from './pick-step.ts';
 
@@ -105,22 +106,35 @@ function setupTest(hasContext = false) {
       endsTurn: true,
       isUnstarted: false,
     }),
+    compacting: (requestID: string): RecordSpec => ({
+      kind: 'request-started',
+      turnID: 't-1',
+      requestID,
+      purpose: 'compaction',
+    }),
+    renewed: (reason: RenewalReason): RecordSpec => ({
+      kind: 'renewed',
+      reason,
+      afterMessageID: null,
+      sources: [],
+    }),
     failed: (
       requestID: string,
-      error: 'rate_limit' | 'auth' | 'overflow' | 'guest',
+      error: FailureKind,
+      purpose: RequestPurpose = 'turn',
     ): RecordSpec => ({
       kind: 'request-ended',
       turnID: 't-1',
       requestID,
-      purpose: 'turn',
+      purpose,
       outcome: 'failed',
       error,
     }),
-    cut: (requestID: string): RecordSpec => ({
+    cut: (requestID: string, purpose: RequestPurpose = 'turn'): RecordSpec => ({
       kind: 'request-ended',
       turnID: 't-1',
       requestID,
-      purpose: 'turn',
+      purpose,
       outcome: 'interrupted',
       error: null,
     }),
@@ -352,7 +366,7 @@ test.each([
   },
 );
 
-test('it compacts once for an overflow, and fails the turn when the request after it overflows', () => {
+test('it rebuilds the transcript once for a request refused for its size, and fails the turn when the next one is refused too, at the request limit or not', () => {
   const ctx = setupTest();
   const first = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow'));
 
@@ -360,20 +374,157 @@ test('it compacts once for an overflow, and fails the turn when the request afte
     ctx.input(),
     ctx.started(),
     ctx.failed('r-1', 'overflow'),
-    { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-2' },
-    ctx.started('r-3'),
-    ctx.failed('r-3', 'overflow'),
+    ctx.renewed('overflow'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
   );
 
-  expect([pickStep(first, ctx.facts), pickStep(again, ctx.facts)]).toStrictEqual([
-    { kind: 'compact', turnID: 't-1', contextTokens: null },
+  expect([
+    pickStep(first, ctx.facts),
+    pickStep(again, ctx.facts),
+    pickStep(again, { ...ctx.facts, requestLimit: 2 }),
+  ]).toStrictEqual([
+    { kind: 'renew', turnID: 't-1', reason: 'overflow' },
     {
       kind: 'end-turn',
       turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-compaction' } },
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
+    },
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
     },
   ]);
+});
+
+test('it fails the turn when a cut came between the rebuild and the refusal for size, and rebuilds again when a passing failure did', () => {
+  const ctx = setupTest();
+
+  const build = (between: RecordSpec) =>
+    ctx.build(
+      ctx.input(),
+      ctx.started(),
+      ctx.failed('r-1', 'overflow'),
+      ctx.renewed('overflow'),
+      ctx.started('r-2'),
+      between,
+      ctx.started('r-3'),
+      ctx.failed('r-3', 'overflow'),
+    );
+
+  const facts = { ...ctx.facts, keepsRetrying: true, requestLimit: null };
+  const cut = build(ctx.cut('r-2'));
+  const failed = build(ctx.failed('r-2', 'rate_limit'));
+
+  expect([pickStep(cut, facts), pickStep(failed, facts)]).toStrictEqual([
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
+    },
+    { kind: 'renew', turnID: 't-1', reason: 'overflow' },
+  ]);
+});
+
+test('it fails the turn with the window of the model that refused the request, when the thread has another by then', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    {
+      kind: 'request-started',
+      turnID: 't-1',
+      requestID: 'r-2',
+      purpose: 'turn',
+      contextWindow: 500,
+    },
+    ctx.failed('r-2', 'overflow'),
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'end-turn',
+    turnID: 't-1',
+    end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 500 } },
+  });
+});
+
+test('it rebuilds for a forget first when a refusal for size waits too, then sends the request', () => {
+  const ctx = setupTest();
+  const refused = [ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow')];
+  const records = ctx.build(...refused, { kind: 'cleared', reason: 'forget' });
+
+  const renewed = ctx.build(
+    ...refused,
+    { kind: 'cleared', reason: 'forget' },
+    ctx.renewed('forget'),
+  );
+
+  expect([pickStep(records, ctx.facts), pickStep(renewed, ctx.facts)]).toStrictEqual([
+    { kind: 'renew', turnID: 't-1', reason: 'forget' },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
+});
+
+test('it sends again after a forget that came once the rebuilt transcript was refused for its size', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+    { kind: 'cleared', reason: 'forget' },
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'renew',
+    turnID: 't-1',
+    reason: 'forget',
+  });
+});
+
+test('it rebuilds in a later turn whose first request is refused on the transcript an earlier turn rebuilt', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-0'),
+    ctx.renewed('overflow'),
+    ctx.started('r-0', 't-0'),
+    ctx.turnEnded('t-0'),
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'renew',
+    turnID: 't-1',
+    reason: 'overflow',
+  });
+});
+
+test('it waits the first retry delay after a passing failure that follows a rebuild for size', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'rate_limit'),
+  );
+
+  const atMs = records.at(-1)?.atMs ?? 0;
+  const facts = { ...ctx.facts, keepsRetrying: true, nowMs: atMs };
+
+  expect(pickStep(records, facts)).toStrictEqual({ kind: 'wait', untilMs: atMs + 1000 });
 });
 
 test('it retries a passing failure until the unanswered limit, then fails the turn', () => {
@@ -521,15 +672,44 @@ test('it closes each unanswered call of the round before it ends an interrupted 
   ]);
 });
 
-test('it sends the turn again after a compaction that an overflow asked for', () => {
+test('it rebuilds once for a refusal for size that follows a summary written in the same turn', () => {
+  const ctx = setupTest();
+
+  const refused = [
+    ctx.input(),
+    ctx.compacting('r-1'),
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-1' } satisfies RecordSpec,
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+  ];
+
+  const again = ctx.build(
+    ...refused,
+    ctx.renewed('overflow'),
+    ctx.started('r-3'),
+    ctx.failed('r-3', 'overflow'),
+  );
+
+  const once = ctx.build(...refused);
+
+  expect([pickStep(once, ctx.facts), pickStep(again, ctx.facts)]).toStrictEqual([
+    { kind: 'renew', turnID: 't-1', reason: 'overflow' },
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
+    },
+  ]);
+});
+
+test('it sends the turn again after a rebuild for size', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.input(),
     ctx.started(),
     ctx.failed('r-1', 'overflow'),
-    { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-2' },
+    ctx.renewed('overflow'),
   );
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({
@@ -539,13 +719,12 @@ test('it sends the turn again after a compaction that an overflow asked for', ()
   });
 });
 
-test('it compacts again for an overflow when the transcript grew after the last compaction', () => {
+test('it rebuilds again for a refusal for size when the transcript grew after the last rebuild', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.input(),
-    { kind: 'request-started', turnID: 't-1', requestID: 'r-0', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-0' },
+    ctx.renewed('overflow'),
     ctx.started('r-1'),
     ctx.calls('r-1', ['c-1']),
     ctx.ended('c-1'),
@@ -553,28 +732,84 @@ test('it compacts again for an overflow when the transcript grew after the last 
     ctx.failed('r-2', 'overflow'),
   );
 
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'compact', turnID: 't-1' });
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'renew',
+    turnID: 't-1',
+    reason: 'overflow',
+  });
 });
 
-test('it tries a compaction again after a passing failure', () => {
+test.each([
+  { error: 'server_error', keepsRetrying: true },
+  { error: 'server_error', keepsRetrying: false },
+  { error: 'unknown', keepsRetrying: true },
+  { error: 'unknown', keepsRetrying: false },
+  { error: 'invalid_request', keepsRetrying: true },
+  { error: 'invalid_request', keepsRetrying: false },
+  { error: 'overflow', keepsRetrying: true },
+  { error: 'overflow', keepsRetrying: false },
+  { error: 'guest', keepsRetrying: true },
+  { error: 'auth', keepsRetrying: true },
+] as const)(
+  'it sends the turn at once after a compaction that failed with $error, with keepsRetrying $keepsRetrying, and compacts again in the next turn',
+  (row) => {
+    const ctx = setupTest();
+
+    const failed = [
+      ctx.answer('r-0', 900, 't-0'),
+      ctx.turnEnded('t-0'),
+      ctx.input(),
+      ctx.compacting('r-1'),
+      ctx.failed('r-1', row.error, 'compaction'),
+    ];
+
+    const records = ctx.build(...failed);
+
+    const later = ctx.build(
+      ...failed,
+      ctx.started('r-2'),
+      ctx.answer('r-2', 910),
+      ctx.turnEnded(),
+      ctx.input('t-2'),
+    );
+
+    const facts = {
+      ...ctx.facts,
+      keepsRetrying: row.keepsRetrying,
+      nowMs: records.at(-1)?.atMs ?? 0,
+      settings: { ...ctx.facts.settings, unansweredLimit: 1 },
+    };
+
+    expect([pickStep(records, facts), pickStep(later, facts)]).toStrictEqual([
+      { kind: 'request', turnID: 't-1', cutBy: null },
+      { kind: 'compact', turnID: 't-2', contextTokens: 910 },
+    ]);
+  },
+);
+
+test('it compacts again after a cut compaction, and counts the cut among the unanswered requests', () => {
   const ctx = setupTest();
 
-  const records = ctx.build(
-    ctx.answer('r-0', 900),
-    ctx.turnEnded(),
-    ctx.input('t-2'),
-    { kind: 'request-started', turnID: 't-2', requestID: 'r-1', purpose: 'compaction' },
-    {
-      kind: 'request-ended',
-      turnID: 't-2',
-      requestID: 'r-1',
-      purpose: 'compaction',
-      outcome: 'failed',
-      error: 'server_error',
-    },
-  );
+  const once = [
+    ctx.answer('r-0', 900, 't-0'),
+    ctx.turnEnded('t-0'),
+    ctx.input(),
+    ctx.compacting('r-1'),
+    ctx.cut('r-1', 'compaction'),
+  ];
 
-  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'compact', turnID: 't-2' });
+  const cutOnce = ctx.build(...once);
+  const cutTwice = ctx.build(...once, ctx.compacting('r-2'), ctx.cut('r-2', 'compaction'));
+  const facts = { ...ctx.facts, keepsRetrying: true };
+
+  expect([pickStep(cutOnce, facts), pickStep(cutTwice, facts)]).toStrictEqual([
+    { kind: 'compact', turnID: 't-1', contextTokens: 900 },
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
+    },
+  ]);
 });
 
 test('it waits out the retry delay before it sends again', () => {
@@ -961,6 +1196,36 @@ test('it ends the turn at the limit in place of a retry after a failed request',
     turnID: 't-1',
     end: { outcome: 'limit' },
   });
+});
+
+test('it ends the turn for the second refusal for size when that request reached the limit too, unless a forget or an interrupt came', () => {
+  const ctx = setupTest();
+
+  const refused = [
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    ctx.renewed('overflow'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+    { kind: 'limited', turnID: 't-1', requestID: 'r-2' } satisfies RecordSpec,
+  ];
+
+  const again = ctx.build(...refused);
+  const forgotten = ctx.build(...refused, { kind: 'cleared', reason: 'forget' });
+  const interrupted = ctx.build(...refused, { kind: 'interrupt', turnID: 't-1' });
+
+  expect(
+    [again, forgotten, interrupted].map((records) => pickStep(records, ctx.facts)),
+  ).toStrictEqual([
+    {
+      kind: 'end-turn',
+      turnID: 't-1',
+      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
+    },
+    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } },
+    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'interrupted' } },
+  ]);
 });
 
 test('it ends a turn that the owner interrupted and the limit stopped as interrupted', () => {

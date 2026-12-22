@@ -18,6 +18,11 @@ const RENEWAL_LEADS = {
     reason: 'nixie moved to a new version and kept this thread.',
     messages: 'These are its recent messages, oldest first:',
   },
+  overflow: {
+    reason:
+      "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn. Earlier history is in the event log.",
+    messages: 'These are the recent messages of this thread, oldest first:',
+  },
 } as const;
 
 // The renewal's body: why the transcript reopened, then each message it holds, framed as the live

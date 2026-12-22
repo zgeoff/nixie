@@ -13,6 +13,11 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 
+interface RunLimits {
+  readonly turns?: number;
+  readonly dollars?: number;
+}
+
 async function setupTest(replies: readonly ScriptedReply[]) {
   const fake = createFakeCodeRuntime(runFakeLines);
 
@@ -56,24 +61,27 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return started.value;
     },
-    startLimited: (turns: number) =>
+    startLimited: (limits: RunLimits) =>
       readYou().act('tasks.start', {
         name: 'Compare kettles',
         brief: 'Compare three kettles and report the quietest.',
-        limits: { turns },
+        limits,
       }),
     setMaxTurns: async (turns: number) => {
       const set = await readYou().act('tasks.set-limits', { max: { turns } });
 
       invariant(set.kind === 'done', `the limits change ended ${set.kind}`);
     },
-    chooseTaskModel: async (model: string) => {
+    chooseTaskModel: async (
+      model: string,
+      prices: Readonly<Record<string, number>> | null = null,
+    ) => {
       const profile = await readYou().act('models.set-profile', {
         profileID: 'tasked',
         model,
         effort: 'low',
         contextWindow: 100_000,
-        prices: null,
+        prices,
       });
 
       invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
@@ -401,6 +409,66 @@ test("it sends a task's requests to the task role's profile, and the conversatio
   ]);
 });
 
+test('it pauses a task at its dollar limit when only a failed request reached it', async () => {
+  const ctx = await setupTest([
+    {
+      usage: { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 100_000 },
+      fail: {
+        error: 'server_error',
+        detail: 'down',
+        source: { provider: 'orchard', api: 'orchard-api', model: 'orchard-small' },
+      },
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'The task paused.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.chooseTaskModel('orchard-small', {
+    input: 1,
+    cache_write: 1,
+    cache_write_1h: 1,
+    cached_input: 1,
+    output: 10,
+  });
+
+  const started = await ctx.startLimited({ dollars: 1 });
+
+  await waitFor(async () => {
+    const task = await ctx.readTask('Compare kettles');
+
+    expect([started.kind, task?.state]).toStrictEqual(['done', 'limited']);
+  });
+});
+
+test('it says that a task paused at its turn limit and that its message is too large when one request meets both', async () => {
+  const refusal: ScriptedReply = {
+    fail: { error: 'overflow', detail: 'prompt is too long' },
+    when: (request) => request.system.includes('Compare kettles'),
+  };
+
+  const ctx = await setupTest([
+    refusal,
+    refusal,
+    { text: 'The task paused.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.chooseTaskModel('orchard-small');
+  await ctx.startLimited({ turns: 2 });
+
+  await waitFor(() => {
+    expect(ctx.readHeardTexts()).toHaveLength(1);
+  });
+
+  expect({ sent: ctx.readTaskRequests().length, heard: ctx.readHeardTexts() }).toStrictEqual({
+    sent: 2,
+    heard: [
+      expect.stringContaining(
+        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
+      ),
+    ],
+  });
+});
+
 test("it sends a task's requests to the conversation's profile while you have chosen no task model, as v1 did", async () => {
   const ctx = await setupTest([
     {
@@ -660,7 +728,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
 
 test('it starts a task with any turn limit while you have set no maximum, as v1 did', async () => {
   const ctx = await setupTest([{ text: 'The kettles are compared.' }]);
-  const started = await ctx.startLimited(100_000);
+  const started = await ctx.startLimited({ turns: 100_000 });
 
   expect(started).toMatchObject({ kind: 'done', value: { kind: 'started' } });
 });
@@ -670,7 +738,7 @@ test('it refuses a task whose turn limit is over the maximum you set', async () 
 
   await ctx.setMaxTurns(5);
 
-  const started = await ctx.startLimited(10);
+  const started = await ctx.startLimited({ turns: 10 });
 
   expect(started).toMatchObject({
     kind: 'refused',

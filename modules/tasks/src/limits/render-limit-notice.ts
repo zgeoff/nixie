@@ -5,12 +5,15 @@ export interface ReachedLimit {
   readonly meter: LimitMeter;
   readonly usedTurns: number;
   readonly limitTurns: number | null;
+
+  // Why the run's turn failed as well, or null when it did not.
+  readonly failure: string | null;
 }
 
 export function renderLimitNotice(name: string, reached: ReachedLimit): string {
   return (
     `The task "${name}" paused: ${renderLimitReason(reached)}. It keeps its work, and goes on ` +
-    'only when the owner raises its limits.'
+    `only when the owner raises its limits.${reached.failure === null ? '' : `\n\n${reached.failure}`}`
   );
 }
 
