@@ -60,7 +60,7 @@ To see a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, whic
 Create the daily task of the [triggers map](feature-triggers.md), and move the clock a day. That
 first task run takes the `reply` in the JSON of `--task`. For the second task run, queue a program
 that writes a file and sends it, then the reply for the turn that the report starts. Move the clock
-again, and read that the file came into the conversation, and that it is open to the thread
+again. Check that the file came into the conversation, and that it is open to the thread
 `conversation` as well as the task's own:
 
 ```wringer

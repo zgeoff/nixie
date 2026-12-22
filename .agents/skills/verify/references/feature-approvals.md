@@ -57,8 +57,9 @@ bun verify browser click --role button --name 'Forget note'
 bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Then read the answer and the call's effect beyond the page. Your call has left `data.proposals`, its
-action is settled, and a model request holds the news that you approved it:
+Then read the answer and the call's effect beyond the page. Check that your call has left
+`data.proposals`, that its action is settled, and that a model request holds the news that you
+approved it:
 
 ```wringer
 bun verify proposals --tool notebook.forget
