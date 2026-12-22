@@ -6,11 +6,12 @@ import {
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
 import { defineFeature, done, field } from '@heynixie/kernel';
-import type { Actor, Scope, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, ActionResult, Actor, Scope, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { BrokenWait } from '@heynixie/threads';
 import { buildDesk, buildScript } from '@heynixie/threads/test-utils';
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -113,6 +114,18 @@ export async function startThreadFilesHost() {
       await testHost.runWorker('kernel.due');
     },
 
+    // Tells job how an action of its own ended, as the kernel does.
+    tellLate: (result: ActionResult) =>
+      host.writePorts((wired) =>
+        service.outbox(wired, {
+          actionID: toTagged<ActionID>('action-1'),
+          operation: 'post.collect',
+          once: null,
+          cause: [{ type: 'threads.thread', id: 'job' }],
+          result,
+        }),
+      ),
+
     // Paints a picture in a thread, and returns its file ID.
     paint: async (threadID: string) => {
       const painted = await act(
@@ -208,6 +221,9 @@ export async function startThreadFilesHost() {
 
       return info?.name ?? null;
     },
+
+    // Each message as the log keeps it, oldest first.
+    readStoredMessages: () => testHost.readKindPayloads('threads.delivered'),
 
     // How many times a file that was already saved was opened to another thread.
     readOpenedCount: async () => {

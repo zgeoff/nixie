@@ -1,4 +1,5 @@
 import type { ActionResult, JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
@@ -101,15 +102,22 @@ function toPlain(value: unknown): JsonValue {
   return z.json().parse(structuredClone(value));
 }
 
-// The result as the message keeps it, without what a private one returned.
-function toSharedResult(result: ActionResult): ActionResult {
-  if (result.kind === 'done' && result.isPrivate === true) {
-    return { ...result, value: null };
-  }
+const PRIVATE_REASON = 'The reason is private.';
 
-  return result.kind === 'sent' && result.isPrivate === true && result.outcome.kind === 'done'
-    ? { ...result, outcome: { ...result.outcome, sent: null } }
-    : result;
+// The result as the message keeps it, without what a private one returned or why it failed.
+function toSharedResult(result: ActionResult): ActionResult {
+  return match(result)
+    .returnType<ActionResult>()
+    .with({ kind: 'done', isPrivate: true }, (done) => ({ ...done, value: null }))
+    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'done' } }, (sent) => ({
+      ...sent,
+      outcome: { ...sent.outcome, sent: null },
+    }))
+    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, (sent) => ({
+      ...sent,
+      outcome: { ...sent.outcome, reason: PRIVATE_REASON },
+    }))
+    .otherwise(() => result);
 }
 
 interface ResultHandover {
@@ -128,9 +136,14 @@ async function writeResultFiles(
   handover: ResultHandover,
 ): Promise<void> {
   const result = notice.result;
+
+  if (result.kind !== 'done' || result.isPrivate === true) {
+    return;
+  }
+
   const schema = facts.findOutputSchema(notice.operation);
 
-  if (result.kind !== 'done' || result.isPrivate === true || schema === null) {
+  if (schema === null) {
     return;
   }
 
