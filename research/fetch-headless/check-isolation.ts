@@ -12,9 +12,7 @@ const context = await browser.newContext();
 
 // each socket off loopback, keyed by protocol and both endpoints, with the first owner seen
 const sockets = new Map<string, string>();
-const audit = setInterval(() => {
-  void recordLeaks();
-}, 200);
+const audit = setInterval(recordLeaks, 200);
 
 const navigations: readonly [string, string][] = [
   ['loopback address', 'https://127.0.0.1/'],

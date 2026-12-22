@@ -40,8 +40,8 @@ export async function startCheckingProxy(deniedRanges: readonly string[]): Promi
     response.writeHead(403).end();
   });
 
-  server.on('connect', (request: IncomingMessage, client: Socket, head: Buffer) => {
-    void runTunnel(request.url ?? '', client, head);
+  server.on('connect', async (request: IncomingMessage, client: Socket, head: Buffer) => {
+    await runTunnel(request.url ?? '', client, head);
   });
 
   async function runTunnel(target: string, client: Socket, head: Buffer): Promise<void> {
