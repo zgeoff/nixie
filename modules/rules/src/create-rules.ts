@@ -368,8 +368,8 @@ export function createRules(options: RulesOptions) {
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, 'active');
 
-        const known = readKnown();
-        const issues = collectRuleIssues(input.draft.body, readInstalled());
+        const installed = readInstalled();
+        const issues = collectRuleIssues(input.draft.body, installed);
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -402,7 +402,7 @@ export function createRules(options: RulesOptions) {
         const condition = toConditionInput(action);
 
         const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          known === null
+          installed.effects === null
             ? {
                 kind: 'ask',
                 text: 'the rules have not read the installed effects yet',
