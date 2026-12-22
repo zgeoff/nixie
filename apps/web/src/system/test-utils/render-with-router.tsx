@@ -11,25 +11,17 @@ import type { ReactElement } from 'react';
 import type { RenderOptions } from './render.tsx';
 import { render } from './render.tsx';
 
-export interface RenderWithRouterOptions extends RenderOptions {
-  // What the page shows at each path that the test goes to.
-  readonly routes?: Readonly<Record<string, ReactElement>>;
-}
-
 export interface RenderWithRouterResult extends RenderResult {
   readonly router: AnyRouter;
 }
 
-// Renders what a signed-in page holds, with a router that starts at `/`. The element under test
-// shows on every path the test gives no route for.
-export function renderWithRouter(
-  ui: ReactElement,
-  options: RenderWithRouterOptions,
-): RenderWithRouterResult {
+// Renders what a signed-in page holds, with a router that starts at `/` and shows the element under
+// test on every path.
+export function renderWithRouter(ui: ReactElement, options: RenderOptions): RenderWithRouterResult {
   const rootRoute = createRootRoute();
 
-  const routes = Object.entries({ '/': ui, $: ui, ...options.routes }).map(([path, element]) =>
-    createRoute({ getParentRoute: () => rootRoute, path, component: () => element }),
+  const routes = ['/', '$'].map((path) =>
+    createRoute({ getParentRoute: () => rootRoute, path, component: () => ui }),
   );
 
   const router = createRouter({
