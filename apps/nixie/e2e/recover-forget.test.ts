@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EVENTS_OWNER } from '@heynixie/events';
+import { readSealedPayload } from '@heynixie/events/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -21,20 +21,16 @@ async function setupTest() {
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-      const event = await opened.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('payload')
-          .where('kind', '=', 'threads.delivered')
-          .where('subject_id', '=', messageID)
-          .executeTakeFirstOrThrow(),
-      );
+      await using stack = new AsyncDisposableStack();
 
-      await opened.store.close();
+      stack.defer(() => opened.store.close());
 
-      invariant(event.payload !== null, 'the message has no sealed payload');
+      const sealed = await readSealedPayload(opened.store, {
+        kind: 'threads.delivered',
+        subjectID: messageID,
+      });
 
-      return Buffer.from(event.payload);
+      return Buffer.from(sealed);
     },
 
     // Looks in the data file and its log as they are on disk, since opening the store changes both.
