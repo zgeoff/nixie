@@ -156,6 +156,45 @@ test.each([
     },
   ],
   [
+    'a send the owner dropped after it may have gone',
+    {
+      ...buildLateResult('sent'),
+      outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true },
+    },
+    {
+      status: 'unknown',
+      failure: { sentence: 'the user dropped it', reason: 'dropped' },
+      showsResult: false,
+      mayHaveGone: true,
+    },
+  ],
+  [
+    'a send that a rule stopped after it may have gone',
+    {
+      ...buildLateResult('sent'),
+      outcome: { kind: 'abandoned', by: 'ruling', mayHaveGone: true },
+    },
+    {
+      status: 'unknown',
+      failure: { sentence: 'a rule denied it', reason: 'rule_denied' },
+      showsResult: false,
+      mayHaveGone: true,
+    },
+  ],
+  [
+    'a send given up for a stop after it may have gone',
+    {
+      ...buildLateResult('sent'),
+      outcome: { kind: 'abandoned', by: 'stop', mayHaveGone: true },
+    },
+    {
+      status: 'unknown',
+      failure: { sentence: 'it did not run to completion' },
+      showsResult: false,
+      mayHaveGone: true,
+    },
+  ],
+  [
     'refused',
     buildLateResult('refused'),
     {

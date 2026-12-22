@@ -4,6 +4,7 @@ import type { ActionResult, LateNotice, Listing } from '@heynixie/kernel';
 import { z } from 'zod';
 import { pickLateNoticeText } from '../../loop/pick-late-notice-text.ts';
 import type { LateSettledText } from '../../loop/pick-late-notice-text.ts';
+import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import { renderOutsideText } from '../render/render-outside-text.ts';
 import { resolveToolOutcome } from '../resolve-tool-outcome.ts';
 import type { MessageWordingOptions, MessageWords } from './types.ts';
@@ -63,7 +64,7 @@ export async function resolveLateWords(
 
   const actionID = await readActionID(options, late.result);
 
-  const result = outcome.isPrivate ? PRIVATE_TEXT : outcome.text;
+  const result = outcome.isPrivate ? PRIVATE_TEXT : (renderSent(late.result) ?? outcome.text);
 
   const lines = [
     renderSettledLine(picked, { actionID, tool: listing.toolName }),
@@ -111,6 +112,14 @@ async function readActionID(
   return shortID ?? result.actionID;
 }
 
+// What a send returned, when its operation made no result of its own from it. No schema describes it,
+// so all of it reads as outside text.
+function renderSent(result: ActionResult): string | null {
+  return result.kind === 'sent' && result.outcome.kind === 'done' && result.outcome.sent !== null
+    ? renderOutsideText(JSON.stringify(result.outcome.sent))
+    : null;
+}
+
 interface LateCall {
   // By its short ID, which is null for an end that names no action.
   readonly actionID: string | null;
@@ -140,6 +149,13 @@ function renderFailure(
   }
 
   const name = call.actionID === null ? '' : ` (\`${call.actionID}\`)`;
+
+  if (settled.mayHaveGone === true) {
+    return [
+      `The call \`${call.tool}\`${name} will not be tried again: ${settled.failure.sentence}. ${UNKNOWN_SEND_TEXT}`,
+    ];
+  }
+
   const line = `The call \`${call.tool}\`${name} failed: ${settled.failure.sentence}.`;
 
   if (settled.detail === undefined) {

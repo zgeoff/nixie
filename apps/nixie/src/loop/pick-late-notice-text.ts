@@ -16,6 +16,9 @@ export interface LateSettledText {
 
   // Whether the result follows, as the regular tools show it.
   readonly showsResult: boolean;
+
+  // nixie gave the send up, and an attempt before that may have reached the far side.
+  readonly mayHaveGone?: true;
 }
 
 // The words a thread reads; an end that v1 reported as a settled action; a result that only the
@@ -108,9 +111,13 @@ function pickSentText(sent: SentOutcome): LateSettledText {
       detail: failed.reason,
     }))
     .with({ kind: 'unknown' }, () => ({ kind: 'settled', status: 'unknown', showsResult: true }))
-    .with({ kind: 'abandoned', by: 'owner' }, () => buildFailed('the user dropped it', 'dropped'))
-    .with({ kind: 'abandoned', by: 'ruling' }, () => buildFailed('a rule denied it', 'rule_denied'))
-    .with({ kind: 'abandoned' }, () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
+    .with({ kind: 'abandoned', mayHaveGone: true }, (abandoned) => ({
+      ...pickAbandonedText(abandoned.by),
+      status: 'unknown',
+      showsResult: false,
+      mayHaveGone: true,
+    }))
+    .with({ kind: 'abandoned' }, (abandoned) => pickAbandonedText(abandoned.by))
     .exhaustive();
 }
 
@@ -121,6 +128,17 @@ function buildFailed(sentence: string, reason?: string): LateSettledText {
     failure: { sentence, ...(reason === undefined ? {} : { reason }) },
     showsResult: false,
   };
+}
+
+type AbandonedBy = Extract<SentOutcome, { readonly kind: 'abandoned' }>['by'];
+
+function pickAbandonedText(by: AbandonedBy): LateSettledText {
+  return match(by)
+    .returnType<LateSettledText>()
+    .with('owner', () => buildFailed('the user dropped it', 'dropped'))
+    .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
+    .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
+    .exhaustive();
 }
 
 function outcome(text: string): LateNoticeText {
