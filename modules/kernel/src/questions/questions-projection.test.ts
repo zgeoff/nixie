@@ -191,6 +191,11 @@ test('it lists a closed question with the words it was raised with, and the same
   };
 
   const asked = await ctx.askToSow('north');
+  const stored = await ctx.readTables(ctx.testHost);
+
+  const version = stored.questions[0]?.description_version;
+
+  invariant(typeof version === 'string', 'the question was raised with a drawn description');
 
   await ctx.reject(asked.questionID);
 
@@ -214,7 +219,7 @@ test('it lists a closed question with the words it was raised with, and the same
       description: {
         kind: 'drawn' as const,
         value: { sentence: 'Tend north', fields: [] },
-        version: expect.any(String),
+        version,
       },
     },
   ];

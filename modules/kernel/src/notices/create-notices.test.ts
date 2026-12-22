@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import type { KernelWriteTx, Notices } from '../kernel-parts.ts';
+import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { readTestKernel } from '../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -182,6 +183,28 @@ test('it delivers the result as it stands at delivery, without what a forget era
   expect(ctx.notices.map((notice) => notice.result)).toStrictEqual([
     { kind: 'failed', actionID, reason: 'the record of this action was forgotten' },
   ]);
+});
+
+test('it drops the notice of an action with no row, and tells its receiver nothing', async () => {
+  const ctx = await setupTest();
+
+  const actionID = QUESTION_SCHEMAS.actionID.parse('action-with-no-row');
+
+  await ctx.writeNotices((notices, ktx) => notices.notifyLate(ktx, actionID));
+  await ctx.runWorker('kernel.due');
+
+  const notices = await ctx.readNotices();
+
+  expect({ notices, received: ctx.notices }).toStrictEqual({
+    notices: [
+      expect.objectContaining({
+        action_id: actionID,
+        state: 'dropped',
+        last_reason: 'the action is gone',
+      }),
+    ],
+    received: [],
+  });
 });
 
 test.each<{ name: string; reply: Reply; reason: string }>([
