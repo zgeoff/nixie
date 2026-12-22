@@ -26,9 +26,10 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
 
 - Start the file name with `recover-`, and end it with a plain `.test.ts`, even when the test needs
   Docker. The docker lane builds no program.
-- After the act that nixie dies in, call
-  [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) with the fault
-  point. It fails, and names the point, when nixie outlives the point or ends any other way.
+- Start [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) with the
+  fault point before you await the act that nixie dies in. A nixie that never answers would hold
+  that act open until the lane's limit. `waitForKill` fails, and names the point, when nixie
+  outlives the point or ends any other way.
 - Start each nixie with `await using`, so a failed test leaves no process.
 - See each new test fail once: swap `before-commit` and `after-commit`, run it, then swap them back.
 - Give a turn its scripted model with

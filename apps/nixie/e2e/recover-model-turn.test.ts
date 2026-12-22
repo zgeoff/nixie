@@ -63,9 +63,10 @@ test.each([
 
   const token = await ctx.nixie.enrol(first);
 
-  await ctx.post(ctx.nixie.connect(first, token));
-
-  await waitForKill(first, row.faultPoint);
+  await Promise.all([
+    waitForKill(first, row.faultPoint),
+    ctx.post(ctx.nixie.connect(first, token)),
+  ]);
 
   expect(ctx.model.requests).toHaveLength(row.requests.atKill);
 

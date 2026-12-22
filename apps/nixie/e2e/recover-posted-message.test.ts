@@ -31,9 +31,13 @@ test.each([
     await using first = await ctx.nixie.start(row.faultPoint);
 
     const token = await ctx.nixie.enrol(first);
-    const [cut] = await Promise.allSettled([ctx.post(ctx.nixie.connect(first, token))]);
+
+    // not awaited yet, so a nixie that never answers still meets the kill's own deadline
+    const posting = Promise.allSettled([ctx.post(ctx.nixie.connect(first, token))]);
 
     await waitForKill(first, row.faultPoint);
+
+    const [cut] = await posting;
 
     expect(cut.status).toBe('rejected');
 
