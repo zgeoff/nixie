@@ -226,8 +226,6 @@ test('it refuses an empty value', async () => {
 
   const created = ctx.create('', 'seed shop');
 
-  await Promise.allSettled([created]);
-
   await expect(created).rejects.toThrow('a secret value is never empty');
 });
 

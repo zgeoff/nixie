@@ -86,8 +86,6 @@ test('it reads a database that the caller opens read-only, and refuses a write t
 
   const insert = sql`insert into notes (title) values ('refused')`.execute(reader);
 
-  await insert.catch(() => {});
-
   expect(rows.rows).toStrictEqual([{ title: 'kept' }]);
 
   await expect(insert).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_READONLY' });
@@ -106,11 +104,9 @@ test('it refuses a missing database that the caller opens read-only, and creates
 
   const select = sql`select 1`.execute(reader);
 
-  await select.catch(() => {});
+  await expect(select).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
 
   const created = await Bun.file(missing).exists();
-
-  await expect(select).rejects.toMatchObject({ name: 'DatabaseError', code: 'SQLITE_CANTOPEN' });
 
   expect(created).toBeFalse();
 });
@@ -149,8 +145,6 @@ test('it rejects a failed statement with the SQLite result code', async () => {
   await sql`insert into notes (title) values ('same')`.execute(ctx.db);
 
   const insert = sql`insert into notes (title) values ('same')`.execute(ctx.db);
-
-  await insert.catch(() => {});
 
   await expect(insert).rejects.toMatchObject({
     name: 'DatabaseError',
@@ -251,13 +245,11 @@ test('it refuses a parameter that bun:sqlite cannot bind', async () => {
 
   const insert = sql`insert into notes (written) values (${new Date(0)})`.execute(ctx.db);
 
-  await insert.catch(() => {});
-
-  const notes = await sql`select id from notes`.execute(ctx.db);
-
   await expect(insert).rejects.toStrictEqual(
     new TypeError('bun:sqlite cannot bind a parameter of type Date'),
   );
+
+  const notes = await sql`select id from notes`.execute(ctx.db);
 
   expect(notes.rows).toStrictEqual([]);
 });
@@ -269,8 +261,6 @@ test('it refuses a transaction with an isolation level', async () => {
     .transaction()
     .setIsolationLevel('serializable')
     .execute(() => Promise.resolve());
-
-  await transaction.catch(() => {});
 
   await expect(transaction).rejects.toStrictEqual(
     new Error('SQLite transactions take no isolation level or access mode'),
@@ -292,14 +282,12 @@ test('it fails the rest of a transaction that SQLite rolled back on its own, and
     await sql`insert into notes (id) values ('after')`.execute(tx);
   });
 
-  await transaction.catch(() => {});
-
-  const notes = await sql`select id from notes`.execute(ctx.db);
-
   await expect(transaction).rejects.toMatchObject({
     name: 'DatabaseError',
     message: 'SQLite rolled the transaction back after an earlier error',
   });
+
+  const notes = await sql`select id from notes`.execute(ctx.db);
 
   expect(notes.rows).toStrictEqual([]);
 });
@@ -328,8 +316,6 @@ test('it rejects the next query of a transaction that was open when the database
 
   closed.resolve();
 
-  await transaction.catch(() => {});
-
   await expect(transaction).rejects.toStrictEqual(new Error('the SQLite worker has stopped'));
 });
 
@@ -356,8 +342,6 @@ test('it rejects a query that waited on the worker while the database closed', a
   closing.resolve();
 
   await destroyed;
-
-  await transaction.catch(() => {});
 
   await expect(transaction).rejects.toStrictEqual(new Error('the SQLite worker has stopped'));
 });

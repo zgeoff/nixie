@@ -552,8 +552,6 @@ test('it refuses two uses of one type in one feature before anything starts', as
     services: [service],
   });
 
-  await Promise.allSettled([starting]);
-
   await expect(starting).rejects.toThrow('two uses are named twice/token; give each its own type');
 });
 

@@ -255,8 +255,6 @@ test('it leaves no event, key, short ID, reference or attachment when the transa
     throw new Error('the feature failed after appending');
   });
 
-  await attempt.catch(() => {});
-
   await expect(attempt).rejects.toThrow('the feature failed after appending');
 
   const tables = [
@@ -505,8 +503,6 @@ test.each([
       payload: {},
     }),
   );
-
-  await attempt.catch(() => {});
 
   await expect(attempt).rejects.toThrow(message);
 
@@ -1554,8 +1550,6 @@ test('it refuses an erasure that a projection left out after use would miss, and
     ),
   );
 
-  await refused.catch(() => {});
-
   await expect(refused).rejects.toThrow(
     'cannot erase: projection notes/items read notes.written events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
   );
@@ -1945,8 +1939,6 @@ test('it refuses to bind a key ring to a log that holds sealed keys but lost its
 
   const bind = ctx.write((tx) => other.bindKeyRing(tx));
 
-  await bind.catch(() => {});
-
   await expect(bind).rejects.toThrow(
     'cannot bind: the log holds sealed keys but no key check, so it is damaged',
   );
@@ -2042,8 +2034,6 @@ test.each([
       ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
     );
 
-    await erase.catch(() => {});
-
     await expect(erase).rejects.toThrow(
       expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
     );
@@ -2130,8 +2120,6 @@ test('it refuses to erase a subject whose last event is damaged, and erases none
       { actorID: 'actor-a', atMs: 2 },
     ),
   );
-
-  await erase.catch(() => {});
 
   await expect(erase).rejects.toThrow(
     expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-2' }),

@@ -265,8 +265,6 @@ test('it never indexes an event whose transaction rolled back', async () => {
     throw new Error('the action failed after its append');
   });
 
-  await Promise.allSettled([write]);
-
   await expect(write).rejects.toThrow('the action failed after its append');
 
   expect(
@@ -710,8 +708,6 @@ test('it keeps a subject waiting for vectors when the write that stored them rol
   });
 
   const work = host.runWorkFailingWrite(3000);
-
-  await Promise.allSettled([work]);
 
   await expect(work).rejects.toThrow('the disk is full');
 

@@ -460,8 +460,6 @@ test('it gives a stream as it comes, and nothing more of it after a disconnect, 
   void writer.write(Buffer.from('data: new mail\n\n'));
   const reading = reader.read();
 
-  await Promise.allSettled([reading]);
-
   invariant(chunk instanceof Uint8Array, 'the stream passed on a chunk');
 
   expect(new TextDecoder().decode(chunk)).toBe('data: first letter\n\n');

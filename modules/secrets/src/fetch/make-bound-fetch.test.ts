@@ -308,8 +308,6 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
     headers: { 'x-api-key': 'nixie-stand-in' },
   });
 
-  await Promise.allSettled([sent]);
-
   await expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
@@ -328,8 +326,6 @@ test('it scrubs the secret from an error the reply body fails with', async () =>
     method: 'POST',
     headers: { 'x-api-key': 'nixie-stand-in' },
   });
-
-  await Promise.allSettled([sent]);
 
   await expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
@@ -360,8 +356,6 @@ test('it scrubs the secret from an error an event stream fails with after the re
   controller.enqueue(new TextEncoder().encode('data: plain\n\n'));
   controller.error(new Error('the host dropped garden-secret-value'));
 
-  await Promise.allSettled([reading]);
-
   await expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
@@ -383,8 +377,6 @@ test('it scrubs the secret from the error a failed event stream gives a caller t
   });
 
   const cancelling = reply.body?.cancel();
-
-  await Promise.allSettled([cancelling]);
 
   await expect(cancelling).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });

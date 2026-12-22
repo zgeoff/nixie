@@ -57,8 +57,6 @@ test.each([
   const ctx = setupTest(() => Promise.resolve(Response.json({ access_token: 'access-turnip-1' })));
   const reading = ctx.read(row.tokenURL);
 
-  await Promise.allSettled([reading]);
-
   await expect(reading).rejects.toThrow(
     'the account names a sign-in address that nixie may not use',
   );
@@ -73,8 +71,6 @@ test('it scrubs the tokens and the client secret from a failed renewal', async (
 
   const reading = ctx.read('https://login.test/token');
 
-  await Promise.allSettled([reading]);
-
   await expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
 });
 
@@ -85,8 +81,6 @@ test.each([
   const ctx = setupTest(() => Promise.resolve(Response.json(row.body, { status: row.status })));
   const reading = ctx.read('https://login.test/token');
 
-  await Promise.allSettled([reading]);
-
   await expect(reading).rejects.toThrow('the account must be signed in again');
 });
 
@@ -96,8 +90,6 @@ test('it reads a busy provider as no word on the account, whatever code it answe
   );
 
   const reading = ctx.read('https://login.test/token');
-
-  await Promise.allSettled([reading]);
 
   await expect(reading).rejects.toThrow('the account service did not renew the sign-in');
 });
