@@ -34,11 +34,18 @@ export function QuestionsPage(): ReactNode {
   const query = buildActQuery(nixie, 'kernel.questions', { state: 'open' });
   const questions = useQuery(query);
 
+  // The list of an earlier visit can hold a question that ended since, or its old words, so the page
+  // waits for a read of its own.
+  const readCount = queryClient.getQueryState(query.queryKey)?.dataUpdateCount ?? 0;
+  const [openedReadCount] = useState(readCount);
+  const isRead = questions.isFetchedAfterMount && readCount > openedReadCount;
+
   // Each question this page showed keeps its card and its place, with how it ended, until the owner
   // leaves.
   const [seen, setSeen] = useState<readonly Question[]>([]);
   const [tracked, setTracked] = useState<readonly PageTrackedQuestion[]>([]);
-  const cards = pickQuestionCards(questions.data ?? [], seen, tracked);
+  const open = isRead ? (questions.data ?? []) : [];
+  const cards = pickQuestionCards(open, seen, tracked);
   const shown = cards.map((card) => card.question);
   const settledCount = useSettledCardCount(shown);
 
@@ -60,7 +67,7 @@ export function QuestionsPage(): ReactNode {
   return (
     <main className={page}>
       <h1 className={heading}>Approvals</h1>
-      {questions.isPending ? <p className={muted}>Loading what waits for you…</p> : null}
+      {!isRead && !questions.isError ? <p className={muted}>Loading what waits for you…</p> : null}
       {questions.isError ? (
         <p role="alert">
           What waits for you did not load. {describeCallError(questions.error)}{' '}
@@ -74,7 +81,7 @@ export function QuestionsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {questions.isSuccess && cards.length === 0 ? (
+      {isRead && questions.isSuccess && cards.length === 0 ? (
         <p className={muted}>Nothing waits for your approval.</p>
       ) : null}
       {cards.map((card, index) => (

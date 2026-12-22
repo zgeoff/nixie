@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
@@ -214,12 +214,26 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   useHeldHeight(cardRef, outcome !== null || !answer.isIdle);
 
   const isStale = answer.data?.kind === 'stale';
+  const changedRef = useRef<HTMLDivElement>(null);
+
+  // The card can be taller than the screen, and the press was at its end.
+  useEffect(() => {
+    if (isStale) {
+      changedRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isStale]);
+
   const areChoicesOff = answer.isPending || !props.areNamesSettled || props.isRedrawDue === true;
   const isApprovable = canApproveQuestion(question);
   const description = question.description.kind === 'drawn' ? question.description.value : null;
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
+      {outcome === null && isStale ? (
+        <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
+          <p>This changed after you opened it. Check it before you answer.</p>
+        </div>
+      ) : null}
       <div>
         <p className={title}>{description?.sentence ?? question.operation}</p>
         <p className={meta}>
@@ -289,11 +303,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       )}
       {outcome === null && isErasing && isApprovable ? (
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
-      ) : null}
-      {outcome === null && isStale ? (
-        <div aria-label="What changed" className={changed} role="alert">
-          <p>This changed after you opened it. Check it before you answer.</p>
-        </div>
       ) : null}
       {outcome === null ? null : renderOutcome(outcome)}
       {ruleError === null ? null : (

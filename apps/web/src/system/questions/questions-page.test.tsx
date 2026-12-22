@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { LiveProvider } from '../live/live-provider.tsx';
@@ -149,6 +149,46 @@ test('it keeps the card of a question that ended elsewhere, with no buttons and 
     link: '/activity',
     buttons: [],
   });
+});
+
+test('it shows only what a read since the page opened holds, when you come back to it', async () => {
+  const ctx = setupTest();
+  const answered = buildMockQuestion({ id: 'question-1' });
+
+  const open = buildMockQuestion({
+    id: 'question-2',
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water the bean bed', fields: [] },
+      version: 'version-1',
+    },
+  });
+
+  ctx.stub.updateValue('kernel.questions', [answered, open]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  await rendered.findByText('Water the bean bed');
+
+  ctx.stub.updateValue('kernel.questions', [
+    {
+      ...open,
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Water every bed', fields: [] },
+        version: 'version-2',
+      },
+    },
+  ]);
+
+  // Another path mounts the page again, over the list it read before.
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  await rendered.findByText('Water every bed');
+
+  const cards = rendered.getAllByRole('region').map((card) => card.textContent);
+
+  expect(cards).toStrictEqual([expect.stringMatching(/^Water every bed/u)]);
 });
 
 test('it changes nothing on a card nixie redraws until a press on it is refused as stale, then shows and sends the new version', async () => {
