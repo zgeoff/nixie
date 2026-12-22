@@ -208,7 +208,11 @@ test("it scrubs the service's question before the log keeps it", async () => {
 
   invariant(raised?.kind === 'present', 'the log keeps the question');
 
-  const description: unknown = JSON.parse(String(raised.payload['descriptionJSON']));
+  const descriptionJSON = raised.payload['descriptionJSON'];
+
+  invariant(typeof descriptionJSON === 'string', 'the question keeps its description');
+
+  const description: unknown = JSON.parse(descriptionJSON);
 
   expect(description).toStrictEqual({
     sentence: 'mail.test asks you to confirm [cut]',
