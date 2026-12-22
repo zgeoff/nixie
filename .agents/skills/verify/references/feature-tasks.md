@@ -20,6 +20,10 @@ page, and can stop it there. When a task finishes, its report comes into the con
   only the newest request, and the turn of the task's report replaces it.
 - limits: a task run that reaches its turn or dollar limit waits for the user to raise it. Can't be
   driven: no reply uses up a limit.
+- missed-start: when the only start time of an ongoing task comes while the task is paused or at its
+  limit, a message after "nixie · tasks" says so, and the tasks page shows the problem until a
+  message wakes the task or a new time is set. Can't be driven: the web client pauses only all of
+  nixie, which makes the time wait, and no reply uses up a limit.
 
 ## How a user reaches it
 

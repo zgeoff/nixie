@@ -8,6 +8,7 @@ export const TASK_KINDS = {
   skipped: 'tasks.skipped',
   waitBroken: 'tasks.wait-broken',
   waitSet: 'tasks.wait-set',
+  woken: 'tasks.woken',
   metered: 'tasks.metered',
   limitReached: 'tasks.limit-reached',
   limitsRaised: 'tasks.limits-raised',

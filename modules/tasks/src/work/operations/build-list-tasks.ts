@@ -131,7 +131,7 @@ async function readTaskView(
     problem: renderTaskProblem({
       meter,
       isInterrupted: runs.length > 0 && !isAtWork,
-      waitBreak: task.wait_break,
+      waitBreak: task.state === 'open' ? task.wait_break : null,
       gone,
     }),
     createdAtMs: task.created_at_ms,

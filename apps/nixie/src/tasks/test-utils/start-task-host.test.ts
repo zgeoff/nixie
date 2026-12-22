@@ -946,6 +946,42 @@ test('it tells the conversation the last error of a task that failed', async () 
   });
 });
 
+test('it finishes a task that meets three passing errors with answers in between', async () => {
+  const ctx = await startTaskHost();
+
+  const when = ctx.isFor('Count beds');
+  const busy = { fail: { error: 'overloaded', detail: 'the queue is long' }, when } as const;
+  const look = { calls: [{ name: 'time_now', input: {} }], when };
+
+  ctx.script(
+    busy,
+    look,
+    busy,
+    look,
+    busy,
+    { text: 'Twelve beds.', when },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Count beds', brief: 'Count the beds.' });
+
+  await ctx.pass(60_000);
+  await ctx.pass(60_000);
+  await ctx.pass(60_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({
+    state: task.state,
+    requests: ctx.countTaskRequests('Count beds'),
+    heard: ctx.readConversationInput(),
+  }).toStrictEqual({
+    state: 'done',
+    requests: 6,
+    heard: expect.stringContaining('Report from the task "Count beds":\n\nTwelve beds.'),
+  });
+});
+
 test('it closes the open questions of a run that failed', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
@@ -1474,6 +1510,139 @@ test('it ends a one-off whose only time came while you had it paused', async () 
   });
 });
 
+test('it tells you once that an ongoing task missed its only start while you had it paused, across a restart, and a message starts it', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.pause', { only });
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.resume', { only });
+  await ctx.sleep(60_000);
+
+  const heard = ctx.requests.filter((request) => ctx.isForConversation(request)).length;
+  const told = ctx.readConversationInput();
+
+  const missed = await ctx.readTask(taskID);
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('tasks.message', { to: taskID, text: 'Start now.' });
+
+  const started = await ctx.readTask(taskID);
+
+  expect({
+    heard,
+    told,
+    missed: { state: missed.state, problem: missed.problem },
+    started: { state: started.state, problem: started.problem, report: started.report },
+  }).toStrictEqual({
+    heard: 1,
+    told: expect.stringContaining(
+      'The task "Sow" missed its only start time while it was held, so send it a message or set a new time to start it.',
+    ),
+    missed: {
+      state: 'waiting',
+      problem:
+        'Its only start time went by while it was held. Send it a message or set a new time to start it.',
+    },
+    started: { state: 'waiting', problem: null, report: 'Sown.' },
+  });
+});
+
+test('it keeps the problem of a missed start through a message that wakes nothing, and drops it for a new time', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.', ongoing: true };
+
+  const taskID = await ctx.createTask({
+    ...sow,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.message', { to: taskID, text: 'Use the old seed.', wake: false });
+
+  const left = await ctx.readTask(taskID);
+
+  await ctx.createTask({
+    ...sow,
+    when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
+  });
+
+  const set = await ctx.readTask(taskID);
+
+  expect([left.problem, set.problem]).toStrictEqual([
+    'Its only start time went by while it was held. Send it a message or set a new time to start it.',
+    null,
+  ]);
+});
+
+test('it says nothing of a missed start when a message that starts the task already waits', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.act('tasks.message', { to: taskID, text: 'Start once you can.' });
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ problem: task.problem, heard: ctx.readConversationInput() }).toStrictEqual({
+    problem: null,
+    heard: null,
+  });
+});
+
+test('it says that an ongoing task at its limit missed its only start', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Peas') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    limits: { turns: 1 },
+  });
+
+  await ctx.act('tasks.message', { to: taskID, text: 'Start.' });
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, problem: task.problem }).toStrictEqual({
+    state: 'limited',
+    problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
+  });
+});
+
 test('it skips the time of an ongoing task that is at its limit', async () => {
   const ctx = await startTaskHost();
 
@@ -1495,8 +1664,13 @@ test('it skips the time of an ongoing task that is at its limit', async () => {
 
   const task = await ctx.readTask(taskID);
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Peas') }).toStrictEqual({
+  expect({
+    state: task.state,
+    problem: task.problem,
+    requests: ctx.countTaskRequests('Peas'),
+  }).toStrictEqual({
     state: 'limited',
+    problem: expect.not.stringContaining('start time'),
     requests: 1,
   });
 });

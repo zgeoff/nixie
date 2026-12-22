@@ -2,7 +2,7 @@ import type { ApplyTx, SubjectRef } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { TASK_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { MessageRefusal } from '../operations/message-refusal.ts';
 import type { MessageSent } from '../operations/message-sent.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
@@ -45,7 +45,7 @@ export async function writeTaskMessage(
 
   const delivery = {
     key: tx.action.id,
-    copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.taskID)].flat(),
+    copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.task?.task_id)].flat(),
     wake: message.wake,
     from: threadID === undefined ? { action: tx.action } : { thread: threadID },
   };
@@ -65,6 +65,12 @@ export async function writeTaskMessage(
     const reason = delivered.kind === 'ended' ? 'ended' : 'not-found';
 
     return refuseMessage(reason);
+  }
+
+  if (receiver.task?.wait_break === 'held' && delivered.wakes) {
+    const subject = { type: TASK_SUBJECT_TYPE, id: receiver.task.task_id } as const;
+
+    await tx.append({ kind: TASK_KINDS.woken, subject, clear: {} });
   }
 
   const isHeld = message.wake && !delivered.wakes;
@@ -107,7 +113,7 @@ type Receiver =
       readonly kind: 'thread';
       readonly threadID: string;
       readonly name: string;
-      readonly taskID?: string;
+      readonly task?: TaskItemRow;
     }
   | { readonly kind: 'none'; readonly reason: 'not-found' | 'ended' | 'resting' };
 
@@ -125,14 +131,14 @@ async function readReceiver(tx: ApplyTx<TasksScope, never>, to: string): Promise
   const name = `"${await readTaskName(tx, task)}"`;
 
   if (task.is_ongoing === 1) {
-    return { kind: 'thread', threadID: toTaskThreadID(to, null), name, taskID: to };
+    return { kind: 'thread', threadID: toTaskThreadID(to, null), name, task };
   }
 
   const [run] = await readOpenRuns(tx, to);
 
   return run === undefined
     ? { kind: 'none', reason: 'resting' }
-    : { kind: 'thread', threadID: run.thread_id, name, taskID: to };
+    : { kind: 'thread', threadID: run.thread_id, name, task };
 }
 
 function toTaskRef(taskID: string | undefined): readonly SubjectRef[] {

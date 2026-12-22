@@ -70,7 +70,9 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
     .with({ kind: TASK_KINDS.waitBroken }, (broken) =>
       setTask(db, id, { wait_break: broken.clear.reason }),
     )
-    .with({ kind: TASK_KINDS.waitSet }, () => setTask(db, id, { wait_break: null }))
+    .with({ kind: TASK_KINDS.waitSet }, { kind: TASK_KINDS.woken }, () =>
+      setTask(db, id, { wait_break: null }),
+    )
     .with({ kind: TASK_KINDS.metered }, async (metered) => {
       await db
         .updateTable('tasks_runs')
