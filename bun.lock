@@ -120,6 +120,7 @@
         "@heynixie/files": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/log-export": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
@@ -534,6 +535,20 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/log-export": {
+      "name": "@heynixie/log-export",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/memory": {
@@ -989,6 +1004,8 @@
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
+
+    "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
 
