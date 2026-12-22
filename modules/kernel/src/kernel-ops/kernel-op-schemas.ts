@@ -70,6 +70,7 @@ const actionResult = z.discriminatedUnion('kind', [
     actionID,
     byActorID: z.string(),
     note: z.string().exactOptional(),
+    earlierShortID: z.string().exactOptional(),
   }),
   z.object({
     kind: z.literal('asked'),

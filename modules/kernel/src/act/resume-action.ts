@@ -396,6 +396,8 @@ async function writeApproved(
       value: approved.value,
       ruling: judged.ruling,
       impact: judged.impact,
+      run: null,
+      inputDigest: approved.inputDigest,
     });
   }
 

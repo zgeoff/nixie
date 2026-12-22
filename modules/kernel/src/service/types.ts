@@ -137,8 +137,15 @@ export type GrantCapability = (
   actorID: string,
   reach: readonly string[],
   cause: readonly SubjectRef[],
-  onlyUses?: readonly UseLimit[],
+  options?: GrantOptions,
 ) => UntypedCapability;
+
+export interface GrantOptions {
+  readonly onlyUses?: readonly UseLimit[];
+
+  // The stretch of work, which the cause names too.
+  readonly run?: SubjectRef | null;
+}
 
 export type NamedUses<S extends Scope> = Readonly<Record<string, ServiceUse<string, S>>>;
 

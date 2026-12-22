@@ -1,6 +1,6 @@
 import { describeError } from '../act/describe-error.ts';
-import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import type { Store, SubjectRef } from '../core-tier/types.ts';
+import type { Store } from '../core-tier/types.ts';
+import type { GrantCapability, GrantOptions } from '../service/types.ts';
 import type {
   Actor,
   Clock,
@@ -9,7 +9,6 @@ import type {
   KernelPlan,
   OperationMap,
   RunningService,
-  UntypedCapability,
 } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildShortIDs } from './build-short-ids.ts';
@@ -68,12 +67,7 @@ export interface CreatedHost<Ops extends OperationMap> {
 
   // A capability for an installed actor by its ID, for work that names its operations as plain
   // text, such as a service's.
-  readonly capability: (
-    actorID: string,
-    reach: readonly string[],
-    cause: readonly SubjectRef[],
-    onlyUses?: readonly UseLimit[],
-  ) => UntypedCapability;
+  readonly capability: GrantCapability;
 }
 
 // The host, with nothing running until begin: a capability only for an installed actor, and one
@@ -149,7 +143,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     actor: Parameters<Host<Ops>['capability']>[0],
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
-    onlyUses: readonly UseLimit[] = [],
+    options: GrantOptions = {},
   ) => {
     if (!actorIDs.has(actor.id)) {
       throw new Error(`the actor ${actor.id} is not installed in this host`);
@@ -161,7 +155,8 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         actor,
         reach,
         cause: cause?.cause ?? [],
-        onlyUses,
+        onlyUses: options.onlyUses ?? [],
+        run: options.run ?? null,
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
       },
@@ -237,14 +232,14 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
       running.workers = startWorkerLoops(loops, loopsDeps);
     },
-    capability: (actorID, reach, cause, onlyUses) => {
+    capability: (actorID, reach, cause, options) => {
       const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
 
       if (actor === undefined) {
         throw new Error(`the actor ${actorID} is not installed in this host`);
       }
 
-      return grant(actor, reach, { cause }, onlyUses);
+      return grant(actor, reach, { cause }, options);
     },
   };
 }

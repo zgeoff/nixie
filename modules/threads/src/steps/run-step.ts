@@ -29,10 +29,15 @@ export interface RunningStep {
   readonly interrupt: AbortController;
 }
 
+interface StepGrant {
+  readonly onlyUses: readonly UseLimit[];
+  readonly run: SubjectRef | null;
+}
+
 type MakeCapability = (
   reach: readonly string[],
   cause: readonly SubjectRef[],
-  onlyUses: readonly UseLimit[],
+  options: StepGrant,
 ) => UntypedCapability;
 
 export interface StepDeps {
@@ -86,7 +91,11 @@ export async function runStep(
 
   const cause = collectThreadSubjects(thread);
   const allowed = pickAllowed(thread, deps.operationsFor, deps.isTrigger);
-  const capability = deps.makeCapability(allowed.operations, cause, allowed.onlyUses);
+
+  const capability = deps.makeCapability(allowed.operations, cause, {
+    onlyUses: allowed.onlyUses,
+    run,
+  });
 
   // Set once the step finds its cause stopped, though the capability's signal may never hear of a
   // stop that came before it was made.

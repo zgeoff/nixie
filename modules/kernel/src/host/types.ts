@@ -105,6 +105,9 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly byActorID: string;
       readonly note?: string;
+
+      // The question the user rejected earlier in the same run, when nixie asked nothing this time.
+      readonly earlierShortID?: string;
     }
   | {
       readonly kind: 'asked';

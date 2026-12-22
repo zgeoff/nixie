@@ -4,6 +4,7 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ChoiceSpec, Impact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
+import { readRunRejection } from './read-run-rejection.ts';
 import type { ActDeps } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
@@ -15,10 +16,15 @@ export interface RulingOutcome {
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
   readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
+
+  // The run that asks, or null for work with none.
+  readonly run: SubjectRef | null;
+  readonly inputDigest: string;
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
-// answers it, it expires, or its cause stops; an operation with secret input fails instead.
+// answers it, it expires, or its cause stops. An operation with secret input fails instead, and a
+// call the user already rejected in this run is rejected again with no question.
 export function writeRulingOutcome(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -66,6 +72,29 @@ async function writeQuestion(
   outcome: RulingOutcome,
   ruling: Extract<Ruling, { kind: 'ask' }>,
 ): Promise<SettledResult> {
+  const earlier =
+    outcome.run === null
+      ? null
+      : await readRunRejection(ktx, {
+          run: outcome.run,
+          operation: outcome.installed.name,
+          inputDigest: outcome.inputDigest,
+        });
+
+  if (earlier !== null) {
+    return writeSettled(
+      ktx,
+      outcome.actionID,
+      {
+        kind: 'rejected',
+        actionID: outcome.actionID,
+        byActorID: earlier.byActorID,
+        earlierShortID: earlier.shortID,
+      },
+      [],
+    );
+  }
+
   const uses = outcome.impact.uses ?? [];
 
   if (outcome.impact.replacesOlder === true && uses.length > 0) {

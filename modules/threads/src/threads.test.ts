@@ -186,6 +186,20 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     return result.kind === 'done' ? result.value : [];
   };
 
+  const answer = async (choice: 'approve' | 'reject') => {
+    const [question] = await readOpenQuestions();
+
+    if (question?.description.kind !== 'drawn') {
+      throw new Error('no question is open');
+    }
+
+    return running.host.capability().act('kernel.answer', {
+      questionID: question.id,
+      choice,
+      seenDescriptionVersion: question.description.version,
+    });
+  };
+
   return {
     outside,
     session,
@@ -359,19 +373,8 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.read(current.parts.desk.feature, (tx) =>
         current.parts.desk.readTranscript(tx, threadID),
       ),
-    approve: async () => {
-      const [question] = await readOpenQuestions();
-
-      if (question?.description.kind !== 'drawn') {
-        throw new Error('no question is open');
-      }
-
-      return running.host.capability().act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-      });
-    },
+    approve: () => answer('approve'),
+    reject: () => answer('reject'),
     putOff: async (laterUntilMs: number) => {
       const [question] = await readOpenQuestions();
 
@@ -2249,6 +2252,47 @@ test('it gives a step the onlyUses of its run and of its starter', async () => {
       { type: 'yard.seed', in: ['peas'] },
     ],
   ]);
+});
+
+type RunSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;
+
+test.each([
+  {
+    name: 'rejects a repeat of a call the user rejected in its run',
+    begin: ((ctx) =>
+      ctx.beginBench('job', { run: { type: 'bench.job', id: 'run-1' } })) satisfies RunSeed,
+    kinds: ['asked', 'rejected'],
+  },
+  {
+    name: 'asks again for a call the user rejected in a thread with no run',
+    begin: (() => Promise.resolve()) satisfies RunSeed,
+    kinds: ['asked', 'asked'],
+  },
+])('it $name', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  const kinds: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+    const result = await step.act(`plant-${kinds.length}`, 'yard.plant', { seed: 'peas' });
+
+    kinds.push(result.kind);
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await row.begin(ctx);
+  await ctx.tell('job', 'plant');
+  await ctx.runBench();
+  await ctx.reject();
+  await ctx.tell('job', 'plant again');
+  await ctx.runBench();
+
+  expect(kinds).toStrictEqual([...row.kinds]);
 });
 
 test('it stops two threads that keep waking each other, and tells the home thread once', async () => {

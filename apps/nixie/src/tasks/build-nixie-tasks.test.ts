@@ -361,6 +361,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
+    isTaskRequest,
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -1253,6 +1254,48 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
   }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+});
+
+test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
+  const ctx = await setupTest([]);
+
+  const call = { name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } };
+
+  ctx.pushReplies(
+    { calls: [call], when: ctx.isTaskRequest },
+    { text: 'I asked.', when: ctx.isTaskRequest },
+    { calls: [call], when: ctx.isTaskRequest },
+    { text: 'I carry on without it.', when: ctx.isTaskRequest },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+  );
+
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
+  await ctx.startTask('Compare kettles', 'Compare three kettles.');
+
+  await waitFor(async () => {
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
+  });
+
+  await ctx.answerOpenQuestion('reject');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(4);
+  });
+
+  const openQuestions = await ctx.readOpenQuestionCount();
+
+  expect({ result: ctx.readTaskRequests()[3]?.messages.at(-1), openQuestions }).toStrictEqual({
+    result: expect.objectContaining({
+      role: 'result',
+      isError: true,
+      text: expect.stringMatching(
+        /^denied: the user declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
+      ),
+    }),
+    openQuestions: 0,
+  });
 });
 
 test('it withdraws the question of a task you stop while its call waits for you', async () => {

@@ -613,6 +613,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -775,6 +776,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -1057,6 +1059,7 @@ export interface Operations {
                 readonly actionID: string;
                 readonly byActorID: string;
                 readonly note?: string;
+                readonly earlierShortID?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -1456,6 +1459,7 @@ export interface Operations {
             readonly actionID: string;
             readonly byActorID: string;
             readonly note?: string;
+            readonly earlierShortID?: string;
           }
         | {
             readonly kind: 'asked';

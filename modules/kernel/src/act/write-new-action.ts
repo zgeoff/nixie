@@ -207,6 +207,8 @@ async function writeAfterStart(
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
       impact: before.impact,
+      run: action.request.run,
+      inputDigest: action.inputDigest,
     });
   }
 
@@ -303,6 +305,8 @@ async function writeAtCommit(
       value: action.value,
       ruling: pickOutsideRuling(action.installed, judged.ruling),
       impact: judged.impact,
+      run: action.request.run,
+      inputDigest: action.inputDigest,
     });
   }
 

@@ -29,6 +29,7 @@ export type JobTiming = { readonly at: string } | { readonly schedule: JobSchedu
 export type MakeCapability = (
   reach: readonly string[],
   cause: readonly SubjectRef[],
+  run: SubjectRef,
 ) => UntypedCapability;
 
 // What a job needs of the timers service: a time it can set, and take back.
