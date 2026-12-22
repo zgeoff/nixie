@@ -12,20 +12,21 @@ import invariant from 'tiny-invariant';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
+import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
 
-// Copies the combined v1 import into the test's own folder, with its own outcome, then starts it
-// as nixie start does, on the test's own clock from the import's time, with a scripted model and
-// no prices. The fixture names the v1 data the source holds, so a test can declare what it uses.
-async function setupTest() {
+// Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
+// start does, on the test's own clock from the import's time, with a scripted model and no prices.
+// The fixture names the v1 data the source holds, so a test can declare what it uses.
+async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-import-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const copy = await copyCombinedV1Import(folder);
+  const copy = await copyCombinedV1Import(folder, v1Rules);
 
   const clock = manualClock(copy.fixture.startsAtMs);
   const outcome = copy.outcome;
@@ -214,28 +215,27 @@ async function setupTest() {
       return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
 
-    // Converts the v1 rules as the import does, with the effects the v1 store's snapshot gives the
-    // tools v2 lacks, and writes each one as the owner's approval of its question would.
-    writeV1Rules: async (
-      rules: Parameters<typeof buildMockV1RuleSource>[0],
-      snapshot: readonly (readonly [string, readonly string[]])[],
-    ) => {
-      const conversion = convertV1Rules(buildMockV1RuleSource(rules), {
-        jobIDs: new Map(),
-        effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
-        v1ToolEffects: new Map([...V1_TOOL_EFFECTS, ...snapshot]),
-        v1PartialEffects: new Map(),
-        arguments: new Map(),
-        assistantID: nixie.actors.assistant.id,
-        nowMs: clock.now(),
-      });
+    // Approves each converted allow, which waits as a question once the import ends.
+    approveImportedRules: async () => {
+      const owner = nixie.host.capability(nixie.actors.owner, [
+        'kernel.questions',
+        'kernel.answer',
+      ]);
 
-      const owner = nixie.host.capability(nixie.actors.owner, ['rules.change']);
+      const questions = await owner.act('kernel.questions', { state: 'open' });
 
-      for (const change of conversion.changes) {
-        const written = await owner.act('rules.change', change.input);
+      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
 
-        invariant(written.kind === 'done', () => `the rule write ended ${written.kind}`);
+      for (const question of questions.value) {
+        invariant(question.description.kind === 'drawn', 'the held rule has its description');
+
+        const answered = await owner.act('kernel.answer', {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        });
+
+        invariant(answered.kind === 'done', () => `the approval ended ${answered.kind}`);
       }
     },
     writeNoteAsAssistant: async (title: string) => {
@@ -679,29 +679,43 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 test.each([
   {
     case: 'with its phone and image tools',
-    snapshot: [
+    toolEffects: new Map([
       ['phone.forget', ['delete']],
       ['image.forget', ['delete']],
-    ] as const,
+    ]),
+    phone: 'phone.forget: v2 has no such operation',
+    image: 'image.forget: v2 has no such operation',
   },
-  { case: 'without phone or image tools', snapshot: [] },
+  {
+    case: 'without phone or image tools',
+    toolEffects: null,
+    phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
+    image: "image.forget: the import doesn't know which coarse effects v1 gave it",
+  },
 ])(
-  'it asks before the assistant forgets a note under the allows of a v1 $case, and retires one under the rest of the same allow',
+  'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
   async (row) => {
-    const ctx = await setupTest();
-
-    await ctx.writeV1Rules(
-      [
+    const ctx = await setupTest({
+      rules: [
         {
           id: 'allow-personal-erasure',
           outcome: 'allow',
           tools: ['notebook.forget', 'phone.forget', 'image.forget'],
           effects: ['delete'],
         },
-        { id: 'tidying', outcome: 'allow', tools: ['notebook.retire', 'notebook.forget'] },
+        {
+          id: 'tidying',
+          outcome: 'allow',
+          tools: ['notebook.forget', 'notebook.retire', 'phone.forget'],
+          effects: ['delete', 'write'],
+        },
       ],
-      row.snapshot,
-    );
+      toolEffects: row.toolEffects,
+    });
+
+    invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+    await ctx.approveImportedRules();
 
     const note = await ctx.writeNoteAsAssistant('Garlic');
 
@@ -712,17 +726,41 @@ test.each([
 
     const retired = await ctx.changeNoteAsAssistant('notebook.retire', { noteID: note.noteID });
 
-    expect({ forgotten, retired }).toMatchObject({
+    expect({
+      report: ctx.outcome.manifest.conversions['rules'],
+      forgotten,
+      retired,
+    }).toMatchObject({
+      report: {
+        applied: [],
+        pending: [
+          {
+            what: 'v1 rule tidying',
+            detail: expect.stringContaining(
+              `left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.phone}.`,
+            ),
+          },
+        ],
+        unrepresentable: [
+          {
+            what: 'v1 rule allow-personal-erasure',
+            detail: expect.stringContaining(
+              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+            ),
+          },
+        ],
+      },
       forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
       retired: { kind: 'done', value: { kind: 'retired' } },
     });
   },
 );
 
-test('it refuses the assistant the forget of a note that a converted v1 deny names', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeV1Rules([{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }], []);
+test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
+    toolEffects: null,
+  });
 
   const note = await ctx.writeNoteAsAssistant('Garlic');
 
@@ -738,20 +776,16 @@ test.each([
   { outcome: 'ask', result: 'asked' },
   { outcome: 'deny', result: 'denied' },
 ])(
-  "it answers $result to the assistant's cancel of a reminder that a converted v1 $outcome names",
+  "it answers $result to the assistant's cancel of a reminder that an imported v1 $outcome names",
   async (row) => {
-    const ctx = await setupTest();
-
-    await ctx.retireRule('ask-schedules');
+    const ctx = await setupTest({
+      rules: [{ id: 'cancels', outcome: row.outcome, tools: ['reminder.cancel'] }],
+      toolEffects: null,
+    });
 
     const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
 
     invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
-
-    await ctx.writeV1Rules(
-      [{ id: 'cancels', outcome: row.outcome, tools: ['reminder.cancel'] }],
-      [],
-    );
 
     const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
 
