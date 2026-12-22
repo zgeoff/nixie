@@ -258,6 +258,31 @@ test('it keeps all of a write that committed right before the crash', async () =
   expect(payloads).toHaveLength(2);
 });
 
+test("it runs none of the caller's code after a write that committed right before the crash", async () => {
+  const ctx = setupTest();
+
+  const first = await startTestHost({ features: [ctx.buildPost('first')] });
+
+  const next = Promise.withResolvers<typeof first>();
+
+  ctx.outside.onNote = (afterCommit) => {
+    afterCommit(() => {
+      next.resolve(first.crash([ctx.buildPost('second')]));
+    });
+  };
+
+  void (async () => {
+    await first.capability().act('post.note', {});
+
+    ctx.outside.seen.push('caller');
+  })();
+
+  await next.promise;
+  await waitForQuiet();
+
+  expect(ctx.outside.seen).toStrictEqual([]);
+});
+
 test('it keeps none of a write that has done its work but not committed', async () => {
   const ctx = setupTest();
   const post = ctx.buildPost('first');
