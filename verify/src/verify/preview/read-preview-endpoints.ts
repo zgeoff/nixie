@@ -10,7 +10,7 @@ export async function readPreviewEndpoints(
 ): Promise<Endpoints> {
   const pullRequest = await readPullRequest();
 
-  const link = parsePreviewLink(pullRequest.commentBodies);
+  const link = parsePreviewLink(pullRequest.comments);
 
   if (link === null) {
     throw new WringerError('environment', {
