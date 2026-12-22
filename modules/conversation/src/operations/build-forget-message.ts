@@ -1,28 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
-import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE } from '../constants.ts';
 import { parseMessagePayload } from '../messages/parse-message-payload.ts';
 import type { ConversationKit, ConversationScope } from '../types.ts';
-
-const MESSAGE_ID_ISSUE = 'set messageID to an ID that conversation.post or conversation.read gave';
-
-const forgetInput = z.object(
-  { messageID: z.string({ error: MESSAGE_ID_ISSUE }).min(1, { error: MESSAGE_ID_ISSUE }) },
-  { error: MESSAGE_ID_ISSUE },
-);
-
-// A record a forgotten message copied. Forgetting the message leaves the record itself untouched.
-// sender is the name the app gave the receiver that delivered the copy.
-const sourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.string() });
-
-const forgetOutput = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('forgotten'), sources: z.array(sourceSchema) }),
-  z.object({ kind: z.literal('already-forgotten') }),
-  z.object({ kind: z.literal('not-found') }),
-]);
-
-export type Forgotten = z.infer<typeof forgetOutput>;
+import { forgetInput, forgetOutput } from './forget-input.ts';
 
 // Erases every event about the message, and what the kernel's forget follows from it; the message
 // keeps its place, author and time. A delivered copy leaves its source and names it.

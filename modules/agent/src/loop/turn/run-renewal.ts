@@ -1,11 +1,12 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type { ThreadMessage, ThreadRead } from '../../types.ts';
-import { LOOP_KINDS } from '../constants.ts';
+import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
+import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
@@ -29,7 +30,12 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
   }
 
   const earlier = collectEarlierMessageIDs(run.records, run.allRecords);
-  const messages = read.filter((message) => !earlier.has(message.messageID));
+
+  // The transcript tells of an event as news, and never as a message.
+  const messages = read.filter(
+    (message) => !earlier.has(message.messageID) && message.messageType !== EVENTS_TYPE,
+  );
+
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
 
   const news = await readReplayedNews(run, recent[0]?.messageID);
@@ -120,6 +126,7 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     text: message.text ?? '',
     ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...pickMessageTags(message),
+    ...pickDeviceFacts(message),
     ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
   };
 }

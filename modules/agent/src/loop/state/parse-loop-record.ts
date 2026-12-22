@@ -120,6 +120,8 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       sentAtMs: typeof open['sentAtMs'] === 'number' ? open['sentAtMs'] : base.atMs,
       ...(typeof open['shortID'] === 'string' ? { shortID: open['shortID'] } : {}),
       ...(typeof open['messageType'] === 'string' ? { messageType: open['messageType'] } : {}),
+      ...(typeof open['sinceTurnMs'] === 'number' ? { sinceTurnMs: open['sinceTurnMs'] } : {}),
+      ...(typeof open['sinceOwnerMs'] === 'number' ? { sinceOwnerMs: open['sinceOwnerMs'] } : {}),
       ...(typeof open['scopeID'] === 'string' ? { scopeID: open['scopeID'] } : {}),
       ...(open['marks'] === undefined ? {} : { marks: parseMarks(open['marks'], eventID) }),
     };

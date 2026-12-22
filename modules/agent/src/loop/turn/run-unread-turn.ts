@@ -1,4 +1,6 @@
+import { EVENTS_TYPE } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
+import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickUnread } from './pick-unread.ts';
 import { readCurrentWords } from './read-current-words.ts';
 import { writeWakeTurn } from './run-inbox-read.ts';
@@ -38,11 +40,15 @@ export async function runUnreadTurn(run: StepRun, step: ThreadStep): Promise<Mov
 
     const id = tx.newID();
 
-    if (step.start !== null) {
-      await writeNews(tx, run, step.start, { turnID: id, messages: plan.messages });
-    }
+    const opening = plan.messages.find(
+      (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
+    );
 
-    await writeInputs(tx, run.thread, id, plan.messages);
+    await writeNews(tx, run, step, { turnID: id, messages: plan.messages });
+
+    const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
+
+    await writeInputs(tx, run.thread, { turnID: id, messages: plan.messages, gaps });
 
     return id;
   });

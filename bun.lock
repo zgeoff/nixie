@@ -138,6 +138,7 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@orpc/client": "catalog:",
@@ -150,7 +151,6 @@
       },
       "devDependencies": {
         "@heynixie/sandbox-docker": "workspace:*",
-        "@heynixie/threads": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
@@ -462,7 +462,12 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

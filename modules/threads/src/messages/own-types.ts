@@ -42,6 +42,9 @@ export const lateResult = createMessageType({
     key: z.string().nullable(),
     operation: z.string(),
     result: actionResult,
+
+    // The action sent something, so a done result carries what the send recorded.
+    hasSend: z.boolean().exactOptional(),
     later: later.exactOptional(),
   }),
 });

@@ -30,6 +30,15 @@ export interface ThreadMessage {
   // null when the message was forgotten or would not open.
   readonly text: string | null;
 
+  // For the owner's message, the zone and the name of the device it was written on, and when the
+  // device says it was written.
+  readonly zone?: string;
+  readonly session?: string;
+  readonly writtenAtMs?: number;
+
+  // When what the message tells of was due, where that is not when it came.
+  readonly dueAtMs?: number;
+
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
@@ -55,7 +64,7 @@ export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
 // Why a turn failed, for a thread that words its own failures.
 export interface TurnFailure {
-  // The loop's own sentence, with no advice to write again.
+  // The loop's own sentence, which says how to retry only where writing again would.
   readonly text: string;
 
   // The provider's own words for the last request that failed, which come from outside nixie, or null
@@ -70,6 +79,9 @@ export interface TurnEnded {
   // The scope the turn opened under, which can differ from the listed thread's once the turn
   // ends because the thread moved on, such as to a task's next run.
   readonly scopeID?: string;
+
+  // Why the turn failed, for a thread that tells its own reader.
+  readonly failure?: TurnFailure;
 }
 
 // One model request's end, in the transaction that records it, so a restart never counts it twice.

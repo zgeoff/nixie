@@ -90,8 +90,15 @@ export interface ThreadStep {
     toolName: string,
   ) => Promise<Omit<KeptAction, 'questionShortID'> | null>;
 
-  // What the thread's news is told from, or null for a thread that works for a run.
-  readonly start: ProcessStart | null;
+  // What the thread's news is told from.
+  readonly start: ProcessStart;
+
+  // The thread is there for good, so its model hears of restarts, of turns that were retried and of
+  // the time between its turns. A thread that works for a run hears only what held it.
+  readonly isLasting: boolean;
+
+  // A pause of all of nixie holds none of the thread's work.
+  readonly runsWhileHeld: boolean;
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;
@@ -101,7 +108,13 @@ export interface ThreadStep {
 export interface ProcessStart {
   readonly atMs: number;
   readonly version: string;
-  readonly outage: { readonly fromMs: number; readonly toMs: number } | null;
+  readonly outage: Outage | null;
+}
+
+// A stretch in which nixie was down or held.
+export interface Outage {
+  readonly fromMs: number;
+  readonly toMs: number;
 }
 
 export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;

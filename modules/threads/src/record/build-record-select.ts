@@ -1,23 +1,25 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { TEXT_TYPE } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import type { Speaker } from './types.ts';
 
 export interface RecordFilter {
   readonly threadID: string;
   readonly include: readonly Speaker[];
+
+  // The types that hold words.
+  readonly types: readonly string[];
   readonly fromMs?: number;
   readonly toMs?: number;
 }
 
 // The words that reached the thread and that it said, with its dates and speakers, and no columns
-// chosen yet. A typed message
-// holds facts in place of words, so the record leaves it out.
+// chosen yet. A message
+// whose type holds facts in place of words is left out.
 export function buildRecordSelect(tx: ReadTx<ThreadsScope>, filter: RecordFilter) {
   let select = tx.db
     .selectFrom('threads_messages')
     .where('thread_id', '=', filter.threadID)
-    .where('type', '=', TEXT_TYPE)
+    .where('type', 'in', filter.types)
     .where('state', 'in', ['unread', 'taken', 'shown'])
     .where((eb) =>
       eb.or(

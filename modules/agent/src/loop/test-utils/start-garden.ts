@@ -14,7 +14,8 @@ import type {
   ToolUse,
 } from '../../types.ts';
 import { agent } from '../service/agent.ts';
-import type { MessageReader, Outage } from '../service/types.ts';
+import type { MessageReader } from '../service/types.ts';
+import type { Outage } from '../turn/types.ts';
 import type { LoopUpdate } from '../types.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
 
@@ -308,6 +309,8 @@ export async function startGarden(options: GardenOptions = {}) {
 
       await waitForQuiet();
     },
+    pause: () => testHost.capability().act('kernel.pause', {}),
+    resume: () => testHost.capability().act('kernel.resume', {}),
     readRetry: () => parts.running.readRetry('bed'),
     readLog: () =>
       testHost.read(parts.feature, async (tx) => {
@@ -376,7 +379,9 @@ function buildGarden(parts: GardenParts) {
       await tx.append({
         kind: 'garden.logged',
         subject: tx.newSubject('garden.bed'),
-        clear: { line: `turn ${end.outcome}` },
+        clear: {
+          line: end.failure === null ? `turn ${end.outcome}` : `turn failed: ${end.failure.text}`,
+        },
       });
     },
     ...(onRequestEnded === undefined

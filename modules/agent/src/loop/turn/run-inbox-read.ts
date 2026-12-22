@@ -101,7 +101,7 @@ async function writeMessageTurn(
 ): Promise<string> {
   const turnID = tx.newID();
 
-  await writeInputs(tx, run.thread, turnID, inputs);
+  await writeInputs(tx, run.thread, { turnID, messages: inputs });
 
   if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
     await writeCursor(tx, run, last.messageID);

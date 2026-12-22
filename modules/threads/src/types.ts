@@ -32,6 +32,14 @@ export interface MessageWords<V = unknown> {
 
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
   readonly isForUser?: true;
+
+  // Only the thread itself reads it, such as news of something it should know. The user's own view
+  // leaves it out.
+  readonly isForThread?: true;
+
+  // Its value holds words as text's does, in text, with fileIDs and pasted beside them, so
+  // threads.read shows it and a search finds it. Left out, the record takes it for facts.
+  readonly hasWords?: true;
 }
 
 // A value as a model reads it: an ID and a time are text by then.
@@ -68,6 +76,10 @@ export interface Message<V = unknown> {
 
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+
+  // When what it tells of was due, where that is not when it came. A thread held since then counts
+  // it as work that waited.
+  readonly dueAtMs?: number;
   readonly from: Sender;
   readonly answers: string | null;
 
@@ -103,6 +115,9 @@ export interface Delivery<V> {
   // Who it is from, when it isn't the feature itself: the action that sends it, as tx.action, or
   // another thread.
   readonly from?: { readonly action: SendingAction } | { readonly thread: string };
+
+  // When what it tells of was due, such as a time that came while nixie was held.
+  readonly dueAtMs?: number;
 
   // It expects an answer. The asking thread hears if the other one ends without giving it.
   readonly asks?: true;
@@ -411,6 +426,9 @@ export interface Firing<Match = unknown, V = unknown> {
 
     // Forgetting any of them erases what the message says.
     readonly copies: readonly SubjectRef[];
+
+    // When it was due, where that is not when it came.
+    readonly dueAtMs?: number;
   };
 }
 

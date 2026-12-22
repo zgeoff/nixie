@@ -1,5 +1,7 @@
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
+import { formatMessageWhen } from '../time/format-message-when.ts';
+import { parseDeviceFacts } from '../turn/parse-device-facts.ts';
 import type { Opened } from '../turn/types.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
@@ -36,13 +38,21 @@ export function renderInput(
     return text;
   }
 
-  const sent = formatMessageTime(record.sentAtMs, frame.timeZone, record.atMs);
+  const gaps = {
+    ...(record.sinceTurnMs === undefined ? {} : { sinceTurnMs: record.sinceTurnMs }),
+    ...(record.sinceOwnerMs === undefined ? {} : { sinceOwnerMs: record.sinceOwnerMs }),
+  };
 
   if (opened.payload['from'] === 'owner') {
+    const device = parseDeviceFacts(opened.payload);
+    const when = { ...device, atMs: record.sentAtMs };
+
     return frameOwnerMessage({
       ...(record.shortID === undefined ? {} : { id: record.shortID }),
       from: frame.ownerName,
-      sent,
+      sent: formatMessageWhen(when, frame.timeZone, record.atMs),
+      ...(device.session === undefined ? {} : { session: device.session }),
+      gaps,
       text,
     });
   }
@@ -50,7 +60,8 @@ export function renderInput(
   return frameSystemMessage({
     type: record.messageType ?? 'message',
     blockID: toBlockID(record.eventID),
-    at: sent,
+    at: formatMessageTime(record.sentAtMs, frame.timeZone, record.atMs),
+    gaps,
     body: text,
   });
 }

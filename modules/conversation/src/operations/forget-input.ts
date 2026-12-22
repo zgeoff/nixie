@@ -1,0 +1,20 @@
+import { z } from 'zod';
+
+const MESSAGE_ID_ISSUE = 'set messageID to an ID that conversation.post or conversation.read gave';
+
+export const forgetInput = z.object(
+  { messageID: z.string({ error: MESSAGE_ID_ISSUE }).min(1, { error: MESSAGE_ID_ISSUE }) },
+  { error: MESSAGE_ID_ISSUE },
+);
+
+// A record a forgotten message copied. Forgetting the message leaves the record itself untouched.
+// sender is the name the app gave the receiver that delivered the copy.
+const sourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.string() });
+
+export const forgetOutput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('forgotten'), sources: z.array(sourceSchema) }),
+  z.object({ kind: z.literal('already-forgotten') }),
+  z.object({ kind: z.literal('not-found') }),
+]);
+
+export type Forgotten = z.infer<typeof forgetOutput>;

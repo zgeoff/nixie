@@ -21,7 +21,9 @@ import type {
   ThreadMessage,
   ToolSurfaceFor,
   TurnEnded,
+  TurnFailure,
 } from '../../types.ts';
+import type { Outage } from '../turn/types.ts';
 import type { LoopModel, ModelLoop, ModelRetry, WriteUpdate } from '../types.ts';
 
 // The thread that reads a message.
@@ -48,12 +50,6 @@ export interface ChosenModel<Profile> extends Pick<LoopModel, 'contextWindow' | 
 
   // Sends with the profile's credential on the request.
   readonly send: SendOut;
-}
-
-// A stretch in which nixie was down or held.
-export interface Outage {
-  readonly fromMs: number;
-  readonly toMs: number;
 }
 
 export interface AgentOptions<Profile> {
@@ -115,6 +111,10 @@ export interface ModelReply {
 export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
   readonly threadID: string;
   readonly run: SubjectRef | null;
+
+  // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
+  // feature tells whoever reads the thread.
+  readonly failure: TurnFailure | null;
 }
 
 export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {

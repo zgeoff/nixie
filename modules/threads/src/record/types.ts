@@ -21,6 +21,9 @@ export interface RecordEntry {
   // The parts of text that the user pasted or dropped in, counted from its start.
   readonly pasted?: readonly PastedSpan[];
 
+  // The files that came with the words, which the reader may open when they were given to it.
+  readonly fileIDs?: readonly string[];
+
   // The message runs on past text.
   readonly isCut: boolean;
 }

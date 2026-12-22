@@ -1,6 +1,8 @@
 import { isRecord } from '@zgeoff/std';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
+import { formatMessageWhen } from '../time/format-message-when.ts';
+import { parseDeviceFacts } from '../turn/parse-device-facts.ts';
 import type { Opened } from '../turn/types.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
@@ -71,10 +73,13 @@ function renderHistoryLine(
   const blockID = message['blockID'];
 
   if (message['from'] === 'owner') {
+    const device = parseDeviceFacts(message);
+
     return frameOwnerMessage({
       ...(typeof shortID === 'string' ? { id: shortID } : {}),
       from: frame.ownerName,
-      sent,
+      sent: formatMessageWhen({ ...device, atMs }, frame.timeZone, record.atMs),
+      ...(device.session === undefined ? {} : { session: device.session }),
       text,
     });
   }

@@ -51,6 +51,10 @@ export type LoopRecord = RecordBase &
         readonly shortID?: string;
         readonly messageType?: string;
 
+        // The gaps before the turn that this message starts.
+        readonly sinceTurnMs?: number;
+        readonly sinceOwnerMs?: number;
+
         // What the turn acts for, such as a task's run.
         readonly scopeID?: string;
 

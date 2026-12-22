@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { RECORD_PAGE_BYTES, TEXT_TYPE } from '../constants.ts';
+import { RECORD_PAGE_BYTES } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import { parseTextValue } from './parse-text-value.ts';
 import { pickTextPage } from './pick-text-page.ts';
@@ -18,18 +18,25 @@ export type WholeMessagePage =
 // The longest cursor a page can carry, so the measured page is never smaller than the one returned.
 const LONGEST_NEXT = `m${'9'.repeat(15)}`;
 
+export interface WholeRead {
+  readonly messageID: string;
+  readonly start: number;
+
+  // The types that hold words.
+  readonly types: readonly string[];
+}
+
 // One page of one message of any thread, from a place in its text. The page counts the whole
 // result, its pasted spans included. A forgotten message reads as one page with no text.
 export async function readWholeMessage(
   tx: ReadTx<ThreadsScope>,
-  messageID: string,
-  start: number,
+  read: WholeRead,
 ): Promise<WholeMessagePage> {
   const row = await tx.db
     .selectFrom('threads_messages')
     .selectAll()
-    .where('message_id', '=', messageID)
-    .where('type', '=', TEXT_TYPE)
+    .where('message_id', '=', read.messageID)
+    .where('type', 'in', read.types)
     .where('state', 'in', ['unread', 'taken', 'shown'])
     .executeTakeFirst();
 
@@ -41,6 +48,7 @@ export async function readWholeMessage(
 
   const value = parseTextValue(payloads.get(row.event_id));
   const text = value?.text ?? '';
+  const start = read.start;
 
   const measureBytes = (end: number) =>
     Buffer.byteLength(

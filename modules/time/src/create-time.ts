@@ -118,6 +118,7 @@ export function createTime(options: CreateTimeOptions) {
           missed: due.missed,
         },
         copies: [],
+        dueAtMs: due.dueAtMs,
       },
     });
   };

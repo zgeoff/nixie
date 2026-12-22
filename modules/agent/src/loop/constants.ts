@@ -20,6 +20,10 @@ export const LOOP_KINDS = {
   taskState: 'agent.task-state',
 } as const;
 
+// The type of a message that tells of something that happened outside the thread. It reads as a line
+// of the turn's news.
+export const EVENTS_TYPE = 'events';
+
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_TOOL = {
   name: 'turn_end_silently',

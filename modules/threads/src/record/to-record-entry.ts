@@ -14,6 +14,7 @@ export interface ShownText {
 export function toRecordEntry(row: MessageRow, shown: ShownText): RecordEntry {
   const value = shown.value;
   const who = pickSpeaker(row.from_kind);
+  const fileIDs = value?.fileIDs ?? [];
   const spans = value === null ? [] : pickShownSpans(value.pasted ?? [], shown.start, shown.end);
 
   return {
@@ -23,6 +24,7 @@ export function toRecordEntry(row: MessageRow, shown: ShownText): RecordEntry {
     atMs: row.at_ms,
     text: value === null ? null : value.text.slice(shown.start, shown.end),
     ...(spans.length === 0 ? {} : { pasted: spans }),
+    ...(fileIDs.length === 0 ? {} : { fileIDs }),
     isCut: value !== null && shown.end < value.text.length,
   };
 }

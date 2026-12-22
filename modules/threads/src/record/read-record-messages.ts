@@ -43,6 +43,12 @@ export async function readRecordMessages(
     .orderBy('seq', direction)
     .limit(query.limit);
 
+  const hidden = [...types].flatMap(([name, type]) => (type.isForThread === true ? [name] : []));
+
+  if (hidden.length > 0) {
+    select = select.where('type', 'not in', hidden);
+  }
+
   if (query.isForgotten === true) {
     select = select.where('is_forgotten', '=', 1);
   }

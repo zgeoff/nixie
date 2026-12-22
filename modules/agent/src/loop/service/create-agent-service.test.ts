@@ -568,6 +568,28 @@ test('it takes a message that comes while no model is set, on a transcript past 
   });
 });
 
+test('it tells the model once how long a pause of nixie held its work', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.' }, { text: 'Good.' });
+
+  await ctx.pause();
+  await ctx.say('Hi.');
+
+  ctx.clock.advance(2 * 3_600_000);
+
+  await ctx.resume();
+  await ctx.settle();
+  await ctx.say('All well?');
+  await ctx.settle();
+
+  const counts = ctx.requests.map(
+    (request) => JSON.stringify(request.messages).split('You were held from').length - 1,
+  );
+
+  expect(counts).toStrictEqual([1, 1]);
+});
+
 test('it ends an interrupted turn at once, and the thread answers its next message', async () => {
   const ctx = await setupTest();
 

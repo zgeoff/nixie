@@ -165,7 +165,13 @@ export function buildStepThread<S extends Scope>(
           turnEnded: async (wired, end) => {
             if (end.scopeID === run?.id) {
               await step.within(wired, (tx) =>
-                onTurnEnded(tx, { threadID, run, turnID: end.turnID, outcome: end.outcome }),
+                onTurnEnded(tx, {
+                  threadID,
+                  run,
+                  turnID: end.turnID,
+                  outcome: end.outcome,
+                  failure: end.failure ?? null,
+                }),
               );
             }
           },
@@ -182,7 +188,9 @@ export function buildStepThread<S extends Scope>(
           },
         }),
     step: {
-      start: run === null ? parts.start : null,
+      start: parts.start,
+      isLasting: run === null,
+      runsWhileHeld: options.runsWhileHeld === true,
       knownTurns: parts.knownTurns,
       readKept: async (key, toolName) => {
         const listing = step.capability.list().find((candidate) => candidate.toolName === toolName);

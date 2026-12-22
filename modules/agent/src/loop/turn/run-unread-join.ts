@@ -36,11 +36,11 @@ export async function runUnreadJoin(
 
     await step.take(tx.wired, messages);
 
-    if (step.start !== null && hasWords) {
-      await writeNews(tx, run, step.start, { turnID, messages });
+    if (hasWords) {
+      await writeNews(tx, run, step, { turnID, messages });
     }
 
-    await writeInputs(tx, run.thread, turnID, messages);
+    await writeInputs(tx, run.thread, { turnID, messages });
 
     return hasWords;
   });

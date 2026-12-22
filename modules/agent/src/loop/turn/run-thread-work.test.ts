@@ -78,13 +78,29 @@ async function setupTest() {
       );
     },
     readRequests: () => ({
-      stepped: maskRequestIDs(garden.requests),
+      stepped: maskRequestIDs(
+        garden.requests.map((request) => ({
+          cacheKey: request.cacheKey,
+          system: request.system,
+          tools: request.tools,
+
+          // Only a stepped thread reads the time since its last turn.
+          messages: request.messages.map((message) =>
+            message.role === 'user'
+              ? {
+                  role: message.role,
+                  text: message.text.replaceAll(/ since-[a-z-]+="[^"]*"/gu, ''),
+                }
+              : message,
+          ),
+        })),
+      ),
       polled: maskRequestIDs(scripted.requests),
     }),
   };
 }
 
-test('it sends the same requests for a stepped thread as for a polled one, through a tool use, a compaction, a forget and a refusal for size', async () => {
+test('it sends the same requests for a stepped thread as for a polled one, apart from the time since its last turn, through a tool use, a compaction, a forget and a refusal for size', async () => {
   const ctx = await setupTest();
 
   ctx.script(
