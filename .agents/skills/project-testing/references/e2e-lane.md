@@ -24,14 +24,15 @@ itself with SIGKILL at the first commit of a transaction that appends an event o
 
 ## Write the test
 
-- Start the file name with `recover-`, and end it with a plain `.test.ts`, even when the test needs
-  Docker. The docker lane builds no program.
+- Name the file for what recovers, as `recover-<what>.test.ts`. Leave out the `.docker` suffix even
+  when the test needs Docker, because the docker lane builds no program.
 - Start [`waitForKill`](../../../../apps/nixie/src/test-utils/recover/wait-for-kill.ts) with the
   fault point before you await the act that nixie dies in. A nixie that never answers would hold
   that act open until the lane's limit. `waitForKill` fails, and names the point, when nixie
   outlives the point or ends any other way.
 - Start each nixie with `await using`, so a failed test leaves no process.
-- See each new test fail once: swap `before-commit` and `after-commit`, run it, then swap them back.
+- See each new test fail once, so you know it can. When it names a fault point, swap `before-commit`
+  and `after-commit`, run it, then swap them back.
 - Give a turn its scripted model with
   [`startTurnModel`](../../../../apps/nixie/src/test-utils/recover/start-turn-model.ts). The model's
   guest runs as a process of the host, so the lane proves nothing about the guest's own sandbox.

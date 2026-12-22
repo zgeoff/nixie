@@ -26,10 +26,10 @@ metadata:
 
 ## Departures
 
-- Give a test file the `.heavy` suffix when its tests need a process of their own to be killed, stop
-  on a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by
-  the "Where each test runs" table in the `testing` skill. Put only a test that kills the real nixie
-  in `apps/nixie/e2e/`.
+- Put a test that kills the real nixie in `apps/nixie/e2e/`. Give any other test file the `.heavy`
+  suffix when its tests need a process of their own to be killed, stop on a signal, exit or start
+  up, or when they drive a whole nixie. You'd make it an `e2e` test by the "Where each test runs"
+  table in the `testing` skill.
 - Answer a request with a local server or a stand-in, as
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
@@ -46,9 +46,8 @@ metadata:
 | `*.imp.test.ts`, which need a real impd                          | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
-- Before you push, run each heavy, e2e, docker and browser file your change reaches, by name. Apart
-  from the boundary proofs, CI runs them only after a merge, so your pull request stays green when
-  you break one.
+- Before you push, run each heavy, e2e, docker and browser file your change reaches, by name. No
+  pull request runs them, apart from the boundary proofs, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
 - Before an imp test, set up its impd and variables as
