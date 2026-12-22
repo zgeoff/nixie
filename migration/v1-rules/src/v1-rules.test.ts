@@ -47,8 +47,10 @@ function setupTest(rows: V1RuleSource) {
     effects: new Map([
       ['mail.send', []],
       ['notebook.write', []],
+      ['log.export', []],
     ]),
     readJobIDs: () => new Map([['tidy-notes', 'job-1']]),
+    readHostID: () => 'host-1',
   });
 
   return { source: v1.source, session, staged, importer, acted };
@@ -93,6 +95,47 @@ test("it converts a v1 deny through rules.change as the owner, naming the staged
             effects: ['notebook.write'],
             subjects: [{ type: 'tasks.job', id: 'job-1' }],
           },
+        },
+      },
+    ],
+  });
+});
+
+test("it writes a v1 deny on sends and exports as the assistant's rule and the host's, and accounts for one row", async () => {
+  const ctx = setupTest(
+    buildMockV1RuleSource([{ id: 'stay-in', outcome: 'deny', effects: ['send', 'export'] }]),
+  );
+
+  await ctx.importer.run(ctx.source, ctx.staged);
+
+  const report = await ctx.importer.convert?.(ctx.source, ctx.session);
+
+  expect({ report, inputs: ctx.acted.map((act) => act.input) }).toStrictEqual({
+    report: {
+      applied: [{ what: 'v1 rule stay-in', detail: expect.stringContaining('nixie export') }],
+      pending: [],
+      unrepresentable: [],
+      accounted: {
+        rules: { kind: 'rows', imported: 1, skipped: 0, pending: 0, unrepresentable: 0 },
+      },
+    },
+    inputs: [
+      {
+        kind: 'write',
+        body: {
+          name: 'stay-in',
+          ruling: 'deny',
+          actors: ['assistant-1'],
+          effects: ['mail.send'],
+        },
+      },
+      {
+        kind: 'write',
+        body: {
+          name: 'stay-in (log export)',
+          ruling: 'deny',
+          actors: ['host-1'],
+          effects: ['log.export'],
         },
       },
     ],
@@ -196,6 +239,7 @@ test('it refuses a source whose rule tables lack a column it reads', async () =>
     arguments: new Map([['mail.send', new Set(['to'])]]),
     effects: new Map(),
     readJobIDs: () => new Map(),
+    readHostID: () => 'host-1',
   });
 
   const refusals = await importer.check(v1.source);
@@ -260,6 +304,7 @@ test('it lets the import activate with every rule row accounted for, the allow w
       ['notebook.write', []],
     ]),
     readJobIDs: () => new Map(),
+    readHostID: () => 'host-1',
   });
 
   const outcome = await runImport(
@@ -307,6 +352,7 @@ test.each([
       arguments: new Map(),
       effects: new Map([['memory.remember', []]]),
       readJobIDs: () => new Map(),
+      readHostID: () => 'host-1',
     });
 
     await importer.run(v1.source, {
@@ -360,6 +406,7 @@ test('it still holds a tool on an effect the definitions folder took off it in v
     arguments: new Map(),
     effects: new Map([['memory.remember', []]]),
     readJobIDs: () => new Map(),
+    readHostID: () => 'host-1',
   });
 
   await importer.run(v1.source, {
@@ -405,6 +452,7 @@ test('it refuses a source whose snapshot in force holds no list of its tools', a
     arguments: new Map(),
     effects: new Map(),
     readJobIDs: () => new Map(),
+    readHostID: () => 'host-1',
   });
 
   const refusals = await importer.check(v1.source);

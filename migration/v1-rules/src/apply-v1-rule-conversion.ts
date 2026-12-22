@@ -59,7 +59,12 @@ export async function applyV1RuleConversion(
     const isAllow = change.input.kind === 'write' && change.input.body.ruling === 'allow';
     const role = isAllow ? 'assistant' : 'owner';
 
-    const result = await session.act(role, 'rules.change', change.input);
+    const written = await session.act(role, 'rules.change', change.input);
+
+    const result =
+      written.kind === 'done' && change.exportInput !== undefined
+        ? await session.act(role, 'rules.change', change.exportInput)
+        : written;
 
     const detail = [...change.notes, ...change.attention].join('; ');
 

@@ -86,14 +86,21 @@ export interface ConversionContext {
   // folder took off it, by the tool's v1 name
   readonly v1PartialEffects: ReadonlyMap<string, readonly string[]>;
 
-  // the actor the import made for v1's assistant: v1's rules decided only its calls
+  // the actor the import made for v1's assistant: v1's rules decided its calls, and the host's export
   readonly assistantID: string;
+
+  // the actor of the commands typed on nixie's own machine
+  readonly hostID: string;
   readonly nowMs: number;
 }
 
 export interface ConvertedRule {
   readonly v1RuleID: string;
   readonly input: ChangeInput;
+
+  // the write that holds the rest of the v1 rule for the host's export of the log, when it takes a
+  // rule of its own
+  readonly exportInput?: ChangeInput;
 
   // where the rule comes from and what the converter changed, for the manifest
   readonly notes: readonly string[];

@@ -1,9 +1,9 @@
-import { checkCondition } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
 import { ASKED_OPERATIONS } from './constants.ts';
 import { collectV2Fields } from './fields/collect-v2-fields.ts';
 import type { FieldsRead } from './fields/collect-v2-fields.ts';
 import type { ActionScope, FieldsRole } from './fields/types.ts';
+import { pickCondition } from './pick-condition.ts';
 import type { ConversionContext } from './types.ts';
 
 export type V2RuleRead =
@@ -18,9 +18,6 @@ export type V2RuleRead =
     }
   | { readonly kind: 'never'; readonly reason: string }
   | { readonly kind: 'unrepresentable'; readonly reason: string };
-
-// The v1 names a condition reads that v2's condition reads the same way. Every other v1 name means
-// something else in v2, or nothing.
 
 const MATCH_KEYS = new Set([
   'tools',
@@ -251,52 +248,4 @@ function pickWholeEffects(block: Readonly<Record<string, unknown>>): readonly un
   const effects = block['effects'];
 
   return Array.isArray(effects) && Object.keys(block).length === 1 ? effects : [];
-}
-
-type ConditionRead =
-  | {
-      readonly kind: 'condition';
-      readonly cel: string | null;
-      readonly attention: readonly string[];
-    }
-  | { readonly kind: 'unrepresentable'; readonly reason: string };
-
-const SHARED_CONDITION_NAMES = new Set(['args', 'now']);
-
-function pickCondition(cel: unknown, role: FieldsRole): ConditionRead {
-  if (typeof cel !== 'string') {
-    return { kind: 'condition', cel: null, attention: [] };
-  }
-
-  const read = collectConditionNames(cel);
-  const foreign = read.filter((name) => !SHARED_CONDITION_NAMES.has(name));
-  const isChecked = checkCondition({ cel, note: 'the import checks the condition' }).ok;
-
-  if (foreign.length === 0 && isChecked) {
-    return { kind: 'condition', cel, attention: [] };
-  }
-
-  const reason =
-    foreign.length > 0
-      ? `its condition reads ${foreign.join(', ')}, which v2 reads differently or not at all`
-      : "its condition fails v2's check";
-
-  return role === 'grant'
-    ? { kind: 'unrepresentable', reason }
-    : {
-        kind: 'condition',
-        cel: null,
-        attention: [`left out its condition, so the rule holds more: ${reason}`],
-      };
-}
-
-const V1_CONDITION_NAMES = ['tool', 'effects', 'context', 'task', 'destinations', 'sources'];
-
-// The v1 names a condition reads, by name outside its quoted text.
-function collectConditionNames(cel: string): readonly string[] {
-  const bare = cel.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '""');
-
-  return V1_CONDITION_NAMES.filter((name) =>
-    new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'u').test(bare),
-  );
 }

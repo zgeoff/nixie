@@ -20,6 +20,7 @@ import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
+import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectOperationArguments } from './collect-operation-arguments.ts';
@@ -110,6 +111,13 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           arguments: collectOperationArguments(listed.features),
           effects: collectInstalledEffects(listed),
           readJobIDs: () => state.jobIDs,
+          readHostID: () => {
+            const actors = readActors();
+
+            invariant(actors !== null, 'the conversion window bound the actors');
+
+            return actors.host.id;
+          },
         }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),
