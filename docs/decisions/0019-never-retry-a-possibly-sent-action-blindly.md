@@ -45,7 +45,7 @@ try, so a service that keeps asking never fails the action.
 
 This record doesn't decide payments. In v1, the wallet closed an uncertain payment without asking
 and recorded a possible charge. Whether a payment with an unknown outcome raises the same question
-as any other send is open, and waits for you, at the wallet's port.
+as any other send is open, and waits for you to decide when the wallet is ported.
 
 [Decision 0067](0067-the-kernel-owns-sends.md) says who owns sends. The send contract, with
 `settlesWithinMs` and the probe, is in
@@ -57,6 +57,11 @@ is in
 
 - An outside service can act before nixie records the outcome.
 - nixie can't undo some duplicate actions, such as a second email.
+- A policy check that breaks or is cut short isn't one of your rules refusing the send, so the send
+  waits until a check can rule on it.
+- Without a warning, you could believe an abandoned send never went when it may have.
+- nixie can't send an action again once you forget it or its operation is gone, so it offers only
+  the answers that settle the send.
 
 ## Rejected alternatives
 
