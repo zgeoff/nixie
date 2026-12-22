@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
@@ -14,9 +14,13 @@ import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
 async function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const root = mkdtempSync(join(tmpdir(), 'nixie-copied-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -42,10 +46,18 @@ async function setupTest() {
     const started = await startNixieHost(buildConfig(folder, file), deps);
 
     invariant(started.kind === 'started', 'the host did not start');
-    onTestFinished(() => started.nixie.stop());
+
+    stack.defer(async () => {
+      await started.nixie.stop();
+    });
 
     return started.nixie;
   };
+
+  const readUpgradeCopies = (folder: string) =>
+    readdirSync(join(root, folder))
+      .filter((name) => name.startsWith('nixie.db.schema-'))
+      .map((name) => ({ name, files: readdirSync(join(root, folder, name)).toSorted() }));
 
   return {
     // Copies the folder of the live nixie, as it is now, into the folder named cut.
@@ -109,16 +121,48 @@ async function setupTest() {
       );
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.nixie.stop());
+        stack.defer(async () => {
+          await started.nixie.stop();
+        });
       }
 
       return started;
     },
 
-    readUpgradeCopies: (folder: string) =>
-      readdirSync(join(root, folder))
-        .filter((name) => name.startsWith('nixie.db.schema-'))
-        .map((name) => ({ name, files: readdirSync(join(root, folder, name)).toSorted() })),
+    readUpgradeCopies,
+
+    // Makes each upgrade copy's folder refuse changes until the test ends, so no file can leave it.
+    lockUpgradeCopies: (folder: string) => {
+      for (const copy of readUpgradeCopies(folder)) {
+        const path = join(root, folder, copy.name);
+
+        chmodSync(path, 0o500);
+
+        stack.defer(() => {
+          chmodSync(path, 0o700);
+        });
+      }
+    },
+
+    // Starts nixie, and returns how the start ended with each worker failure it reported.
+    startReporting: async (folder: string) => {
+      const failures: { readonly worker: string; readonly reason: string }[] = [];
+
+      const started = await startNixieHost(buildConfig(folder), {
+        ...deps,
+        onWorkerFailure: (failure) => {
+          failures.push(failure);
+        },
+      });
+
+      if (started.kind === 'started') {
+        stack.defer(async () => {
+          await started.nixie.stop();
+        });
+      }
+
+      return { kind: started.kind, failures };
+    },
 
     // Restores an upgrade copy with its own keys, and lists the rules it holds.
     readRestoredRules: async (folder: string, copy: string) => {
@@ -179,5 +223,35 @@ test('it keeps the copy whole, with its keys, when an upgrade is cut inside a mi
     rules: expect.toIncludeAllMembers(['moss-gate-2291']),
     next: 'started',
     after: [{ name: copy.name, files: ['nixie.db'] }],
+  });
+});
+
+test('it starts and reports the upgrade when the keys cannot be taken out of the copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startUpgraded('live', () => {
+    throw new Error('cut inside the migration');
+  });
+
+  ctx.lockUpgradeCopies('live');
+
+  const started = await ctx.startReporting('live');
+
+  expect({ started, copies: ctx.readUpgradeCopies('live') }).toStrictEqual({
+    started: {
+      kind: 'started',
+      failures: [
+        {
+          worker: 'kernel.upgrade',
+          reason: expect.stringMatching(/^the upgrade did not end: .*keys\.db/u),
+        },
+      ],
+    },
+    copies: [
+      {
+        name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u),
+        files: ['keys.db', 'nixie.db'],
+      },
+    ],
   });
 });
