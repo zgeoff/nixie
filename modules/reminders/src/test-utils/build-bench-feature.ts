@@ -22,9 +22,13 @@ interface BenchScope {
 type BenchTx = WriteTx<BenchScope>;
 
 // What the stand-in receiver does with the next item: accept it, ask to wait, or throw after it
-// wrote the message, so a test sees what the receiver's savepoint rolled back.
+// wrote the message, so a test sees what the receiver's savepoint rolled back. An accept may run a
+// test's code first, inside the write or, through the given function, once it has committed.
 export type BenchReply =
-  | { readonly kind: 'accept' }
+  | {
+      readonly kind: 'accept';
+      readonly onWritten?: (afterCommit: (hook: () => void) => void) => void;
+    }
   | { readonly kind: 'wait'; readonly reason: string }
   | { readonly kind: 'throw'; readonly error: string };
 
@@ -120,7 +124,11 @@ async function writeBenchMessage(
     throw new Error(next.error);
   }
 
-  return next.kind === 'wait'
-    ? { kind: 'wait', reason: next.reason }
-    : { kind: 'accepted', receipt: `message ${item.key}` };
+  if (next.kind === 'wait') {
+    return { kind: 'wait', reason: next.reason };
+  }
+
+  next.onWritten?.(tx.afterCommit);
+
+  return { kind: 'accepted', receipt: `message ${item.key}` };
 }

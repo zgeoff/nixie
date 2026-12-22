@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
+import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import type { Network } from '../use/types.ts';
 import { secrets } from './secrets.ts';
@@ -19,11 +20,10 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
 
   const sent: string[] = [];
   const renewed: string[] = [];
+  const told: string[] = [];
 
-  // Answers the provider's end of an account. Set it to a promise that never ends to cut nixie
-  // there. renewal answers each renewal, and renewed holds the token each one sent.
   const provider = {
-    told: 0,
+    told,
     answer: () => Promise.resolve(new Response('')),
     renewed,
     renewal: () => Response.json({ access_token: 'access-parsnip-1', expires_in: 3600 }),
@@ -31,16 +31,18 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
 
   const network: Network = {
     fetch: (url, init) => {
+      const text = typeof init.body === 'string' ? init.body : '';
+
+      const form = new URLSearchParams(text);
+
       if (url === 'https://accounts.test/revoke') {
-        provider.told += 1;
+        told.push(form.get('token') ?? '');
 
         return provider.answer();
       }
 
       if (url === 'https://accounts.test/token') {
-        const text = typeof init.body === 'string' ? init.body : '';
-
-        renewed.push(new URLSearchParams(text).get('refresh_token') ?? '');
+        renewed.push(form.get('refresh_token') ?? '');
 
         return Promise.resolve(provider.renewal());
       }
@@ -215,6 +217,21 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   await ctx.host.host.writePorts(async (wired) => {
     await ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' });
 
+    await ctx.signIn.put(
+      { wired },
+      {
+        value: 'refresh-parsnip-1',
+        label: 'mail',
+        signIn: {
+          tokenURL: 'https://accounts.test/token',
+          revokeURL: 'https://accounts.test/revoke',
+          origins: ['https://accounts.test'],
+          clientID: 'nixie-orchard',
+          clientSecret: 'client-secret-quince',
+        },
+      },
+    );
+
     return ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
   });
 
@@ -222,9 +239,13 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
 
   await ctx.host.restart(next.features, [next.service]);
 
-  const scrubbed = next.service.scrubText('token-turnip-1 and 4000 0012 3456 7899');
+  const scrubbed = next.service.scrubText(
+    'token-turnip-1 and 4000 0012 3456 7899 and refresh-parsnip-1 and client-secret-quince',
+  );
 
-  expect(scrubbed).toBe('[secret removed] and [secret removed]');
+  expect(scrubbed).toBe(
+    '[secret removed] and [secret removed] and [secret removed] and [secret removed]',
+  );
 });
 
 test('it scrubs a saved card code from a result with no page fill open', async () => {
@@ -568,7 +589,7 @@ test('it tells a provider of a removal once, and erases a sign-in that it never 
 
   expect({ list, told: ctx.provider.told, again }).toStrictEqual({
     list: { kept: [], removed: [{ ref, outcome: 'unknown' }] },
-    told: 1,
+    told: ['refresh-parsnip-1'],
     again: false,
   });
 });
@@ -590,18 +611,63 @@ test('it tells a provider of a removal as the removal commits, before the next r
 
   expect({ list, told: ctx.provider.told }).toStrictEqual({
     list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
-    told: 1,
+    told: ['refresh-parsnip-1'],
   });
 });
 
-test('it goes on removing a sign-in after nixie died while the provider was told', async () => {
-  const ctx = await setupTest();
+test.each([
+  { title: 'stopped', end: 'restart' },
+  { title: 'crashed', end: 'crash' },
+] as const)(
+  'it goes on removing a sign-in after nixie $title while the provider was told',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const ref = await ctx.host.host.writePorts((wired) =>
+      ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+    );
+
+    await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+    const reached = Promise.withResolvers<void>();
+
+    ctx.provider.answer = () => {
+      reached.resolve();
+
+      return new Promise(() => {});
+    };
+
+    void ctx.host.runWorker('secrets.remove-secrets');
+
+    await reached.promise;
+
+    const next = ctx.build();
+
+    const restarted = await ctx.host[row.end](next.features, [next.service]);
+
+    ctx.provider.answer = () => Promise.resolve(new Response(''));
+
+    await restarted.runWorker('secrets.remove-secrets');
+
+    const list = await restarted.host.readPorts((wired) => next.signIn.list({ wired }));
+    const removals = await restarted.readKindPayloads('secrets.removed');
+
+    expect({ list, removals: removals.length, told: ctx.provider.told }).toStrictEqual({
+      list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
+      removals: 1,
+      told: ['refresh-parsnip-1', 'refresh-parsnip-1'],
+    });
+  },
+);
+
+test('it writes no end of a removal when nixie stops while the provider is told', async () => {
+  const ctx = await setupTest({ workers: 'running' });
 
   const ref = await ctx.host.host.writePorts((wired) =>
     ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
 
-  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+  await waitForQuiet();
 
   const reached = Promise.withResolvers<void>();
 
@@ -611,15 +677,29 @@ test('it goes on removing a sign-in after nixie died while the provider was told
     return new Promise(() => {});
   };
 
-  void ctx.host.runWorker('secrets.remove-secrets');
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
 
   await reached.promise;
 
+  await ctx.host.host.stop();
+
+  const removals = await ctx.host.readKindPayloads('secrets.removed');
+
+  expect(removals).toStrictEqual([]);
+});
+
+test('it tells the provider once when nixie crashed after a remove committed and before it told anyone', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
   const next = ctx.build();
 
-  const restarted = await ctx.host.restart(next.features, [next.service]);
-
-  ctx.provider.answer = () => Promise.resolve(new Response(''));
+  const restarted = await ctx.host.crash(next.features, [next.service]);
 
   await restarted.runWorker('secrets.remove-secrets');
 
@@ -627,7 +707,54 @@ test('it goes on removing a sign-in after nixie died while the provider was told
 
   expect({ list, told: ctx.provider.told }).toStrictEqual({
     list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
-    told: 2,
+    told: ['refresh-parsnip-1'],
+  });
+});
+
+test('it tells the provider again, writes one removal and keeps no value when nixie crashed before it wrote the answer', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  const next = ctx.build();
+  const crashed = Promise.withResolvers<typeof ctx.host>();
+
+  ctx.provider.answer = () =>
+    Promise.resolve(
+      buildReadResponse('{}', () => {
+        crashed.resolve(ctx.host.crash(next.features, [next.service]));
+      }),
+    );
+
+  void ctx.host.runWorker('secrets.remove-secrets');
+
+  const restarted = await crashed.promise;
+  const before = await restarted.host.readPorts((wired) => next.signIn.list({ wired }));
+
+  ctx.provider.answer = () => Promise.resolve(new Response(''));
+
+  await restarted.runWorker('secrets.remove-secrets');
+
+  const after = await restarted.host.readPorts((wired) => next.signIn.list({ wired }));
+  const removals = await restarted.readKindPayloads('secrets.removed');
+  const values = await restarted.readKindPayloads('secrets.secret-stored');
+
+  expect({
+    before,
+    after,
+    removals: removals.length,
+    values: values.map((value) => value.kind),
+    told: ctx.provider.told,
+  }).toStrictEqual({
+    before: { kept: [], removed: [{ ref, outcome: 'pending' }] },
+    after: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
+    removals: 1,
+    values: ['erased', 'erased'],
+    told: ['refresh-parsnip-1', 'refresh-parsnip-1'],
   });
 });
 
@@ -650,38 +777,41 @@ test('it leaves a sign-in that nobody uses alone for 7 days after it was put', a
   });
 });
 
-test('it renews a sign-in that nobody uses every 7 days, by the time it kept across a restart', async () => {
-  const ctx = await setupTest();
+test.each(['restart', 'crash'] as const)(
+  'it renews a sign-in that nobody uses every 7 days, by the time it kept across a %s',
+  async (end) => {
+    const ctx = await setupTest();
 
-  await ctx.host.host.writePorts((wired) =>
-    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
-  );
+    await ctx.host.host.writePorts((wired) =>
+      ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+    );
 
-  ctx.host.clock.advance(604_800_000);
+    ctx.host.clock.advance(604_800_000);
 
-  await ctx.host.runWorker('secrets.renew-sign-ins');
+    await ctx.host.runWorker('secrets.renew-sign-ins');
 
-  const renewedAtMs = ctx.host.clock.now();
-  const next = ctx.build();
+    const renewedAtMs = ctx.host.clock.now();
+    const next = ctx.build();
 
-  const restarted = await ctx.host.restart(next.features, [next.service]);
+    const restarted = await ctx.host[end](next.features, [next.service]);
 
-  restarted.clock.advance(604_800_000 - 60_000);
+    restarted.clock.advance(604_800_000 - 60_000);
 
-  const early = await restarted.runWorker('secrets.renew-sign-ins');
+    const early = await restarted.runWorker('secrets.renew-sign-ins');
 
-  const renewedEarly = [...ctx.provider.renewed];
+    const renewedEarly = [...ctx.provider.renewed];
 
-  restarted.clock.advance(60_000);
+    restarted.clock.advance(60_000);
 
-  await restarted.runWorker('secrets.renew-sign-ins');
+    await restarted.runWorker('secrets.renew-sign-ins');
 
-  expect({ early, renewedEarly, renewed: ctx.provider.renewed }).toStrictEqual({
-    early: renewedAtMs + 604_800_000,
-    renewedEarly: ['refresh-parsnip-1'],
-    renewed: ['refresh-parsnip-1', 'refresh-parsnip-1'],
-  });
-});
+    expect({ early, renewedEarly, renewed: ctx.provider.renewed }).toStrictEqual({
+      early: renewedAtMs + 604_800_000,
+      renewedEarly: ['refresh-parsnip-1'],
+      renewed: ['refresh-parsnip-1', 'refresh-parsnip-1'],
+    });
+  },
+);
 
 test('it renews a sign-in 7 days after the provider gave it a new refresh token', async () => {
   const ctx = await setupTest();

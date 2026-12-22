@@ -22,15 +22,21 @@ interface SetReminder {
 }
 
 async function setupTest() {
-  const bench = buildBenchFeature();
-  const timing = buildTimerBench(() => testHost);
+  // Everything a process builds as it starts, so a crash can start the next one on new parts.
+  const createParts = () => {
+    const bench = buildBenchFeature();
+    const timing = buildTimerBench(() => running.host);
 
-  const remind = createReminders({
-    deliver: (wired, item) => bench.receive(wired, bench.reply, item),
-    readZone: () => 'Australia/Sydney',
-    seesAll: (actor) => actor.id === 'owner',
-  });
+    const remind = createReminders({
+      deliver: (wired, item) => bench.receive(wired, bench.reply, item),
+      readZone: () => 'Australia/Sydney',
+      seesAll: (actor) => actor.id === 'owner',
+    });
 
+    return { bench, timing, remind };
+  };
+
+  const first = createParts();
   const helper = { id: 'helper', label: 'Helper' };
   const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
 
@@ -41,14 +47,14 @@ async function setupTest() {
   };
 
   const testHost = await startTestHost({
-    features: [remind.feature, bench.feature],
-    services: [timing.service],
+    features: [first.remind.feature, first.bench.feature],
+    services: [first.timing.service],
     actors: [{ id: 'owner', label: 'Owner' }, helper],
     policy,
     startMs: Date.parse('2026-12-16T09:00:00.000Z'),
   });
 
-  const owner = testHost.capability();
+  const running = { ...first, host: testHost, owner: testHost.capability() };
 
   const helperCapability = testHost.host.capability(helper, [
     'reminders.set',
@@ -58,8 +64,21 @@ async function setupTest() {
 
   return {
     clock: testHost.clock,
-    owner,
+    get owner() {
+      return running.owner;
+    },
     helper: helperCapability,
+
+    crash: async () => {
+      const next = createParts();
+
+      const host = await running.host.crash(
+        [next.remind.feature, next.bench.feature],
+        [next.timing.service],
+      );
+
+      Object.assign(running, next, { host, owner: host.capability() });
+    },
 
     // Whether the policy saw each call of the operation as a change that can be undone.
     readJudgedUndoable: (operation: string) => [
@@ -68,31 +87,31 @@ async function setupTest() {
       ),
     ],
     setReminder: async (input: SetInput): Promise<SetReminder> => {
-      const result = await owner.act('reminders.set', input);
+      const result = await running.owner.act('reminders.set', input);
 
       invariant(result.kind === 'done' && result.value.kind === 'set', 'the reminder was set');
 
       return result.value;
     },
     forget: (reminderID: SubjectID<'reminders.reminder'>) =>
-      owner.act('reminders.forget', { reminderID }),
+      running.owner.act('reminders.forget', { reminderID }),
     reply: (next: BenchReply) => {
-      bench.reply.next = next;
+      running.bench.reply.next = next;
     },
 
     // Runs the timers worker when the reminder is next tried, and says what it did with the timer.
     fire: async (reminder: SetReminder) => {
       const key = `reminders/${reminder.occurrenceID}`;
 
-      const timers = await timing.readTimers();
+      const timers = await running.timing.readTimers();
 
       const line = timers.find((timer) => timer.key === key);
 
-      testHost.clock.advance(Math.max(0, (line?.nextTryAtMs ?? 0) - testHost.clock.now()));
+      running.host.clock.advance(Math.max(0, (line?.nextTryAtMs ?? 0) - running.host.clock.now()));
 
-      await timing.run();
+      await running.timing.run();
 
-      const tried = await timing.readTimers();
+      const tried = await running.timing.readTimers();
 
       const after = tried.find((timer) => timer.key === key);
 
@@ -100,7 +119,7 @@ async function setupTest() {
         return { kind: 'done' };
       }
 
-      const deferred = await testHost.readKindPayloads('timers.deferred');
+      const deferred = await running.host.readKindPayloads('timers.deferred');
 
       const last = deferred.at(-1);
 
@@ -111,10 +130,10 @@ async function setupTest() {
     },
 
     // Runs the timers worker at the clock's time, as the loop would.
-    runTimers: () => timing.run(),
-    readAllTimers: () => timing.readTimers(),
+    runTimers: () => running.timing.run(),
+    readAllTimers: () => running.timing.readTimers(),
     damageText: async () => {
-      const [set] = await testHost.store.withReadTransaction((tx) =>
+      const [set] = await running.host.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select('event_id')
@@ -124,10 +143,10 @@ async function setupTest() {
 
       invariant(set !== undefined, 'a reminder was set');
 
-      await seedDamagedPayload(testHost.store, set.event_id);
+      await seedDamagedPayload(running.host.store, set.event_id);
     },
     damageEvent: async (reminderID: string, kind: string) => {
-      const row = await testHost.store.withReadTransaction((tx) =>
+      const row = await running.host.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select('event_id')
@@ -136,14 +155,14 @@ async function setupTest() {
           .executeTakeFirstOrThrow(),
       );
 
-      await seedDamagedPayload(testHost.store, row.event_id);
+      await seedDamagedPayload(running.host.store, row.event_id);
     },
 
     // Lists every reminder, with how many reads the store ran for the call.
     listCounted: async () => {
-      const statements = testHost.store.recordStatements();
+      const statements = running.host.store.recordStatements();
 
-      const result = await owner.act('reminders.list', { include: 'all' });
+      const result = await running.owner.act('reminders.list', { include: 'all' });
 
       const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
@@ -152,37 +171,47 @@ async function setupTest() {
       return { listed: result.value, reads: reads.length };
     },
     readReminders: async () => {
-      const result = await owner.act('reminders.list', { include: 'all' });
+      const result = await running.owner.act('reminders.list', { include: 'all' });
 
       invariant(result.kind === 'done', 'the owner can list reminders');
 
       return result.value;
     },
-    readStoreText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
+    readStoreText: () => Buffer.from(running.host.store.readBytes()).toString('latin1'),
     describeCancel: (reminderID: SubjectID<'reminders.reminder'>) =>
-      testHost.read(remind.feature, (tx) =>
-        Promise.resolve(remind.feature.operations['reminders.cancel'].describe({ reminderID }, tx)),
+      running.host.read(running.remind.feature, (tx) =>
+        Promise.resolve(
+          running.remind.feature.operations['reminders.cancel'].describe({ reminderID }, tx),
+        ),
       ),
     describeForget: (reminderID: SubjectID<'reminders.reminder'>) =>
-      testHost.read(remind.feature, (tx) =>
-        Promise.resolve(remind.feature.operations['reminders.forget'].describe({ reminderID }, tx)),
+      running.host.read(running.remind.feature, (tx) =>
+        Promise.resolve(
+          running.remind.feature.operations['reminders.forget'].describe({ reminderID }, tx),
+        ),
       ),
     describeReschedule: (reminderID: SubjectID<'reminders.reminder'>, dueAtMs: number) =>
-      testHost.read(remind.feature, (tx) =>
+      running.host.read(running.remind.feature, (tx) =>
         Promise.resolve(
-          remind.feature.operations['reminders.reschedule'].describe({ reminderID, dueAtMs }, tx),
+          running.remind.feature.operations['reminders.reschedule'].describe(
+            { reminderID, dueAtMs },
+            tx,
+          ),
         ),
       ),
     describeList: (include: 'upcoming' | 'all') =>
-      testHost.read(remind.feature, (tx) =>
-        Promise.resolve(remind.feature.operations['reminders.list'].describe({ include }, tx)),
+      running.host.read(running.remind.feature, (tx) =>
+        Promise.resolve(
+          running.remind.feature.operations['reminders.list'].describe({ include }, tx),
+        ),
       ),
     readTimers: async () => {
-      const timers = await timing.readTimers();
+      const timers = await running.timing.readTimers();
 
       return timers.filter((timer) => timer.state === 'pending');
     },
-    readMessages: () => testHost.read(bench.feature, (tx) => bench.readMessages(tx)),
+    readMessages: () =>
+      running.host.read(running.bench.feature, (tx) => running.bench.readMessages(tx)),
   };
 }
 
@@ -293,6 +322,110 @@ test('it tells the receiver when a reminder that comes more than a minute late w
       sourceID: set.reminderID,
     },
   ]);
+});
+
+test('it delivers a reminder once, as attempt 1 and saying when it was due, after a crash before its delivery committed', async () => {
+  const ctx = await setupTest();
+
+  const t0 = ctx.clock.now();
+
+  await ctx.setReminder({ text: 'Sweep the porch', dueAtMs: t0 + 60_000 });
+  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 90_000 });
+  await ctx.setReminder({ text: 'Call the plumber', dueAtMs: t0 + 90_000 + 7_170_000 });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runTimers();
+
+  const crashed = Promise.withResolvers<void>();
+
+  ctx.reply({
+    kind: 'accept',
+    onWritten: () => {
+      crashed.resolve(ctx.crash());
+    },
+  });
+
+  ctx.clock.advance(30_000);
+  void ctx.runTimers();
+
+  await crashed.promise;
+
+  // The third reminder comes due while nixie is down, and 2 rounds run after that.
+  ctx.clock.advance(2 * 3_600_000);
+
+  await ctx.runTimers();
+
+  ctx.clock.advance(86_400_000);
+
+  await ctx.runTimers();
+
+  const restartedAtMs = t0 + 90_000 + 2 * 3_600_000;
+
+  const messages = await ctx.readMessages();
+  const listed = await ctx.readReminders();
+  const timers = await ctx.readAllTimers();
+
+  expect({
+    texts: messages.map((message) => message.text),
+    listed: listed.map((item) => [item.text, item.state, item.attempts, item.settledAtMs]),
+    timers: timers.map((timer) => [timer.state, timer.attempts]),
+  }).toStrictEqual({
+    texts: [
+      'Sweep the porch',
+      'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and fired 2 h late.',
+      'Call the plumber',
+    ],
+    listed: [
+      ['Sweep the porch', 'delivered', 1, t0 + 60_000],
+      ['Water the ferns', 'delivered', 1, restartedAtMs],
+      ['Call the plumber', 'delivered', 1, restartedAtMs],
+    ],
+    timers: [
+      ['fired', 1],
+      ['fired', 1],
+      ['fired', 1],
+    ],
+  });
+});
+
+test('it never delivers a reminder again after a crash right after its delivery committed', async () => {
+  const ctx = await setupTest();
+
+  const t0 = ctx.clock.now();
+
+  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
+
+  const crashed = Promise.withResolvers<void>();
+
+  ctx.reply({
+    kind: 'accept',
+    onWritten: (afterCommit) => {
+      afterCommit(() => {
+        crashed.resolve(ctx.crash());
+      });
+    },
+  });
+
+  ctx.clock.advance(60_000);
+  void ctx.runTimers();
+
+  await crashed.promise;
+
+  ctx.clock.advance(2 * 3_600_000);
+
+  await ctx.runTimers();
+
+  const messages = await ctx.readMessages();
+  const listed = await ctx.readReminders();
+
+  expect({
+    messages,
+    listed: listed.map((item) => [item.state, item.attempts, item.settledAtMs]),
+  }).toStrictEqual({
+    messages: [{ key: set.occurrenceID, text: 'Water the ferns', sourceID: set.reminderID }],
+    listed: [['delivered', 1, t0 + 60_000]],
+  });
 });
 
 test('it adds nothing to a reminder that comes a minute late', async () => {
