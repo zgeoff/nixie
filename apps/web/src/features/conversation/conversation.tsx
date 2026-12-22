@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runAct } from '../../system/act/run-act.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
@@ -13,6 +13,7 @@ import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { RetryWaitContext } from './retry-wait-context.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
@@ -44,6 +45,7 @@ export function Conversation(): ReactNode {
   const nixie = useNixieClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
+  const retryWait = use(RetryWaitContext);
   const trouble = useTurnTrouble();
   const outbox = useSharedOutbox();
   const notes = useModuleTimelineNotes();
@@ -126,7 +128,7 @@ export function Conversation(): ReactNode {
           endedTurns={conversation.endedTurns}
           entries={outbox.entries}
           isWorking={working}
-          isWaiting={conversation.retryWait !== null}
+          isWaiting={retryWait !== null}
           messages={conversation.messages}
           notes={notes.sets}
           onDiscard={outbox.discard}
@@ -135,7 +137,7 @@ export function Conversation(): ReactNode {
           turn={conversation.turn}
         />
       </ConversationScroller>
-      <TurnTroubleNotice retryWait={conversation.retryWait} trouble={trouble} />
+      <TurnTroubleNotice retryWait={retryWait} trouble={trouble} />
       <HeldCallsNotice />
       {interrupt.isError ? (
         <p className={notice} role="alert">
@@ -152,7 +154,7 @@ export function Conversation(): ReactNode {
           }}
           text={outbox.draft}
           onStop={
-            conversation.turn === null && conversation.retryWait === null
+            conversation.turn === null && retryWait === null
               ? undefined
               : () => {
                   interrupt.mutate();

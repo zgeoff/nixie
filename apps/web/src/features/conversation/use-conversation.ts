@@ -14,14 +14,13 @@ import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { pickNextForgottenPage } from './pick-next-forgotten-page.ts';
 import { readMessagesSince } from './read-messages-since.ts';
-import type { EndedTurn, Message, RetryWait, TurnPreview } from './types.ts';
+import type { EndedTurn, Message, TurnPreview } from './types.ts';
 
 export interface ConversationView {
   readonly status: 'pending' | 'failed' | 'ready';
   readonly messages: readonly Message[];
   readonly turn: TurnPreview | null;
   readonly endedTurns: readonly EndedTurn[];
-  readonly retryWait: RetryWait | null;
   readonly isLiveUnavailable: boolean;
   readonly hasEarlier: boolean;
   readonly isEarlierLoading: boolean;
@@ -150,7 +149,6 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
     const unsubscribe = feed.subscribe((event) => {
       if (event.kind === 'opened') {
-        apply({ kind: 'opened' });
         void runCatchUp();
       } else if (event.kind === 'preview') {
         if (event.preview.threadID === conversationThreadID) {
@@ -239,7 +237,6 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     messages,
     turn: live.turn,
     endedTurns: live.endedTurns,
-    retryWait: live.retryWait,
     isLiveUnavailable,
     hasEarlier,
     isEarlierLoading: earlier.isLoading,
