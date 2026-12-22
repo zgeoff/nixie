@@ -1,17 +1,18 @@
 # 0071: A narrow agent layer in the core tier
 
 - Date: 2026-12-17
+- Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
 A core-tier agent package holds the model loop and the contracts that many features implement and
-the loop consumes: threads, context sources, tool instructions, delivery and wake, the journal port
-and the harness contract. The loop is the agent's own. Each harness is an adapter that implements
-the harness contract, and a distribution plugs in the ones it wants. Tool definitions come from the
-operations, dispatch goes through a capability, and the layer holds no roles. Tool instructions name
-operations, never tool names.
+the loop consumes: threads, context sources, tool instructions, delivery, wake and the harness
+contract. The loop is the agent's own. Each harness is an adapter that implements the harness
+contract, and a distribution plugs in the ones it wants. Tool definitions come from the operations,
+dispatch goes through a capability, and the layer holds no roles. Tool instructions name operations,
+never tool names.
 
 ## Why
 
