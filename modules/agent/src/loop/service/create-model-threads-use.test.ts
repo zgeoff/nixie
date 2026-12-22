@@ -263,7 +263,7 @@ test('#startFresh brings nothing back when a forget reaches the old transcript, 
   expect({
     fresh: old.filter((word) => ctx.readRequest(2).includes(word)),
     rebuilt: old.filter((word) => ctx.readRequest(4).includes(word)),
-    isRebuilt: ctx.readRequest(4).includes('nixie cleared your transcript'),
+    isRebuilt: ctx.readRequest(4).includes('These are the recent messages of this thread'),
     kept: ctx.readRequest(4).includes('cellar'),
   }).toStrictEqual({ fresh: [], rebuilt: [], isRebuilt: true, kept: true });
 });

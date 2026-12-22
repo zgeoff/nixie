@@ -1,7 +1,6 @@
 import type { ActionResult } from '@heynixie/kernel';
 import { lateResult, text } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ToolHolder, ToolOutcome, ToolUse } from '../../types.ts';
 import type { AgentSurface } from '../service/types.ts';
@@ -70,7 +69,15 @@ function makeGardenUse(
   return async (use) => {
     const listing = holder.capability.list().find((candidate) => candidate.toolName === use.name);
 
-    invariant(listing !== undefined, `the garden has no tool named ${use.name}`);
+    if (listing === undefined) {
+      return {
+        kind: 'invalid',
+        text: `You have no tool named ${use.name}.`,
+        isError: true,
+        sources: [],
+        isPrivate: false,
+      };
+    }
 
     await hooks.asking?.();
 

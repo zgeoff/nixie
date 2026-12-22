@@ -15,7 +15,17 @@ async function setupTest(options: AssistantHostOptions = {}) {
     return page.map((message) => message.text ?? null);
   };
 
-  return { ...host, readTexts };
+  // Why each of the conversation's transcripts opened.
+  const readOpenings = async () => {
+    const read = await host.act('agent.transcript', { threadID: 'conversation' });
+
+    const detail = z.object({ reason: z.string().optional() });
+    const records = z.array(z.object({ kind: z.string(), detail })).parse(read);
+
+    return records.flatMap((record) => (record.kind === 'opened' ? [record.detail.reason] : []));
+  };
+
+  return { ...host, readTexts, readOpenings };
 }
 
 test('it keeps what the user wrote and what the assistant said', async () => {
@@ -586,17 +596,20 @@ test('it takes the result of a tool out of the transcript a year on', async () =
 
   const after = ctx.requests.at(-1)?.messages;
 
-  expect({ before, after }).toStrictEqual({
+  const openings = await ctx.readOpenings();
+
+  expect({ before, after, openings }).toStrictEqual({
     before: expect.objectContaining({ text: expect.stringContaining('2027-03-02') }),
     after: [
       {
         role: 'user',
         text: expect.stringMatching(
-          /after something in it expired(?<asked>[\s\S]*What time is it\?)[\s\S]*It is six\./u,
+          /These are the recent messages(?<asked>[\s\S]*What time is it\?)[\s\S]*It is six\./u,
         ),
       },
       { role: 'user', text: expect.stringContaining('Hello again.') },
     ],
+    openings: ['first', 'expiry'],
   });
 });
 

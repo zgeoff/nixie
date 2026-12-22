@@ -1,5 +1,5 @@
 import type { PastHold, WriteTx } from '@heynixie/kernel';
-import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
+import { EVENTS_TYPE, LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -8,7 +8,7 @@ import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
 import { toNewsWords } from './to-news-words.ts';
-import type { StepRun, UnreadMessage } from './types.ts';
+import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
   readonly turnID: string;
@@ -22,6 +22,7 @@ export async function writeNews(
   tx: WriteTx<LoopScope>,
   run: StepRun,
   turn: NewTurn,
+  definitions: Definitions,
 ): Promise<void> {
   const step = run.thread.step;
   const start = step.start;
@@ -29,8 +30,13 @@ export async function writeNews(
   const told = await readToldNews(tx, run.allRecords);
 
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
-  const persona = tx.fingerprint(run.runtime.system);
-  const tools = run.surface.specs().map((spec) => spec.name);
+  const persona = tx.fingerprint(definitions.system);
+
+  // The silent end comes with every thread, so it is never news.
+  const tools = definitions.tools
+    .map((tool) => tool.name)
+    .filter((name) => name !== SILENT_END_NAME);
+
   const dueAtMs = collectDueTimes(run.records, turn);
   const events = turn.messages.filter((message) => message.messageType === EVENTS_TYPE);
 

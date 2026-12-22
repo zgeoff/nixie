@@ -9,31 +9,11 @@ import { frameSystemMessage } from './frame-system-message.ts';
 import type { InputFrame } from './render-input.ts';
 import { toBlockID } from './to-block-id.ts';
 
-// Why the transcript reopened, and the line that leads its recent messages when any render.
-const RENEWAL_LEADS = {
-  forget: {
-    reason:
-      'nixie cleared your transcript after something was forgotten, so your earlier tool calls and their results are gone. Check again before you rely on one.',
-    messages: 'These are the recent messages of this thread, oldest first:',
-  },
-  expiry: {
-    reason:
-      'nixie cleared your transcript after something in it expired, so your earlier tool calls and their results are gone. Check again before you rely on one.',
-    messages: 'These are the recent messages of this thread, oldest first:',
-  },
-  import: {
-    reason: 'nixie moved to a new version and kept this thread.',
-    messages: 'These are its recent messages, oldest first:',
-  },
-  overflow: {
-    reason:
-      "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn. Earlier history is in the event log.",
-    messages: 'These are the recent messages of this thread, oldest first:',
-  },
-} as const;
+const MESSAGES_LEAD = 'These are the recent messages of this thread, oldest first:';
 
-// The renewal's body: why the transcript reopened, then each message it holds, framed as the live
-// transcript frames it, so a delivered message's text can't pass for the owner's words.
+// The renewal's body: each message it holds, framed as the live transcript frames it, so a delivered
+// message's text can't pass for the owner's words. null when it holds none. The status lines say why the
+// transcript reopened.
 export function renderRenewal(
   record: LoopRecord,
   opened: Opened | undefined,
@@ -53,11 +33,7 @@ export function renderRenewal(
       })
     : [];
 
-  const lead = RENEWAL_LEADS[record.reason];
-
-  return lines.length === 0
-    ? lead.reason
-    : [`${lead.reason} ${lead.messages}`, ...lines].join('\n\n');
+  return lines.length === 0 ? null : [MESSAGES_LEAD, ...lines].join('\n\n');
 }
 
 function renderHistoryLine(

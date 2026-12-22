@@ -260,12 +260,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         .flatMap((request) => request.messages)
         .flatMap((message) => (message.role === 'result' ? [message.text] : [])),
 
-    // What the conversation's model read from the user's side, across its requests.
+    // What the conversation's model read from the user's side, across its requests, apart from what
+    // opens each transcript.
     readHeardTexts: () =>
       testHost.scripted.requests
         .filter((request) => !isTaskRequest(request))
         .flatMap((request) => request.messages)
-        .flatMap((message) => (message.role === 'user' ? [message.text] : [])),
+        .flatMap((message) => (message.role === 'user' ? [message.text] : []))
+        .filter((text) => !/^<system-message type="(?:status|context)"/u.test(text)),
     readResult: (requests: readonly ModelRequest[], index: number) =>
       requests[index]?.messages.find((message) => message.role === 'result'),
     writeRule: (body: RuleBody) => readYou().act('rules.change', { kind: 'write', body }),
@@ -621,6 +623,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_write',
       'tasks_message',
       'time_now',
+      'turn_end_silently',
     ],
     conversation: [
       'code_run',
@@ -663,6 +666,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'time_now',
       'time_postpone',
       'time_skip',
+      'turn_end_silently',
     ],
   });
 });
@@ -831,7 +835,7 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
       .readTaskRequests()[0]
       ?.tools.map((tool) => tool.name)
       .toSorted(),
-  ).toStrictEqual(['proposal_withdraw', 'tasks_message', 'time_now']);
+  ).toStrictEqual(['proposal_withdraw', 'tasks_message', 'time_now', 'turn_end_silently']);
 });
 
 test('it asks a task for a readable time only in the fields that carry a time', async () => {

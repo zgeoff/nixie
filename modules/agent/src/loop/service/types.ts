@@ -51,7 +51,10 @@ export interface AgentSurface {
 }
 
 // What a thread's requests go out on now.
-export interface ChosenModel<Profile> extends Pick<LoopModel, 'contextWindow' | 'isCurrent'> {
+export interface ChosenModel<Profile> extends Pick<
+  LoopModel,
+  'model' | 'contextWindow' | 'isCurrent'
+> {
   readonly profile: Profile;
 
   // Sends with the profile's credential on the request.
@@ -143,7 +146,8 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   RunnerOptions<S>,
   'slots' | 'onWoken' | 'runsWhileHeld'
 > {
-  // The system prompt, read as each step begins.
+  // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
+  // one opens the next transcript.
   readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.

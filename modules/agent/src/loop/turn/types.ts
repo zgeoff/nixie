@@ -1,5 +1,6 @@
 import type { JsonObject, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
+  ContextBlock,
   ContextQuery,
   ContextSource,
   IdleWake,
@@ -8,6 +9,7 @@ import type {
   ThreadMessage,
   ToolHolder,
   ToolOutcome,
+  ToolSpec,
   ToolSurface,
   ToolSurfaceFor,
   ToolUse,
@@ -31,6 +33,12 @@ export interface WaitingModel {
   readonly waitsFor: ModelWait;
 }
 
+// What every request of a transcript sends ahead of its messages.
+export interface Definitions {
+  readonly system: string;
+  readonly tools: readonly ToolSpec[];
+}
+
 export interface LoopRuntime {
   // Read before each step of an open turn, outside any transaction. null leaves the turn waiting too,
   // such as until the user sets up a model for the thread.
@@ -39,7 +47,9 @@ export interface LoopRuntime {
   // The sandbox that the step's requests run in.
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
   readonly tools: ToolSurfaceFor;
-  readonly system: string;
+
+  // The thread's prompt and tools now, read outside any transaction.
+  readonly readDefinitions: (holder: ToolHolder) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // How a context source acts for the thread, through a capability of its own.
@@ -51,6 +61,20 @@ export interface LoopRuntime {
 
   // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;
+}
+
+// One block a context source gave.
+export interface ReadBlock {
+  readonly block: ContextBlock;
+
+  // the log's newest seq just before the block's source began
+  readonly startSeq: number;
+}
+
+// What the context sources gave a turn, with the messages it was read for.
+export interface TurnContext {
+  readonly inputs: readonly LoopRecord[];
+  readonly blocks: readonly ReadBlock[];
 }
 
 export type WorkContext = WorkerContext<LoopScope>;
@@ -195,6 +219,9 @@ export interface StepRun {
   readonly runtime: StepRuntime;
   readonly thread: LoopThread;
   readonly surface: ToolSurface;
+
+  // The thread's prompt and tools now, read once for the step.
+  readonly readDefinitions: () => Promise<Definitions>;
 
   // The thread's current transcript, which starts at its newest fresh start.
   readonly records: readonly LoopRecord[];

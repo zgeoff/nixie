@@ -383,7 +383,7 @@ test('it rebuilds a transcript with no word of a message that is forgotten as th
   await ctx.settle();
 
   expect({
-    isRebuilt: ctx.readRequests()[2]?.includes('nixie cleared your transcript'),
+    isRebuilt: ctx.readRequests()[2]?.includes('These are the recent messages of this thread'),
     hasSecret: ctx.readRequests()[2]?.includes('4417'),
   }).toStrictEqual({ isRebuilt: true, hasSecret: false });
 });

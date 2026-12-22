@@ -17,6 +17,10 @@ export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelR
     requestLimit: null,
     scopeID,
     nowMs,
+
+    // Whatever opens the transcript comes after the wait.
+    model: null,
+    digest: null,
   });
 
   const failed = turn.findLast((record) => record.kind === 'request-ended');

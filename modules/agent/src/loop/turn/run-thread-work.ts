@@ -7,6 +7,7 @@ import type { LoopRecord } from '../state/types.ts';
 import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
@@ -20,6 +21,7 @@ import { runContextRead } from './run-context-read.ts';
 import { runCutCall } from './run-cut-call.ts';
 import { runFreshUnread } from './run-fresh-unread.ts';
 import { runModelRequest } from './run-model-request.ts';
+import { runOpening } from './run-opening.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runSkippedCall } from './run-skipped-call.ts';
 import { runTaskState } from './run-task-state.ts';
@@ -27,6 +29,7 @@ import { runUnreadJoin } from './run-unread-join.ts';
 import { runUnreadTurn } from './run-unread-turn.ts';
 import { sendRetryUpdate } from './send-retry-update.ts';
 import type {
+  Definitions,
   KnownTurn,
   LoopRuntime,
   LoopThread,
@@ -46,6 +49,7 @@ const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'h
 // The steps with every call of the turn answered, so a message that came since can join it.
 const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'request',
+  'open',
   'context',
   'heads-up',
   'compact',
@@ -80,8 +84,11 @@ export async function runThreadWork(
     const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
     const model = found !== null && 'waitsFor' in found ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
+    const readDefinitions = makeDefinitionsReader(runtime, thread);
 
     let step = pickStep(records, {
+      model: model?.model ?? null,
+      digest: turn === null ? null : await readTurnDigest(ctx, turn, readDefinitions),
       settings: stepRuntime.settings,
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
@@ -96,6 +103,7 @@ export async function runThreadWork(
       runtime: stepRuntime,
       thread,
       surface,
+      readDefinitions,
       records,
       allRecords: read.records,
     };
@@ -179,6 +187,35 @@ function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRu
         model,
         settings: { ...runtime.settings, contextWindow: model.contextWindow },
       };
+}
+
+// Reads the prompt and tools at most once, however many parts of a step ask.
+function makeDefinitionsReader(
+  runtime: LoopRuntime,
+  thread: LoopThread,
+): () => Promise<Definitions> {
+  const held: { reading: Promise<Definitions> | null } = { reading: null };
+
+  return () => {
+    held.reading ??= runtime.readDefinitions(thread);
+
+    return held.reading;
+  };
+}
+
+// The digest of the prompt and tools now, or null once the turn sent a request.
+async function readTurnDigest(
+  ctx: WorkContext,
+  turn: OpenTurn,
+  readDefinitions: () => Promise<Definitions>,
+): Promise<string | null> {
+  if (turn.records.some((record) => record.kind === 'request-started')) {
+    return null;
+  }
+
+  const definitions = await readDefinitions();
+
+  return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, definitions)));
 }
 
 // The newest message that joined the turn after its newest request started, or null.
@@ -275,6 +312,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
     .with({ kind: 'end-call' }, (end) => runCutCall(run, end))
     .with({ kind: 'skip-call' }, (skip) => runSkippedCall(run, skip.turnID, skip.call, skip.reason))
     .with({ kind: 'call' }, (call) => runCall(run, call.turnID, call.call))
+    .with({ kind: 'open' }, (open) => runOpening(run, open.turnID, open.reason))
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))
     .with({ kind: 'heads-up' }, async (headsUp) => {
       await writeLoopEvent(run, LOOP_KINDS.headsUp, {

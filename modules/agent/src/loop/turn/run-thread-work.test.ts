@@ -119,7 +119,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
       {
         role: 'user',
         text: expect.stringMatching(
-          /Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn\. Earlier history is in the event log\. These are the recent messages of this thread, oldest first:[^]*Morning\.[^]*Good morning\./u,
+          /These are the recent messages of this thread, oldest first:[^]*Morning\.[^]*Good morning\./u,
         ),
       },
       { role: 'user', text: expect.stringContaining('Robin shops on Saturdays.') },
@@ -164,7 +164,6 @@ test('it carries every message of the open turn whole into a rebuilt transcript,
   await ctx.settle();
 
   expect(ctx.requests[1]?.messages).toStrictEqual([
-    { role: 'user', text: expect.stringContaining('Your context was rebuilt') },
     { role: 'user', text: expect.stringContaining(long) },
   ]);
 });
@@ -717,7 +716,7 @@ test('it answers one thread while another holds its own request open', async () 
   });
 });
 
-test('it offers each thread only the tools its surface gives it', async () => {
+test('it offers each thread the tools its surface gives it, and the silent end', async () => {
   const ctx = await setupTest({
     tools: [{ ...buildNoteTool(), offers: (thread) => thread.threadID === 'plants' }],
   });
@@ -732,8 +731,8 @@ test('it offers each thread only the tools its surface gives it', async () => {
   await ctx.settle();
 
   expect(ctx.requests.map((request) => request.tools.map((tool) => tool.name))).toStrictEqual([
-    ['garden_dig', 'notes_write'],
-    ['garden_dig'],
+    ['garden_dig', 'notes_write', 'turn_end_silently'],
+    ['garden_dig', 'turn_end_silently'],
   ]);
 });
 
@@ -806,25 +805,20 @@ test('it adds nothing to the thread for woken turns the model ends silently, and
   });
 });
 
-test('it offers the silent end only to a thread that wakes when idle', async () => {
-  const quiet = await setupTest({
-    idleWake: { afterMs: 5000, renderText: () => 'The clock.' },
+test("it ends a turn silently that only a feature's message opened, on a thread that no clock wakes", async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ calls: [{ name: 'turn_end_silently', input: {} }] });
+
+  await ctx.tell('The frost has gone.');
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect({ log, requests: ctx.requests.length }).toStrictEqual({
+    log: ['turn finished'],
+    requests: 1,
   });
-
-  const plain = await setupTest();
-
-  quiet.script({ text: 'Hello.' });
-  plain.script({ text: 'Hello.' });
-
-  await quiet.say('Hi.');
-  await quiet.settle();
-  await plain.say('Hi.');
-  await plain.settle();
-
-  expect({
-    quiet: quiet.requests[0]?.tools.map((tool) => tool.name),
-    plain: plain.requests[0]?.tools.map((tool) => tool.name),
-  }).toStrictEqual({ quiet: ['garden_dig', 'turn_end_silently'], plain: ['garden_dig'] });
 });
 
 test('it refuses a silent end in a turn that holds a message from the owner, and the model replies', async () => {
@@ -846,7 +840,7 @@ test('it refuses a silent end in a turn that holds a message from the owner, and
       callID: 'call-1',
       name: 'turn_end_silently',
       isError: true,
-      text: 'This turn holds a message from the owner, so reply.',
+      text: 'this turn has a message from Robin, so reply',
     },
   });
 });
@@ -1293,7 +1287,7 @@ test("it erases the transcript's copy of a forgotten message and renews the next
       {
         role: 'user',
         text: expect.stringMatching(
-          /^<system-message type="recent-turns" [^>]+>\nnixie cleared your transcript after something was forgotten[^\n]*\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nNoted\.\n<\/system-message [^>]+>$/u,
+          /^<system-message type="recent-turns" [^>]+>\nThese are the recent messages of this thread, oldest first:\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nNoted\.\n<\/system-message [^>]+>$/u,
         ),
       },
       { role: 'user', text: expect.stringContaining('What else?') },
@@ -1370,7 +1364,7 @@ test('it renews after a forget that follows a silent woken turn, with no wake in
     {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="recent-turns" [^>]+>\nnixie cleared your transcript after something was forgotten[^\n]*\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nNoted\.\n<\/system-message [^>]+>$/u,
+        /^<system-message type="recent-turns" [^>]+>\nThese are the recent messages of this thread, oldest first:\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nNoted\.\n<\/system-message [^>]+>$/u,
       ),
     },
     { role: 'user', text: expect.stringContaining('What else?') },
@@ -1404,7 +1398,7 @@ test('it renews the turn after a forget that lands while a request streams, and 
       {
         role: 'user',
         text: expect.stringMatching(
-          /^<system-message type="recent-turns" [^>]+>\nnixie cleared your transcript after something was forgotten[^\n]*\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nA slow answer about oats\.\n<\/system-message [^>]+>$/u,
+          /^<system-message type="recent-turns" [^>]+>\nThese are the recent messages of this thread, oldest first:\n\n\[You, Thu 1 Jan, 00:00, UTC\]\nA slow answer about oats\.\n<\/system-message [^>]+>$/u,
         ),
       },
       { role: 'user', text: expect.stringContaining('Again.') },
@@ -1451,9 +1445,7 @@ test('it renews before it sends a request whose words a forget erased as nixie p
       [
         {
           role: 'user',
-          text: expect.stringContaining(
-            'nixie cleared your transcript after something was forgotten',
-          ),
+          text: expect.stringContaining('These are the recent messages of this thread'),
         },
         { role: 'user', text: expect.stringContaining('What else?') },
       ],
@@ -1477,6 +1469,8 @@ test("it erases every record of a thread's transcript", async () => {
 
   expect(records.map((record) => [record.kind, record.erased])).toStrictEqual([
     ['input', true],
+    ['opened', true],
+    ['context', true],
     ['request-started', true],
     ['message', true],
     ['turn-ended', true],

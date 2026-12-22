@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
-import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
+import type { AnswerMessage, ModelMessage, ModelRequest } from '../../types.ts';
 import { FORGOTTEN_RESULT_TEXT } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
@@ -15,19 +15,21 @@ import { collectOpenTurnStart } from './collect-open-turn-start.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { findFreshStart } from './find-fresh-start.ts';
+import { findOpened } from './find-opened.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 import { pickNewsItems } from './pick-news-items.ts';
 import { isJsonObject } from './to-json-object.ts';
-import type { Opened, OpenedPayloads } from './types.ts';
+import type { Definitions, Opened, OpenedPayloads } from './types.ts';
 
-export interface RequestPlan extends InputFrame {
+// What a request takes beside its records and its prompt.
+export interface RequestLayout extends InputFrame {
   readonly threadID: string;
-  readonly system: string;
-  readonly tools: readonly ToolSpec[];
   readonly settings: Pick<LoopSettings, 'recentTokens'>;
 }
 
-// After a compaction the transcript opens with the summary, then the recent exchanges before it,
+export type RequestPlan = RequestLayout & Definitions;
+
+// The status lines lead every transcript. After a compaction the transcript opens with the summary, then the recent exchanges before it,
 // then the turn that compacted and everything after. A forgotten answer takes its calls' results
 // with it, since a result needs the call it answers.
 export function buildModelRequest(
@@ -43,19 +45,20 @@ export function buildModelRequest(
   );
 
   const opening = records[openingIndex];
+  const status = renderStatus(findOpened(records), payloads, plan.timeZone);
+  const messages: ModelMessage[] = status === null ? [] : [{ role: 'user', text: status }];
 
   if (opening?.kind === 'renewed') {
     return {
       cacheKey: opening.eventID,
       system: plan.system,
       tools: plan.tools,
-      messages: buildRenewedMessages(records, payloads, openingIndex, plan),
+      messages: [...messages, ...buildRenewedMessages(records, payloads, openingIndex, plan)],
     };
   }
 
   const compactedIndex = openingIndex;
   const compacted = records[compactedIndex];
-  const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
     messages.push(...collectMessages(records, payloads, findInput, plan));
@@ -129,6 +132,34 @@ function makeCallInputFinder(
   return (answer, callID) => own.get(`${answer}/${callID}`) ?? newest.get(callID) ?? {};
 }
 
+// The lines the transcript opened with, or null when it has none.
+function renderStatus(
+  opened: LoopRecord | undefined,
+  payloads: OpenedPayloads,
+  timeZone: string,
+): string | null {
+  const payload = opened === undefined ? undefined : payloads.get(opened.eventID);
+  const status = payload?.kind === 'present' ? payload.payload['status'] : undefined;
+
+  if (opened === undefined || !Array.isArray(status) || status.length === 0) {
+    return null;
+  }
+
+  const lines = status.map((line) => `- ${String(line)}`);
+
+  return frameRecord(opened, 'status', lines.join('\n'), timeZone);
+}
+
+// A record's own text in v1's system element, stamped with when the record was written.
+function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
+  return frameSystemMessage({
+    type,
+    blockID: toBlockID(record.eventID),
+    at: formatMessageTime(record.atMs, timeZone, record.atMs),
+    body,
+  });
+}
+
 // A renewal opens with the newest summary, which a forget never erases, then the thread's recent
 // messages, then everything after the renewal.
 function buildRenewedMessages(
@@ -187,16 +218,6 @@ function pickText(opened: Opened | undefined, key: string): string | null {
   const value = opened.payload[key];
 
   return typeof value === 'string' ? value : null;
-}
-
-// A record's own text in v1's system element, stamped with when the record was written.
-function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
-  return frameSystemMessage({
-    type,
-    blockID: toBlockID(record.eventID),
-    at: formatMessageTime(record.atMs, timeZone, record.atMs),
-    body,
-  });
 }
 
 function renderRenewalMessage(
@@ -395,7 +416,7 @@ interface RecentExchanges {
 export function collectRecent(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  plan: RequestPlan,
+  plan: RequestLayout,
 ): RecentExchanges {
   const recent: ModelMessage[] = [];
   const budgetTokens = plan.settings.recentTokens;

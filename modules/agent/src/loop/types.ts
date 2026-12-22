@@ -109,6 +109,9 @@ export interface LoopSettings {
 // The model one thread's requests go to, with the context window the loop compacts by.
 export interface LoopModel {
   readonly provider: ModelProvider;
+
+  // The model's name, which the model reads as its transcript opens. Another name opens a new transcript.
+  readonly model: string;
   readonly contextWindow: number;
 
   // Asked in the transaction that records a request's start; false sends nothing and leaves the

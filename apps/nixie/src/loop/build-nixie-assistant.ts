@@ -24,6 +24,7 @@ import type {
   buildNixieAssistantFeatures,
 } from './build-nixie-assistant-features.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
+import { makeStatusContext } from './make-status-context.ts';
 import { readRoleModel } from './read-role-model.ts';
 
 // What the capabilities table gives the assistant, read as the assistant is built.
@@ -106,6 +107,7 @@ export function buildNixieAssistant(
   });
 
   const remember = makeMemoryContext({ includesThread: () => true });
+  const status = { zone: options.zone, nowMs: () => options.clock.now(), ownerName };
 
   const readContext = async (
     wired: WiredRead,
@@ -113,12 +115,18 @@ export function buildNixieAssistant(
     threadID: string,
   ): Promise<readonly ContextSource[]> => {
     if (feature !== TASKS_FEATURE) {
-      return [built.skilling.catalog, remember];
+      return [
+        makeStatusContext({ ...status, version: NIXIE_VERSION }),
+        built.skilling.catalog,
+        remember,
+      ];
     }
 
     const context = await tasked.readTaskContext(wired, threadID);
 
-    return context.memory ? [remember] : [];
+    const opening = makeStatusContext({ ...status, version: null });
+
+    return context.memory ? [opening, remember] : [opening];
   };
 
   const source = options.model;

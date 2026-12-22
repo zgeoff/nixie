@@ -2110,6 +2110,27 @@ test.each([
   },
 );
 
+test("it erases a transcript's prompt, which names the task, with the task's words alone", async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Counted.', when: ctx.isFor('marker-kettle-3048') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'marker-kettle-3048', brief: 'Count the lids.' });
+  const before = await ctx.readKindsHolding('marker-kettle');
+
+  await ctx.act('kernel.forget', { subject: { type: 'tasks.task', id: taskID } });
+
+  const after = await ctx.readKindsHolding('marker-kettle');
+
+  expect({ before, after }).toStrictEqual({
+    before: expect.arrayContaining(['agent.opened']),
+    after: [],
+  });
+});
+
 test('it erases what the model read of each ended run of a one-off, and keeps its report', async () => {
   const ctx = await startTaskHost();
 

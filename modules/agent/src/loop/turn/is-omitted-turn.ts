@@ -1,4 +1,4 @@
-import { SILENT_END_TOOL } from '../constants.ts';
+import { SILENT_END_NAME } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 
 // A turn that only woke, whose one answer is the silent end with no text, leaves the model's
@@ -15,6 +15,6 @@ export function isOmittedTurn(records: readonly LoopRecord[], turnID: string): b
     messages.length === 1 &&
     message?.reply === null &&
     message.calls.length === 1 &&
-    message.calls[0]?.name === SILENT_END_TOOL.name
+    message.calls[0]?.name === SILENT_END_NAME
   );
 }

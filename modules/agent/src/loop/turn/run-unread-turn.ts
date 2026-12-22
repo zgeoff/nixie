@@ -22,6 +22,8 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     return writeWakeTurn(run);
   }
 
+  const definitions = await run.readDefinitions();
+
   const turnID = await run.ctx.write(async (tx) => {
     if (step.isInterrupted()) {
       return null;
@@ -53,7 +55,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(tx, run, { turnID: id, messages: plan.messages });
+    await writeNews(tx, run, { turnID: id, messages: plan.messages }, definitions);
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 

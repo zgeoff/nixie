@@ -37,6 +37,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   const model: GardenModel = {
     isSet: true,
+    name: 'greenhouse-1',
     waitsFor: null,
     contextWindow: options.contextWindow ?? 200_000,
     isCurrent: () => true,
@@ -84,6 +85,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
         const chosen = {
           profile: null,
+          model: model.name,
           contextWindow: model.contextWindow,
           isCurrent: () => Promise.resolve(model.isCurrent()),
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
