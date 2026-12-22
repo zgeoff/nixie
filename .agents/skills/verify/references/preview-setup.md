@@ -3,10 +3,10 @@
 Push your commits and open the pull request first. The preview builds only the pull request's head
 commit.
 
-The preview service comments a link on each pull request. `bun verify attach` opens that link, and
-opening it starts a build of the head commit in an imp, a small VM, on the preview machine. The
-preview keeps one imp per pull request, so you share its data only with whoever else opens this pull
-request's preview.
+The preview service comments a link on each pull request. Your first `bun verify attach` opens that
+link, and opening it starts a build of the head commit in an imp, a small VM, on the preview
+machine. The preview keeps one imp per pull request, so you share its data only with whoever else
+opens this pull request's preview.
 
 ## Set it up
 
@@ -30,5 +30,5 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
    and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
-   as step 3 says until it passes, then run `doctor` again. A plain `attach` stays attached to the
-   old build.
+   as step 3 says until it passes, then run `doctor` again. Without `--restart`, `attach` never
+   opens the link again while you are attached.

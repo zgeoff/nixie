@@ -82,10 +82,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
 - When your task names `preview`, check the pull request's preview, which is read-write and runs the
-  real model. Set it up and attach as [the preview setup](references/preview-setup.md) says. It
-  holds only what you pushed, so push a fix, then run `attach --restart`, before you check the fix
-  there. Where a map says `up --restart` for a fresh start, run `action reset-data`, then `sign-in`,
-  because the reset signs the browser out.
+  real model. Push and open the pull request before you check it, then attach as
+  [the preview setup](references/preview-setup.md) says. To check a later fix, push it and run
+  `attach --restart`, because a preview holds your edits only once you push them. Where a map says
+  `up --restart` for a fresh start, run `action reset-data`, then `sign-in`, because the reset signs
+  the browser out.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.
@@ -109,8 +110,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   takes at most 1,440 minutes. Only `up --restart` sets it back.
 - Run `proposals`, `task`, `model input`, `model received`, `conversation turn`, `db query`,
   `action script-reply` and `action advance-clock` on `local` only, because a preview serves none of
-  them. On `preview`, judge the page alone, and wait for the real model's reply instead of queuing
-  one.
+  them. On `preview`, wait for the real model's reply instead of queuing one, and judge the page
+  alone. Name each effect you could not read beyond the page in `--not-reached` of `done`.
 - Commands and pages name most records by a short ID, such as `nte_4k2p` for a note. Pass that ID to
   a flag that takes one. The tables hold long IDs.
 - To check that a forget erased an item, read the item's events in the log before and after it, by
