@@ -2,14 +2,9 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { DamagedRecordError } from '../log/damaged-record-error.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
-import { readEnvelopes, readPayloadOf } from '../log/read-envelope.ts';
-import type {
-  BoundProjection,
-  EventEnvelope,
-  KeyRing,
-  PayloadRead,
-  ProjectionSync,
-} from '../types.ts';
+import { readEnvelopes, readSealedRecords } from '../log/read-envelope.ts';
+import type { BoundProjection, EventEnvelope, KeyRing, ProjectionSync } from '../types.ts';
+import { openReplayPayload } from './open-replay-payload.ts';
 import { ReplayError } from './replay-error.ts';
 
 // Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
@@ -137,7 +132,11 @@ async function replayEvent(
   projection: BoundProjection,
   envelope: EventEnvelope,
 ): Promise<void> {
-  const payload = await readReplayPayload(tx, keyRing, envelope);
+  const eventID = envelope.eventID;
+
+  const records = await readSealedRecords(tx, [eventID]);
+
+  const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
 
   try {
     await (payload.kind === 'present'
@@ -147,20 +146,5 @@ async function replayEvent(
     const cause = error instanceof Error ? error.message : String(error);
 
     throw new ReplayError(envelope.eventID, cause);
-  }
-}
-
-export async function readReplayPayload(
-  tx: WriteTransaction,
-  keyRing: KeyRing,
-  envelope: EventEnvelope,
-): Promise<PayloadRead> {
-  try {
-    return await readPayloadOf(tx, keyRing, envelope.eventID);
-  } catch {
-    throw new ReplayError(
-      envelope.eventID,
-      `payload could not be opened for event ${envelope.eventID}`,
-    );
   }
 }

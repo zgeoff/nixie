@@ -1,4 +1,5 @@
 import type { WriteTransaction } from '@heynixie/storage';
+import { readSealedRecords } from '../log/read-envelope.ts';
 import type {
   EventEnvelope,
   KeyRing,
@@ -6,8 +7,9 @@ import type {
   MemoryReplay,
   ProjectedEvent,
 } from '../types.ts';
+import { openReplayPayload } from './open-replay-payload.ts';
 import { ReplayError } from './replay-error.ts';
-import { readReplayPage, readReplayPayload } from './sync-all-projections.ts';
+import { readReplayPage } from './sync-all-projections.ts';
 
 export interface MemoryFeed {
   readonly kinds: ReadonlySet<string>;
@@ -177,8 +179,13 @@ async function readReplaySteps(
   let page = await readReplayPage(tx, projection.kinds, afterSeq);
 
   while (page.length > 0) {
+    const eventIDs = page.map((envelope) => envelope.eventID);
+
+    const records = await readSealedRecords(tx, eventIDs);
+
     for (const envelope of page) {
-      const payload = await readReplayPayload(tx, keyRing, envelope);
+      const eventID = envelope.eventID;
+      const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
 
       if (payload.kind === 'present') {
         const event: ProjectedEvent = { ...envelope, data: payload.payload };

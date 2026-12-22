@@ -116,6 +116,27 @@ test('it replays committed events into a memory projection once, after the repla
   });
 });
 
+test('it replays 450 events in 25 statements', async () => {
+  const ctx = await setupTest();
+
+  const eventIDs = Array.from({ length: 450 }, (_, index) => `e-${index}`);
+
+  await ctx.write(async (tx) => {
+    for (const eventID of eventIDs) {
+      await ctx.log.append(tx, ctx.buildNote(eventID, 'one of many'));
+    }
+  });
+
+  const recorded = ctx.store.recordStatements();
+
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  expect(ctx.seen).toHaveLength(450);
+
+  // 7 for each of 3 pages, then the transaction, the key check and the page that finds no more
+  expect(recorded).toHaveLength(25);
+});
+
 test('it feeds a memory projection an appended event only after its transaction commits', async () => {
   const ctx = await setupTest();
 
