@@ -155,7 +155,7 @@ test('it lets a rule name an added operation, and flags one that nothing install
   const issues = Object.fromEntries(
     listed.value
       .filter((rule) => rule.body?.name.endsWith('the shed') === true)
-      .map((rule) => [rule.body?.name, rule.issues] as const),
+      .map((rule) => [String(rule.body?.name), rule.issues] as const),
   );
 
   expect(issues).toStrictEqual({
