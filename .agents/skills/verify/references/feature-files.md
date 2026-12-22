@@ -6,7 +6,8 @@ user opens an image there, and downloads any other file.
 ## Sub-features
 
 - download: a file that is no image shows as a button with its name and size, which downloads it.
-- image: a PNG, JPEG, GIF or WebP image shows inline, and opens full size on a click.
+- image: a PNG, JPEG, GIF or WebP image shows inline. A click opens it full size, in the middle of
+  the page under a "Close" button.
 - forget: the user forgets the message that holds the file. The file itself goes with the code run,
   as the [code map](feature-code.md) says.
 

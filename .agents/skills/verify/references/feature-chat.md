@@ -8,13 +8,15 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
   assistant".
 - tool-calls: while a turn runs, a collapsed group such as "Used 1 tool" stands above the reply.
-- stop: while a turn runs, the button "Stop" stands beside "Send". A stopped turn says "You stopped
-  this turn."
-- crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again.
+- stop: while a turn runs, the button "Stop" stands beside "Send", on a page you open partway
+  through the turn too. A stopped turn says "You stopped this turn."
+- crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
+  open page loses "Stop" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
   an alert with the button "Retry" stands above the composer.
-- forget: each message and reply has a "Forget" button, which asks you to confirm with "Forget for
-  good" or "Keep". A forgotten message stays in the list as "— forgotten".
+- forget: each message and reply has a "Forget" button. It tells you what text stays, and asks you
+  to confirm with "Forget for good" or "Keep". A forgotten message stays in the list as "—
+  forgotten".
 - start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
@@ -74,8 +76,8 @@ bun verify conversation turn
 To crash nixie in the middle of a turn, first send a message to use up any reply that a stopped turn
 left. Then queue and send the same program. While the page shows "Stop", end nixie with `kill -9`,
 as the [sign-in map](feature-sign-in.md) says. The harness starts it again. Wait for the closing
-reply, and read in `conversation turn` how the call that was running ended, and that your message
-was answered once.
+reply, and read that the page no longer shows "Stop". Read in `conversation turn` how the call that
+was running ended, and that your message was answered once.
 
 To start fresh, send a message and wait for its reply. Read the conversation's newest message with
 `db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.

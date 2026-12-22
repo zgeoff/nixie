@@ -14,8 +14,8 @@ when the condition holds. The user starts a mandate from its approval card.
   the button "Save", and its "History".
 - test: "Test" says what the draft would rule on a call you describe.
 - save: "Save" writes a new version at once.
-- proposal-card: the approvals page shows a mandate with its title, its end, and each rule with its
-  condition and note.
+- proposal-card: the approvals page shows a mandate with its title, its end and each rule in plain
+  words. A rule's condition and note have lines of their own.
 - mandate-rules: once the user approves a mandate, its rules are on the rules page under its title.
   They stay there after the mandate ends, and match no call.
 

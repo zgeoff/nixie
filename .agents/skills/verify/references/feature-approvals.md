@@ -13,8 +13,10 @@ the forget of a note, so nixie always holds that call.
   held it, who asked, where it came from and the deadline.
 - approve: the first button carries the action's own name, such as "Forget note", or "Approve". The
   card then says that nixie ran the call.
+- forget: once a forget has run, its card shows the button's name in place of the text it erased.
 - edit: "Edit" turns the card's text into textboxes, and "Approve" then runs the call with your
-  text. A card with no text to change, such as the forget of a note, has no "Edit".
+  text, which the card shows with no textbox. A card with no text to change, such as the forget of a
+  note, has no "Edit".
 - always-allow: "Remember a permission" opens on the rule that nixie would save. "Always allow"
   saves that rule and approves the call. Not every card offers one.
 - reject: "Reject" ends the call, and sends the model the note you typed.
