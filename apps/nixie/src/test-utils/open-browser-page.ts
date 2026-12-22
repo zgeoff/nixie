@@ -63,6 +63,24 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     );
   };
 
+  const updateWindow = async (windowState: string, visibility: string): Promise<void> => {
+    const target = await view.cdp<{ windowId: number }>('Browser.getWindowForTarget');
+
+    await view.cdp('Browser.setWindowBounds', {
+      windowId: target.windowId,
+      bounds: { windowState },
+    });
+
+    await waitFor(
+      async () => {
+        const shown: unknown = await view.evaluate('document.visibilityState');
+
+        expect(shown).toBe(visibility);
+      },
+      { label: visibility },
+    );
+  };
+
   return {
     view,
     waitForText,
@@ -150,6 +168,25 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await view.evaluate('globalThis.releaseHeldReplies()');
     },
 
+    // Notes on each frame whether a button with this label can be pressed, for readPressable.
+    watchPressable: async (label: string) => {
+      await addScript(`(() => {
+        globalThis.wasPressable = false;
+        const look = () => {
+          globalThis.wasPressable ||= [...document.querySelectorAll('button')].some((b) => b.textContent === ${JSON.stringify(label)} && !b.disabled);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      })()`);
+    },
+
+    // Whether the watched button could be pressed in any frame since the watch began.
+    readPressable: async (): Promise<unknown> => {
+      await waitForPaint();
+
+      return view.evaluate('globalThis.wasPressable');
+    },
+
     // Notes on each frame where the button with this label sits, for readButtonTops.
     watchButton: async (label: string) => {
       await addScript(`(() => {
@@ -179,10 +216,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       });
     },
 
-    // Tells the page its window gained focus again, as a return from another tab does.
-    refocus: async () => {
-      await view.evaluate("globalThis.dispatchEvent(new Event('visibilitychange'))");
-    },
+    // Takes the page off screen, as another tab or a minimized window does.
+    hide: () => updateWindow('minimized', 'hidden'),
+    show: () => updateWindow('normal', 'visible'),
     blockLiveUpdates: async () => {
       await view.cdp('Network.setBlockedURLs', { urls: ['*/rpc/live/follow*'] });
     },

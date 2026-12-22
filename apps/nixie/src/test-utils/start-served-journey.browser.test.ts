@@ -17,6 +17,8 @@ import { openBrowserPage } from './open-browser-page.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
+import { startStreamCounter } from './start-stream-counter.ts';
+import type { StreamCounter } from './start-stream-counter.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
@@ -27,9 +29,11 @@ async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
 
   const running: ServedJourney[] = [];
+  const counters: StreamCounter[] = [];
 
   // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
   onTestFinished(async () => {
+    await Promise.all(counters.map((counter) => counter.stop()));
     await Promise.all(running.map((served) => served.stop()));
 
     await rm(folder, { recursive: true, force: true });
@@ -47,6 +51,15 @@ async function setupTest() {
     runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
+
+    // Puts a server in front of nixie that counts the live streams a browser holds.
+    countStreams: (served: ServedJourney): StreamCounter => {
+      const counter = startStreamCounter(served.webURL);
+
+      counters.push(counter);
+
+      return counter;
+    },
 
     // A scripted model whose code runs on a fake runtime, so the test needs no Docker.
     writeCodeModel: (turns: readonly JourneyTurn[]): Promise<JourneyModel> => {
@@ -656,4 +669,281 @@ test('it shows on the open failures page what keeps failing, and that it recover
     ),
     isGone: true,
   });
+});
+
+test('it loads a seventh tab, and sends a message from the first, with seven tabs of one browser open', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const first = await openBrowserPage(served.webURL, served.issueCode);
+
+  await first.signIn();
+  await first.hide();
+
+  for (let tab = 2; tab <= 7; tab += 1) {
+    const page = await openBrowserPage(served.webURL, served.issueCode);
+
+    await page.view.navigate(`${served.webURL}/failures`);
+    await page.waitForText('Nothing keeps failing.');
+    await page.hide();
+  }
+
+  await first.show();
+  await first.send('How do the beans look?');
+
+  const answered = await first.waitForText('The beans need water.');
+
+  expect(answered).toInclude('How do the beans look?');
+});
+
+test('it shows each of ten pages that you open one right after another, and holds one stream, after Back too', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const counter = ctx.countStreams(served);
+
+  const page = await openBrowserPage(counter.url, served.issueCode);
+
+  await page.signIn();
+
+  for (let load = 1; load <= 10; load += 1) {
+    await page.view.navigate(`${counter.url}/failures?load=${String(load)}`);
+    await page.waitForText('Nothing keeps failing.');
+  }
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(1);
+  });
+
+  await page.view.evaluate("void (globalThis.wasPageKept = 'yes')");
+  await page.view.navigate(`${counter.url}/tasks`);
+  await page.waitForText('No task is open.');
+  await page.view.evaluate('history.back()');
+  await page.waitForText('Nothing keeps failing.');
+
+  await waitFor(async () => {
+    const wasKept: unknown = await page.view.evaluate('globalThis.wasPageKept');
+
+    expect({ wasKept, streams: counter.countOpen() }).toStrictEqual({ wasKept: 'yes', streams: 1 });
+  });
+
+  await waitFor(async () => {
+    const shown: unknown = await page.view.evaluate('document.body.innerText');
+
+    expect(shown).not.toInclude('Catching up…');
+  });
+});
+
+test('it lets you press an old approval or forget old words only after a tab you come back to has caught up', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'The note is there.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const chat = await openBrowserPage(served.webURL, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'The key is under the blue pot.' });
+  await chat.signIn();
+  await chat.waitForText('One note waits.');
+
+  const approvals = await openBrowserPage(served.webURL, served.issueCode);
+
+  await approvals.view.navigate(`${served.webURL}/approvals`);
+  await approvals.waitForSelector('button[name=approve]:enabled');
+
+  const label = await approvals.view.evaluate<string>(
+    "document.querySelector('button[name=approve]').textContent",
+  );
+
+  await chat.hide();
+  await approvals.hide();
+  await chat.holdReplies('conversation.read');
+  await approvals.holdReplies('kernel.questions');
+  await chat.watchPressable('Forget');
+  await approvals.watchPressable(label);
+
+  const messages = await laptop.act('conversation.read', { newest: true, limit: 10 });
+  const questions = await laptop.act('kernel.questions', { state: 'open' });
+
+  invariant(messages.kind === 'done' && questions.kind === 'done', 'the reads did not run');
+
+  const [message] = messages.value;
+  const [question] = questions.value;
+
+  invariant(message !== undefined && question?.description.kind === 'drawn', 'nothing waits');
+
+  await laptop.act('conversation.forget', { messageID: message.messageID });
+
+  await laptop.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await chat.show();
+  await approvals.show();
+  await chat.waitForPaint();
+  await approvals.waitForPaint();
+
+  const early = {
+    chat: await chat.waitForText('Catching up…'),
+    approvals: await approvals.waitForText('Catching up…'),
+    canForget: await chat.readPressable(),
+    canApprove: await approvals.readPressable(),
+  };
+
+  await chat.releaseReplies();
+  await approvals.releaseReplies();
+
+  const forgotten = await chat.waitForText('— forgotten');
+
+  await approvals.waitForText('This no longer waits');
+  await chat.waitForSelector('main button:enabled');
+
+  expect({
+    hadWords: early.chat.includes('The key is under the blue pot.'),
+    canForget: early.canForget,
+    canApprove: early.canApprove,
+    hasWords: forgotten.includes('The key is under the blue pot.'),
+    couldApprove: await approvals.readPressable(),
+  }).toStrictEqual({
+    hadWords: true,
+    canForget: false,
+    canApprove: false,
+    hasWords: false,
+    couldApprove: false,
+  });
+});
+
+test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write once it has caught up', async () => {
+  const ctx = await setupTest();
+
+  const answer = Promise.withResolvers<void>();
+
+  const model = await ctx.writeModel([
+    async () => {
+      await answer.promise;
+
+      return { blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' };
+    },
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('Stop');
+  await page.hide();
+  await page.watchPressable('Stop');
+  await page.holdReplies('conversation.read');
+
+  answer.resolve();
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await waitFor(async () => {
+    const read = await laptop.act('conversation.read', { newest: true, limit: 10 });
+
+    expect(JSON.stringify(read)).toInclude('The beans need water.');
+  });
+
+  await page.show();
+  await page.waitForText('Catching up…');
+  await page.send('And the ferns?');
+  await page.waitForText('Sending…');
+  await page.waitForPaint();
+
+  const requestsEarly = model.requests.length;
+
+  const couldStop = await page.readPressable();
+
+  await page.releaseReplies();
+
+  const answered = await page.waitForText('So do the ferns.');
+
+  expect({
+    couldStop,
+    requestsEarly,
+    requests: model.requests.length,
+    sent: answered.match(/And the ferns\?/gu)?.length,
+    hasReply: answered.includes('The beans need water.'),
+  }).toStrictEqual({
+    couldStop: false,
+    requestsEarly: 1,
+    requests: 2,
+    sent: 1,
+    hasReply: true,
+  });
+});
+
+test('it clears the page of a hidden tab whose session ended, once you show it', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('The beans need water.');
+  await page.hide();
+
+  const devices = await laptop.act('devices.list', {});
+
+  invariant(devices.kind === 'done', 'the devices were not read');
+
+  const others = devices.value.filter((device) => device.sessionID !== enrolled.sessionID);
+
+  await Promise.all(
+    others.map((device) =>
+      laptop.act('devices.revoke', {
+        clientActionID: `revoke-${device.sessionID}`,
+        sessionID: device.sessionID,
+      }),
+    ),
+  );
+
+  await page.show();
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+
+  const shown: unknown = await page.view.evaluate('document.body.innerText');
+
+  expect(shown).not.toInclude('The beans need water.');
 });
