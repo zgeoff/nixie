@@ -830,15 +830,9 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   });
 });
 
-test('it backs off a handler that waits outside the database while it writes, still delivers others in the same round, and reports the refused write', async () => {
+test('it backs off a handler whose wait outside the database never settles, still delivers others in the same round, and reports the refused write', async () => {
   const ctx = await setupTest({
-    garden: async (tx, due) => {
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-
-      return recordDelivery(tx, due);
-    },
+    garden: () => new Promise(() => {}),
     lawn: recordDelivery,
   });
 
@@ -853,7 +847,11 @@ test('it backs off a handler that waits outside the database while it writes, st
     { key: 'lawn/b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 
-  expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
+  expect(timer).toMatchObject({
+    state: 'pending',
+    attempts: 1,
+    nextTryAtMs: 1_800_000_061_000,
+  });
 
   expect(work).toMatchObject({
     status: 'rejected',
