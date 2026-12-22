@@ -29,14 +29,22 @@ export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   return problems.length === 0 ? null : problems.join(' ');
 }
 
+const AT_MAXIMUM = 'If the limit is at the maximum for all tasks, raise the maximum first.';
+
 function renderMeter(meter: RunMeter): string {
   return match(meter)
-    .with('turns', () => 'It used all the turns of its limit. Raise the limit to let it go on.')
-    .with('dollars', () => 'It reached its dollar limit. Raise the limit to let it go on.')
+    .with(
+      'turns',
+      () => `It used all the turns of its limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+    )
+    .with(
+      'dollars',
+      () => `It reached its dollar limit. Raise the limit to let it go on. ${AT_MAXIMUM}`,
+    )
     .with(
       'unpriced',
       () =>
-        "It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on.",
+        `It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on. ${AT_MAXIMUM}`,
     )
     .with(
       'no-price',

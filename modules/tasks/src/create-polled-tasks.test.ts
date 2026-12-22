@@ -570,7 +570,7 @@ test('it stops a run at its dollar limit before the next request, and tells the 
     messages: [
       {
         key: expect.any(String),
-        text: 'The task "Kettles" paused: the run reached its dollar limit. It keeps its work, and goes on only when the owner raises its limits.',
+        text: 'The task "Kettles" paused: the run reached its dollar limit. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
         sourceType: 'tasks.task',
         sourceID: taskID,
       },
@@ -647,7 +647,7 @@ test.each([
     }).toStrictEqual({
       states: ['limited'],
       texts: [
-        `The task "Kettles" paused: ${reason}. It keeps its work, and goes on only when the owner raises its limits.`,
+        `The task "Kettles" paused: ${reason}. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.`,
       ],
     });
   },
@@ -686,7 +686,7 @@ test('it tells the main thread why the turn failed too when it pauses a run whos
   }).toStrictEqual({
     states: ['limited'],
     texts: [
-      'The task "Kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits.\n\nThe list is too long.',
+      'The task "Kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.\n\nThe list is too long.',
     ],
   });
 });
@@ -1738,7 +1738,7 @@ test('it pauses a run at its turn limit and tells the main thread once the turn 
   }).toStrictEqual({
     states: ['limited'],
     texts: [
-      'The task "Kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits.',
+      'The task "Kettles" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
     ],
   });
 });
@@ -2241,7 +2241,7 @@ test("it tells the main thread a run paused because a request couldn't be priced
   const messages = await ctx.readMessages();
 
   expect(messages.map((message) => message.text)).toStrictEqual([
-    'The task "Kettles" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
+    'The task "Kettles" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work, and goes on once the model has a price in the model settings and the owner then raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
   ]);
 });
 

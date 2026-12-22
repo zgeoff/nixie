@@ -471,7 +471,7 @@ test('it says that a task paused at its turn limit and that its message is too l
     sent: 2,
     heard: [
       expect.stringContaining(
-        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
+        'The task "Compare kettles" paused: the run used 2 turns of its limit of 2. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.\n\nThe newest message or tool result is larger than the model\'s context window, which is 100000 tokens. Choose a model with a larger window, or forget the oversized record.',
       ),
     ],
   });

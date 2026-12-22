@@ -410,10 +410,11 @@ test('it starts no call or request past the limit of turns, and goes on once you
   }).toStrictEqual({
     held: expect.objectContaining({
       state: 'limited',
-      problem: 'It used all the turns of its limit. Raise the limit to let it go on.',
+      problem:
+        'It used all the turns of its limit. Raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.',
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: the run used 1 turns of its limit of 1.',
+      'The task "Sow" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when the owner raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
     results: [
@@ -464,6 +465,47 @@ test.each([
   });
 });
 
+test.each([
+  { meter: 'turns', limits: { turns: 1 }, raise: { turns: 5 } },
+  { meter: 'dollars', limits: { dollars: 1 }, raise: { dollars: 5 } },
+])(
+  'it lets a run at your maximum of $meter go on once you raise the maximum, then the limit',
+  async (row) => {
+    const ctx = await startTaskHost();
+
+    ctx.prices.dollarsEach = 2;
+
+    ctx.script(
+      {
+        calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+        usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+        when: ctx.isFor('Sow'),
+      },
+      { text: 'Noted.', when: ctx.isForConversation },
+    );
+
+    await ctx.act('tasks.set-limits', { default: row.limits, max: row.limits });
+
+    const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+    const early = await ctx.attempt('tasks.raise-limits', { taskID, ...row.raise });
+
+    ctx.script(
+      { text: 'Sown.', when: ctx.isFor('Sow') },
+      { text: 'Good.', when: ctx.isForConversation },
+    );
+
+    await ctx.act('tasks.set-limits', { max: row.raise });
+    await ctx.act('tasks.raise-limits', { taskID, ...row.raise });
+
+    const task = await ctx.readTask(taskID);
+
+    expect({ early: early.kind, state: task.state }).toStrictEqual({
+      early: 'refused',
+      state: 'done',
+    });
+  },
+);
+
 test('it holds a new task at your default limit', async () => {
   const ctx = await startTaskHost();
 
@@ -483,7 +525,7 @@ test('it holds a new task at your default limit', async () => {
   });
 });
 
-test('it holds a run with a dollar limit at an answer that has no price, says so, and goes on once you set a price and raise the limit', async () => {
+test('it holds a run with a dollar limit at an answer that has no price, says so, and goes on once you set a price and raise your maximum and then the limit', async () => {
   const ctx = await startTaskHost();
 
   const gate = Promise.withResolvers<void>();
@@ -500,7 +542,9 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  await ctx.act('tasks.set-limits', { default: { dollars: 1 }, max: { dollars: 1 } });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
 
   ctx.prices.dollarsEach = null;
 
@@ -520,20 +564,24 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
     { text: 'Good.', when: ctx.isForConversation },
   );
 
+  const early = await ctx.attempt('tasks.raise-limits', { taskID, dollars: 2 });
+
+  await ctx.act('tasks.set-limits', { max: { dollars: 2 } });
   await ctx.act('tasks.raise-limits', { taskID, dollars: 2 });
 
   const after = await ctx.readTask(taskID);
 
-  expect({ held, heard, requests, after: after.state }).toStrictEqual({
+  expect({ held, heard, requests, early: early.kind, after: after.state }).toStrictEqual({
     held: expect.objectContaining({
       state: 'limited',
       problem:
-        "It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on.",
+        "It has a dollar limit, and its model has no price for its last request, so nixie can't count what it spends. Make sure the model has a price, then raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.",
     }),
     heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
+      'The task "Sow" paused: it has a dollar limit, and its model has no price for its last request, so nixie can\'t count what it spends. It keeps its work, and goes on once the model has a price in the model settings and the owner then raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
     ),
     requests: 1,
+    early: 'refused',
     after: 'done',
   });
 });
@@ -561,7 +609,8 @@ test('it holds a run at its dollar limit', async () => {
     requests: 1,
     task: expect.objectContaining({
       state: 'limited',
-      problem: 'It reached its dollar limit. Raise the limit to let it go on.',
+      problem:
+        'It reached its dollar limit. Raise the limit to let it go on. If the limit is at the maximum for all tasks, raise the maximum first.',
     }),
   });
 });
@@ -595,7 +644,9 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
       state: 'limited',
       problem: 'It has a dollar limit, and its model has no price. Set a price to let it go on.',
     }),
-    heard: expect.stringContaining('has no price'),
+    heard: expect.stringContaining(
+      'The task "Sow" is held: it has a dollar limit, and its model has no price, so nixie can\'t count what it spends. It goes on by itself once the model has a price. Set one in the model settings.\n',
+    ),
     requests: 0,
     after: 'done',
   });

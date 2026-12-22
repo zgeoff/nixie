@@ -11,7 +11,7 @@ export interface ReachedLimit {
 }
 
 export function renderLimitNotice(name: string, reached: ReachedLimit): string {
-  const notice = `The task "${name}" paused: ${renderLimitReason(reached)}. ${renderWayOn(reached.meter)}`;
+  const notice = `The task "${name}" paused: ${renderLimitReason(reached)}. ${renderWayOn(reached.meter)} A limit at the maximum for all tasks needs that maximum raised first.`;
 
   return reached.failure === null ? notice : `${notice}\n\n${reached.failure}`;
 }
@@ -39,7 +39,7 @@ function renderWayOn(meter: LimitMeter): string {
     .with(
       'unpriced',
       () =>
-        'It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
+        'It keeps its work, and goes on once the model has a price in the model settings and the owner then raises its limits.',
     )
     .with(
       'turns',
