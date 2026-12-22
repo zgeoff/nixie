@@ -32,26 +32,26 @@ function setupTest() {
   };
 }
 
-test('it refuses to start when a message type marks a file and the distribution passes no giveFiles', () => {
+test('it refuses to start when a message type marks a file and the distribution passes no giveFiles', async () => {
   const ctx = setupTest();
   const starting = ctx.start(z.object({ picture: field.file().optional() }), {});
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     'the message type shelf.poster marks a file, and the distribution passes no giveFiles',
   );
 });
 
-test('it starts with a message type that marks a file when the distribution passes giveFiles', () => {
+test('it starts with a message type that marks a file when the distribution passes giveFiles', async () => {
   const ctx = setupTest();
 
   const starting = ctx.start(z.object({ picture: field.file().optional() }), {
     giveFiles: () => Promise.resolve(null),
   });
 
-  expect(starting).resolves.toMatchObject({ host: expect.any(Object) });
+  await expect(starting).resolves.toMatchObject({ host: expect.any(Object) });
 });
 
-test('it refuses to start when a message type marks a file under a pattern of keys', () => {
+test('it refuses to start when a message type marks a file under a pattern of keys', async () => {
   const ctx = setupTest();
   const bedKey = z.string().regex(/^bed-/u);
 
@@ -59,13 +59,17 @@ test('it refuses to start when a message type marks a file under a pattern of ke
     giveFiles: () => Promise.resolve(null),
   });
 
-  expect(starting).rejects.toThrow('shelf.poster marks a file under a pattern of keys, or in a');
+  await expect(starting).rejects.toThrow(
+    'shelf.poster marks a file under a pattern of keys, or in a',
+  );
 });
 
-test('it refuses to start when a message type takes text or a file in one field', () => {
+test('it refuses to start when a message type takes text or a file in one field', async () => {
   const ctx = setupTest();
   const body = z.union([z.string(), field.file()]);
   const starting = ctx.start(z.object({ body }), { giveFiles: () => Promise.resolve(null) });
 
-  expect(starting).rejects.toThrow('shelf.poster marks a file under a pattern of keys, or in a');
+  await expect(starting).rejects.toThrow(
+    'shelf.poster marks a file under a pattern of keys, or in a',
+  );
 });

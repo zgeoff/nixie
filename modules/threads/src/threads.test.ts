@@ -1440,7 +1440,7 @@ test('#readRecord reads only what the user wrote, and refuses a thread another f
   });
 });
 
-test('it refuses to start when no row names a kind of thread that a feature runs', () => {
+test('it refuses to start when no row names a kind of thread that a feature runs', async () => {
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
@@ -1453,12 +1453,12 @@ test('it refuses to start when no row names a kind of thread that a feature runs
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
   );
 });
 
-test('it refuses to start beside a feature that takes the short ID prefix of a message', () => {
+test('it refuses to start beside a feature that takes the short ID prefix of a message', async () => {
   const kit = defineFeature<object>()({
     name: 'mail',
     subjects: { letter: { shortIDPrefix: 'msg' } },
@@ -1477,7 +1477,7 @@ test('it refuses to start beside a feature that takes the short ID prefix of a m
 
   const starting = startTestHost({ features: [mail], services: [service] });
 
-  expect(starting).rejects.toThrow('share the short ID prefix msg');
+  await expect(starting).rejects.toThrow('share the short ID prefix msg');
 });
 
 test('it throws when a feature delivers a type it never declared', async () => {
@@ -1511,7 +1511,7 @@ test('it throws when a feature delivers a type it never declared', async () => {
     }),
   );
 
-  expect(delivering).rejects.toThrow('mail declares no message type letter');
+  await expect(delivering).rejects.toThrow('mail declares no message type letter');
 });
 
 test('it never acts for a step whose thread finished under it', async () => {
@@ -1549,7 +1549,8 @@ test('it never acts for a step kept past its round once its thread has finished'
 
   const acting = kept.step?.act('call-1', 'yard.dig', { bed: 'north' });
 
-  expect(acting).rejects.toThrow(StepOverError);
+  await expect(acting).rejects.toThrow(StepOverError);
+
   expect(ctx.outside.digs).toStrictEqual([]);
 });
 
@@ -1572,7 +1573,7 @@ test('it keeps nothing a step commits after its round is over', async () => {
 
   const committing = kept.step?.commit((tx) => tx.say({ text: 'too late' }));
 
-  expect(committing).rejects.toThrow(StepOverError);
+  await expect(committing).rejects.toThrow(StepOverError);
 
   const rows = await ctx.readMessageRows('job');
 
@@ -1653,7 +1654,7 @@ test('it fails a step that leaves a waking message unread, even when it asks to 
 
   const stepping = ctx.runBench();
 
-  expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
 test('it steps another ready thread in one slot before stepping again a thread whose step failed', async () => {
@@ -1699,7 +1700,7 @@ test('it lets a step leave a message unread that wakes later', async () => {
 
   const stepping = ctx.runBench();
 
-  expect(stepping).resolves.toBe(60_000);
+  await expect(stepping).resolves.toBe(60_000);
 });
 
 test('it steps a thread again in the same round when its step finished it and left it open', async () => {
@@ -1848,7 +1849,7 @@ test('it refuses an answer to a question that the receiving thread never asked',
     answers: asked.kind === 'accepted' ? asked.messageID : '',
   });
 
-  expect(answering).rejects.toThrow('which other never asked');
+  await expect(answering).rejects.toThrow('which other never asked');
 });
 
 test('it refuses a step a page of its past that starts at another thread', async () => {
@@ -1882,7 +1883,7 @@ test('it refuses a step a page of its past that starts at another thread', async
   expect(pages).toStrictEqual([`the thread job has no message ${foreignID}`]);
 });
 
-test('it refuses to start when no row names a kind whose reach is what features bring', () => {
+test('it refuses to start when no row names a kind whose reach is what features bring', async () => {
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
@@ -1895,12 +1896,12 @@ test('it refuses to start when no row names a kind whose reach is what features 
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
   );
 });
 
-test('it starts when a row names a kind whose only reach is what features bring', () => {
+test('it starts when a row names a kind whose only reach is what features bring', async () => {
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
@@ -1913,7 +1914,7 @@ test('it starts when a row names a kind whose only reach is what features bring'
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
 
-  expect(starting).resolves.toBeDefined();
+  await expect(starting).resolves.toBeDefined();
 });
 
 test.each(['task', 'nowhere'])(
@@ -1925,7 +1926,7 @@ test.each(['task', 'nowhere'])(
 
     const opening = ctx.openDesk('task', starter);
 
-    expect(opening).rejects.toThrow(
+    await expect(opening).rejects.toThrow(
       `the thread task names ${starter} as its starter, which is no thread opened before it`,
     );
   },
@@ -1939,10 +1940,10 @@ test('it refuses to finish a thread that has ended as anything but ended', async
 
   const finishing = ctx.finishDesk('task', 'open');
 
-  expect(finishing).rejects.toThrow('the thread task has ended, and stays ended');
+  await expect(finishing).rejects.toThrow('the thread task has ended, and stays ended');
 });
 
-test('it refuses to start when a feature declares one message type twice', () => {
+test('it refuses to start when a feature declares one message type twice', async () => {
   const words = z.object({ words: z.string() });
   const weight = z.object({ weightGrams: z.int() });
 
@@ -1968,7 +1969,7 @@ test('it refuses to start when a feature declares one message type twice', () =>
 
   const starting = startTestHost({ features: [mail], services: [service] });
 
-  expect(starting).rejects.toThrow('mail declares the message type letter twice');
+  await expect(starting).rejects.toThrow('mail declares the message type letter twice');
 });
 
 test('it ends what the stop caught half way: the session that was starting is ended too', async () => {
@@ -2427,7 +2428,7 @@ test.each([
     }),
   );
 
-  expect(beginning).rejects.toThrow(refusal);
+  await expect(beginning).rejects.toThrow(refusal);
 });
 
 test('it refuses a job wider than its starter', async () => {
@@ -2442,7 +2443,7 @@ test('it refuses a job wider than its starter', async () => {
     operations: ['yard.dig', 'yard.fetch'],
   });
 
-  expect(beginning).rejects.toThrow('the thread task may not do yard.fetch');
+  await expect(beginning).rejects.toThrow('the thread task may not do yard.fetch');
 });
 
 test('it keeps what a job was not given from every job it starts', async () => {

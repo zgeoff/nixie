@@ -40,11 +40,11 @@ test('it keeps a created installation when the search close throws', async () =>
   expect(created).toStrictEqual({ kind: 'created', id: 'installation-1' });
 });
 
-test("it rethrows the creation's own error when the search close throws too", () => {
+test("it rethrows the creation's own error when the search close throws too", async () => {
   const ctx = setupTest();
   const create = Promise.reject(new Error('a starter rule names no actor'));
 
-  expect(resolveStagedCreation(create, ctx.readSearch)).rejects.toThrowWithMessage(
+  await expect(resolveStagedCreation(create, ctx.readSearch)).rejects.toThrowWithMessage(
     Error,
     'a starter rule names no actor',
   );

@@ -4,7 +4,6 @@ import { AddressRefusedError } from './address-refused-error.ts';
 import { openNetwork } from './open-network.ts';
 import { createTestCertificate } from './test-utils/create-test-certificate.ts';
 import { openTestNetwork } from './test-utils/open-test-network.ts';
-import { settle } from './test-utils/settle.ts';
 
 // A raw listener on both loopbacks counts every connection, so "nothing left" can't hide behind a
 // failed TLS handshake. A loopback site serves the requests that should arrive.
@@ -109,12 +108,10 @@ test.each([
 
     const sent = ctx.network.fetch(`${row.scheme}://shed.test:${String(ctx.listenerPort)}/tools`);
 
-    expect(sent).rejects.toThrowWithMessage(
+    await expect(sent).rejects.toThrowWithMessage(
       AddressRefusedError,
       `shed.test resolves to ${row.refused}, which is not a public address`,
     );
-
-    await settle(sent);
 
     expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
       lookups: ['shed.test'],
@@ -141,12 +138,10 @@ test.each([
       signal: new AbortController().signal,
     });
 
-    expect(opening).rejects.toThrowWithMessage(
+    await expect(opening).rejects.toThrowWithMessage(
       AddressRefusedError,
       `shed.test resolves to ${row.refused}, which is not a public address`,
     );
-
-    await settle(opening);
 
     expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
       lookups: ['shed.test'],
@@ -166,9 +161,7 @@ test.each(['http', 'https'])(
       .allowing(() => Promise.resolve('127.0.0.0/8'))
       .fetch(`${scheme}://shed.test:${String(ctx.listenerPort)}/`);
 
-    expect(sent).rejects.toThrow(AddressRefusedError);
-
-    await settle(sent);
+    await expect(sent).rejects.toThrow(AddressRefusedError);
 
     expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
       lookups: ['shed.test'],
@@ -191,9 +184,7 @@ test.each(['ws', 'wss'])(
         signal: new AbortController().signal,
       });
 
-    expect(opening).rejects.toThrow(AddressRefusedError);
-
-    await settle(opening);
+    await expect(opening).rejects.toThrow(AddressRefusedError);
 
     expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
       lookups: ['shed.test'],
@@ -210,12 +201,10 @@ test.each([
   const ctx = setupTest();
   const sent = ctx.network.fetch(`http://${row.host}:${String(ctx.listenerPort)}/`);
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     AddressRefusedError,
     `${row.named} resolves to ${row.named}, which is not a public address`,
   );
-
-  await settle(sent);
 
   expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
     lookups: [],
@@ -231,9 +220,7 @@ test('#connect checks an address literal in the URL', async () => {
     signal: new AbortController().signal,
   });
 
-  expect(opening).rejects.toThrow(AddressRefusedError);
-
-  await settle(opening);
+  await expect(opening).rejects.toThrow(AddressRefusedError);
 
   expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
     lookups: [],
@@ -248,24 +235,20 @@ test('it refuses a host with a non-public address and names the address', async 
 
   const rejected = ctx.network.fetch('https://maps.test/search');
 
-  expect(rejected).rejects.toThrowWithMessage(
+  await expect(rejected).rejects.toThrowWithMessage(
     AddressRefusedError,
     'maps.test resolves to 10.0.0.7, which is not a public address',
   );
-
-  await settle(rejected);
 });
 
 test('it refuses a URL that does not parse, and names it', async () => {
   const ctx = setupTest();
   const rejected = ctx.network.fetch('http://maps test/');
 
-  expect(rejected).rejects.toThrowWithMessage(
+  await expect(rejected).rejects.toThrowWithMessage(
     AddressRefusedError,
     'http://maps test/ is not a URL',
   );
-
-  await settle(rejected);
 });
 
 test('#connect refuses a URL that does not parse, and names it', async () => {
@@ -276,21 +259,20 @@ test('#connect refuses a URL that does not parse, and names it', async () => {
     signal: new AbortController().signal,
   });
 
-  expect(opening).rejects.toThrowWithMessage(AddressRefusedError, 'ws://maps test/ is not a URL');
-
-  await settle(opening);
+  await expect(opening).rejects.toThrowWithMessage(
+    AddressRefusedError,
+    'ws://maps test/ is not a URL',
+  );
 });
 
 test('it refuses a host that resolves to no address', async () => {
   const ctx = setupTest();
   const rejected = ctx.network.fetch('https://maps.test/search');
 
-  expect(rejected).rejects.toThrowWithMessage(
+  await expect(rejected).rejects.toThrowWithMessage(
     AddressRefusedError,
     'maps.test resolves to no address',
   );
-
-  await settle(rejected);
 });
 
 test('it refuses a host whose lookup fails, and names the host', async () => {
@@ -301,9 +283,10 @@ test('it refuses a host whose lookup fails, and names the host', async () => {
 
   const rejected = network.fetch('https://maps.test/search');
 
-  expect(rejected).rejects.toThrowWithMessage(AddressRefusedError, 'maps.test did not resolve');
-
-  await settle(rejected);
+  await expect(rejected).rejects.toThrowWithMessage(
+    AddressRefusedError,
+    'maps.test did not resolve',
+  );
 });
 
 test('it rejects at once with the reason when it is aborted during the lookup', async () => {
@@ -318,9 +301,7 @@ test('it rejects at once with the reason when it is aborted during the lookup', 
 
   controller.abort(new Error('the account was disconnected'));
 
-  expect(sent).rejects.toThrow('the account was disconnected');
-
-  await settle(sent);
+  await expect(sent).rejects.toThrow('the account was disconnected');
 });
 
 test('#connect rejects at once with the reason when it is aborted during the lookup', async () => {
@@ -338,9 +319,7 @@ test('#connect rejects at once with the reason when it is aborted during the loo
 
   controller.abort(new Error('the sign-in ended'));
 
-  expect(opening).rejects.toThrow('the sign-in ended');
-
-  await settle(opening);
+  await expect(opening).rejects.toThrow('the sign-in ended');
 });
 
 test('it refuses an address in a range the deployment denies', async () => {
@@ -350,12 +329,10 @@ test('it refuses an address in a range the deployment denies', async () => {
 
   const rejected = ctx.network.fetch('https://shed.test/');
 
-  expect(rejected).rejects.toThrowWithMessage(
+  await expect(rejected).rejects.toThrowWithMessage(
     AddressRefusedError,
     'shed.test resolves to 198.41.0.200, which is not a public address',
   );
-
-  await settle(rejected);
 });
 
 test.each(['10.0.0.0/33', 'not-a-range'])(
@@ -433,9 +410,7 @@ test('it refuses another host that resolves to a private address', async () => {
     )
     .fetch(`http://other.test:${String(ctx.listenerPort)}/mcp`);
 
-  expect(sent).rejects.toThrow('not a public address');
-
-  await settle(sent);
+  await expect(sent).rejects.toThrow('not a public address');
 
   expect(ctx.counted.connections).toBe(0);
 });
@@ -451,12 +426,10 @@ test('it refuses the paired host when it resolves outside the range', async () =
     )
     .fetch(`http://tracker.test:${String(ctx.listenerPort)}/mcp`);
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     AddressRefusedError,
     'tracker.test resolves to 127.0.0.1, which is outside the range 10.20.0.0/16',
   );
-
-  await settle(sent);
 
   expect(ctx.counted.connections).toBe(0);
 });
@@ -491,12 +464,10 @@ test('it checks the address of a redirect the caller follows, so a redirect into
 
   const sent = ctx.network.fetch(`http://inside.test:${String(ctx.listenerPort)}/`);
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     AddressRefusedError,
     'inside.test resolves to 10.0.0.7, which is not a public address',
   );
-
-  await settle(sent);
 
   expect(ctx.counted.connections).toBe(0);
 });
@@ -514,9 +485,7 @@ test('#connect opens nothing when the upgrade is answered with a redirect', asyn
       signal: new AbortController().signal,
     });
 
-  expect(opening).rejects.toThrow('the socket to shed.test');
-
-  await settle(opening);
+  await expect(opening).rejects.toThrow('the socket to shed.test');
 
   expect({ lookups: ctx.lookups, connections: ctx.counted.connections }).toStrictEqual({
     lookups: ['shed.test'],
@@ -567,9 +536,7 @@ test('it closes a socket that is aborted, and ends its messages with the reason'
 
   controller.abort(new Error('the sign-in ended'));
 
-  expect(reading).rejects.toThrow('the sign-in ended');
-
-  await settle(reading);
+  await expect(reading).rejects.toThrow('the sign-in ended');
 });
 
 test('it refuses a TLS site whose certificate no trusted authority signed', async () => {
@@ -592,12 +559,10 @@ test('it refuses a TLS site whose certificate no trusted authority signed', asyn
     .allowing(() => Promise.resolve('127.0.0.1/32'))
     .fetch(`https://shed.test:${String(site.port)}/`);
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     SendRefusedError,
     'the connection to shed.test failed: self signed certificate',
   );
-
-  await settle(sent);
 });
 
 test('#connect refuses a TLS site whose certificate no trusted authority signed', async () => {
@@ -623,12 +588,10 @@ test('#connect refuses a TLS site whose certificate no trusted authority signed'
       signal: new AbortController().signal,
     });
 
-  expect(opening).rejects.toThrowWithMessage(
+  await expect(opening).rejects.toThrowWithMessage(
     SendRefusedError,
     'the connection to shed.test failed: TLS handshake failed: self signed certificate',
   );
-
-  await settle(opening);
 });
 
 test.each(['http', 'https'])(
@@ -645,12 +608,10 @@ test.each(['http', 'https'])(
       .allowing(() => Promise.resolve('127.0.0.1/32'))
       .fetch(`${scheme}://shed.test:${String(closedPort)}/`);
 
-    expect(sent).rejects.toThrowWithMessage(
+    await expect(sent).rejects.toThrowWithMessage(
       SendRefusedError,
       `the connection to shed.test failed: connect ECONNREFUSED 127.0.0.1:${String(closedPort)}`,
     );
-
-    await settle(sent);
   },
 );
 
@@ -671,12 +632,10 @@ test.each(['ws', 'wss'])(
         signal: new AbortController().signal,
       });
 
-    expect(opening).rejects.toThrowWithMessage(
+    await expect(opening).rejects.toThrowWithMessage(
       SendRefusedError,
       'the connection to shed.test failed: Failed to connect',
     );
-
-    await settle(opening);
   },
 );
 
@@ -703,10 +662,8 @@ test('#fetch fails, with no refusal, when an http site drops the request it rece
     .allowing(() => Promise.resolve('127.0.0.1/32'))
     .fetch(`http://shed.test:${String(site.port)}/`);
 
-  expect(sent).rejects.toBeInstanceOf(Error);
-  expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
-
-  await settle(sent);
+  await expect(sent).rejects.toBeInstanceOf(Error);
+  await expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
 });
 
 test('#fetch fails, with no refusal, when an https site drops the request it received', async () => {
@@ -736,10 +693,8 @@ test('#fetch fails, with no refusal, when an https site drops the request it rec
     .allowing(() => Promise.resolve('127.0.0.1/32'))
     .fetch(`https://shed.test:${String(site.port)}/`);
 
-  expect(sent).rejects.toBeInstanceOf(Error);
-  expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
-
-  await settle(sent);
+  await expect(sent).rejects.toBeInstanceOf(Error);
+  await expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
 });
 
 test('#connect fails, with no refusal, when a site drops the upgrade it received', async () => {
@@ -768,10 +723,8 @@ test('#connect fails, with no refusal, when a site drops the upgrade it received
       signal: new AbortController().signal,
     });
 
-  expect(opening).rejects.toThrow(`the socket to shed.test:${String(site.port)} failed`);
-  expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
-
-  await settle(opening);
+  await expect(opening).rejects.toThrow(`the socket to shed.test:${String(site.port)} failed`);
+  await expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
 });
 
 test('it makes an address refusal a send refusal, so a send that meets it ends refused', () => {

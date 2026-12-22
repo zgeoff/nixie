@@ -37,9 +37,7 @@ test('it scrubs the secret from the error of a service that refuses the connecti
   const ctx = setupTest(new Error('refused: Bearer socket-chard-7'));
   const opened = ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
 
-  await Promise.allSettled([opened]);
-
-  expect(opened).rejects.toThrow('refused: Bearer [secret removed]');
+  await expect(opened).rejects.toThrow('refused: Bearer [secret removed]');
 });
 
 test('it scrubs the secret from each message, and from an error while it reads them', async () => {
@@ -76,14 +74,12 @@ test('it scrubs the secret from each message, and from an error while it reads t
   const firstMessage: unknown = first.value;
   const second = messages.next();
 
-  await Promise.allSettled([second]);
+  await expect(second).rejects.toThrow('lost [secret removed]');
 
   expect({ first: firstMessage, closes }).toStrictEqual({
     first: 'you sent [secret removed]',
     closes: 1,
   });
-
-  expect(second).rejects.toThrow('lost [secret removed]');
 });
 
 test('it gives and sends nothing more once the secret is withdrawn', async () => {
@@ -107,9 +103,7 @@ test('it gives and sends nothing more once the secret is withdrawn', async () =>
 
   const next = socket.messages[Symbol.asyncIterator]().next();
 
-  await Promise.allSettled([next]);
-
-  expect(next).rejects.toThrow('nixie may no longer use this secret');
+  await expect(next).rejects.toThrow('nixie may no longer use this secret');
 
   expect(() => {
     socket.send('hello');
@@ -122,9 +116,8 @@ test('it puts a secret that belongs in the address into the address', async () =
   const ctx = setupTest(new Error('closed'));
   const opened = ctx.open({ kind: 'query', name: 'key' });
 
-  await Promise.allSettled([opened]);
+  await expect(opened).rejects.toThrow('closed');
 
-  expect(opened).rejects.toThrow('closed');
   expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
 });
 
@@ -132,8 +125,7 @@ test('it opens a socket for a secret whose site is written as https', async () =
   const ctx = setupTest(new Error('closed'));
   const opened = ctx.open({ kind: 'query', name: 'key' }, 'https://speech.test');
 
-  await Promise.allSettled([opened]);
+  await expect(opened).rejects.toThrow('closed');
 
-  expect(opened).rejects.toThrow('closed');
   expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
 });

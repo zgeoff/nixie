@@ -37,10 +37,10 @@ test('it records each session it opens and closes', async () => {
   expect(scripted.sessionEvents).toStrictEqual(['open', 'close']);
 });
 
-test('it refuses to open when told the model is missing', () => {
+test('it refuses to open when told the model is missing', async () => {
   const scripted = buildScriptedEncoder({ open: 'throws' });
 
-  expect(scripted.encoder.open(new AbortController().signal)).rejects.toThrow(
+  await expect(scripted.encoder.open(new AbortController().signal)).rejects.toThrow(
     'the model folder is empty',
   );
 });
@@ -90,5 +90,5 @@ test('it fails its close when told to', async () => {
 
   const session = await failing.encoder.open(new AbortController().signal);
 
-  expect(session.close()).rejects.toThrow('the model would not release');
+  await expect(session.close()).rejects.toThrow('the model would not release');
 });

@@ -49,7 +49,7 @@ const destinationSchema = z.strictObject({
     .string()
     .min(1)
     .refine((kind) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind), {
-      message: 'a kind of place is lowercase letters, digits and hyphens, such as email',
+      error: 'a kind of place is lowercase letters, digits and hyphens, such as email',
     })
     .describe('The kind of place, such as email.'),
   in: z
@@ -64,7 +64,7 @@ const destinationSchema = z.strictObject({
 const priceSchema = z
   .strictObject({ atMost: z.number().optional(), over: z.number().optional() })
   .refine((price) => price.atMost !== undefined || price.over !== undefined, {
-    message: 'a price needs atMost, over or both',
+    error: 'a price needs atMost, over or both',
   })
   .describe(
     "What the action costs, in dollars, the distribution's one currency. An action with no price doesn't match.",
@@ -84,7 +84,7 @@ const impactSchema = z
     price: priceSchema.optional(),
   })
   .refine((impact) => Object.values(impact).some((value) => value !== undefined), {
-    message: 'an impact needs at least one field',
+    error: 'an impact needs at least one field',
   });
 
 const subjectSchema = z.strictObject({ type: subjectTypeSchema, id: z.string().min(1) });
@@ -119,7 +119,7 @@ export const matchFieldsSchema = z.strictObject(matchFields);
 
 const exceptBlockSchema = matchFieldsSchema.refine(
   (block) => Object.values(block).some((value) => value !== undefined),
-  { message: 'an except block needs at least one field, or it would skip every action' },
+  { error: 'an except block needs at least one field, or it would skip every action' },
 );
 
 const conditionFields = {

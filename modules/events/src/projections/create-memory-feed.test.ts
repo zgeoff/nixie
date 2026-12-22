@@ -223,7 +223,7 @@ test('it refuses a second replay once the first committed', async () => {
 
   await ctx.write((tx) => ctx.log.replayInMemory(tx));
 
-  expect(ctx.write((tx) => ctx.log.replayInMemory(tx))).rejects.toThrow(
+  await expect(ctx.write((tx) => ctx.log.replayInMemory(tx))).rejects.toThrow(
     'the memory projections were already replayed; replay them once, at start',
   );
 });

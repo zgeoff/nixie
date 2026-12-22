@@ -3,7 +3,9 @@ import { mkdtemp, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { CREDENTIAL_STAND_IN } from '@heynixie/model-provider';
+import type { SendRequest } from '@heynixie/model-provider';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { serveModelBroker } from './serve-model-broker.ts';
 
@@ -21,7 +23,7 @@ async function setupTest() {
   return {
     api,
     socketPath,
-    serveModelBroker: async () => {
+    serveModelBroker: async (send: SendRequest = api.send) => {
       const broker = await serveModelBroker({
         profile: {
           api: 'anthropic-messages',
@@ -32,7 +34,7 @@ async function setupTest() {
           cacheLifetime: 'short',
         },
         readSecret: () => Promise.resolve('garden-secret-key'),
-        send: api.send,
+        send,
         socketPath,
       });
 
@@ -105,12 +107,40 @@ test("it sends the provider no host or hop-by-hop header of the guest's", async 
   ]);
 });
 
+test("it cuts the guest's answer when the provider's compressed error is cut short", async () => {
+  const ctx = await setupTest();
+
+  const whole = gzipSync('{"type":"error","error":{"message":"prompt is too long"}}');
+
+  const provider = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(new Uint8Array(whole.subarray(0, -20)), {
+        status: 400,
+        headers: { 'content-encoding': 'gzip' },
+      }),
+  });
+
+  onTestFinished(() => provider.stop(true));
+
+  await ctx.serveModelBroker((_url, init) => fetch(provider.url, init));
+
+  const readAnswer = async () => {
+    const answer = await ctx.sendAsGuest({});
+
+    return answer.text();
+  };
+
+  await expect(readAnswer()).rejects.toThrow();
+});
+
 test('it refuses to serve on a path that holds a file other than a socket', async () => {
   const ctx = await setupTest();
 
   await Bun.write(ctx.socketPath, 'a seed list');
 
-  expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
+  await expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
 });
 
 test('it refuses to serve on a socket that another broker still answers on', async () => {
@@ -118,7 +148,7 @@ test('it refuses to serve on a socket that another broker still answers on', asy
 
   await ctx.serveModelBroker();
 
-  expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
+  await expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
 });
 
 test('it serves again on the socket path that a killed broker left behind', async () => {

@@ -103,13 +103,13 @@ test('it waits for a timer that starts after a promise settles before advancing 
   expect(onTimeout).toHaveBeenCalledOnce();
 });
 
-test('it measures the wait of the next timer from when it started, not from the start of time', () => {
+test('it measures the wait of the next timer from when it started, not from the start of time', async () => {
   const timer = buildStubTimer();
 
   timer.advance(100);
   timer.startTimer(() => {}, 40);
 
-  expect(timer.advanceToNext()).resolves.toBe(40);
+  await expect(timer.advanceToNext()).resolves.toBe(40);
 });
 
 test('it fires the due timers earliest first', () => {

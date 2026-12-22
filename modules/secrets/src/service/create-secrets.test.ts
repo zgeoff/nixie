@@ -552,9 +552,7 @@ test('it refuses two uses of one type in one feature before anything starts', as
     services: [service],
   });
 
-  await Promise.allSettled([starting]);
-
-  expect(starting).rejects.toThrow('two uses are named twice/token; give each its own type');
+  await expect(starting).rejects.toThrow('two uses are named twice/token; give each its own type');
 });
 
 test('it tells a provider of a removal once, and erases a sign-in that it never answers for', async () => {

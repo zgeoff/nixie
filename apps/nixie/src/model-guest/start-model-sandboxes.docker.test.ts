@@ -302,7 +302,7 @@ test("it streams an answer whose provider stream goes quiet for longer than the 
       },
     });
 
-    return new Response(body, { headers: answer.headers });
+    return new Response(body, { headers: [...answer.headers] });
   });
 
   const models = ctx.startModelSandboxes();

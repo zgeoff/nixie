@@ -207,7 +207,7 @@ test.each(['shedPut', 'shedRead'] as const)(
 
     const attempt = ctx[use](planted.eventID);
 
-    expect(attempt).rejects.toThrow(
+    await expect(attempt).rejects.toThrow(
       `shed may not use what is derived from the event ${planted.eventID}, which another owner holds`,
     );
   },

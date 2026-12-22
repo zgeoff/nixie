@@ -283,7 +283,7 @@ test('#createInstallation passes on the throw of an import after another ran, an
     () => Promise.reject(new Error('the second import found a broken row')),
   ]);
 
-  expect(creating).rejects.toThrowWithMessage(Error, 'the second import found a broken row');
+  await expect(creating).rejects.toThrowWithMessage(Error, 'the second import found a broken row');
 
   const opened = await ctx.open();
 

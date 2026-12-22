@@ -334,10 +334,10 @@ export const KERNEL_OP_SCHEMAS = {
         .exactOptional(),
     })
     .refine((request) => request.newestFirst === true || request.beforeSeq === undefined, {
-      message: 'beforeSeq pages newest first, so it needs newestFirst: true',
+      error: 'beforeSeq pages newest first, so it needs newestFirst: true',
     })
     .refine((request) => request.newestFirst !== true || request.afterSeq === undefined, {
-      message: 'afterSeq pages oldest first, so leave out newestFirst',
+      error: 'afterSeq pages oldest first, so leave out newestFirst',
     }) satisfies z.ZodType<ActivityRequest>,
   resultRequest: z.strictObject({ actionID }),
   resultRead: z.object({ result: actionResult.nullable() }),

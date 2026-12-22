@@ -224,7 +224,7 @@ test('#runWorker refuses a worker name no feature declares', async () => {
 
   const running = ctx.runWorker('garden.weed');
 
-  expect(running).rejects.toThrow('no worker is named garden.weed');
+  await expect(running).rejects.toThrow('no worker is named garden.weed');
 });
 
 test('#readKindPayloads reads the payload of each event of one kind, in log order', async () => {
@@ -257,7 +257,7 @@ test('#crash refuses a feature that is not defined again, and says to call defin
 
   const crashing = ctx.crash();
 
-  expect(crashing).rejects.toThrow(
+  await expect(crashing).rejects.toThrow(
     'the garden feature belongs to a host that crashed; call defineFeature again for the next host, as a new process would',
   );
 });
@@ -269,7 +269,7 @@ test('#crash refuses a service that is not built again', async () => {
 
   const crashing = testHost.crash();
 
-  expect(crashing).rejects.toThrow(
+  await expect(crashing).rejects.toThrow(
     'the tower service belongs to a host that crashed; build it again',
   );
 });
@@ -281,7 +281,7 @@ test('#crash refuses a host that has crashed', async () => {
 
   const crashing = testHost.crash();
 
-  expect(crashing).rejects.toThrow('this host has crashed');
+  await expect(crashing).rejects.toThrow('this host has crashed');
 });
 
 test('#restart refuses a host that has crashed', async () => {
@@ -291,7 +291,7 @@ test('#restart refuses a host that has crashed', async () => {
 
   const restarting = testHost.restart();
 
-  expect(restarting).rejects.toThrow('this host has crashed');
+  await expect(restarting).rejects.toThrow('this host has crashed');
 });
 
 test('#writeRestored holds all of nixie as a store restored from a copy', async () => {

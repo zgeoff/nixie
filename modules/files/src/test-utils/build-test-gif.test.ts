@@ -1,17 +1,17 @@
 import { expect, test } from 'bun:test';
 import { buildTestGIF } from './build-test-gif.ts';
 
-test('it builds a GIF of 2 by 1 pixels that decodes', () => {
+test('it builds a GIF of 2 by 1 pixels that decodes', async () => {
   const gif = buildTestGIF([
     [0, 1],
     [2, 3],
   ]);
 
-  expect(new Bun.Image(gif).png().bytes()).resolves.toBeInstanceOf(Uint8Array);
+  await expect(new Bun.Image(gif).png().bytes()).resolves.toBeInstanceOf(Uint8Array);
 });
 
-test('it builds a GIF that reads as a GIF of 2 by 1 pixels', () => {
-  expect(new Bun.Image(buildTestGIF([[0, 1]])).metadata()).resolves.toStrictEqual({
+test('it builds a GIF that reads as a GIF of 2 by 1 pixels', async () => {
+  await expect(new Bun.Image(buildTestGIF([[0, 1]])).metadata()).resolves.toStrictEqual({
     width: 2,
     height: 1,
     format: 'gif',

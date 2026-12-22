@@ -27,9 +27,7 @@ test('it refuses a complete event over the cap that arrives in one chunk', async
   const ctx = setupTest();
   const scrubbing = ctx.scrub([ctx.buildEvent(eventBufferCapBytes + 8)]);
 
-  await Promise.allSettled([scrubbing]);
-
-  expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
+  await expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
 });
 
 test('it refuses the same event over the cap when it arrives in many chunks', async () => {
@@ -37,9 +35,7 @@ test('it refuses the same event over the cap when it arrives in many chunks', as
   const event = ctx.buildEvent(eventBufferCapBytes + 8);
   const scrubbing = ctx.scrub([event.subarray(0, 1000), event.subarray(1000)]);
 
-  await Promise.allSettled([scrubbing]);
-
-  expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
+  await expect(scrubbing).rejects.toThrow('larger than the bound fetch holds');
 });
 
 test('it passes an event of exactly the cap', async () => {

@@ -7,6 +7,9 @@ export function buildModelGuest(outdir: string): Promise<Bun.BuildOutput> {
     outdir,
     naming: 'model-guest.[ext]',
     target: 'bun',
+
+    // tiny-invariant drops each message in a production build
+    development: true,
     metafile: true,
   });
 }

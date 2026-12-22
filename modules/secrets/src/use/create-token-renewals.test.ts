@@ -57,9 +57,10 @@ test.each([
   const ctx = setupTest(() => Promise.resolve(Response.json({ access_token: 'access-turnip-1' })));
   const reading = ctx.read(row.tokenURL);
 
-  await Promise.allSettled([reading]);
+  await expect(reading).rejects.toThrow(
+    'the account names a sign-in address that nixie may not use',
+  );
 
-  expect(reading).rejects.toThrow('the account names a sign-in address that nixie may not use');
   expect(ctx.sent).toStrictEqual([]);
 });
 
@@ -70,9 +71,7 @@ test('it scrubs the tokens and the client secret from a failed renewal', async (
 
   const reading = ctx.read('https://login.test/token');
 
-  await Promise.allSettled([reading]);
-
-  expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
+  await expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
 });
 
 test.each([
@@ -82,9 +81,7 @@ test.each([
   const ctx = setupTest(() => Promise.resolve(Response.json(row.body, { status: row.status })));
   const reading = ctx.read('https://login.test/token');
 
-  await Promise.allSettled([reading]);
-
-  expect(reading).rejects.toThrow('the account must be signed in again');
+  await expect(reading).rejects.toThrow('the account must be signed in again');
 });
 
 test('it reads a busy provider as no word on the account, whatever code it answers', async () => {
@@ -94,9 +91,7 @@ test('it reads a busy provider as no word on the account, whatever code it answe
 
   const reading = ctx.read('https://login.test/token');
 
-  await Promise.allSettled([reading]);
-
-  expect(reading).rejects.toThrow('the account service did not renew the sign-in');
+  await expect(reading).rejects.toThrow('the account service did not renew the sign-in');
 });
 
 test('it gives up on a provider that holds the renewal for 30 seconds', async () => {
@@ -122,7 +117,7 @@ test('it gives up on a provider that holds the renewal for 30 seconds', async ()
 
   await settled;
 
-  expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
+  await expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
 });
 
 test('it renews a token 5 minutes before it ends, and not sooner', async () => {

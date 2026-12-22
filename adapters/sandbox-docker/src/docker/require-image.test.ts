@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { requireImage } from './require-image.ts';
 
 // A fake docker CLI that logs each call's first two words, answers image inspect with the given
-// exit code, and answers pull after a pause with the given exit code and stderr.
+// exit code, and answers pull with the given exit code and stderr.
 function setupTest(inspectExit: number, pullExit: number) {
   const folder = mkdtempSync(join(tmpdir(), 'require-image-'));
 
@@ -24,7 +24,6 @@ function setupTest(inspectExit: number, pullExit: number) {
       '#!/bin/sh',
       `echo "$1 $2" >> '${logPath}'`,
       `if [ "$1" = image ]; then exit ${String(inspectExit)}; fi`,
-      'sleep 0.2',
       `if [ ${String(pullExit)} -ne 0 ]; then echo 'toomanyrequests: 429 Too Many Requests' >&2; fi`,
       `exit ${String(pullExit)}`,
     ].join('\n'),

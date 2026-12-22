@@ -15,5 +15,5 @@ test('it pads a JPEG that still reads as the same picture', async () => {
 
   const pixels = await new Bun.Image(jpeg).png().bytes();
 
-  expect(new Bun.Image(padded).png().bytes()).resolves.toStrictEqual(pixels);
+  await expect(new Bun.Image(padded).png().bytes()).resolves.toStrictEqual(pixels);
 });

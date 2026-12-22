@@ -816,7 +816,9 @@ test('it stops the import when history holds a tool result without the file its 
     ],
   });
 
-  expect(ctx.runImport()).rejects.toThrow('the attachment 0 of v1 record 10 reads as missing');
+  await expect(ctx.runImport()).rejects.toThrow(
+    'the attachment 0 of v1 record 10 reads as missing',
+  );
 });
 
 test('it leaves out a file whose key v1 discarded as routine cleanup, and counts it apart from a lost one', async () => {

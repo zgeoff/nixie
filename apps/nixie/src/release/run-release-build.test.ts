@@ -17,3 +17,18 @@ test('it bundles the nixie command, its SQLite worker and the model guest, with 
     stderr: '',
   });
 });
+
+test('it keeps the message of each failed invariant in the nixie command', async () => {
+  const folder = createTempDir('nixie-bundle');
+  const outdir = join(folder.path, 'out');
+
+  await run([process.execPath, join(import.meta.dir, 'run-release-build.ts')], { args: [outdir] });
+
+  const text = await Bun.file(join(outdir, 'main.js')).text();
+
+  // tiny-invariant throws the bare prefix when isProduction is true, even with the message bundled
+  expect({
+    throwsMessages: text.includes('var isProduction = false;\nvar prefix = "Invariant failed";'),
+    holdsMessage: text.includes('"an act with no key came back diverged"'),
+  }).toStrictEqual({ throwsMessages: true, holdsMessage: true });
+});

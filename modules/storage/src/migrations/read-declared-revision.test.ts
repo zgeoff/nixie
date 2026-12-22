@@ -61,7 +61,7 @@ test('it keeps the checksum for the same SQL from a rewritten migration', async 
   expect(raw.checksum).toBe(builder.checksum);
 });
 
-test('it refuses a migration that compiles to new parameters on each run', () => {
+test('it refuses a migration that compiles to new parameters on each run', async () => {
   const reading = readDeclaredRevision({
     name: 'seed-items',
     up: async (db) => {
@@ -69,7 +69,7 @@ test('it refuses a migration that compiles to new parameters on each run', () =>
     },
   });
 
-  expect(reading).rejects.toThrow('up compiles to different SQL or parameters on each run');
+  await expect(reading).rejects.toThrow('up compiles to different SQL or parameters on each run');
 });
 
 // The checksum of a released migration must not move when Kysely is updated, or every store

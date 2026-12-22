@@ -458,5 +458,5 @@ test('#port refuses a read of an event whose append the port rolled back by decl
     after: `Error: ${refusal}`,
   });
 
-  expect(ctx.readSoilFromHost(declinedRun.inside.eventID)).rejects.toThrow(refusal);
+  await expect(ctx.readSoilFromHost(declinedRun.inside.eventID)).rejects.toThrow(refusal);
 });

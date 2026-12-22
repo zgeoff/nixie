@@ -10,7 +10,13 @@ export function readRelayScript(): Promise<string> {
 const RELAY_ENTRY = new URL('../relay/relay-main.ts', import.meta.url).pathname;
 
 async function bundleRelay(): Promise<string> {
-  const output = await Bun.build({ entrypoints: [RELAY_ENTRY], target: 'bun' });
+  const output = await Bun.build({
+    entrypoints: [RELAY_ENTRY],
+    target: 'bun',
+
+    // as the release build sets it
+    development: true,
+  });
 
   const [bundle] = output.outputs;
 

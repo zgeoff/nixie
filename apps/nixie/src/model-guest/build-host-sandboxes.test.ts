@@ -64,7 +64,7 @@ test('it holds each create until the claim, then labels the sandbox with the ins
   });
 });
 
-test('it refuses a create of a host that stops before it claims, and removes nothing', () => {
+test('it refuses a create of a host that stops before it claims, and removes nothing', async () => {
   const ctx = setupTest();
 
   const creating = ctx.host.sandboxes.create({
@@ -76,7 +76,7 @@ test('it refuses a create of a host that stops before it claims, and removes not
 
   ctx.host.close();
 
-  expect(creating).rejects.toThrow('nixie stopped before it held the store');
+  await expect(creating).rejects.toThrow('nixie stopped before it held the store');
 
   expect({ created: ctx.created, removed: ctx.removed }).toStrictEqual({
     created: [],

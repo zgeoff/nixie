@@ -467,7 +467,7 @@ test("#readPayload refuses another feature's event", async () => {
 
   const opening = ctx.readPayload(eventID);
 
-  expect(opening).rejects.toThrow(
+  await expect(opening).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });
@@ -477,7 +477,7 @@ test('#readPayload refuses an event the log does not hold', async () => {
 
   const opening = ctx.readPayload('no-such-event');
 
-  expect(opening).rejects.toThrow(
+  await expect(opening).rejects.toThrow(
     'garden read the event no-such-event, which the log does not hold',
   );
 });
@@ -527,7 +527,7 @@ test("#readPayloads refuses a batch that holds another feature's event", async (
   const bean = await ctx.sow('bean');
   const eventID = await ctx.writeTool('trowel');
 
-  expect(ctx.readPayloads([bean.eventID, eventID])).rejects.toThrow(
+  await expect(ctx.readPayloads([bean.eventID, eventID])).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });
@@ -536,7 +536,7 @@ test('#readPayloads refuses a batch that holds an event the log does not hold', 
   const ctx = await setupTest();
   const bean = await ctx.sow('bean');
 
-  expect(ctx.readPayloads([bean.eventID, 'no-such-event'])).rejects.toThrow(
+  await expect(ctx.readPayloads([bean.eventID, 'no-such-event'])).rejects.toThrow(
     'garden read the event no-such-event, which the log does not hold',
   );
 });
@@ -596,7 +596,7 @@ test('#readAttachment refuses an attachment that belongs to another event', asyn
 
   const reading = ctx.readAttachmentText(fennel.eventID, dill.attachmentID);
 
-  expect(reading).rejects.toThrow(
+  await expect(reading).rejects.toThrow(
     `the attachment ${dill.attachmentID} does not belong to the event ${fennel.eventID}`,
   );
 });
@@ -607,7 +607,7 @@ test("#readAttachment refuses an attachment of another feature's event", async (
 
   const reading = ctx.readAttachmentText(eventID, 'none');
 
-  expect(reading).rejects.toThrow(
+  await expect(reading).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });
@@ -641,7 +641,7 @@ test("#readPayload refuses the kernel's own event to a feature", async () => {
   const ctx = await setupTest();
   const eventID = await ctx.readKernelEventID();
 
-  expect(ctx.readPayload(eventID)).rejects.toThrow(
+  await expect(ctx.readPayload(eventID)).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });
@@ -650,7 +650,7 @@ test("#readAttachment refuses an attachment of the kernel's own event to a featu
   const ctx = await setupTest();
   const eventID = await ctx.readKernelEventID();
 
-  expect(ctx.readAttachment(eventID, 'any-attachment')).rejects.toThrow(
+  await expect(ctx.readAttachment(eventID, 'any-attachment')).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
   );
 });
@@ -761,7 +761,7 @@ test('#readOwnActions lets a forget that erases an input erase the result read f
 test("#readOwnActions refuses an operation that another feature owns, by name, as derived bytes refuse another owner's event", async () => {
   const ctx = await setupTest();
 
-  expect(ctx.readOwnActions('shed.lend', 5)).rejects.toThrow(
+  await expect(ctx.readOwnActions('shed.lend', 5)).rejects.toThrow(
     'garden may not read the actions of shed.lend, which another owner holds',
   );
 });

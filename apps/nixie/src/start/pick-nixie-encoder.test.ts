@@ -25,11 +25,11 @@ test('it names the pinned model without opening the folder', () => {
   expect(pickNixieEncoder(ctx.folder)?.id).toBe(ONNX_ENCODER_ID);
 });
 
-test('it refuses to open a folder that holds no model, naming the missing file', () => {
+test('it refuses to open a folder that holds no model, naming the missing file', async () => {
   const ctx = setupTest();
   const encoder = pickNixieEncoder(ctx.folder);
 
-  expect(encoder?.open(new AbortController().signal)).rejects.toThrow(
+  await expect(encoder?.open(new AbortController().signal)).rejects.toThrow(
     'onnx/model_quantized.onnx is missing',
   );
 });

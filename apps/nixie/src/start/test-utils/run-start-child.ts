@@ -41,9 +41,7 @@ if (mode === 'hold') {
   process.stdout.write(line);
 
   // Keeps the process, and with it the host and its store, alive until the test kills it.
-  setInterval(() => {
-    void started;
-  }, 60_000);
+  setInterval(() => {}, 60_000, started);
 } else if (mode === 'install-then-die') {
   const installed = await installNixieHostAt(config, deps, {
     afterStarterRule: () => {
@@ -108,9 +106,7 @@ if (mode === 'hold') {
 
   process.stdout.write('reading\n');
 
-  setInterval(() => {
-    void reader;
-  }, 60_000);
+  setInterval(() => {}, 60_000, reader);
 } else {
   const opened = await openSqliteStore(dataPath, deps);
 

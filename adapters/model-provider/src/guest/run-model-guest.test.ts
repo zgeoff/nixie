@@ -266,7 +266,7 @@ test('it rejects a request that reuses the number of an open request', async () 
   await ctx.sendFrame(ctx.requestFrame(6));
   await ctx.sendFrame(ctx.requestFrame(6));
 
-  expect(ctx.run).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
+  await expect(ctx.run).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
 });
 
 test('it holds back answer text that holds the stand-in', async () => {
@@ -298,7 +298,7 @@ test('it holds back answer text that holds the stand-in', async () => {
   ]);
 });
 
-test('it rejects when an answer fails to write', () => {
+test('it rejects when an answer fails to write', async () => {
   const frames = new ReadableStream<unknown>({
     start: (controller) => {
       controller.enqueue({
@@ -334,7 +334,7 @@ test('it rejects when an answer fails to write', () => {
     send: scripted.send,
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, /stdout closed/u);
+  await expect(run).rejects.toThrowWithMessage(Error, /stdout closed/u);
 });
 
 test('it stops reading, aborts every open request and writes nothing more on the first failed write', async () => {

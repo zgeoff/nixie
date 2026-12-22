@@ -94,10 +94,10 @@ function toResponse(answer: IncomingMessage): Response {
   if (emptyStatuses.has(status)) {
     answer.resume();
 
-    return new Response(null, { status, statusText, headers });
+    return new Response(null, { status, statusText, headers: [...headers] });
   }
 
-  return new Response(toWebStream(answer), { status, statusText, headers });
+  return new Response(toWebStream(answer), { status, statusText, headers: [...headers] });
 }
 
 // The body as a web stream, which ends the request when the reader cancels.

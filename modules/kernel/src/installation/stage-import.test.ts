@@ -303,7 +303,7 @@ test('#write refuses once the import is activated', async () => {
 
   await ctx.activate();
 
-  expect(staged.write(() => Promise.resolve(null))).rejects.toThrowWithMessage(
+  await expect(staged.write(() => Promise.resolve(null))).rejects.toThrowWithMessage(
     Error,
     'the import is no longer staged; start the installation instead',
   );

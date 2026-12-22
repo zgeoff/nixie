@@ -255,9 +255,7 @@ test('it leaves no event, key, short ID, reference or attachment when the transa
     throw new Error('the feature failed after appending');
   });
 
-  await attempt.catch(() => {});
-
-  expect(attempt).rejects.toThrow('the feature failed after appending');
+  await expect(attempt).rejects.toThrow('the feature failed after appending');
 
   const tables = [
     'events_log',
@@ -312,7 +310,7 @@ test.each([
     ...change,
   };
 
-  expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow(message);
+  await expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow(message);
 });
 
 test('it refuses a duplicate event ID', async () => {
@@ -329,7 +327,7 @@ test('it refuses a duplicate event ID', async () => {
 
   await ctx.write((tx) => ctx.log.append(tx, draft));
 
-  expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow();
+  await expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow();
 });
 
 test('it shows a short ID on every event of its subject and resolves it until the subject is erased', async () => {
@@ -506,9 +504,7 @@ test.each([
     }),
   );
 
-  await attempt.catch(() => {});
-
-  expect(attempt).rejects.toThrow(message);
+  await expect(attempt).rejects.toThrow(message);
 
   const count = await ctx.countRows('events_log');
 
@@ -648,11 +644,11 @@ test('it refuses to read a payload or attachment under a key ring the log was no
     }),
   );
 
-  expect(ctx.read((tx) => other.readPayload(tx, 'e-1'))).rejects.toThrow(
+  await expect(ctx.read((tx) => other.readPayload(tx, 'e-1'))).rejects.toThrow(
     'cannot read a payload: the key ring is not the one this log was bound to',
   );
 
-  expect(ctx.read((tx) => other.readAttachment(tx, 'a-1'))).rejects.toThrow(
+  await expect(ctx.read((tx) => other.readAttachment(tx, 'a-1'))).rejects.toThrow(
     'cannot read an attachment: the key ring is not the one this log was bound to',
   );
 });
@@ -703,7 +699,7 @@ test('it refuses to append to a log whose key ring is not bound yet', async () =
     inMemory: [],
   });
 
-  expect(
+  await expect(
     store.withWriteTransaction((tx) =>
       log.append(tx, {
         eventID: 'e-1',
@@ -892,11 +888,11 @@ test('#readPayloads refuses under a key ring that is not bound, or not the bound
 
   const unboundStore = await createTestStore([EVENTS_OWNER]);
 
-  expect(ctx.read((tx) => other.readPayloads(tx, ['e-1']))).rejects.toThrow(
+  await expect(ctx.read((tx) => other.readPayloads(tx, ['e-1']))).rejects.toThrow(
     'cannot read a payload: the key ring is not the one this log was bound to',
   );
 
-  expect(
+  await expect(
     unboundStore.withReadTransaction((tx) => ctx.log.readPayloads(tx, ['e-1'])),
   ).rejects.toThrow('cannot read a payload: bind the key ring before the first write');
 });
@@ -905,7 +901,7 @@ test('#readPayloads throws a store error, and never reads it as damage', async (
   const ctx = await setupTest();
   const ended = await ctx.read((tx) => Promise.resolve(tx));
 
-  expect(ctx.log.readPayloads(ended, ['e-1'])).rejects.toThrow();
+  await expect(ctx.log.readPayloads(ended, ['e-1'])).rejects.toThrow();
 });
 
 test('#readEnvelopes gives each event the envelope that reading it alone gives, and leaves out an ID the log does not hold', async () => {
@@ -1011,7 +1007,7 @@ test('#readEnvelopes throws when one record of the batch is damaged', async () =
 
   await seedLostAttachment(ctx.store, 'photo-of-e-2');
 
-  expect(ctx.read((tx) => ctx.log.readEnvelopes(tx, ['e-1', 'e-2']))).rejects.toThrow(
+  await expect(ctx.read((tx) => ctx.log.readEnvelopes(tx, ['e-1', 'e-2']))).rejects.toThrow(
     'event e-2 is damaged',
   );
 });
@@ -1554,9 +1550,7 @@ test('it refuses an erasure that a projection left out after use would miss, and
     ),
   );
 
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toThrow(
+  await expect(refused).rejects.toThrow(
     'cannot erase: projection notes/items read notes.written events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
   );
 
@@ -1630,7 +1624,7 @@ test.each([
 ])('it refuses to read with %s', async (_name, query, message) => {
   const ctx = await setupTest();
 
-  expect(ctx.read((tx) => ctx.log.read(tx, query))).rejects.toThrow(message);
+  await expect(ctx.read((tx) => ctx.log.read(tx, query))).rejects.toThrow(message);
 });
 
 test('it refuses to append a draft whose reference is not an object', async () => {
@@ -1651,7 +1645,7 @@ test('it refuses to append a draft whose reference is not an object', async () =
   // An untyped caller can send any value, so the log checks each reference's shape.
   const untyped = Object.assign(draft, { references });
 
-  expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(
+  await expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(
     'give each reference a non-empty role and a target',
   );
 });
@@ -1677,7 +1671,7 @@ test.each(['references', 'attachments'])(
     // An untyped caller can send a sparse array, whose hole a plain every() would skip.
     const untyped = Object.assign(draft, { [field]: holey });
 
-    expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(/give each/u);
+    await expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(/give each/u);
   },
 );
 
@@ -1826,7 +1820,7 @@ test('it still refuses the erasure after an import while the projection was left
     { kind: 'imported', imported: 1, skipped: 0 },
   ]);
 
-  expect(
+  await expect(
     ctx.write((tx) =>
       withoutNotes.erase(tx, { eventID: 'old-1' }, { actorID: 'actor-a', atMs: 3 }),
     ),
@@ -1861,8 +1855,9 @@ test('it reads the payload of an event marked erased that still holds an attachm
   const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
 
   expect(payload).toStrictEqual({ kind: 'damaged', detail: damage });
-  expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
-  expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
+
+  await expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
+  await expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
 
   const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
 
@@ -1910,8 +1905,8 @@ test('it reads an event whose attachment row was lost as damaged, naming the eve
     attachment: { kind: 'damaged', detail: damage },
   });
 
-  expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
-  expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
+  await expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
+  await expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
 
   const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
 
@@ -1944,9 +1939,7 @@ test('it refuses to bind a key ring to a log that holds sealed keys but lost its
 
   const bind = ctx.write((tx) => other.bindKeyRing(tx));
 
-  await bind.catch(() => {});
-
-  expect(bind).rejects.toThrow(
+  await expect(bind).rejects.toThrow(
     'cannot bind: the log holds sealed keys but no key check, so it is damaged',
   );
 
@@ -2041,9 +2034,7 @@ test.each([
       ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
     );
 
-    await erase.catch(() => {});
-
-    expect(erase).rejects.toThrow(
+    await expect(erase).rejects.toThrow(
       expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
     );
 
@@ -2130,9 +2121,7 @@ test('it refuses to erase a subject whose last event is damaged, and erases none
     ),
   );
 
-  await erase.catch(() => {});
-
-  expect(erase).rejects.toThrow(
+  await expect(erase).rejects.toThrow(
     expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-2' }),
   );
 

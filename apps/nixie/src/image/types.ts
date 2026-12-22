@@ -9,7 +9,7 @@ export interface ServedObservations {
 }
 
 export interface RunResult {
-  readonly exitCode: number;
+  readonly exitCode: number | null;
   readonly output: string;
 }
 

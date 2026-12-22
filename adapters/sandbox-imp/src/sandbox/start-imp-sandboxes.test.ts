@@ -82,7 +82,7 @@ test('it refuses a sandbox on an impd without the backup opt-out, naming the fea
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow(
+  await expect(creating).rejects.toThrow(
     'impd does not offer features.backupOptOut, so it cannot leave a sandbox out of its backups and nixie holds no sandbox. Run nixie on an impd that offers features.backupOptOut.',
   );
 });
@@ -110,7 +110,7 @@ test('it refuses a sandbox on an impd that does not enforce egress, naming the f
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow(
+  await expect(creating).rejects.toThrow(
     'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
   );
 
@@ -133,7 +133,7 @@ test("it fails a create that impd refuses with impd's code and message, and leav
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow(
+  await expect(creating).rejects.toThrow(
     'impd refused the create: PRECONDITION_FAILED Not possible on this host',
   );
 
@@ -152,7 +152,8 @@ test('it refuses a spec under the smallest guest impd boots before it calls impd
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow('a sandbox needs at least 1024 MiB of disk, not 64');
+  await expect(creating).rejects.toThrow('a sandbox needs at least 1024 MiB of disk, not 64');
+
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 
@@ -169,7 +170,7 @@ test("it names each field of the input that impd's check refuses", async () => {
     policy: 'none',
   });
 
-  expect(creating).rejects.toThrow(
+  await expect(creating).rejects.toThrow(
     'impd refused the create: BAD_REQUEST Input validation failed (name: must be a lowercase letter',
   );
 });
@@ -331,7 +332,7 @@ test('it refuses a guest path that climbs', async () => {
     toolRoute: false,
   });
 
-  expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
+  await expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
 });
 
 test('it lets a restarted adapter remove the imps of an owner that the last one made', async () => {
@@ -489,7 +490,7 @@ test.each([
     ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  expect(ctx.adapter.addImage({ name: 'nixie-guest', ref })).rejects.toThrow(message);
+  await expect(ctx.adapter.addImage({ name: 'nixie-guest', ref })).rejects.toThrow(message);
 });
 
 test('it names the image and its reference when impd refuses the add', async () => {
@@ -502,7 +503,7 @@ test('it names the image and its reference when impd refuses the add', async () 
     ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  expect(adding).rejects.toThrow(
+  await expect(adding).rejects.toThrow(
     'impd did not add the image nixie-guest from example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   );
 });

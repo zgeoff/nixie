@@ -217,7 +217,7 @@ test('#act refuses a read through a prepare context once its prepare has ended',
 
   const late = ctx.kept[0]?.read(() => Promise.resolve('late'));
 
-  expect(late).rejects.toThrow('a read ran after the prepare of garden.sow ended');
+  await expect(late).rejects.toThrow('a read ran after the prepare of garden.sow ended');
 });
 
 test('#act answers failed and records the failure when prepare rejects', async () => {

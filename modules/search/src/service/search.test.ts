@@ -262,7 +262,7 @@ test('it refuses a feature whose code reads past what the service may use', asyn
     });
   });
 
-  expect(host.runWorker('search.garden-encode-search')).rejects.toThrow(
+  await expect(host.runWorker('search.garden-encode-search')).rejects.toThrow(
     /the search service may not use derived of a feature's transaction/u,
   );
 });
@@ -302,7 +302,7 @@ test.each([
     services: [ctx.buildService()],
   });
 
-  expect(starting).rejects.toThrow(issue);
+  await expect(starting).rejects.toThrow(issue);
 });
 
 test('it closes the keyword indexes it built when the host stops', async () => {

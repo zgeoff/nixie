@@ -176,7 +176,7 @@ test('it refuses a read made after the send attempt ended', async () => {
 
   const lateRead = ctx.kept.at(0) ?? (() => Promise.resolve('no read was kept'));
 
-  expect(lateRead(() => Promise.resolve('late'))).rejects.toThrow(
+  await expect(lateRead(() => Promise.resolve('late'))).rejects.toThrow(
     /a send attempt of post used the store after it ended/u,
   );
 });
@@ -207,7 +207,9 @@ test('it refuses a write made after the send attempt ended', async () => {
 
   const lateWrite = ctx.writeLate.at(0) ?? (() => Promise.resolve('no write was kept'));
 
-  expect(lateWrite()).rejects.toThrow(/a send attempt of post used the store after it ended/u);
+  await expect(lateWrite()).rejects.toThrow(
+    /a send attempt of post used the store after it ended/u,
+  );
 });
 
 test('it keeps a note an attempt wrote before it was cut, for the probe to read', async () => {

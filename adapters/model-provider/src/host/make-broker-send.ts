@@ -1,5 +1,6 @@
 import { CREDENTIAL_STAND_IN } from '../constants.ts';
 import type { ProviderProfile, SendRequest } from '../types.ts';
+import { makeStrictFetch } from './make-strict-fetch.ts';
 
 export interface BrokerPlan {
   readonly profile: ProviderProfile;
@@ -17,6 +18,7 @@ export function makeBrokerSend(plan: BrokerPlan): SendRequest {
 
   const basePath = base.pathname.replace(/\/+$/u, '');
   const header = pickSecretHeader(plan.profile);
+  const send = makeStrictFetch(plan.send);
 
   return async (url, init) => {
     const target = new URL(url);
@@ -43,7 +45,7 @@ export function makeBrokerSend(plan: BrokerPlan): SendRequest {
 
     headers.set(header, value);
 
-    return plan.send(url, { ...init, headers, redirect: 'manual' });
+    return send(url, { ...init, headers, redirect: 'manual' });
   };
 }
 

@@ -64,7 +64,7 @@ test('#readRevisionLines reads a new checksum when a released migration compiles
   expect(drifted).not.toBe(recorded);
 });
 
-test('#readRevisionLines refuses a migration that compiles a fresh ID on each run', () => {
+test('#readRevisionLines refuses a migration that compiles a fresh ID on each run', async () => {
   const garden = buildOwner('garden', [
     {
       name: 'seed-beds',
@@ -77,7 +77,9 @@ test('#readRevisionLines refuses a migration that compiles a fresh ID on each ru
     },
   ]);
 
-  expect(readRevisionLines([garden])).rejects.toThrow(/compiles to different SQL or parameters/u);
+  await expect(readRevisionLines([garden])).rejects.toThrow(
+    /compiles to different SQL or parameters/u,
+  );
 });
 
 test('it records every migration the distribution applies in revisions.txt, written by bun run schema:revisions', async () => {

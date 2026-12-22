@@ -24,6 +24,9 @@ export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle>
 
       // a bundle cannot inline a native addon, so the image puts the ONNX runtime beside it
       external: ['onnxruntime-node'],
+
+      // tiny-invariant drops each message in a production build, and the log reports that message
+      development: true,
       metafile: true,
     }),
     buildModelGuest(outdir),

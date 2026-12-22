@@ -280,7 +280,7 @@ test('it refuses to store derived bytes under a key ring the log was not bound t
 
   await ctx.appendNote('e-1');
 
-  expect(
+  await expect(
     ctx.write((tx) =>
       ctx.otherDerived.put(tx, {
         eventID: 'e-1',

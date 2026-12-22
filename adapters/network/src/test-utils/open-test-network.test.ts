@@ -85,7 +85,7 @@ test('#fetch refuses an https site whose certificate names another host', async 
 
   const sent = ctx.network.fetch(`https://other.test:${String(ctx.port)}/`);
 
-  expect(sent).rejects.toThrowWithMessage(
+  await expect(sent).rejects.toThrowWithMessage(
     SendRefusedError,
     /does not match certificate's altnames/u,
   );
@@ -101,7 +101,7 @@ test('#connect refuses a wss site whose certificate names another host', async (
     signal: new AbortController().signal,
   });
 
-  expect(opening).rejects.toThrowWithMessage(
+  await expect(opening).rejects.toThrowWithMessage(
     SendRefusedError,
     /does not match certificate's altnames/u,
   );

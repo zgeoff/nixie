@@ -8,7 +8,7 @@
 # Build it from the repository root:
 #   docker build -f apps/nixie/Dockerfile -t nixie .
 
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 WORKDIR /repo
 
 # the encoder's model files at a fixed revision, each checked against the checksum the repo
@@ -37,7 +37,7 @@ RUN ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-nod
   && cp -r "$ORT/bin/napi-v6/linux/x64" /out/app/node_modules/onnxruntime-node/bin/napi-v6/linux/ \
   && cp -r "$COMMON/package.json" "$COMMON/dist" /out/app/node_modules/onnxruntime-common/
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 COPY --from=build /out/app/ /app/
 COPY --from=build /out/encoder/ /app/encoder/
 

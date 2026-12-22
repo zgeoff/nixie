@@ -214,7 +214,7 @@ test('it refuses a guest once the sandboxes are stopped, and creates no sandbox'
 
   await ctx.models.stop();
 
-  expect(ctx.models.startGuest('session-garden')).rejects.toThrow(
+  await expect(ctx.models.startGuest('session-garden')).rejects.toThrow(
     'the model sandboxes are stopped',
   );
 
@@ -396,5 +396,5 @@ test('it stops without waiting for a create that outlived its limit', async () =
 
   await Promise.allSettled([starting]);
 
-  expect(ctx.models.stop()).resolves.toBeUndefined();
+  await expect(ctx.models.stop()).resolves.toBeUndefined();
 });

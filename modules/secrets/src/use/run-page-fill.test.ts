@@ -44,9 +44,8 @@ test('it types nothing when the browser reports another site for the tab', async
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await Promise.allSettled([filled]);
+  await expect(filled).rejects.toThrow('this secret is not for https://evil.test');
 
-  expect(filled).rejects.toThrow('this secret is not for https://evil.test');
   expect(ctx.browser.typed).toStrictEqual([]);
 });
 
@@ -65,9 +64,8 @@ test('it types nothing when the tab moves after its address was read', async () 
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await Promise.allSettled([filled]);
+  await expect(filled).rejects.toThrow('the page changed');
 
-  expect(filled).rejects.toThrow('the page changed');
   expect(ctx.browser.typed).toStrictEqual([]);
 });
 
@@ -84,9 +82,8 @@ test('it types nothing into a field that another site frames in the page', async
     { control: 'E4', value: '4000001234567899', origins: ['https://shop.test'] },
   ]);
 
-  await Promise.allSettled([filled]);
+  await expect(filled).rejects.toThrow('a field is in another site');
 
-  expect(filled).rejects.toThrow('a field is in another site');
   expect(ctx.browser.typed).toStrictEqual([]);
 });
 
@@ -138,9 +135,8 @@ test('it keeps the values known when a fill fails part way, and scrubs them from
     { control: 'E4', value: '123', origins: ['https://shop.test'], cardPart: 'security-code' },
   ]);
 
-  await Promise.allSettled([filled]);
+  await expect(filled).rejects.toThrow('the script threw on [secret removed]');
 
-  expect(filled).rejects.toThrow('the script threw on [secret removed]');
   expect(ctx.scrub.scrubText('code 123')).toBe('code [secret removed]');
 });
 
