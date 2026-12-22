@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProposalCoreDeps } from '@heynixie/api';
+import { cropImage } from '@heynixie/connectors/image';
 import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -50,7 +51,7 @@ async function setupTest() {
     },
     logReaders: [
       buildLogReadTool(log, () => Promise.resolve(new Map()), null),
-      buildLogReadImageTool(log),
+      buildLogReadImageTool(log, (bytes, region) => cropImage(bytes, region, 1568)),
     ],
   };
 }

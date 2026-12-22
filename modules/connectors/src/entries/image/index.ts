@@ -3,6 +3,7 @@ export { buildImageTools } from '../../image/build-image-tools';
 export { collectImageProfiles } from '../../image/collect-image-profiles';
 export { buildStoredImage } from '../../image/build-stored-image';
 export { convertToPng } from '../../image/convert-to-png';
+export { cropImage } from '../../image/crop-image';
 export type { ImageProfile, ImagesConfig } from '../../image/images-config-schema';
 export { imagesConfigSchema } from '../../image/images-config-schema';
 export type { ImageSize } from '../../image/image-size';

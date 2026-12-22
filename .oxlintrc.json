@@ -316,6 +316,7 @@
       "files": [
         "modules/connectors/src/fetch/fit-fetched-image.ts",
         "modules/connectors/src/image/convert-to-png.ts",
+        "modules/connectors/src/image/crop-image.ts",
         "modules/connectors/src/image/pad-png.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
