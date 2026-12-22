@@ -47,6 +47,7 @@ test.each([
   { group: 'adapters' },
   { group: 'apps' },
   { group: 'migration' },
+  { group: 'verify' },
 ])('it refuses no import in $group', async (row) => {
   const ctx = await setupTest();
   const files = await ctx.readFiles(row.group);
@@ -104,6 +105,20 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-import', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/contract', names: [] },
+  {
+    from: 'verify/src/verify/a.ts',
+    specifier: '@heynixie/model-provider/test-utils',
+    names: [],
+  },
+  { from: 'verify/src/verify/a.ts', specifier: './verify.ts', names: [] },
+  {
+    from: 'verify/src/verify/a.ts',
+    specifier: '../../../libs/contract/src/index.ts',
+    names: ['by-path'],
+  },
   {
     from: 'apps/nixie/src/a.ts',
     specifier: '../../../modules/rules/src/index.ts',

@@ -1,0 +1,103 @@
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import type { OperationName, OutputOf, ResultOf, WireEvent } from '@heynixie/contract';
+import { z } from 'zod';
+import type { FollowedEvent } from './types.ts';
+
+interface HeldAction {
+  readonly shortID: string;
+  readonly operation: string;
+}
+
+export interface AppClient {
+  readonly readDeviceNames: () => Promise<readonly string[]>;
+  readonly readTasks: () => Promise<OutputOf<'tasks.list'>['tasks']>;
+
+  // each action that waits for the user's answer, by its question's short ID
+  readonly readHeldActions: () => Promise<readonly HeldAction[]>;
+
+  // each event after seq, in the order nixie wrote them, until the signal aborts
+  readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
+
+  readonly readMessageText: (messageID: string) => Promise<string | null>;
+}
+
+// Every call the harness makes to nixie's API is in this file, so a change of the API changes this
+// file and no command.
+export async function createAppClient(url: string, code: string): Promise<AppClient> {
+  const build = (headers: Readonly<Record<string, string>>) =>
+    buildNixieClient({
+      baseURL: url,
+      fetch: (input, init) => fetch(input, init),
+      headers: { [clientHeaderName]: 'verify', ...headers },
+    });
+
+  const enrolled = await build({}).session.enrol({
+    clientActionID: 'enrol-verify-harness',
+    code,
+    deviceName: 'verify harness',
+    tokenDelivery: 'bearer',
+  });
+
+  const client = build({ authorization: `Bearer ${z.string().parse(enrolled.token)}` });
+
+  return {
+    readDeviceNames: async () => {
+      const listed = await client.act('devices.list', {});
+
+      return requireDone(listed).map((device) => device.deviceName ?? '');
+    },
+    readTasks: async () => {
+      const listed = await client.act('tasks.list', { include: 'all' });
+
+      return requireDone(listed).tasks;
+    },
+    readHeldActions: async () => {
+      const listed = await client.act('kernel.questions', { state: 'open' });
+
+      return requireDone(listed);
+    },
+    followEvents: async function* followEvents(seq, signal) {
+      const events = await client.follow({ afterSeq: seq }, { signal });
+
+      for await (const live of events) {
+        if (live.kind === 'event') {
+          yield toFollowedEvent(live.event);
+        }
+      }
+    },
+    readMessageText: async (messageID) => {
+      const read = await client.act('conversation.read', { messageID });
+
+      const [message] = requireDone(read);
+
+      return message?.state === 'present' ? message.text : null;
+    },
+  };
+}
+
+function requireDone<Name extends OperationName>(result: ResultOf<Name>): OutputOf<Name> {
+  if (result.kind !== 'done') {
+    throw new Error(`nixie answered ${JSON.stringify(result)}`);
+  }
+
+  return result.value;
+}
+
+const clearSchema = z.looseObject({
+  threadID: z.string().exactOptional(),
+  name: z.string().exactOptional(),
+  outcome: z.string().exactOptional(),
+});
+
+function toFollowedEvent(event: WireEvent): FollowedEvent {
+  const clear = clearSchema.safeParse(event.clear).data;
+  const isThread = event.subject.type.endsWith('.thread');
+
+  return {
+    sequence: event.seq,
+    kind: event.eventKind,
+    subject: event.subject,
+    threadID: clear?.threadID ?? (isThread ? event.subject.id : null),
+    note: clear?.name ?? clear?.outcome ?? null,
+  };
+}

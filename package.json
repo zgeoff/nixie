@@ -14,7 +14,8 @@
       "libs/*",
       "adapters/*",
       "apps/*",
-      "migration/*"
+      "migration/*",
+      "verify"
     ],
     "catalog": {
       "@earendil-works/pi-ai": "1.11.0",
@@ -35,6 +36,13 @@
       "@types/react": "19.3.3",
       "@types/react-dom": "19.3.0",
       "@vitejs/plugin-react": "6.3.1",
+      "@wringer/browser": "0.3.11",
+      "@wringer/core": "0.8.0",
+      "@wringer/db": "0.1.20",
+      "@wringer/gunshi": "0.8.0",
+      "@wringer/http": "0.2.0",
+      "@wringer/stream": "0.1.20",
+      "@wringer/terminal": "0.1.17",
       "@zgeoff/bun-test-react": "0.3.0",
       "@zgeoff/chex": "0.10.10",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
@@ -43,6 +51,7 @@
       "@zgeoff/testing": "0.5.8",
       "kysely": "0.29.9",
       "onnxruntime-node": "1.31.1",
+      "playwright-core": "1.65.2",
       "react": "19.3.1",
       "react-dom": "19.3.1",
       "react-markdown": "10.1.0",
@@ -86,7 +95,9 @@
     "test:heavy": "rig heavy",
     "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:related": "rig related",
-    "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck"
+    "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck",
+    "verify": "bun verify/src/verify/verify.ts",
+    "verify:lint": "bun verify/src/verify/verify.ts lint"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

@@ -72,7 +72,8 @@ Boundaries:
 
 - Put each package in the folder for its kind: a domain area with no I/O in `modules/`, code that
   belongs to no domain in `libs/`, one outside system in `adapters/`, and what a person runs in
-  `apps/`. A new package under `modules/` is a feature.
+  `apps/`. A new package under `modules/` is a feature. Put a change to the verify CLI, which checks
+  a change in a running nixie, in `verify/`.
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.

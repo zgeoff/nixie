@@ -14,6 +14,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `adapters/`  | one outside system each, such as SQLite or a model API                                |
 | `apps/`      | what a person runs: the `nixie` distribution, which wires every feature, and the web  |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build |
+| `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would        |
 | `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                      |
 
 ## Packages
@@ -78,6 +79,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-reminders`    | migration    | the import extension for v1's reminders                                                                                                          | `./test-utils`                 |
 | `migration/v1-rules`        | migration    | the import extension for v1's rules                                                                                                              | `./test-utils`                 |
 | `migration/v1-tasks`        | migration    | the import extension for v1's tasks                                                                                                              | `./test-utils`                 |
+| `verify`                    | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                       |                                |
 
 <!-- end generated:packages -->
 
@@ -104,6 +106,7 @@ tests included.
 | `adapter`       | `adapters/`                                                         | core, lib                                     |
 | `distribution`  | `apps/nixie`                                                        | module, lib, adapter                          |
 | `migration`     | `migration/`                                                        | module, lib, adapter, distribution, migration |
+| `verify`        | `verify`                                                            | core, lib, adapter, verify                    |
 
 <!-- end generated:edges -->
 
@@ -115,16 +118,18 @@ or folder it is named for. The `threads` edge leaves out tests and test helpers,
 `threads-tests` covers.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
-adapter, under `modules/` a feature, and under `apps/` a distribution. A package has another kind
-only when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel,
-the core tier and the agent layer are core, and web is a client. A new feature needs no change to
-the lint config. A new core package needs an entry in that file, and a place in the `core` zone and
-in one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a
-new client needs an entry in `reserved-kinds.ts` too.
+adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of
+a kind of its own. A package has another kind only when
+[`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the core
+tier and the agent layer are core, and web is a client. A new feature needs no change to the lint
+config. A new core package needs an entry in that file, and a place in the `core` zone and in one of
+the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
+needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
-feature declares each port it needs, and the distribution wires an implementation in.
+feature declares each port it needs, and the distribution wires an implementation in. The verify CLI
+checks nixie from outside and starts it by its path, so it depends on no feature and no app.
 
 ## Checks
 

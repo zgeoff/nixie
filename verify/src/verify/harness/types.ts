@@ -1,0 +1,40 @@
+// A request of the model's Messages API, as the scripted model reads it.
+export interface ScriptedBody {
+  readonly system?: unknown;
+  readonly messages?: readonly { readonly role: string; readonly content: unknown }[];
+  readonly tools?: readonly { readonly name: string }[];
+}
+
+type ToolInput = Readonly<Record<string, unknown>>;
+
+interface ScriptedMatch {
+  // limits the reply to the requests it accepts; absent, it answers any request
+  readonly when?: (body: ScriptedBody) => boolean;
+}
+
+export type ScriptedReply = ScriptedMatch &
+  (
+    | { readonly text: string }
+    | {
+        readonly toolUse: {
+          readonly name: string;
+
+          // a function builds the input from the request the reply answers, when a value in the
+          // input, such as an ID, is known only from an earlier tool result in that request
+          readonly input: ToolInput | ((body: ScriptedBody) => ToolInput);
+        };
+      }
+  );
+
+// An event of nixie's log, as far as the harness reads it.
+export interface FollowedEvent {
+  readonly sequence: number;
+  readonly kind: string;
+  readonly subject: { readonly type: string; readonly id: string };
+
+  // the thread it happened on, or null for an event of no thread
+  readonly threadID: string | null;
+
+  // the tool that a call names, or how the call or the turn ended
+  readonly note: string | null;
+}
