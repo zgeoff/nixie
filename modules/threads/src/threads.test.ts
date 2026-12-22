@@ -7,6 +7,7 @@ import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { RecordQuery } from './record/types.ts';
+import { readThreadRow } from './state/read-thread-row.ts';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
 import { buildScript } from './test-utils/build-script.ts';
@@ -401,23 +402,9 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         current.parts.bench.readResults(tx, threadID),
       ),
     readCrewSessions: () =>
-      running.host.read(current.parts.crew.feature, async (tx) => {
-        const rows = await tx.db.selectFrom('crew_sessions').select('session').execute();
-
-        return rows.map((row) => row.session);
-      }),
-
-    // Whether the thread has a step that has yet to end.
-    readIsStepping: (threadID: string) =>
-      running.host.read(current.parts.service.owner, async (tx) => {
-        const row = await tx.db
-          .selectFrom('threads_threads')
-          .select('is_stepping')
-          .where('thread_id', '=', threadID)
-          .executeTakeFirstOrThrow();
-
-        return row.is_stepping === 1;
-      }),
+      running.host.read(current.parts.crew.feature, (tx) => current.parts.crew.readSessions(tx)),
+    readThreadRow: (threadID: string) =>
+      running.host.read(current.parts.service.owner, (tx) => readThreadRow(tx, threadID)),
     readMessageRows: (threadID: string) =>
       running.host.read(current.parts.service.owner, (tx) =>
         tx.db
@@ -1106,6 +1093,11 @@ test('it hears a late result once when a crash cuts its step before the first co
   await ctx.openBench('bench');
   await ctx.tell('bench', 'go');
   await ctx.runBench();
+
+  // The step has ended, and its question waits for the user.
+  void ctx.crash();
+
+  await ctx.waitForCrash();
   await ctx.approve();
   await ctx.runDue();
 
@@ -1235,22 +1227,22 @@ test.each([
   const home = await ctx.readTranscript('home');
   const sessions = await ctx.readCrewSessions();
   const waiting = await ctx.countLate('job');
-  const isStepping = await ctx.readIsStepping('job');
+  const thread = await ctx.readThreadRow('job');
 
   expect({
     calls: ctx.session.calls,
-    keyCount: new Set(ctx.session.spawnKeys).size,
+    keys: [...new Set(ctx.session.spawnKeys)],
     home,
     sessions,
     waiting,
-    isStepping,
+    isStepping: thread?.is_stepping,
   }).toStrictEqual({
     calls: [...row.calls],
-    keyCount: 1,
+    keys: [expect.stringMatching(/\S/u)],
     home: [],
     sessions: ['session-1'],
     waiting: 0,
-    isStepping: false,
+    isStepping: 0,
   });
 });
 
