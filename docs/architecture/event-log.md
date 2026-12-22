@@ -73,11 +73,12 @@ stored rows and never opens the payload. The key goes, so nothing can read the r
 record's `clear` part does not parse, `erase` marks that part as lost and sets `mayLeaveQuotes` in
 its result, because an event that quotes the record may be left. When a projection's `forget` then
 throws because it needs the lost `clear` part, the projection keeps its rows, and the erase and each
-later rebuild go on. A store that fails, or a key ring that is missing or is not the log's own,
-still fails the erase, which then changes nothing.
+later rebuild go on. When the store fails, or the key ring is missing or is not the log's own, the
+erase still fails and changes nothing.
 
-`log.eraseQuotes` erases what quotes a subject, for the kernel's removal of old results. It skips
-each damaged event and returns its ID, because only a forget may destroy a damaged record.
+The kernel calls `log.eraseQuotes` when it removes old results, to erase what quotes a subject.
+`log.eraseQuotes` skips each damaged event and returns its ID, because only a forget may destroy a
+damaged record.
 
 Erasing a subject also erases every event with a reference `{ role: 'copies', target: <subject> }`.
 When an event copies content from another subject, give it that reference, so erasing the source

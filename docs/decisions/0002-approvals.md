@@ -23,9 +23,10 @@ way it will look, or as a stored file by its name and type. You can edit the fie
 marks editable. An edit can clear other inputs, such as the HTML drawn from the words you change,
 and nixie removes them before the schema, the check and the rules see the new input.
 
-A question about a send with an unknown outcome offers retry, happened or drop. A question that a
-send's attempt raises, because the service needs something from you, shows the attempt's sentence
-and the fields it asks you to fill in. It offers approve, which hands what you filled in to the next
+A question about a send with an unknown outcome offers retry, happened or drop, except in the cases
+in [decision 0019](0019-never-retry-a-possibly-sent-action-blindly.md). A question that a send's
+attempt raises, because the service needs something from you, shows the attempt's sentence and the
+fields it asks you to fill in. It offers approve, which hands what you filled in to the next
 attempt, or reject, which calls the action off. nixie records with each question the version of the
 description it showed you. When your answer names an older version, nixie replies `stale`, with the
 current description.

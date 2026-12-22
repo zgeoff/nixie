@@ -12,9 +12,10 @@ leaves context and search. You can restore it. Retire erases nothing and changes
 
 Forget is narrow and best effort. It erases the item's own data, the data derived from it, such as
 search entries and vectors, and the tool results of actions that opened it, found by each action's
-recorded reads. Forget never chases text the model wrote: inputs, scripts, send intents, transcript
-arguments and summaries. When a record of the item is damaged, something that quotes the item can
-stay too, and nixie tells you so. Say what forget leaves in every doc that describes forget. You
+recorded reads. Forget never chases text the model wrote: inputs, scripts, send intents, and the
+transcript's arguments and summaries. When a record of the item is
+[damaged](../architecture/event-log.md#what-the-root-key-protects), something that quotes the item
+can stay too, and nixie tells you so. Say what forget leaves in every doc that describes forget. You
 hold the root key, so you can decrypt your store and erase such text by hand, backups included.
 
 ## Why

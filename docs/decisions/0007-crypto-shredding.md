@@ -30,8 +30,9 @@ Forget is narrow. It erases the item, the data derived from it, and the summarie
 of actions that read it. It never chases text the model wrote, as
 [decision 0072](0072-forget-is-narrow.md) says. Without a forget, nixie erases what an action
 returned once it is older than `resultsKeptMs`, a year in the standard distribution, with each send
-outcome and each event that quotes it. It leaves a damaged record as it is, because only you may
-destroy one, so an old result in it stays until you forget it.
+outcome and each event that quotes it. nixie leaves a
+[damaged record](../architecture/event-log.md#what-the-root-key-protects) as it is, because only you
+may destroy one. An old result in a damaged record stays until you forget it.
 
 ## Why
 

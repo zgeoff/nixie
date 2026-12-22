@@ -26,9 +26,10 @@ nixie settles it by the steps above and never sends it as new.
 Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
 the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
 Otherwise an unknown outcome asks you at once. nixie keeps with each send the retry rule it was
-queued with, and when a release changes the rule, the narrower of the two holds. When you answer
-happened, nixie records the send as done with no reply, confirmed by you. When the service answered
-but nixie can't record its answer, the outcome is unknown, as when no answer came.
+queued with. When a release changes the rule, nixie follows the narrower of the two, because an
+earlier attempt may have gone out under the old one. When you answer happened, nixie records the
+send as done with no reply, confirmed by you. When the service answered but nixie can't record its
+answer, the outcome is unknown, as when no answer came.
 
 Before each attempt, nixie asks the policy again, and only a deny from the policy abandons the send.
 When the policy or the action's impact throws, or the policy takes too long or gives no ruling, the
