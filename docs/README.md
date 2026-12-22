@@ -13,6 +13,8 @@
 
 - [Back up and restore a store](runbooks/backup-and-restore.md): copy the store, put a backup back
   in its place, and replace older backups after you forget something.
+- [Export the log](runbooks/export-the-log.md): write everything nixie recorded to one file you can
+  read, and know what the file holds.
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md): set up an impd and run the suites
   that create real imps.
 - [Record v1 for the transcript comparison](runbooks/record-v1-for-the-comparison.md): record again

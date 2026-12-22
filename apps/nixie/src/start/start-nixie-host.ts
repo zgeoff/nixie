@@ -36,7 +36,9 @@ export async function startWiredHost(
     return opened;
   }
 
-  const opening = buildCopiedOpening(opened.store, opened.keyRing, config.dataPath, deps);
+  // This start serves nothing, so it has no web folder.
+  const places = { dataPath: config.dataPath, webDir: null };
+  const opening = buildCopiedOpening(opened.store, opened.keyRing, places, deps);
 
   return openWiredHost(opened.store, { ...wiring, opening }, config, deps);
 }

@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type {
+  EventEnvelope,
   InstalledUse,
   ReadTx,
   Service,
@@ -21,6 +22,7 @@ import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { KeptSecret, SecretHandle, SecretOptions } from './attach-use.ts';
+import { canHoldSecret } from './can-hold-secret.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { findCardPart } from './find-card-part.ts';
@@ -43,6 +45,9 @@ export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
 
   // For the plan's scrubText: scrubs every secret nixie knows.
   readonly scrubText: (text: string) => string;
+
+  // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
+  readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
 }
 
 type ServiceScope = SecretsScope<typeof SECRETS_SERVICE, 'secret', ServiceTables>;
@@ -513,6 +518,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     }),
     check: readRepeatedType,
     scrubText: scrub.scrubText,
+    canHoldSecret,
     unsealing: {
       fetch: async (secret, url, init, send) => {
         const use = await unseal(secret);

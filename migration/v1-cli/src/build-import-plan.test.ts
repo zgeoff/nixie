@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
@@ -125,7 +125,9 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
         .act('tasks.list', { include: 'all' }),
-    issueOperatorCode: () => nixie.hostCodes.act('devices.issue-operator-code', {}),
+    issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
+    exportLog: () =>
+      nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
     enrol: (code: string) =>
       nixie.sessions.enrol({ clientActionID: 'enrol-laptop', code, deviceName: 'Laptop' }),
 
@@ -811,6 +813,40 @@ test('it signs a device in with that code, unasked, on an imported store', async
   expect(enrolled).toMatchObject({ kind: 'enrolled', sessionID: expect.any(String) });
 });
 
+test.each([
+  ['on exports alone', { effects: ['export'] }],
+  ['on exports and memory writes', { effects: ['export', 'memory_write'] }],
+  ['that names the export', { tools: ['log.export'] }],
+  ['on every tool', { tools: ['*'] }],
+])(
+  "it refuses the host's export of the log under a v1 deny %s, and still issues a sign-in code",
+  async (_case, match) => {
+    const ctx = await setupTest({
+      rules: [{ id: 'no-exports', outcome: 'deny', ...match }],
+      toolEffects: null,
+    });
+
+    const exported = await ctx.exportLog();
+    const issued = await ctx.issueOperatorCode();
+
+    expect({ exported, issued: issued.kind }).toMatchObject({
+      exported: { kind: 'denied', reason: { text: expect.stringContaining('no-exports') } },
+      issued: 'done',
+    });
+  },
+);
+
+test("it exports the log unasked under v1's ask on exports, which never held v1's own export", async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'ask-exports', outcome: 'ask', effects: ['export'] }],
+    toolEffects: null,
+  });
+
+  const exported = await ctx.exportLog();
+
+  expect(exported.kind).toBe('done');
+});
+
 test('it refuses the assistant the action a converted v1 deny names', async () => {
   const ctx = await setupTest();
 
@@ -1234,6 +1270,7 @@ test.each([
       v1PartialEffects: new Map(),
       arguments: new Map(),
       assistantID: 'assistant',
+      hostID: 'host',
       nowMs: Date.UTC(2026, 11, 10),
     });
 
@@ -1262,6 +1299,7 @@ test.each([
       v1PartialEffects: new Map(),
       arguments: new Map(),
       assistantID: 'assistant',
+      hostID: 'host',
       nowMs: Date.UTC(2026, 11, 10),
     });
 
@@ -1288,6 +1326,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
       v1PartialEffects: new Map(),
       arguments: new Map(),
       assistantID: 'assistant',
+      hostID: 'host',
       nowMs: Date.UTC(2026, 11, 10),
     });
 
@@ -1319,6 +1358,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
       v1PartialEffects: new Map(),
       arguments: new Map(),
       assistantID: 'assistant',
+      hostID: 'host',
       nowMs: Date.UTC(2026, 11, 10),
     });
 
@@ -1357,6 +1397,7 @@ test.each([
     v1PartialEffects: new Map(),
     arguments: new Map(),
     assistantID: 'assistant',
+    hostID: 'host',
     nowMs: Date.UTC(2026, 11, 10),
   });
 
@@ -1377,6 +1418,7 @@ test('#convertV1Rules lists a v1 deny on notebook.find for writes as matching no
     v1PartialEffects: new Map(),
     arguments: new Map(),
     assistantID: 'assistant',
+    hostID: 'host',
     nowMs: Date.UTC(2026, 11, 10),
   });
 
@@ -1399,6 +1441,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
     v1PartialEffects: new Map(),
     arguments: new Map(),
     assistantID: 'assistant',
+    hostID: 'host',
     nowMs: Date.UTC(2026, 11, 10),
   });
 
@@ -1427,6 +1470,7 @@ test.each(['send', 'fetch'])(
       v1PartialEffects: new Map(),
       arguments: new Map(),
       assistantID: 'assistant',
+      hostID: 'host',
       nowMs: Date.UTC(2026, 11, 10),
     });
 
@@ -1494,6 +1538,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     v1PartialEffects: new Map(),
     arguments: new Map(),
     assistantID: 'assistant',
+    hostID: 'host',
     nowMs: Date.UTC(2026, 11, 10),
   });
 
@@ -1533,6 +1578,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.result',
     'kernel.resume',
     'kernel.status',
+    'log.export',
     'memory.context',
     'memory.forget',
     'memory.notices',

@@ -25,6 +25,7 @@
     "@heynixie/files": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/log-export": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",

@@ -1,8 +1,11 @@
-import { changeInputSchema } from '@heynixie/rules';
+import { changeInputSchema, ruleBodySchema } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
+import { z } from 'zod';
+import { buildExportDeny } from './build-export-deny.ts';
 import { buildV2Rule } from './build-v2-rule.ts';
 import type { V2RuleRead } from './build-v2-rule.ts';
 import { collectV1RuleExcluded } from './collect-v1-rule-excluded.ts';
+import { LOG_EXPORT } from './constants.ts';
 import type {
   ConversionContext,
   ConvertedRule,
@@ -16,11 +19,22 @@ import type {
 
 const RULING_ORDER = ['deny', 'ask', 'allow'] as const;
 
-// Converts each v1 rule in force to a rules.change write for the assistant, denies first, then
-// asks, then allows. v1 takes the strictest matching rule whatever their order, and so does v2. An
-// ask or a deny v2 can't hold refuses the import, since the starter rules would allow what it stopped.
+type RuleRead =
+  | {
+      readonly kind: 'rule';
+
+      // the assistant's rule, then the host's for the export of the log, or either alone
+      readonly bodies: readonly Readonly<Record<string, unknown>>[];
+      readonly notes: readonly string[];
+      readonly attention: readonly string[];
+    }
+  | Exclude<V2RuleRead, { kind: 'rule' }>;
+
+// Converts each v1 rule in force to rules.change writes, for the assistant and the host's log export,
+// denies first, then asks, then allows; v1 and v2 both take the strictest match in any order. An ask
+// or a deny v2 can't hold refuses the import, since the starter rules would allow what it stopped.
 export function convertV1Rules(source: V1RuleSource, context: ConversionContext): V1RuleConversion {
-  const read: { readonly id: string; readonly ruling: string; readonly result: V2RuleRead }[] = [];
+  const read: { readonly id: string; readonly ruling: string; readonly result: RuleRead }[] = [];
   const refusals: Refusal[] = [];
   const unrepresentable: LeftOutRule[] = [];
   const matchesNothing: LeftOutRule[] = [];
@@ -46,7 +60,7 @@ export function convertV1Rules(source: V1RuleSource, context: ConversionContext)
       continue;
     }
 
-    const result = buildV2Rule(row.rule_id, picked.rule, context);
+    const result = buildRuleRead(row.rule_id, picked.rule, context);
 
     read.push({ id: row.rule_id, ruling: String(picked.rule['outcome']), result });
 
@@ -76,16 +90,19 @@ export function convertV1Rules(source: V1RuleSource, context: ConversionContext)
         ? []
         : ['v1 recorded no authority for this rule'];
 
-      const body =
+      const bodies = rule.result.bodies.map((body) =>
         unknownAuthority.length === 0
-          ? rule.result.body
-          : { ...rule.result.body, note: renderUnknownAuthorityNote(rule.result.body['note']) };
+          ? body
+          : { ...body, note: renderUnknownAuthorityNote(body['note']) },
+      );
 
-      const parsed = changeInputSchema.safeParse({ kind: 'write', body });
+      const parsed = z
+        .tuple([changeInputSchema], changeInputSchema)
+        .safeParse(bodies.map((body) => ({ kind: 'write', body })));
 
       if (!parsed.success) {
         const issue = parsed.error.issues
-          .map((entry) => `${entry.path.join('.')}: ${entry.message}`)
+          .map((entry) => `${entry.path.slice(1).join('.')}: ${entry.message}`)
           .join('; ');
 
         const reason = `v2's rules refuse it as converted: ${issue}`;
@@ -102,9 +119,12 @@ export function convertV1Rules(source: V1RuleSource, context: ConversionContext)
         continue;
       }
 
+      const [input, exportInput] = parsed.data;
+
       changes.push({
         v1RuleID: rule.id,
-        input: parsed.data,
+        input,
+        ...(exportInput === undefined ? {} : { exportInput }),
         notes: [renderOrigin(source, rule.id), ...rule.result.notes],
         attention: [...unknownAuthority, ...rule.result.attention],
       });
@@ -170,6 +190,50 @@ function findInForceChange(
     (entry) =>
       entry.rule_id === row.rule_id && entry.state === 'in_force' && entry.rule_hash === ruleHash,
   );
+}
+
+// One v1 rule as what it holds for the assistant and for the host's export of the log. The assistant
+// can't reach the export, so its part never names it.
+function buildRuleRead(
+  id: string,
+  v1: Readonly<Record<string, unknown>>,
+  context: ConversionContext,
+): RuleRead {
+  const built = buildV2Rule(id, v1, {
+    ...context,
+    effects: new Map([...context.effects].filter(([operation]) => operation !== LOG_EXPORT)),
+    arguments: new Map([...context.arguments].filter(([operation]) => operation !== LOG_EXPORT)),
+  });
+
+  if (built.kind === 'unrepresentable') {
+    return built;
+  }
+
+  const suffix = ' (log export)';
+  const nameLimit = ruleBodySchema.shape.name.maxLength ?? id.length + suffix.length;
+
+  const exportName =
+    built.kind === 'rule' ? `${id.slice(0, nameLimit - suffix.length)}${suffix}` : id;
+
+  const exportDeny = buildExportDeny(exportName, v1, context);
+
+  if (built.kind === 'never') {
+    return exportDeny === null
+      ? built
+      : {
+          kind: 'rule',
+          bodies: [exportDeny.body],
+          notes: exportDeny.notes,
+          attention: exportDeny.attention,
+        };
+  }
+
+  return {
+    kind: 'rule',
+    bodies: exportDeny === null ? [built.body] : [built.body, exportDeny.body],
+    notes: [...built.notes, ...(exportDeny?.notes ?? [])],
+    attention: [...new Set([...built.attention, ...(exportDeny?.attention ?? [])])],
+  };
 }
 
 // An ask or a deny with no operations of its own reaches every allow.

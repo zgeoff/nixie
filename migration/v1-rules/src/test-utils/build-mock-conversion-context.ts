@@ -31,6 +31,7 @@ export function buildMockConversionContext(
     ]),
     v1PartialEffects: new Map(),
     assistantID: 'assistant',
+    hostID: 'host',
     nowMs: Date.UTC(2026, 11, 10),
     ...overrides,
   };

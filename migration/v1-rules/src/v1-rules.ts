@@ -9,7 +9,7 @@ import invariant from 'tiny-invariant';
 import { applyV1RuleConversion } from './apply-v1-rule-conversion.ts';
 import { convertV1Rules } from './convert-v1-rules.ts';
 import { readV1RuleSource } from './read-v1-rule-source.ts';
-import type { V1RuleConversion } from './types.ts';
+import type { ConversionContext, V1RuleConversion } from './types.ts';
 import { collectV1PartialEffects } from './v1-tools/collect-v1-partial-effects.ts';
 import { collectV1ToolEffects } from './v1-tools/collect-v1-tool-effects.ts';
 import { V1_CONDITIONAL_EFFECTS } from './v1-tools/v1-conditional-effects.ts';
@@ -28,6 +28,9 @@ export interface V1RulesOptions {
   // the v2 job the import made for each v1 task, by the task's definition ID, once the jobs are
   // staged
   readonly readJobIDs: () => ReadonlyMap<string, string>;
+
+  // the actor of the host's commands, once the conversion window has bound the actors
+  readonly readHostID: () => string;
 }
 
 const V1_RULE_TABLES = [
@@ -45,6 +48,8 @@ const V1_RULE_TABLES = [
   'suggested_rule_groups',
 ];
 
+const STAND_IN_ID = '00000000-0000-4000-8000-000000000000';
+
 // Converts v1's rules in force through rules.change in the conversion window. Run writes nothing:
 // it only takes the assistant's ID, which every converted rule names.
 export function v1Rules(options: V1RulesOptions): FeatureImporter {
@@ -57,7 +62,11 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
     run: (source, target) => {
       assistantID = target.actors.assistantID;
 
-      const conversion = readConversion(source, options, assistantID, new Map());
+      const conversion = readConversion(source, options, {
+        assistantID,
+        hostID: STAND_IN_ID,
+        jobIDs: new Map(),
+      });
 
       return Promise.resolve({
         counts: {},
@@ -68,7 +77,11 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
     convert: (source, session) => {
       invariant(assistantID !== null, 'convert ran before run');
 
-      const conversion = readConversion(source, options, assistantID, options.readJobIDs());
+      const conversion = readConversion(source, options, {
+        assistantID,
+        hostID: options.readHostID(),
+        jobIDs: options.readJobIDs(),
+      });
 
       return applyV1RuleConversion(conversion, session).then((report): ConversionReport => ({
         ...report,
@@ -79,12 +92,14 @@ export function v1Rules(options: V1RulesOptions): FeatureImporter {
   };
 }
 
-const STAND_IN_ID = '00000000-0000-4000-8000-000000000000';
-
 // Check reads the rules with stand-in IDs, since the actors and jobs get theirs only when staged.
 function readRefusals(source: V1Source, options: V1RulesOptions): readonly Refusal[] {
   try {
-    return readConversion(source, options, STAND_IN_ID, new Map()).refusals;
+    return readConversion(source, options, {
+      assistantID: STAND_IN_ID,
+      hostID: STAND_IN_ID,
+      jobIDs: new Map(),
+    }).refusals;
   } catch (error) {
     if (
       !(error instanceof TypeError) &&
@@ -105,13 +120,12 @@ function readRefusals(source: V1Source, options: V1RulesOptions): readonly Refus
 function readConversion(
   source: V1Source,
   options: V1RulesOptions,
-  assistantID: string,
-  jobIDs: ReadonlyMap<string, string>,
+  ids: Pick<ConversionContext, 'assistantID' | 'hostID' | 'jobIDs'>,
 ): V1RuleConversion {
   const rules = readV1RuleSource(source);
 
   return convertV1Rules(rules, {
-    jobIDs,
+    ...ids,
     effects: options.effects,
     v1ToolEffects: collectV1ToolEffects(options.v1ToolEffects, rules.toolEffects),
     arguments: options.arguments,
@@ -120,7 +134,6 @@ function readConversion(
       options.v1ToolEffects,
       rules.toolEffects,
     ),
-    assistantID,
     nowMs: source.head.recordedAtMs,
   });
 }

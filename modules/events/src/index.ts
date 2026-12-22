@@ -1,4 +1,5 @@
 export { ERASED_KIND } from './constants.ts';
+export { isDamagedRecord } from './log/damaged-record-error.ts';
 export { EVENTS_OWNER } from './log/events-owner.ts';
 export { KEY_TABLES, LOG_SEQ } from './log/remove-keyless-content.ts';
 export { readByChunk } from './log/read-by-chunk.ts';
