@@ -713,6 +713,8 @@ test('it starts an ongoing task at its next time after you forgot the message th
 
   await ctx.act('tasks.forget', { taskID: helper });
 
+  const forgotten = await ctx.readTask(keeper);
+
   ctx.prices.dollarsEach = 0.01;
 
   await ctx.pass(2 * 60_000);
@@ -725,10 +727,12 @@ test('it starts an ongoing task at its next time after you forgot the message th
 
   expect({
     held: held.state,
+    forgotten: forgotten.state,
     released: released.state,
     later: { state: later.state, report: later.report },
   }).toStrictEqual({
     held: 'limited',
+    forgotten: 'limited',
     released: 'waiting',
     later: { state: 'waiting', report: 'Kept.' },
   });
