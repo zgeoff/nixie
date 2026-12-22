@@ -70,10 +70,14 @@ export function openCrashableStore(
           store.withWriteTransaction((tx) => {
             state.write = tx;
 
-            return work(tx);
+            // the crash can land between the begin and this call, and a killed process runs neither
+            return state.hasCrashed ? waitForever() : work(tx);
           }),
         ),
-      withReadTransaction: (work) => answer(() => store.withReadTransaction(work)),
+      withReadTransaction: (work) =>
+        answer(() =>
+          store.withReadTransaction((tx) => (state.hasCrashed ? waitForever() : work(tx))),
+        ),
       isInTransaction: store.isInTransaction,
       readMigrations: (owners) => answer(() => store.readMigrations(owners)),
       runMigrations: (owners, atMs) => answer(() => store.runMigrations(owners, atMs)),
