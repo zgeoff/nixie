@@ -28,7 +28,8 @@ export async function readWaitView(
     offers.has(name),
   ).includes(row.trigger_name);
 
-  const offering = offers.get(row.trigger_name)?.offering;
+  const offer = offers.get(row.trigger_name);
+  const offering = offer?.offering;
   const readNextAtMs = offering?.options.readNextAtMs;
 
   const nextAtMs =
@@ -46,6 +47,7 @@ export async function readWaitView(
     match,
     canFire,
     broken: row.broken,
+    comesOnce: offer?.trigger.comesOnce === true,
     nextAtMs,
   };
 }

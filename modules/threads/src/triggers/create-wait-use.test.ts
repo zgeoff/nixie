@@ -1014,6 +1014,7 @@ test('it keeps the wait its waiter set again while it heard its last firing', as
       match: { pond: 'east' },
       canFire: true,
       broken: null,
+      comesOnce: false,
       nextAtMs: null,
     },
     stopped: [],
@@ -1244,6 +1245,7 @@ test('it takes a short end with no window, since no default window runs past it'
     match: {},
     canFire: true,
     broken: null,
+    comesOnce: false,
     nextAtMs: null,
   });
 });

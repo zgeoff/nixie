@@ -9,6 +9,9 @@ export interface RuledTask {
   readonly runType: string;
   readonly actorID: string;
 
+  // false for a task with one run and no more, whose rules would stand for nothing
+  readonly runsAgain: boolean;
+
   // each operation the task was given by name; none for a task that was given everything
   readonly operations: readonly string[];
 }

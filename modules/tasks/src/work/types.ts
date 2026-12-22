@@ -37,6 +37,9 @@ export interface TaskGrant {
   readonly task: SubjectRef;
   readonly runType: string;
   readonly operations: readonly string[];
+
+  // false for a one-off that starts once, now or at one time.
+  readonly runsAgain: boolean;
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.

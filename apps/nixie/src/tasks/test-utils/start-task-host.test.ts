@@ -951,6 +951,37 @@ test('it offers one card for the rules of a task, and takes them back once the t
   });
 });
 
+test('it offers no rules for a task that runs once at a time you name', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
+
+  await ctx.act('rules.change', { kind: 'write', body: own });
+
+  const sow = {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: ['yard_plant'],
+  };
+
+  const taskID = await ctx.createTask(sow);
+  const again = await ctx.act('tasks.create', sow);
+  const granted = await ctx.attempt('rules.grant-task', { taskID });
+
+  expect({ again, granted }).toStrictEqual({
+    again: expect.objectContaining({ rules: null }),
+    granted: expect.objectContaining({
+      kind: 'refused',
+      refusal: {
+        code: 'nothing_to_change',
+        message:
+          'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+      },
+    }),
+  });
+});
+
 test('it offers no rules for a task that was given everything a task may use', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 

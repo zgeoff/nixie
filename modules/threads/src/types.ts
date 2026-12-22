@@ -350,6 +350,9 @@ export interface Trigger<Match = unknown, V = unknown> {
   // The waiter hears it and decides.
   readonly whileRunning: 'skip' | 'count';
 
+  // It comes once for each wait, such as one time. Left out, it may come again.
+  readonly comesOnce?: true;
+
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;
@@ -552,6 +555,9 @@ export interface WaitView {
   // false while nothing offers the trigger, or the waiter may not wait for it.
   readonly canFire: boolean;
   readonly broken: WaitBreak | null;
+
+  // Its trigger comes only once, so nothing more follows the firing it waits for.
+  readonly comesOnce: boolean;
 
   // When it may next fire, or null when what it waits for has no time that is known ahead.
   readonly nextAtMs: number | null;

@@ -36,8 +36,11 @@ async function setupTest() {
     ['tidy', ['garden.sow']],
     ['other', ['garden.sow']],
     ['prices', ['web.open']],
+    ['errand', ['garden.sow']],
     ['anything', []],
   ]);
+
+  const once = new Set(['errand']);
 
   const rules = createRules({
     maxMandateHours: 24,
@@ -49,6 +52,7 @@ async function setupTest() {
         task: { type: 'tasks.task', id: taskID },
         runType: 'tasks.run',
         actorID: 'assistant',
+        runsAgain: !once.has(taskID),
       };
 
       const found = operations === undefined ? null : { ...task, operations };
@@ -382,6 +386,20 @@ test('it opens no card when the rules already let the task run', async () => {
   const granted = await ctx.grant('tidy');
 
   expect(granted).toMatchObject({ kind: 'refused', refusal: { code: 'nothing_to_change' } });
+});
+
+test('it opens no card for a task that runs only once', async () => {
+  const ctx = await setupTest();
+  const granted = await ctx.grant('errand');
+
+  expect({ granted, cards: await ctx.readCards() }).toStrictEqual({
+    granted: expect.objectContaining({
+      kind: 'refused',
+      sentence:
+        'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+    }),
+    cards: [],
+  });
 });
 
 test('it opens no card for a task that was given no tool by name', async () => {

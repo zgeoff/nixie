@@ -54,6 +54,7 @@ export const TIME_OFFERS = {
     description: 'One time comes, such as 09:00 on a day you name.',
     match: atMatch,
     whileRunning: 'count',
+    comesOnce: true,
     message: came,
   },
   repeats: {

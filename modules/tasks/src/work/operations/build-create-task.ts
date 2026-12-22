@@ -113,7 +113,7 @@ export function buildCreateTask(
         ...(plan.kind === 'repeat' && plan.sentence !== null ? { sentence: plan.sentence } : {}),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
-        rules: await readRules(tx, parts, task, { hasWait: wait !== null }),
+        rules: await readRules(tx, parts, task),
       } as const);
     },
   };
@@ -229,20 +229,22 @@ async function readRules(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   task: TaskItemRow,
-  facts: WaitFacts,
 ): Promise<CreateTaskOutput['rules']> {
   const rules = parts.options.rules;
-  const runsAgain = task.is_ongoing === 1 || facts.hasWait;
 
-  if (rules === undefined || task.actions === null || !runsAgain) {
+  if (rules === undefined || task.actions === null) {
     return null;
   }
 
   const grant = await readTaskGrant(tx, parts, task.task_id);
 
-  const proposal = grant === null ? null : await rules.readProposal(tx.wired, grant);
+  if (grant?.runsAgain !== true) {
+    return null;
+  }
 
-  return proposal === null || proposal.changes.length === 0
+  const proposal = await rules.readProposal(tx.wired, grant);
+
+  return proposal.changes.length === 0
     ? null
     : {
         changes: [...proposal.changes],

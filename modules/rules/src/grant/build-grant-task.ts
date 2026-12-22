@@ -141,6 +141,12 @@ interface GrantPlan {
   readonly proposed: TaskRuleChanges;
 }
 
+const RUNS_ONCE: GrantTaskRefusal = {
+  code: 'nothing_to_change',
+  message:
+    'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+};
+
 const NOTHING_NAMED: GrantTaskRefusal = {
   code: 'nothing_to_change',
   message:
@@ -150,6 +156,10 @@ const NOTHING_NAMED: GrantTaskRefusal = {
 function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
   if (plan === null) {
     return MISSING;
+  }
+
+  if (!plan.task.runsAgain) {
+    return RUNS_ONCE;
   }
 
   if (plan.task.operations.length === 0) {
