@@ -250,7 +250,7 @@ test('it makes a file only its owner reads, with nothing beside it', async () =>
   });
 });
 
-test('it writes a message you forgot before the export as a gap with none of its words', async () => {
+test('it writes a message you forgot once a turn read it as a gap with none of its words', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();
 
@@ -259,6 +259,17 @@ test('it writes a message you forgot before the export as a gap with none of its
   });
 
   invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+  // The turn has looked up what it remembers about the message.
+  await waitFor(async () => {
+    const activity = await nixie.you.act('kernel.activity', { newestFirst: true });
+
+    invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
+
+    expect(activity.value.records).toContainEqual(
+      expect.objectContaining({ operation: 'memory.context' }),
+    );
+  });
 
   await nixie.you.act('conversation.forget', { messageID: posted.value.messageID });
   await ctx.exportLog(nixie);
