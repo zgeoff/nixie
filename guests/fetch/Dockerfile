@@ -3,13 +3,13 @@
 # a FROM that names its image with a variable, so each FROM writes out the Bun version in
 # .bun-version.
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun build guests/fetch/src/main.ts --target bun --outfile /out/fetch.js
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 COPY --from=build /out/fetch.js /app/fetch.js
 USER bun
 ENTRYPOINT ["/usr/local/bin/bun", "/app/fetch.js"]

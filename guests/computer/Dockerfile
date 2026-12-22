@@ -23,7 +23,7 @@
 # `screen` account, Chromium as `chrome`, and the terminal and every command as `terminal`. The ids
 # below must match desktop-layout.ts, and a test checks that they do.
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts \
@@ -31,7 +31,7 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && bun build guests/computer/src/shell/bridge-main.ts --target bun --outfile /out/bridge.js \
   && cp -rL guests/computer/node_modules/playwright-core /out/playwright-core
 
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git curl ca-certificates python3 jq unzip iproute2 util-linux procps xvfb openbox xterm x11vnc xdotool x11-utils scrot ffmpeg imagemagick \
