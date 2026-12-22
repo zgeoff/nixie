@@ -69,7 +69,6 @@ async function setupTest() {
     },
     helper: helperCapability,
 
-    // Kills nixie where the test calls it, and starts the next one on the same store.
     crash: async () => {
       const next = createParts();
 

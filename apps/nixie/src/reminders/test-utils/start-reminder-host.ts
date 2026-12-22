@@ -21,7 +21,6 @@ interface JobLine {
   readonly fires: number;
 }
 
-// What a test reads back: each timer and each job.
 export interface ReminderHostState {
   readonly timers: readonly TimerLine[];
   readonly jobs: readonly JobLine[];
