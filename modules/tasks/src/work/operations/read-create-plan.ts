@@ -6,7 +6,6 @@ import { pickStartLimits } from '../../limits/pick-start-limits.ts';
 import { refuseUnknownTools } from '../../operations/refuse-unknown-tools.ts';
 import type { unknownToolsRefusal } from '../../operations/refuse-unknown-tools.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
-import { findEventText } from '../../state/find-event-text.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
@@ -14,6 +13,7 @@ import { pickTaskChoice } from '../choice/pick-task-choice.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { readTaskTools } from '../read-task-tools.ts';
+import { readNamedTask } from '../state/read-named-task.ts';
 import type { TaskAction, TaskParts } from '../types.ts';
 import type { nameTakenRefusal, overLimitRefusal } from './create-refusal.ts';
 
@@ -88,31 +88,6 @@ export async function readCreatePlan(
   return named === null
     ? { kind: 'new', actions: choice.actions }
     : { kind: 'repeat', task: named.task };
-}
-
-interface NamedTask {
-  readonly task: TaskItemRow;
-  readonly brief: string | null;
-}
-
-// The task that has not ended and has exactly this name, or null.
-async function readNamedTask(tx: ReadTx<TasksScope>, name: string): Promise<NamedTask | null> {
-  const open = await tx.db
-    .selectFrom('tasks_tasks')
-    .selectAll()
-    .where('state', '=', 'open')
-    .orderBy('created_at_ms')
-    .execute();
-
-  const payloads = await tx.readPayloads(open.map((task) => task.created_event_id));
-
-  const task = open.find(
-    (one) => findEventText(payloads.get(one.created_event_id), 'name') === name,
-  );
-
-  return task === undefined
-    ? null
-    : { task, brief: findEventText(payloads.get(task.created_event_id), 'brief') };
 }
 
 // A refusal outlives a forget of the task it names, so it never holds the task's name.

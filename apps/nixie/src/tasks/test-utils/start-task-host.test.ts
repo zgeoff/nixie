@@ -115,6 +115,22 @@ test('it checks a new wait of a task against the tools the task was given, befor
   });
 });
 
+test('it shows the tools a task has on the card that sets its wait again', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+
+  await ctx.attempt('tasks.create', { ...sow, actions: ['yard_plant'] });
+  await ctx.answer('approve');
+  await ctx.attempt('tasks.create', sow);
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: { fields: expect.arrayContaining([{ label: 'Tools', value: 'yard.plant' }]) },
+  });
+});
+
 test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
   const ctx = await startTaskHost();
 

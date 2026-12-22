@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ApplyTx, Operation, WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
@@ -16,6 +16,7 @@ import { readTaskTools } from '../read-task-tools.ts';
 import { writeBrief } from '../runs/write-brief.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
 import { writeThreadOpened } from '../runs/write-thread-opened.ts';
+import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskAction, TaskParts } from '../types.ts';
@@ -62,12 +63,12 @@ export function buildCreateTask(
       return plan.kind === 'refused' || plan.kind === 'invalid' ? plan : undefined;
     },
     impact: () => CHANGES_TASKS,
-    describe: (input) => ({
+    describe: async (input, tx) => ({
       sentence: input.ongoing === true ? 'Create an ongoing task' : 'Create a task',
       fields: [
         { label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } },
         { label: 'Brief', value: input.brief, edit: { path: ['brief'], kind: 'text' } },
-        { label: 'Tools', value: input.actions?.join(', ') ?? 'Everything a task may use' },
+        { label: 'Tools', value: await readToolsShown(tx, input) },
         ...(input.when === undefined
           ? []
           : [
@@ -113,6 +114,16 @@ export function buildCreateTask(
       } as const);
     },
   };
+}
+
+// The tools the task will have. A create that repeats a task leaves it the ones it was given.
+async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): Promise<string> {
+  const named = await readNamedTask(tx, input.name);
+
+  const actions =
+    named?.brief === input.brief ? parseActions(named.task.actions) : (input.actions ?? null);
+
+  return actions?.join(', ') ?? 'Everything a task may use';
 }
 
 async function writeCreated(
