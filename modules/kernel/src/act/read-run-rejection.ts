@@ -13,8 +13,8 @@ export interface RunRejection {
   readonly byActorID: string;
 }
 
-// The latest question about the same call that the user rejected in the run, or null. A question
-// about a send is about that attempt, so it says nothing of the call.
+// The latest question about the same call that the user rejected in the stretch of work, or null. A
+// question about a send is about that attempt, so it says nothing of the call.
 export async function readRunRejection(
   ktx: KernelWriteTx,
   query: RunRejectionQuery,

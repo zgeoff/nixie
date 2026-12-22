@@ -17,14 +17,14 @@ export interface RulingOutcome {
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
   readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
 
-  // The run that asks, or null for work with none.
+  // The stretch of work that asks, or null for work with no end.
   readonly run: SubjectRef | null;
   readonly inputDigest: string;
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
 // answers it, it expires, or its cause stops. An operation with secret input fails instead, and a
-// call the user already rejected in this run is rejected again with no question.
+// call the user already rejected in this stretch of work is rejected again with no question.
 export function writeRulingOutcome(
   deps: ActDeps,
   ktx: KernelWriteTx,
