@@ -35,9 +35,16 @@ function renderLimitReason(reached: ReachedLimit): string {
 }
 
 function renderWayOn(meter: LimitMeter): string {
-  return meter === 'unpriced'
-    ? 'It keeps its work. Once the model has a price in the model settings, the owner can raise its ' +
-        'limits to let it go on. Without one, each raise lets it send only one more request. Or stop ' +
-        'the task and create it again with no dollar limit.'
-    : 'It keeps its work, and goes on only when the owner raises its limits.';
+  return match(meter)
+    .with(
+      'unpriced',
+      () =>
+        'It keeps its work. Once the model has a price in the model settings, the owner can raise its limits to let it go on. Without one, each raise lets it send only one more request. Or stop the task and create it again with no dollar limit.',
+    )
+    .with(
+      'turns',
+      'dollars',
+      () => 'It keeps its work, and goes on only when the owner raises its limits.',
+    )
+    .exhaustive();
 }
