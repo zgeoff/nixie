@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { buildCheckClient } from './build-check-client.ts';
 import { collectClientFailures } from './collect-client-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
@@ -49,29 +50,30 @@ async function runPreviewCheck(url: string): Promise<number> {
 
 // The command a person runs for a code, on the container that is up.
 function readPreviewCode(): string {
-  const printed = Bun.spawnSync(
-    [
-      'docker',
-      'compose',
-      '--file',
-      composePath,
-      'exec',
-      '-T',
-      'nixie',
-      '/app/preview/run-preview.sh',
-      'enrol-code',
-    ],
-    { stderr: 'pipe' },
-  );
+  const printed = runCompose(['exec', '-T', 'nixie', '/app/preview/run-preview.sh', 'enrol-code']);
 
   return parseOperatorCode(printed.stdout.toString() + printed.stderr.toString());
 }
 
-if (import.meta.main) {
-  // the port that preview/compose.yaml publishes
-  const port = process.env['NIXIE_PREVIEW_PORT'] ?? '8080';
+// The address and port that Docker publishes the running preview on, whatever the settings now are.
+function readPreviewURL(): string {
+  const printed = runCompose(['port', 'proxy', '8080']);
+  const address = printed.stdout.toString().trim();
 
-  const exitCode = await runPreviewCheck(`http://127.0.0.1:${port}`);
+  invariant(
+    printed.exitCode === 0 && address !== '',
+    `no preview is running: ${printed.stderr.toString().trim()}. Run docker compose up --build --wait in preview/ first`,
+  );
+
+  return `http://${address}`;
+}
+
+function runCompose(args: readonly string[]) {
+  return Bun.spawnSync(['docker', 'compose', '--file', composePath, ...args], { stderr: 'pipe' });
+}
+
+if (import.meta.main) {
+  const exitCode = await runPreviewCheck(readPreviewURL());
 
   process.exit(exitCode);
 }
