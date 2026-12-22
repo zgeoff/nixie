@@ -3,7 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
-import { hasOnlyRefusals } from '../../sends/has-only-refusals.ts';
+import { sendClearSchemas } from '../../sends/sends-projection.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
 import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
@@ -254,6 +254,7 @@ interface PageParts {
   readonly reads: ReadonlyMap<string, readonly ReadRow[]>;
   readonly settled: ReadonlyMap<string, EventEnvelope>;
   readonly sends: ReadonlyMap<string, readonly SendRow[]>;
+  readonly outcomes: ReadonlyMap<string, EventEnvelope>;
   readonly summaries: ReadonlyMap<string, PayloadRead>;
 }
 
@@ -282,6 +283,12 @@ async function readPageParts(
   const reads = await readReadRows(ktx, actionIDs);
   const settled = await context.log.readEnvelopes(ktx.tx, settledIDs);
   const sends = await readSendRows(ktx, actionIDs);
+
+  const outcomes = await context.log.readEnvelopes(
+    ktx.tx,
+    sends.map((send) => send.outcome_event_id).filter((id) => id !== null),
+  );
+
   const summaries = await context.log.readPayloads(ktx.tx, describedIDs);
 
   return {
@@ -290,6 +297,7 @@ async function readPageParts(
     reads: Map.groupBy(reads, (row) => row.action_id),
     settled,
     sends: Map.groupBy(sends, (row) => row.action_id),
+    outcomes,
     summaries,
   };
 }
@@ -318,7 +326,7 @@ function readReadRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
 function readSendRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
   return ktx.db
     .selectFrom('kernel_sends')
-    .select(['action_id', 'send_id', 'state', 'attempts', 'refused_count'])
+    .select(['action_id', 'send_id', 'state', 'outcome_event_id'])
     .where('action_id', 'in', actionIDs)
     .orderBy('action_id')
     .orderBy('send_id')
@@ -362,7 +370,8 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
     sends: sends.map((send) => ({
       sendID: toTagged<SendID>(send.send_id),
       state: send.state,
-      hasOnlyRefusals: hasOnlyRefusals(send),
+      mayHaveGone:
+        send.outcome_event_id !== null && isMaybeGone(parts.outcomes.get(send.outcome_event_id)),
     })),
   };
 }
@@ -394,4 +403,11 @@ function parseRulingReason(read: PayloadRead | undefined): StoredReason {
     })
     .with({ kind: 'erased' }, () => ({ kind: 'erased' as const }))
     .otherwise(() => ({ kind: 'unreadable' as const }));
+}
+
+function isMaybeGone(outcome: EventEnvelope | undefined): boolean {
+  return (
+    outcome !== undefined &&
+    sendClearSchemas['kernel.send-outcome'].parse(outcome.clear).mayHaveGone === true
+  );
 }

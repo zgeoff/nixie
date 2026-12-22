@@ -112,7 +112,7 @@ test.each([
 ] as const)('it shows a %s send as %s', (state, outcome) => {
   const facts = buildMockActionRecordFacts({
     state: 'sending',
-    sends: [{ sendID: toTagged<SendID>('s-1'), state, hasOnlyRefusals: true }],
+    sends: [{ sendID: toTagged<SendID>('s-1'), state, mayHaveGone: false }],
   });
 
   const sends: unknown = buildActionRecord(facts).sends;
@@ -120,10 +120,10 @@ test.each([
   expect(sends).toStrictEqual([{ sendID: 's-1', outcome, sources: [] }]);
 });
 
-test('it says that an abandoned send may have gone when an attempt was not plainly refused', () => {
+test('it says that an abandoned send may have gone when its outcome says so', () => {
   const facts = buildMockActionRecordFacts({
     state: 'sent',
-    sends: [{ sendID: toTagged<SendID>('s-1'), state: 'abandoned', hasOnlyRefusals: false }],
+    sends: [{ sendID: toTagged<SendID>('s-1'), state: 'abandoned', mayHaveGone: true }],
   });
 
   const sends: unknown = buildActionRecord(facts).sends;

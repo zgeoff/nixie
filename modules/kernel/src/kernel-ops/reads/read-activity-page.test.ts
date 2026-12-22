@@ -5,8 +5,10 @@ import { done } from '../../authoring/done.ts';
 import { refuse } from '../../authoring/refuse.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { seedUnmarkedAbandonedSend } from '../../sends/test-utils/seed-unmarked-abandoned-send.ts';
 import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
 import type { ActivityRequest } from '../../types.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
@@ -80,7 +82,10 @@ async function setupTest() {
     send: {
       intent: z.object({ to: z.string() }),
       retry: { kind: 'never' },
-      attempt: () => Promise.resolve({ receipt: 'stamped at the Leith office' }),
+      attempt: (intent) =>
+        intent.to === 'lost@example.test'
+          ? Promise.reject(new Error('the post office never answered'))
+          : Promise.resolve({ receipt: 'stamped at the Leith office' }),
       record: () => Promise.resolve(),
     },
   });
@@ -131,6 +136,10 @@ async function setupTest() {
     ],
   });
 
+  const kernelContext = testKernelContexts.get(host);
+
+  invariant(kernelContext !== undefined, 'a test host holds its kernel context');
+
   const view = host.capability(undefined, { inspection: true });
 
   const as = (actorID: string, cause: readonly SubjectRef[] = []) =>
@@ -142,6 +151,7 @@ async function setupTest() {
 
   return {
     host,
+    kernelContext,
     view,
     as,
     lend: async (title: string, reader: string, note?: string) => {
@@ -179,6 +189,17 @@ async function setupTest() {
       const records = page.value.records.map((record) => record.summary?.sentence ?? null);
 
       return { ...page.value, records };
+    },
+    postBook: (to: string) =>
+      host.capability().act('shelf.post', { to }, { waitForOutcomeMs: 5000 }),
+
+    // The sends of each record on one page the inspection view reads.
+    readSends: async () => {
+      const page = await view.act('kernel.activity', {});
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records.flatMap((record) => record.sends);
     },
     readOperationsAs: async (actorID: string, query: string) => {
       const page = await as(actorID).act('kernel.activity', { query });
@@ -635,4 +656,46 @@ test.each([
   const page = await ctx.view.actByName('kernel.activity', { query });
 
   expect(page.kind).toBe('invalid');
+});
+
+test('it says that a send you dropped after a lost attempt may have gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postBook('lost@example.test');
+
+  const listed = await ctx.host.capability().act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+  const [question] = listed.value;
+
+  invariant(question !== undefined, 'a question is open');
+
+  await ctx.host.capability().act('kernel.answer', {
+    questionID: question.id,
+    choice: 'drop',
+    seenDescriptionVersion: null,
+  });
+
+  const sends: unknown = await ctx.readSends();
+
+  expect(sends).toStrictEqual([
+    { sendID: expect.any(String), outcome: 'abandoned', mayHaveGone: true, sources: [] },
+  ]);
+});
+
+test('it reads an abandoned send whose older outcome event says nothing of a lost attempt as before', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postBook('lost@example.test');
+
+  const [lost] = await ctx.readSends();
+
+  invariant(lost !== undefined, 'the send is listed');
+
+  await seedUnmarkedAbandonedSend(ctx.kernelContext, lost.sendID);
+
+  const sends: unknown = await ctx.readSends();
+
+  expect(sends).toStrictEqual([{ sendID: lost.sendID, outcome: 'abandoned', sources: [] }]);
 });

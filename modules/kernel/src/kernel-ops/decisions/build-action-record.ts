@@ -24,8 +24,8 @@ interface SendFact {
   readonly sendID: SendID;
   readonly state: SendState;
 
-  // Whether no attempt started, or each one was refused.
-  readonly hasOnlyRefusals: boolean;
+  // What the send's outcome event says. An event from before the field says nothing, so it is false.
+  readonly mayHaveGone: boolean;
 }
 
 export interface ActionRecordFacts {
@@ -72,7 +72,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
     sends: facts.sends.map((send) => ({
       sendID: send.sendID,
       outcome: pickSendOutcome(send.state),
-      ...(send.state === 'abandoned' && !send.hasOnlyRefusals ? { mayHaveGone: true } : {}),
+      ...(send.mayHaveGone ? { mayHaveGone: true } : {}),
       sources: [],
     })),
   };
