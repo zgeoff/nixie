@@ -14,6 +14,7 @@
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
     "@heynixie/search": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

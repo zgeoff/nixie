@@ -1,3 +1,4 @@
+import { field } from '@heynixie/kernel';
 import type { ActionResult } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { PastedSpan } from '../types.ts';
@@ -9,11 +10,14 @@ const span: z.ZodType<PastedSpan> = z.object({
   source: z.enum(['pasted', 'dropped']),
 });
 
+const storedFiles = z.array(field.file());
+
 // Words from the user, a feature or another thread.
 export const text = createMessageType({
   value: z.object({
     text: z.string(),
     pasted: z.array(span).exactOptional(),
+    fileIDs: storedFiles.exactOptional(),
     session: z.string().exactOptional(),
     zone: z.string().exactOptional(),
   }),

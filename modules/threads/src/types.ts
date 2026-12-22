@@ -13,7 +13,7 @@ import type {
 } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { typeKey } from './messages/type-key.ts';
-import type { Said, Text } from './messages/types.ts';
+import type { FileRefusal, Said, Text } from './messages/types.ts';
 import type { ForgetMessage, ReadRecord } from './record/types.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -117,7 +117,8 @@ export type Delivered =
       readonly isRepeat?: true;
     }
   | { readonly kind: 'ended' }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'unknown' }
+  | FileRefusal;
 
 export type ThreadState = 'open' | 'resting' | 'ended';
 
@@ -126,7 +127,14 @@ export interface ThreadView {
   readonly state: ThreadState;
 }
 
-export type { PastedSpan, Said, Text } from './messages/types.ts';
+export type {
+  FileRefusal,
+  GiveFiles,
+  GivenFiles,
+  PastedSpan,
+  Said,
+  Text,
+} from './messages/types.ts';
 
 export type MessageTypes = Readonly<Record<string, AnyMessageType>>;
 

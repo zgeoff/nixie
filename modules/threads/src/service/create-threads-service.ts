@@ -6,11 +6,13 @@ import type {
   Scope,
   Service,
   WiredRead,
+  WiredTx,
   Worker,
   WriteTx,
 } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { text } from '../messages/own-types.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
@@ -50,9 +52,18 @@ import { writeFiring } from '../triggers/write-firing.ts';
 import { writeWaitSet } from '../triggers/write-wait-set.ts';
 import { writeWaitStopped } from '../triggers/write-wait-stopped.ts';
 import { writeWaitsChecked } from '../triggers/write-waits-checked.ts';
-import type { AnyMessageType, ThreadsScope, ThreadsTables, TriggerListing } from '../types.ts';
+import type {
+  AnyMessageType,
+  FileRefusal,
+  GiveFiles,
+  GivenFiles,
+  ThreadsScope,
+  ThreadsTables,
+  TriggerListing,
+} from '../types.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 import type { ThreadsPorts } from './attach-key.ts';
+import { collectFileTypes } from './collect-file-types.ts';
 import { collectMessageTypes } from './collect-message-types.ts';
 import { findUsesIssue } from './find-uses-issue.ts';
 
@@ -80,6 +91,10 @@ export interface ThreadsOptions {
   // Offers threads.read, which reads the record and searches it, and needs search.create() in the
   // plan. Left out, nothing reads the record but the user's own view.
   readonly isRecordSearchable?: true;
+
+  // Opens the files a message names to the thread that gets it. Left out, a text that names a file
+  // is refused, and start refuses a feature's message type that marks one.
+  readonly giveFiles?: GiveFiles;
 }
 
 // The operations of a searchable record. A table names threads.read only when the service offers
@@ -148,8 +163,13 @@ export function createThreadsService(
   const failed = new Set<string>();
 
   // Every type installed, known once the service starts.
-  const known: { types: ReadonlyMap<string, AnyMessageType>; triggers: KnownTriggers } = {
+  const known: {
+    types: ReadonlyMap<string, AnyMessageType>;
+    fileTypes: ReadonlySet<string>;
+    triggers: KnownTriggers;
+  } = {
     types: new Map(),
+    fileTypes: new Set(),
     triggers: { offers: new Map(), waiters: new Map() },
   };
 
@@ -159,6 +179,9 @@ export function createThreadsService(
     userID: options.userID,
     isForUser: (type) => known.types.get(type)?.isForUser === true,
     wakeLimit: options.wakeLimit,
+    findFileSchema: (type) =>
+      known.fileTypes.has(type) ? (known.types.get(type)?.value ?? null) : null,
+    giveFiles: options.giveFiles ?? refuseTextFiles,
   };
 
   // A step that is running hears at once, once the end of its run has committed.
@@ -303,7 +326,7 @@ export function createThreadsService(
           );
     }),
     access: 'feature-code',
-    check: (uses) => findUsesIssue(uses, options.isKindNamed),
+    check: (uses) => findUsesIssue(uses, options.isKindNamed, options.giveFiles !== undefined),
 
     // Each trigger takes a row in the capabilities table, which says which kinds may wait for it.
     listRowNames: (uses) => [...collectTriggers(uses).offers.keys()],
@@ -311,6 +334,7 @@ export function createThreadsService(
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
       known.types = collectMessageTypes(uses);
+      known.fileTypes = collectFileTypes(known.types);
       known.triggers = collectTriggers(uses);
 
       // Operations and triggers share the capabilities table, so one name can't be both.
@@ -423,6 +447,14 @@ export function createThreadsService(
   const read = kit.operation(buildReadRecord(record));
 
   return { ...parts, owner: kit.feature({ operations: { 'threads.read': read }, projections }) };
+}
+
+// Stands in for a giveFiles the distribution leaves out. Start lets no type but text mark a file then.
+function refuseTextFiles(_wired: WiredTx, request: GivenFiles): Promise<FileRefusal | null> {
+  const [fileID] = text.value.parse(request.value).fileIDs ?? [];
+  const refusal: FileRefusal | null = fileID === undefined ? null : { kind: 'no-file', fileID };
+
+  return Promise.resolve(refusal);
 }
 
 // The runner's feature binding and options, read once the host has bound the use.
