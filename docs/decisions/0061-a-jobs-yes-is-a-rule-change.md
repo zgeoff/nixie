@@ -13,16 +13,17 @@ else. The question proposes these rule changes:
 
 - an exception that names the task, added to each ask rule that matches every action of a tool the
   task was given;
-- an allow rule that names the task, for each action that no rule covers.
+- one allow rule that names the task and lists each of those tools whose actions no rule covers.
 
-Each exception and each allow rule matches the task's own subject in the action's cause, which is
-the list of subjects that led to the action, as
-[decision 0065](0065-a-cause-is-a-list-of-subject-references.md) defines it. It also matches the
-`tasks.run` subject type that the cause of every task run holds. So it covers that task's runs and
-no other task, and nixie takes it back once the task ends. The yes never touches a deny rule, or a
-rule whose match depends on arguments, destinations, a price, what an action uses or a condition.
-Those rules keep deciding each action. Neither an exception nor an allow rule covers an action that
-reaches a place outside nixie, so an ask rule that you wrote still asks before such an action.
+Each exception and the allow rule match the task's own subject in the action's cause, which is the
+list of subjects that led to the action, as
+[decision 0065](0065-a-cause-is-a-list-of-subject-references.md) defines it. They also match the
+`tasks.run` subject type that the cause of every task run holds. So the yes covers that task's runs
+and no other task, and nixie takes back its rule changes once the task ends. The yes never touches a
+deny rule, or a rule whose match depends on arguments, destinations, a price, what an action uses or
+a condition. Those rules keep deciding each action. Neither an exception nor the allow rule covers
+an action that reaches a place outside nixie, so an ask rule that you wrote still asks before such
+an action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens
 access. The rules stay the one place that decides an action, as
@@ -41,5 +42,5 @@ access. The rules stay the one place that decides an action, as
 | Option                                        | Why not                                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------------------------ |
 | an approval of the task's own, outside rules  | It would be a second place that decides an action, which the rules page never shows. |
-| a table of grants that each task owns         | It would be a store beside the rules, with rows to move on every redefinition.       |
+| a table of grants that each task owns         | It would be a store beside the rules, with rows to clear when the task ends.         |
 | asking at each task run until a rule is added | The task would never run in the background, which the vision asks for.               |

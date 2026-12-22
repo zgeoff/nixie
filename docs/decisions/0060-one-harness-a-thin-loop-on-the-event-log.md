@@ -13,8 +13,8 @@ time, which the threads service starts when a message or a time wakes the thread
 sends each request and reads the provider's response. The guest keeps no turn state between
 requests. After a crash, the host can resume a turn from the log. It asks for each cut tool call
 again under the call's key, as [decision 0068](0068-an-action-runs-once-under-its-callers-key.md)
-describes, so an action that ran gives its result and never runs twice. Each harness is an adapter
-that implements the agent layer's harness contract, and the model APIs it reaches are its settings.
+describes, so an action that changed something never runs twice. Each harness is an adapter that
+implements the agent layer's harness contract, and the model APIs it reaches are its settings.
 
 See
 [event log storage and replay](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/event-log.md).
