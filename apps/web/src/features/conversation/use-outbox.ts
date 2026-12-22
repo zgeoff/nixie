@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { runRead } from '../../system/act/run-read.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { buildPostInput } from './build-post-input.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 
 export interface OutboxEntry {
   readonly clientMessageID: string;
   readonly text: string;
+
+  // where the device was and what its clock said when the owner sent the message
+  readonly zone: string;
+  readonly writtenAtMs: number;
   readonly status: 'sending' | 'sent' | 'failed' | 'refused' | 'unknown';
   readonly failures: number;
 
@@ -61,10 +66,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     update(entry.clientMessageID, { status: 'sending' });
 
     try {
-      const sent = await runRead(nixie, 'conversation.post', {
-        text: entry.text,
-        key: entry.clientMessageID,
-      });
+      const sent = await runRead(nixie, 'conversation.post', buildPostInput(entry));
 
       update(entry.clientMessageID, { status: 'sent', messageID: sent.messageID });
       setSentMessageID(sent.messageID);
@@ -172,6 +174,8 @@ export function useOutbox(onSignedOut: () => void): Outbox {
       const entry: OutboxEntry = {
         clientMessageID: crypto.randomUUID(),
         text,
+        zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+        writtenAtMs: nixie.now(),
         status: 'sending',
         failures: 0,
       };
