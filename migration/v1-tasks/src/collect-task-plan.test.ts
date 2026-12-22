@@ -697,6 +697,11 @@ test.each([
     ['a message starting it between runs, since only an ongoing v2 task takes one'],
   ],
   ['wakeable on a task that keeps its context', { wakeable: true, context: 'continuing' }, []],
+  [
+    'no wakes on a task that keeps its context',
+    { wakeable: false, context: 'continuing' },
+    ['holding a message for its next run, since a message can start an ongoing v2 task at once'],
+  ],
   ['step', { step: { file: 'gauge.ts', api: 1 } }, ['the step file gauge.ts, which v2 never runs']],
   [
     'destinations',
@@ -716,6 +721,11 @@ test.each([
     ['sending no report, since every v2 task reports to the conversation'],
   ],
   [
+    'a report that waits',
+    { report: 'next_turn' },
+    ['holding its report for the next turn, since a v2 report wakes the conversation'],
+  ],
+  [
     'reportShape',
     { reportShape: { fields: { height: { type: 'number' } } } },
     ['the fields its report must hold, since a v2 report is plain text'],
@@ -729,7 +739,6 @@ test.each([
       step: null,
       destinations: [],
       connections: {},
-      report: 'next_turn',
       reportShape: null,
     },
     [],
