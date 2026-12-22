@@ -144,7 +144,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       inspection: grant.inspection,
       presence,
 
-      // The log keeps no page of a live view, and a view changes nothing, so a repeat reads it again.
+      // The log keeps no page of a live view, and a repeat of one does no harm, so it runs again.
       once: offered?.storesResult === false ? null : (options.once ?? null),
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
