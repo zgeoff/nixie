@@ -46,11 +46,13 @@ const raised = threads.messages.type({
   formatWords: () => 'The owner raised your limits. Go on with the work.',
 });
 
-// What the run goes without, each in words of its own.
+// What the run goes without, each in words of its own. It reads as news, which a turn tells before any
+// message, so the run knows it before its work even when a message opened the run.
 const toolGone = threads.messages.type({
   isForThread: true,
+  pickShownAs: () => 'events',
   value: goneActions,
-  formatWords: (shown) => shown.actions.map((action) => `${action}.`).join('\n'),
+  formatWords: (shown) => shown.actions.map((action) => `${action}.`).join(' '),
 });
 
 const said = threads.messages.type({

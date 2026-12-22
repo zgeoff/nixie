@@ -975,8 +975,8 @@ test('it starts an ongoing task whose tool nixie no longer has, and says so', as
   await ctx.pass(3_600_000);
 
   expect(ctx.readTaskInputs('Peas')).toStrictEqual([
+    expect.stringContaining('yard.plant is gone: nixie no longer has it.'),
     expect.stringContaining('Count peas.'),
     expect.any(String),
-    expect.stringContaining('yard.plant is gone: nixie no longer has it.'),
   ]);
 });
