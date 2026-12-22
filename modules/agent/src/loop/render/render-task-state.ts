@@ -1,6 +1,6 @@
 import type { ActionResult } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
-import { CUT_ACTION_TEXT, FORGOTTEN_ACTION_TEXT } from '../constants.ts';
+import { P, match } from 'ts-pattern';
+import { CUT_ACTION_TEXT, LOST_RESULT_TEXTS } from '../constants.ts';
 
 // v1's family for an action that waits for the user's answer. Its other families had proposals of
 // their own, and here the user is asked only about actions.
@@ -59,9 +59,29 @@ function renderProposalState(action: KeptAction, owner: string): string | null {
       .with({ kind: 'expired' }, () => 'lapsed with no answer, so do not act on it')
       .with({ kind: 'withdrawn' }, () => 'withdrawn, so do not act on it')
 
-      // A forget took the record of the action, and with it whether the user approved.
-      .with({ kind: 'failed', reason: FORGOTTEN_ACTION_TEXT }, () => null)
-      .otherwise(() => (action.questionShortID === null ? null : `approved by ${owner}`))
+      // The result is gone, and with it whether the user approved.
+      .with({ kind: 'failed', reason: P.union(...LOST_RESULT_TEXTS) }, () => null)
+
+      // A question closes with a result of its own unless the user approved, so each of these came
+      // after a yes.
+      .with(
+        { kind: 'done' },
+        { kind: 'refused' },
+        { kind: 'denied' },
+        { kind: 'sending' },
+        { kind: 'sent' },
+        { kind: 'revoked' },
+        { kind: 'failed' },
+        () => (action.questionShortID === null ? null : `approved by ${owner}`),
+      )
+      .with(
+        { kind: 'invalid' },
+        { kind: 'unreachable' },
+        { kind: 'stopped' },
+        { kind: 'diverged' },
+        () => null,
+      )
+      .exhaustive()
   );
 }
 

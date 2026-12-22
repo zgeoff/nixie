@@ -77,3 +77,39 @@ test("it renders each proposal and action in v1's words, and claims no approval 
 test('it renders nothing for a turn that never acted', () => {
   expect(renderTaskState([], 'Rowan')).toBeNull();
 });
+
+test.each([
+  { result: { kind: 'stopped', hasBegun: false } },
+  {
+    result: {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason:
+        'the result of this action expired: it is old enough that it was removed, which is no error',
+    },
+  },
+  {
+    result: {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason: 'nixie keeps no result of this action',
+    },
+  },
+] satisfies readonly { result: ActionResult }[])(
+  'it claims no approval when $result.kind leaves the answer unknown',
+  (row) => {
+    const text = renderTaskState(
+      [
+        {
+          operation: 'garden.dig',
+          result: row.result,
+          shortID: 'act_h5j7',
+          questionShortID: 'h5j7',
+        },
+      ],
+      'Rowan',
+    );
+
+    expect(text ?? '').not.toContain('approved');
+  },
+);
