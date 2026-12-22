@@ -257,7 +257,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Starts the conversation fresh: the next turn knows nothing of what came before, apart from memories. Every message stays, and nothing is erased.
+  // Starts the conversation fresh: the next turn has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.
   // effects: conversation.start-fresh
   readonly 'conversation.start-fresh': {
     readonly input: Readonly<Record<string, never>>;

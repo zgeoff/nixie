@@ -9,7 +9,7 @@ import type { ChatThread } from './types.ts';
 export function buildChatStartFresh(kit: ChatKit, chat: ChatThread) {
   return kit.operation({
     description:
-      'Starts the conversation fresh: the next turn knows nothing of what came before, apart from memories. Every message stays, and nothing is erased.',
+      'Starts the conversation fresh: the next turn has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.',
     input: z.strictObject({}),
     output: z.object({ kind: z.literal('started') }),
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),

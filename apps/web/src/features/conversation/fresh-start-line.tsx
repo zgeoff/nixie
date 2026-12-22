@@ -18,7 +18,7 @@ const line = css({
 });
 
 // Where the user started the conversation fresh, drawn across the list. The assistant's turns below
-// it know nothing of the messages above.
+// it start without the messages above.
 export function FreshStartLine(props: FreshStartLineProps): ReactNode {
   return (
     <li>
