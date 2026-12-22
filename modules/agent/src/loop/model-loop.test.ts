@@ -696,8 +696,59 @@ test('it rebuilds the transcript for a request refused for its size and answers 
   });
 });
 
+test('it reads the context again for a rebuilt transcript, which holds that copy alone', async () => {
+  let reads = 0;
+
+  const ctx = await setupTest({
+    context: [
+      () => {
+        reads += 1;
+
+        return Promise.resolve([{ title: 'Memory', text: `Read ${String(reads)}.`, sources: [] }]);
+      },
+    ],
+  });
+
+  ctx.script(
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    { text: 'It opens at eight.' },
+  );
+
+  await ctx.say('When does the market open?');
+  await ctx.runWork();
+
+  expect(ctx.requests[1]?.messages).toStrictEqual([
+    { role: 'user', text: expect.stringContaining('Your context was rebuilt') },
+    { role: 'user', text: expect.stringContaining('## Memory\n\nRead 2.') },
+    { role: 'user', text: expect.stringContaining('When does the market open?') },
+  ]);
+});
+
+test('it carries up to 30,000 tokens of recent messages into the transcript a forget rebuilds', async () => {
+  const ctx = await setupTest();
+
+  const long = 'a row of beans, '.repeat(5500);
+
+  ctx.script({ text: 'Noted.' }, { text: 'Noted too.' }, { text: 'Done.' });
+
+  await ctx.say(`Plant these: ${long}`);
+  await ctx.runWork();
+
+  const secret = await ctx.say('My locker code is QX7ZK.');
+
+  await ctx.runWork();
+  await ctx.forgetMessage(secret);
+  await ctx.say('Carry on.');
+  await ctx.runWork();
+
+  expect(ctx.requests[2]?.messages[0]).toStrictEqual({
+    role: 'user',
+    text: expect.stringContaining(`Plant these: ${long}`),
+  });
+});
+
 test('it carries every message of the open turn whole into a rebuilt transcript, past the budget for recent messages', async () => {
-  const ctx = await setupTest({ settings: { recentTokens: 10 } });
+  const ctx = await setupTest({ settings: { rebuildTokens: 10 } });
 
   const long = `Plant these: ${'a row of beans, '.repeat(40)}the end.`;
 

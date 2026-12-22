@@ -40,6 +40,7 @@ export const DEFAULT_LOOP_SETTINGS = {
   headsUp: 0.7,
   summaryTokens: 2000,
   recentTokens: 20_000,
+  rebuildTokens: 30_000,
   maxRequestsPerTurn: 100,
   unansweredLimit: 3,
   retryDelayMs: 30_000,

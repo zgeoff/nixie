@@ -133,7 +133,7 @@ test('it leaves calls, results and forgotten messages out of the recent messages
   expect(picked).toStrictEqual({ shown: ['summary'], recent: ['answer-2'] });
 });
 
-test("it picks a renewal, the newest summary before it, the open turn's start and what came after", () => {
+test("it picks a renewal, the newest summary before it, the open turn's messages and what came after", () => {
   const ctx = setupTest();
 
   const picked = ctx.pick({
@@ -150,7 +150,7 @@ test("it picks a renewal, the newest summary before it, the open turn's start an
   });
 
   expect(picked).toStrictEqual({
-    shown: ['summary-2', 'input-2', 'context-2', 'renewal', 'answer-2'],
+    shown: ['summary-2', 'input-2', 'renewal', 'answer-2'],
     recent: [],
   });
 });

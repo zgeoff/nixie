@@ -1,6 +1,7 @@
 import type { FailureKind } from '../../types.ts';
 import type { CallRef, LoopRecord, RenewalReason, RequestPurpose } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
+import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 
@@ -58,7 +59,7 @@ export interface StepFacts {
     | 'maxRetryDelayMs'
   >;
 
-  // Whether any context reader is wired, so a turn reads its context once before its request.
+  // Whether any context reader is wired, so the turn reads context for its messages before a request.
   readonly hasContext: boolean;
   readonly hasHeadsUp: boolean;
   readonly keepsRetrying: boolean;
@@ -413,8 +414,7 @@ function pickRequestStep(
     return { kind: 'renew', turnID, reason: 'overflow' };
   }
 
-  // A turn that only woke reads no context, so the model gets nothing it didn't ask for.
-  if (facts.hasContext && !isWakeTurn(turn) && !turn.some((record) => record.kind === 'context')) {
+  if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {
     return { kind: 'context', turnID };
   }
 
@@ -515,8 +515,4 @@ function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | nu
   );
 
   return isUsed ? null : messageID;
-}
-
-function isWakeTurn(turn: readonly LoopRecord[]): boolean {
-  return turn.every((record) => record.kind !== 'input' || record.wake);
 }

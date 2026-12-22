@@ -180,6 +180,33 @@ test('it reads the context once before the first request when a reader is wired'
   ]);
 });
 
+test('it reads the context again for a message that joined the turn, and for a rebuilt transcript', () => {
+  const ctx = setupTest(true);
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+
+  const joined = ctx.build(
+    ctx.input(),
+    context,
+    ctx.started(),
+    ctx.calls('r-1', ['c-1']),
+    ctx.ended('c-1'),
+    ctx.input(),
+  );
+
+  const rebuilt = ctx.build(ctx.input(), context, ctx.renewed('forget'));
+  const reread = ctx.build(ctx.input(), context, ctx.renewed('forget'), context);
+
+  expect([
+    pickStep(joined, ctx.facts),
+    pickStep(rebuilt, ctx.facts),
+    pickStep(reread, ctx.facts),
+  ]).toStrictEqual([
+    { kind: 'context', turnID: 't-1' },
+    { kind: 'context', turnID: 't-1' },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
+});
+
 test('it ends a request that a killed round left open as interrupted before anything else, with its start time', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.input(), ctx.started());

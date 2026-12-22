@@ -71,6 +71,9 @@ export interface LoopSettings {
   // The summary's token target, and how many tokens of recent exchanges follow it word for word.
   readonly summaryTokens: number;
   readonly recentTokens: number;
+
+  // How many tokens of the recent messages a rebuilt transcript opens with, such as after a forget.
+  readonly rebuildTokens: number;
   readonly maxRequestsPerTurn: number;
 
   // How many failed or interrupted requests in a row end the turn as failed. A thread that keeps

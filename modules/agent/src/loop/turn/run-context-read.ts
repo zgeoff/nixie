@@ -4,14 +4,16 @@ import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { collectGivenSources } from './collect-given-sources.ts';
+import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
+import { collectOpenTurn } from './pick-step.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Asks each context reader once per turn. A reader that fails leaves a block that says so, so the
+// Asks each context reader once for each batch of messages the turn reads. A reader that fails leaves a block that says so, so the
 // model never takes a missing memory for an empty one.
 export async function runContextRead(run: StepRun, turnID: string): Promise<Moved> {
-  const text = await run.ctx.read((tx) => readTurnText(tx, run.records, turnID));
+  const text = await run.ctx.read((tx) => readUnmatchedText(tx, run.records));
 
   const opening = run.records.findLast(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
@@ -50,14 +52,12 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
   return 'continue';
 }
 
-async function readTurnText(
+async function readUnmatchedText(
   tx: ReadTx<LoopScope>,
   records: readonly LoopRecord[],
-  turnID: string,
 ): Promise<string> {
-  const inputs = records.filter(
-    (record) => record.kind === 'input' && record.turnID === turnID && !record.erased,
-  );
+  const turn = collectOpenTurn(records)?.records ?? [];
+  const inputs = collectUnmatchedInputs(turn).filter((record) => !record.erased);
 
   const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 

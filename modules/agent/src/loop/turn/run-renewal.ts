@@ -23,7 +23,7 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
     return 'recheck';
   }
 
-  const recent = pickRecentMessages(messages, end, run.runtime.settings.recentTokens);
+  const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
   const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
 
   await run.ctx.write(async (tx) => {
