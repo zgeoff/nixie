@@ -1,4 +1,5 @@
 import type { FaultPointArm, FaultPointArrival, ScriptedModel } from '@heynixie/testing';
+import { ignoreRejection } from '@zgeoff/std';
 import type { z } from 'zod';
 import type { controlRoutes } from './control-routes';
 
@@ -34,7 +35,8 @@ export async function runKeptReplyKill(
   ];
 
   dependencies.model.addReplies(...replies);
-  void killAtArrival(server);
+
+  ignoreRejection(killAtArrival(server), 'a nixie that exits first leaves nothing to kill');
 
   return replies.length;
 }

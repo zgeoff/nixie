@@ -5,6 +5,7 @@ import type { Logger } from '@heynixie/logger';
 import type { CaptureTag } from '@heynixie/wire/fetch';
 import type { ModelAPI, SpoolHeader, SpoolMiss } from '@heynixie/wire/gateway';
 import { formatSpoolFileName, parseSpoolFileName, sealSpoolBody } from '@heynixie/wire/gateway';
+import { ignoreRejection } from '@zgeoff/std';
 import type { CaptureConfig } from '../types';
 import { isRecord } from '../utils/is-record';
 
@@ -102,7 +103,7 @@ export async function createCaptureSpool(options: CaptureSpoolOptions): Promise<
 
     inflight.add(done.promise);
 
-    void (async () => {
+    const finish = async (): Promise<void> => {
       try {
         await work;
       } catch (error) {
@@ -111,7 +112,9 @@ export async function createCaptureSpool(options: CaptureSpoolOptions): Promise<
         inflight.delete(done.promise);
         done.resolve(undefined);
       }
-    })();
+    };
+
+    ignoreRejection(finish(), 'finish logs the failure of the work');
   };
 
   const writeMiss = async (
