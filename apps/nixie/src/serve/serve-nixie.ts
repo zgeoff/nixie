@@ -1,5 +1,4 @@
-import { realpath } from 'node:fs/promises';
-import { join, sep } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
 import type { HTTPTransport } from '../transport/types.ts';
 
@@ -66,20 +65,19 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
     });
   }
 
-  const folder = await readRealPath(webDir);
+  const path = normalize(join(webDir, pathname));
+  const asset = Bun.file(path);
+  const isInside = path.startsWith(join(webDir, sep)) && pathname !== '/';
+  const exists = isInside ? await asset.exists() : false;
 
-  const asset = folder === null || pathname === '/' ? null : await readWebFile(folder, pathname);
-
-  if (asset !== null) {
+  if (exists) {
     return new Response(asset);
   }
 
   // Every other path is a page of the client, which its router draws.
-  const page = folder === null ? null : await readWebFile(folder, 'index.html');
-
-  return page === null
-    ? new Response('web client build is missing', { status: 404 })
-    : new Response(page, { headers: { 'cache-control': 'no-store' } });
+  return new Response(Bun.file(join(webDir, 'index.html')), {
+    headers: { 'cache-control': 'no-store' },
+  });
 }
 
 // A store read that takes longer than this answers unready, as v1's health check did.
@@ -104,26 +102,4 @@ async function readReadiness(plan: NixieServePlan): Promise<Response> {
   } finally {
     timer.abort();
   }
-}
-
-async function readRealPath(path: string): Promise<string | null> {
-  try {
-    return await realpath(path);
-  } catch {
-    return null;
-  }
-}
-
-async function readWebFile(folder: string, name: string): Promise<Blob | null> {
-  const path = await readRealPath(join(folder, name));
-
-  if (path === null || !path.startsWith(join(folder, sep))) {
-    return null;
-  }
-
-  const file = Bun.file(path);
-
-  const exists = await file.exists();
-
-  return exists ? file : null;
 }
