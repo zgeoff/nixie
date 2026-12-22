@@ -4,14 +4,49 @@
     "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
     "expires": "2027-01-09"
   },
+  "GHSA-42h4-gpjh-8xhf": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
+  },
   "GHSA-4x64-245j-54h4": {
     "package": "css-what",
     "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
     "expires": "2027-01-09"
   },
+  "GHSA-5pwf-qwq7-cwxj": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
+  },
+  "GHSA-67qx-9g9r-35qr": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
+  },
   "GHSA-9j36-46c5-8qff": {
     "package": "css-what",
     "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
     "expires": "2027-01-09"
+  },
+  "GHSA-f3vc-4w2g-4762": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
+  },
+  "GHSA-pvqx-4ghw-x6gp": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
+  },
+  "GHSA-q747-mqgr-4gh7": {
+    "package": "better-auth",
+    "reason": "The fix is better-auth 1.7.16, but @zgeoff/mcp-auth@0.5.5 accepts only 1.7.15.",
+    "expires": "2027-01-21"
+  },
+  "GHSA-qx47-vpjg-465w": {
+    "package": "domutils",
+    "reason": "The fix is domutils 4.1.0, but css-select@5.2.2 accepts only ^3.0.1.",
+    "expires": "2027-01-21"
   }
 }
