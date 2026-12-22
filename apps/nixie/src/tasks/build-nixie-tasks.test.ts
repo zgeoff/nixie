@@ -449,6 +449,48 @@ test("it starts a waiting task no sooner than the host's clock reaches its time"
   expect([waiting?.state, earlyRequests]).toStrictEqual(['waiting', 0]);
 });
 
+test('it starts a task once and reports to you when its time passed while nixie was stopped', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.createForNextHour('Compare kettles');
+
+  const requestsBeforeStop = ctx.readTaskRequests().length;
+
+  await ctx.restart(Date.now() + 7_200_000);
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(1);
+  });
+
+  const texts = await waitFor(async () => {
+    const shown = await ctx.readConversationTexts();
+
+    expect(shown.at(-1)).toBe('Noted.');
+
+    return shown;
+  });
+
+  const task = await ctx.readTask('Compare kettles');
+
+  expect({
+    requestsBeforeStop,
+    requests: ctx.readTaskRequests().length,
+    texts,
+    state: task?.state,
+  }).toStrictEqual({
+    requestsBeforeStop: 0,
+    requests: 1,
+    texts: ['Report from the task "Compare kettles":\n\nThe kettles are compared.', 'Noted.'],
+    state: 'done',
+  });
+});
+
 test("it gives a task the regular tools and a way back to its starter, and the conversation the tasks tools but a task's own", async () => {
   const ctx = await setupTest([
     {
