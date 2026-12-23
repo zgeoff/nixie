@@ -5,6 +5,7 @@ import { addPastHolds, addRestoredFrom, createHoldTables } from '../holds/create
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
+import { createReachTables } from '../reach/reach-rulings-projection.ts';
 import { createSendTables } from '../sends/create-send-tables.ts';
 
 export const KERNEL_MIGRATIONS: readonly Migration[] = [
@@ -25,6 +26,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-send-ends', up: addSendEnds },
   { name: 'add-send-asked-midway', up: addSendAskedMidway },
   { name: 'add-send-last-seq', up: addSendLastSeq },
+  { name: 'create-reach-rulings', up: createReachTables },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

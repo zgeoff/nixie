@@ -1,4 +1,5 @@
 import type { ContactPlace } from '../places/types.ts';
+import type { ActionID, Effect } from '../types.ts';
 import type { networkPassMark } from './network-pass-mark.ts';
 import type { sealedSecretMark } from './sealed-secret-mark.ts';
 
@@ -67,4 +68,37 @@ export interface PassState {
 
   // The requests that left, and those that may have.
   leftCount: number;
+}
+
+// A place that work with no action goes to, such as a poll or a call.
+export interface Reach {
+  // A scheme, a host and a port, such as https://api.mail.example.
+  readonly origin: string;
+
+  // The one private range its address may be in, such as 192.168.1.0/24.
+  readonly within?: string;
+
+  // An action of this feature that the user did or approved, and whose contacts held this place, with
+  // the same within. It stands in for the user's answer when the rules would ask, never for a deny.
+  readonly coveredBy?: ActionID;
+}
+
+// The network a service opens for a feature that uses it.
+export interface NetworkAsked {
+  readonly feature: string;
+
+  // What the rules know the work by, such as calls.step. The service lists it in its works.
+  readonly work: Effect;
+  readonly reaches: readonly Reach[];
+
+  // Ends the network when the work ends.
+  readonly signal: AbortSignal;
+}
+
+export interface AskedNetwork {
+  readonly network: FeatureNetwork;
+  readonly refused: readonly { readonly origin: string; readonly reason: string }[];
+
+  // Cuts off each request, reply and socket still open.
+  readonly close: () => void;
 }

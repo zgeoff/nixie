@@ -83,6 +83,19 @@ interface Status {
 ```
 
 ```ts
+// What a service returns from its start. openNetwork takes no work that is missing here, and start
+// refuses one that an operation is named after.
+interface RunningService {
+  // …existing fields
+  works?: readonly string[]; // 'calls.step', 'secrets.renew'
+}
+
+// The kernel knows by this whether you did or approved the action in `coveredBy`.
+interface HostPlan {
+  // …existing fields
+  you: string; // your actor ID
+}
+
 // How a service opens the network for a feature that uses it. Worker rounds go through it too.
 interface ServiceContext {
   // …existing fields

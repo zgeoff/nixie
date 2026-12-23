@@ -10,6 +10,7 @@ import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import type { InstallationRequest } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { createWiredRegistry } from '../transactions/create-wired-registry.ts';
@@ -34,10 +35,12 @@ import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
 import { collectSendFree } from './collect-send-free.ts';
 import { collectServices } from './collect-services.ts';
+import { collectWorks } from './collect-works.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';
+import { findWorkIssue } from './find-work-issue.ts';
 import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
 import { openLoggedStore } from './open-logged-store.ts';
@@ -260,9 +263,16 @@ async function runStart<
 
   const subjectTypes = collectCauseTypes(plan.features);
 
+  // Each service joins as it starts.
+  const running: NamedService[] = [];
+
   // A read is asked only inside a transaction, which nothing opens before the kernel is.
   const wired = createWiredRegistry(() =>
-    buildInstalled(opened.context.operations.values(), subjectTypes),
+    buildInstalled(
+      opened.context.operations.values(),
+      subjectTypes,
+      collectWorks(plan.features, running),
+    ),
   );
 
   const opened = openKernel({
@@ -275,6 +285,7 @@ async function runStart<
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
+    you: plan.you,
     whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
@@ -339,6 +350,14 @@ async function runStart<
       ),
     clock: plan.clock,
     log: nameLog(plan.log, owner),
+    openNetwork: (asked) => {
+      const isListed =
+        asked.reaches.length === 0 || collectWorks(plan.features, running).has(asked.work);
+
+      invariant(isListed, () => `the ${owner} service lists ${asked.work} in its works`);
+
+      return openWorkNetwork({ ...opened, write: opened.context.write }, asked);
+    },
     shortIDs,
     findOperation: (name) => {
       const entry = opened.context.operations.get(name);
@@ -352,7 +371,6 @@ async function runStart<
     },
   });
 
-  const running: NamedService[] = [];
   const stopTimeoutMs = options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
   const releaseAndClose = cleanup.stop;
 
@@ -370,17 +388,22 @@ async function runStart<
     });
   }
 
-  // A service names its workers only as it starts, so their wakes are checked here.
-  const wakeIssue = findWakeTypeIssue(
-    running.map((service) => ({ name: service.name, workers: service.running.workers ?? [] })),
-    subjectTypes,
-  );
+  // A service names its workers and its works only as it starts, so they are checked here.
+  const startedIssue =
+    findWakeTypeIssue(
+      running.map((service) => ({ name: service.name, workers: service.running.workers ?? [] })),
+      subjectTypes,
+    ) ??
+    findWorkIssue(
+      collectWorks([], running),
+      (name) => opened.context.operations.get(name) !== undefined,
+    );
 
-  if (wakeIssue !== null) {
+  if (startedIssue !== null) {
     await cleanup.stop();
 
     return {
-      result: { kind: 'refused', reason: 'installation', detail: wakeIssue },
+      result: { kind: 'refused', reason: 'installation', detail: startedIssue },
       opened: null,
       services: [],
       log: null,
