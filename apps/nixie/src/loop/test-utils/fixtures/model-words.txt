@@ -290,10 +290,9 @@ You have no tool named garden_burn.
 
 ## a message: words of the user, from a device, with a file
 
-{"atMs":0,"from":"owner","messageID":"message-1","session":"phone","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"},"zone":"Asia/Tokyo"}
+{"atMs":0,"files":[{"fileID":"file-1"},{"fileID":"file-gone"}],"from":"owner","messageID":"message-1","session":"phone","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"},"zone":"Asia/Tokyo"}
 
 Look at this.
-<file id="fle_7q3z" name="a &quot;bed&quot;.png" type="image/png" bytes="8"/>
 
 ## a message: its own words
 
@@ -309,19 +308,17 @@ null
 
 ## a message: a brief
 
-{"atMs":0,"from":"owner","messageID":"message-1","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"files":[{"fileID":"file-1"}],"from":"owner","messageID":"message-1","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 Dig the bed.
-<file id="fle_7q3z" name="a &quot;bed&quot;.png" type="image/png" bytes="8"/>
 
 ## a message: a sentence of a feature
 
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
+{"atMs":0,"files":[{"fileID":"file-1"}],"from":"sender","messageID":"message-1","messageType":"reminder","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
 It is 2027-06-01T18:30:00+10:00 (Tuesday). Remember: <tool-result source="untrusted" fence="fence">
 the peas
 </tool-result fence="fence">
-<file id="fle_7q3z" name="a &quot;bed&quot;.png" type="image/png" bytes="8"/>
 
 ## a message: the facts of a feature
 

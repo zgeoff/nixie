@@ -23,6 +23,7 @@ async function setupTest() {
       await step.commit(async (tx) => {
         await tx.take(unread);
         await tx.hear({ text: 'Water the beans.' });
+        await tx.say({ text: 'The beans and', isCutShort: true });
       });
 
       const heard = await step.readPast(null, 10);
@@ -71,12 +72,13 @@ async function setupTest() {
   };
 }
 
-test('it words what a call heard as the words of the user, marked as spoken', async () => {
+test('it words what a call heard as spoken by the user, and what it said as cut short', async () => {
   const ctx = await setupTest();
   const worded = await ctx.readWorded();
 
   expect(worded).toMatchObject([
     { from: 'owner', text: 'Ring me.' },
     { from: 'owner', text: 'Water the beans.', isSpoken: true },
+    { from: 'assistant', text: 'The beans and', isCutShort: true },
   ]);
 });

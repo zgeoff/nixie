@@ -7,11 +7,26 @@ import type {
   useKey,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
-import type { OverLimit, Step } from '@heynixie/threads';
+import type { OverLimit, PastedSpan, Step } from '@heynixie/threads';
+import type { DamagedFile } from './words/types.ts';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
+
+// The part of a picture to show, in shares of its width and height from 0 to 1.
+export interface PictureRegion {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+// A stored file by its full ID. region is the part of a picture to show, enlarged.
+export interface FileRef {
+  readonly fileID: string;
+  readonly region?: PictureRegion;
+}
 
 export interface ThreadMessage {
   readonly messageID: string;
@@ -31,6 +46,16 @@ export interface ThreadMessage {
   // null when the message was forgotten or would not open.
   readonly text: string | null;
 
+  // The parts of the text that the user pasted or dropped in, which the loop marks as not their own
+  // words. Give none for a text that isn't word for word what they wrote.
+  readonly pasted?: readonly PastedSpan[];
+
+  // The files that came with the words. The loop marks each as not the user's own.
+  readonly files?: readonly FileRef[];
+
+  // The pictures that a feature shows, such as one in a late result.
+  readonly pictures?: readonly FileRef[];
+
   // For the owner's message, the zone and the name of the device it was written on, and when the
   // device says it was written.
   readonly zone?: string;
@@ -39,6 +64,9 @@ export interface ThreadMessage {
 
   // The owner said it aloud, such as on a call, so a word may have been misheard.
   readonly isSpoken?: true;
+
+  // The assistant said it, and whoever heard it may not have heard it to its end.
+  readonly isCutShort?: true;
 
   // When what the message tells of was due, where that is not when it came.
   readonly dueAtMs?: number;
@@ -300,6 +328,9 @@ export interface ToolOutcome {
   // The tools that the result loads, whole. The agent keeps them with the result, and the model can use
   // each from its next answer on.
   readonly loads?: readonly ToolSpec[];
+
+  // The pictures that the model sees with the text.
+  readonly pictures?: readonly FileRef[];
 }
 
 // The tools that one feature or one connected server gives a thread.
@@ -368,8 +399,24 @@ export interface AnswerMessage {
   readonly source: { readonly provider: string; readonly api: string; readonly model: string };
 }
 
+export interface ModelPicture {
+  // The line of the message's text that names the picture, which goes right after it. A tool's result
+  // has none, and its pictures follow its text.
+  readonly marker?: string;
+
+  // image/png, image/jpeg, image/webp or image/gif
+  readonly mediaType: string;
+
+  // base64
+  readonly data: string;
+}
+
 export type ModelMessage =
-  | { readonly role: 'user'; readonly text: string }
+  | {
+      readonly role: 'user';
+      readonly text: string;
+      readonly pictures?: readonly ModelPicture[];
+    }
   | AnswerMessage
   | {
       readonly role: 'result';
@@ -377,11 +424,62 @@ export type ModelMessage =
       readonly name: string;
       readonly isError: boolean;
       readonly text: string;
+      readonly pictures?: readonly ModelPicture[];
 
       // The tools that the result loaded, which the model can use from its next answer on. A provider
       // sends each form at this place, so what came before it stays the same request.
       readonly loads?: readonly ToolSpec[];
     };
+
+// How many pictures one request carries, and their size together in base64.
+export interface PictureLimit {
+  readonly count: number;
+  readonly bytes: number;
+}
+
+export interface ThreadFileInfo {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: number;
+
+  // A recording's length. Left out, or null, for any other file.
+  readonly durationMs?: number | null;
+}
+
+export type ThreadPicture =
+  | { readonly kind: 'picture'; readonly mediaType: string; readonly bytes: Uint8Array }
+
+  // unknown, forgotten, or not the thread's to open
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'damaged' }
+
+  // it doesn't decode
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'too-big' };
+
+// The longest edge in pixels and the size of the copy that is made, and the part of the picture in it.
+export interface PictureFit {
+  readonly longEdge: number;
+  readonly maxBytes: number;
+  readonly region?: PictureRegion;
+}
+
+// What the loop reads of the files that a thread's messages and results name.
+export interface ThreadFiles {
+  // null for a file that the thread may not open. With wired, it reads inside that transaction.
+  readonly readInfo: (
+    threadID: string,
+    fileID: string,
+    wired?: WiredRead,
+  ) => Promise<ThreadFileInfo | DamagedFile | null>;
+
+  // A copy that fits, made for each request and stored nowhere.
+  readonly readPicture: (
+    threadID: string,
+    fileID: string,
+    fit: PictureFit,
+  ) => Promise<ThreadPicture>;
+}
 
 export interface ModelRequest {
   // Stable for one transcript, so a provider can key its prompt cache on it, and the harness its

@@ -1,17 +1,17 @@
 import { toSettledResult } from '@zgeoff/std';
-import { readHasLostWords } from './read-has-lost-words.ts';
-import type { StepRun } from './types.ts';
+import { probeRequestLost } from './probe-request-lost.ts';
+import type { SentIDs, StepRun } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
 
 export interface ForgetWatch {
-  // Aborts once a forget took words that the request holds.
+  // Aborts once a forget took something that the request holds.
   readonly lost: AbortSignal;
   readonly stop: () => void;
 }
 
-// Looks at the step's records after each forget of anything. Whoever keeps what the request gave
+// Looks at the step's records and the request's files, by ID, after each forget of anything. Whoever keeps what the request gave
 // looks once more in that commit, so a look that fails here only costs the rest of the request.
-export function startForgetWatch(run: StepRun, sentIDs: ReadonlySet<string>): ForgetWatch {
+export function startForgetWatch(run: StepRun, sentIDs: SentIDs): ForgetWatch {
   const lost = new AbortController();
   const stopped = new AbortController();
 
@@ -26,11 +26,11 @@ export function startForgetWatch(run: StepRun, sentIDs: ReadonlySet<string>): Fo
       }
 
       const read = await run.ctx.read(async (tx) => ({
-        hasLost: await readHasLostWords(tx, run, sentIDs),
+        isLost: await probeRequestLost(tx, run, sentIDs),
         lastForgetSeq: await tx.readLastForgetSeq(),
       }));
 
-      if (read.hasLost) {
+      if (read.isLost) {
         lost.abort();
 
         return;

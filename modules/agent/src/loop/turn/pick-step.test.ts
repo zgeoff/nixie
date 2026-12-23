@@ -21,6 +21,7 @@ function setupTest(hasContext = false) {
       headsUp: 0.7,
       minRecheckMs: 100,
     },
+    pictureLimit: { count: 2, bytes: 1000 },
     hasContext,
     isLasting: false,
     newMessageID: null,

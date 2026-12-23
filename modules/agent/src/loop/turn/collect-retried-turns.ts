@@ -1,5 +1,5 @@
 import type { LoopRecord } from '../state/types.ts';
-import { isFailedCompaction } from './pick-step.ts';
+import { isFailedCompaction } from './is-failed-compaction.ts';
 
 type RequestEnd = Extract<LoopRecord, { readonly kind: 'request-ended' }>;
 

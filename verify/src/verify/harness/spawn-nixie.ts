@@ -183,6 +183,7 @@ async function writeNixieEnv(options: SpawnNixieOptions, webDir: string) {
     NIXIE_MODEL_EFFORT: 'medium',
     NIXIE_MODEL_KEY_PATH: modelKeyPath,
     NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+    NIXIE_MODEL_SEES_PICTURES: 'yes',
 
     // the test build runs its guests as processes, so nothing reaches an impd
     NIXIE_IMPD_URL: 'http://127.0.0.1:9',

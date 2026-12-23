@@ -1,5 +1,6 @@
+import type { ThreadFileInfo } from '../../types.ts';
 import { FILE_SUBJECT_TYPE } from '../constants.ts';
-import type { BoundShortIDs, DamagedFile, OutsideWords, ThreadFileInfo } from '../types.ts';
+import type { BoundShortIDs, DamagedFile, OutsideWords } from '../types.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFileSlots } from './collect-file-slots.ts';
 

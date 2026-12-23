@@ -7,7 +7,7 @@ import type { StepRun } from './types.ts';
 export async function readHasLostWords(
   tx: ReadTx<LoopScope>,
   run: Pick<StepRun, 'thread'>,
-  sentIDs: ReadonlySet<string>,
+  recordIDs: ReadonlySet<string>,
 ): Promise<boolean> {
   const rows = await tx.db
     .selectFrom('agent_records')
@@ -16,5 +16,5 @@ export async function readHasLostWords(
     .where('erased', '=', 1)
     .execute();
 
-  return rows.some((row) => sentIDs.has(row.event_id));
+  return rows.some((row) => recordIDs.has(row.event_id));
 }

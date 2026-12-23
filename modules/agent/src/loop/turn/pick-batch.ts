@@ -14,7 +14,13 @@ export interface Batch {
 // The oldest unread messages that one request has room for, and no work behind one that ends its batch.
 // A brief that wakes nobody takes the message that wakes the thread with it. An event is news, not work,
 // so it takes no room, and those right behind the end come too.
-export function pickBatch(unread: readonly UnreadMessage[], room: number): Batch {
+export function pickBatch(
+  unread: readonly UnreadMessage[],
+  room: number,
+
+  // The messages whose pictures fit the request. Left out, all do.
+  fittingIDs?: ReadonlySet<string>,
+): Batch {
   const messages: UnreadMessage[] = [];
   let left = room;
   let isEnding = false;
@@ -26,6 +32,10 @@ export function pickBatch(unread: readonly UnreadMessage[], room: number): Batch
 
     if (isShown && (isEnded || left === 0)) {
       break;
+    }
+
+    if (isShown && fittingIDs?.has(message.messageID) === false) {
+      return { messages, isEnded: true };
     }
 
     messages.push(message);

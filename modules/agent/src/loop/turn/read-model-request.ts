@@ -8,13 +8,13 @@ import { findOpened } from './find-opened.ts';
 import { pickDefinitions } from './pick-definitions.ts';
 import { pickRequestRecords } from './pick-request-records.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
-import type { OpenedPayloads, StepRun } from './types.ts';
+import { readRequestFiles } from './read-request-files.ts';
+import type { OpenedPayloads, SentIDs, StepRun } from './types.ts';
 
 export interface BuiltRequest {
   readonly request: ModelRequest;
 
-  // The records whose words the request holds.
-  readonly sentIDs: ReadonlySet<string>;
+  readonly sentIDs: SentIDs;
 }
 
 // The thread's next request, or null when the transcript's opening would not open, since nothing else
@@ -31,20 +31,33 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
   const opened = findOpened(run.records);
   const definitions = opened === undefined ? null : pickDefinitions(payloads.get(opened.eventID));
 
-  return opened === undefined || definitions === null
-    ? null
-    : {
-        request: buildModelRequest(run.records, payloads, {
-          ...layout,
-          ...definitions,
-          zone: opened.zone,
-        }),
-        sentIDs: collectSentIDs(run.records, payloads, layout),
-      };
+  if (opened === undefined || definitions === null) {
+    return null;
+  }
+
+  const read = await readRequestFiles(run, payloads);
+
+  // A file's name takes room, so the names decide with the words which recent messages fit.
+  const sent: RequestLayout = read === null ? layout : { ...layout, files: read.files };
+  const sentRecordIDs = collectSentRecordIDs(run.records, payloads, sent);
+  const shown = (read?.shown ?? []).filter((file) => sentRecordIDs.has(file.recordID));
+
+  return {
+    request: buildModelRequest(run.records, payloads, {
+      ...sent,
+      ...definitions,
+      zone: opened.zone,
+      ...(read === null ? {} : { notices: read.notices }),
+    }),
+    sentIDs: {
+      records: sentRecordIDs,
+      files: shown.map((file) => file.fileID),
+    },
+  };
 }
 
 // A record that had lost its words before the step read it sent none.
-function collectSentIDs(
+function collectSentRecordIDs(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
   layout: RequestLayout,

@@ -23,6 +23,7 @@ export function pickRetry(records: readonly LoopRecord[], nowMs: number): ModelR
     provider: null,
     connectedSeq: null,
     digest: null,
+    pictureLimit: null,
   });
 
   const failed = turn.findLast((record) => record.kind === 'request-ended');

@@ -1,4 +1,4 @@
-import type { Effort, ModelPrices, ProviderProfile } from '../types.ts';
+import type { Effort, ModelPrices, PictureLimits, ProviderProfile } from '../types.ts';
 import { buildProvider } from './build-provider.ts';
 import { buildSites } from './build-sites.ts';
 import { pickPlainHTTPIssue } from './pick-plain-http-issue.ts';
@@ -21,6 +21,10 @@ interface DeploymentProviderOptions {
   // The last day the key works, as YYYY-MM-DD.
   readonly lastDay?: string;
   readonly prices?: ModelPrices;
+
+  // What one request to the model carries. Left out, the agent's own limits, and null for a model that
+  // sees no picture.
+  readonly pictures?: PictureLimits | null;
 }
 
 // nixie takes the key from the deployment, so there is nothing for the user to connect.
@@ -61,6 +65,7 @@ export function createDeploymentProvider(
         contextWindow: options.contextWindow,
         efforts: [profile.effort, ...EFFORTS.filter((effort) => effort !== profile.effort)],
         rates: options.prices ?? null,
+        ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
       },
     ],
     route: { api: profile.api, baseURL: profile.baseURL, credential: profile.credential },

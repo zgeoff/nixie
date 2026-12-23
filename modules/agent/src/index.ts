@@ -35,8 +35,6 @@ export type {
   OutsideWords,
   SchemaNode,
   ShownOutput,
-  ThreadFiles,
-  ThreadFileInfo,
   TranslatedInput,
   ValuePath,
   WordsPlace,

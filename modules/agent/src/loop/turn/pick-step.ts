@@ -1,4 +1,4 @@
-import type { FailureKind, SentTo } from '../../types.ts';
+import type { FailureKind, PictureLimit, SentTo } from '../../types.ts';
 import type {
   LoopRecord,
   OpeningReason,
@@ -12,13 +12,19 @@ import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import { findRefusedUntilMs } from './find-refused-until-ms.ts';
 import { findUnaskedChange } from './find-unasked-change.ts';
+import { hasTooManyPictures } from './has-too-many-pictures.ts';
+import { isFailedCompaction } from './is-failed-compaction.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { isUncountedEnd } from './is-uncounted-end.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
 
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
   | { readonly kind: 'unanswered'; readonly count: number }
+
+  // One message holds more pictures than a request carries, so nothing was sent.
+  | { readonly kind: 'too-many-pictures'; readonly limit: PictureLimit }
 
   // contextWindow: the window of the model that refused the request, which may not be the thread's now.
   | { readonly kind: 'overflow-after-rebuild'; readonly contextWindow: number };
@@ -84,6 +90,9 @@ export interface StepFacts extends OpeningFacts {
     | 'maxRetryDelayMs'
     | 'minRecheckMs'
   >;
+
+  // The pictures that one request carries, or null while no model is known, or for one that sees none.
+  readonly pictureLimit: PictureLimit | null;
 
   // Whether any context reader is wired, so the turn reads context for its messages before a request.
   readonly hasContext: boolean;
@@ -393,6 +402,13 @@ function pickRequestStep(
   facts: StepFacts,
 ): Step {
   const settings = facts.settings;
+  const limit = facts.pictureLimit;
+
+  // Only this turn's messages count, so the turn after it goes on with the message's words alone.
+  if (limit !== null && hasTooManyPictures(turn, limit)) {
+    return failTurn(turnID, { kind: 'too-many-pictures', limit });
+  }
+
   const lastMessage = turn.findLast((record) => record.kind === 'message');
   const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
   const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0);
@@ -512,25 +528,6 @@ function pickRequestStep(
   }
 
   return { kind: 'request', turnID, cutBy };
-}
-
-// A compaction that failed leaves the turn on the transcript it has, so it counts for nothing in the
-// turn, and the next turn's start tries again. One that an interrupt or a restart cut is no failure.
-export function isFailedCompaction(record: LoopRecord): boolean {
-  return (
-    record.kind === 'request-ended' &&
-    record.purpose === 'compaction' &&
-    record.outcome === 'failed'
-  );
-}
-
-// A refused key and a cut that no restart made are nobody's failed try. The turn waits for the key, and
-// goes on at once after a forget.
-function isUncountedEnd(record: LoopRecord): boolean {
-  return (
-    record.kind === 'request-ended' &&
-    (record.error === 'auth' || record.cutBy === 'forget' || record.cutBy === 'user')
-  );
 }
 
 // The requests at the end of the row that the model never answered because nothing reached it: a

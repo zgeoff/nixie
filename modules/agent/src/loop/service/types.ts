@@ -21,10 +21,12 @@ import type {
   Harness,
   IdleWake,
   ModelChoice,
+  PictureLimit,
   PricedRequest,
   RequestEnded,
   RequestVerdict,
   SendOut,
+  ThreadFiles,
   ThreadMessage,
   ToolStep,
   ToolSurface,
@@ -99,7 +101,7 @@ export interface ChosenModel<Profile> extends Pick<
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
   // null: the model sees none.
-  readonly pictures?: { readonly count: number; readonly bytes: number } | null;
+  readonly pictures?: PictureLimit | null;
 
   // Whether the model can take a tool after the first request of a transcript. true when left out.
   readonly canLoadTools?: boolean;
@@ -152,6 +154,13 @@ export interface AgentOptions<Profile> {
   // A request fails once its model has sent nothing for this long. 15 minutes when left out.
   readonly silentAfterMs?: number;
   readonly buildSurface: (host: SurfaceHost) => AgentSurface;
+
+  // Where the files that a message or a result names are read. Left out, the model sees markers alone.
+  readonly files?: ThreadFiles;
+
+  // The pictures that one request of a feature's threads carries, by the feature's name, where that is
+  // fewer than the model takes.
+  readonly pictureLimits?: Readonly<Record<string, PictureLimit>>;
 
   // The context sources one of the feature's threads reads, such as memory.
   readonly readContext: (

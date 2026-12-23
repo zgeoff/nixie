@@ -68,6 +68,7 @@ test('it reads every model setting, with the key and the token left in their fil
           cacheLifetime: 'short',
         },
         contextWindow: 200_000,
+        pictures: null,
       },
       keyPath: '/run/secrets/model-key',
       impdURL: 'http://127.0.0.1:7070',
@@ -257,5 +258,22 @@ test('it names every missing setting in a fixed order, reading empty and undefin
     kind: 'invalid',
     issue:
       'NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+  });
+});
+
+test.each([
+  { written: 'yes', seen: {} },
+  { written: 'no', seen: { pictures: null } },
+  { written: undefined, seen: { pictures: null } },
+])('it reads whether the model at home sees pictures from $written', (row) => {
+  const full = setupTest().full;
+
+  const settings = readNixieSettings({
+    ...full,
+    NIXIE_MODEL_SEES_PICTURES: row.written,
+  }).settings;
+
+  expect(pickModelSettings(settings)).toMatchObject({
+    settings: { home: { contextWindow: 200_000, ...row.seen } },
   });
 });

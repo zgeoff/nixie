@@ -151,6 +151,16 @@ test.each(['', '   '])('it refuses to post the blank text %p', async (text) => {
   });
 });
 
+test('it posts a file with no words', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', { text: '', files: ['file-1'] });
+
+  const stored = await ctx.readPosted();
+
+  expect(stored).toStrictEqual([{ text: '', fileIDs: ['file-1'] }]);
+});
+
 test('it refuses a post that names one file twice, and gives nothing', async () => {
   const ctx = await setupTest();
 
@@ -201,6 +211,15 @@ test('it takes a zone of 100 characters', async () => {
   });
 
   expect(pickDoneValue(posted)).toStrictEqual({ messageID: expect.any(String) });
+});
+
+test('#describe shows the file alone of a post with no words', async () => {
+  const ctx = await setupTest();
+  const description = await ctx.describePost({ text: '', files: ['file-1'] });
+
+  expect(description).toMatchObject({
+    fields: [{ label: 'File', file: { type: 'files.file', id: 'file-1' } }],
+  });
 });
 
 test('#describe shows the words a post would add, on a choice labelled Post', async () => {
