@@ -11,9 +11,8 @@ import { createInstallation } from '../../installation/create-installation.ts';
 import { createTestIDs } from '../../test-utils/create-test-ids.ts';
 import { manualClock } from '../../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../../test-utils/start-installed-host.ts';
-import type { Feature, Policy } from '../../types.ts';
+import type { Feature, LogFields, Policy } from '../../types.ts';
 import { listOwnerSchemas } from '../list-owner-schemas.ts';
-import type { WorkerFailure } from '../start-worker-loops.ts';
 
 interface GardenTables {
   readonly garden_weedings: { weeding_id: string };
@@ -48,7 +47,7 @@ function setupTest() {
 
   const weedings = kit.projection({
     name: 'weedings',
-    version: '1',
+    version: 1,
     kinds: ['garden.weeded'],
     reset: async (db) => {
       await db.deleteFrom('garden_weedings').execute();
@@ -78,7 +77,7 @@ function setupTest() {
 
   const clock = manualClock(0);
   const steps: string[] = [];
-  const failures: WorkerFailure[] = [];
+  const lines: LogFields[] = [];
 
   const start = async (doWork: Work, options: StartOptions = {}) => {
     const scrubFailures = [...(options.scrubFailures ?? [])];
@@ -145,8 +144,8 @@ function setupTest() {
         ...opening,
         features,
         policy: options.policy ?? allowAll,
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
         },
         ...(options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs }),
       });
@@ -155,7 +154,7 @@ function setupTest() {
         throw new Error(`the host did not start: ${JSON.stringify(started)}`);
       }
 
-      onTestFinished(() => started.host.stop());
+      onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
       return started.host;
     };
@@ -167,7 +166,7 @@ function setupTest() {
       readWeedingCount: () =>
         host.capability({ id: 'owner', label: 'Owner' }, ['garden.count']).act('garden.count', {}),
       stopAndRestart: async () => {
-        await host.stop();
+        await host.stop({ graceMs: 0 });
 
         const next = await boot('start');
 
@@ -181,7 +180,7 @@ function setupTest() {
     };
   };
 
-  return { clock, steps, failures, start };
+  return { clock, steps, lines, start };
 }
 
 test('#start admits a call while a reader blocks its first scrub', async () => {
@@ -270,7 +269,7 @@ test('#forget leaves a scrub a reader blocks pending, and the next retry scrubs 
   });
 });
 
-test('#start reports each retry of a scrub that a reader still blocks as a failure', async () => {
+test('#start logs a scrub that a reader still blocks at its retry', async () => {
   const ctx = setupTest();
 
   await ctx.start(() => Promise.resolve(), {
@@ -278,13 +277,15 @@ test('#start reports each retry of a scrub that a reader still blocks as a failu
   });
 
   await waitFor(() => {
-    expect(ctx.failures).toStrictEqual([
-      { worker: 'kernel.scrub', reason: 'the write-ahead log is still busy' },
-    ]);
+    expect(ctx.lines).toContainEqual({
+      event: 'kernel.worker_failed',
+      worker: 'kernel.scrub',
+      error: 'Error',
+    });
   });
 });
 
-test('#forget reports a scrub that a reader keeps blocking once, and again after a scrub succeeds between', async () => {
+test('#forget logs a scrub that a reader keeps blocking once, and again after a scrub succeeds between', async () => {
   const ctx = setupTest();
 
   await ctx.start(
@@ -326,9 +327,10 @@ test('#forget reports a scrub that a reader keeps blocking once, and again after
     ]);
   });
 
-  expect(ctx.failures).toStrictEqual([
-    { worker: 'kernel.scrub', reason: 'the log is still busy' },
-    { worker: 'kernel.scrub', reason: 'the log is busy again, still' },
+  expect(ctx.lines).toStrictEqual([
+    { event: 'kernel.worker_failed', worker: 'kernel.scrub', error: 'Error' },
+    { event: 'kernel.worker_recovered', worker: 'kernel.scrub' },
+    { event: 'kernel.worker_failed', worker: 'kernel.scrub', error: 'Error' },
   ]);
 });
 

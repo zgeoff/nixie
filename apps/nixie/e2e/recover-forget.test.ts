@@ -17,7 +17,7 @@ async function setupTest() {
 
     // Reads the sealed payload of the message's event from the store of a nixie that has stopped.
     readSealedMessage: async (messageID: string) => {
-      const opened = await openSqliteStore(dataPath, { onCommitHookError: () => {} });
+      const opened = await openSqliteStore(dataPath, { log: () => {} });
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
@@ -52,7 +52,7 @@ test('it clears the sealed bytes of a message you forgot right before a kill, on
 
   const posted = await ctx.nixie
     .connect(first, token)
-    .act('conversation.post', { text: 'Water the ferns.', key: 'ferns' });
+    .act('conversation.post', { text: 'Water the ferns.' });
 
   invariant(posted.kind === 'done', `nixie took no message: ${JSON.stringify(posted)}`);
 

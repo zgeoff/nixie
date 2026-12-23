@@ -1,26 +1,29 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { z } from 'zod';
-import type { FileInfo, FilesScope } from '../types.ts';
-
-const content = z.object({
-  name: z.string(),
-  key: z.base64(),
-  durationMs: z.int().nullable(),
-});
+import { FILES_SERVICE } from '../constants.ts';
+import type { DamagedFile, FileInfo, FilesScope } from '../types.ts';
+import { findSavedPayload } from './find-saved-payload.ts';
 
 export interface SavedFile {
+  readonly kind: 'saved';
   readonly info: FileInfo;
   readonly key: Uint8Array;
+
+  // Uploaded by a client, so a picture is one that nixie encoded itself.
+  readonly isUpload: boolean;
 }
 
-// The file's name and key, or null when it is unknown, was never saved, or was forgotten.
+export interface DamagedRecord extends DamagedFile {
+  readonly detail: string;
+}
+
+// The file's facts and key, or null when it is unknown, was never saved, or was forgotten.
 export async function readSavedFile(
   tx: ReadTx<FilesScope>,
   fileID: string,
-): Promise<SavedFile | null> {
+): Promise<SavedFile | DamagedRecord | null> {
   const row = await tx.db
     .selectFrom('files_files')
-    .selectAll()
+    .select(['event_id', 'feature', 'media_type', 'bytes'])
     .where('file_id', '=', fileID)
     .where('state', '=', 'saved')
     .executeTakeFirst();
@@ -31,24 +34,29 @@ export async function readSavedFile(
 
   const opened = await tx.readPayload(row.event_id);
 
-  if (opened.kind === 'damaged') {
-    throw new Error(`the record of the file ${fileID} is damaged: ${opened.detail}`);
-  }
+  const found = findSavedPayload(opened);
 
-  if (opened.kind === 'erased') {
+  if (found === null) {
     return null;
   }
 
-  const held = content.parse(opened.payload);
+  if (found.kind === 'damaged') {
+    return {
+      kind: 'damaged',
+      detail: `the record of the file ${fileID} is damaged: ${found.detail}`,
+    };
+  }
 
   return {
+    kind: 'saved',
     info: {
       id: fileID,
-      name: held.name,
+      name: found.payload.name,
       mediaType: row.media_type ?? '',
       bytes: row.bytes ?? 0,
-      durationMs: held.durationMs,
+      durationMs: found.payload.durationMs,
     },
-    key: Uint8Array.fromBase64(held.key),
+    key: Uint8Array.fromBase64(found.payload.key),
+    isUpload: row.feature === FILES_SERVICE,
   };
 }

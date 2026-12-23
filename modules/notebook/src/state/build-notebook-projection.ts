@@ -20,7 +20,7 @@ import { readPayloadPrivacy } from './read-payload-privacy.ts';
 export function buildNotebookProjection(kit: NotebookKit): Projection<NotebookTables> {
   return kit.projection({
     name: 'notes',
-    version: '1',
+    version: 1,
     kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND, LINKED_KIND],
     reset: async (db) => {
       await db.deleteFrom('notebook_notes').execute();

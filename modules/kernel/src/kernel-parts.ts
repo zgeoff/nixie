@@ -1,6 +1,7 @@
 // The seams between the kernel's areas. Each area's builder implements its interface in its own
 // folder (act/, questions/, notices/, sends/); start wires them together. Internal to the package.
 import type { Transaction } from 'kysely';
+import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
@@ -8,7 +9,6 @@ import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
-  JsonObject,
   NewEvent,
   Owner,
   ReadTransaction,
@@ -19,40 +19,41 @@ import type {
 import type { FailureRecorder } from './failures/create-failure-recorder.ts';
 import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
-import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
+import type { Sends } from './sends/types.ts';
 import type {
   ActionID,
   ActionResult,
   Actor,
   Answer,
   AnswerResult,
+  AnsweredAction,
   AnyOperation,
   AnyScope,
   Applied,
-  AskChoice,
   CauseStopped,
   Check,
   ChoiceSpec,
   Clock,
-  Deferred,
   Description,
   Destination,
   Effect,
+  Feature,
   FileFacts,
   ForgetResult,
   Hold,
+  HostPlan,
   IDSource,
   Impact,
   Issue,
   KernelScope,
   LeftOut,
+  Log,
   Outbox,
-  Outcome,
   Policy,
   Presence,
   Question,
@@ -62,9 +63,7 @@ import type {
   QuestionsFilter,
   ReadTx,
   Ruling,
-  SendID,
   Service,
-  UnknownSendChoice,
   WiredRead,
   WiredTx,
   WithdrawnBy,
@@ -173,6 +172,9 @@ export interface InstalledOperations {
   // The feature whose brought operations an entry of a reach stands for, or null for an operation's
   // own name.
   readonly findBringer: (name: string) => string | null;
+
+  // Whether this start has the feature, its operations or not. A brought feature isn't one of them.
+  readonly hasFeature: (name: string) => boolean;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -182,11 +184,27 @@ export interface OutsideResult {
 
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
+
+  // The work was refused in a way that better evidence may lift, so the caller may ask again under
+  // the same key.
+  readonly canRetry?: true;
 }
 
 // An impact read through the kernel's own tables, for an operation whose impact is that of
 // another action, such as an answer that runs the action it approves.
-type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<Impact>;
+// It adds each subject that the other action's impact reads to reads.
+type KernelImpact = (
+  ktx: KernelReadTx,
+  value: unknown,
+  reads: SubjectRef[],
+) => Promise<BorrowedImpact>;
+
+export interface BorrowedImpact {
+  readonly impact: Impact;
+
+  // The action whose impact it is, or null when nothing is borrowed.
+  readonly answers: AnsweredAction | null;
+}
 
 export interface OutsideAction {
   readonly presence: Presence | null;
@@ -221,7 +239,11 @@ export interface KernelOpsKit {
 
   // A feature's read transaction over the same store transaction, such as the feature of the
   // action an answer approves.
-  readonly featureRead: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
+  readonly featureRead: (
+    ktx: KernelReadTx,
+    feature: string,
+    reads: SubjectRef[],
+  ) => ReadTx<AnyScope>;
 }
 
 // A service's check of every input, under the service's key, so a failure names the service.
@@ -233,6 +255,9 @@ interface InputCheck {
 export interface KernelContext {
   readonly store: Store;
   readonly log: EventLog;
+
+  // The distribution's log of lines, beside the log of events above.
+  readonly writeLine: Log;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly policy: Policy;
@@ -241,11 +266,15 @@ export interface KernelContext {
   // How long the log keeps what each action returned, or null to keep it until a forget.
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
+
+  // What becomes of a send that can't be settled, for one whose operation doesn't say.
+  readonly whenUnknown: HostPlan<readonly Feature[]>['whenUnknown'];
+  readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly operations: InstalledOperations;
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
 
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
@@ -255,7 +284,11 @@ export interface KernelContext {
   // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
+
+  // The ID of the copy the store was restored from, until the user resumes nixie, or null.
+  readonly restored: { copyID: string | null };
   readonly prepares: PreparesInFlight;
+  readonly acts: ActsInFlight;
 
   readonly failures: FailureRecorder;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
@@ -353,10 +386,13 @@ export interface TouchedSubjects {
 
 export interface Actions {
   readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
+
+  // Adds each subject the card drew on to reads, when given.
   readonly redraw: (
     ktx: KernelReadTx,
     actionID: ActionID,
     input: unknown,
+    reads?: SubjectRef[],
   ) => Promise<Question['description']>;
 
   // The description a question was raised with, for one that nothing redraws, or null once it is
@@ -430,6 +466,9 @@ export type Claim =
 export interface Answerer {
   readonly actor: Actor;
   readonly presence: Presence | null;
+
+  // The cause of the work that answers.
+  readonly cause: readonly SubjectRef[];
 }
 
 export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
@@ -473,12 +512,12 @@ export interface Questions {
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
 
-  // Gives each approval held while its work was held again, once nothing holds it.
-  readonly runHeld: (write: KernelContext['write']) => Promise<void>;
+  // Gives each approval held while its work was held again, once nothing holds it. It gives no other
+  // once closing aborts, and the rest stay held for the next start.
+  readonly runHeld: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
-  // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
-  // write by default.
-  readonly expireDue: (write?: KernelContext['write']) => Promise<void>;
+  // Writes each expiry through write, so the worker owns those commits, and none once closing aborts.
+  readonly expireDue: (write: KernelContext['write'], closing: AbortSignal) => Promise<void>;
 
   // The earliest expiry of an open question, or null when none expires.
   readonly readNextExpiryAtMs: (ktx: KernelReadTx) => Promise<number | null>;
@@ -495,73 +534,4 @@ export interface Notices {
 
   // The earliest next try of a pending notice, or null when none is pending.
   readonly readNextAttemptAtMs: (ktx: KernelReadTx) => Promise<number | null>;
-}
-
-// ---------------------------------------------------------------------------------------------
-// sends/ (sends builder).
-interface SendDraft {
-  readonly actionID: ActionID;
-  readonly operation: string;
-  readonly intent: unknown;
-}
-
-interface UnknownSendAnswer {
-  readonly choice: UnknownSendChoice;
-  readonly by: Actor;
-  readonly atMs: number;
-}
-
-interface AttemptAnswer {
-  readonly choice: AskChoice;
-
-  // What the user filled in, when the attempt asked with NeedsUserError.
-  readonly given: JsonObject | null;
-  readonly atMs: number;
-}
-
-export interface Sends {
-  readonly collect: (ktx: KernelWriteTx, draft: SendDraft) => SendID;
-  readonly flush: (
-    ktx: KernelWriteTx,
-    actionID: ActionID,
-    uses: readonly SubjectRef[],
-  ) => Promise<readonly SendID[]>;
-
-  // Drops what an apply collected when the apply threw or declined, so its rollback sends nothing.
-  readonly discard: (ktx: KernelWriteTx, actionID: ActionID) => void;
-  readonly waitForOutcome: (
-    sendID: SendID,
-    waitMs: number,
-    signal?: AbortSignal,
-  ) => Promise<Outcome<unknown> | null>;
-  readonly abandonForCause: (ktx: KernelWriteTx, cause: SubjectRef) => Promise<number>;
-  readonly abandonForForget: (
-    ktx: KernelWriteTx,
-    actionIDs: readonly ActionID[],
-  ) => Promise<number>;
-
-  // Looks for due sends soon, such as once a hold is lifted.
-  readonly wake: () => void;
-
-  // Takes the store for the old copy it is, before any work starts.
-  readonly writeRestored: (ktx: KernelWriteTx, copy: StoreCopy) => Promise<void>;
-  readonly onUnknownAnswered: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    answer: UnknownSendAnswer,
-  ) => Promise<void>;
-  readonly onAttemptAnswered: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    answer: AttemptAnswer,
-  ) => Promise<void>;
-  readonly onQuestionClosed: (
-    ktx: KernelWriteTx,
-    sendID: SendID,
-    state: 'withdrawn' | 'expired',
-    by: WithdrawnBy | null,
-  ) => Promise<void>;
-  readonly sweep: () => Promise<void>;
-  readonly start: () => void;
-  readonly stop: () => Promise<void>;
 }

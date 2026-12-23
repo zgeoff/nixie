@@ -20,6 +20,7 @@ function setupTest() {
         zone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
+        log: () => {},
         ...(code === undefined ? {} : { code }),
       }),
 
@@ -74,7 +75,7 @@ function setupTest() {
 
       const keys = kit.projection({
         name: 'keys',
-        version: '1',
+        version: 1,
         kinds: ['shed.key-added'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
@@ -88,7 +89,7 @@ function setupTest() {
 
       const nixie = buildTestNixie(
         actors,
-        { zone: 'UTC', clock: manualClock(0), ids: systemIDs },
+        { zone: 'UTC', clock: manualClock(0), ids: systemIDs, log: () => {} },
         () => ({
           features: [shed],
           rows: { 'shed.add-key': ['you'], 'shed.unlock': ['conversation'] },
@@ -123,6 +124,13 @@ test('it scrubs every result through the vault, so a known secret never stays in
   const built = ctx.build();
 
   expect(built.scrubText).toBe(built.built.vault.scrubText);
+});
+
+test('it scrubs every payload through the vault, so no event holds a secret of the host', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.scrubPayload).toBe(built.built.vault.scrubPayload);
 });
 
 test('it keeps what each action returned for a year', () => {

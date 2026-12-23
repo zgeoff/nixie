@@ -1,4 +1,4 @@
-import type { Operation, OwnAction, ReadTx } from '@heynixie/kernel';
+import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { RulesScope } from '../schema/rules-tables.ts';
@@ -16,7 +16,7 @@ import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
   readonly maxHours: number;
-  readonly readZone: () => string;
+  readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
 
@@ -43,7 +43,8 @@ export function buildListStanding(
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List your mandates and standing rules', fields: [] }),
     apply: async (tx) => {
-      const zone = deps.readZone();
+      const zone = await deps.readZone(tx.wired);
+
       const caller = tx.action.actor.id;
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {

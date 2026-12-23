@@ -1,14 +1,12 @@
-import { closeSync, openSync } from 'node:fs';
 import { createInstallation } from '@heynixie/kernel';
 import type { CreatedInstallation, Import, KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openNewStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { StarterRuleError, makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { Nixie, NixieParts } from './build-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
 import { NIXIE_ROLES } from './constants.ts';
-import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import { resolveStagedCreation } from './resolve-staged-creation.ts';
 import type { NixieStartConfig, NixieStartDeps } from './start-nixie-host.ts';
 import type { Actors, NixieRole } from './types.ts';
@@ -24,37 +22,17 @@ export async function installNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
 ): Promise<Installed> {
-  const key = openNixieKeyRing(config.rootKeyPath);
+  const opened = await openNewStore(config, { log: deps.log });
 
-  if (key.kind === 'refused') {
-    return key;
-  }
-
-  if (!createDataFile(config.dataPath)) {
-    return {
-      kind: 'refused',
-      reason: 'exists',
-      detail: `a file is already at ${config.dataPath}, left by an earlier install or import; move the file aside and check what it holds before you run again`,
-    };
-  }
-
-  const opened = await openSqliteStore(config.dataPath, {
-    onCommitHookError: deps.onCommitHookError,
-  });
-
-  if (opened.kind !== 'opened') {
-    return {
-      kind: 'refused',
-      reason: `store-${opened.kind}`,
-      detail: opened.kind === 'unreadable' ? opened.reason : opened.path,
-    };
+  if (opened.kind === 'refused') {
+    return opened;
   }
 
   try {
     const created = await createNixieInstallation(
       opened.store,
-      key.keyRing,
-      { ...config, clock: deps.clock, ids: deps.ids },
+      opened.keyRing,
+      { ...config, clock: deps.clock, ids: deps.ids, log: deps.log },
       (readActors) => [makeStarterRules(readActors)],
     );
 
@@ -105,19 +83,4 @@ export function createNixieInstallation(
     }),
     () => held.nixie?.built.search ?? null,
   );
-}
-
-// False when a file is already at the path.
-function createDataFile(dataPath: string): boolean {
-  try {
-    closeSync(openSync(dataPath, 'wx', 0o600));
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-      return false;
-    }
-
-    throw error;
-  }
-
-  return true;
 }

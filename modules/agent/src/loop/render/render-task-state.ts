@@ -101,11 +101,11 @@ function renderActionStatus(result: ActionResult): string | null {
     .with({ kind: 'done' }, () => 'done')
     .with({ kind: 'sending' }, () => 'queued, and not finished yet')
     .with({ kind: 'sent' }, (sent) =>
-      match(sent.outcome.kind)
-        .with('done', () => 'done')
-        .with('failed', () => FAILED)
-        .with('abandoned', () => CANCELLED)
-        .with('unknown', () => UNKNOWN)
+      match(sent.outcome)
+        .with({ kind: 'done' }, () => 'done')
+        .with({ mayHaveGone: true }, { kind: 'unknown' }, () => UNKNOWN)
+        .with({ kind: 'failed' }, () => FAILED)
+        .with({ kind: 'abandoned' }, () => CANCELLED)
         .exhaustive(),
     )
     .with({ kind: 'failed', reason: CUT_ACTION_TEXT }, () => UNKNOWN)

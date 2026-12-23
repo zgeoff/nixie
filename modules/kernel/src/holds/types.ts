@@ -24,6 +24,8 @@ export interface PastHold {
 }
 
 export interface HoldsTables {
+  // The copy the store was restored from, until the user resumes nixie. It holds at most one row.
+  readonly kernel_restored_from: { copy_id: string };
   readonly kernel_holds: {
     subject_type: string;
     subject_id: string;

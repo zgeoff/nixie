@@ -1,14 +1,18 @@
-import { buildValueForms } from '../scrub/build-value-forms.ts';
-import type { ValueForm } from '../scrub/build-value-forms.ts';
-import { scrubBytes } from '../scrub/scrub-bytes.ts';
-import { scrubEventStream } from '../scrub/scrub-event-stream.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import { toCaseInsensitiveForms } from '../scrub/to-case-insensitive-forms.ts';
+import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { Binding, BoundFetch, HttpSend, SecretScrub, SecretSource } from '../types.ts';
+import type {
+  Binding,
+  BoundFetch,
+  HttpSend,
+  SecretRead,
+  SecretScrub,
+  SecretSource,
+} from '../types.ts';
 import { buildPlacedRequest } from './build-placed-request.ts';
 import { findBindingRefusal } from './find-binding-refusal.ts';
-import { isEventStream } from './is-event-stream.ts';
+import { scrubStream } from './scrub-stream.ts';
 import { toCleanError } from './to-clean-error.ts';
 
 export interface BoundFetchPlan {
@@ -18,12 +22,12 @@ export interface BoundFetchPlan {
   readonly scrub: SecretScrub;
 }
 
-// The one sender of a secret. It checks the request against the binding before it reads the
-// secret, reads it at each request, sends with no redirect followed, and scrubs the value from the
-// reply's status, headers and body and from any error, so the holder never sees it.
+// The one sender of a secret. It checks the request against the binding before it reads the secret,
+// follows no redirect, and scrubs the value from the reply and from any error. A 401 to a value that
+// can be renewed is tried once more, with the same body.
 export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
   return async (url, init = {}) => {
-    let forms: readonly ValueForm[] = [];
+    const forms: ValueForm[] = [];
 
     try {
       const request = new Request(url, init);
@@ -42,39 +46,63 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
 
       const read = await plan.source.read(request.signal);
 
-      if (read.kind === 'missing') {
-        throw new SecretRefusedError('the bound fetch has no secret to send, so it sent nothing');
-      }
-
-      plan.scrub.add(read.value);
-
-      forms = buildValueForms(read.value);
-
-      const placed = buildPlacedRequest(plan.binding.placement, read.value, outgoing);
+      const value = requireValue(read);
       const body = request.body === null ? null : await request.arrayBuffer();
 
-      const reply = await plan.send(placed.url.href, {
-        method: request.method,
-        headers: placed.headers,
-        body,
-        redirect: 'manual',
-        signal: request.signal,
-      });
+      const sendWith = (secret: string): Promise<Response> => {
+        plan.scrub.add(secret);
 
-      return await readScrubbedReply(reply, forms, request.method);
+        // the values before too, because the service may repeat the one it refused
+        forms.push(...plan.scrub.buildForms(secret));
+
+        const placed = buildPlacedRequest(plan.binding.placement, secret, outgoing);
+
+        return plan.send(placed.url.href, {
+          method: request.method,
+          headers: placed.headers,
+          body,
+          redirect: 'manual',
+          signal: request.signal,
+        });
+      };
+
+      const reply = await sendWith(value);
+
+      if (reply.status !== 401 || plan.source.readAfterRefusal === undefined) {
+        return buildScrubbedReply(reply, forms, request.method);
+      }
+
+      // nothing waits for the first body to close, and a caller that has stopped renews nothing
+      void discardBody(reply);
+      request.signal.throwIfAborted();
+
+      const renewed = await plan.source.readAfterRefusal(value, request.signal);
+      const second = await sendWith(requireValue(renewed));
+
+      return buildScrubbedReply(second, forms, request.method);
     } catch (error) {
       throw toCleanError(error, forms);
     }
   };
 }
 
+function requireValue(read: SecretRead): string {
+  if (read.kind === 'missing') {
+    throw new SecretRefusedError('the bound fetch has no secret to send, so it sent nothing', {
+      why: 'missing',
+    });
+  }
+
+  return read.value;
+}
+
 const EMPTY_STATUSES: ReadonlySet<number> = new Set([101, 204, 205, 304]);
 
-async function readScrubbedReply(
+function buildScrubbedReply(
   reply: Response,
   forms: readonly ValueForm[],
   method: string,
-): Promise<Response> {
+): Response {
   const nameForms = toCaseInsensitiveForms(forms);
 
   const headers = new Headers();
@@ -97,48 +125,14 @@ async function readScrubbedReply(
     return new Response(null, init);
   }
 
-  if (isEventStream(reply.headers)) {
-    return new Response(scrubStreamErrors(scrubEventStream(reply.body, forms), forms), init);
-  }
-
-  const buffer = await reply.arrayBuffer();
-
-  const bytes = new Uint8Array(buffer);
-
-  return new Response(Buffer.from(scrubBytes(bytes, forms)), init);
+  return new Response(scrubStream(reply.body, forms), init);
 }
 
-// A stream can fail after the reply went back to the caller, so its errors are cleaned as they are
-// read or cancelled. It holds no chunk of its own, so it reads only when the caller does.
-function scrubStreamErrors(
-  body: ReadableStream<Uint8Array>,
-  forms: readonly ValueForm[],
-): ReadableStream<Uint8Array> {
-  const reader = body.getReader();
-
-  return new ReadableStream<Uint8Array>(
-    {
-      pull: async (controller) => {
-        try {
-          const next = await reader.read();
-
-          if (next.done) {
-            controller.close();
-          } else {
-            controller.enqueue(next.value);
-          }
-        } catch (error) {
-          throw toCleanError(error, forms);
-        }
-      },
-      cancel: async (reason) => {
-        try {
-          await reader.cancel(reason);
-        } catch (error) {
-          throw toCleanError(error, forms);
-        }
-      },
-    },
-    { highWaterMark: 0 },
-  );
+// Frees the connection of a reply that nobody reads. One that failed already is as good as read.
+async function discardBody(reply: Response): Promise<void> {
+  try {
+    await reply.body?.cancel();
+  } catch {
+    // the source had ended
+  }
 }

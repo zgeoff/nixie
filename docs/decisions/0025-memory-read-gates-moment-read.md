@@ -3,6 +3,7 @@
 - Date: 2026-11-17
 - Decided by: the user
 - Status: decided
+- Not built yet: [Moments](../design/features/moments.md)
 
 ## Decision
 

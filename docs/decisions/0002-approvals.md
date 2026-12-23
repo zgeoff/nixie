@@ -57,5 +57,5 @@ outbox. nixie never treats chat or speech as an answer.
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | End the turn as soon as nixie asks a question | The assistant would have to wait until a later turn to continue other work.                                      |
 | Run each action in a single attempt           | nixie can recover from some failures through [safe retries](0019-never-retry-a-possibly-sent-action-blindly.md). |
-| Hold the tool call in a Claude Code mod       | Claude Code reported an unknown outcome after its process died while holding the call (2026-10).                 |
-| Defer and resume the call through the SDK     | Claude Code resumed only the last deferred call in a parallel batch (2026-10).                                   |
+| Hold the tool call in the model's harness     | The harness reported an unknown outcome after its process died while holding the call (2026-10).                 |
+| Defer and resume the call in the harness      | The harness resumed only the last deferred call in a parallel batch (2026-10).                                   |

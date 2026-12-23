@@ -1,6 +1,6 @@
 import type { SubjectRef } from '@heynixie/kernel';
 import type { ContextQuery, FailureKind, Stop, TurnOutcome } from '../../types.ts';
-import type { CallOutcome } from '../types.ts';
+import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
@@ -12,7 +12,7 @@ export type RenewalReason = Exclude<OpeningReason, 'first' | 'fresh' | 'compacti
 // fresh starts a transcript that holds nothing of the one before, where the rest rebuild it.
 export type ClearReason = RenewalReason | 'fresh';
 
-export interface CallRef {
+export interface ToolUseRef {
   readonly id: string;
   readonly name: string;
 }
@@ -110,36 +110,36 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly requestID: string;
         readonly stop: Stop;
-        readonly calls: readonly CallRef[];
+        readonly toolUses: readonly ToolUseRef[];
         readonly contextTokens: number | null;
 
         // The delivered reply, which the answer copies, or null when the answer had no text.
         readonly reply: SubjectRef | null;
       }
-    | { readonly kind: 'call-input'; readonly turnID: string; readonly callID: string }
+    | { readonly kind: 'tool-use-input'; readonly turnID: string; readonly toolUseID: string }
     | {
-        readonly kind: 'call-started';
+        readonly kind: 'tool-use-started';
         readonly turnID: string;
-        readonly callID: string;
+        readonly toolUseID: string;
         readonly name: string;
       }
     | {
-        readonly kind: 'call-ended';
+        readonly kind: 'tool-use-ended';
         readonly turnID: string;
-        readonly callID: string;
-        readonly outcome: CallOutcome;
+        readonly toolUseID: string;
+        readonly outcome: ToolUseOutcome;
         readonly sources: readonly SubjectRef[];
 
         // The items the result delivered, as namespace:id@version, while it stays in context.
         readonly marks: readonly string[];
 
-        // The surface marked the call's words as the assistant's alone.
+        // The surface marked the tool use's words as the assistant's alone.
         readonly isPrivate: boolean;
 
-        // The call finished, but nixie could not see what its words came from.
+        // The tool use finished, but nixie could not see what its words came from.
         readonly isUntraced: boolean;
 
-        // The call ended the turn, as the silent end does.
+        // The tool use ended the turn, as the silent end does.
         readonly endsTurn: boolean;
 
         // The short ID of the question that the user was asked first, left out when none was.

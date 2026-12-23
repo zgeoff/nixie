@@ -10,7 +10,7 @@ import { parseReminderEvent } from './parse-reminder-event.ts';
 // An event for a reminder whose reminders.set was erased finds no row and changes nothing.
 export const reminderProjection: Projection<RemindersTables> = {
   name: 'items',
-  version: '3',
+  version: 4,
   kinds: REMINDER_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('reminders_items').execute();
@@ -25,9 +25,6 @@ type ProjectedEvent = Parameters<Projection<RemindersTables>['apply']>[1];
 
 async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promise<void> {
   const parsed = parseReminderEvent(event.kind, event.data);
-
-  invariant(parsed.kind === 'valid', () => `reminders projection got a bad event ${event.eventID}`);
-
   const reminderID = event.subject.id;
   const seq = event.seq;
 
@@ -38,7 +35,7 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
       .where('occurrence_id', '=', occurrenceID)
       .where('state', '=', 'scheduled');
 
-  await match(parsed.input)
+  await match(parsed)
     .with({ kind: 'reminders.set' }, async (reminderEvent) => {
       const payload = reminderEvent.payload;
 

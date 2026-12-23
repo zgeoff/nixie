@@ -3,7 +3,15 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact, SendID } from '../types.ts';
+import type {
+  ActionID,
+  Actor,
+  AnyScope,
+  Applied,
+  ApplyTx,
+  JudgedImpact,
+  SendID,
+} from '../types.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
@@ -15,7 +23,7 @@ import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -28,7 +36,11 @@ export interface ApplyRequest {
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly value: unknown;
-  readonly impact: Impact;
+  readonly impact: JudgedImpact;
+
+  // Nothing says where a send of the action would go.
+  readonly namesNoPlace: boolean;
+  readonly cardContacts: CardContacts;
   readonly prepared: unknown;
 
   // What prepare read, which counts among the action's reads.
@@ -113,8 +125,8 @@ export async function applyAction(
   // Drawn before apply changes what the words name. A read inside nixie keeps no words, so a turn's
   // own reads add nothing to the log.
   let drawn =
-    request.impact.changesData || request.impact.destinations.length > 0
-      ? await drawDescription(deps, ktx.tx, request.installed, request.value)
+    request.impact.changesData || isGoingOutside(request.impact)
+      ? await drawDescription(deps, ktx.tx, request)
       : null;
 
   const keepWords = (isPrivate: boolean): Promise<void> =>
@@ -170,8 +182,10 @@ export async function applyAction(
           );
         }
 
-        if (intents.length > 0 && request.impact.destinations.length === 0) {
-          throw new Error(`${request.installed.name} sends, but its impact names no destination`);
+        if (intents.length > 0 && request.namesNoPlace) {
+          throw new Error(
+            `${request.installed.name} sends, but its impact names no destination and no contacts`,
+          );
         }
 
         if (intents.length > 0 && outcome.kind === 'done') {
@@ -220,12 +234,12 @@ export async function applyAction(
   const hasErasedWords = await readHasErased(deps, ktx, drawn?.reads ?? []);
 
   if (hasErasedWords) {
-    drawn = await drawDescription(deps, ktx.tx, request.installed, request.value);
+    drawn = await drawDescription(deps, ktx.tx, request);
   }
 
   await keepWords(applied.privacy.isPrivate === true);
 
-  const [sendID] = await sends.flush(ktx, request.actionID, request.impact.uses ?? []);
+  const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
   const result = buildAppliedResult(request.actionID, applied, sendID);
 
@@ -238,6 +252,10 @@ export async function applyAction(
     reads,
     stored: pickStoredForm(request.installed, result, digest),
   });
+}
+
+function isGoingOutside(impact: JudgedImpact): boolean {
+  return impact.destinations.length > 0 || impact.contacts === 'any' || impact.contacts.length > 0;
 }
 
 type Outcome = Done | Waiting | { readonly kind: 'refused'; readonly refusal: unknown };

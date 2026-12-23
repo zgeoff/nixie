@@ -57,6 +57,7 @@ async function setupTest(image = TEST_IMAGE) {
     storage: createOutsideStorage().storage,
     userID: 'user',
     threadType: 'threads.thread',
+    scrubBytes: (bytes) => bytes,
     uploads: [],
   });
 
@@ -90,7 +91,7 @@ async function setupTest(image = TEST_IMAGE) {
       testHost.host
         .capability({ id: 'user', label: 'you' }, ['files.open'])
         .actByName('files.open', { file }),
-    stop: () => testHost.host.stop(),
+    stop: () => testHost.host.stop({ graceMs: 0 }),
     readRunProcesses: () =>
       listContainers('running')
         .map((container) => Bun.spawnSync(['docker', 'top', container]).stdout.toString())
@@ -157,7 +158,7 @@ test('it returns each file a typescript program writes under out/', async () => 
   }
 
   expect(opened).toStrictEqual([
-    { name: 'notes/a.txt', mediaType: 'text/plain', bytes: 2 },
+    { name: 'a.txt', mediaType: 'text/plain', bytes: 2 },
     { name: 'totals.csv', mediaType: 'text/csv', bytes: 8 },
   ]);
 });

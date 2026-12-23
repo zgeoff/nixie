@@ -34,7 +34,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
   const read = buildNotesRead(search, pageSize);
 
   const notes = useInfiniteQuery({
-    queryKey: ['act', read.operation, read.input],
+    queryKey: ['operation', read.operation, read.input],
     queryFn: (context) => readNotes(nixie, read, context.pageParam),
     initialPageParam: firstPage,
     getNextPageParam: pickNextPage,

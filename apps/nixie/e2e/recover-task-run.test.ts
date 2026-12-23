@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { NixieClient } from '@heynixie/contract';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -68,14 +69,12 @@ async function setupTest() {
         {
           clock: { ...systemClock, now: () => systemClock.now() - 2 * dayMs },
           ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 
       invariant(opened.kind === 'started', `the start was refused: ${JSON.stringify(opened)}`);
-      registerTestCleanup(() => opened.nixie.stop());
+      registerTestCleanup(() => opened.nixie.stop({ graceMs: 0 }));
 
       // half a day away from now, so no time of the task comes while the test runs
       const at = new Date(systemClock.now() + dayMs / 2).toISOString().slice(11, 16);
@@ -91,7 +90,7 @@ async function setupTest() {
 
       const paused = await opened.nixie.you.act('kernel.pause', {});
 
-      await opened.nixie.stop();
+      await opened.nixie.stop({ graceMs: 0 });
 
       invariant(created.kind === 'done', `the task was not created: ${JSON.stringify(created)}`);
       invariant(paused.kind === 'done', `nixie did not pause: ${JSON.stringify(paused)}`);

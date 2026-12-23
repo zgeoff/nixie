@@ -47,14 +47,16 @@ const withdrawnBy = z.discriminatedUnion('kind', [
 const expirySource = z.enum(['operation', 'policy']);
 const abandonedBy = z.enum(['owner', 'forget', 'ruling', 'stop']);
 const mayHaveGone = z.literal(true).exactOptional();
+const tooLate = z.literal(true).exactOptional();
 
 const outcome = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), sent: z.unknown(), confirmedBy: z.string().nullable() }),
-  z.object({ kind: z.literal('failed'), reason: z.string() }),
+  z.object({ kind: z.literal('failed'), reason: z.string(), tooLate, mayHaveGone }),
   z.object({ kind: z.literal('unknown'), attempts: z.number() }),
   z.object({ kind: z.literal('abandoned'), by: abandonedBy, mayHaveGone }),
 ]);
 
+const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const optionalReason = rulingReason.exactOptional();
 
 const actionResult = z.discriminatedUnion('kind', [
@@ -66,7 +68,12 @@ const actionResult = z.discriminatedUnion('kind', [
     sentence: z.string().exactOptional(),
     isPrivate,
   }),
-  z.object({ kind: z.literal('denied'), actionID, reason: rulingReason }),
+  z.object({
+    kind: z.literal('denied'),
+    actionID,
+    reason: rulingReason,
+    canRetry: z.literal(true).exactOptional(),
+  }),
   z.object({
     kind: z.literal('rejected'),
     actionID,
@@ -89,6 +96,7 @@ const actionResult = z.discriminatedUnion('kind', [
     sendID,
     sources,
     isPrivate,
+    heldBy: z.array(hold).exactOptional(),
   }),
   z.object({
     kind: z.literal('sent'),
@@ -137,7 +145,6 @@ const description = z.object({
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
 
-const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const leftOut = z.object({ name: z.string(), reason: z.string() });
 
 // An error can quote what came from outside, so the assistant reads the reason as text from there.
@@ -170,9 +177,31 @@ const closedState = z.discriminatedUnion('kind', [
 const openState = z.object({ kind: z.literal('open') });
 const questionState = z.discriminatedUnion('kind', [openState, ...closedState.options]);
 
+const probeCheck = z.object({
+  found: z.enum(['landed', 'missing', 'working', 'unknown']),
+  atMs,
+});
+
 const questionReason = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ruling'), reason: rulingReason, sendID: sendID.nullable() }),
-  z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
+  z.object({
+    kind: z.literal('unknown-send'),
+    sendID,
+    attempts: z.number(),
+    why: z.enum([
+      'unknown-streak',
+      'no-retry',
+      'key-expired',
+      'probe-unknown',
+      'retries-exhausted',
+      'intent-missing',
+      'attempt-closed',
+      'operation-gone',
+      'refused',
+      'restored',
+    ]),
+    probes: z.array(probeCheck),
+  }),
 ]);
 
 const choice = z.object({
@@ -249,6 +278,7 @@ const recordSend = z.object({
   sendID,
   outcome: z.enum(['done', 'failed', 'unknown', 'abandoned', 'pending']),
   mayHaveGone,
+  tooLate,
   sources: subjectRefs,
 });
 
@@ -356,7 +386,6 @@ export const KERNEL_OP_SCHEMAS = {
       error: 'afterSeq pages oldest first, so leave out newestFirst',
     }) satisfies z.ZodType<ActivityRequest>,
   resultRequest: z.strictObject({ actionID }),
-  resultRead: z.object({ result: actionResult.nullable() }),
   resultOutput: z.object({
     result: actionResult.nullable(),
     input: shownInput,

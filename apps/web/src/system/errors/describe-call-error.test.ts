@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { describeCallError } from './describe-call-error.ts';
@@ -119,6 +120,22 @@ test.each<[UnfinishedResult, string]>([
     },
     'It may have gone through. nixie will not try to send it again.',
   ],
+  [
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    },
+    'It may have gone through, and nixie will not try to send it again: it got no answer. Check before you try it again.',
+  ],
+  [
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+    },
+    'The time to send it had passed, so it did not go through.',
+  ],
 ])('it describes an action that ended %o', (result, expected) => {
   expect(describeCallError(new ActionFailureError('garden.water', result))).toBe(expected);
 });
@@ -158,4 +175,10 @@ test('it says no reason was given when a refusal carries no sentence and no mess
       }),
     ),
   ).toBe('nixie refused it: no reason given.');
+});
+
+test('it says that nixie may have done what it never answered, and that a second press is safe', () => {
+  expect(describeCallError(new NoAnswerError('kernel.pause'))).toBe(
+    'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.',
+  );
 });

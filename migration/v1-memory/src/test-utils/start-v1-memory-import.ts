@@ -5,7 +5,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
-import type { SubjectID } from '@heynixie/kernel';
+import type { ScrubPayload, SubjectID } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -129,8 +129,11 @@ export async function startV1MemoryImport() {
       capabilities: buildTestCapabilities(features, services),
       policy: allowAll,
       policyTimeoutMs: 5000,
+      whenUnknown: { read: 'fail' as const, change: 'ask' as const },
       scrubText: (text: string) => text,
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+      scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
+      outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+      log: () => {},
     };
   };
 
@@ -268,7 +271,7 @@ export async function startV1MemoryImport() {
 
       const host = started.host;
 
-      onTestFinished(() => host.stop());
+      onTestFinished(() => host.stop({ graceMs: 0 }));
 
       const owner = host.capability(OWNER, [
         'memory.recall',
@@ -278,7 +281,7 @@ export async function startV1MemoryImport() {
       ]);
 
       return {
-        stop: () => host.stop(),
+        stop: () => host.stop({ graceMs: 0 }),
         owner: {
           ...owner,
 

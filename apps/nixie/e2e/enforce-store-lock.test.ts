@@ -1,12 +1,18 @@
 import { expect, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { requestOperatorCode } from '@heynixie/local-server';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { run, start } from '@zgeoff/testing/process';
+import { claimFreePorts, run, start } from '@zgeoff/testing/process';
 import { buildFaultEnv } from '../src/test-utils/recover/build-fault-env.ts';
 import { writeInstalledStore } from '../src/test-utils/write-installed-store.ts';
 
 async function setupTest() {
   const folder = createTempDir('enforce-lock').path;
+  const otherKeyPath = join(folder, 'other.key');
+
+  await writeFile(otherKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
   const program = await resolveProgram('nixie');
   const store = await writeInstalledStore(folder);
@@ -18,20 +24,25 @@ async function setupTest() {
   };
 
   return {
-    startNixie: () =>
+    otherKeyPath,
+    requestCode: () => requestOperatorCode(`${store.dataPath}.host.sock`, fetch),
+
+    // Left to itself, the process kit picks a free port.
+    startNixie: (port?: number) =>
       start(program.command, {
         args: ['start'],
         cwd: program.cwd,
-        env: (port) => buildFaultEnv(process.env, { ...settings, NIXIE_PORT: String(port) }),
-        ready: { stdout: /^serving /u },
+        ...(port === undefined ? {} : { port }),
+        env: (taken) => buildFaultEnv(process.env, { ...settings, NIXIE_PORT: String(taken) }),
+        ready: { stdout: /"event":"nixie\.serving"/u },
       }),
 
     // A second nixie that wrongly starts never exits, and run stops it only at a time limit.
-    runSecondStart: () =>
+    runSecondStart: (env: Readonly<Record<string, string>> = {}) =>
       run(program.command, {
         args: ['start'],
         cwd: program.cwd,
-        env: buildFaultEnv(process.env, settings),
+        env: buildFaultEnv(process.env, { ...settings, ...env }),
         timeoutMs: 8000,
       }),
   };
@@ -46,7 +57,9 @@ test('it refuses a second nixie on the store of one that runs, and the first run
 
   expect(second).toStrictEqual({
     exitCode: 1,
-    stdout: expect.stringMatching(/^refused store-locked: [^\n]*\n$/u),
+    stdout: expect.stringMatching(
+      /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"already-running"[^\n]*\n$/u,
+    ),
     stderr: '',
   });
 
@@ -54,6 +67,55 @@ test('it refuses a second nixie on the store of one that runs, and the first run
 
   expect({ exitCode, output: first.output() }).toStrictEqual({
     exitCode: 0,
-    output: expect.stringMatching(/\nstopped\n$/u),
+    output: expect.stringMatching(/"event":"nixie\.stopped"\}\n$/u),
+  });
+});
+
+test('it refuses a second nixie while the first is frozen, and the first goes on once it wakes', async () => {
+  const ctx = await setupTest();
+
+  await using first = await ctx.startNixie();
+
+  process.kill(first.pid, 'SIGSTOP');
+
+  const second = await ctx.runSecondStart();
+
+  process.kill(first.pid, 'SIGCONT');
+
+  const issued = await ctx.requestCode();
+
+  expect({ second, issued }).toStrictEqual({
+    second: {
+      exitCode: 1,
+      stdout: expect.stringMatching(
+        /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"already-running"[^\n]*\n$/u,
+      ),
+      stderr: '',
+    },
+    issued: { kind: 'issued', code: expect.any(String), expiresAtMs: expect.any(Number) },
+  });
+});
+
+test('it ends the process of a start that refuses, and the next start takes the same port', async () => {
+  const ctx = await setupTest();
+
+  const port = claimFreePorts(1).take();
+
+  const refused = await ctx.runSecondStart({
+    NIXIE_ROOT_KEY_PATH: ctx.otherKeyPath,
+    NIXIE_PORT: String(port),
+  });
+
+  await using next = await ctx.startNixie(port);
+
+  expect({ refused, port: next.port }).toStrictEqual({
+    refused: {
+      exitCode: 1,
+      stdout: expect.stringMatching(
+        /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"key"[^\n]*\n$/u,
+      ),
+      stderr: '',
+    },
+    port,
   });
 });

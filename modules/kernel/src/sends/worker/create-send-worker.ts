@@ -1,3 +1,4 @@
+import { nameLog, toErrorFields } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { describeError } from '../../act/describe-error.ts';
@@ -5,44 +6,90 @@ import { PolicyFaultError } from '../../act/policy-fault-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
-import type { ActionID, ProbeResult } from '../../types.ts';
+import type { KernelReadTx } from '../../kernel-parts.ts';
+import type { ActionID, AnyOperation, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { buildSendKey } from '../build-send-key.ts';
-import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from '../constants.ts';
+import { failedWorkBackoffMs, idleSleepMs } from '../constants.ts';
 import { collectEndedWaits } from '../decide/collect-ended-waits.ts';
-import { pickFaultRetryAt } from '../decide/pick-fault-retry-at.ts';
+import { collectStarts } from '../decide/collect-starts.ts';
+import type { LaneUse } from '../decide/collect-starts.ts';
+import { pickNextTryAt } from '../decide/pick-next-try-at.ts';
+import { isSendAway } from '../is-send-away.ts';
+import { resolveStartBefore } from '../resolve-start-before.ts';
+import { SendFaultError } from '../send-fault-error.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
+import { readSendLane } from '../steps/read-send-lane.ts';
 import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
+import { writeOperationGone } from '../steps/write-operation-gone.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
-import { writeSendUnknown } from '../steps/write-send-unknown.ts';
-import type { SendRow, SendsDeps } from '../types.ts';
+import type { Probed } from '../steps/write-probe-result.ts';
+import { writeSendLost } from '../steps/write-send-lost.ts';
+import { writeTooLate } from '../steps/write-too-late.ts';
+import type { AttemptResult, SendRow, SendsDeps } from '../types.ts';
+import { readOpenRows } from './read-open-rows.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
-import { runWithStoreAccess } from './run-with-store-access.ts';
+import { runWithinLimit } from './run-within-limit.ts';
 
 export interface SendWorker {
   readonly start: () => void;
+
+  // Claims no more sends, and resolves once each attempt and probe under way is recorded.
+  readonly close: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
 // The name its failures show under, beside the workers' names.
 const SEND_WORKER = 'kernel.sends';
 
+type Send = NonNullable<AnyOperation['send']>;
+
+interface RunningSend {
+  // The lane it holds a place in, or null for a record that takes none.
+  readonly lane: LaneUse | null;
+  readonly done: Promise<void>;
+}
+
+interface StartLimit {
+  // What it was worked out from.
+  readonly stamp: string;
+  readonly atMs: number | null;
+}
+
+interface OpenSend {
+  readonly row: SendRow;
+  readonly isFree: boolean;
+  readonly lane: LaneUse;
+  readonly startBeforeMs: number | null;
+}
+
+class ClosedClaimError extends Error {
+  override readonly name = 'ClosedClaimError';
+}
+
 // Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
 // transaction. A probe runs the same way for an unknown send whose probe time has come.
 export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
-  const running = new Map<string, Promise<void>>();
+  const running = new Map<string, RunningSend>();
   const backoffUntilMs = new Map<string, number>();
 
-  // How often in a row the policy broke on each send. A restart forgets it, and asks again at once.
+  // The lane of each open send, and the time after which it may not start. Its intent never changes,
+  // so each is worked out once: a lane again after a check of the rules, and a time after an answer.
+  const lanes = new Map<string, LaneUse>();
+  const startLimits = new Map<string, StartLimit>();
+
+  // How often in a row the policy, or the send's own code, broke on each send. A restart forgets it,
+  // and asks again at once.
   const policyFaults = new Map<string, number>();
 
   // Each send nixie could not work on, and the round when it could not read them. One failure of
   // the worker stands for them all, so it clears only once none is left.
   const brokenWork = new Set<string>();
+  const closing = new AbortController();
   const stopping = new AbortController();
 
   const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
@@ -59,6 +106,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: describeError(error),
+      error: toErrorFields(error),
     });
   };
 
@@ -68,7 +116,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     }
   };
 
-  const recordWaiting = async (row: SendRow, fault: PolicyFaultError): Promise<void> => {
+  const recordWaiting = async (row: SendRow, fault: Error): Promise<void> => {
     if (signal.aborted) {
       return;
     }
@@ -76,6 +124,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     await deps.context.failures.recordFailure({
       worker: SEND_WORKER,
       reason: fault.message,
+      error: toErrorFields(fault),
       send: { actionID: toTagged<ActionID>(row.action_id), operation: row.operation },
     });
   };
@@ -83,33 +132,56 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runAttempt = async (row: SendRow): Promise<void> => {
     const sendID = row.send_id;
 
-    const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
-      writeClaim(ktx, deps, marks, sendID),
-    );
+    const claim = await withWriteSkippingWait(deps, async (ktx, marks) => {
+      if (closing.signal.aborted) {
+        return 'unchecked';
+      }
+
+      const claimed = await writeClaim(ktx, deps, marks, sendID);
+
+      // The rules can take seconds, and the throw leaves the send queued as it was.
+      if (closing.signal.aborted && claimed !== null && claimed !== 'unchecked') {
+        throw new ClosedClaimError();
+      }
+
+      return claimed;
+    });
 
     // Nothing asked the rules about it, so a send that waits for them still does.
     if (claim === 'unchecked') {
       return;
     }
 
-    // The rules were checked, so the send no longer waits for them, however long its attempt takes.
+    // The check may have found another service, and the send waits for the rules no longer.
+    lanes.delete(sendID);
     deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
     if (claim === null) {
       return;
     }
 
-    const result = await runWithStoreAccess(deps, claim.feature, (access) =>
-      runSendAttempt(claim.send, claim.intent, {
-        action: claim.origin,
-        key: claim.key,
-        attempt: claim.attempt,
-        times: claim.times,
-        given: claim.given,
+    const result = await runWithinLimit<AttemptResult<unknown>>(
+      deps,
+      {
+        feature: claim.feature,
+        limitMs: claim.send.timeLimitMs,
         signal,
-        ...access,
-        checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),
-      }),
+        late: { kind: 'unknown', reason: 'it took longer than its time limit' },
+      },
+      (access) =>
+        runSendAttempt(claim.send, claim.intent, {
+          action: claim.origin,
+          key: claim.key,
+          attempt: claim.attempt,
+          times: claim.times,
+          given: claim.given,
+          signal: access.signal,
+          log: nameLog(deps.context.writeLine, claim.feature),
+          read: access.read,
+          write: access.write,
+          checkDestination: (destination) =>
+            access.refuseLate(() => writeDestinationCheck(deps, claim, destination)),
+        }),
     );
 
     const writeEnded = (ended: typeof result): Promise<void> =>
@@ -118,6 +190,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
           sendID,
           attempt: claim.attempt,
           installed: claim.installed,
+          tries: claim.tries,
           result: ended,
         }),
       );
@@ -138,23 +211,41 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runProbe = async (due: SendRow): Promise<void> => {
     const found = await readProbeResult(due);
 
-    const writeFound = (result: ProbeResult<unknown>): Promise<void> =>
-      deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, result));
+    if (found === 'held') {
+      return;
+    }
+
+    const writeFound = (
+      result: ProbeResult<unknown> | null,
+      landed: Pick<Probed, 'hasLanded'> = {},
+    ): Promise<void> =>
+      deps.context.write((ktx) =>
+        writeProbeResult(ktx, deps, {
+          sendID: due.send_id,
+          attempt: due.attempts,
+          found: result,
+          ...landed,
+        }),
+      );
 
     try {
       await writeFound(found);
     } catch (error) {
-      if (signal.aborted) {
+      // The probe changes nothing outside, so one whose next step can't be worked out runs again.
+      if (signal.aborted || found === null || error instanceof SendFaultError) {
         throw error;
       }
 
       // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
-      await writeFound({ kind: 'unknown' });
+      const landed: Pick<Probed, 'hasLanded'> = found.kind === 'landed' ? { hasLanded: true } : {};
+
+      await writeFound({ kind: 'unknown' }, landed);
     }
   };
 
-  // A send whose operation or intent is gone cannot be probed, so its outcome stays unknown.
-  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown>> => {
+  // Null for a send with no probe. One whose operation or intent is gone cannot be probed either, and
+  // its outcome stays unknown. Held for one that something holds since it fell due.
+  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown> | 'held' | null> => {
     const installed = deps.context.operations.get(due.operation);
     const send = installed?.operation.send;
 
@@ -162,12 +253,26 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return { kind: 'unknown' };
     }
 
+    // Work that goes on was probed before, so only its operation can have lost its probe since.
+    if (send.probe === undefined && due.state === 'unknown') {
+      return null;
+    }
+
     const actionID = toTagged<ActionID>(due.action_id);
 
-    const read = await deps.context.read(async (ktx) => ({
-      intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
-      action: await deps.parts().actions.readAction(ktx, actionID),
-    }));
+    const read = await deps.context.read(async (ktx) => {
+      const facts = await readHoldFacts(ktx);
+
+      return {
+        intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
+        action: await deps.parts().actions.readAction(ktx, actionID),
+        holds: await readSendHolds(ktx, facts, due, send.runsWhileHeld === true),
+      };
+    });
+
+    if (read.holds.length > 0) {
+      return 'held';
+    }
 
     if (read.intent.kind !== 'present' || read.action === null) {
       return { kind: 'unknown' };
@@ -176,15 +281,29 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     const intent = read.intent.value;
     const action = { actor: read.action.actor, cause: read.action.cause };
 
-    return runWithStoreAccess(deps, installed.feature, (access) =>
-      runSendProbe(send, intent, {
-        action,
-        key: buildSendKey(due.action_id, onlySendPlace),
-        attempt: due.attempts,
-        times: { queuedAtMs: due.queued_at_ms, startedAtMs: due.last_attempt_at_ms },
+    return runWithinLimit<ProbeResult<unknown>>(
+      deps,
+      {
+        feature: installed.feature,
+        limitMs: send.timeLimitMs,
         signal,
-        read: access.read,
-      }),
+        late: { kind: 'unknown' },
+      },
+      (access) =>
+        runSendProbe(send, intent, {
+          action,
+          key: buildSendKey(due),
+          attempt: due.attempts,
+          times: {
+            queuedAtMs: due.queued_at_ms,
+            approvedAtMs: due.answered_at_ms,
+            startedAtMs: due.last_attempt_at_ms,
+          },
+          isRestored: due.is_restored === 1,
+          signal: access.signal,
+          log: nameLog(deps.context.writeLine, installed.feature),
+          read: access.read,
+        }),
     );
   };
 
@@ -195,36 +314,40 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       const current = await readSendRow(ktx, row.send_id);
 
       if (current?.state === 'attempting' && current.attempts === row.attempts) {
-        await writeSendUnknown(ktx, deps, current);
+        await writeSendLost(ktx, deps, current);
       }
     });
 
   const runStep = (row: SendRow): Promise<void> =>
     match(row.state)
-      .with('unknown', () => runProbe(row))
+      .with('unknown', 'working', () => runProbe(row))
       .with('attempting', () => runRecovery(row))
       .otherwise(() => runAttempt(row));
 
-  const runOne = async (row: SendRow): Promise<void> => {
+  const runOne = async (row: SendRow, step: () => Promise<void>): Promise<void> => {
     try {
-      await runStep(row);
+      await step();
 
       backoffUntilMs.delete(row.send_id);
       policyFaults.delete(row.send_id);
 
       clearBroken(row.send_id);
     } catch (error) {
+      if (error instanceof ClosedClaimError) {
+        return;
+      }
+
       const nowMs = deps.context.clock.now();
 
-      if (error instanceof PolicyFaultError) {
+      if (error instanceof PolicyFaultError || error instanceof SendFaultError) {
         const faults = (policyFaults.get(row.send_id) ?? 0) + 1;
 
         policyFaults.set(row.send_id, faults);
-        backoffUntilMs.set(row.send_id, pickFaultRetryAt(nowMs, faults));
+        backoffUntilMs.set(row.send_id, pickNextTryAt(nowMs, faults));
 
         await recordWaiting(row, error);
 
-        // The policy ran inside a write, so the store works again.
+        // The fault came from inside a write, so the store works again.
         clearBroken(row.send_id);
       } else {
         backoffUntilMs.set(row.send_id, nowMs + failedWorkBackoffMs);
@@ -237,80 +360,201 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     }
   };
 
-  // Starts each due send not already running, and each attempt that ended with nothing recorded, and
-  // returns when the next one falls due.
-  const runWork = async (): Promise<number | null> => {
-    const sends = await deps.context.read(async (ktx) => {
-      const due = await ktx.db
-        .selectFrom('kernel_sends')
-        .selectAll()
-        .where('state', 'in', ['queued', 'unknown'])
-        .where('next_attempt_at_ms', 'is not', null)
-        .orderBy('next_attempt_at_ms')
-        .execute();
+  const startSend = (row: SendRow, lane: LaneUse | null, step: () => Promise<void>): void => {
+    running.set(row.send_id, { lane, done: runOne(row, step) });
+  };
 
-      const attempting = await ktx.db
-        .selectFrom('kernel_sends')
-        .selectAll()
-        .where('state', '=', 'attempting')
-        .execute();
-
+  // What the worker needs of each send that goes on.
+  const readOpenSends = (): Promise<readonly OpenSend[]> =>
+    deps.context.read(async (ktx) => {
+      const rows = await readOpenRows(ktx);
       const facts = await readHoldFacts(ktx);
 
-      const free: SendRow[] = [];
+      const open: OpenSend[] = [];
 
-      for (const row of due) {
-        const holds = await readSendHolds(ktx, facts, row);
+      for (const row of rows) {
+        const send = deps.context.operations.get(row.operation)?.operation.send;
 
-        if (holds.length === 0) {
-          free.push(row);
-        }
+        const holds = await readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+
+        const isAway = isSendAway(deps.context.operations, row);
+
+        open.push({
+          row,
+
+          // A hold keeps a send from going, never the record of one that may have gone.
+          isFree: row.state === 'attempting' || (holds.length === 0 && !isAway),
+          lane: await readLane(ktx, row, send),
+          startBeforeMs: await readStartLimit(ktx, row, send),
+        });
       }
 
-      // A hold keeps a send from going, never the record of one that may have gone.
-      return { open: [...due, ...attempting], free: [...free, ...attempting] };
+      return open;
     });
 
-    const endedIDs = collectEndedWaits(backoffUntilMs.keys(), {
-      open: new Set(sends.open.map((row) => row.send_id)),
+  const readLane = async (
+    ktx: KernelReadTx,
+    row: SendRow,
+    send: Send | undefined,
+  ): Promise<LaneUse> => {
+    const known = lanes.get(row.send_id);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const lane = await readSendLane(ktx, deps, row, send);
+
+    // An operation that is away may name a lane once it is back.
+    if (send !== undefined) {
+      lanes.set(row.send_id, lane);
+    }
+
+    return lane;
+  };
+
+  // The claim meets a start limit that can't be worked out, and says so in nixie's health.
+  const readStartLimit = async (
+    ktx: KernelReadTx,
+    row: SendRow,
+    send: Send | undefined,
+  ): Promise<number | null> => {
+    if (
+      send?.startBeforeMs === undefined ||
+      (row.state !== 'queued' && row.state !== 'waiting-answer')
+    ) {
+      return null;
+    }
+
+    const stamp = `${String(row.answered_at_ms)}/${String(row.last_attempt_at_ms)}`;
+    const known = startLimits.get(row.send_id);
+
+    if (known?.stamp === stamp) {
+      return known.atMs;
+    }
+
+    const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
+
+    if (intent.kind !== 'present') {
+      return null;
+    }
+
+    try {
+      const atMs = resolveStartBefore(send, intent.value, row);
+
+      startLimits.set(row.send_id, { stamp, atMs });
+
+      return atMs;
+    } catch {
+      return null;
+    }
+  };
+
+  const clearEnded = (open: readonly OpenSend[]): void => {
+    const live = {
+      open: new Set(open.map((send) => send.row.send_id)),
       running: new Set(running.keys()),
-    });
+    };
 
-    for (const sendID of endedIDs) {
+    for (const sendID of collectEndedWaits(backoffUntilMs.keys(), live)) {
       backoffUntilMs.delete(sendID);
       policyFaults.delete(sendID);
 
       clearBroken(sendID);
     }
 
+    for (const known of [lanes, startLimits]) {
+      for (const sendID of collectEndedWaits(known.keys(), live)) {
+        known.delete(sendID);
+      }
+    }
+  };
+
+  // Starts each due send that has a place in its lane, ends each that may no longer start, records
+  // each attempt that ended with nothing recorded, and returns when the next one falls due.
+  const runWork = async (): Promise<number | null> => {
+    const open = await readOpenSends();
+
+    clearEnded(open);
+
+    if (closing.signal.aborted) {
+      return null;
+    }
+
     const nowMs = deps.context.clock.now();
     const waitingAtMs: number[] = [];
+    const due: OpenSend[] = [];
 
-    for (const row of sends.free) {
-      const dueAtMs = Math.max(
-        row.next_attempt_at_ms ?? nowMs,
-        backoffUntilMs.get(row.send_id) ?? 0,
-      );
+    for (const send of open) {
+      const row = send.row;
+      const backoffMs = backoffUntilMs.get(row.send_id) ?? 0;
+      const dueAtMs = Math.max(row.next_attempt_at_ms ?? nowMs, backoffMs);
+
+      // Past the last moment, not at it.
+      const endsAtMs =
+        send.startBeforeMs === null
+          ? Number.POSITIVE_INFINITY
+          : Math.max(send.startBeforeMs + 1, backoffMs);
 
       if (running.has(row.send_id)) {
         continue;
       }
 
-      if (dueAtMs > nowMs || running.size >= maxRunningSends) {
-        waitingAtMs.push(dueAtMs);
-        continue;
-      }
+      const canStart = send.isFree && row.state !== 'waiting-answer';
 
-      running.set(row.send_id, runOne(row));
+      // No attempt can follow the answer it waits for.
+      const isStranded =
+        send.isFree &&
+        row.state === 'waiting-answer' &&
+        deps.context.operations.get(row.operation)?.operation.send === undefined;
+
+      if (endsAtMs <= nowMs) {
+        startSend(row, null, () =>
+          deps.context.write((ktx) => writeTooLate(ktx, deps, row.send_id)),
+        );
+      } else if (isStranded && backoffMs <= nowMs) {
+        startSend(row, null, () =>
+          deps.context.write((ktx) => writeOperationGone(ktx, deps, row.send_id)),
+        );
+      } else if (canStart && dueAtMs <= nowMs) {
+        due.push(send);
+      } else {
+        const startsAtMs = canStart ? dueAtMs : Number.POSITIVE_INFINITY;
+
+        waitingAtMs.push(Math.min(endsAtMs, startsAtMs));
+      }
     }
 
-    return waitingAtMs.length === 0 || running.size >= maxRunningSends
-      ? null
-      : Math.min(...waitingAtMs);
+    // A record of an attempt that ended reaches nothing outside, so it takes no place.
+    for (const send of due.filter((ended) => ended.row.state === 'attempting')) {
+      startSend(send.row, null, () => runStep(send.row));
+    }
+
+    const starts = new Set(
+      collectStarts(
+        due
+          .filter((send) => send.row.state !== 'attempting')
+          .map((send) => ({
+            sendID: send.row.send_id,
+            lane: send.lane.lane,
+            atOnce: send.lane.atOnce,
+          })),
+        [...running.values()].flatMap((work) => (work.lane === null ? [] : [work.lane])),
+      ),
+    );
+
+    // One that finds its lane full starts once another of the lane ends, which wakes the worker.
+    for (const send of due.filter((ready) => starts.has(ready.row.send_id))) {
+      startSend(send.row, send.lane, () => runStep(send.row));
+    }
+
+    const nextAtMs = Math.min(...waitingAtMs);
+
+    return Number.isFinite(nextAtMs) ? nextAtMs : null;
   };
 
   const runLoop = async (): Promise<void> => {
-    while (!signal.aborted) {
+    while (!closing.signal.aborted) {
       const wakeSignal = waker.arm();
       let nextAtMs: number | null;
 
@@ -329,19 +573,28 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       await deps.context.clock.sleep(
         Math.min(sleepMs, idleSleepMs),
-        AbortSignal.any([wakeSignal, signal]),
+        AbortSignal.any([wakeSignal, closing.signal]),
       );
     }
+  };
+
+  const close = async (): Promise<void> => {
+    closing.abort();
+
+    // The loop may start one last send as it ends, so its sends are counted after it.
+    await Promise.allSettled([loop]);
+    await Promise.allSettled([...running.values()].map((work) => work.done));
   };
 
   return {
     start: () => {
       loop ??= runLoop();
     },
+    close,
     stop: async () => {
       stopping.abort();
 
-      await Promise.allSettled([loop, ...running.values()]);
+      await close();
     },
   };
 }

@@ -1,5 +1,4 @@
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import type {
   Actions,
   KernelReadTx,
@@ -14,14 +13,19 @@ import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { createOnceFlights } from './create-once-flights.ts';
+import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
+import { readImpact } from './read-impact.ts';
 import type { OnceKey } from './read-once-replay.ts';
+import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -45,11 +49,20 @@ export function createActions(deps: ActDeps): KernelActions {
   const readFound = (key: OnceKey, signal: AbortSignal) =>
     readFoundAction(deps, flights, key, signal);
 
+  const readFoundReply = async (
+    key: OnceKey,
+    signal: AbortSignal,
+  ): Promise<ActionResult | null> => {
+    const found = await readFound(key, signal);
+
+    return found === null ? null : readReply(deps, found);
+  };
+
   return {
-    act: (request) => runAct(deps, flights, request),
-    findAction: readFound,
-    resume: (request) => resumeAction(deps, request),
-    redraw: async (ktx, actionID, input) => {
+    act: (request) => deps.context.acts.track(runAnswered(deps, flights, request)),
+    findAction: readFoundReply,
+    resume: (request) => deps.context.acts.track(resumeAction(deps, request)),
+    redraw: async (ktx, actionID, input, reads) => {
       const view = await readActionView(deps, ktx, actionID);
 
       invariant(view !== null, `the action ${actionID} does not exist`);
@@ -66,7 +79,24 @@ export function createActions(deps: ActDeps): KernelActions {
         return { kind: 'failed' };
       }
 
-      const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
+      // Worked out anew, so a card about places that have changed since is stale.
+      const read = await readImpact(deps, ktx.tx, {
+        installed,
+        origin: { actor: view.actor, cause: view.cause },
+        value: parsed.value,
+      });
+
+      if (read.kind === 'failed') {
+        return { kind: 'failed' };
+      }
+
+      const drawn = await drawDescription(deps, ktx.tx, {
+        installed,
+        value: parsed.value,
+        cardContacts: read.cardContacts,
+      });
+
+      reads?.push(...drawn.reads);
 
       return drawn.description;
     },
@@ -204,8 +234,15 @@ export function createActions(deps: ActDeps): KernelActions {
   };
 }
 
-const KEPT_FIELD = z.object({ label: z.string(), value: z.string() });
-const KEPT_WORDS = z.object({ sentence: z.string(), fields: z.array(KEPT_FIELD) });
+async function runAnswered(
+  deps: ActDeps,
+  flights: OnceFlights,
+  request: ActRequest,
+): Promise<ActionResult> {
+  const result = await runAct(deps, flights, request);
+
+  return readReply(deps, result);
+}
 
 // The sentence and plain lines an action was described with as it ran, for one whose operation has
 // gone since. Nothing redraws them, so their version names the event that keeps them.
@@ -228,11 +265,11 @@ async function readKeptWords(
 
   const read = await deps.context.log.readPayload(ktx.tx, eventID);
 
-  const words = read.kind === 'present' ? KEPT_WORDS.safeParse(read.payload) : null;
+  const words = parseSummary(read);
 
-  return words?.success === true
-    ? { kind: 'drawn', value: words.data, version: `kept/${eventID}` }
-    : { kind: 'failed' };
+  return words === null
+    ? { kind: 'failed' }
+    : { kind: 'drawn', value: words, version: `kept/${eventID}` };
 }
 
 // Asks the policy again for an action already recorded, before a send's next attempt, and records
@@ -243,10 +280,10 @@ async function checkPolicy(
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
 ): Promise<PolicyCheck> {
-  const ruling = await readCheckRuling(deps, ktx, request);
+  const judged = await readJudgement(deps, ktx, request);
 
-  if (ruling.kind === 'unusable-input') {
-    return ruling;
+  if (judged.kind === 'unusable-input') {
+    return judged;
   }
 
   const position = await ktx.db
@@ -260,19 +297,23 @@ async function checkPolicy(
     position: position.count,
     check: request.check.kind,
     phase: 'commit',
-    ruling,
+    ruling: judged.ruling,
+    contacts: judged.impact.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
     ...(request.destination === undefined ? {} : { destination: request.destination }),
   });
 
-  return ruling;
+  return judged.ruling;
 }
 
-async function readCheckRuling(
+async function readJudgement(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: PolicyCheckRequest,
-): Promise<PolicyCheck> {
+): Promise<
+  Extract<Judgement, { kind: 'ruled' }> | Extract<PolicyCheck, { kind: 'unusable-input' }>
+> {
   const view = await readActionView(deps, ktx, request.actionID);
 
   const installed = view === null ? undefined : deps.context.operations.get(view.operation);
@@ -313,5 +354,5 @@ async function readCheckRuling(
     throw new PolicyFaultError(judged.ruling.reason.text);
   }
 
-  return judged.ruling;
+  return judged;
 }

@@ -61,11 +61,20 @@ const testedUseSchema = z.object({
   id: z.string().describe("The thing's short ID."),
 });
 
+const rangedContactSchema = z.object({ origin: z.string(), within: z.string() });
+const contactSchema = z.union([z.string(), rangedContactSchema]);
+
 const testedImpactSchema = z.object({
   changesData: z.boolean(),
   undoable: z.boolean(),
   widensAccess: z.boolean(),
   destinations: z.array(placeSchema),
+  contacts: z
+    .union([z.literal('any'), z.array(contactSchema)])
+    .optional()
+    .describe(
+      'Where its requests go, each a scheme, a host and a port, such as https://api.post.example, and any for every site. Leave it out for an action that contacts nothing.',
+    ),
   uses: z.array(testedUseSchema).optional(),
   price: z
     .number()

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { clientHeaderName } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
@@ -10,15 +11,21 @@ import {
   buildMP3Bytes,
   buildOpusBytes,
   buildPNGHeader,
+  createOutsideStorage,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
+import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
+import { field } from '@heynixie/kernel';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
-import { FILES_PATH, answerFile } from '../transport/files/answer-file.ts';
+import { buildNixieFiles } from './build-nixie-files.ts';
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -34,21 +41,19 @@ async function setupTest() {
     {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
       code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
+      mountedSecrets: new Set(['trowel-pass-1']),
     },
   );
 
   invariant(started.kind === 'started', 'the installed store did not start');
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   const nixie = started.nixie;
 
   const writeUpload = async (name: string, mediaType: string, bytes: Uint8Array) => {
     const made = await nixie.you.actByName('files.upload', {
-      name,
       mediaType,
       bytes: bytes.length,
     });
@@ -57,7 +62,7 @@ async function setupTest() {
 
     const file = z.object({ file: z.string() }).parse(made.value).file;
 
-    const stored = await nixie.files.writeUpload(file, bytes);
+    const stored = await nixie.files.writeUpload(file, { name, bytes });
 
     invariant(stored.kind === 'stored', `the bytes of ${name} were refused`);
 
@@ -72,18 +77,48 @@ async function setupTest() {
 
   const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));
 
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+  const enrolled = await nixie.sessions.enrol({
+    clientActionID: 'enrol-phone',
+    code: issued.value.code,
+    deviceName: 'Phone',
+  });
+
+  invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+
+  const transport = createHTTPTransport({
+    openCapability: (caller) => nixie.youOn(caller.sessionID),
+    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, log: () => {} }),
+    actor: nixie.actors.owner,
+    signedIn: nixie.sessions,
+    readHeadSeq: () => nixie.host.readHeadSeq(),
+    readCurrentPreviews: nixie.readCurrentPreviews,
+    verifyPresence: null,
+    clock: systemClock,
+    sessionRecheckMs: 30_000,
+    files: nixie.files,
+    log: () => {},
+  });
+
   // The web route, for a signed-in phone.
-  const answerWeb = (path: string, init: RequestInit = {}) =>
-    answerFile(
-      nixie.files,
-      nixie.you,
-      { kind: 'signed-in', caller: { sessionID: 'phone', tokenSource: 'bearer', token: 'tkn' } },
-      new Request(`http://nixie.test${FILES_PATH}${path}`, init),
+  const answerWeb = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+
+    headers.set(clientHeaderName, 'test');
+    headers.set('authorization', `Bearer ${enrolled.token}`);
+
+    return transport.answerRequest(
+      new Request(`http://nixie.test/rpc/files/${path}`, { ...init, headers }),
     );
+  };
 
   return {
     answerWeb,
     writeRecording,
+    writePicture,
 
     // Uploads the pictures, then the recordings, one at a time.
     writeFiles: async (pictures: number, recordings: number) => {
@@ -104,7 +139,11 @@ async function setupTest() {
       return files;
     },
     post: (files: readonly string[]) =>
-      nixie.you.actByName('conversation.post', { text: 'from the allotment', files }),
+      nixie
+        .youOn(enrolled.sessionID)
+        .actByName('conversation.post', { text: 'from the allotment', files }),
+    postFromLaptop: (files: readonly string[]) =>
+      nixie.youOn('laptop').actByName('conversation.post', { text: 'from the shed', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
 
@@ -127,7 +166,7 @@ async function setupTest() {
   };
 }
 
-test('it serves a file that code wrote in the conversation to the web, named by its path under out/', async () => {
+test('it serves a file that code wrote in the conversation to the web, named by its bare name', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeCodeFile('out/beds/harvest.csv', 'parsnip,4');
   const opened = await ctx.answerWeb(file);
@@ -142,7 +181,7 @@ test('it serves a file that code wrote in the conversation to the web, named by 
     status: 200,
     text: 'parsnip,4',
     type: 'application/octet-stream',
-    name: "attachment; filename*=UTF-8''beds%2Fharvest.csv",
+    name: "attachment; filename*=UTF-8''harvest.csv",
   });
 });
 
@@ -294,5 +333,98 @@ test.each([
   expect({ status: response.status, body: await response.json() }).toStrictEqual({
     status: 422,
     body: row.refusal,
+  });
+});
+
+test('it keeps a password that nixie knows out of a file that a code run wrote', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeCodeFile('out/login.txt', 'user:gardener:trowel-pass-1');
+  const opened = await ctx.answerWeb(file);
+  const text = await opened.text();
+
+  expect(text).toBe('user:gardener:[secret removed]');
+});
+
+test('it serves a WebP thumbnail of a picture you uploaded', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writePicture('bean.png');
+
+  await ctx.post([file]);
+
+  const opened = await ctx.answerWeb(`${file}?size=thumbnail`);
+  const bytes = await opened.bytes();
+
+  expect({
+    type: opened.headers.get('content-type'),
+    size: await new Bun.Image(bytes).metadata(),
+  }).toStrictEqual({ type: 'image/webp', size: { width: 4, height: 3, format: 'webp' } });
+});
+
+test('it refuses a message from another session that names an upload of this one', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const uploaded = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
+    body: picture,
+  });
+
+  const body: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(body).file;
+
+  const posted = await ctx.postFromLaptop([file]);
+
+  expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
+});
+
+test('it lets the conversation read a picture that you sent to a task, and no other task', async () => {
+  const actors = buildMockActors();
+  const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes);
+
+  const testHost = await startTestHost({
+    features: [],
+    services: [service, buildSubjectsService('threads', ['thread', 'message'])],
+    actors: [actors.owner],
+  });
+
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const made = await testHost.host
+    .capability(actors.owner, ['files.upload'])
+    .actByName('files.upload', { mediaType: 'image/png', bytes: picture.length });
+
+  invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+
+  await service.web.writeUpload(file, { name: 'fence.png', bytes: picture });
+
+  const givenFile = field.file();
+  const schema = z.toJSONSchema(z.object({ file: givenFile }));
+
+  await testHost.host.writePorts((wired) =>
+    service.give(wired, {
+      schema,
+      value: { file },
+      threadID: 'tasks/fence',
+      message: { type: 'threads.message', id: 'message-1' },
+      from: { kind: 'action', action: { actor: actors.owner, cause: [] } },
+    }),
+  );
+
+  const fit = { longEdge: 1568, maxBytes: 5_000_000 };
+
+  const reads = {
+    task: await service.readThreadFile.readPicture('tasks/fence', file, fit),
+    conversation: await service.readThreadFile.readPicture(CONVERSATION_THREAD_ID, file, fit),
+    otherTask: await service.readThreadFile.readPicture('tasks/seeds', file, fit),
+  };
+
+  expect(reads).toMatchObject({
+    task: { kind: 'picture' },
+    conversation: { kind: 'picture' },
+    otherTask: { kind: 'missing' },
   });
 });

@@ -9,11 +9,11 @@ test('it delivers the events a test pushes, in order, to the stream a follow ope
 
   const iterator = events[Symbol.asyncIterator]();
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 0 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
   streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent() });
 
   expect([await iterator.next(), await iterator.next()]).toStrictEqual([
-    { done: false, value: { kind: 'opened', headSeq: 0 } },
+    { done: false, value: { kind: 'opened', headSeq: 0, feedID: 'feed-1' } },
     { done: false, value: { kind: 'event', event: buildMockWireEvent() } },
   ]);
 });

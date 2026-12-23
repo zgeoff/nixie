@@ -1,6 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
-import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, JsonObject, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -15,6 +15,7 @@ import type {
   IDSource,
   InputOf,
   Issue,
+  Log,
   Operation,
   Outcome,
   OutputOf,
@@ -25,6 +26,7 @@ import type {
   SendID,
   SentOf,
   Service,
+  WhenUnknown,
   WiredRead,
   WiredReadPort,
   WiredTx,
@@ -32,10 +34,12 @@ import type {
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
 import type { Outbox } from './outbox/types.ts';
 import type { Check, Policy, Ruling, RulingReason } from './policy/types.ts';
+import type { KernelPorts } from './ports/types.ts';
 
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
 export type * from './policy/types.ts';
+export type * from './ports/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Action results. One shape for every surface.
@@ -54,7 +58,14 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sentence?: string;
       readonly isPrivate?: true;
     }
-  | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
+  | {
+      readonly kind: 'denied';
+      readonly actionID: ActionID;
+      readonly reason: RulingReason;
+
+      // The same request may go through under the same key, once better evidence comes with it.
+      readonly canRetry?: true;
+    }
   | {
       readonly kind: 'rejected';
       readonly actionID: ActionID;
@@ -83,6 +94,9 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sendID: SendID;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
+
+      // What keeps it waiting as this reply is made, which no record keeps.
+      readonly heldBy?: readonly Hold[];
     }
   | {
       readonly kind: 'sent';
@@ -286,8 +300,11 @@ export interface ActionRecord {
     readonly sendID: SendID;
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
 
-    // For an abandoned send: an attempt may have reached the service.
+    // For a send that was abandoned or failed: an attempt may have reached the service.
     readonly mayHaveGone?: true;
+
+    // The time to send it had passed.
+    readonly tooLate?: true;
     readonly sources: readonly SubjectRef[];
   }[];
 }
@@ -386,16 +403,18 @@ export type OperationsOf<
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
 
-export interface Deferred<T> {
-  readonly get: () => T;
-}
-
 // What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
 export interface TableFacts {
   readonly rows: readonly string[];
   readonly callers: readonly string[];
   readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
 }
+
+// An event's payload as the log keeps it. The kind and the clear part tell an event that holds a
+// secret on purpose from the rest.
+export type ScrubPayload = (
+  event: Pick<EventEnvelope, 'clear' | 'kind'> & { readonly payload: JsonObject },
+) => JsonObject;
 
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
@@ -413,6 +432,10 @@ export interface HostPlan<
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
+  // What becomes of a send when nothing can tell whether it went: ask the user, or fail it and say
+  // that it may have gone. By whether its action changes data.
+  readonly whenUnknown: { readonly read: WhenUnknown; readonly change: WhenUnknown };
+
   // How long the log keeps what each action returned. After it, the record of the action stays,
   // and its result reads as expired. Left out, a result stays until the user forgets it.
   readonly resultsKeptMs?: number;
@@ -420,11 +443,22 @@ export interface HostPlan<
   // Cuts every known secret out of each result, send outcome and failure reason, before a caller
   // reads it or the log keeps it. A distribution that keeps no secret passes text back unchanged.
   readonly scrubText: (text: string) => string;
-  readonly outbox: Deferred<Outbox>;
+
+  // Cuts the secrets that nothing may store, such as the host's root key, out of the payload of each
+  // appended event. A distribution that has none passes the payload back unchanged.
+  readonly scrubPayload: ScrubPayload;
+  readonly outbox: Outbox;
+
+  // Gets each line for the person who runs nixie. Pass one that cuts every known secret.
+  readonly log: Log;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
+
+  // The ports createKernelPorts made for this distribution, which read this host from its start until
+  // it stops.
+  readonly ports?: KernelPorts;
 }
 
 // The plan with what the installation holds, as the kernel starts it.
@@ -476,7 +510,12 @@ export interface CapabilityOptions {
   readonly inspection?: true;
 }
 
-// What a stop left undone: the work of workers it gave up on, and each step that failed.
+export interface StopOptions {
+  readonly graceMs: number;
+}
+
+// What a stop left undone: the work of workers it gave up on, and each step that failed, which
+// includes a grace that ended with work still under way.
 export interface StopReport {
   readonly abandoned: readonly string[];
   readonly errors: readonly string[];
@@ -504,9 +543,14 @@ export interface Host<Ops extends OperationMap> {
   // a read still waits for a write in progress.
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
 
-  // Returns within twice the stop timeout. When a transaction still holds the store by then, the
-  // store closes once it ends, and the next stop resolves with that close's report.
-  readonly stop: () => Promise<StopReport>;
+  // The ID of the copy the store was restored from, from the start that finds the copy's mark until
+  // the user resumes nixie, or null.
+  readonly restoredFrom: string | null;
+
+  // Starts no new step, round of a worker or send, and lets what is under way commit for graceMs.
+  // Then the signals abort, and it returns within twice the stop timeout. A transaction that still
+  // holds the store delays its close, whose report the next stop gives. A second stop joins the first.
+  readonly stop: (options: StopOptions) => Promise<StopReport>;
 
   // Each declared role's actor, as the installation stores it.
   readonly actors: ReadonlyMap<string, Actor>;
@@ -521,6 +565,7 @@ export type StartResult<Ops extends OperationMap> =
         | 'capabilities'
         | 'key'
         | 'migrate'
+        | 'newer-store'
         | 'projection'
         | 'prefix-clash'
         | 'duplicate-feature'

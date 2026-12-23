@@ -10,6 +10,13 @@
   and the checks that hold each boundary.
 - [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
   imported history.
+- [The transcript comparison](architecture/transcript-comparison.md): how nixie's requests to the
+  model are checked against v1's, and how to list an accepted difference.
+
+## Design
+
+- [The design of v2](design/overview.md): the parts of the core that aren't built, a sketch of each
+  feature, and the rules for building from them.
 
 ## Runbooks
 
@@ -17,8 +24,8 @@
   in its place, and replace older backups after you forget something.
 - [Export the log](runbooks/export-the-log.md): write everything nixie recorded to one file you can
   read, and know what the file holds.
-- [Run the imp isolation tests](runbooks/imp-isolation-tests.md): set up an impd and run the suites
-  that create real imps.
+- [Run the imp isolation tests](runbooks/imp-isolation-tests.md): run the suites that create real
+  imps, in CI or on an impd of your own.
 - [Record v1 for the transcript comparison](runbooks/record-v1-for-the-comparison.md): record again
   what v1 sends the model, and check the recording.
 
@@ -27,7 +34,8 @@
 Each record holds a choice the user agreed, with its reason. Open the record whose title matches the
 choice you want to look up, and follow its links for the related choices. A record written before
 the rebuild links the architecture docs of that time at the last commit that held them. The
-architecture docs above describe what is built now.
+architecture docs above describe what is built now. When a choice isn't built, or only in part, its
+record has a "Not built yet" line that says what is missing. Delete the line when you build it.
 
 - [0001: nixie owns durable task execution](decisions/0001-durable-layer.md)
 - [0002: The assistant keeps working while a question waits](decisions/0002-approvals.md)
@@ -61,7 +69,7 @@ architecture docs above describe what is built now.
 - [0065: A cause is a list of subject references](decisions/0065-a-cause-is-a-list-of-subject-references.md)
 - [0066: Presence is opaque evidence from the transport](decisions/0066-presence-is-opaque-evidence.md)
 - [0067: The kernel owns sends, with a probe from the feature](decisions/0067-the-kernel-owns-sends.md)
-- [0068: An action runs once under its caller's key; a mismatch is a fault](decisions/0068-an-action-runs-once-under-its-callers-key.md)
+- [0068: An action runs once under its caller's key](decisions/0068-an-action-runs-once-under-its-callers-key.md)
 - [0069: Operations are the only API](decisions/0069-operations-are-the-only-api.md)
 - [0070: A distribution chooses the tools the model sees](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [0071: A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)

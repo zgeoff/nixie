@@ -20,16 +20,16 @@ function setupTest() {
       turnID,
       requestID: `r-${seq}`,
       stop: 'end',
-      calls: [],
+      toolUses: [],
       contextTokens: null,
       reply: null,
     }),
-    ended: (seq: number, callID: string, isPrivate: boolean): RecordSpec => ({
+    ended: (seq: number, toolUseID: string, isPrivate: boolean): RecordSpec => ({
       seq,
-      kind: 'call-ended',
+      kind: 'tool-use-ended',
       endsTurn: false,
       turnID: 't-1',
-      callID,
+      toolUseID,
       outcome: 'done',
       sources: [],
       marks: [],
@@ -39,15 +39,15 @@ function setupTest() {
   };
 }
 
-test('it hides a private call, every message and call later in its turn, and every later summary', () => {
+test('it hides a private tool use, every message and tool use later in its turn, and every later summary', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.message(1, 't-1'),
-    { seq: 2, kind: 'call-input', turnID: 't-1', callID: 'c-1' },
+    { seq: 2, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     ctx.ended(3, 'c-1', true),
     ctx.message(4, 't-1'),
-    { seq: 5, kind: 'call-input', turnID: 't-1', callID: 'c-2' },
+    { seq: 5, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-2' },
     ctx.ended(6, 'c-2', false),
     ctx.message(7, 't-2'),
     { seq: 8, kind: 'compacted', turnID: 't-2', requestID: 'r-8' },
@@ -63,11 +63,11 @@ test('it hides a private call, every message and call later in its turn, and eve
   ]);
 });
 
-test("it hides why a request ended later in a private call's turn, and shows it in another turn", () => {
+test("it hides why a request ended later in a private tool use's turn, and shows it in another turn", () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { seq: 1, kind: 'call-input', turnID: 't-1', callID: 'c-1' },
+    { seq: 1, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     ctx.ended(2, 'c-1', true),
     {
       seq: 3,
@@ -92,12 +92,12 @@ test("it hides why a request ended later in a private call's turn, and shows it 
   expect([...collectPrivateRecords(records)]).toStrictEqual(['e-1', 'e-2', 'e-3']);
 });
 
-test('it hides nothing when no call is private', () => {
+test('it hides nothing when no tool use is private', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.message(1, 't-1'),
-    { seq: 2, kind: 'call-input', turnID: 't-1', callID: 'c-1' },
+    { seq: 2, kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     ctx.ended(3, 'c-1', false),
     { seq: 4, kind: 'compacted', turnID: 't-1', requestID: 'r-4' },
   );

@@ -12,7 +12,7 @@ export interface LoopScope {
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.
-export type CallOutcome = ToolOutcome['kind'] | 'unknown';
+export type ToolUseOutcome = ToolOutcome['kind'] | 'unknown';
 
 export type LoopUpdate =
   | { readonly kind: 'turn-started'; readonly threadID: string; readonly turnID: string }

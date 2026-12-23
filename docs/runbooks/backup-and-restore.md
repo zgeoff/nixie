@@ -5,7 +5,8 @@ forget something, [replace your older backups](#after-a-forget), because they st
 each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
 `nixie start`. The exception is the trial restore in [After a forget](#after-a-forget). Give it a
 data path and a files folder of its own. When a command can't go on, it prints `refused <reason>:`
-and the cause, and most refusals then say what to do.
+and the cause, and most refusals then say what to do. When `nixie start` refuses, read the same in
+the `reason` and `detail` of its `nixie.start_refused` log line.
 
 ## Back up
 
@@ -65,6 +66,26 @@ file there.
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
 after the backup comes back.
+
+## Go back after a failed upgrade
+
+When `nixie start` refuses a store because of the release you changed to, read how to go back in the
+`wayBack` of its `nixie.start_refused` log line.
+
+- **When it says that nothing in the store was changed:** start the release that the line names.
+- **When it says that the store was upgraded:**
+
+  1. Run the `nixie restore` command that it prints, with the release that printed it.
+
+     Expect:
+     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
+
+  2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
+     send that waited goes out once.
+
+When the restore's last line says that nixie starts held, nixie ran or was restored after it took
+the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
+as step 4 of [Restore](#restore) says.
 
 ## After a forget
 

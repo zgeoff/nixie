@@ -1,3 +1,4 @@
+import { nameLog } from '@heynixie/logger';
 import { runApart } from '../act/run-apart.ts';
 import { systemActor } from '../authoring/system-actor.ts';
 import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
@@ -85,13 +86,13 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
     everyMs: KERNEL_DUE_EVERY_MS,
     backOffMs: KERNEL_DUE_BACK_OFF_MS,
     wakesOn: { kinds: KERNEL_DUE_KINDS },
-    work: async (atMs) => {
+    work: async (atMs, signals) => {
       const areas = opened.parts();
       const next: { atMs: number | null } = { atMs: null };
 
       const works = [
-        () => areas.questions.expireDue(write),
-        () => areas.questions.runHeld(write),
+        () => areas.questions.expireDue(write, signals.closing),
+        () => areas.questions.runHeld(write, signals.closing),
         async () => {
           next.atMs = await write(async (ktx) => {
             await areas.notices.deliverDue(ktx, atMs);
@@ -106,6 +107,10 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
 
       await runApart(
         works.map((work) => () => {
+          if (signals.closing.aborted) {
+            return Promise.resolve();
+          }
+
           refuseFenced(fence);
 
           return fence.hold(work);
@@ -144,14 +149,18 @@ function buildFeatureLoops(
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOn === undefined ? {} : { wakesOn: worker.wakesOn }),
       ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
-      work: (atMs, signal) => {
+      work: (atMs, signals) => {
+        const signal = signals.signal;
+
         if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
           return Promise.resolve({ nextAtMs: null, isWaiting: true });
         }
 
         return worker.work({
           atMs,
+          closing: signals.closing,
           signal,
+          log: nameLog(parts.opened.context.writeLine, feature.name),
           act: (operation, input) =>
             runOwnAction(feature.name, parts, { operation, input, signal }),
           write: (work) =>

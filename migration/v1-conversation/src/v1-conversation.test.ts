@@ -8,6 +8,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -84,8 +85,11 @@ async function setupTest() {
     capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
+    outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+    log: () => {},
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.
@@ -192,7 +196,7 @@ async function setupTest() {
       );
 
       onTestFinished(async () => {
-        await started.host.stop();
+        await started.host.stop({ graceMs: 0 });
         await imported.close();
       });
 
@@ -277,10 +281,10 @@ async function setupTest() {
 
       const host = started.host;
 
-      onTestFinished(() => host.stop());
+      onTestFinished(() => host.stop({ graceMs: 0 }));
 
       return {
-        stop: () => host.stop(),
+        stop: () => host.stop({ graceMs: 0 }),
         readShortID: (messageID: string) =>
           host.shortIDs.readShortID({ type: 'threads.message', id: messageID }),
         owner: host.capability(owner, [

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMarket, buildStall } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -31,9 +32,7 @@ async function setupTest() {
         deps: {
           clock: systemClock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
         add,
       });
@@ -41,7 +40,7 @@ async function setupTest() {
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
 
       return started.nixie;

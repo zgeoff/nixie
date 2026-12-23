@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readErrorStatus } from '@heynixie/contract';
+import { parseLogLines } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { buildCheckClient } from './build-check-client.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
-import { RUNNING_PREFIX } from './constants.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
 import type { CheckConnection, RunResult, ServedObservations } from './types.ts';
@@ -130,7 +130,7 @@ async function runUntilStopped(
       const logs = runDocker(['logs', container]).output;
       const state = runDocker(['inspect', '-f', '{{.State.Running}}', container]).output.trim();
 
-      if (logs.startsWith(RUNNING_PREFIX) || state !== 'true') {
+      if (parseLogLines(logs).some((line) => line.event === 'nixie.running') || state !== 'true') {
         break;
       }
 
@@ -154,7 +154,7 @@ async function runUntilStopped(
 // runner's network, so the runner reaches the container's loopback; it keeps every other hardening.
 async function runServedCheck(image: string, args: readonly string[]): Promise<ServedObservations> {
   const port = readFreePort();
-  const url = `http://127.0.0.1:${String(port)}`;
+  const url = `http://localhost:${String(port)}`;
   const connection: CheckConnection = { url, clientName: 'image-check', fetch };
 
   const onHostNetwork = [

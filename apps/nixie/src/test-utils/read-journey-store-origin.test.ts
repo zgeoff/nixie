@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInstallation } from '@heynixie/kernel';
 import type { ImportSummary } from '@heynixie/kernel/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildNixie } from '../start/build-nixie.ts';
 import { NIXIE_ROLES } from '../start/constants.ts';
-import { openNixieKeyRing } from '../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
@@ -28,14 +28,12 @@ async function setupTest() {
     await writeFile(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
     await writeFile(dataPath, '');
 
-    const key = openNixieKeyRing(rootKeyPath);
+    const key = openRootKeyRing(rootKeyPath);
 
     invariant(key.kind === 'opened', 'the root key did not open');
 
     const opened = await openSqliteStore(dataPath, {
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
     });
 
     invariant(opened.kind === 'opened', 'the store did not open');
@@ -46,7 +44,12 @@ async function setupTest() {
       ids: systemIDs,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        const built = buildNixie(actors, { zone: 'UTC', clock: systemClock, ids: systemIDs });
+        const built = buildNixie(actors, {
+          zone: 'UTC',
+          clock: systemClock,
+          ids: systemIDs,
+          log: () => {},
+        });
 
         onTestFinished(() => built.built.search.close());
 

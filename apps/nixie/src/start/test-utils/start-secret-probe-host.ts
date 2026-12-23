@@ -5,6 +5,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { WaysOut } from '@heynixie/network';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { FetchWithSecret } from '@heynixie/secrets';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -27,6 +28,9 @@ export interface SecretProbePlan {
   // Set, the host opens the real network with these ranges denied, as nixie start does, and only
   // the probe's read leaves through the test network.
   readonly deniedRanges?: readonly string[];
+
+  // Each secret the start reads from a mounted file. The start adds the root key.
+  readonly mountedSecrets?: Set<string>;
 }
 
 type ProbeFeature = ReturnType<typeof buildProbeFeature>;
@@ -49,9 +53,9 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
     deps: {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: logError,
-      onWorkerFailure: logError,
+      log: throwHookFailure,
       ...(plan.deniedRanges === undefined ? {} : { deniedRanges: plan.deniedRanges }),
+      ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
         bootstrap: {
           profile: {
@@ -71,7 +75,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;
@@ -104,7 +108,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
     // Has the conversation read the site with the secret, and returns what the action kept of the
     // reply.
     read: async (ref: string) => {
-      scripted.push({ calls: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
+      scripted.push({ toolUses: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
       const endedBefore = await readTurnsEnded();
       const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });
@@ -160,10 +164,6 @@ function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
   });
 
   return { tokens, feature: kit.feature({ operations: { 'probe.read': read } }) };
-}
-
-function logError(error: unknown): void {
-  console.error(error);
 }
 
 function readProbeTokens(probe: ProbeFeature | null): ProbeFeature['tokens'] {

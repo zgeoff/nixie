@@ -10,6 +10,8 @@ import type {
   QuestionDraft,
   Questions,
 } from '../kernel-parts.ts';
+import { readSendChecks } from '../sends/steps/read-send-checks.ts';
+import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {
   Description,
   Issue,
@@ -23,17 +25,17 @@ import { answerQuestion } from './answer-question.ts';
 import { claimQuestion, readCurrentDescription, readQuestionRow } from './claim-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
-import type { RaisedText } from './decisions/build-question.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readCanRetry } from './read-can-retry.ts';
 import { readClosed } from './read-closed.ts';
 import { readFileFacts } from './read-file-facts.ts';
 import { readLater } from './read-later.ts';
 import { readOpenQuestions } from './read-open-questions.ts';
 import { readRaisedText } from './read-raised-text.ts';
-import type { QuestionRow } from './types.ts';
+import type { QuestionRow, RaisedText } from './types.ts';
 import { withdrawAsked } from './withdraw-asked.ts';
 import { withdrawUsing } from './withdraw-using.ts';
 import { writeSeen } from './write-seen.ts';
@@ -67,7 +69,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
       };
     },
     answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer, null),
-    runHeld: (write) => runHeldAnswers(context, parts, write),
+    runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
@@ -76,7 +78,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpen: (ktx, cause) => readOpenQuestions(ktx, parts, cause),
-    expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
+    expireDue: (write, closing) => expireDueQuestions({ ...context, write }, parts, closing),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db
         .selectFrom('kernel_questions')
@@ -139,6 +141,8 @@ function pickClearReason(reason: QuestionReason): JsonObject {
       kind: unknown.kind,
       sendID: unknown.sendID,
       attempts: unknown.attempts,
+      why: unknown.why,
+      probes: unknown.probes.map((probe) => ({ found: probe.found, atMs: probe.atMs })),
     }))
     .with({ kind: 'ruling' }, (ruling) => ({
       kind: ruling.kind,
@@ -202,6 +206,7 @@ async function withdrawQuestions(
       cause: action?.cause ?? [],
       inputErased: stored.kind === 'erased',
       raisedEventErased: erased.has(row.raised_event_id),
+      isSendOver: await readIsSendOver(ktx, row.send_id),
     };
 
     if (isWithdrawnBy(by, candidate)) {
@@ -212,6 +217,13 @@ async function withdrawQuestions(
   }
 
   return withdrawn;
+}
+
+// A forget ends a send before it withdraws the question about it.
+async function readIsSendOver(ktx: KernelWriteTx, sendID: string | null): Promise<boolean> {
+  const send = sendID === null ? undefined : await readSendRow(ktx, sendID);
+
+  return send !== undefined && send.outcome_event_id !== null;
 }
 
 const CHOICES_THAT_START: ReadonlySet<string> = new Set(['approve', 'retry', 'later']);
@@ -254,17 +266,27 @@ async function readQuestions(
 
       const shown = await readFileFacts(ktx, context, description);
 
-      const question = buildQuestion(row, action, shown, raised);
+      const checks =
+        row.reason === 'unknown-send' && row.send_id !== null
+          ? await readSendChecks(ktx, context.log, row.send_id)
+          : null;
+
+      const question = buildQuestion(row, action, shown, { raised, checks });
 
       // Nothing of a gone operation can run, and a send whose action nixie can't describe, such as a
       // forgotten one, can't be sent again. Either card offers only what starts nothing.
       const isUndescribedSend =
         row.reason === 'unknown-send' && opened?.description.kind === 'failed';
 
-      const choices =
-        opened?.isGone === true || isUndescribedSend
-          ? question.choices.filter((spec) => !CHOICES_THAT_START.has(spec.choice))
-          : question.choices;
+      const startsNothing = opened?.isGone === true || isUndescribedSend;
+
+      const canRetry = await readCanRetry(ktx, parts, row);
+
+      const choices = question.choices.filter(
+        (spec) =>
+          !(startsNothing && CHOICES_THAT_START.has(spec.choice)) &&
+          (canRetry || spec.choice !== 'retry'),
+      );
 
       questions.push({ ...question, choices });
     }
@@ -301,9 +323,13 @@ async function readOpenCard(
   return { description, isGone: stored.kind === 'gone' };
 }
 
-// Each expiry commits on its own, so one that fails leaves the others expired; the first failure is
-// rethrown once every due question was tried.
-async function expireDueQuestions(context: KernelContext, parts: KernelParts): Promise<void> {
+// Each expiry commits on its own, so one that fails leaves the others expired, and the round throws
+// once every due question was tried. Those left when nixie begins to stop expire after the next start.
+async function expireDueQuestions(
+  context: KernelContext,
+  parts: KernelParts,
+  closing: AbortSignal,
+): Promise<void> {
   const due = await context.read((ktx) =>
     ktx.db
       .selectFrom('kernel_questions')
@@ -321,6 +347,10 @@ async function expireDueQuestions(context: KernelContext, parts: KernelParts): P
   const failures: unknown[] = [];
 
   for (const dueRow of due) {
+    if (closing.aborted) {
+      break;
+    }
+
     try {
       await context.write(async (ktx) => {
         const questionID = QUESTION_SCHEMAS.questionID.parse(dueRow.question_id);

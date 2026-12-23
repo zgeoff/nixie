@@ -54,10 +54,10 @@ export async function startInstalledHost<
     return installation;
   }
 
-  return startHost<Features, Services>(installation, buildTestPlan(options), {
-    ...(options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs }),
-    ...(options.onWorkerFailure === undefined ? {} : { onWorkerFailure: options.onWorkerFailure }),
-  });
+  const limits =
+    options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs };
+
+  return startHost<Features, Services>(installation, buildTestPlan(options), limits);
 }
 
 // The plan of a test's host, with the defaults above for each part the test leaves out.
@@ -73,10 +73,14 @@ export function buildTestPlan<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: options.policyTimeoutMs ?? 5000,
+    whenUnknown: { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
-    outbox: options.outbox ?? { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+    scrubPayload: options.scrubPayload ?? ((event) => event.payload),
+    outbox: options.outbox ?? (() => Promise.resolve({ kind: 'delivered' })),
+    log: options.log ?? (() => {}),
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 }
 

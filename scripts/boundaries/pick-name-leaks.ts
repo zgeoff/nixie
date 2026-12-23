@@ -13,6 +13,7 @@ const ignoredIdentifiers = [
   'MemoryReplay',
   'memoryMiB',
   'searchParams',
+  'timeLimitMs',
   'timeMs',
   'timeZone',
 ];
@@ -54,9 +55,20 @@ const exceptions = [
     reason: 'a time is one kind of answer a question can ask for',
   },
   {
+    where: 'modules/http-surface/src',
+    names: ['files'],
+    reason:
+      'the web server takes uploads and serves bytes at /rpc/files/, round the two operations that decide on them',
+  },
+  {
     where: 'modules/agent/src',
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",
+  },
+  {
+    where: 'modules/secrets/src/scan/public-rules.generated.ts',
+    names: ['agent', 'code', 'memory', 'notebook', 'search', 'time'],
+    reason: "they are keywords and values in another project's patterns of public keys",
   },
   {
     where: 'modules/threads/src/record',

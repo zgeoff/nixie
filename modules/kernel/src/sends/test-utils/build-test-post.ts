@@ -48,7 +48,7 @@ export function buildTestPost(outside: Outside) {
 
   const items = kit.projection({
     name: 'items',
-    version: '1',
+    version: 1,
     kinds: ['post.fetched', 'post.sent'],
     reset: async (db) => {
       await db.deleteFrom('post_items').execute();
@@ -225,7 +225,10 @@ function pickText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function goesTo(id: string) {
+// Takes a page's address or a bare host.
+function goesTo(place: string) {
+  const id = URL.parse(place)?.hostname ?? place;
+
   return {
     changesData: true,
     undoable: false,

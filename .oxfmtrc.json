@@ -4,6 +4,8 @@
     "bun.lock",
     // verbatim copies that repo-sync delivers from zgeoff/tools; edit them there
     ".claude/hooks/start.ts",
+    // another project's list of patterns, as data
+    "modules/secrets/src/scan/public-rules.generated.ts",
     "CHANGELOG.md",
     ".release-please-manifest.json"
   ],

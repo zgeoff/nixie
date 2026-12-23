@@ -1,3 +1,4 @@
+import { toErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
 import type { Store } from '../core-tier/types.ts';
 import type { GrantCapability, GrantOptions } from '../service/types.ts';
@@ -7,6 +8,7 @@ import type {
   Feature,
   Host,
   KernelPlan,
+  LogFields,
   OperationMap,
   RunningService,
 } from '../types.ts';
@@ -67,6 +69,8 @@ export interface CreatedHost<Ops extends OperationMap> {
   // text, such as a service's.
   readonly capability: GrantCapability;
 }
+
+type StopFailureLog = (fields: LogFields) => void;
 
 // The host, with nothing running until begin: a capability only for an installed actor, and one
 // stop that halts the workers and sends, releases each feature's ports, scrubs and closes the store.
@@ -135,16 +139,37 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   let stopping: Promise<StopReport> | null = null;
 
-  // Each step runs even when one before it failed. The workers take up to twice the stop timeout,
-  // and the sends and prepares, stopped beside them, at most once.
-  const runStop = async (): Promise<StopReport> => {
+  const logStopFailure: StopFailureLog = (fields) => {
+    plan.log('kernel.stop_failed', fields, 'error');
+  };
+
+  // Starts nothing new, and resolves once all that is under way has ended, with its signal intact.
+  const finishWork = () =>
+    Promise.all([running.workers.close(), areas().sends.close(), context.acts.waitUntilIdle()]);
+
+  // Each step runs even when one before it failed. Once the grace is over, the workers take up to
+  // twice the stop timeout, and the sends and prepares, stopped beside them, at most once.
+  const runStop = async (graceMs: number): Promise<StopReport> => {
+    const working = finishWork();
+    const isCut = graceMs > 0 && (await settleWithin(working, graceMs, plan.clock)) === null;
+
+    if (isCut) {
+      logStopFailure({ step: 'grace', graceMs });
+    }
+
+    const grace = isCut
+      ? [
+          `grace: work under way outlived the ${String(graceMs)} ms a stop allows, so it was aborted`,
+        ]
+      : [];
+
     const deadlineMs = plan.clock.now() + 2 * parts.stopTimeoutMs;
 
     parts.controller.abort();
 
     const [workers, sends, prepares] = await Promise.all([
       running.workers.stop(parts.stopTimeoutMs),
-      stopSendsWithin(() => areas().sends.stop(), parts.stopTimeoutMs, plan.clock),
+      stopSendsWithin(() => areas().sends.stop(), parts, logStopFailure),
       context.prepares.waitUntilEnded(parts.stopTimeoutMs, plan.clock),
       settleWithin(context.failures.stop(), parts.stopTimeoutMs, plan.clock),
     ]);
@@ -154,7 +179,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     parts.gate.close();
 
     // After the workers, so a service's own worker never runs on what its stop closed.
-    const services = await stopServices(parts.services, parts.stopTimeoutMs);
+    const services = await stopServices(parts.services, parts.stopTimeoutMs, plan.log);
 
     for (const release of parts.releases) {
       release();
@@ -162,7 +187,12 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     const finish = async (): Promise<StopReport> => ({
       abandoned,
-      errors: [...sends.errors, ...services, ...(await closeStore(plan.store, fence))],
+      errors: [
+        ...grace,
+        ...sends.errors,
+        ...services,
+        ...(await closeStore(plan.store, fence, logStopFailure)),
+      ],
     });
 
     const finishing = finish();
@@ -176,7 +206,9 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     stopping = finishing;
 
-    return { abandoned, errors: [...sends.errors, ...services, HELD_STORE_ERROR] };
+    logStopFailure({ step: 'close' });
+
+    return { abandoned, errors: [...grace, ...sends.errors, ...services, HELD_STORE_ERROR] };
   };
 
   const host: Host<Ops> = {
@@ -187,10 +219,22 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
     actors: parts.actors,
-    stop: () => {
-      stopping ??= runStop();
+    get restoredFrom() {
+      return context.restored.copyID;
+    },
+    stop: (options) => {
+      if (stopping !== null) {
+        return stopping;
+      }
 
-      return stopping;
+      // Set before the stop begins, because the stop's first abort can run code that stops again.
+      const started = Promise.withResolvers<StopReport>();
+
+      stopping = started.promise;
+
+      started.resolve(runStop(options.graceMs));
+
+      return started.promise;
     },
   };
 
@@ -217,44 +261,6 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   };
 }
 
-interface StoppedSends {
-  readonly settled: boolean;
-  readonly errors: readonly string[];
-}
-
-async function stopSendsWithin(
-  stopSends: () => Promise<void>,
-  timeoutMs: number,
-  clock: Clock,
-): Promise<StoppedSends> {
-  const state: { settled: boolean; errors: string[] } = { settled: false, errors: [] };
-
-  const stopped = (async () => {
-    try {
-      await stopSends();
-    } catch (error) {
-      state.errors.push(`sends: ${describeError(error)}`);
-    }
-
-    state.settled = true;
-  })();
-
-  const timer = new AbortController();
-
-  await Promise.race([stopped, clock.sleep(timeoutMs, timer.signal)]);
-
-  timer.abort();
-
-  // Stopping a sends loop with nothing running ends a few promise steps later; let them run first.
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  return state.settled
-    ? { settled: true, errors: state.errors }
-    : { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
-}
-
 async function settleWithin<T>(
   work: Promise<T>,
   timeoutMs: number,
@@ -275,8 +281,56 @@ async function settleWithin<T>(
   return settled;
 }
 
+interface StoppedSends {
+  readonly settled: boolean;
+  readonly errors: readonly string[];
+}
+
+async function stopSendsWithin(
+  stopSends: () => Promise<void>,
+  parts: Pick<HostParts, 'plan' | 'stopTimeoutMs'>,
+  logFailure: StopFailureLog,
+): Promise<StoppedSends> {
+  const state: { settled: boolean; errors: string[] } = { settled: false, errors: [] };
+
+  const stopped = (async () => {
+    try {
+      await stopSends();
+    } catch (error) {
+      logFailure({ step: 'sends', ...toErrorFields(error) });
+
+      state.errors.push(`sends: ${describeError(error)}`);
+    }
+
+    state.settled = true;
+  })();
+
+  const timer = new AbortController();
+
+  await Promise.race([stopped, parts.plan.clock.sleep(parts.stopTimeoutMs, timer.signal)]);
+
+  timer.abort();
+
+  // Stopping a sends loop with nothing running ends a few promise steps later; let them run first.
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  if (state.settled) {
+    return { settled: true, errors: state.errors };
+  }
+
+  logFailure({ step: 'sends', timeoutMs: parts.stopTimeoutMs });
+
+  return { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
+}
+
 // Waits until no abandoned work holds the store, then scrubs and closes it.
-async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
+async function closeStore(
+  store: Store,
+  fence: WorkerFence,
+  logFailure: StopFailureLog,
+): Promise<string[]> {
   await fence.waitUntilFree();
 
   const errors: string[] = [];
@@ -284,12 +338,16 @@ async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   const scrubbed = await runScrub(store);
 
   if (scrubbed !== null) {
-    errors.push(`scrub: ${scrubbed}`);
+    logFailure({ step: 'scrub', ...toErrorFields(scrubbed.error) });
+
+    errors.push(`scrub: ${describeError(scrubbed.error)}`);
   }
 
   try {
     await store.close();
   } catch (error) {
+    logFailure({ step: 'close', ...toErrorFields(error) });
+
     errors.push(`close: ${describeError(error)}`);
   }
 

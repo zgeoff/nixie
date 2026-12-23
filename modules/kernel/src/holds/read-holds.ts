@@ -45,6 +45,15 @@ export async function readHoldRows(ktx: KernelReadTx | KernelWriteTx): Promise<r
   }));
 }
 
+// The copy the store was restored from, or null once the user has resumed nixie since.
+export async function readRestoredCopyID(
+  ktx: KernelReadTx | KernelWriteTx,
+): Promise<string | null> {
+  const row = await ktx.db.selectFrom('kernel_restored_from').select('copy_id').executeTakeFirst();
+
+  return row?.copy_id ?? null;
+}
+
 // Whether a hold stands on all of nixie, which keeps every worker without runsWhileHeld waiting.
 export async function readIsAllHeld(ktx: KernelReadTx | KernelWriteTx): Promise<boolean> {
   const held = await ktx.db

@@ -51,7 +51,7 @@ type Writer = Parameters<Projection<ServiceTables>['apply']>[0];
 
 export const SITES_PROJECTION: Projection<ServiceTables> = {
   name: 'sites',
-  version: '1',
+  version: 1,
   kinds: Object.values(SITES_KINDS),
   reset: async (db) => {
     await db.deleteFrom('secrets_sites').execute();

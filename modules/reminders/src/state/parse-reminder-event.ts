@@ -1,78 +1,46 @@
 import type { JsonObject } from '@heynixie/kernel';
+import { parseStored } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import type { Parsed, ReminderEvent } from '../types.ts';
+import { z } from 'zod';
+import type { ReminderEvent } from '../types.ts';
 
-// Checks one event's kind and payload against the public event shapes. The projection applies only
-// what passes, and an importer can check what it builds before appending it.
-export function parseReminderEvent(kind: string, payload: JsonObject): Parsed<ReminderEvent> {
-  const occurrenceID = payload['occurrenceID'];
+const id = z.string().min(1);
+const dueAtMs = z.int().positive();
 
-  if (typeof occurrenceID !== 'string' || occurrenceID === '') {
-    return invalid(kind, 'occurrenceID');
-  }
+const storedSet = z.object({
+  reminderID: id,
+  occurrenceID: id,
+  ownerID: id,
+  text: z.string().refine((text) => text.trim() !== ''),
+  dueAtMs,
+});
 
+const storedRescheduled = z.object({ occurrenceID: id, dueAtMs });
+const storedDelivered = z.object({ occurrenceID: id, receipt: z.string().nullable() });
+const storedCancelled = z.object({ occurrenceID: id });
+
+// The one reader of each reminders event. It takes every shape a kept store holds and gives today's,
+// and throws UnreadableEventError for one that doesn't fit. An importer checks what it builds here.
+export function parseReminderEvent(kind: string, payload: JsonObject): ReminderEvent {
   return match(kind)
-    .returnType<Parsed<ReminderEvent>>()
-    .with('reminders.set', (named) => {
-      const reminderID = payload['reminderID'];
-      const ownerID = payload['ownerID'];
-      const text = payload['text'];
-      const dueAtMs = payload['dueAtMs'];
-
-      if (!isID(reminderID)) {
-        return invalid(kind, 'reminderID');
-      }
-
-      if (!isID(ownerID)) {
-        return invalid(kind, 'ownerID');
-      }
-
-      if (typeof text !== 'string' || text.trim() === '') {
-        return invalid(kind, 'text');
-      }
-
-      if (!isWholeMs(dueAtMs)) {
-        return invalid(kind, 'dueAtMs');
-      }
-
-      return {
-        kind: 'valid',
-        input: { kind: named, payload: { reminderID, occurrenceID, ownerID, text, dueAtMs } },
-      };
-    })
-    .with('reminders.rescheduled', (named) => {
-      const dueAtMs = payload['dueAtMs'];
-
-      if (!isWholeMs(dueAtMs)) {
-        return invalid(kind, 'dueAtMs');
-      }
-
-      return { kind: 'valid', input: { kind: named, payload: { occurrenceID, dueAtMs } } };
-    })
-    .with('reminders.delivered', (named) => {
-      const receipt = payload['receipt'];
-
-      if (receipt !== null && typeof receipt !== 'string') {
-        return invalid(kind, 'receipt');
-      }
-
-      return { kind: 'valid', input: { kind: named, payload: { occurrenceID, receipt } } };
-    })
-    .with('reminders.cancelled', (named) => ({
-      kind: 'valid',
-      input: { kind: named, payload: { occurrenceID } },
+    .returnType<ReminderEvent>()
+    .with('reminders.set', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedSet, payload),
     }))
-    .otherwise(() => ({ kind: 'invalid', issue: `${kind} is not a reminders event kind` }));
-}
-
-function invalid(kind: string, field: string): { kind: 'invalid'; issue: string } {
-  return { kind: 'invalid', issue: `${kind} needs a valid ${field}` };
-}
-
-function isID(value: unknown): value is string {
-  return typeof value === 'string' && value !== '';
-}
-
-function isWholeMs(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+    .with('reminders.rescheduled', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedRescheduled, payload),
+    }))
+    .with('reminders.delivered', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedDelivered, payload),
+    }))
+    .with('reminders.cancelled', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedCancelled, payload),
+    }))
+    .otherwise(() => {
+      throw new Error(`${kind} is not a reminders event kind`);
+    });
 }

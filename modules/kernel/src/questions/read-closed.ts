@@ -1,8 +1,6 @@
-import invariant from 'tiny-invariant';
-import { readSubjectEvents } from '../act/read-subject-events.ts';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID, LateNotice } from '../types.ts';
-import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readGivenAtMs } from './read-given-at-ms.ts';
 
 export type ClosedQuestion = NonNullable<LateNotice['question']>;
 
@@ -36,23 +34,4 @@ export async function readClosed(
       ? {}
       : { approvedAtMs: await readGivenAtMs(ktx, context, approved.question_id) }),
   };
-}
-
-// An approval that was held closes its question only once its work goes on, so the question's own time
-// can be much later than the user's.
-async function readGivenAtMs(
-  ktx: KernelReadTx,
-  context: KernelContext,
-  questionID: string,
-): Promise<number> {
-  const events = await readSubjectEvents(context.log, ktx.tx, {
-    type: 'kernel.question',
-    id: questionID,
-  });
-
-  const answered = events.find((event) => event.kind === 'kernel.question-answered');
-
-  invariant(answered !== undefined, 'the log keeps the answer that closed a question');
-
-  return QUESTION_SCHEMAS.answeredClear.parse(answered.clear).givenAtMs ?? answered.atMs;
 }

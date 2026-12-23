@@ -5,14 +5,24 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
+import { buildKey } from '../test-utils/build-key.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import type { Network } from '../use/types.ts';
+import type { SecretsService } from './create-secrets.ts';
 import { secrets } from './secrets.ts';
 
-async function setupTest(options: { readonly workers?: 'running' | 'manual' } = {}) {
+interface SetupOptions {
+  readonly workers?: 'running' | 'manual';
+
+  // the host's own secrets; none by default
+  readonly alsoKnown?: ReadonlySet<string>;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const noteSchema = z.object({ text: z.string() });
+  const receiptSchema = z.object({ paidWith: z.number() });
   const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
   const browser = createStandInBrowser();
 
@@ -57,13 +67,21 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
   };
 
   // A restart keeps the host's options, so the host scrubs through the service built last.
-  const latest = { scrubText: (text: string) => text };
+  const latest: { -readonly [K in 'scrubPayload' | 'scrubText']: SecretsService[K] } = {
+    scrubText: (text) => text,
+    scrubPayload: (event) => event.payload,
+  };
 
   const build = () => {
-    const service = secrets.create({ send: network.fetch });
+    const service = secrets.create({
+      send: network.fetch,
+      alsoKnown: options.alsoKnown ?? new Set(),
+    });
+
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
 
     latest.scrubText = service.scrubText;
+    latest.scrubPayload = service.scrubPayload;
 
     const kit = defineFeature<object>()({
       name: 'post',
@@ -125,6 +143,15 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
               describe: () => ({ sentence: 'Keep a note', fields: [] }),
               apply: (_tx, input) => Promise.resolve(done(input)),
             }),
+            'post.receipt': kit.operation({
+              description: 'Reads the receipt a shop answered with.',
+              input: z.object({}),
+              output: receiptSchema,
+              impact: () => inside,
+              describe: () => ({ sentence: 'Read the receipt', fields: [] }),
+              prepare: () => Promise.resolve({ paidWith: 4_000_001_234_567_899 }),
+              apply: (_tx, _input, receipt) => Promise.resolve(done(receipt)),
+            }),
           },
         }),
       ],
@@ -137,6 +164,7 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
     features: first.features,
     services: [first.service],
     scrubText: (text) => latest.scrubText(text),
+    scrubPayload: (event) => latest.scrubPayload(event),
     workers: options.workers ?? 'manual',
   });
 
@@ -246,6 +274,96 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   expect(scrubbed).toBe(
     '[secret removed] and [secret removed] and [secret removed] and [secret removed]',
   );
+});
+
+// v1: create-vault-guard, whose mark says "vault password". v2's names the kind the feature gave.
+test('it cuts the secret out of a text with a marker that names the entry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put(
+      { wired },
+      { value: 'Zk3-plain-password-77', label: 'library card', shortID: 'acc_7k2d' },
+    ),
+  );
+
+  const scrubbed = ctx.service.scrubText(
+    'typed Zk3-plain-password-77 twice Zk3%2dplain-password-77',
+  );
+
+  expect(scrubbed).toBe('typed [account removed: acc_7k2d] twice [account removed: acc_7k2d]');
+});
+
+test('it still names the entry in its mark for a new value, a reply and a restart', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post', shortID: 'acc_7k2d' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { ref, value: 'token-turnip-2' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.code.put({ wired }, { value: '9306', label: 'code', shortID: 'crd_4m9x' }),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.account.seal(ref) });
+  const text = await reply.text();
+
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+
+  expect([text, next.service.scrubText('token-turnip-2 and code 9306.')]).toStrictEqual([
+    'You sent Bearer [account removed: acc_7k2d]',
+    '[account removed: acc_7k2d] and code [code removed: crd_4m9x].',
+  ]);
+});
+
+test("it names the entry in the mark of a sign-in's token", async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', shortID: 'acc_7k2d' }),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.signIn.seal(ref) });
+  const text = await reply.text();
+
+  expect(text).toBe('You sent Bearer [sign-in removed: acc_7k2d]');
+});
+
+test.each([
+  { name: 'a kept value', text: 'q=token-turnip-1', shapes: false, found: { rule: 'kept' } },
+  {
+    name: 'a kept value that is percent-encoded',
+    text: 'q=token%2Dturnip%2D1',
+    shapes: true,
+    found: { rule: 'kept' },
+  },
+  {
+    name: 'the shape of a public key',
+    text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
+    shapes: true,
+    found: { rule: 'github-pat' },
+  },
+  {
+    name: 'the shape of a public key when only kept values count',
+    text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
+    shapes: false,
+    found: null,
+  },
+  { name: 'plain words', text: 'rows of beans', shapes: true, found: null },
+])('it scans a text with $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  expect(ctx.service.scanText(row.text, { shapes: row.shapes })).toStrictEqual(row.found);
 });
 
 test('it scrubs a saved card code from a result with no page fill open', async () => {
@@ -445,6 +563,70 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
   });
 });
 
+test("it scrubs a card's number from a result that holds it as a JSON number", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' }),
+  );
+
+  const read = await ctx.host.capability().actByName('post.receipt', {}, {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(read.actionID);
+
+  expect({ value: read.value, settled: payloads.settled }).toStrictEqual({
+    value: { paidWith: '[secret removed]' },
+    settled: {
+      kind: 'present',
+      payload: {
+        result: {
+          kind: 'done',
+          actionID: read.actionID,
+          sources: [],
+          value: { paidWith: '[secret removed]' },
+        },
+      },
+    },
+  });
+});
+
+test("it keeps a value whole that is one of the host's own secrets too, so it still goes out after a restart", async () => {
+  const ctx = await setupTest({ alsoKnown: new Set(['token-turnip-1']) });
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+  await next.web.fetch('https://mail.test/inbox', { secret: next.account.seal(ref) });
+
+  expect(ctx.sent).toStrictEqual(['Bearer token-turnip-1']);
+});
+
+test("it cuts the host's own secret from a payload's words and names, and leaves a kept value there", async () => {
+  const ctx = await setupTest({ alsoKnown: new Set(['shed-token-thyme']) });
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const payload = ctx.service.scrubPayload({
+    kind: 'post.kept',
+    clear: {},
+    payload: { 'shed-token-thyme': 'at shed-token-thyme', note: 'token-turnip-1', count: 3 },
+  });
+
+  expect(payload).toStrictEqual({
+    '[secret removed]': 'at [secret removed]',
+    note: 'token-turnip-1',
+    count: 3,
+  });
+});
+
 test("it lists a card's expiry as too short to scrub, and its number as long enough", async () => {
   const ctx = await setupTest();
 
@@ -479,6 +661,7 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: false,
+        trouble: null,
       },
       {
         ref: expect.stringContaining('purse/card/'),
@@ -490,6 +673,7 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: true,
+        trouble: null,
       },
     ],
     removed: [],
@@ -528,6 +712,7 @@ test('it lists a saved card code as long enough to scrub', async () => {
         },
         isEnded: false,
         isTooShortToScrub: false,
+        trouble: null,
       },
     ],
     removed: [],
@@ -535,7 +720,10 @@ test('it lists a saved card code as long enough to scrub', async () => {
 });
 
 test('it refuses two uses of one type in one feature before anything starts', async () => {
-  const service = secrets.create({ send: () => Promise.reject(new Error('nothing to send')) });
+  const service = secrets.create({
+    send: () => Promise.reject(new Error('nothing to send')),
+    alsoKnown: new Set(),
+  });
 
   const kit = defineFeature<object>()({
     name: 'twice',
@@ -679,7 +867,7 @@ test('it writes no end of a removal when nixie stops while the provider is told'
 
   await reached.promise;
 
-  await ctx.host.host.stop();
+  await ctx.host.host.stop({ graceMs: 0 });
 
   const removals = await ctx.host.readKindPayloads('secrets.removed');
 
@@ -901,4 +1089,47 @@ test('it stops renewing a sign-in that the provider ended', async () => {
     isEnded: list.kept.map((kept) => kept.isEnded),
     renewed: ctx.provider.renewed,
   }).toStrictEqual({ nextAtMs: null, isEnded: [true], renewed: ['refresh-parsnip-1'] });
+});
+
+test('it tells a provider of no other removal once nixie begins to stop, and tells it after the next start', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  await waitForQuiet();
+
+  const reached = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<Response>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return answer.promise;
+  };
+
+  await ctx.host.host.writePorts(async (wired) => {
+    for (const value of ['refresh-parsnip-1', 'refresh-parsnip-2']) {
+      const ref = await ctx.signIn.put({ wired }, { value, label: 'mail' });
+
+      await ctx.signIn.remove({ wired }, ref);
+    }
+  });
+
+  await reached.promise;
+
+  const stopping = ctx.host.host.stop({ graceMs: 30_000 });
+
+  answer.resolve(new Response(''));
+
+  await stopping;
+
+  const toldAtStop = [...ctx.provider.told];
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+
+  await waitForQuiet();
+
+  expect({ atStop: toldAtStop, afterStart: ctx.provider.told }).toStrictEqual({
+    atStop: ['refresh-parsnip-1'],
+    afterStart: ['refresh-parsnip-1', 'refresh-parsnip-2'],
+  });
 });

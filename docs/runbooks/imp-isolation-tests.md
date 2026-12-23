@@ -1,9 +1,22 @@
 # Run the imp isolation tests
 
 Run the `*.imp.test.ts` suites when you change the imp runtime in `adapters/sandbox-imp/`, or the
-sandboxes service it runs. The suites create real imps on an impd you choose, and check what a guest
-can reach, what survives a sleep, and how each sandbox kind lives. CI never runs them, because CI
-has no impd.
+sandboxes service it runs. The suites create real imps on an impd, and check what a guest can reach,
+what survives a sleep, and how each sandbox kind lives.
+
+To run every suite on a branch, push the branch and start the `test-imp` job of
+[`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so you
+need none of the setup below:
+
+```bash
+gh workflow run main.yml --ref <branch> -f tests=test-imp
+```
+
+Expect: the `test-imp` job passes, and its log lists every suite in the table below, with no failed
+or skipped test. CI also runs the job every day on the default branch.
+
+To run one suite from your machine, such as while you debug a failure, use an impd of your own as
+the sections below say.
 
 | Suite                                                                                                            | What it checks                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -58,6 +71,14 @@ impd sleeps an idle imp after about a minute, which is longer than the 60 s limi
 `rig.config.ts` sets for one imp test. The suites sleep an imp behind the runtime's back to stand in
 for that. To check impd's own idle sleep, leave an imp with an open reverse forward idle for longer
 than its idle timeout, and check that the forward answers again after the runtime opens the sandbox.
+
+Before the first release, also check these by hand:
+
+1. Keep a sandbox busy while its model stays quiet. nixie's 10-second check must not cut it, because
+   a cut request is sent again and paid for twice.
+2. Time how long a sleep and a wake take. A sleep must end within nixie's 5-second stop limit.
+3. Start nixie with the sandbox host down, send a message, then start the host. The message must be
+   answered.
 
 ## Clean up
 

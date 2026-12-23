@@ -6,6 +6,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SendRequest } from '@heynixie/model-provider';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { readModelGuest } from '../../test-utils/read-model-guest.ts';
@@ -46,6 +47,8 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   await writeFile(keyPath, 'orchard-secret-key\n');
 
+  const mountedSecrets = new Set<string>();
+
   const opened = await openNixieModel(
     {
       profile: {
@@ -73,6 +76,7 @@ export async function startModelHost(plan: ModelHostPlan) {
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
       send: plan.send,
+      mountedSecrets,
     },
   );
 
@@ -80,11 +84,10 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, zone: 'UTC' },
     {
       ...opened,
+      mountedSecrets,
       clock,
       ids: systemIDs,
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
     },
   );
 
@@ -93,7 +96,7 @@ export async function startModelHost(plan: ModelHostPlan) {
   const stopped: { done: Promise<unknown> | null } = { done: null };
 
   const stop = async (): Promise<void> => {
-    stopped.done ??= started.nixie.stop();
+    stopped.done ??= started.nixie.stop({ graceMs: 0 });
 
     await stopped.done;
   };

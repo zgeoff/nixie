@@ -21,6 +21,7 @@ export type HeldAttempt =
       readonly attempt: number;
       readonly sentence: string;
       readonly fields: readonly DescriptionField[];
+      readonly mayHaveChanged: boolean;
     };
 
 // Puts the send back to the user. An approval queues it again, and a rejection abandons it.
@@ -57,11 +58,14 @@ export async function writeSendHeld(
 
   await deps.parts().questions.raise(ktx, { ...draft, uses: parseSendUses(row) });
 
-  // An attempt that asked changed nothing at the service, so it counts as a refusal.
   await ktx.append({
     kind: 'kernel.send-held',
     subject: { type: 'kernel.send', id: row.send_id },
-    clear: { attempt: held.attempt, isRefusal: held.kind === 'asked' },
+    clear: {
+      attempt: held.attempt,
+      isRefusal: held.kind === 'asked',
+      ...(held.kind === 'asked' && held.mayHaveChanged ? { mayHaveChanged: true } : {}),
+    },
   });
 }
 

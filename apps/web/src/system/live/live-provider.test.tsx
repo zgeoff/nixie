@@ -73,7 +73,7 @@ test('it still catches up when the end of your last answer replaces the read it 
   const before = countReads();
 
   stub.hold('kernel.questions');
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(countReads()).toBe(before + 1);
@@ -150,7 +150,7 @@ test('it keeps the buttons of an old approval off while the read of the approval
     expect(streams.opened).toHaveLength(2);
   });
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
   failing.reject(new TypeError('Failed to fetch'));
 
   await rendered.findByText('What waits for you did not load.', { exact: false });

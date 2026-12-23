@@ -200,7 +200,7 @@ async function runImports<Role extends string>(
       await run(into);
     }
   } finally {
-    await host.stop();
+    await host.stop({ graceMs: 0 });
   }
 
   return null;

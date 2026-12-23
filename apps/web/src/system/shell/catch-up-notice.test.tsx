@@ -64,7 +64,7 @@ test('it says that the page catches up only from a second after you come back, i
     expect(streams.opened).toHaveLength(2);
   });
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(read()).toStrictEqual({ line: '', isOff: false });

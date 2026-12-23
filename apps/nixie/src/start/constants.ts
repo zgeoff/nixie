@@ -57,3 +57,7 @@ export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
 // How long a stop waits on each worker, and then on search, before it reports them as abandoned.
 export const NIXIE_STOP_TIMEOUT_MS = 5000;
+
+// How long the work under way may go on once nixie is asked to stop, before its signals abort. A
+// deployment gives the process 45 seconds before it kills it.
+export const NIXIE_STOP_GRACE_MS = 30_000;

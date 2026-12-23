@@ -34,14 +34,14 @@ function setupTest() {
     }),
     answer: (
       requestID: string,
-      calls: readonly string[],
+      toolUses: readonly string[],
       reply: SubjectRef | null = null,
     ): RecordSpec => ({
       kind: 'message',
       turnID: 't-1',
       requestID,
-      stop: calls.length === 0 ? 'end' : 'calls',
-      calls: calls.map((name, index) => ({ id: `c-${index + 1}`, name })),
+      stop: toolUses.length === 0 ? 'end' : 'tool_uses',
+      toolUses: toolUses.map((name, index) => ({ id: `c-${index + 1}`, name })),
       contextTokens: 100,
       reply,
     }),

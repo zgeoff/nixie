@@ -9,19 +9,14 @@
     "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "tiny-invariant": "catalog:"
   }
 }

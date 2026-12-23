@@ -3,13 +3,14 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
+import type { LogFields } from '@heynixie/kernel';
 import type { OwnerSchema, Store } from '@heynixie/storage';
-import { COPY_FILES, restoreStoreCopy } from '@heynixie/store-sqlite';
+import { COPY_FILES, openInstalledStore, restoreStoreCopy } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openCopiedHost } from './open-copied-host.ts';
-import { openNixieStore } from './open-nixie-store.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
@@ -37,9 +38,7 @@ async function setupTest() {
   const deps = {
     clock: systemClock,
     ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const startNixie = async (folder: string, file?: string) => {
@@ -48,7 +47,7 @@ async function setupTest() {
     invariant(started.kind === 'started', 'the host did not start');
 
     stack.defer(async () => {
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
     });
 
     return started.nixie;
@@ -75,7 +74,7 @@ async function setupTest() {
 
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
 
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
     },
 
     // Starts a release with one more migration, and calls onTableMade inside its real run.
@@ -101,7 +100,7 @@ async function setupTest() {
 
       const config = buildConfig(folder);
 
-      const opened = await openNixieStore(config, deps);
+      const opened = await openInstalledStore(config, deps);
 
       invariant(opened.kind === 'opened', 'the installed store did not open');
 
@@ -122,7 +121,7 @@ async function setupTest() {
 
       if (started.kind === 'started') {
         stack.defer(async () => {
-          await started.nixie.stop();
+          await started.nixie.stop({ graceMs: 0 });
         });
       }
 
@@ -144,24 +143,24 @@ async function setupTest() {
       }
     },
 
-    // Starts nixie, and returns how the start ended with each worker failure it reported.
+    // Starts nixie, and returns how the start ended with each line of its log.
     startReporting: async (folder: string) => {
-      const failures: { readonly worker: string; readonly reason: string }[] = [];
+      const lines: LogFields[] = [];
 
       const started = await startNixieHost(buildConfig(folder), {
         ...deps,
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
         },
       });
 
       if (started.kind === 'started') {
         stack.defer(async () => {
-          await started.nixie.stop();
+          await started.nixie.stop({ graceMs: 0 });
         });
       }
 
-      return { kind: started.kind, failures };
+      return { kind: started.kind, lines };
     },
 
     // Restores an upgrade copy with its own keys, and lists the rules it holds.
@@ -240,12 +239,7 @@ test('it starts and reports the upgrade when the keys cannot be taken out of the
   expect({ started, copies: ctx.readUpgradeCopies('live') }).toStrictEqual({
     started: {
       kind: 'started',
-      failures: [
-        {
-          worker: 'kernel.upgrade',
-          reason: expect.stringMatching(/^the upgrade did not end: .*keys\.db/u),
-        },
-      ],
+      lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error', code: 'EACCES' }],
     },
     copies: [
       {

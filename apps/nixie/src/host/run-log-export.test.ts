@@ -8,7 +8,8 @@ import { defineFeature } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { RuleBody } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
-import { readTableRows } from '@heynixie/store-sqlite/test-utils';
+import { openInstalledStore } from '@heynixie/store-sqlite';
+import { readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -16,7 +17,6 @@ import { z } from 'zod';
 import { buildNixie } from '../start/build-nixie.ts';
 import { openPublicNetwork } from '../start/open-nixie-host.ts';
 import type { NixieHost, OpenedHost } from '../start/open-nixie-host.ts';
-import { openNixieStore } from '../start/open-nixie-store.ts';
 import { startWiredHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
@@ -40,9 +40,7 @@ async function setupTest() {
   const deps = {
     clock: systemClock,
     ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const kit = defineFeature<object>()({
@@ -69,7 +67,7 @@ async function setupTest() {
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
     stack.defer(async () => {
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
     });
 
     return started.nixie;
@@ -131,7 +129,6 @@ async function setupTest() {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
       const made = await nixie.you.actByName('files.upload', {
-        name,
         mediaType: 'image/png',
         bytes: bytes.length,
       });
@@ -140,7 +137,7 @@ async function setupTest() {
 
       const file = z.object({ file: z.string() }).parse(made.value).file;
 
-      await nixie.files.writeUpload(file, bytes);
+      await nixie.files.writeUpload(file, { name, bytes });
 
       const posted = await nixie.you.actByName('conversation.post', {
         text: 'A bed.',
@@ -148,11 +145,16 @@ async function setupTest() {
       });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+      return {
+        file,
+        messageID: z.object({ messageID: z.string() }).parse(posted.value).messageID,
+      };
     },
 
     // The key of each saved file as a stopped nixie's log holds it.
     readFileKeys: async () => {
-      const opened = await openNixieStore(installed, deps);
+      const opened = await openInstalledStore(installed, deps);
 
       invariant(opened.kind === 'opened', 'the store did not open');
 
@@ -199,7 +201,7 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
 
   const result = await ctx.exportLog(nixie);
 
-  await nixie.stop();
+  await nixie.stop({ graceMs: 0 });
 
   const bytes = ctx.readBytes();
 
@@ -384,7 +386,7 @@ test('it leaves no file when nixie stops once the file is in place and before th
   const exporting = ctx.exportLog(nixie);
 
   const namesBefore = await isWritten.promise;
-  const report = await nixie.stop();
+  const report = await nixie.stop({ graceMs: 0 });
   const answer = await exporting;
 
   expect({ namesBefore, report, answer, names: ctx.readNames() }).toStrictEqual({
@@ -432,7 +434,7 @@ test('it leaves no file and no partial file when nixie stops during the export',
     expect(existsSync(`${ctx.path}.partial`)).toBe(true);
   });
 
-  const report = await nixie.stop();
+  const report = await nixie.stop({ graceMs: 0 });
   const answer = await exporting;
 
   expect({ report, answer, names: ctx.readNames() }).toStrictEqual({
@@ -444,4 +446,45 @@ test('it leaves no file and no partial file when nixie stops during the export',
     },
     names: [],
   });
+});
+
+test('it holds the name of an upload in no action or activity row, after you listed and opened it on a device', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const posted = await ctx.postPicture(nixie, 'north-bed.png');
+
+  const device = nixie.youOn('phone');
+
+  const opened = await device.actByName('files.open', { file: posted.file });
+  const listed = await device.actByName('files.list', { limit: 30 });
+
+  await ctx.exportLog(nixie);
+
+  const naming = ctx.readRows().filter((row) => JSON.stringify(row).includes('north-bed'));
+  const kinds = naming.map((row) => String(row['kind']));
+
+  expect({
+    opened,
+    listed,
+    isInRecord: kinds.includes('files.saved'),
+    kernelKinds: kinds.filter((kind) => kind.startsWith('kernel.')),
+  }).toMatchObject({
+    opened: { kind: 'done', value: { name: 'north-bed.png' } },
+    listed: { kind: 'done', value: { files: [{ name: 'north-bed.png' }] } },
+    isInRecord: true,
+    kernelKinds: [],
+  });
+});
+
+test('it holds the name of an upload nowhere once you forget the message that brought it', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+  const posted = await ctx.postPicture(nixie, 'north-bed.png');
+
+  await nixie.you.act('conversation.forget', { messageID: posted.messageID });
+  await ctx.exportLog(nixie);
+
+  const naming = ctx.readRows().filter((row) => JSON.stringify(row).includes('north-bed'));
+
+  expect(naming).toStrictEqual([]);
 });

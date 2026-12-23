@@ -21,12 +21,17 @@ const subject: z.ZodType<SubjectRef> = z.object({ type: z.string(), id: z.string
 
 export const HOLD_CLEAR = z.object({ subject, reason: z.string() });
 export const LET_THROUGH_CLEAR = z.object({ subject });
+export const RESTORED_CLEAR = z.object({ copyID: z.string() });
+const cause = z.array(subject);
 const pathPart = z.union([z.string(), z.number()]);
 const edit = z.object({ path: z.array(pathPart), value: z.json() });
 
 export const ANSWER_HELD_PAYLOAD = z.object({
   actor: z.object({ id: z.string(), label: z.string() }),
   presence: z.object({ transport: z.string(), evidence: z.json() }).nullable(),
+
+  // An answer held by an older nixie kept none.
+  cause: cause.exactOptional(),
   answer: z.object({
     questionID: z.string(),
     choice: z.string(),

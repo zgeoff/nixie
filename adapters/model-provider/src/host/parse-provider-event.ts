@@ -2,7 +2,7 @@ import { isOneOf, isRecord } from '@zgeoff/std';
 import { parseAnswerMessage } from '../protocol/parse-answer-message.ts';
 import type { FailureKind, ModelEvent, ModelUsage, Stop } from '../types.ts';
 
-const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
+const STOPS = ['end', 'tool_uses', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 
 // out_of_memory is left out, because only the sandbox's own kill count shows one.
 const FAILURE_KINDS = [

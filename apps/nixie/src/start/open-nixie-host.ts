@@ -3,17 +3,25 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
-import type { Capability, Host, KeyRing, OpenedInstallation, SubjectRef } from '@heynixie/kernel';
+import type { SessionPort } from '@heynixie/http-surface';
+import type {
+  Capability,
+  Host,
+  KeyRing,
+  Log,
+  OpenedInstallation,
+  SubjectRef,
+} from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { WaysOut } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
-import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
-import type { SessionPort } from '../transport/types.ts';
+import { toSettledResult } from '@zgeoff/std';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
+import { buildSessionPort } from './build-session-port.ts';
 import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
@@ -58,6 +66,9 @@ export interface NixieHost {
   // The host commands', which issue a sign-in code while nobody is signed in, and export the log.
   readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation>>;
   readonly stop: Host<NixieOperations>['stop'];
+
+  // Cuts every secret the vault knows from each line.
+  readonly log: Log;
 }
 
 export type OpenedHost =
@@ -198,7 +209,6 @@ async function startNixie(
   const started = await resolveHostStart(
     startHost(installation, nixie, {
       stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
-      ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
     }),
     { search: nixie.built.search, stopNetwork: deps.stopNetwork },
   );
@@ -212,7 +222,14 @@ async function startNixie(
   const capabilities = nixie.capabilities;
 
   // A feature can send to the conversation from here on, before you first write in it.
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  try {
+    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  } catch (error) {
+    await toSettledResult(host.stop({ graceMs: 0 }));
+
+    deps.stopNetwork();
+    throw error;
+  }
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(actors.owner, capabilities.for('you'), {
@@ -233,16 +250,22 @@ async function startNixie(
       installationID: installation.id,
       actors,
       host,
+      log: nixie.built.log,
       you: makeYours([]),
       youOn: (sessionID) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
       sessions: buildSessionPort({
         signIn,
-        you: host.capability(
-          actors.owner,
-          capabilities
-            .for('you')
-            .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
-        ),
+        openSignOut: (sessionID) =>
+          host.capability(
+            actors.owner,
+            capabilities
+              .for('you')
+              .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
+            {
+              transport: 'http',
+              cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+            },
+          ),
         isStopping: () => isStopping,
         readTokenSession: (token) =>
           host.readPorts((wired) => nixie.built.signIn.readTokenSession(wired, token)),
@@ -273,11 +296,11 @@ async function startNixie(
         ];
       },
       hostCommands: host.capability(actors.host, capabilities.for('host')),
-      stop: async () => {
+      stop: async (options) => {
         isStopping = true;
 
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
-        const stopped = await host.stop().catch((error: unknown) => {
+        const stopped = await host.stop(options).catch((error: unknown) => {
           deps.stopNetwork();
           throw error;
         });

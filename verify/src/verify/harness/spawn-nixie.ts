@@ -57,6 +57,7 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
     runStep(
       ['x', 'vite', 'build', '--outDir', webDir, '--emptyOutDir', '--logLevel', 'error'],
       join(root, 'apps', 'web'),
+      { WEB_ENTRY: join(nixieFolder, 'web', 'main.ts') },
     ),
     ...(options.hasCode ? [runStep(['run', 'ci:test-docker:pull-image'], root)] : []),
   ]);
@@ -132,9 +133,14 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
   };
 }
 
-async function runStep(args: readonly string[], cwd: string): Promise<void> {
+async function runStep(
+  args: readonly string[],
+  cwd: string,
+  variables: Readonly<Record<string, string>> = {},
+): Promise<void> {
   const step = Bun.spawn([process.execPath, ...args], {
     cwd,
+    env: { ...process.env, ...variables },
     stdout: 'ignore',
     stderr: 'inherit',
   });

@@ -146,7 +146,7 @@ export function startV1MemoryFixture() {
         if (!isStopped) {
           isStopped = true;
 
-          await started.host.stop();
+          await started.host.stop({ graceMs: 0 });
           await store.close();
         }
       };

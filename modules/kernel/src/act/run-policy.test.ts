@@ -9,7 +9,10 @@ function setupTest() {
 
   const stop = new AbortController();
 
-  const wired: WiredRead = { [wiredKey]: 'read' };
+  const wired: WiredRead = {
+    [wiredKey]: 'read',
+    readInstalled: () => ({ operations: [], subjectTypes: new Set(), works: new Set() }),
+  };
 
   const input: PolicyInput = {
     check: { kind: 'new' },
@@ -18,7 +21,13 @@ function setupTest() {
     input: { bed: 'b1' },
     inputDigest: 'digest-1',
     contentArgs: null,
-    impact: { changesData: true, undoable: true, destinations: [], widensAccess: false },
+    impact: {
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
     effects: [],
     cause: [],
     presence: null,

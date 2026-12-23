@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { Migration } from '../core-tier/types.ts';
-import { addPastHolds, createHoldTables } from '../holds/create-hold-tables.ts';
+import { addPastHolds, addRestoredFrom, createHoldTables } from '../holds/create-hold-tables.ts';
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
@@ -21,6 +21,9 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-past-holds', up: addPastHolds },
   { name: 'add-question-asked-at', up: addQuestionAskedAt },
   { name: 'add-send-retry', up: addSendRetry },
+  { name: 'add-restored-from', up: addRestoredFrom },
+  { name: 'add-send-ends', up: addSendEnds },
+  { name: 'add-send-asked-midway', up: addSendAskedMidway },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -170,6 +173,7 @@ async function addQuestionAskedAt(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
+// The projection's new version fills each column for every send at the next start.
 async function addSendRetry(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable('kernel_sends').addColumn('retry', 'text').execute();
 
@@ -177,4 +181,41 @@ async function addSendRetry(db: Kysely<unknown>): Promise<void> {
     .alterTable('kernel_sends')
     .addColumn('found_missing', 'integer', (column) => column.notNull().defaultTo(0))
     .execute();
+}
+
+async function addSendEnds(db: Kysely<unknown>): Promise<void> {
+  const counts = ['may_have_gone', 'refused_keys', 'is_restored', 'failed_looks'];
+  const texts = ['send_key', 'brought_by', 'unknown_reason', 'found_digest'];
+
+  for (const column of ['refused_count', 'found_missing']) {
+    await db.schema.alterTable('kernel_sends').dropColumn(column).execute();
+  }
+
+  for (const column of counts) {
+    await db.schema
+      .alterTable('kernel_sends')
+      .addColumn(column, 'integer', (added) => added.notNull().defaultTo(0))
+      .execute();
+  }
+
+  for (const column of texts) {
+    await db.schema.alterTable('kernel_sends').addColumn(column, 'text').execute();
+  }
+
+  await db.schema
+    .alterTable('kernel_sends')
+    .addColumn('when_unknown', 'text', (added) => added.notNull().defaultTo('ask'))
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_sends_found')
+    .on('kernel_sends')
+    .column('found_digest')
+    .where(sql.ref('found_digest'), 'is not', null)
+    .execute();
+}
+
+// The projection's new version fills it for every send at the next start.
+async function addSendAskedMidway(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_sends').addColumn('asked_midway_at_ms', 'integer').execute();
 }

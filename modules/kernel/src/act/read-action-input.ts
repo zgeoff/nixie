@@ -1,6 +1,8 @@
+import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import type { EventLog, PayloadRead, ReadTransaction } from '../core-tier/types.ts';
 import type { Actor } from '../types.ts';
+import { ACTION_EDITED, ACTION_STARTED } from './constants.ts';
 import type { ActionInput } from './types.ts';
 
 const STARTED_PAYLOAD = z.object({
@@ -49,7 +51,7 @@ export function pickActionInput(started: PayloadRead, edited: PayloadRead | null
     return { input: { kind: 'erased' }, actor: null };
   }
 
-  const asked = STARTED_PAYLOAD.parse(started.payload);
+  const asked = parseStored(ACTION_STARTED, STARTED_PAYLOAD, started.payload);
 
   if (edited === null) {
     return { input: { kind: 'present', value: asked.input }, actor: asked.actor };
@@ -63,7 +65,7 @@ export function pickActionInput(started: PayloadRead, edited: PayloadRead | null
     return { input: { kind: 'erased' }, actor: asked.actor };
   }
 
-  const value = EDITED_PAYLOAD.parse(edited.payload).input;
+  const value = parseStored(ACTION_EDITED, EDITED_PAYLOAD, edited.payload).input;
 
   return { input: { kind: 'present', value }, actor: asked.actor };
 }

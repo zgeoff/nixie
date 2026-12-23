@@ -1,8 +1,8 @@
-import { readHoldFacts } from '../../holds/read-holds.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
+import { readStatus } from './read-status.ts';
 
 const DESCRIPTION = [
   'Says what stands in the way of work: what is paused or held, why and since when, the background work that keeps failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason.',
@@ -21,16 +21,9 @@ export function buildStatusEntry(kit: KernelOpsKit): KernelOperationEntry {
       fields: [],
     }),
     apply: async (tx) => {
-      const facts = await readHoldFacts(kit.enter(tx));
+      const status = await readStatus(kit.enter(tx), kit.context);
 
-      return {
-        kind: 'done',
-        value: {
-          holds: facts.holds,
-          failing: kit.context.failures.list(),
-          leftOut: kit.context.operations.listLeftOut(),
-        },
-      };
+      return { kind: 'done', value: status };
     },
   };
 

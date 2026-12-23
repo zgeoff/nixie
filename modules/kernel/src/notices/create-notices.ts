@@ -58,7 +58,7 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
       let delivered = 0;
 
       for (const row of due) {
-        const outcome = await deliverNotice(ktx, parts, context.outbox.get(), row);
+        const outcome = await deliverNotice(ktx, parts, context.outbox, row);
 
         // The asker just heard that the question was put off, so it hears again when it is back.
         if (outcome.backAtMs !== null) {
@@ -154,7 +154,15 @@ async function readLateNotice(
     return null;
   }
 
-  const result = await parts().actions.readResult(ktx, actionID);
+  const recorded = await parts().actions.readResult(ktx, actionID);
+
+  // What holds a send changes at any moment, so the notice says what does now.
+  const heldBy =
+    recorded?.kind === 'sending' ? await parts().sends.readHeldBy(ktx, recorded.sendID) : [];
+
+  const result =
+    recorded?.kind === 'sending' && heldBy.length > 0 ? { ...recorded, heldBy } : recorded;
+
   const question = await parts().questions.readClosed(ktx, actionID);
 
   const later = result?.kind === 'asked' ? await parts().questions.readLater(ktx, actionID) : null;

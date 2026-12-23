@@ -8,6 +8,11 @@
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
+  // each names the types of the web client's own packages by path
+  "ignoreIssues": {
+    "tsconfig.web.json": ["unlisted"],
+    "apps/nixie/web/tsconfig.json": ["unlisted"]
+  },
   "workspaces": {
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
@@ -19,6 +24,9 @@
       "entry": [
         // the image build runs the release build by its path
         "src/release/run-release-build.ts",
+        // the web client's build starts from this entry, by its path
+        "web/main.ts",
+        "web/test-utils/start-garden-web.tsx",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",

@@ -19,7 +19,7 @@ function setupTest() {
 
   const weedings = kit.projection({
     name: 'weedings',
-    version: '1',
+    version: 1,
     kinds: ['garden.weeded', 'garden.watered'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),
@@ -77,7 +77,7 @@ function setupTest() {
     await waitForQuiet();
 
     return {
-      stop: () => testHost.host.stop(),
+      stop: () => testHost.host.stop({ graceMs: 0 }),
       weed: () => testHost.capability().act('garden.weed', {}),
       weedInPort: () => testHost.host.writePorts((wired) => weedPort(wired)),
       weedInDeclinedPort: () => testHost.host.writePorts((wired) => declinedPort(wired)),

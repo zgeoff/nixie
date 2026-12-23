@@ -86,6 +86,8 @@ async function setupTest() {
       inPump((tx) => tx.release(subject, reason)),
     act: (operation: 'pump.water' | 'pump.sow', bed: string) =>
       running.host.capability(undefined, { cause: [job] }).act(operation, { bed }),
+    actFor: (cause: readonly SubjectRef[], operation: 'pump.water', bed: string) =>
+      running.host.capability(undefined, { cause }).act(operation, { bed }),
     pause: (only?: SubjectRef) => {
       const request = only === undefined ? {} : { only };
 
@@ -97,6 +99,7 @@ async function setupTest() {
       return running.host.capability().act('kernel.resume', request);
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
+    readRestoredFrom: () => running.host.host.restoredFrom,
     writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
 
     // Answers the open card at the index, the oldest first.
@@ -292,6 +295,28 @@ test.each([
   await waitForQuiet();
 
   expect(ctx.outside.watered).toStrictEqual([...row.expected]);
+});
+
+test('it keeps the next try of a refused send waiting for a hold on what it uses, when that also asked for it', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.water = () => Promise.reject(new Error('busy'));
+
+  await ctx.actFor([ctx.engine], 'pump.water', 'peas');
+
+  await waitFor(() => {
+    expect(ctx.outside.watered).toStrictEqual(['peas']);
+  });
+
+  await waitForQuiet();
+
+  await ctx.hold(ctx.engine, 'taken');
+
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.outside.watered).toStrictEqual(['peas']);
 });
 
 test('it holds an approval of held work, runs it once when the hold is lifted, and tells the caller when the user approved', async () => {
@@ -640,6 +665,36 @@ test("it lets no work through a later pause when it was resumed under only a res
       },
     ],
   });
+});
+
+test('#restoredFrom names the copy a store was restored from until the user resumes nixie, across a restart and a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.readRestoredFrom();
+
+  await ctx.writeRestored();
+  await ctx.restart();
+
+  const restored = ctx.readRestoredFrom();
+
+  await ctx.pause();
+  await ctx.rebuild();
+
+  const rebuilt = ctx.readRestoredFrom();
+
+  await ctx.resume();
+
+  const resumed = ctx.readRestoredFrom();
+
+  await ctx.restart();
+
+  expect([before, restored, rebuilt, resumed, ctx.readRestoredFrom()]).toStrictEqual([
+    null,
+    'copy-1',
+    'copy-1',
+    null,
+    null,
+  ]);
 });
 
 test('it refuses to pause a subject nixie has never seen', async () => {

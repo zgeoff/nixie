@@ -9,9 +9,6 @@
     "./extension": "./src/extension/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",

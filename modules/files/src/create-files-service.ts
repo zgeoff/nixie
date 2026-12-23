@@ -25,24 +25,35 @@ import { collectFileFields } from './fields/collect-file-fields.ts';
 import { findFileIssue } from './fields/find-file-issue.ts';
 import { createHeldFiles } from './life/create-held-files.ts';
 import type { HeldFile } from './life/create-held-files.ts';
+import { fitFileName } from './life/fit-file-name.ts';
 import { fitUpload } from './life/fit-upload.ts';
 import { isOwnUpload } from './life/is-own-upload.ts';
 import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
 import { writeSaved } from './life/write-saved.ts';
+import { buildListFiles } from './operations/build-list-files.ts';
+import { buildLookAtFile } from './operations/build-look-at-file.ts';
 import { buildOpenFile } from './operations/build-open-file.ts';
 import { buildUploadFile } from './operations/build-upload-file.ts';
 import type { ExpectedUpload } from './operations/build-upload-file.ts';
+import { encodeThumbnail } from './pictures/encode-thumbnail.ts';
+import { fitPicture } from './pictures/fit-picture.ts';
+import { probeIsPicture } from './pictures/probe-is-picture.ts';
+import { readFittingUpload } from './pictures/read-fitting-upload.ts';
 import { FILES_MIGRATIONS } from './schema/files-migrations.ts';
 import { FILES_PROJECTION } from './state/files-projection.ts';
 import { findOwningThread } from './state/find-owning-thread.ts';
-import { probeCanOpen } from './state/probe-can-open.ts';
 import type { OpenRules } from './state/probe-can-open.ts';
+import { readKeptFileIDs } from './state/read-kept-file-ids.ts';
+import type { KeptAsked } from './state/read-kept-file-ids.ts';
+import { readOpenFile } from './state/read-open-file.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
-import type { SavedFile } from './state/read-saved-file.ts';
+import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
 import type {
+  DamagedFile,
   FileAsker,
+  FileInfo,
   FileRead,
   FileStorage,
   FilesScope,
@@ -60,12 +71,20 @@ export interface FilesOptions extends OpenRules {
 
   // What a client may upload; nothing when empty.
   readonly uploads: readonly UploadRule[];
+
+  // Cuts every secret nixie knows out of the bytes of a file that a feature stages.
+  readonly scrubBytes: (bytes: Uint8Array) => Uint8Array;
+
+  // What an uploaded picture is shrunk to. 1568 pixels on the longer side and 5 MiB, when left out.
+  readonly picture?: { readonly longEdge: number; readonly maxBytes: number };
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type FilesOperations = {
   readonly 'files.upload': ReturnType<typeof buildUploadFile>;
   readonly 'files.open': ReturnType<typeof buildOpenFile>;
+  readonly 'files.look': ReturnType<typeof buildLookAtFile>;
+  readonly 'files.list': ReturnType<typeof buildListFiles>;
 };
 
 type FilesOwner = Feature<FilesScope, FilesOperations>;
@@ -90,9 +109,14 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
 
   // For the host plan, so a card names the file it shows.
   readonly readFileFacts: WiredReadPort<[file: SubjectRef], CardFacts | null>;
+
+  // For a backup's check, which asks about the moment its copy was made: the ID of every file saved
+  // before then and still kept.
+  readonly listKept: WiredReadPort<[asked: KeptAsked], readonly string[]>;
 }
 
 interface StoredBytes {
+  readonly name: string;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
   readonly durationMs: number | null;
@@ -109,7 +133,7 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const uploadLimits = {
     uploads: options.uploads,
-    picture: {
+    picture: options.picture ?? {
       longEdge: PICTURE_LONG_EDGE,
       maxBytes: STORED_PICTURE_MAX_BYTES,
     },
@@ -121,8 +145,8 @@ export function createFilesService(options: FilesOptions): FilesService {
   const writing = new Set<string>();
 
   // Leaves the set in the same step that marks the bytes stored, so the clean-up never sees between.
-  // An upload takes the facts of what was stored only then, so one whose put fails still waits for
-  // the bytes it said.
+  // An upload takes its name and the facts of what was stored only then, so one whose put fails still
+  // waits for the bytes it said.
   const writeSealed = async (fileID: string, key: Uint8Array, stored: StoredBytes) => {
     try {
       await storage.write(fileID, sealBytes(key, stored.bytes, ['file', fileID]));
@@ -132,6 +156,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       if (held !== undefined && !held.isStored) {
         heldFiles.set(fileID, {
           ...held,
+          name: stored.name,
           mediaType: stored.mediaType,
           bytes: stored.bytes.byteLength,
           durationMs: stored.durationMs,
@@ -162,6 +187,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   const expectUpload = (fileID: string, upload: ExpectedUpload) => {
     heldFiles.set(fileID, {
       ...upload,
+      name: fitFileName(''),
       ruleType: upload.mediaType,
       key: createContentKey(),
       durationMs: null,
@@ -219,57 +245,64 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   // The user, or the thread the file was made in or given to. A feature asks for whoever it works
   // for, never in its own name.
-  const readForAsker = kit.readPort(
-    async (tx, fileID: string, asker: FileAsker): Promise<SavedFile | null> => {
-      const canOpen = await probeCanOpen(tx, options, fileID, {
-        kind: 'action',
-        action: asker.action,
-      });
-
-      return canOpen ? readSavedFile(tx, fileID) : null;
-    },
+  const readForAsker = kit.readPort((tx, fileID: string, asker: FileAsker) =>
+    readOpenFile(tx, options, fileID, { kind: 'action', action: asker.action }),
   );
 
-  const readForThread = kit.readPort(async (tx, threadID: string, fileID: string) => {
-    const canOpen = await probeCanOpen(tx, options, fileID, { kind: 'thread', threadID });
+  const readForThread = kit.readPort((tx, threadID: string, fileID: string) =>
+    readOpenFile(tx, options, fileID, { kind: 'thread', threadID }),
+  );
 
-    return canOpen ? readSavedFile(tx, fileID) : null;
-  });
+  const readForFeature = kit.readPort((tx, feature: string, fileID: string) =>
+    readOpenFile(tx, options, fileID, { kind: 'feature', name: feature }),
+  );
 
-  // The file may be forgotten while its bytes come, so it is looked up again once they are here.
-  const readContents = async (saved: SavedFile): Promise<FileRead> => {
+  // Opens the bytes of a file and turns them into what was asked for. The file may be forgotten at any
+  // point of that, so it is looked up again at the end, whatever came of it.
+  const readContents = async <T>(
+    saved: SavedFile | DamagedRecord | null,
+    convert: (file: FileInfo, bytes: Uint8Array<ArrayBuffer>) => Promise<T> | T,
+  ): Promise<T | DamagedRecord | { readonly kind: 'missing' }> => {
+    if (saved?.kind !== 'saved') {
+      return saved ?? { kind: 'missing' };
+    }
+
     const fileID = saved.info.id;
 
     const sealed = await storage.read(fileID);
 
-    const isStillSaved = await readContext().read(
-      async (tx) => (await readSaved(tx.wired, fileID)) !== null,
-    );
-
     // No bytes means they were removed since, such as after this store was copied. It isn't damage.
-    if (!isStillSaved || sealed === null) {
+    if (sealed === null) {
       return { kind: 'missing' };
     }
 
-    try {
-      return {
-        kind: 'read',
-        file: saved.info,
-        bytes: unsealBytes(saved.key, sealed, ['file', fileID]),
-      };
-    } catch {
-      return { kind: 'damaged', detail: `the stored bytes of ${saved.info.name} don't open` };
-    }
+    const bytes = unsealSaved(saved, sealed);
+
+    const converted: T | DamagedRecord =
+      bytes === null
+        ? { kind: 'damaged', detail: `the stored bytes of ${saved.info.name} don't open` }
+        : await convert(saved.info, bytes);
+
+    const isGone = await readContext().read(
+      async (tx) => (await readSaved(tx.wired, fileID)) === null,
+    );
+
+    return isGone ? { kind: 'missing' } : converted;
   };
 
   const ports: FilesPorts = {
     stage: async (file, asker) => {
       // The caller may still change its buffer, even grow it, while the write below waits, so the
       // size recorded and the bytes sealed both come from this one copy.
-      const bytes = new Uint8Array(file.bytes);
+      const given = new Uint8Array(file.bytes);
 
       const key = createContentKey();
       const mediaType = pickMediaType(file.mediaType);
+
+      // A cut in a picture breaks it, and its compressed bytes can hold a short secret by chance.
+      const isWhole = await probeIsPicture(mediaType, given);
+
+      const bytes = isWhole ? given : options.scrubBytes(given);
 
       // A feature's file stays whole, and a recording's bytes give its type and length when they
       // can. Any other type is taken at its word.
@@ -277,7 +310,7 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       const held: HeldFile = {
         key,
-        name: file.name,
+        name: fitFileName(file.name),
         mediaType: audio?.mediaType ?? mediaType,
         ruleType: audio?.mediaType ?? mediaType,
         bytes: bytes.byteLength,
@@ -311,6 +344,8 @@ export function createFilesService(options: FilesOptions): FilesService {
               feature,
               copies: saveOptions.copies,
               threadIDs: owner === null ? [] : [owner],
+              isShared: saveOptions.isShared,
+              isListed: saveOptions.isListed,
             });
 
       if (saved === null) {
@@ -321,15 +356,23 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return saved;
     }),
-    readInfo: async (context, fileID) => {
-      const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
+    readInfo: async (from, fileID) => {
+      const saved =
+        'wired' in from
+          ? await readForAsker(from.wired, fileID, from)
+          : await from.read((tx) => readForAsker(tx.wired, fileID, from));
 
-      return saved?.info ?? null;
+      return pickInfo(saved);
     },
     readBytes: async (context, fileID) => {
       const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
 
-      return saved === null ? { kind: 'missing' } : readContents(saved);
+      return readContents(saved, toFileRead);
+    },
+    readOwn: async (context, feature, fileID) => {
+      const saved = await context.read((tx) => readForFeature(tx.wired, feature, fileID));
+
+      return readContents(saved, toFileRead);
     },
   };
 
@@ -358,17 +401,29 @@ export function createFilesService(options: FilesOptions): FilesService {
           ? await readContext().read((tx) => readForThread(tx.wired, threadID, fileID))
           : await readForThread(wired, threadID, fileID);
 
-      return saved?.info ?? null;
+      return pickInfo(saved);
     },
     readBytes: async (threadID, fileID) => {
       const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
 
-      return saved === null ? { kind: 'missing' } : readContents(saved);
+      return readContents(saved, toFileRead);
+    },
+    readPicture: async (threadID, fileID, fit) => {
+      const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
+
+      return readContents(saved, async (file, bytes) => {
+        const asStored =
+          saved?.kind === 'saved' && saved.isUpload
+            ? await readFittingUpload(bytes, file.mediaType, fit)
+            : null;
+
+        return asStored ?? fitPicture(bytes, fit);
+      });
     },
   };
 
   const web: FilesWeb = {
-    writeUpload: async (fileID, bytes) => {
+    writeUpload: async (fileID, upload) => {
       const held = heldFiles.get(fileID);
 
       if (held === undefined || !held.isUpload || held.isStored) {
@@ -376,7 +431,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       }
 
       // Before the bytes are marked as coming, so a refusal leaves the clean-up a file to drop.
-      const fitted = await fitUpload(held, bytes, uploadLimits);
+      const fitted = await fitUpload(held, upload.bytes, uploadLimits);
 
       const isStarted = await readContext().write((tx) =>
         writeUploadStart(tx.wired, fileID, held, fitted.kind === 'fitted'),
@@ -390,14 +445,33 @@ export function createFilesService(options: FilesOptions): FilesService {
         return { kind: 'no-upload' };
       }
 
-      await writeSealed(fileID, held.key, fitted);
+      await writeSealed(fileID, held.key, { ...fitted, name: fitFileName(upload.name) });
 
       return { kind: 'stored' };
     },
     readOpened: async (fileID) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 
-      return saved === null ? { kind: 'missing' } : readContents(saved);
+      return readContents(saved, toFileRead);
+    },
+    readThumbnail: async (fileID) => {
+      const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
+
+      if (saved?.kind === 'saved' && !saved.info.mediaType.startsWith('image/')) {
+        return { kind: 'no-thumbnail' };
+      }
+
+      return readContents(saved, async (file, bytes) => {
+        const thumbnail = await encodeThumbnail(bytes);
+
+        return thumbnail === null
+          ? { kind: 'no-thumbnail' }
+          : {
+              kind: 'read',
+              file: { ...file, mediaType: 'image/webp', bytes: thumbnail.byteLength },
+              bytes: thumbnail,
+            };
+      });
     },
   };
 
@@ -414,8 +488,8 @@ export function createFilesService(options: FilesOptions): FilesService {
 
         const saved = await readForAsker(tx.wired, found.fileID, tx);
 
-        const info = held !== undefined && isOwnUpload(held, tx.action) ? held : saved?.info;
-        const message = findFileIssue(found, info ?? null);
+        const info = held !== undefined && isOwnUpload(held, tx.action) ? held : pickInfo(saved);
+        const message = findFileIssue(found, info);
 
         if (message !== null) {
           issues.push({ kind: 'invalid', path: found.path, message });
@@ -430,6 +504,8 @@ export function createFilesService(options: FilesOptions): FilesService {
           buildUploadFile({ uploads: options.uploads, expect: expectUpload }),
         ),
         'files.open': kit.operation(buildOpenFile(options)),
+        'files.look': kit.operation(buildLookAtFile(options)),
+        'files.list': kit.operation(buildListFiles()),
       },
       projections: [kit.projection(FILES_PROJECTION)],
     }),
@@ -460,8 +536,9 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       const saved = file.type === FILE_SUBJECT_TYPE ? await readSavedFile(tx, file.id) : null;
 
-      return saved === null ? null : { name: saved.info.name, type: saved.info.mediaType };
+      return saved?.kind === 'saved' ? { name: saved.info.name, type: saved.info.mediaType } : null;
     }),
+    listKept: kit.readPort(readKeptFileIDs),
     start: (uses, context) => {
       running.context = context;
 
@@ -482,6 +559,7 @@ export function createFilesService(options: FilesOptions): FilesService {
             heldFiles,
             writing,
             nowMs: ctx.atMs,
+            closing: ctx.closing,
             read: ctx.read,
             write: ctx.write,
           });
@@ -504,4 +582,24 @@ export function createFilesService(options: FilesOptions): FilesService {
       };
     },
   };
+}
+
+function unsealSaved(saved: SavedFile, sealed: Uint8Array): Uint8Array<ArrayBuffer> | null {
+  try {
+    return unsealBytes(saved.key, sealed, ['file', saved.info.id]);
+  } catch {
+    return null;
+  }
+}
+
+function pickInfo(saved: SavedFile | DamagedRecord | null): FileInfo | DamagedFile | null {
+  if (saved === null) {
+    return null;
+  }
+
+  return saved.kind === 'saved' ? saved.info : { kind: 'damaged' };
+}
+
+function toFileRead(file: FileInfo, bytes: Uint8Array<ArrayBuffer>): FileRead {
+  return { kind: 'read', file, bytes };
 }

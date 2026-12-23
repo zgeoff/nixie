@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import type { Clock, IDSource } from '@heynixie/kernel';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
@@ -95,9 +96,7 @@ export async function startAssistantTestHost(
   const deps = {
     clock,
     ids: options.ids ?? systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const model: NixieModelDeps = {
@@ -135,7 +134,7 @@ export async function startAssistantTestHost(
   );
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop());
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
   return {
     nixie: started.nixie,

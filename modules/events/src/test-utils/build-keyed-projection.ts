@@ -22,7 +22,7 @@ export const KEYED_OWNER = buildOwner<KeyedTables>('keyed', [
 
 // Keeps one row per subject, which each keyed.set replaces. forget leaves what apply then forget
 // would leave at the erased event's place in order: it clears the row unless a later set wrote it.
-export function buildKeyedProjection(version: string): Projection<KeyedTables> {
+export function buildKeyedProjection(version: number): Projection<KeyedTables> {
   return {
     name: 'items',
     version,

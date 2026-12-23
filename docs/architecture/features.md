@@ -2,36 +2,36 @@
 
 Every action in nixie runs an operation that a feature or the kernel declares. The model's tools,
 the web client and the host's own commands each reach an operation through a capability, and the
-kernel runs every call on one path: it parses the input, asks the policy, asks the user when the
+kernel runs every action on one path: it parses the input, asks the policy, asks the user when the
 policy says to, then prepares, applies and sends.
 
 Put the facts of a domain in its feature: its input and output, its impact, the sentence that
 describes one action, and the guidance the model reads. In the distribution, choose which features
 run, wire each port a feature declares, and settle every consent question. Give each operation of a
-new feature a row in the distribution's capabilities table that names who may call it, as
+new feature a row in the distribution's capabilities table that names who may run it, as
 [step 4](#a-feature-from-start-to-end) says. The model then gets each operation whose row names
-`conversation` or `tasks`. The web client can call each operation whose row names `you`, but shows
-it only once you add a screen for it.
+`conversation` or `tasks`. The web client can run each operation whose row names `you`, but shows it
+only once you add a screen for it.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that one part of nixie calls on another, not as an operation. The policy rules
-on each operation call, and the standard distribution builds it from the user's rules. When a
-capability names the work it was made for, such as a task run,
+on each action, and the standard distribution builds it from the user's rules. When a capability
+names the work it was made for, such as a task run,
 [a rejection lasts as long as that work](../decisions/0062-the-kernel-holds-mechanism.md#decision).
 
 ## Layers
 
 A package imports only the layers its edges allow, as [the code layout](code-layout.md#edges) says.
 
-| Layer        | Kind         | Holds                                                                                                                                          |
-| ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit |
-| Core tier    | core         | storage, the event log, threads, timers, files, sandboxes, search, versions, settings and secrets, each a mechanism that names no feature      |
-| Agent layer  | core         | the model loop that runs a feature's threads, and its contracts for context, the model's tools and harnesses                                   |
-| Feature      | feature      | one domain's operations, tables, projections and workers                                                                                       |
-| Adapter      | adapter      | one outside system behind a port that a feature or the core tier declares                                                                      |
-| Distribution | distribution | the features it installs, the wiring between them, its policy, its configuration, and what it serves to the model and to clients               |
-| Client       | client       | a program that calls nixie only through the API contract                                                                                       |
+| Layer        | Kind         | Holds                                                                                                                                               |
+| ------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit      |
+| Core tier    | core         | storage, the event log, threads, timers, files, sandboxes, search, versions, settings and secrets, each a service or a helper that names no feature |
+| Agent layer  | core         | the model loop that runs a feature's threads, and its contracts for context, the model's tools and harnesses                                        |
+| Feature      | feature      | one domain's operations, tables, projections and workers                                                                                            |
+| Adapter      | adapter      | one outside system behind a port that a feature or the core tier declares                                                                           |
+| Distribution | distribution | the features it installs, the wiring between them, its policy, its configuration, and what it serves to the model and to clients                    |
+| Client       | client       | a program that calls nixie only through the API contract                                                                                            |
 
 The kernel holds mechanism and never a consent choice, so a cautious default, such as when to ask
 the user, goes in the distribution's configuration and never in the kernel or a feature. Read
@@ -48,8 +48,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   operation, and the regular tool's description is this text, word for word.
 - Write `describe` for the user. It draws the account of one action that a question shows, and
   `describeRefusal` is the sentence a client shows for a refusal. The model reads neither.
-- Declare `impact` truthfully, because the policy rules on it: whether the call changes data, can be
-  undone, reaches an outside destination or widens access.
+- Declare `impact` truthfully, because the policy rules on it: whether the action changes data, can
+  be undone, reaches an outside destination or widens access.
 - Give each input field a `describe()` in the zod schema. The regular tool's input schema carries it
   to the model.
 - Leave `toolName` out unless the default name won't do. The default is the operation name with `.`
@@ -73,7 +73,7 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Expect a forget to cut off each action still running when the forget commits, if the action read
   an erased subject or its cause holds one. The action ends failed, the cause records no stop, and
   its next action runs. A forget never cuts off the action whose apply runs it.
-- Test whether a call can go ahead in the operation's one `check`, which reads the input and the
+- Test whether an action can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
@@ -103,7 +103,7 @@ records a checksum of each one and refuses an edited migration.
 This invented feature logs glasses of water.
 
 ```ts
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 
 interface WaterTables {
@@ -129,13 +129,13 @@ export function water() {
 
   const glasses = kit.projection({
     name: 'glasses',
-    version: '1',
+    version: 1,
     kinds: ['water.drank'],
     reset: async (db) => {
       await db.deleteFrom('water_glasses').execute();
     },
     apply: async (db, event) => {
-      const data = z.object({ glasses: z.number() }).parse(event.data);
+      const data = parseStored('water.drank', z.object({ glasses: z.number() }), event.data);
 
       await db
         .insertInto('water_glasses')
@@ -178,7 +178,7 @@ export function water() {
 
 A projection receives each event with its opened payload as `data`. Test the feature beside it on
 the real kernel. `startTestHost` from `@heynixie/kernel/test-utils` starts the feature over a test's
-own SQLite store, with a policy that allows every call unless the test passes one:
+own SQLite store, with a policy that allows every action unless the test passes one:
 
 ```ts
 test('it adds each logged glass to the total', async () => {
@@ -201,14 +201,19 @@ To install the feature:
    `apps/nixie/package.json`.
 3. Run `bun install`, `bun run package-map`, `bun run schema:revisions` and
    `bun run contract:operations`, and commit `bun.lock`, the code layout,
-   `apps/nixie/src/schema/revisions.txt` and `libs/contract/src/generated/operations.ts`.
+   `apps/nixie/src/schema/revisions.txt` and `apps/nixie/web/operations.ts`.
 4. Add a row for each operation to the capabilities table in
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
-   refuses a table that misses an installed operation. To let the assistant call the operation, add
+   refuses a table that misses an installed operation. To let the assistant run the operation, add
    `conversation` to its row, and add `tasks` to let a task use it as a tool. Put the row where the
    tool goes in the model's tool list, because the rows' order is the tools' order. Prove the model
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
+5. Add the feature's part of the story to `STORY_PARTS` in
+   `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes
+   events, and names the operations that read them. For a kind that no story can write, give the
+   reason in `UNWRITTEN_KINDS`. Then run `bun run stores:save`, and commit
+   `apps/nixie/saved-stores/`.
 
 ## Wiring between features
 
@@ -234,12 +239,18 @@ in the feature's `uses`, naming its event kinds and the text each gives for keyw
 Search feeds the use's index and runs its encode worker in the feature's transactions, so the
 vectors are its [derived attachments](event-log.md#derived-attachments) and a forget takes them.
 
+A feature's own code runs with full access to that feature's scope, also when a service calls it. A
+service declares in `access` what it takes of a using feature's transactions, and the kernel refuses
+the rest. A service that runs code the feature wrote, such as a timer's handler, declares
+`feature-code`, and review checks each one that does. The feature's author writes nothing for this.
+
 ## Configuration
 
 Each value of configuration has one owner.
 
 - The distribution reads what the host needs to open and serve, such as `NIXIE_DATA_PATH`, from the
-  environment once, before the store opens.
+  environment once, before the store opens. It refuses a `NIXIE_` name it doesn't know, so a
+  misspelt setting never passes unnoticed.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.

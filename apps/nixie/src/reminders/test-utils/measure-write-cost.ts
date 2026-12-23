@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -66,7 +67,7 @@ try {
 
   writeFileSync(config.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
-  const deps = { clock, ids: systemIDs, onCommitHookError: logError };
+  const deps = { clock, ids: systemIDs, log: throwHookFailure };
 
   const installed = await installNixieHost(config, deps);
 
@@ -76,7 +77,6 @@ try {
 
   const started = await startNixieHost(config, {
     ...deps,
-    onWorkerFailure: logError,
     model: {
       bootstrap: {
         profile: {
@@ -130,7 +130,7 @@ try {
 
   counts.isCounting = false;
 
-  await started.nixie.stop();
+  await started.nixie.stop({ graceMs: 0 });
 
   const sorted = each.toSorted((left, right) => left - right);
   const pickPercentile = (share: number) => round(sorted[Math.floor((sorted.length - 1) * share)]);
@@ -154,10 +154,6 @@ function isQuery(message: unknown): boolean {
   return (
     typeof message === 'object' && message !== null && 'kind' in message && message.kind === 'query'
   );
-}
-
-function logError(error: unknown): void {
-  console.error(error);
 }
 
 function round(value: number | undefined): number {

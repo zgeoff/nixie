@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -64,14 +65,12 @@ async function setupTest() {
         {
           clock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.nixie.stop());
+        onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
       }
 
       return started;

@@ -1,4 +1,5 @@
 import type { Owner } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
 import type { BoundProjection, OwnedProjections, Projection } from '../types.ts';
 
 // Hides the projections' table types behind the write transaction, so the log keeps owners with
@@ -17,6 +18,11 @@ function bindProjection<Tables extends { readonly [K in keyof Tables]: object }>
   owner: Owner<Tables>,
   projection: Projection<Tables>,
 ): BoundProjection {
+  invariant(
+    Number.isSafeInteger(projection.version) && projection.version > 0,
+    () => `the version of ${owner.name}.${projection.name} must be a whole number above 0`,
+  );
+
   return {
     owner: owner.name,
     name: projection.name,

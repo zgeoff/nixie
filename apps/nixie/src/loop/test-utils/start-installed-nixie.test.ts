@@ -7,7 +7,7 @@ test('it gives the very first turn every tool, when a message waited for nixie t
   const idle = await ctx.start(null);
 
   await idle.nixie.you.act('conversation.post', { text: 'Hello?' });
-  await idle.nixie.stop();
+  await idle.nixie.stop({ graceMs: 0 });
 
   const running = await ctx.start([{ text: 'Hello.' }, { text: 'Still here.' }]);
 

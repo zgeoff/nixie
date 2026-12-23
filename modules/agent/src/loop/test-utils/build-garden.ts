@@ -142,7 +142,7 @@ export function buildGarden(parts: GardenParts) {
 
   const log = kit.projection({
     name: 'log',
-    version: '1',
+    version: 1,
     kinds: ['garden.logged'],
     reset: async (db) => {
       await db.deleteFrom('garden_log').execute();

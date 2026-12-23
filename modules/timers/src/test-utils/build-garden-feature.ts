@@ -51,7 +51,7 @@ export function buildGardenFeature() {
     projections: [
       kit.projection({
         name: 'deliveries',
-        version: '1',
+        version: 1,
         kinds: ['garden.delivered'],
         reset: async (db) => {
           await db.deleteFrom('garden_deliveries').execute();

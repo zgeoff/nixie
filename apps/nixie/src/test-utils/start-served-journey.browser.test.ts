@@ -10,6 +10,8 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -25,10 +27,20 @@ import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
+interface StartedOn {
+  readonly served: InstalledStore;
+  readonly model: JourneyModel;
+  readonly webDir: string;
+}
+
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
 
   const running: ServedJourney[] = [];
+
+  // what each nixie was started on, for its restart
+  const starts = new Map<ServedJourney, StartedOn>();
+
   const counters: StreamCounter[] = [];
 
   // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
@@ -54,7 +66,7 @@ async function setupTest() {
 
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
-      const counter = startStreamCounter(served.webURL);
+      const counter = startStreamCounter(served.url);
 
       counters.push(counter);
 
@@ -76,9 +88,7 @@ async function setupTest() {
     // Copies the installed store and restores the copy beside it, with the same root key.
     restore: async (): Promise<InstalledStore> => {
       const opened = await openSqliteStore(store.dataPath, {
-        onCommitHookError: (error) => {
-          console.error(error);
-        },
+        log: throwHookFailure,
       });
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
@@ -113,8 +123,12 @@ async function setupTest() {
 
     // Serves the web client's build beside the API, on the installed store unless the test names
     // another.
-    start: async (model: JourneyModel, served: InstalledStore = store) => {
-      const webDir = await writeWebClientBuild(folder);
+    start: async (
+      model: JourneyModel,
+      served: InstalledStore = store,
+      webEntry?: Parameters<typeof writeWebClientBuild>[1],
+    ) => {
+      const webDir = await writeWebClientBuild(folder, webEntry);
 
       const started = await startServedJourney(served, 0, {
         clock,
@@ -123,6 +137,27 @@ async function setupTest() {
       });
 
       running.push(started);
+      starts.set(started, { served, model, webDir });
+
+      return started;
+    },
+
+    // Stops nixie, and starts it again on the same store, model and port.
+    restart: async (stopped: ServedJourney) => {
+      const startedOn = starts.get(stopped);
+
+      invariant(startedOn !== undefined, 'the test started this nixie');
+
+      await stopped.stop();
+
+      const started = await startServedJourney(startedOn.served, stopped.port, {
+        clock,
+        model: startedOn.model,
+        webDir: startedOn.webDir,
+      });
+
+      running.push(started);
+      starts.set(started, startedOn);
 
       return started;
     },
@@ -133,7 +168,7 @@ test('it pauses nixie from the banner, says who paused it, and resumes it', asyn
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.clickButton('Pause nixie');
@@ -158,7 +193,7 @@ test('it shows a pause and a resume that another device makes while the page is 
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.waitForText('Pause nixie');
@@ -186,7 +221,7 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
   const model = await ctx.writeModel([]);
   const restored = await ctx.restore();
   const served = await ctx.start(model, restored);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
 
@@ -212,36 +247,41 @@ test.each([
     name: 'pause',
     before: [],
     button: 'Pause nixie',
-    alert: 'The pause did not finish. Try again.',
+    after: 'Resume nixie',
   },
   {
     name: 'resume',
     before: ['kernel.pause'] as const,
     button: 'Resume nixie',
-    alert: 'The resume did not finish. Try again.',
+    after: 'Pause nixie',
   },
-])('it says the $name did not finish when nixie has stopped', async (row) => {
-  const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
+])(
+  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
+  async (row) => {
+    const ctx = await setupTest();
+    const model = await ctx.writeModel([]);
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+    const laptop = served.client(enrolled.token);
 
-  for (const operation of row.before) {
-    await laptop.act(operation, {});
-  }
+    for (const operation of row.before) {
+      await laptop.act(operation, {});
+    }
 
-  await page.signIn();
-  await page.waitForText(row.button);
-  await served.stop();
-  await page.clickButton(row.button);
+    await page.signIn();
+    await page.waitForText(row.button);
+    await served.stop();
+    await page.clickButton(row.button);
+    await page.waitForText('nixie has not answered. Trying again…');
+    await ctx.restart(served);
 
-  const shown = await page.waitForText(row.alert);
+    const shown = await page.waitForText(row.after);
 
-  expect(shown).toInclude(row.button);
-});
+    expect(shown).not.toInclude('nixie has not answered.');
+  },
+);
 
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();
@@ -265,7 +305,7 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('I grow sweet peas by the fence.');
@@ -293,7 +333,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('The spare key is under the blue pot.');
@@ -311,7 +351,7 @@ test('it keeps the forget button of a note in place when the history loads', asy
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
   const laptop = await served.enrol('Laptop');
 
   await served.client(laptop.token).act('notebook.write', {
@@ -339,12 +379,12 @@ test('it keeps the buttons of a page in place when the banner above them loads',
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.holdReplies('kernel.status');
   await page.watchButton('Search');
-  await page.view.navigate(`${served.webURL}/memory`);
+  await page.view.navigate(`${served.url}/memory`);
   await page.waitForSelector('button[aria-label="Menu"]');
   await page.waitForPaint();
   await page.releaseReplies();
@@ -375,7 +415,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
   const enrolled = await served.enrol('Laptop');
 
   const laptop = served.client(enrolled.token);
@@ -395,7 +435,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
   });
 
   await page.signIn();
-  await page.view.navigate(`${served.webURL}/approvals`);
+  await page.view.navigate(`${served.url}/approvals`);
   await page.waitForSelector('button[name=approve]:enabled');
 
   await page.replaceReplies('kernel.answer', {
@@ -458,7 +498,7 @@ test.each([
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
   const enrolled = await served.enrol('Laptop');
 
   const laptop = served.client(enrolled.token);
@@ -470,7 +510,7 @@ test.each([
 
   await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
   await page.signIn();
-  await page.view.navigate(`${served.webURL}/approvals`);
+  await page.view.navigate(`${served.url}/approvals`);
   await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
   await page.replaceReplies('kernel.answer', row.reply);
 
@@ -512,7 +552,7 @@ test.each([
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
   const laptop = await served.enrol('Laptop');
 
   await served.client(laptop.token).act('memory.remember', {
@@ -569,7 +609,7 @@ test('it says that older backups keep the text when it offers to forget the code
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('Make me a sowing plan file.');
@@ -593,12 +633,12 @@ test('it says that a turn waits for its model, after a reload too, and tries at 
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('or when you send a message.');
-  await page.view.navigate(served.webURL);
+  await page.view.navigate(served.url);
 
   const reloaded = await page.waitForText('or when you send a message.');
 
@@ -646,10 +686,10 @@ test('it shows on the open failures page what keeps failing, and that it recover
   await first.stop();
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.view.navigate(`${served.webURL}/failures`);
+  await page.view.navigate(`${served.url}/failures`);
   await page.waitForText('Nothing keeps failing.');
 
   // The clean-up waits 10 seconds after a round that failed, and shows from its second.
@@ -679,15 +719,15 @@ test('it loads a seventh tab, and sends a message from the first, with seven tab
   ]);
 
   const served = await ctx.start(model);
-  const first = await openBrowserPage(served.webURL, served.issueCode);
+  const first = await openBrowserPage(served.url, served.issueCode);
 
   await first.signIn();
   await first.hide();
 
   for (let tab = 2; tab <= 7; tab += 1) {
-    const page = await openBrowserPage(served.webURL, served.issueCode);
+    const page = await openBrowserPage(served.url, served.issueCode);
 
-    await page.view.navigate(`${served.webURL}/failures`);
+    await page.view.navigate(`${served.url}/failures`);
     await page.waitForText('Nothing keeps failing.');
     await page.hide();
   }
@@ -741,7 +781,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   ]);
 
   const served = await ctx.start(model);
-  const chat = await openBrowserPage(served.webURL, served.issueCode);
+  const chat = await openBrowserPage(served.url, served.issueCode);
   const enrolled = await served.enrol('Laptop');
 
   const laptop = served.client(enrolled.token);
@@ -755,9 +795,9 @@ test('it lets you press an old approval or forget old words only after a tab you
   await chat.signIn();
   await chat.waitForText('One note waits.');
 
-  const approvals = await openBrowserPage(served.webURL, served.issueCode);
+  const approvals = await openBrowserPage(served.url, served.issueCode);
 
-  await approvals.view.navigate(`${served.webURL}/approvals`);
+  await approvals.view.navigate(`${served.url}/approvals`);
   await approvals.waitForSelector('button[name=approve]:enabled');
 
   const label = await approvals.view.evaluate<string>(
@@ -839,7 +879,7 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('How do the beans look?');
@@ -895,7 +935,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('How do the beans look?');
@@ -933,7 +973,7 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   ]);
 
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.webURL, served.issueCode);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
   await page.send('How do the beans look?');
@@ -948,4 +988,88 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   const answered = await page.waitForText('So do the ferns.');
 
   expect(answered).toInclude('And the ferns?');
+});
+
+test('it lets no page of another site draw nixie in a frame', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const asked: string[] = [];
+
+  // Passes each request on to nixie, and notes the answer's status with its path. A page that is drawn asks for its script.
+  const passOn = async (request: Request): Promise<Response> => {
+    const pathname = new URL(request.url).pathname;
+
+    const answered = await toSettledResult(fetch(new URL(pathname, served.url)));
+
+    // The open page still asks while the test ends, after nixie has stopped.
+    const answer =
+      answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
+
+    asked.push(`${String(answer.status)} ${pathname}`);
+
+    return answer;
+  };
+
+  const front = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: passOn });
+  const nixieURL = `http://localhost:${String(front.port)}/`;
+
+  const other = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(
+        `<iframe src="${nixieURL}" onload="document.body.append('the frame ended its load')"></iframe>`,
+        { headers: { 'content-type': 'text/html' } },
+      ),
+  });
+
+  onTestFinished(async () => {
+    await front.stop(true);
+    await other.stop(true);
+  });
+
+  const page = await openBrowserPage(nixieURL, served.issueCode);
+
+  await page.view.navigate(`http://localhost:${String(other.port)}/`);
+  await page.waitForText('the frame ended its load');
+
+  // Checked before the page opens on its own, because a script that was drawn once comes from the cache.
+  expect(asked.splice(0)).toStrictEqual(['200 /']);
+
+  await page.view.navigate(nixieURL);
+
+  await waitFor(() => {
+    expect(asked).toContainEqual(expect.stringMatching(/^200 \/assets\/.*\.js$/u));
+  });
+});
+
+test('it shows the pages a second distribution lists, and none that the session cannot use', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await page.view.navigate(new URL('/garden', served.url).href);
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.enrol(code);
+
+  const garden = await page.waitForText('What grows now');
+
+  await page.view.navigate(new URL('/shed', served.url).href);
+  await page.waitForText('Every tool you own');
+  await page.view.navigate(new URL('/weather', served.url).href);
+  await page.waitForText('Rain this week');
+  await page.view.navigate(new URL('/orchard', served.url).href);
+
+  const orchard = await page.waitForText('This browser has no page at this address.');
+
+  expect({
+    bar: ['Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
+      garden.includes(label),
+    ),
+    isOrchardShown: orchard.includes('Every tree'),
+  }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });

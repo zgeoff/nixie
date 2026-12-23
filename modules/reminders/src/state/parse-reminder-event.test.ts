@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { UnreadableEventError } from '@heynixie/kernel';
 import type { ReminderEvent } from '../types.ts';
 import { parseReminderEvent } from './parse-reminder-event.ts';
 
@@ -17,31 +18,35 @@ test.each<ReminderEvent>([
   { kind: 'reminders.delivered', payload: { occurrenceID: 'o-1', receipt: 'm-1' } },
   { kind: 'reminders.delivered', payload: { occurrenceID: 'o-1', receipt: null } },
   { kind: 'reminders.cancelled', payload: { occurrenceID: 'o-1' } },
-])('it accepts a well-formed $kind', (event) => {
-  expect(parseReminderEvent(event.kind, { ...event.payload })).toStrictEqual({
-    kind: 'valid',
-    input: event,
-  });
+])('it reads a well-formed $kind', (event) => {
+  expect(parseReminderEvent(event.kind, { ...event.payload })).toStrictEqual(event);
+});
+
+test('it drops a field it does not know', () => {
+  const event = parseReminderEvent('reminders.cancelled', { occurrenceID: 'o-1', stale: true });
+
+  expect(event).toStrictEqual({ kind: 'reminders.cancelled', payload: { occurrenceID: 'o-1' } });
 });
 
 test.each([
   [
     'reminders.set',
-    { reminderID: 'r-1', occurrenceID: 'o-1', ownerID: 'a-1', text: '', dueAtMs: 9 },
-    'reminders.set needs a valid text',
+    { reminderID: 'r-1', occurrenceID: 'o-1', ownerID: 'a-1', text: ' ', dueAtMs: 9 },
+    'text',
   ],
-  [
-    'reminders.set',
-    { reminderID: 'r-1', occurrenceID: 'o-1', text: 'x', dueAtMs: 9 },
-    'reminders.set needs a valid ownerID',
-  ],
-  ['reminders.cancelled', {}, 'reminders.cancelled needs a valid occurrenceID'],
-  ['reminders.delivered', { occurrenceID: 'o-1' }, 'reminders.delivered needs a valid receipt'],
-  [
-    'reminders.repeated',
-    { occurrenceID: 'o-1' },
+  ['reminders.set', { reminderID: 'r-1', occurrenceID: 'o-1', text: 'x', dueAtMs: 9 }, 'ownerID'],
+  ['reminders.rescheduled', { occurrenceID: 'o-1', dueAtMs: 0 }, 'dueAtMs'],
+  ['reminders.cancelled', {}, 'occurrenceID'],
+  ['reminders.delivered', { occurrenceID: 'o-1' }, 'receipt'],
+])('it refuses %s with %o, and names the field', (kind, payload, field) => {
+  expect(() => parseReminderEvent(kind, payload)).toThrowWithMessage(
+    UnreadableEventError,
+    `${kind} has no usable ${field}`,
+  );
+});
+
+test('it refuses a kind that is no reminders event', () => {
+  expect(() => parseReminderEvent('reminders.repeated', { occurrenceID: 'o-1' })).toThrow(
     'reminders.repeated is not a reminders event kind',
-  ],
-])('it refuses %s with %o', (kind, payload, issue) => {
-  expect(parseReminderEvent(kind, payload)).toStrictEqual({ kind: 'invalid', issue });
+  );
 });

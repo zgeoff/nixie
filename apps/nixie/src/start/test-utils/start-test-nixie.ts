@@ -69,11 +69,7 @@ export function buildTestNixie(
     options,
   );
 
-  return assembleNixie(
-    actors,
-    { ...built, features: [...built.features, ...added.features] },
-    parts,
-  );
+  return assembleNixie({ ...built, features: [...built.features, ...added.features] });
 }
 
 // The table with the added rows after its own, whichever way a caller reads it.

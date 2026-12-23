@@ -18,7 +18,7 @@ const MEMORY_ITEM_KINDS = [
 // imported change already happened elsewhere, so it gives no notice.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: '1',
+  version: 1,
   kinds: MEMORY_ITEM_KINDS,
   reset: async (db) => {
     await toOwnTables(db).deleteFrom('memory_facts').execute();

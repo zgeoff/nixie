@@ -1,12 +1,6 @@
-import {
-  LISTED_ACTORS,
-  NIXIE_ROLES,
-  buildNixie,
-  buildNixieFeatures,
-  openNixieKeyRing,
-} from '@heynixie/nixie';
+import { LISTED_ACTORS, NIXIE_ROLES, buildNixie, buildNixieFeatures } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
@@ -50,7 +44,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
   const target = createKernelTarget({
     openKeyRing: (rootKeyPath) => {
-      const opened = openNixieKeyRing(rootKeyPath);
+      const opened = openRootKeyRing(rootKeyPath);
 
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },
@@ -68,6 +62,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         zone: state.zone,
         clock: deps.clock,
         ids: deps.ids,
+
+        // The import reports each step itself, and no worker runs in it.
+        log: () => {},
         readCarriedTask: () => state.carriedTask,
       });
 
@@ -132,8 +129,8 @@ type OpenedTargetStore = Awaited<ReturnType<ImportTarget['openStore']>>;
 // error, so the import refuses rather than activate past a failed hook.
 async function openTargetStore(path: string): Promise<OpenedTargetStore> {
   const opened = await openSqliteStore(path, {
-    onCommitHookError: (error) => {
-      throw error;
+    log: (event: string) => {
+      invariant(event !== 'store.commit_hook_failed', 'a commit hook failed');
     },
   });
 

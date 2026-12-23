@@ -15,8 +15,8 @@ export interface Opening<Role extends string = string> {
   // each.
   readonly roles: Readonly<Record<Role, string>>;
 
-  // Runs once before an upgrade changes a store, whether the kernel's tables change or a feature's
-  // do, such as to copy it. A throw leaves the store as it was.
+  // Runs once before an upgrade changes a store, whether it migrates a table or only rebuilds a
+  // projection, such as to copy it. A throw leaves the store as it was.
   readonly beforeUpgrade?: () => Promise<void>;
 
   // Ends any upgrade, this start's or one an earlier start left, such as a killed one. It runs on

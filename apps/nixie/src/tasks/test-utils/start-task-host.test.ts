@@ -324,7 +324,7 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
 
   ctx.script(
     {
-      calls: [{ name: 'tasks_end', input: { reason: 'The peas are in.' } }],
+      toolUses: [{ name: 'tasks_end', input: { reason: 'The peas are in.' } }],
       when: ctx.isFor('Pea watch'),
     },
     { text: 'Over and out.', when: ctx.isFor('Pea watch') },
@@ -356,12 +356,12 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
   });
 });
 
-test('it closes the open questions of a task that ends itself', async () => {
+test('it leaves the question of a task that ends itself open, and tells the conversation what your yes did', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
     {
-      calls: [
+      toolUses: [
         { name: 'yard_plant', input: { seed: 'peas' } },
         { name: 'tasks_end', input: { reason: 'The peas are in.' } },
       ],
@@ -380,18 +380,21 @@ test('it closes the open questions of a task that ends itself', async () => {
 
   await ctx.pass(3_600_000);
 
-  const last = ctx.requests.findLast((request) => ctx.isFor('Pea watch')(request));
+  const ended = await ctx.readTask(taskID);
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.answer('approve');
+  await ctx.settle();
 
   expect({
+    state: ended.state,
     asked: await ctx.readQuestions(),
-    results: last?.messages.filter(
-      (message) => message.role === 'result' && message.name === 'tasks_end',
-    ),
-    task: await ctx.readTask(taskID),
+    heard: ctx.readConversationInput(),
   }).toStrictEqual({
+    state: 'ended',
     asked: [],
-    results: [expect.objectContaining({ isError: false })],
-    task: expect.objectContaining({ state: 'ended' }),
+    heard: expect.stringMatching(/"tool":"yard_plant","status":"done"/u),
   });
 });
 
@@ -413,7 +416,7 @@ test('it starts no call or request past the limit of turns, and goes on once you
   const ctx = await startTaskHost();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
@@ -475,7 +478,7 @@ test.each([
 
   ctx.script(
     {
-      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: ctx.isFor('Sow'),
     },
@@ -508,7 +511,7 @@ test.each([
 
     ctx.script(
       {
-        calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+        toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
         usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
         when: ctx.isFor('Sow'),
       },
@@ -543,7 +546,7 @@ test('it holds a new task at your default limit', async () => {
   await ctx.act('tasks.set-limits', { default: { turns: 1 } });
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
@@ -565,7 +568,7 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
 
   ctx.script(
     {
-      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       gate: gate.promise,
       when: ctx.isFor('Sow'),
@@ -623,7 +626,7 @@ test('it holds a run with a dollar limit at an answer that did not say what it u
   ctx.prices.dollarsEach = 0.1;
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
@@ -646,7 +649,7 @@ test("it counts what a summary of the transcript costs toward the run's dollar l
 
   ctx.script(
     {
-      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage,
       when: ctx.isFor('Sow'),
     },
@@ -674,7 +677,7 @@ test('it holds a run at the maximum in force as the run opens, below the limit i
 
   ctx.script(
     {
-      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: ctx.isFor('Sow'),
     },
@@ -706,7 +709,7 @@ test('it holds a run at its dollar limit', async () => {
 
   ctx.script(
     {
-      calls: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: ctx.isFor('Sow'),
     },
@@ -780,7 +783,7 @@ test('it starts an ongoing task at its next time after you forgot the message th
 
   ctx.script(
     {
-      calls: [{ name: 'tasks_message', input: { to: keeper, text: 'Oil the hinges.' } }],
+      toolUses: [{ name: 'tasks_message', input: { to: keeper, text: 'Oil the hinges.' } }],
       when: ctx.isFor('Helper'),
     },
     { text: 'Told.', when: ctx.isFor('Helper') },
@@ -873,7 +876,7 @@ test('it keeps a run open while its question waits, and goes on with the answer'
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'I asked.', when: ctx.isFor('Sow') },
   );
 
@@ -906,9 +909,9 @@ test('it asks nothing more in one run for a call you declined in it', async () =
   const call = { name: 'yard_plant', input: { seed: 'peas' } };
 
   ctx.script(
-    { calls: [call], when: ctx.isFor('Sow') },
+    { toolUses: [call], when: ctx.isFor('Sow') },
     { text: 'I asked.', when: ctx.isFor('Sow') },
-    { calls: [call], when: ctx.isFor('Sow') },
+    { toolUses: [call], when: ctx.isFor('Sow') },
     { text: 'I asked again.', when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
@@ -951,7 +954,7 @@ test('it finishes a task that meets three passing errors with answers in between
 
   const when = ctx.isFor('Count beds');
   const busy = { fail: { error: 'overloaded', detail: 'the queue is long' }, when } as const;
-  const look = { calls: [{ name: 'time_now', input: {} }], when };
+  const look = { toolUses: [{ name: 'time_now', input: {} }], when };
 
   ctx.script(
     busy,
@@ -982,11 +985,11 @@ test('it finishes a task that meets three passing errors with answers in between
   });
 });
 
-test('it closes the open questions of a run that failed', async () => {
+test('it leaves the open questions of a run that failed for you to answer', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     {
       fail: { error: 'invalid_request', detail: 'the model refused it' },
       when: ctx.isFor('Sow'),
@@ -996,10 +999,11 @@ test('it closes the open questions of a run that failed', async () => {
 
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const task = await ctx.readTask(taskID);
+  const questions = await ctx.readQuestions();
 
-  expect({ state: task.state, asked: await ctx.readQuestions() }).toStrictEqual({
+  expect({ state: task.state, asked: questions.length }).toStrictEqual({
     state: 'failed',
-    asked: [],
+    asked: 1,
   });
 });
 
@@ -1044,7 +1048,7 @@ test('it brings the conversation a picture that came after the run ended, which 
   ctx.parcels.arrives = arrival.promise;
 
   ctx.script(
-    { calls: [{ name: 'shed_order', input: { subject: 'plum' } }], when: ctx.isFor('Order') },
+    { toolUses: [{ name: 'shed_order', input: { subject: 'plum' } }], when: ctx.isFor('Order') },
     { text: 'I asked.', when: ctx.isFor('Order') },
     { text: 'It is on its way.', when: ctx.isFor('Order') },
     { text: 'Noted.', when: ctx.isForConversation },
@@ -1076,7 +1080,7 @@ test('it brings the conversation a picture that came after the run ended, which 
 
   ctx.script(
     {
-      calls: [{ name: 'shed_look', input: { file: fileID } }],
+      toolUses: [{ name: 'shed_look', input: { file: fileID } }],
       when: ctx.isForConversation,
     },
     { text: 'A plum.', when: ctx.isForConversation },
@@ -1115,7 +1119,7 @@ test('it offers one card for the rules of a task, and takes them back once the t
 
   ctx.script(
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_create',
           input: {
@@ -1138,7 +1142,7 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
 
   ctx.script(
-    { calls: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
     { text: 'I offered them.' },
     { text: 'Thanks.' },
   );
@@ -1150,7 +1154,7 @@ test('it offers one card for the rules of a task, and takes them back once the t
   await ctx.answer('approve');
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
   );
@@ -1201,7 +1205,7 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
 
   ctx.script(
-    { calls: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
     { text: 'I offered them.' },
   );
 
@@ -1229,7 +1233,7 @@ test('it offers no rules for a task that was given everything a task may use', a
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   ctx.script(
-    { calls: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
     { text: 'There is none to offer.' },
   );
 
@@ -1266,7 +1270,7 @@ test.each([
 
     ctx.script(
       {
-        calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?' } }],
+        toolUses: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?' } }],
         when: isPeas,
       },
       { text: 'I asked.', when: isPeas },
@@ -1284,7 +1288,10 @@ test.each([
     const say = (text: string) => ({ name: 'tasks_message', input: { to: shortID, text } });
 
     ctx.script(
-      { calls: [say('The green ones.'), say('And the blue ones.')], when: ctx.isForConversation },
+      {
+        toolUses: [say('The green ones.'), say('And the blue ones.')],
+        when: ctx.isForConversation,
+      },
       { text: 'Told it.', when: ctx.isForConversation },
       { text: 'Fine.', when: ctx.isForConversation },
     );
@@ -1319,7 +1326,7 @@ test('it tells the conversation that a reply will not wake a task at the wake li
 
   ctx.script(
     {
-      calls: [{ name: 'tasks_message', input: { to: shortID, text: 'Count them.' } }],
+      toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'Count them.' } }],
       when: ctx.isForConversation,
     },
     { text: 'Told it.', when: ctx.isForConversation },
@@ -1653,7 +1660,7 @@ test('it says that an ongoing task at its limit missed its only start', async ()
   const ctx = await startTaskHost();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Noted.', when: ctx.isForConversation },
   );
@@ -1681,7 +1688,7 @@ test('it drops the problem of a missed start once a raised limit wakes the task'
   const ctx = await startTaskHost();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Sown.', when: ctx.isFor('Sow') },
@@ -1737,7 +1744,7 @@ test('it skips the time of an ongoing task that is at its limit', async () => {
   const ctx = await startTaskHost();
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Peas') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Peas') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
@@ -1771,8 +1778,8 @@ test("it gives a task one tool of a server and no other of that server's", async
   await ctx.act('market.open', { name: 'garden', words: ['dig', 'weed'] });
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: {} }], when: ctx.isFor('Dig') },
-    { calls: [{ name: 'garden_weed', input: {} }], when: ctx.isFor('Dig') },
+    { toolUses: [{ name: 'garden_dig', input: {} }], when: ctx.isFor('Dig') },
+    { toolUses: [{ name: 'garden_weed', input: {} }], when: ctx.isFor('Dig') },
     { text: 'Dug.', when: ctx.isFor('Dig') },
     { text: 'Good.', when: ctx.isForConversation },
   );
@@ -1907,9 +1914,9 @@ test('it lists the questions of the conversation and of the tasks it started, an
   const conversation = [{ type: 'threads.thread', id: 'conversation' }] as const;
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
     { text: 'I asked.', when: ctx.isForConversation },
-    { calls: [{ name: 'yard_plant', input: { seed: 'beans' } }], when: ctx.isFor('Beans') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'beans' } }], when: ctx.isFor('Beans') },
     { text: 'I asked.', when: ctx.isFor('Beans') },
   );
 
@@ -1948,7 +1955,7 @@ test('it lists a question you put off as deferred, and when you first saw it', a
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
-    { calls: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
     { text: 'I asked.', when: ctx.isForConversation },
   );
 
@@ -1984,9 +1991,9 @@ test("it keeps the conversation's question open when a task it started asks the 
   const call = { name: 'yard_plant', input: { seed: 'peas' } };
 
   ctx.script(
-    { calls: [call], when: ctx.isForConversation },
+    { toolUses: [call], when: ctx.isForConversation },
     { text: 'I asked.', when: ctx.isForConversation },
-    { calls: [call], when: ctx.isFor('Peas') },
+    { toolUses: [call], when: ctx.isFor('Peas') },
     { text: 'I asked.', when: ctx.isFor('Peas') },
   );
 

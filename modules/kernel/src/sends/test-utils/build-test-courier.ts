@@ -54,7 +54,7 @@ export function buildTestCourier(mailbox: Mailbox) {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: 1,
     kinds: ['courier.noted'],
     reset: async (db) => {
       await db.deleteFrom('courier_notes').execute();

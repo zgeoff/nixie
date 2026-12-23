@@ -1,44 +1,46 @@
+import { LOG_LEVELS } from '@heynixie/logger';
+import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
-import { INVALID_SETTING } from './constants.ts';
+import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseDuration } from './parse-duration.ts';
 
-// An empty value means unset, as in v1.
-const text = z
-  .string()
-  .optional()
-  .transform((value) => (value === '' ? undefined : value));
+const text = z.string().optional();
 
-// Number() reads spaces, hex and exponents too, so ' 80 ', 0x50 and 8e1 each read as 80.
-const wholeNumber = z.string().transform(Number).pipe(z.number().refine(Number.isSafeInteger));
-const zone = z.string().refine(isTimeZone);
+const zone = buildSetting('must be an IANA time zone, such as Australia/Sydney', (value) =>
+  isTimeZone(value) ? value : null,
+);
 
-const duration = z.string().transform((value, ctx) => {
-  const durationMs = parseDuration(value);
+const duration = buildSetting('must be a duration such as 500ms, 5s, 10m or 24h', parseDuration);
 
-  if (durationMs === null) {
-    ctx.issues.push({ code: 'custom', input: value, message: 'not a duration' });
+const port = buildSetting('must be a port from 1 to 65535, or 0 for any free port', (value) =>
+  parseWholeNumber(value, 0, 65_535),
+);
 
-    return z.NEVER;
-  }
+const contextWindow = buildSetting(
+  "must be the model's context window in tokens, such as 200000",
+  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
 
-  return durationMs;
-});
+const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
+  isOneOf(value, LOG_LEVELS) ? value : null,
+);
 
-const port = wholeNumber.pipe(z.number().min(0).max(65_535));
-const contextWindow = wholeNumber.pipe(z.number().positive());
+const ranges = buildSetting(
+  'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
+  parseIPRanges,
+);
 
-// Every setting nixie install, start, enrol-code and check-encoder read, parsed once. The parse
-// reads only these names, so the rest of the process environment never reaches it.
-export const nixieEnvSchema = z.strictObject({
+export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
-  NIXIE_OWNER_ZONE: checked(zone),
+  NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
-  NIXIE_WAKE_AFTER: checked(duration),
+  NIXIE_WAKE_AFTER: duration,
   NIXIE_OWNER_TOKEN_PATH: text,
   NIXIE_DEFINITIONS_DIR: text,
-  NIXIE_PORT: checked(port),
+  NIXIE_LOG_LEVEL: logLevel,
+  NIXIE_PORT: port,
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,
   NIXIE_FILES_DIR: text,
@@ -48,21 +50,37 @@ export const nixieEnvSchema = z.strictObject({
   NIXIE_MODEL_EFFORT: text,
   NIXIE_MODEL_CREDENTIAL: text,
   NIXIE_MODEL_KEY_PATH: text,
-  NIXIE_MODEL_CONTEXT_WINDOW: checked(contextWindow),
+  NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
-  NIXIE_HOST_ADDRESSES: text,
-  NIXIE_EGRESS_DENY: text,
+  NIXIE_HOST_ADDRESSES: ranges,
+  NIXIE_EGRESS_DENY: ranges,
 });
 
-function checked<T>(schema: z.ZodType<T, string>) {
-  return text.pipe(
-    z.union([
-      z.undefined(),
-      schema,
-      z.string().transform((): typeof INVALID_SETTING => INVALID_SETTING),
-    ]),
-  );
+// A setting that parse turns into its value, or into null when it can't. The message follows the
+// setting's name in the refusal, which never repeats the value.
+function buildSetting<T>(message: string, parse: (value: string) => T | null) {
+  return z
+    .string()
+    .transform((value, ctx) => {
+      const parsed = parse(value);
+
+      if (parsed === null) {
+        ctx.issues.push({ code: 'custom', input: value, message });
+
+        return z.NEVER;
+      }
+
+      return parsed;
+    })
+    .optional();
+}
+
+// Number() reads spaces, hex and exponents too, so ' 80 ', 0x50 and 8e1 each read as 80.
+function parseWholeNumber(value: string, min: number, max: number): number | null {
+  const parsed = Number(value);
+
+  return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
 }

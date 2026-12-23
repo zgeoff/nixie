@@ -15,7 +15,7 @@ import type {
 } from '../../kernel-parts.ts';
 import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
 import { callerGraceMs } from '../constants.ts';
-import { hasOnlyRefusals } from '../has-only-refusals.ts';
+import { pickFoundDigest } from '../pick-found-digest.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
@@ -95,6 +95,15 @@ async function writeOutcome(
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
 
+  const foundDigest =
+    outcome.kind === 'done'
+      ? pickFoundDigest(
+          deps.context,
+          ending.began ?? deps.context.operations.get(row.operation),
+          outcome.sent,
+        )
+      : null;
+
   // The log and any waiter get the outcome with known secrets cut; record saw it whole.
   const scrubbed = scrubOutcome(kept, ktx.scrubText);
 
@@ -108,7 +117,9 @@ async function writeOutcome(
       kind: kept.kind,
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
-      ...(kept.kind === 'abandoned' && kept.mayHaveGone === true ? { mayHaveGone: true } : {}),
+      ...(kept.kind !== 'done' && kept.mayHaveGone === true ? { mayHaveGone: true } : {}),
+      ...(kept.kind === 'failed' && kept.tooLate === true ? { tooLate: true } : {}),
+      ...(foundDigest === null ? {} : { foundDigest }),
     },
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
@@ -116,10 +127,10 @@ async function writeOutcome(
   await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
 }
 
-// Nothing went out for a send whose every attempt was refused. Any other one may have gone, and says
-// so when nixie gives it up.
+// Unless it is found done, a send with an attempt that was neither refused nor proven missing says
+// that it may have gone.
 function pickMarkedOutcome(outcome: FinalOutcome<unknown>, row: SendRow): FinalOutcome<unknown> {
-  return outcome.kind === 'abandoned' && !hasOnlyRefusals(row)
+  return outcome.kind !== 'done' && row.may_have_gone === 1
     ? { ...outcome, mayHaveGone: true }
     : outcome;
 }
@@ -130,7 +141,7 @@ const FORGOTTEN_REASON = 'The reason was erased with the action.';
 function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unknown> {
   return match<FinalOutcome<unknown>, FinalOutcome<unknown>>(outcome)
     .with({ kind: 'done' }, (done) => ({ ...done, sent: null }))
-    .with({ kind: 'failed' }, () => ({ kind: 'failed', reason: FORGOTTEN_REASON }))
+    .with({ kind: 'failed' }, (failed) => ({ ...failed, reason: FORGOTTEN_REASON }))
     .with({ kind: 'abandoned' }, (abandoned) => abandoned)
     .exhaustive();
 }

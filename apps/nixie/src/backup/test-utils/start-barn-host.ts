@@ -5,6 +5,7 @@ import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/ke
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { removeUpgradeKeys } from '../remove-upgrade-keys.ts';
@@ -26,6 +27,10 @@ export interface BarnPlan {
   // upgrades the store. Left out, none.
   readonly sheds?: number;
 
+  // The version of the barn's one projection, and whether it can still read a kept note. Left out,
+  // version 1, which can.
+  readonly notes?: { readonly version: number; readonly isReadable: boolean };
+
   // Copies the store beside it before an upgrade, as nixie start does.
   readonly isUpgradeCopied?: boolean;
 }
@@ -39,9 +44,7 @@ export async function startBarnHost(plan: BarnPlan) {
   const isNew = !existsSync(plan.path);
 
   const opened = await openSqliteStore(plan.path, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
@@ -94,7 +97,7 @@ export async function startBarnHost(plan: BarnPlan) {
   return {
     store: opened.store,
     capability,
-    stop: () => host.stop(),
+    stop: () => host.stop({ graceMs: 0 }),
     readWrappedKeys: () =>
       opened.store.withReadTransaction(async (tx) => {
         const rows = await EVENTS_OWNER.toTables(tx)
@@ -183,10 +186,13 @@ function buildBarnFeature(plan: BarnPlan) {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: plan.notes?.version ?? 1,
     kinds: ['barn.noted'],
     reset: async () => {},
-    apply: async () => {},
+    apply: () =>
+      plan.notes?.isReadable === false
+        ? Promise.reject(new Error('barn.noted has no usable words'))
+        : Promise.resolve(),
     forget: async () => {},
   });
 

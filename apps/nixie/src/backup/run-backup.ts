@@ -1,10 +1,9 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { OpenStore } from '@heynixie/store-sqlite';
+import type { BackupAnswer } from '@heynixie/contract/host';
+import type { OpenStore, checkDataFile } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
-import type { BackupAnswer } from '../host/host-contract.ts';
 import { requestHostBackup } from '../host/request-host-backup.ts';
-import { checkDataFile } from '../start/check-data-file.ts';
 import { writeBackup } from './write-backup.ts';
 import type { BackupRequest } from './write-backup.ts';
 
@@ -18,7 +17,8 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   // How long a running nixie that answered its ping gets to finish the backup.
   readonly hostDeadlineMs: number;
 
-  // The adapter's open, which the command passes in, for a nixie that isn't running.
+  // The adapter's check of the data file and its open, for a nixie that isn't running.
+  readonly checkFile: typeof checkDataFile;
   readonly openStore: (path: string) => Promise<OpenStore>;
 }
 
@@ -83,7 +83,7 @@ type StoppedBackup =
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 async function writeStoppedBackup(command: BackupCommand, folder: string): Promise<StoppedBackup> {
-  const issue = checkDataFile(command.dataPath);
+  const issue = command.checkFile(command.dataPath);
 
   if (issue !== null) {
     return { kind: 'refused', ...issue };

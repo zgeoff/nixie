@@ -15,7 +15,7 @@ test('it reads the threads of one feature, with the records of each, once nixie 
     expect(read).toMatchObject({ value: [{}, { text: 'Noted.' }] });
   });
 
-  await testHost.nixie.stop();
+  await testHost.nixie.stop({ graceMs: 0 });
 
   const threads = await readStoredThreads(join(testHost.folder, 'nixie.db'), 'conversation');
 

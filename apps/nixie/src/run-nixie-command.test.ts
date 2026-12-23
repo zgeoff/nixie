@@ -11,17 +11,21 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
-import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
-import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
-import { systemClock } from '@zgeoff/std';
+import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
+import { openBusyReader, readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { openNodeFolder } from './files/open-node-folder.ts';
@@ -30,9 +34,9 @@ import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
 import { createNixieInstallation } from './start/install-nixie-host.ts';
 import { openImpdRuntime } from './start/open-impd-runtime.ts';
-import { openNixieKeyRing } from './start/open-nixie-key-ring.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
+import { findServingURL } from './test-utils/find-serving-url.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
 function setupTest() {
@@ -56,7 +60,7 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'openRuntime' | 'stopRequested'>> = {},
+    io: Partial<Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'stopRequested'>> = {},
   ) =>
     runNixieCommand({
       argv,
@@ -98,6 +102,9 @@ function setupTest() {
     dataPath,
     socketPath: `${dataPath}.host.sock`,
     lines,
+
+    // What nixie start has written to its log.
+    readLog: () => parseLogLines(lines.join('\n')),
     run,
     startUntilStopped,
     modelEnv: {
@@ -119,7 +126,7 @@ function setupTest() {
 
       await waitFor(() => {
         invariant(
-          lines.some((line) => line.startsWith('running ')),
+          parseLogLines(lines.join('\n')).some((line) => line.event === 'nixie.running'),
           `nixie does not run yet: ${lines.join('\n')}`,
         );
       });
@@ -133,9 +140,36 @@ function setupTest() {
 
       invariant(lock.kind === 'held', `the writer lock was not taken: ${lock.kind}`);
 
-      stack.defer(() => {
-        lock.release();
+      const held = { isHeld: true };
+
+      const release = () => {
+        if (held.isHeld) {
+          held.isHeld = false;
+
+          lock.release();
+        }
+      };
+
+      stack.defer(release);
+
+      return { release };
+    },
+
+    // tries to connect to a port of this machine
+    connect: (port: number): Promise<string> => {
+      const answered = Promise.withResolvers<string>();
+      const socket = createConnection({ host: '127.0.0.1', port });
+
+      socket.once('connect', () => {
+        socket.destroy();
+        answered.resolve('connected');
       });
+
+      socket.once('error', (error) => {
+        answered.resolve(String(Reflect.get(error, 'code')));
+      });
+
+      return answered.promise;
     },
 
     // stands for the socket a killed nixie leaves: a listener removes only the name it opened, so
@@ -163,16 +197,14 @@ function setupTest() {
         {
           clock: systemClock,
           ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
+          log: throwHookFailure,
         },
       );
 
       invariant(started.kind === 'started', 'the host did not start');
 
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
 
       const files = ['', '-wal', '-shm'].map((suffix) => ({
@@ -180,7 +212,7 @@ function setupTest() {
         bytes: readFileSync(`${dataPath}${suffix}`),
       }));
 
-      await started.nixie.stop();
+      await started.nixie.stop({ graceMs: 0 });
 
       for (const file of files) {
         writeFileSync(file.path, file.bytes);
@@ -199,15 +231,13 @@ function setupTest() {
     // installs the store as a release without the timers' last migration would, so the next start
     // upgrades it; an install writes no timer, so it runs without that migration
     installOneMigrationBehind: async () => {
-      const key = openNixieKeyRing(rootKeyPath);
+      const key = openRootKeyRing(rootKeyPath);
 
       invariant(key.kind === 'opened', 'the root key did not open');
       writeFileSync(dataPath, '');
 
       const opened = await openSqliteStore(dataPath, {
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       invariant(opened.kind === 'opened', 'the store did not open');
@@ -228,11 +258,24 @@ function setupTest() {
             ),
         },
         key.keyRing,
-        { zone: 'UTC', clock: systemClock, ids: systemIDs },
+        { zone: 'UTC', clock: systemClock, ids: systemIDs, log: () => {} },
         () => [],
       );
 
       invariant(created.kind === 'created', `the store did not install: ${created.kind}`);
+    },
+
+    // records a version of the reminders projection that only a later release has
+    writeNewerVersion: async () => {
+      const opened = await openSqliteStore(dataPath, {
+        log: throwHookFailure,
+      });
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      await seedRecordedVersion(opened.store, 'reminders', 900);
+
+      await opened.store.close();
     },
 
     // each folder beside the store that holds an upgrade copy, with the files in it
@@ -282,11 +325,11 @@ function setupTest() {
       const started = startUntilStopped({ NIXIE_PORT: '0' });
 
       const url = await waitFor(() => {
-        const serving = lines.find((line) => line.startsWith('serving '));
+        const serving = findServingURL(lines);
 
-        invariant(serving !== undefined, `nixie does not serve yet: ${lines.join('\n')}`);
+        invariant(serving !== null, `nixie does not serve yet: ${lines.join('\n')}`);
 
-        return serving.slice('serving '.length);
+        return serving;
       });
 
       const buildClient = (headers: Readonly<Record<string, string>>) =>
@@ -363,9 +406,7 @@ function setupTest() {
         {
           clock: systemClock,
           ids: systemIDs,
-          onCommitHookError: (error) => {
-            throw error;
-          },
+          log: throwHookFailure,
           fileStorage: createFolderStorage(openNodeFolder(filesDir)),
         },
       );
@@ -373,7 +414,7 @@ function setupTest() {
       invariant(started.kind === 'started', 'the host did not start');
 
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
 
       return started.nixie;
@@ -382,9 +423,7 @@ function setupTest() {
     // opens the store as a new host would, and closes it again, so a store left locked shows
     reopenStore: async () => {
       const opened = await openSqliteStore(dataPath, {
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       if (opened.kind === 'opened') {
@@ -446,9 +485,16 @@ test('it refuses to start a store nobody installed, and says to install first', 
 
   const code = await ctx.run(['start']);
 
-  expect({ code, lines: ctx.lines }).toStrictEqual({
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [
+      {
+        event: 'nixie.start_refused',
+        level: 'error',
+        reason: 'not-installed',
+        detail: `no store at ${ctx.dataPath}; run the install first`,
+      },
+    ],
   });
 });
 
@@ -459,9 +505,9 @@ test('it starts and stops an installed store with no server when NIXIE_PORT is u
 
   const code = await ctx.run(['start']);
 
-  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
     code: 0,
-    lines: [`running ${ctx.dataPath}`, 'stopped'],
+    lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
   });
 });
 
@@ -472,10 +518,36 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
 
   const code = await ctx.run(['start']);
 
-  expect({ code, lines: ctx.lines, copies: ctx.readUpgradeCopies() }).toStrictEqual({
+  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
     code: 0,
-    lines: [`running ${ctx.dataPath}`, 'stopped'],
+    lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     copies: [{ name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['nixie.db'] }],
+  });
+});
+
+test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.writeNewerVersion();
+
+  const code = await ctx.run(['start']);
+
+  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
+    code: 1,
+    lines: [
+      {
+        event: 'nixie.start_refused',
+        level: 'error',
+        reason: 'newer-store',
+        detail: expect.stringMatching(
+          /^a newer release wrote this store: it holds version 900 of reminders\.\w+, and this release has version \d+$/u,
+        ),
+        wayBack:
+          'Nothing in the store was changed. Start the release that wrote it, or a later one.',
+      },
+    ],
+    copies: [],
   });
 });
 
@@ -489,23 +561,30 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
 
   const started = await ctx.startRunning();
 
-  const warning = 'worker warning: kernel.scrub: ';
+  const warning = {
+    event: 'kernel.worker_failed',
+    level: 'warn',
+    worker: 'kernel.scrub',
+    error: 'Error',
+  };
 
   await waitFor(() => {
-    invariant(
-      ctx.lines.some((line) => line.startsWith(warning)),
-      `nixie warned of no blocked scrub: ${ctx.lines.join('\n')}`,
-    );
+    expect(ctx.readLog()).toContainEqual(expect.objectContaining({ worker: 'kernel.scrub' }));
   });
 
   const code = await started.stop();
 
   expect({
     code,
-    lines: ctx.lines.filter((line) => !line.startsWith(warning)),
+    lines: ctx.readLog().toSorted((left, right) => left.event.localeCompare(right.event)),
   }).toStrictEqual({
     code: 1,
-    lines: [`running ${ctx.dataPath}`, expect.stringMatching(/^stop error: scrub: /u), 'stopped'],
+    lines: [
+      { event: 'kernel.stop_failed', level: 'error', step: 'scrub', error: 'Error' },
+      warning,
+      { event: 'nixie.running', dataPath: ctx.dataPath },
+      { event: 'nixie.stopped' },
+    ],
   });
 });
 
@@ -573,11 +652,12 @@ test.each(['15', '0m', '1.5h', 'soon'])(
 
     const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: wakeAfter });
 
-    expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-      code: 2,
-      line: expect.stringMatching(
-        /^usage: .*; NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
-      ),
+    expect({ code, lines: ctx.lines }).toStrictEqual({
+      code: 1,
+      lines: [
+        `installed ${ctx.dataPath}`,
+        'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      ],
     });
   },
 );
@@ -597,17 +677,15 @@ test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async (
   });
 });
 
-test('it refuses an owner zone that is not an IANA time zone with the usage line and exit code 2', async () => {
+test('it refuses an owner zone that is not an IANA time zone with exit code 1', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['install'], { NIXIE_OWNER_ZONE: 'Garden/Shed' });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 2,
+    code: 1,
     lines: [
-      expect.stringMatching(
-        /^usage: .*; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
-      ),
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
     ],
   });
 });
@@ -663,7 +741,7 @@ test('it backs up a running nixie through its host, which says how long it held 
   expect({ code, lines: ctx.lines.slice(1), files: ctx.readFiles('saved') }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
+      expect.stringMatching(/"event":"nixie\.backed_up","copyID":"[^"]+","copyMs":\d+\}$/u),
       expect.stringMatching(
         /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
       ),
@@ -872,11 +950,15 @@ test("it copies a running nixie's files folder into the backup its host writes, 
 
   expect({
     code,
-    line: ctx.lines.at(1),
+    line: ctx.readLog().at(1),
     copied: ctx.readTexts(join('saved', 'files')),
   }).toStrictEqual({
     code: 0,
-    line: expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
+    line: {
+      event: 'nixie.backed_up',
+      copyID: expect.any(String),
+      copyMs: expect.any(Number),
+    },
     copied: { 'b7e3c1a0-file': 'a picture of the beans' },
   });
 });
@@ -1186,7 +1268,7 @@ test('it refuses a backup of a data path with no store, and says to install firs
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [`refused not-installed: no store at ${ctx.dataPath}; run the install first`],
   });
 });
 
@@ -1301,7 +1383,6 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const saving = await ctx.startFilesHost(filesDir);
 
   const made = await saving.you.actByName('files.upload', {
-    name: 'beans.png',
     mediaType: 'image/png',
     bytes: picture.length,
   });
@@ -1310,19 +1391,19 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   const fileID = z.object({ file: z.string() }).parse(made.value).file;
 
-  await saving.files.writeUpload(fileID, picture);
+  await saving.files.writeUpload(fileID, { name: 'beans.png', bytes: picture });
 
   const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
 
   invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
 
-  await saving.stop();
+  await saving.stop({ graceMs: 0 });
   await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
 
   const forgetting = await ctx.startFilesHost(filesDir);
 
   await forgetting.you.act('conversation.forget', { messageID: posted.value.messageID });
-  await forgetting.stop();
+  await forgetting.stop({ graceMs: 0 });
 
   await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
     NIXIE_FILES_DIR: filesDir,
@@ -1434,7 +1515,7 @@ test('it refuses check-encoder without NIXIE_ENCODER_DIR with the usage line and
   });
 });
 
-test('it stops the host and exits 1 when the host socket cannot open, and a later start works', async () => {
+test('it exits 1 when the host socket cannot open, and a later start works', async () => {
   const ctx = setupTest();
   const socketPath = `${ctx.dataPath}.host.sock`;
 
@@ -1449,13 +1530,18 @@ test('it stops the host and exits 1 when the host socket cannot open, and a late
 
   const started = await ctx.run(['start']);
 
-  expect({ failed, started, lines: ctx.lines }).toStrictEqual({
+  expect({ failed, started, lines: ctx.readLog() }).toStrictEqual({
     failed: 1,
     started: 0,
     lines: [
-      expect.stringMatching(/^start failed at host-socket: .*host\.sock: /u),
-      `running ${ctx.dataPath}`,
-      'stopped',
+      {
+        event: 'nixie.start_refused',
+        level: 'error',
+        reason: 'host-socket',
+        detail: expect.stringMatching(/host\.sock: /u),
+      },
+      { event: 'nixie.running', dataPath: ctx.dataPath },
+      { event: 'nixie.stopped' },
     ],
   });
 });
@@ -1477,17 +1563,51 @@ test('it refuses a model whose impd token file is missing, naming the settings t
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
   });
 
-  const refusal = ctx.lines.at(-1);
+  const refusal = ctx.readLog().at(-1);
 
   const later = await ctx.run(['start']);
 
   expect({ code, refusal, later }).toStrictEqual({
     code: 1,
-    refusal: expect.stringMatching(
-      /^refused model: .*impd-token.*; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model$/u,
-    ),
+    refusal: {
+      event: 'nixie.start_refused',
+      level: 'error',
+      reason: 'model',
+      detail:
+        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model',
+      error: 'Error',
+      code: 'ENOENT',
+      path: '/nonexistent/impd-token',
+    },
     later: 0,
   });
+});
+
+test('it reads the sandbox host token and the root key into the secrets that the vault scrubs', async () => {
+  const ctx = setupTest();
+
+  const imp = await startHostImpd();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, imp.token);
+
+  const read: string[] = [];
+
+  await ctx.run(
+    ['start'],
+    { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url },
+    {
+      openRuntime: async (settings, images, mountedSecrets) => {
+        await openImpdRuntime(settings, images, mountedSecrets).catch(() => null);
+
+        read.push(...mountedSecrets);
+        throw new Error('the test opens no runtime');
+      },
+    },
+  );
+
+  expect(read).toIncludeAllMembers([readFileSync(ctx.rootKeyPath).toString('hex'), imp.token]);
 });
 
 test('it refuses a start with a token that impd refuses', async () => {
@@ -1501,13 +1621,13 @@ test('it refuses a start with a token that impd refuses', async () => {
 
   const code = await ctx.run(['start'], { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });
 
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+  expect({ code, line: ctx.readLog().at(-1) }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^refused model: .+; check the NIXIE_MODEL, /u),
+    line: expect.objectContaining({ event: 'nixie.start_refused', reason: 'model' }),
   });
 });
 
-test('it cuts the impd token from the refusal of a start', async () => {
+test('it refuses a start whose impd fails with the code of the failure, and none of its message', async () => {
   const ctx = setupTest();
 
   const imp = await startHostImpd();
@@ -1524,15 +1644,17 @@ test('it cuts the impd token from the refusal of a start', async () => {
 
   const code = await ctx.run(['start'], { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });
 
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+  expect({ code, line: ctx.readLog().at(-1) }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(
-      /^refused model: the token \[secret removed\] may not read this; check the NIXIE_MODEL, /u,
-    ),
+    line: expect.objectContaining({
+      event: 'nixie.start_refused',
+      reason: 'model',
+      code: 'FORBIDDEN',
+    }),
   });
 });
 
-test('it cuts the impd token from what the running nixie prints of an impd that fails', async () => {
+test('it logs the class of what failed at an impd, and none of its message', async () => {
   const ctx = setupTest();
 
   const imp = await startHostImpd();
@@ -1549,18 +1671,19 @@ test('it cuts the impd token from what the running nixie prints of an impd that 
 
   ctx.startUntilStopped({ ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url });
 
-  const line = await waitFor(() => {
-    const warning = ctx.lines.find((printed) => printed.startsWith('worker warning: '));
-
-    invariant(warning !== undefined, 'nixie has printed no warning yet');
-
-    return warning;
+  await waitFor(() => {
+    expect(ctx.readLog()).toContainEqual({
+      event: 'kernel.worker_failed',
+      level: 'warn',
+      worker: 'sandboxes.host',
+      error: 'Error',
+    });
   });
 
-  expect(line).toBe("worker warning: sandboxes.host: can't check the token [secret removed] yet");
+  expect(ctx.lines.join('\n')).not.toInclude('check the token');
 });
 
-test('it starts while nothing answers at the impd address, and prints why it makes no sandbox', async () => {
+test('it starts while nothing answers at the impd address, and logs that it reaches no sandbox host', async () => {
   const ctx = setupTest();
 
   await ctx.run(['install']);
@@ -1570,19 +1693,20 @@ test('it starts while nothing answers at the impd address, and prints why it mak
   const started = ctx.startUntilStopped(ctx.modelEnv);
 
   await waitFor(() => {
-    expect(ctx.lines).toContainEqual(expect.stringMatching(/^worker warning: /u));
+    expect(ctx.readLog()).toContainEqual(expect.objectContaining({ worker: 'sandboxes.host' }));
   });
 
   const code = await started.stop();
 
-  expect({ code, lines: ctx.lines.toSorted() }).toStrictEqual({
+  expect({
+    code,
+    events: ctx
+      .readLog()
+      .map((line) => line.event)
+      .toSorted(),
+  }).toStrictEqual({
     code: 0,
-    lines: [
-      `installed ${ctx.dataPath}`,
-      `running ${ctx.dataPath}`,
-      'stopped',
-      expect.stringMatching(/^worker warning: sandboxes\.host: ECONNREFUSED: /u),
-    ],
+    events: ['kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
   });
 });
 
@@ -1601,31 +1725,42 @@ test('it refuses to start a store nobody installed before it reads the model set
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
   });
 
-  expect({ code, lines: ctx.lines }).toStrictEqual({
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
     code: 1,
-    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+    lines: [
+      {
+        event: 'nixie.start_refused',
+        level: 'error',
+        reason: 'not-installed',
+        detail: `no store at ${ctx.dataPath}; run the install first`,
+      },
+    ],
   });
 });
 
-test('it asks for an operator code whatever the zone, port and wake settings hold', async () => {
+test('it asks for an operator code past every setting it refuses, and names each', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['enrol-code'], {
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
     NIXIE_WAKE_AFTER: 'soon',
-    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_EGRES_DENY: '10.0.0.0/8',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
+      'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
   });
 });
 
-test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line alone, whatever else is set', async () => {
+test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line, past every setting it refuses', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['check-encoder'], {
@@ -1637,6 +1772,8 @@ test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage li
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 2,
     lines: [
+      'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       expect.stringMatching(
         /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
       ),
@@ -1663,20 +1800,26 @@ test.each([
   [
     'NIXIE_OWNER_ZONE',
     { NIXIE_OWNER_ZONE: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
+    1,
+    /^refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia\/Sydney$/u,
   ],
   [
     'NIXIE_PORT',
     { NIXIE_PORT: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_PORT must be a port number$/u,
+    1,
+    /^refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port$/u,
   ],
   [
     'NIXIE_WAKE_AFTER',
     { NIXIE_WAKE_AFTER: 'Secret-Marker-91' },
-    2,
-    /^usage: nixie install .*; NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
+    1,
+    /^refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h$/u,
+  ],
+  [
+    'NIXIE_EGRESS_DENY',
+    { NIXIE_EGRESS_DENY: '10.0.0.0/8 Secret-Marker-91' },
+    1,
+    /^refused bad-setting: NIXIE_EGRESS_DENY must hold addresses or networks, such as 203\.0\.113\.4 or 10\.0\.0\.0\/8, split on commas or spaces$/u,
   ],
   [
     'NIXIE_OWNER_TOKEN_PATH',
@@ -1704,7 +1847,7 @@ test.each([
       NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
     },
     1,
-    /^refused model: set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens$/u,
+    /^refused bad-setting: NIXIE_MODEL_CONTEXT_WINDOW must be the model's context window in tokens, such as 200000$/u,
   ],
   [
     'NIXIE_MODEL_EFFORT',
@@ -1737,6 +1880,44 @@ test.each([
     });
   },
 );
+
+test('it refuses a misspelt setting before it opens the store, and prints no value', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['start'], { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+
+  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+    ],
+    folder: before,
+  });
+});
+
+test.each([
+  ['install', ['install']],
+  ['backup', ['backup', '--to', 'saved']],
+  ['restore', ['restore', '--from', 'saved', '--yes']],
+  ['export', ['export', '--to', 'log.db']],
+])('it refuses a misspelt setting for nixie %s, and writes nothing', async (_name, argv) => {
+  const ctx = setupTest();
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(argv, { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+
+  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+    ],
+    folder: before,
+  });
+});
 
 test('it signs a browser in with the code nixie enrol-code prints, lists your operations, and stops cleanly', async () => {
   const ctx = setupTest();
@@ -1893,12 +2074,12 @@ test.each([
       code,
       images: model.readImageAdds().join(' '),
       held,
-      lines: ctx.lines.slice(-2),
+      lines: ctx.readLog(),
     }).toStrictEqual({
       code: 0,
       images: row.images,
       held: [...row.held],
-      lines: [`running ${ctx.dataPath}`, 'stopped'],
+      lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     });
   },
 );
@@ -1912,9 +2093,9 @@ test('it leaves the store free when the host refuses the root key', async () => 
 
   const code = await ctx.run(['start']);
 
-  expect({ code, line: ctx.lines.at(-1), store: await ctx.reopenStore() }).toStrictEqual({
+  expect({ code, line: ctx.readLog().at(-1), store: await ctx.reopenStore() }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^refused key: /u),
+    line: expect.objectContaining({ event: 'nixie.start_refused', reason: 'key' }),
     store: 'opened',
   });
 });
@@ -1934,18 +2115,18 @@ test('it frees the store, before the host starts, when the port is taken', async
 
   expect({
     code,
-    line: ctx.lines.at(-1),
+    line: ctx.readLog().at(-1),
     hostSocket: existsSync(ctx.socketPath),
     store: await ctx.reopenStore(),
   }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^start failed at serve: port \d+: /u),
+    line: expect.objectContaining({ event: 'nixie.start_refused', reason: 'port' }),
     hostSocket: false,
     store: 'opened',
   });
 });
 
-test('it refuses a second start of a running store as store-locked, before it opens the sandbox runtime', async () => {
+test('it refuses a second start on a running store as already-running, before it opens the sandbox runtime', async () => {
   const ctx = setupTest();
 
   const second = await ctx.startFakeModel();
@@ -1955,9 +2136,152 @@ test('it refuses a second start of a running store as store-locked, before it op
 
   const code = await ctx.run(['start'], ctx.modelEnv, second.ports);
 
-  expect({ code, line: ctx.lines.at(-1), adds: second.readImageAdds() }).toStrictEqual({
+  expect({ code, line: ctx.readLog().at(-1), adds: second.readImageAdds() }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^refused store-locked: /u),
+    line: expect.objectContaining({ event: 'nixie.start_refused', reason: 'already-running' }),
     adds: [],
+  });
+});
+
+type StartContext = ReturnType<typeof setupTest>;
+
+test.each([
+  {
+    title: 'has no root key',
+    refusal: 'missing-root',
+    env: {},
+    arrange: (ctx: StartContext) => {
+      rmSync(ctx.rootKeyPath);
+    },
+  },
+  {
+    title: 'has another root key',
+    refusal: 'key',
+    env: {},
+    arrange: (ctx: StartContext) => {
+      writeFileSync(ctx.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+    },
+  },
+  {
+    title: 'has a model it cannot open',
+    refusal: 'model',
+    env: {
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+    },
+    arrange: () => {},
+  },
+  {
+    title: 'has a store that a newer release wrote',
+    refusal: 'newer-store',
+    env: {},
+    arrange: (ctx: StartContext) => ctx.writeNewerVersion(),
+  },
+])('it leaves no port, socket or lock after a start that $title', async (row) => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+  await row.arrange(ctx);
+
+  const code = await ctx.run(['start'], { NIXIE_PORT: String(port), ...row.env });
+
+  expect({
+    code,
+    refused: ctx.readLog().filter((line) => line['reason'] === row.refusal).length,
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({ code: 1, refused: 1, port: 'ECONNREFUSED', socket: false, store: 'opened' });
+});
+
+test('it leaves no port or socket after a start on a store that a restore holds, and leaves the lock to the restore', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+
+  const lock = ctx.holdWriterLock();
+
+  const code = await ctx.run(['start'], { NIXIE_PORT: String(port) });
+  const whileHeld = await ctx.reopenStore();
+
+  lock.release();
+
+  expect({
+    code,
+    line: ctx.readLog().at(-1),
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    whileHeld,
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.objectContaining({ event: 'nixie.start_refused', reason: 'store-locked' }),
+    port: 'ECONNREFUSED',
+    socket: false,
+    whileHeld: 'locked',
+    store: 'opened',
+  });
+});
+
+test('it leaves no port, socket, lock or loop after a start that throws once the host runs', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+  const waits = { count: 0 };
+
+  // Counts the waits under way, so a loop that nothing ended still shows as one.
+  const clock = {
+    ...systemClock,
+    sleep: async (delayMs: number, signal?: AbortSignal) => {
+      waits.count += 1;
+
+      try {
+        await systemClock.sleep(delayMs, signal);
+      } finally {
+        waits.count -= 1;
+      }
+    },
+  };
+
+  await ctx.run(['install']);
+
+  const stop = Promise.withResolvers<void>();
+
+  const ended = await toSettledResult(
+    ctx.run(
+      ['start'],
+      { NIXIE_PORT: String(port) },
+      {
+        clock,
+        stopRequested: stop.promise,
+        print: (line) => {
+          if (line.includes('"nixie.running"')) {
+            stop.reject(new Error('the wait for a signal broke'));
+          }
+        },
+      },
+    ),
+  );
+
+  expect({
+    ended,
+    waits: waits.count,
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    ended: { status: 'fulfilled', value: 1 },
+    waits: 0,
+    port: 'ECONNREFUSED',
+    socket: false,
+    store: 'opened',
   });
 });

@@ -13,7 +13,7 @@ export function buildSettingsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-settings`,
-    version: '1',
+    version: 2,
     kinds: [kind],
 
     reset: async (db) => {
@@ -22,7 +22,7 @@ export function buildSettingsProjection<Tables extends TableShape<Tables>>(
     },
 
     apply: async (db, event) => {
-      const clear = parseSettingsClear(event.clear, event.eventID);
+      const clear = parseSettingsClear(event.kind, event.clear);
 
       for (const key of clear.keys) {
         const row = { key, seq: event.seq, event_id: event.eventID };
@@ -38,7 +38,7 @@ export function buildSettingsProjection<Tables extends TableShape<Tables>>(
     },
 
     forget: async (db, envelope) => {
-      const clear = parseSettingsClear(envelope.clear, envelope.eventID);
+      const clear = parseSettingsClear(envelope.kind, envelope.clear);
 
       const applied = await toTableWriter<AuditRow>(db)
         .selectFrom(names.audit)
@@ -64,7 +64,7 @@ async function writeAuditRow(
   names: TableNames,
   envelope: EventEnvelope,
 ): Promise<void> {
-  const clear = parseSettingsClear(envelope.clear, envelope.eventID);
+  const clear = parseSettingsClear(envelope.kind, envelope.clear);
 
   await toTableWriter<AuditRow>(db)
     .insertInto(names.audit)

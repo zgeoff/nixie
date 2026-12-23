@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { SANDBOX_KINDS } from './constants.ts';
 import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
@@ -10,7 +11,7 @@ import { createFakeRuntime, createPress, createStudio } from './test-utils/index
 import type { RuntimeMoment } from './test-utils/index.ts';
 import type { DisposableKind, OpenSandbox, SandboxFailure } from './types.ts';
 
-async function setupTest() {
+async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const fake = createFakeRuntime();
   const failures: SandboxFailure[] = [];
 
@@ -93,6 +94,7 @@ async function setupTest() {
   const first = await startTestHost({
     features: current.parts.features,
     services: [current.parts.service],
+    workers,
   });
 
   const running = { host: first };
@@ -107,6 +109,25 @@ async function setupTest() {
     clock: first.clock,
     getParts: () => current.parts,
     getHost: () => running.host,
+    stop: () => running.host.host.stop({ graceMs: 30_000 }),
+
+    // Keeps the runtime from answering at that moment until released.
+    holdRuntimeAt: (held: RuntimeMoment) => {
+      const reached = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      fake.at = (moment) => {
+        if (moment !== held) {
+          return Promise.resolve();
+        }
+
+        reached.resolve();
+
+        return gate.promise;
+      };
+
+      return { reached: reached.promise, release: gate.resolve };
+    },
     cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
     restart: async () => {
       cut.at = null;
@@ -333,7 +354,7 @@ test('it refuses an open still waiting for a slot when the service stops while a
 
   const waiting = Promise.allSettled([runs.open()]);
 
-  await ctx.getHost().host.stop();
+  await ctx.getHost().host.stop({ graceMs: 0 });
 
   const [queued] = await waiting;
 
@@ -835,6 +856,62 @@ test('it leaves no disposable sandbox when nixie dies while it is in use', async
   const notes = await ctx.readNotes();
 
   expect({ held: ctx.listHeld(), notes }).toStrictEqual({ held: [], notes: [] });
+});
+
+test.each([
+  {
+    title: 'destroys no other sandbox that an earlier nixie left',
+    moment: 'destroy',
+    leave: async (parts) => {
+      await parts.press.runs.open();
+      await parts.press.runs.open();
+    },
+    atStop: ['press:1 awake'],
+    afterStart: [],
+  },
+  {
+    title: 'puts no other kept sandbox to sleep',
+    moment: 'sleep',
+    leave: async (parts) => {
+      await parts.guest.open('thread-1');
+      await parts.guest.open('thread-2');
+    },
+    atStop: ['guest:1 asleep', 'guest:1 awake'],
+    afterStart: ['guest:1 asleep', 'guest:1 asleep'],
+  },
+] satisfies {
+  title: string;
+  moment: RuntimeMoment;
+  leave: (parts: ReturnType<Awaited<ReturnType<typeof setupTest>>['getParts']>) => Promise<void>;
+  atStop: string[];
+  afterStart: string[];
+}[])('it $title once nixie begins to stop, and does after the next start', async (row) => {
+  const ctx = await setupTest('running');
+
+  await row.leave(ctx.getParts());
+
+  const held = ctx.holdRuntimeAt(row.moment);
+
+  await ctx.restart();
+
+  await held.reached;
+
+  const stopping = ctx.stop();
+
+  held.release();
+
+  await stopping;
+
+  const atStop = ctx.listHeld();
+
+  await ctx.restart();
+
+  await waitForQuiet();
+
+  expect({ atStop: atStop.toSorted(), afterStart: ctx.listHeld() }).toStrictEqual({
+    atStop: row.atStop,
+    afterStart: row.afterStart,
+  });
 });
 
 test('it leaves a disposable sandbox alone while it is in use', async () => {
@@ -1731,7 +1808,7 @@ test('it reports nothing when nixie stops during a create that then fails', asyn
 
   await asked.promise;
 
-  await ctx.getHost().host.stop();
+  await ctx.getHost().host.stop({ graceMs: 0 });
 
   made.reject(new Error('the runtime is stopping too'));
 
@@ -2006,4 +2083,83 @@ test('it types the open of a disposable kind as one that may answer null unless 
 
   expectTypeOf(unknown.open).returns.toEqualTypeOf<Promise<OpenSandbox | null>>();
   expectTypeOf(waits.open).returns.toEqualTypeOf<Promise<OpenSandbox>>();
+});
+
+test('it refuses the next call of a send attempt past its limit, and serves the others who have it open', async () => {
+  const fake = createFakeRuntime();
+
+  const kit = defineFeature<object>()({
+    name: 'crier',
+    subjects: {},
+    migrations: [],
+    uses: {
+      tower: sandboxes.persistent({
+        name: 'tower',
+        image: 'tower:1',
+        limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+        carryOver: null,
+      }),
+    },
+  });
+
+  const late = Promise.withResolvers<PromiseSettledResult<unknown>>();
+
+  const cry = kit.operation({
+    description: 'Cries the news from the tower.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'town' }],
+      widensAccess: false,
+    }),
+    describe: () => ({ sentence: 'Cry the news.', fields: [] }),
+    apply: (tx) => tx.send({}),
+    send: {
+      intent: z.object({}),
+      retry: { kind: 'never' },
+      attempt: async (_intent, context) => {
+        const box = await kit.uses.tower.open('tower-1', { signal: context.signal });
+
+        const cut = Promise.withResolvers<undefined>();
+
+        context.signal.addEventListener('abort', () => {
+          cut.resolve(undefined);
+        });
+
+        await cut.promise;
+
+        const [next] = await Promise.allSettled([box.exec({ argv: ['cry'] })]);
+
+        late.resolve(next);
+
+        return null;
+      },
+      record: () => Promise.resolve(),
+    },
+  });
+
+  const host = await startTestHost({
+    features: [kit.feature({ operations: { 'crier.cry': cry } })],
+    services: [sandboxes.create({ runtime: fake.runtime, onFailure: () => {} })],
+  });
+
+  await host.capability().act('crier.cry', {});
+
+  await waitForQuiet();
+
+  const other = await kit.uses.tower.open('tower-1');
+
+  host.clock.advance(60_000);
+
+  const refused = await late.promise;
+  const served = await other.exec({ argv: ['ring'] });
+
+  await other.close();
+
+  expect({ refused, served: served.code }).toStrictEqual({
+    refused: { status: 'rejected', reason: new Error('the use of this sandbox has ended') },
+    served: 0,
+  });
 });

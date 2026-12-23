@@ -14,11 +14,11 @@ export async function runTaskState(run: StepRun, turn: OpenTurn): Promise<void> 
   const kept: KeptAction[] = [];
 
   for (const answer of answers) {
-    for (const call of answer.calls) {
-      const action = await step.readKept(`${answer.requestID}/${call.id}`, call.name);
+    for (const ref of answer.toolUses) {
+      const action = await step.readKept(`${answer.requestID}/${ref.id}`, ref.name);
 
       if (action !== null) {
-        kept.push({ ...action, questionShortID: findQuestionShortID(turn, answer, call.id) });
+        kept.push({ ...action, questionShortID: findQuestionShortID(turn, answer, ref.id) });
       }
     }
   }
@@ -33,12 +33,13 @@ export async function runTaskState(run: StepRun, turn: OpenTurn): Promise<void> 
   }
 }
 
-// The question that the call's first result told the model of. A later answer may use the call's ID
-// again, so the end nearest after its own answer counts.
-function findQuestionShortID(turn: OpenTurn, answer: LoopRecord, callID: string): string | null {
+// The question that the tool use's first result told the model of. A later answer may give its tool
+// use the same ID, so the end nearest after its own answer counts.
+function findQuestionShortID(turn: OpenTurn, answer: LoopRecord, toolUseID: string): string | null {
   const ended = turn.records.find(
-    (record) => record.seq > answer.seq && record.kind === 'call-ended' && record.callID === callID,
+    (record) =>
+      record.seq > answer.seq && record.kind === 'tool-use-ended' && record.toolUseID === toolUseID,
   );
 
-  return ended?.kind === 'call-ended' ? (ended.questionShortID ?? null) : null;
+  return ended?.kind === 'tool-use-ended' ? (ended.questionShortID ?? null) : null;
 }

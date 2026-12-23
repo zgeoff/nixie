@@ -27,7 +27,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'beds',
-        version: '1',
+        version: 1,
         kinds: ['garden.bed-dug'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

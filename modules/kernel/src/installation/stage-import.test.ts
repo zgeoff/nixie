@@ -79,7 +79,7 @@ async function setupTest() {
     const started = await startInstalledHost(kept, { ...opening, features: [orchard] });
 
     if (started.kind === 'started') {
-      onTestFinished(() => started.host.stop());
+      onTestFinished(() => started.host.stop({ graceMs: 0 }));
     }
 
     return started;
@@ -318,7 +318,7 @@ test('#start after activation sweeps a started send the import left', async () =
 
   const host = await ctx.startOrThrow();
 
-  await host.stop();
+  await host.stop({ graceMs: 0 });
 
   const state = await ctx.readSendState('send-seeded-1');
 

@@ -20,6 +20,16 @@ test.each([
     { kind: 'deny', reason: { text: 'too late', credits: [] } },
   ],
   [
+    'a deny that better evidence may lift',
+    { kind: 'deny', reason: { text: 'come back in person', credits: [] }, canRetry: true },
+    { kind: 'deny', reason: { text: 'come back in person', credits: [] }, canRetry: true },
+  ],
+  [
+    'a deny whose canRetry is not true',
+    { kind: 'deny', reason: { text: 'too late', credits: [] }, canRetry: 'yes' },
+    { kind: 'deny', reason: { text: 'too late', credits: [] } },
+  ],
+  [
     'an ask with an expiry',
     { kind: 'ask', reason: { text: 'ask first', credits: [] }, expiresAtMs: 5000 },
     { kind: 'ask', reason: { text: 'ask first', credits: [] }, expiresAtMs: 5000 },

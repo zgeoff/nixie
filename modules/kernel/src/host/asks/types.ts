@@ -1,5 +1,13 @@
 import type { JsonValue, SubjectRef } from '../../core-tier/types.ts';
-import type { ActionID, Description, Presence, QuestionID, SendID } from '../../types.ts';
+import type {
+  ActionID,
+  Description,
+  Presence,
+  ProbeResult,
+  QuestionID,
+  SendID,
+  UnknownReason,
+} from '../../types.ts';
 import type { RulingReason } from '../types.ts';
 
 // Questions and answers.
@@ -16,7 +24,20 @@ export interface ChoiceSpec<Choice extends string> {
 
 export type QuestionReason =
   | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
-  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number };
+  | {
+      readonly kind: 'unknown-send';
+      readonly sendID: SendID;
+      readonly attempts: number;
+
+      // Why nixie can't tell, and each probe with what it found, oldest first.
+      readonly why: UnknownReason;
+      readonly probes: readonly ProbeCheck[];
+    };
+
+export interface ProbeCheck {
+  readonly found: ProbeResult<unknown>['kind'];
+  readonly atMs: number;
+}
 
 export type WithdrawnBy =
   | { readonly kind: 'stop'; readonly cause: SubjectRef }
@@ -58,6 +79,28 @@ export interface Question<Choice extends string = string> {
   // When the user put it off until, or null. It can be answered before then.
   readonly laterUntilMs: number | null;
   readonly state: QuestionState<Choice>;
+}
+
+// What an open question asks about, for a reader that draws no card, such as the one that tells the
+// user a card waits.
+export interface WaitingQuestion {
+  readonly questionID: QuestionID;
+  readonly shortID: string;
+  readonly actionID: ActionID;
+  readonly operation: string;
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+  readonly why: 'ruling' | 'send' | 'unknown-send';
+
+  // The ruling's own, such as the tap an answer takes, or null for a question that a send raised. It
+  // can hold words of the card, so a reader takes what it needs and stores none of it.
+  readonly detail: RulingReason['detail'] | null;
+  readonly raisedAtMs: number;
+  readonly seenAtMs: number | null;
+
+  // No event says that a question put off is back, so look again then.
+  readonly laterUntilMs: number | null;
+  readonly expiresAtMs: number | null;
 }
 
 export interface Edit {

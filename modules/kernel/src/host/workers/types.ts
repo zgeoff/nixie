@@ -1,4 +1,4 @@
-import type { ReadTx, Scope, WriteTx } from '../../types.ts';
+import type { Log, ReadTx, Scope, WriteTx } from '../../types.ts';
 import type { ActionResult } from '../types.ts';
 
 export interface Worker<S extends Scope> {
@@ -40,6 +40,16 @@ export interface WorkerContext<S extends Scope> {
   readonly act: (operation: `${S['name']}.${string}`, input: unknown) => Promise<ActionResult>;
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+
+  // Aborts when nixie begins to stop. The round goes on and may commit, so a round that takes one
+  // piece of work after another takes no more from then.
+  readonly closing: AbortSignal;
+
+  // Aborts once the time to finish in is over. It never aborts before closing does.
   readonly signal: AbortSignal;
   readonly atMs: number;
+
+  // Writes a line for the person who runs nixie, and never throws. No field holds words from the
+  // user, a model, a tool, a page or another machine.
+  readonly log: Log;
 }

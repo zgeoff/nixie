@@ -104,6 +104,7 @@ export interface SearchOptions {
 // with its own derived attachments.
 export interface WorkContext {
   readonly atMs: number;
+  readonly closing: AbortSignal;
   readonly signal: AbortSignal;
   readonly read: <T>(work: (tx: SearchReadTx) => Promise<T>) => Promise<T>;
   readonly write: <T>(work: (tx: SearchWriteTx) => Promise<T>) => Promise<T>;

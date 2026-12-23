@@ -4,11 +4,11 @@ import invariant from 'tiny-invariant';
 import { readRowNumber } from '../rows/read-row-number.ts';
 import { readRowString } from '../rows/read-row-string.ts';
 import type { CopyRequest } from '../types.ts';
-import { COPY_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
 
-// Copies the database as it stands at one moment into two new files: the data, and the rows of the
-// tables kept apart, which the data file then has none of. Each file carries the copy's mark, with
-// the lines of history the store was on, so a store opened from it can tell that it is a copy. The caller makes the files appear as one.
+// Copies the database at one moment into two new files: the data, and the rows of the tables kept
+// apart. Each carries the copy's mark, with the store's lines of history, and the data keeps any
+// mark the store itself still carried. The caller makes the files appear as one.
 export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Promise<void> {
   await sql`create table if not exists ${sql.table(LINES_TABLE)} (line_id text primary key, from_seq integer not null) strict`.execute(
     db,
@@ -52,10 +52,21 @@ export async function writeCopy(db: Kysely<unknown>, request: CopyRequest): Prom
         await sql`delete from ${source}`.execute(db);
       }
 
+      const earlier =
+        await sql`select name from copied.sqlite_schema where name = ${COPY_MARK_TABLE}`.execute(
+          db,
+        );
+
+      await sql`drop table if exists ${sql.id('copied', EARLIER_MARK_TABLE)}`.execute(db);
+
+      if (earlier.rows.length > 0) {
+        await sql`alter table ${sql.id('copied', COPY_MARK_TABLE)} rename to ${sql.id(EARLIER_MARK_TABLE)}`.execute(
+          db,
+        );
+      }
+
       for (const schema of ['copied', 'apart']) {
         const mark = sql.id(schema, COPY_MARK_TABLE);
-
-        await sql`drop table if exists ${mark}`.execute(db);
 
         await sql`create table ${mark} (copy_id text not null, taken_at_ms integer not null, seq integer not null, lines text not null) strict`.execute(
           db,

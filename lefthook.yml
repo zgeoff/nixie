@@ -35,6 +35,7 @@ pre-commit:
         - '**/coverage/**'
         - 'coverage/**'
         - '.worktrees/**'
+        - 'modules/secrets/src/scan/public-rules.generated.ts'
       run: node_modules/.bin/format-codemod --quiet {staged_files}
       stage_fixed: true
     # last so it scans what the fixers above re-staged; needs the gitleaks

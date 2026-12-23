@@ -14,7 +14,7 @@ async function setupTest() {
   const otherRootKey = crypto.getRandomValues(new Uint8Array(32));
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
   const ids = { uuid: () => crypto.randomUUID() };
-  const notes = buildNotesProjection('1');
+  const notes = buildNotesProjection(1);
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 

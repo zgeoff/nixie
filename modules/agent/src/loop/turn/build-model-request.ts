@@ -31,14 +31,14 @@ export type RequestPlan = RequestLayout & Definitions;
 
 // The status lines lead every transcript, with the blocks that open it. After a compaction the summary
 // follows, then the recent exchanges before it, then the turn that compacted and what came after. A
-// forgotten answer takes its calls' results with it.
+// forgotten answer takes its tool uses' results with it.
 export function buildModelRequest(
   allRecords: readonly LoopRecord[],
   payloads: OpenedPayloads,
   plan: RequestPlan,
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
-  const findInput = makeCallInputFinder(records, payloads);
+  const findInput = makeToolUseInputFinder(records, payloads);
   const cacheKey = pickCacheKey(records, plan.threadID);
 
   const openingIndex = records.findLastIndex(
@@ -95,16 +95,16 @@ export function buildModelRequest(
   return { cacheKey, system: plan.system, tools: plan.tools, messages };
 }
 
-// Finds the input of an answer's call, by the answer's event and the call's ID.
-type FindCallInput = (answerID: string, callID: string) => JsonObject;
+// Finds the input of an answer's tool use, by the answer's event and the tool use's ID.
+type FindToolUseInput = (answerID: string, toolUseID: string) => JsonObject;
 
-// Each call's input from its input record, which the loop writes right after the answer. A provider
-// may number its calls afresh in each answer, so an ID alone names no call. An input that would not
-// open, or that the log doesn't hold, reads as an empty one.
-function makeCallInputFinder(
+// Each tool use's input from its input record, which the loop writes right after the answer. A
+// provider may number its tool uses afresh in each answer, so an ID alone names no tool use. An
+// input that would not open, or that the log doesn't hold, reads as an empty one.
+function makeToolUseInputFinder(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-): FindCallInput {
+): FindToolUseInput {
   const own = new Map<string, JsonObject>();
   const newest = new Map<string, JsonObject>();
 
@@ -115,7 +115,7 @@ function makeCallInputFinder(
       answerID = record.eventID;
     }
 
-    if (record.kind !== 'call-input') {
+    if (record.kind !== 'tool-use-input') {
       continue;
     }
 
@@ -123,11 +123,11 @@ function makeCallInputFinder(
     const input = opened?.kind === 'present' ? opened.payload['input'] : undefined;
     const readable = isJsonObject(input) ? input : {};
 
-    own.set(`${answerID}/${record.callID}`, readable);
-    newest.set(record.callID, readable);
+    own.set(`${answerID}/${record.toolUseID}`, readable);
+    newest.set(record.toolUseID, readable);
   }
 
-  return (answer, callID) => own.get(`${answer}/${callID}`) ?? newest.get(callID) ?? {};
+  return (answer, toolUseID) => own.get(`${answer}/${toolUseID}`) ?? newest.get(toolUseID) ?? {};
 }
 
 // A renewal opens with the newest summary, which a forget never erases, then the thread's recent
@@ -138,7 +138,7 @@ function buildRenewedMessages(
   openingIndex: number,
   plan: RequestPlan,
 ): ModelMessage[] {
-  const findInput = makeCallInputFinder(records, payloads);
+  const findInput = makeToolUseInputFinder(records, payloads);
   const opening = records[openingIndex];
 
   const compacted = records
@@ -295,12 +295,12 @@ function collectBlocks(opened: Opened | undefined): readonly KeptBlock[] {
 function collectMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  findInput: FindCallInput,
+  findInput: FindToolUseInput,
   plan: RequestPlan,
 ): ModelMessage[] {
   const messages: ModelMessage[] = [];
 
-  const callNames = new Map<string, string>();
+  const toolUseNames = new Map<string, string>();
 
   for (const record of collectSentOrder(records)) {
     const opened = payloads.get(record.eventID);
@@ -355,18 +355,20 @@ function collectMessages(
         continue;
       }
 
-      for (const call of record.calls) {
-        callNames.set(call.id, call.name);
+      for (const ref of record.toolUses) {
+        toolUseNames.set(ref.id, ref.name);
       }
 
-      messages.push(restoreCallInputs(message, (callID) => findInput(record.eventID, callID)));
+      messages.push(
+        restoreToolUseInputs(message, (toolUseID) => findInput(record.eventID, toolUseID)),
+      );
     }
 
-    if (record.kind === 'call-ended' && record.outcome !== 'stopped') {
-      const name = callNames.get(record.callID);
+    if (record.kind === 'tool-use-ended' && record.outcome !== 'stopped') {
+      const name = toolUseNames.get(record.toolUseID);
 
       if (name !== undefined) {
-        messages.push(buildResult(record.callID, name, opened));
+        messages.push(buildResult(record.toolUseID, name, opened));
       }
     }
   }
@@ -410,21 +412,21 @@ function buildTextAnswer(text: string): AnswerMessage {
   };
 }
 
-function restoreCallInputs(
+function restoreToolUseInputs(
   message: AnswerMessage,
-  findInput: (callID: string) => JsonObject,
+  findInput: (toolUseID: string) => JsonObject,
 ): AnswerMessage {
   return {
     ...message,
     content: message.content.map((block) =>
-      block.type === 'call' ? { ...block, input: findInput(block.id) } : block,
+      block.type === 'tool-use' ? { ...block, input: findInput(block.id) } : block,
     ),
   };
 }
 
-function buildResult(callID: string, name: string, opened: Opened | undefined): ModelMessage {
+function buildResult(toolUseID: string, name: string, opened: Opened | undefined): ModelMessage {
   if (opened?.kind !== 'present') {
-    return { role: 'result', callID, name, isError: false, text: FORGOTTEN_RESULT_TEXT };
+    return { role: 'result', toolUseID, name, isError: false, text: FORGOTTEN_RESULT_TEXT };
   }
 
   const text = opened.payload['text'];
@@ -432,7 +434,7 @@ function buildResult(callID: string, name: string, opened: Opened | undefined): 
 
   return {
     role: 'result',
-    callID,
+    toolUseID,
     name,
     isError: isError === true,
     text: typeof text === 'string' ? text : '(This result could not be opened.)',
@@ -491,7 +493,7 @@ function buildRecentMessage(
     return { role: 'user', text: renderInput(record, opened, frame) };
   }
 
-  if (record.kind === 'message' && record.stop !== 'calls') {
+  if (record.kind === 'message' && record.stop !== 'tool_uses') {
     const answer = pickAnswer(opened);
     const text = answer === null ? '' : collectAnswerText(answer);
 

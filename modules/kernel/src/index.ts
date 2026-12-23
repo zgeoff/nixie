@@ -8,11 +8,13 @@ export {
 } from './installation/create-installation.ts';
 
 export { openInstallation, type OpenedInstallation } from './installation/open-installation.ts';
-export { scrubJSON } from './act/scrub-json.ts';
+export { scrubJSON, scrubJSONObject } from './act/scrub-json.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
-export { createDeferred } from './feature-kit/create-deferred.ts';
+export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
+export { parseContact } from './places/parse-contact.ts';
+export { parseImpactPlaces } from './places/parse-impact-places.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { useKey } from './feature-kit/use-key.ts';
@@ -22,6 +24,7 @@ export { invalid } from './authoring/invalid.ts';
 export { refuse } from './authoring/refuse.ts';
 export { NeedsUserError } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
+export { StillWorkingError } from './authoring/still-working-error.ts';
 
 export type {
   ActionID,
@@ -33,14 +36,18 @@ export type {
   AttemptContext,
   Capability,
   Clock,
-  Deferred,
+  Contact,
+  ContactPlace,
   Description,
   DescriptionField,
+  Effect,
   Feature,
   FeatureKit,
   ForgetResult,
   GrantCapability,
   GrantOptions,
+  HealthCheck,
+  HealthPort,
   Host,
   HostPlan,
   IDSource,
@@ -49,8 +56,11 @@ export type {
   InstalledUse,
   InvalidInput,
   Issue,
+  KernelPorts,
   LateNotice,
   Listing,
+  Log,
+  LogFields,
   NextWake,
   NoIntent,
   Operation,
@@ -58,6 +68,7 @@ export type {
   Outbox,
   OutboxReceipt,
   OutputOf,
+  PartReport,
   Policy,
   PolicyInput,
   PrepareContext,
@@ -72,15 +83,18 @@ export type {
   RunningService,
   Scope,
   SendID,
+  ScrubPayload,
   Service,
   ServiceAccess,
   ServiceContext,
   ServiceUse,
   ShortIDs,
+  StopOptions,
   TableFacts,
   UntypedCapability,
   UseBinding,
   UseProjection,
+  WaitingQuestion,
   WiredPort,
   WiredRead,
   WiredReadPort,
@@ -105,6 +119,7 @@ export type {
   SubjectRef,
 } from './core-tier/types.ts';
 
+export { parseStored, UnreadableEventError } from '@heynixie/events';
 export { toBroughtReach } from './authoring/to-brought-reach.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';
 export type { PastHold, StoreHold } from './holds/types.ts';

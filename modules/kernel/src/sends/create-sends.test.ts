@@ -10,6 +10,7 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
+import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
@@ -42,7 +43,12 @@ async function setupTest() {
   });
 
   const clock = manualClock(1000);
-  const registry = createWiredRegistry();
+
+  const registry = createWiredRegistry(() => ({
+    operations: [],
+    subjectTypes: new Set(),
+    works: new Set(),
+  }));
 
   const stopping = new AbortController();
 
@@ -127,26 +133,32 @@ async function setupTest() {
     {
       store,
       log,
+      writeLine: () => {},
       clock,
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      whenUnknown: { read: 'fail', change: 'ask' },
+      fingerprint: () => new Uint8Array(32),
       resultsKeptMs: null,
       scrubText: (text) => text,
       operations: createInstalledOperations({
         fixed: operations,
         bringers: [],
         taken: new Set(),
+        installed: new Set(['garden']),
         owners: new Map(),
       }),
       inputChecks: [],
-      outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
+      outbox: () => Promise.reject(new Error('these tests deliver no notice')),
       readFileFacts: () => Promise.resolve(null),
       signal: stopping.signal,
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
+      restored: { copyID: null },
+      acts: createActsInFlight(),
       prepares: createPreparesInFlight(),
-      failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
+      failures: createFailureRecorder({ clock, scrubText: (text) => text, log: () => {} }),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>
@@ -170,7 +182,7 @@ async function setupTest() {
           intent,
         });
 
-        await sends.flush(ktx, toTagged<ActionID>(actionID), []);
+        await sends.flush(ktx, toTagged<ActionID>(actionID), { changesData: true });
 
         return sendID;
       }),
@@ -180,10 +192,6 @@ async function setupTest() {
       store.withWriteTransaction((tx) =>
         log.erase(tx, { eventID }, { actorID: 'owner', atMs: clock.now() }),
       ),
-    abandonForCause: (type: string, id: string) =>
-      write((ktx) => sends.abandonForCause(ktx, { type, id })),
-    abandonForForget: (actionID: string) =>
-      write((ktx) => sends.abandonForForget(ktx, [toTagged<ActionID>(actionID)])),
     readSend: (sendID: string) =>
       store.withReadTransaction((tx) =>
         kernelOwner
@@ -296,55 +304,7 @@ test('#flush queues the send due now, with no question that covers it yet', asyn
   });
 });
 
-test('#abandonForCause leaves a queued send whose earlier attempt may have happened', async () => {
-  const ctx = await setupTest();
-  const sendID = await ctx.queueSend('a-1', { bed: 'north' });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-attempt-started',
-    clear: { attempt: 1, key: sendID },
-  });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-unknown',
-    clear: { attempts: 1, streak: 1, probeAtMs: null, reason: null },
-  });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-retry-scheduled',
-    clear: { nextAtMs: 31_000, isRefusal: false },
-  });
-
-  const abandoned = await ctx.abandonForCause('garden.task', 't-1');
-
-  expect(abandoned).toBe(0);
-});
-
-test('#abandonForForget leaves a queued send whose earlier attempt may have happened', async () => {
-  const ctx = await setupTest();
-  const sendID = await ctx.queueSend('a-1', { bed: 'north' });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-attempt-started',
-    clear: { attempt: 1, key: sendID },
-  });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-unknown',
-    clear: { attempts: 1, streak: 1, probeAtMs: null, reason: null },
-  });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-retry-scheduled',
-    clear: { nextAtMs: 31_000, isRefusal: false },
-  });
-
-  const abandoned = await ctx.abandonForForget('a-1');
-
-  expect(abandoned).toBe(0);
-});
-
-test('#sweep marks an attempt a crash cut as unknown and retries a repeatable send after the schedule delay', async () => {
+test('#sweep marks an attempt a crash cut as unknown, for the worker to settle', async () => {
   const ctx = await setupTest();
   const sendID = await ctx.queueSend('a-1', { bed: 'north' });
 
@@ -357,7 +317,7 @@ test('#sweep marks an attempt a crash cut as unknown and retries a repeatable se
 
   const send = await ctx.readSend(sendID);
 
-  expect(send).toMatchObject({ state: 'queued', unknown_streak: 1, next_attempt_at_ms: 31_000 });
+  expect(send).toMatchObject({ state: 'unknown', unknown_streak: 1, next_attempt_at_ms: 1000 });
 });
 
 test('#waitForOutcome reports a send that waits on the owner as unknown', async () => {

@@ -1,8 +1,10 @@
+import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
-import { readIsAllHeld } from '../holds/read-holds.ts';
+import { portsKey } from '../feature-kit/ports-key.ts';
+import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
@@ -24,12 +26,14 @@ import type {
 import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
+import { buildInstalled } from './build-installed.ts';
+import { buildKernelReads } from './build-kernel-reads.ts';
+import { buildListing } from './build-listing.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
 import { collectSendFree } from './collect-send-free.ts';
 import { collectServices } from './collect-services.ts';
-import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
@@ -40,16 +44,13 @@ import { openLoggedStore } from './open-logged-store.ts';
 import type { LoggedStore, OpenPoints } from './open-logged-store.ts';
 import { runUpgradeEnd } from './run-upgrade-end.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
-import type { WorkerFailure } from './start-worker-loops.ts';
 import { stopServices } from './stop-services.ts';
 import { waitForServices } from './wait-for-services.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
-  // Gets each worker's work that failed; the worker keeps running.
-  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
-
-  // How long stop waits on the clock for a running worker's work before it abandons it.
+  // How long stop waits on the clock, once its grace is over, for a running worker's work before it
+  // abandons it.
   readonly stopTimeoutMs?: number;
 }
 
@@ -120,7 +121,10 @@ export interface KernelStartOptions extends StartOptions {
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
 
-  // Copies the store before a feature's migration, and ends the upgrade once the host is whole.
+  // held attempts no send, for a test that must leave a store as it found it; running by default.
+  readonly sends?: 'running' | 'held';
+
+  // Copies the store before a feature's migration or a rebuild, and ends the upgrade once the host is whole.
   readonly upgrade?: Pick<HeldInstallation, 'beforeUpgrade' | 'endUpgrade'>;
 }
 
@@ -153,7 +157,7 @@ export async function startKernelHost<
   const failures = createFailureRecorder({
     clock: plan.clock,
     scrubText: plan.scrubText,
-    onFailure: options.onWorkerFailure ?? (() => {}),
+    log: plan.log,
   });
 
   const points = {
@@ -253,18 +257,26 @@ async function runStart<
 
   const controller = new AbortController();
 
-  const wired = createWiredRegistry();
+  const subjectTypes = collectCauseTypes(plan.features);
+
+  // A read is asked only inside a transaction, which nothing opens before the kernel is.
+  const wired = createWiredRegistry(() =>
+    buildInstalled(opened.context.operations.values(), subjectTypes),
+  );
 
   const opened = openKernel({
     store: gate.store,
     log: refusal.log,
+    writeLine: plan.log,
     keyRing: plan.keyRing,
     clock: plan.clock,
     ids: plan.ids,
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
+    whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
+    scrubPayload: plan.scrubPayload,
     failures: start.failures,
     outbox: plan.outbox,
     readFileFacts: plan.readFileFacts ?? null,
@@ -276,6 +288,10 @@ async function runStart<
     // A conversion reaches nothing outside, so it takes no brought feature, which could send.
     bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),
     taken: new Set([...plan.features.map((feature) => feature.name), ...RESERVED_NAMES]),
+    installed: new Set([
+      ...plan.features.map((feature) => feature.name),
+      ...start.services.map((service) => service.key),
+    ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
     wired,
@@ -299,6 +315,10 @@ async function runStart<
     await plan.store.close();
   };
 
+  if (plan.ports !== undefined) {
+    releases.push(plan.ports[portsKey].bind(buildKernelReads(opened)));
+  }
+
   releases.push(...bindUses(plan.features, start.services, bindingDeps));
 
   const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
@@ -315,6 +335,7 @@ async function runStart<
         work(buildFeatureWriteTx(tx, buildPortScope(owner, bindingDeps))),
       ),
     clock: plan.clock,
+    log: nameLog(plan.log, owner),
     shortIDs,
     findOperation: (name) => {
       const entry = opened.context.operations.get(name);
@@ -334,7 +355,7 @@ async function runStart<
 
   // A throw from a later start, or before the host exists, still stops each service already started.
   cleanup.stop = async () => {
-    await stopServices(running, stopTimeoutMs);
+    await stopServices(running, stopTimeoutMs, plan.log);
     await releaseAndClose();
   };
 
@@ -349,7 +370,7 @@ async function runStart<
   // A service names its workers only as it starts, so their wakes are checked here.
   const wakeIssue = findWakeTypeIssue(
     running.map((service) => ({ name: service.name, workers: service.running.workers ?? [] })),
-    collectCauseTypes(plan.features),
+    subjectTypes,
   );
 
   if (wakeIssue !== null) {
@@ -373,16 +394,16 @@ async function runStart<
     workers: conversion ? 'manual' : options.workers,
     scrubber,
     actors: refusal.installation.actors,
-    sends: conversion ? 'held' : 'running',
+    sends: conversion ? 'held' : (options.sends ?? 'running'),
     gate,
   });
 
   host.created = created;
-  cleanup.stop = created.host.stop;
+  cleanup.stop = () => created.host.stop({ graceMs: 0 });
 
   // Before any sweep settles a result, so nothing acts or is kept before a service can do its part,
   // such as cut the secrets it loads.
-  await waitForServices(running, plan.clock, options.onWorkerFailure ?? (() => {}));
+  await waitForServices(running, plan.clock, plan.log);
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (refusal.copy !== null) {
@@ -393,6 +414,7 @@ async function runStart<
   }
 
   opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
+  opened.context.restored.copyID = await opened.context.read(readRestoredCopyID);
 
   // The start sweep probes sends, which a conversion never reaches out for.
   if (!conversion) {
@@ -403,7 +425,7 @@ async function runStart<
 
   // Every whole start ends the upgrade, even one that migrated nothing, and before any worker
   // commits, so no forget lands in a copy that still holds keys, a killed upgrade's copy too.
-  await runUpgradeEnd(options.upgrade, options.onWorkerFailure ?? (() => {}));
+  await runUpgradeEnd(options.upgrade, plan.log);
 
   created.begin();
 

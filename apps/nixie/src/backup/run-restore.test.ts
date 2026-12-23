@@ -12,17 +12,20 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   COPY_FILES,
+  checkDataFile,
   openSqliteStore,
   openWriterLock,
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
+import { readWayBack } from './read-way-back.ts';
 import { runBackup } from './run-backup.ts';
 import { runRestore } from './run-restore.ts';
 import type { RestoreCommand } from './run-restore.ts';
@@ -71,6 +74,14 @@ function setupTest() {
     return barn;
   };
 
+  // A start on a release whose notes projection can't read a kept note, which adds this many sheds.
+  const startUnreadable = (atMs: number, sheds: number) =>
+    start(atMs, {
+      isUpgradeCopied: true,
+      sheds,
+      notes: { version: 2, isReadable: false },
+    });
+
   // A start that copies the store, then fails the upgrade it copied for, so the mark stays.
   const startFailingUpgrade = (atMs: number) =>
     start(atMs, {
@@ -98,7 +109,8 @@ function setupTest() {
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
-      openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+      checkFile: checkDataFile,
+      openStore: (path) => openSqliteStore(path, { log: () => {} }),
     });
 
   const buildRestore = (from: string, filesDir: string | null): RestoreCommand => ({
@@ -107,6 +119,7 @@ function setupTest() {
     filesDir,
     isConfirmed: true,
     print,
+    log: () => {},
     clock,
     ids: systemIDs,
     openLock: openWriterLock,
@@ -122,6 +135,7 @@ function setupTest() {
     dataPath,
     lines,
     start,
+    startUnreadable,
     startFailingUpgrade,
     backup,
     writeNote: async (barn: Barn, note: string) => {
@@ -241,6 +255,17 @@ function setupTest() {
         .filter((name) => name.startsWith('nixie.db.schema-'))
         .toSorted()
         .map((name) => readdirSync(join(folder, name)).toSorted()),
+    readWayBack: (reason = 'projection') => readWayBack({ dataPath, reason }, openSqliteStore),
+    readNewestUpgradeCopyName: () => {
+      const name = readdirSync(folder)
+        .filter((entry) => entry.startsWith('nixie.db.schema-'))
+        .toSorted()
+        .at(-1);
+
+      invariant(name !== undefined, 'a start upgraded nixie.db and copied it first');
+
+      return name;
+    },
     readUpgradeCopyName: () => {
       const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
 
@@ -252,7 +277,7 @@ function setupTest() {
     // The newest line of history a backup's store was on, from the backup's own mark.
     readNewestLine: async (name: string) => {
       const opened = await openSqliteStore(join(folder, name, COPY_FILES.data), {
-        onCommitHookError: () => {},
+        log: () => {},
       });
 
       invariant(opened.kind === 'opened', `the backup did not open: ${opened.kind}`);
@@ -399,6 +424,210 @@ test('it restores an upgrade copy that lost its keys, with the keys of the store
     gone: await ctx.readIsErased(restored, gone),
     kept: await ctx.readIsErased(restored, kept),
   }).toStrictEqual({ files: ['nixie.db'], code: 0, gone: true, kept: false });
+});
+
+test.each([
+  { name: 'after a migration', sheds: 1 },
+  { name: 'with no migration', sheds: 0 },
+])('it opens a store that was put back after its rebuild was refused $name', async (row) => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+  const kept = await ctx.writeNote(original, 'buy seed');
+
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, row.sheds)).rejects.toThrow('no usable words');
+
+  const code = await ctx.restore(ctx.readUpgradeCopyName());
+  const restored = await ctx.start(3000);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    kept: await ctx.readIsErased(restored, kept),
+    holds: await restored.readHolds(),
+  }).toStrictEqual({
+    code: 0,
+    line: expect.stringContaining('the store is as it was before the upgrade'),
+    kept: false,
+    holds: [],
+  });
+});
+
+test('it asks nothing about a waiting send after a failed upgrade is put back, and sends it once', async () => {
+  const ctx = setupTest();
+  const posted: string[] = [];
+
+  const post = (key: string) => {
+    posted.push(key);
+
+    return Promise.resolve('posted');
+  };
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true, post });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.capability.act('kernel.pause', {});
+  await original.capability.act('barn.post', { letter: 'north' });
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  await ctx.restore(ctx.readUpgradeCopyName());
+
+  const restored = await ctx.start(3000, { post });
+  const holds = await restored.readHolds();
+
+  await restored.capability.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const sends = await restored.readSends();
+
+    expect(sends).toStrictEqual(['done']);
+  });
+
+  expect({
+    holds,
+    questions: await restored.readQuestions(),
+    posted: posted.length,
+  }).toStrictEqual({ holds: ['kernel.paused'], questions: [], posted: 1 });
+});
+
+test('it starts held when another restore came after the copy', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  const copy = ctx.readUpgradeCopyName();
+
+  await ctx.restore('saved');
+  await ctx.restore(copy);
+
+  const restored = await ctx.start(3000);
+  const holds = await restored.readHolds();
+
+  expect(holds).toStrictEqual(['kernel.restored']);
+});
+
+test('it keeps the hold of a restore that nothing had started on when the upgrade failed', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+  await ctx.restore('saved');
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  await ctx.restore(ctx.readUpgradeCopyName());
+
+  const restored = await ctx.start(3000);
+
+  expect({ line: ctx.lines.at(-1), holds: await restored.readHolds() }).toStrictEqual({
+    line: expect.stringContaining('nixie starts held'),
+    holds: ['kernel.restored'],
+  });
+});
+
+test('it copies the store again for a second try once the older release has run and written', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 0)).rejects.toThrow('no usable words');
+
+  const older = await ctx.start(3000, { isUpgradeCopied: true });
+  const later = await ctx.writeNote(older, 'sow the peas');
+
+  await older.stop();
+
+  await expect(ctx.startUnreadable(4000, 1)).rejects.toThrow('no usable words');
+
+  await ctx.restore(ctx.readNewestUpgradeCopyName());
+
+  const restored = await ctx.start(5000);
+
+  await ctx.forget(restored, later);
+
+  expect({
+    holds: await restored.readHolds(),
+    isForgotten: await ctx.readIsErased(restored, later),
+  }).toStrictEqual({ holds: [], isForgotten: true });
+});
+
+test('#readWayBack names the copy when the refused start had migrated the store', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  const wayBack = await ctx.readWayBack();
+
+  expect(wayBack).toBe(
+    `The store was upgraded before this. To go back, run nixie restore --from ${join(dirname(ctx.dataPath), ctx.readUpgradeCopyName())} --yes with this release, then start the release you had.`,
+  );
+});
+
+test('#readWayBack names the copy when the older release meets the store that a failed upgrade migrated', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  const wayBack = await ctx.readWayBack('newer-store');
+
+  expect(wayBack).toStartWith('The store was upgraded before this. To go back, run nixie restore');
+});
+
+test('#readWayBack says nothing about a refusal that no release change causes', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+
+  const wayBack = await ctx.readWayBack('key');
+
+  expect(wayBack).toBeNull();
+});
+
+test('#readWayBack names no copy when the refused start changed nothing, and the older release starts', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 0)).rejects.toThrow('no usable words');
+
+  const wayBack = await ctx.readWayBack();
+  const older = await ctx.start(3000);
+
+  expect({ wayBack, holds: await older.readHolds() }).toStrictEqual({
+    wayBack: 'Nothing in the store was changed. Start the release you had.',
+    holds: [],
+  });
 });
 
 test('it refuses a folder with no keys when no store gives newer ones, and changes nothing', async () => {

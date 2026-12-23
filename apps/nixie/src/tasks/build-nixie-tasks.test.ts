@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import type { RuleBody } from '@heynixie/rules';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -206,7 +207,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     holdTask: async () => {
       testHost.scripted.push(
         {
-          calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
+          toolUses: [
+            { name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } },
+          ],
           when: isTaskRequest,
         },
         { text: 'Asked about the budget.', when: isTaskRequest },
@@ -227,7 +230,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
     },
     restart: async (atMs: number = testHost.clock.now()) => {
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       testHost.advanceClock(atMs - testHost.clock.now());
 
@@ -240,15 +243,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         {
           clock: testHost.clock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
           model: testHost.model,
         },
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop());
+      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
 
       nixie = started.nixie;
     },
@@ -458,7 +459,7 @@ test('it starts a task the model scheduled once you approve, and reports to you 
 
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_create',
           input: {
@@ -676,7 +677,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
 test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks, as v1 did", async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_message',
           input: { to: 'conversation', text: 'Which budget, the small one?' },
@@ -701,7 +702,7 @@ test("it passes a task's message for the conversation on without asking, under t
 
   expect(result).toStrictEqual({
     role: 'result',
-    callID: 'call-1',
+    toolUseID: 'call-1',
     name: 'tasks_message',
     isError: false,
     text: expect.stringMatching(
@@ -713,7 +714,7 @@ test("it passes a task's message for the conversation on without asking, under t
 test('it lets a task find an earlier action by a word of its result alone, through kernel_activity', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'kernel_activity', input: { query: 'CREATED', newestFirst: true } }],
+      toolUses: [{ name: 'kernel_activity', input: { query: 'CREATED', newestFirst: true } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -733,7 +734,7 @@ test('it lets a task find an earlier action by a word of its result alone, throu
 
   expect(result).toStrictEqual({
     role: 'result',
-    callID: 'call-1',
+    toolUseID: 'call-1',
     name: 'kernel_activity',
     isError: false,
     text: expect.stringMatching(
@@ -765,7 +766,7 @@ test('it refuses a task whose turn limit is over the maximum you set', async () 
 test('it refuses a task its call to a tool it was not given', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'tasks_create', input: { name: 'Nested', brief: 'Start another task.' } }],
+      toolUses: [{ name: 'tasks_create', input: { name: 'Nested', brief: 'Start another task.' } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -789,7 +790,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
 test('it runs a task the model starts under your ask rule, once you approve, with only the tools it names, and reports to you', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_create',
           input: {
@@ -876,8 +877,8 @@ test('it asks a task for a readable time only in the fields that carry a time', 
 test("it judges a task run's call by your rule for task runs, and the conversation's same call by the starter rules", async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'notebook_write', input: { title: 'Kettle notes', body: 'Quiet ones.' } }],
-      stop: 'calls',
+      toolUses: [{ name: 'notebook_write', input: { title: 'Kettle notes', body: 'Quiet ones.' } }],
+      stop: 'tool_uses',
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -888,8 +889,10 @@ test("it judges a task run's call by your rule for task runs, and the conversati
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
-      calls: [{ name: 'notebook_write', input: { title: 'Garden notes', body: 'Sow in rows.' } }],
-      stop: 'calls',
+      toolUses: [
+        { name: 'notebook_write', input: { title: 'Garden notes', body: 'Sow in rows.' } },
+      ],
+      stop: 'tool_uses',
       when: (request) => !request.system.includes('Compare kettles'),
     },
     { text: 'Noted the garden.', when: (request) => !request.system.includes('Compare kettles') },
@@ -930,14 +933,16 @@ test("it judges a task run's call by your rule for task runs, and the conversati
 test("it judges each task's run by your rule for that one task, so the same call runs for another task", async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'notebook_write', input: { title: 'Fern notes', body: 'Mist daily.' } }],
-      stop: 'calls',
+      toolUses: [{ name: 'notebook_write', input: { title: 'Fern notes', body: 'Mist daily.' } }],
+      stop: 'tool_uses',
       when: (request) => request.system.includes('Water ferns'),
     },
     { text: 'Tried to note the ferns.', when: (request) => request.system.includes('Water ferns') },
     {
-      calls: [{ name: 'notebook_write', input: { title: 'Rose notes', body: 'Prune in March.' } }],
-      stop: 'calls',
+      toolUses: [
+        { name: 'notebook_write', input: { title: 'Rose notes', body: 'Prune in March.' } },
+      ],
+      stop: 'tool_uses',
       when: (request) => request.system.includes('Water roses'),
     },
     { text: 'Noted the roses.', when: (request) => request.system.includes('Water roses') },
@@ -977,20 +982,20 @@ test("it judges each task's run by your rule for that one task, so the same call
 });
 
 test("it posts to the conversation a file that a task's model wrote, once the task's model sends it", async () => {
-  const sendCalls: ScriptedCall[] = [];
+  const sendCalls: ScriptedToolUse[] = [];
   const sendGate = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         { name: 'code_run', input: { language: 'bash', program: 'write out/kettles.txt quiet' } },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
-      calls: sendCalls,
-      stop: 'calls',
+      toolUses: sendCalls,
+      stop: 'tool_uses',
       gate: sendGate.promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
@@ -1054,14 +1059,14 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
 });
 
 test('it lets the conversation open a file that a task sent and named in its report, and no file that the task only made', async () => {
-  const sendCalls: ScriptedCall[] = [];
-  const openCalls: ScriptedCall[] = [];
+  const sendCalls: ScriptedToolUse[] = [];
+  const openCalls: ScriptedToolUse[] = [];
   const report = { text: '' };
   const sendGate = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'code_run',
           input: {
@@ -1070,12 +1075,12 @@ test('it lets the conversation open a file that a task sent and named in its rep
           },
         },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
-      calls: sendCalls,
-      stop: 'calls',
+      toolUses: sendCalls,
+      stop: 'tool_uses',
       gate: sendGate.promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
@@ -1086,8 +1091,8 @@ test('it lets the conversation open a file that a task sent and named in its rep
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
-      calls: openCalls,
-      stop: 'calls',
+      toolUses: openCalls,
+      stop: 'tool_uses',
       when: (request) => !request.system.includes('Compare kettles'),
     },
     {
@@ -1145,17 +1150,17 @@ test('it lets the conversation open a file that a task sent and named in its rep
 });
 
 test("it starts no turn on a file the conversation's model sends, and shows you the file", async () => {
-  const sendCalls: ScriptedCall[] = [];
+  const sendCalls: ScriptedToolUse[] = [];
   const sendGate = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         { name: 'code_run', input: { language: 'bash', program: 'write out/beds.txt three' } },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
-    { calls: sendCalls, stop: 'calls', gate: sendGate.promise },
+    { toolUses: sendCalls, stop: 'tool_uses', gate: sendGate.promise },
     { text: 'Sent the beds.' },
     { text: 'Glad it helps.' },
   ]);
@@ -1365,9 +1370,9 @@ test('it asks you nothing more in a task run for the call you declined in it, an
   const call = { name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } };
 
   ctx.pushReplies(
-    { calls: [call], when: ctx.isTaskRequest },
+    { toolUses: [call], when: ctx.isTaskRequest },
     { text: 'I asked.', when: ctx.isTaskRequest },
-    { calls: [call], when: ctx.isTaskRequest },
+    { toolUses: [call], when: ctx.isTaskRequest },
     { text: 'I carry on without it.', when: ctx.isTaskRequest },
     { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
   );
@@ -1494,7 +1499,7 @@ test.each([
   async (_title, timing) => {
     const ctx = await setupTest([
       {
-        calls: [
+        toolUses: [
           {
             name: 'tasks_create',
             input: {
@@ -1505,7 +1510,7 @@ test.each([
             },
           },
         ],
-        stop: 'calls',
+        stop: 'tool_uses',
       },
       { text: 'I tried.' },
     ]);

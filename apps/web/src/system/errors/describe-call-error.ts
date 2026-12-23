@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
@@ -14,6 +15,10 @@ export function describeCallError(error: unknown): string {
 
   if (error instanceof SendEndingError) {
     return describeSendEnding(error.ending);
+  }
+
+  if (error instanceof NoAnswerError) {
+    return 'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.';
   }
 
   if (!(error instanceof ORPCError)) {
@@ -61,6 +66,15 @@ export function describeUnfinished(result: UnfinishedResult): string {
     .with({ kind: 'revoked' }, () => 'What it ran for was stopped, so nothing ran.')
     .with({ kind: 'failed' }, (failed) => `It failed when it ran: ${readText(failed.reason)}.`)
     .with({ kind: 'stopped' }, () => stoppedPartway)
+    .with(
+      { kind: 'sent', outcome: { kind: 'failed', mayHaveGone: true } },
+      (sent) =>
+        `It may have gone through, and nixie will not try to send it again: ${readText(sent.outcome.reason)}. Check before you try it again.`,
+    )
+    .with(
+      { kind: 'sent', outcome: { kind: 'failed', tooLate: true } },
+      () => 'The time to send it had passed, so it did not go through.',
+    )
     .with(
       { kind: 'sent', outcome: { kind: 'failed' } },
       (sent) => `Sending it failed: ${readText(sent.outcome.reason)}.`,

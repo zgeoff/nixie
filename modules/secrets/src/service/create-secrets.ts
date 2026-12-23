@@ -1,14 +1,15 @@
 import { defineFeature } from '@heynixie/kernel';
 import type {
   EventEnvelope,
-  InstalledUse,
   ReadTx,
+  ScrubPayload,
   Service,
   ServiceContext,
-  WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
 import { parseBinding } from '../binding/parse-binding.ts';
+import { makeTextScanner } from '../scan/make-text-scanner.ts';
+import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -16,7 +17,7 @@ import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { CardPart, HttpSend } from '../types.ts';
+import type { CardPart, HttpSend, SecretScrub } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
@@ -26,25 +27,39 @@ import { canHoldSecret } from './can-hold-secret.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { findCardPart } from './find-card-part.ts';
+import { makePayloadScrubber } from './make-payload-scrubber.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { pickSites } from './pick-sites.ts';
+import { readRepeatedType } from './read-repeated-type.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
 import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
+import { waitForTellTimeout } from './wait-for-tell-timeout.ts';
 
 export interface SecretsOptions {
   // What a renewal and the last word to a provider leave through. The network adapter's, which
   // connects only to the address it checked.
   readonly send: HttpSend;
+
+  // Each secret that the distribution read from a mounted file, such as its root key as text. It may
+  // add one while nixie runs, such as a token that was replaced, and never takes one out. Nothing
+  // stores them.
+  readonly alsoKnown: ReadonlySet<string>;
 }
 
-export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
+// The plan's scrubText and the files service's scrubBytes cut out every secret nixie knows.
+export interface SecretsService
+  extends Service<typeof SECRETS_SERVICE>, Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
   // For the network and the browser, which take a sealed secret. No feature gets it.
   readonly unsealing: Unsealing;
 
-  // For the plan's scrubText: scrubs every secret nixie knows.
-  readonly scrubText: (text: string) => string;
+  // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
+  readonly scrubPayload: ScrubPayload;
+
+  // What secret a text holds, or null. Each value nixie knows counts, and with shapes the public
+  // shapes of keys too. It names the rule, and never the text that matched.
+  readonly scanText: (text: string, options: ScanOptions) => SecretMatch | null;
 
   // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
   readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
@@ -64,6 +79,7 @@ const RETRY_FIRST_MS = 30_000;
 interface NewValue {
   readonly value: string;
   readonly label: string;
+  readonly shortID?: string | null | undefined;
 }
 
 // What a sealed secret stands for. The options are its feature's, for what the secret has none of
@@ -82,7 +98,7 @@ interface Running {
 // feature reaches only its own, because the service names the holder in each ref and makes each
 // sealed secret.
 export function createSecrets(options: SecretsOptions): SecretsService {
-  const scrub = createSecretScrub();
+  const scrub = createSecretScrub(options.alsoKnown);
   const stored = secretsFor<ServiceTables>()({ owner: SECRETS_SERVICE, type: 'secret', scrub });
 
   const sealed = new WeakMap<SealedSecret, SealedFor>();
@@ -127,15 +143,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return findCardPart(pickSites(own, holder?.sites));
   };
 
-  // After the put's sites are written, so the value is known as the part of a card it is now.
-  const addPutValue = async (wired: WiredTx, ref: SecretRef, value: string): Promise<void> => {
-    const own = await readSites(wired, ref);
-
-    scrub.add(value, findSecretCardPart(ref, own));
-  };
-
-  // A put that changes only the sites may make the kept value a card's code, which then takes its
-  // own form, as a start would add it.
+  // Adds the kept value as a start would, once a put's sites are written. New sites may make it a
+  // card's code, which takes a form of its own.
   const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
     const own = await readOwnSites(tx, ref);
 
@@ -143,7 +152,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   });
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
-    const head = await stored.create(tx, given.value, { label: given.label, prefix });
+    const head = await stored.create(tx, given.value, {
+      label: given.label,
+      shortID: given.shortID,
+      prefix,
+    });
 
     return head.ref;
   });
@@ -169,7 +182,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const base = await stored.readKeptVersion(tx, ref);
 
     if (base === null) {
-      throw new SecretRefusedError('that secret is gone');
+      throw new SecretRefusedError('that secret is gone', { why: 'missing' });
     }
 
     if (value !== undefined) {
@@ -291,7 +304,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             await writeSites(tx.wired, ref, given);
           }
 
-          await addPutValue(tx.wired, ref, given.value);
+          await readKeptIntoScrub(tx.wired, ref);
 
           return ref;
         }
@@ -310,9 +323,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           await writeSites(tx.wired, ref, given);
         }
 
-        if (given.value !== undefined) {
-          await addPutValue(tx.wired, ref, given.value);
-        } else if (given.sites !== undefined) {
+        if (given.value !== undefined || given.sites !== undefined) {
           await readKeptIntoScrub(tx.wired, ref);
         }
 
@@ -339,6 +350,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               sites,
               isEnded: head.isEnded,
               isTooShortToScrub: head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
+              trouble: getRunning().door.getTrouble(head.ref),
             };
           }),
           removed: [
@@ -398,6 +410,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const ref of refs) {
+        if (context.closing.aborted) {
+          break;
+        }
+
         const own = holders.get(toHolderPrefix(ref));
 
         const late = new AbortController();
@@ -409,7 +425,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             ? 'not-attempted'
             : await Promise.race([
                 tellProvider(ref, own, signal).catch(() => 'unknown' as const),
-                waitForTimeout(getRunning().context, signal),
+                waitForTellTimeout(getRunning().context.clock, signal),
               ]);
 
         late.abort();
@@ -465,6 +481,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const signIn of first.due) {
+        if (context.closing.aborted) {
+          break;
+        }
+
         try {
           const use = await readUse(signIn);
 
@@ -514,6 +534,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     }),
     check: readRepeatedType,
     scrubText: scrub.scrubText,
+    scrubPayload: makePayloadScrubber(options.alsoKnown),
+    scrubBytes: scrub.scrubBytes,
+    scanText: makeTextScanner(scrub),
     canHoldSecret,
     unsealing: {
       fetch: async (secret, url, init, send) => {
@@ -599,15 +622,6 @@ function toHolderPrefix(ref: string): string {
   return ref.slice(0, ref.lastIndexOf('/') + 1);
 }
 
-// How long a provider has to answer that it ended a secret.
-const TELL_TIMEOUT_MS = 30_000;
-
-async function waitForTimeout(context: ServiceContext, signal: AbortSignal): Promise<'unknown'> {
-  await context.clock.sleep(TELL_TIMEOUT_MS, signal);
-
-  return 'unknown';
-}
-
 const RETRY_MOST_MS = 5 * 60_000;
 
 function buildRetry(previous: RenewalRetry | undefined, nowMs: number): RenewalRetry {
@@ -617,14 +631,4 @@ function buildRetry(previous: RenewalRetry | undefined, nowMs: number): RenewalR
     failures,
     retryAtMs: nowMs + Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MOST_MS),
   };
-}
-
-function readRepeatedType(uses: readonly InstalledUse[]): string | null {
-  const names = uses.map(
-    (installed) => `${installed.feature}/${readAttachable(installed)[attachUse].options.type}`,
-  );
-
-  const repeated = names.find((name, index) => names.indexOf(name) !== index);
-
-  return repeated === undefined ? null : `two uses are named ${repeated}; give each its own type`;
 }

@@ -68,7 +68,10 @@ export function createSearchService(options: SearchServiceOptions): SearchServic
         stop: (timeoutMs) =>
           built === null
             ? Promise.resolve([])
-            : closeSearch({ close: () => closeBuilt(built) }, { clock: context.clock, timeoutMs }),
+            : closeSearch(
+                { close: () => closeBuilt(built) },
+                { clock: context.clock, log: context.log, timeoutMs },
+              ),
       };
     },
     close: () => (current.built === null ? Promise.resolve() : closeBuilt(current.built)),
@@ -162,6 +165,7 @@ function buildEncodeWorker(use: AttachedUse): Worker<AnyScope> {
     work: (context) =>
       worker.work({
         atMs: context.atMs,
+        closing: context.closing,
         signal: context.signal,
         read: (work) => context.read((tx) => work(use.parts.readBinding().enterRead(tx.wired))),
         write: (work) => context.write((tx) => use.parts.readBinding().runPort(tx.wired, work)),

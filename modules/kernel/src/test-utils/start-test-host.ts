@@ -8,7 +8,6 @@ import type { PayloadRead } from '../core-tier/types.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { StoreCopy } from '../holds/write-restored.ts';
 import { buildPortScope } from '../host/bind-kits.ts';
-import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
@@ -25,6 +24,7 @@ import type {
   Host,
   HostPlan,
   IDSource,
+  KernelPorts,
   LateNotice,
   LeftOut,
   OperationMap,
@@ -34,6 +34,7 @@ import type {
   ReadFileFacts,
   ReadTx,
   Scope,
+  ScrubPayload,
   Service,
   TableFacts,
   WriteTx,
@@ -43,6 +44,7 @@ import { createCrashSwitch } from './create-crash-switch.ts';
 import { createStartWait } from './create-start-wait.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
+import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
 import { testKernelContexts } from './test-kernel-contexts.ts';
@@ -66,11 +68,20 @@ export interface TestHostOptions<
   readonly capabilities?: TableFacts;
   readonly policy?: Policy;
 
+  // What becomes of a send that nobody can settle; the user is asked by default.
+  readonly whenUnknown?: HostPlan<readonly Feature[]>['whenUnknown'];
+
   // How long each result is kept; until a forget by default.
   readonly resultsKeptMs?: number;
 
   // Cuts known secrets from each result, outcome and failure reason; nothing by default.
   readonly scrubText?: (text: string) => string;
+
+  // Gets each line; nothing by default.
+  readonly log?: HostPlan<readonly Feature[]>['log'];
+
+  // Cuts the host's own secrets from each payload the log keeps; nothing by default.
+  readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
 
@@ -79,6 +90,9 @@ export interface TestHostOptions<
 
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
+
+  // The kernel's own ports, which each restart binds to the host it starts.
+  readonly ports?: KernelPorts;
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
@@ -240,18 +254,20 @@ async function startOnStore<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
-    outbox: {
-      get: () => (wired, notice) => {
-        shared.notices.push(notice);
+    log: options.log ?? (() => {}),
+    scrubPayload: options.scrubPayload ?? ((event) => event.payload),
+    outbox: (wired, notice) => {
+      shared.notices.push(notice);
 
-        return options.outbox === undefined
-          ? Promise.resolve({ kind: 'delivered' })
-          : options.outbox(wired, notice);
-      },
+      return options.outbox === undefined
+        ? Promise.resolve({ kind: 'delivered' })
+        : options.outbox(wired, notice);
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
+    ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 
   const opening: Opening = {
@@ -303,7 +319,7 @@ async function startOnStore<
       return;
     }
 
-    const report = await host.stop();
+    const report = await host.stop({ graceMs: 0 });
 
     if (report.abandoned.length > 0 || report.errors.length > 0) {
       throw new Error(`the test host stopped uncleanly: ${JSON.stringify(report)}`);
@@ -318,19 +334,7 @@ async function startOnStore<
   };
 
   const [actor = OWNER] = actors;
-
-  const owners = (options.services ?? []).flatMap((service) =>
-    service.owner === undefined ? [] : [service.owner],
-  );
-
-  const loops = buildWorkerLoops(
-    { ...plan, features: [...owners, ...plan.features] },
-    opened,
-    deps,
-    {
-      services: started.services,
-    },
-  );
+  const runWorker = makeRunWorker(plan, { opened, services: started.services, deps });
 
   const startNext = async (
     nextStore: TestStore,
@@ -410,17 +414,7 @@ async function startOnStore<
 
         return payloads;
       }),
-    runWorker: async (name) => {
-      const loop = loops.find((candidate) => candidate.name === name);
-
-      if (loop === undefined) {
-        throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
-      }
-
-      const ended = await loop.work(shared.clock.now(), new AbortController().signal);
-
-      return ended?.nextAtMs ?? null;
-    },
+    runWorker,
     restart: async (features, services) => {
       if (handle.ended === 'crashed') {
         throw new Error('this host has crashed; restart the host that crash() returned');
@@ -428,7 +422,7 @@ async function startOnStore<
 
       handle.ended = 'restarted';
 
-      await host.stop();
+      await host.stop({ graceMs: 0 });
 
       return startNext(store, features, services);
     },

@@ -87,7 +87,7 @@ export async function runV2Conversation(): Promise<Transcript> {
     testHost.scripted.push({
       when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
       gate: opened.promise,
-      get calls() {
+      get toolUses() {
         return [{ name: 'memory_remember', input: { ...input, from: [cited] } }];
       },
     });
@@ -206,7 +206,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   addConversationReplies(
     {
-      calls: [
+      toolUses: [
         {
           name: 'reminders_set',
           input: { text: 'Water the broad beans.', dueAtMs: '2027-05-08T08:00:00Z' },
@@ -222,7 +222,7 @@ export async function runV2Conversation(): Promise<Transcript> {
   startStep('a search');
 
   addConversationReplies(
-    { calls: [{ name: 'memory_recall', input: { query: 'broad beans' } }] },
+    { toolUses: [{ name: 'memory_recall', input: { query: 'broad beans' } }] },
     { text: 'Five centimetres.' },
   );
 
@@ -274,7 +274,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   addConversationReplies(
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_create',
           input: { name: TASK_NAME, brief: 'Count the seed packets on the shelf.' },
@@ -295,7 +295,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   addTaskReplies(
     {
-      calls: [
+      toolUses: [
         {
           name: 'tasks_message',
           input: { to: 'conversation', text: 'The shelf holds 12 packets.' },

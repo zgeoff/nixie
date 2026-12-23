@@ -16,7 +16,7 @@ export function buildLetters() {
   // The log takes only kinds a projection lists; letters keep no table of their own.
   const sent = kit.projection({
     name: 'sent',
-    version: '1',
+    version: 1,
     kinds: ['letters.letter-sent'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),

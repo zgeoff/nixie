@@ -47,11 +47,19 @@ export interface StoredRule {
   readonly issues: readonly string[];
 }
 
-// A place an action reaches, with the name of each list that holds it, such as @known.
+// A place an action reaches, with the name of each list that holds it, such as @known. A site that a
+// request goes to over plain https, on the usual port and with no range, is of the kind host. Any
+// other is of the kind origin.
 export interface RuledPlace {
   readonly kind: string;
   readonly id: string;
+
+  // the private range an origin's address must be in
+  readonly within?: string;
   readonly lists?: readonly string[];
+
+  // the lists that hold the host of an origin
+  readonly hostLists?: readonly string[];
 }
 
 // A thing an action uses, by the short ID a rule names it with; null for one that has none yet,
@@ -72,6 +80,9 @@ export interface RuledAction {
     readonly undoable: boolean;
     readonly widensAccess: boolean;
     readonly destinations: readonly RuledPlace[];
+
+    // where its requests go
+    readonly contacts: readonly RuledPlace[] | 'any';
     readonly uses?: readonly RuledUse[];
 
     // in the distribution's one currency; null when nixie has no rate, left out when it costs nothing
@@ -80,15 +91,14 @@ export interface RuledAction {
   readonly input: unknown;
   readonly contentArgs: ReadonlySet<string> | 'all';
   readonly atMs: number;
-  readonly zone: string;
+
+  // null when your zone can't be read
+  readonly zone: string | null;
 }
 
 // What is installed for a rule to name.
 export interface InstalledNames {
-  // null before the rules read the installed effects
-  readonly effects: ReadonlySet<string> | null;
+  readonly effects: ReadonlySet<string>;
   readonly placeLists: ReadonlySet<string>;
-
-  // null when the distribution doesn't say which cause types there are
-  readonly causeTypes: ReadonlySet<string> | null;
+  readonly causeTypes: ReadonlySet<string>;
 }

@@ -1,9 +1,10 @@
-# 0068: An action runs once under its caller's key; a mismatch is a fault
+# 0068: An action runs once under its caller's key
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
+- Not built yet: [Scripts](../design/core/scripts.md)
 
 ## Decision
 
@@ -14,9 +15,12 @@ result, or its current state while it is pending. A repeat that comes while the 
 runs in the same process waits for it. A repeat from inside the first action's own run fails at
 once, because waiting for the first action would never end. When a crash cut the first action, the
 repeat says the call was interrupted and leaves the check to the caller. A key that never committed
-runs. The same key with different input returns `diverged`, and the script stops. When the first
-action's result was forgotten or never kept, such as a secret, the repeat fails and says why, and
-never runs the action again.
+runs. When the first action's result was forgotten or never kept, such as a secret, the repeat fails
+and says why, and never runs the action again.
+
+A script that goes on after a wait or a crash looks up what each call did by its key, and nothing
+compares the input again. The call gets the first action's result, even when the script now passes
+other input.
 
 Each fresh invocation creates a distinct action, even with identical arguments, in one script or in
 one turn. nixie never infers intent from matching arguments. Replaying a committed action never
@@ -35,5 +39,5 @@ so the assistant can decide whether to ask again.
 | Option                                                  | Why not                                                                                                          |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | keys by position in the script                          | When the script takes another branch, a different operation can land on a recorded position and take its result. |
-| reusing the recorded result when the input changed      | The script would act on a result for input it no longer passes.                                                  |
+| stopping the script when a call's input changed         | The action already ran, so its recorded result is what happened, whatever the script passes now.                 |
 | treating repeated sends with identical arguments as one | Identical arguments don't show identical intent, so nixie would drop a send you asked for.                       |

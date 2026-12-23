@@ -45,7 +45,7 @@ function setupTest() {
       });
 
       onTestFinished(async () => {
-        await started.host.stop();
+        await started.host.stop({ graceMs: 0 });
       });
 
       return started;
@@ -57,7 +57,7 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
   const ctx = setupTest();
 
   const calling = buildScriptedProvider([
-    { calls: [{ name: PROBE_TOOL_NAME, input: { word: 'north' } }] },
+    { toolUses: [{ name: PROBE_TOOL_NAME, input: { word: 'north' } }] },
   ]);
 
   const first = await ctx.start(calling.provider);
@@ -68,7 +68,7 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
     expect(ctx.requests).toHaveLength(1);
   });
 
-  await first.host.stop();
+  await first.host.stop({ graceMs: 0 });
 
   const resumed = buildScriptedProvider([{ text: 'I could not tell whether the probe ran.' }]);
 
@@ -85,8 +85,8 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
   expect({
     requests: ctx.requests,
     texts: state.texts,
-    calls: state.entries.flatMap((entry) =>
-      entry.kind === 'call-ended' && isRecord(entry.detail) ? [entry.detail['outcome']] : [],
+    toolUses: state.entries.flatMap((entry) =>
+      entry.kind === 'tool-use-ended' && isRecord(entry.detail) ? [entry.detail['outcome']] : [],
     ),
     results: resumed.requests.flatMap((request) =>
       request.messages.filter((message) => message.role === 'result'),
@@ -94,11 +94,11 @@ test('it ends a tool use a clean stop cut during its prepare as unknown, runs it
   }).toStrictEqual({
     requests: ['/words/north'],
     texts: ['Probe north for me.', 'I could not tell whether the probe ran.'],
-    calls: ['unknown'],
+    toolUses: ['unknown'],
     results: [
       {
         role: 'result',
-        callID: 'call-1',
+        toolUseID: 'call-1',
         name: 'probe_wait',
         isError: true,
         text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',

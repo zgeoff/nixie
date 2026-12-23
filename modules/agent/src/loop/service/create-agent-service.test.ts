@@ -16,7 +16,7 @@ async function setupTest(options: GardenOptions = {}) {
       (garden.requests[index]?.messages ?? []).map((message) =>
         message.role === 'assistant'
           ? message.content
-              .map((block) => (block.type === 'call' ? `(${block.name})` : block.text))
+              .map((block) => (block.type === 'tool-use' ? `(${block.name})` : block.text))
               .join('')
           : message.text,
       ),
@@ -50,7 +50,7 @@ test('it answers a message in the commit that keeps the reply, the log line and 
 test('it runs a tool use and offers the model no operation of a context source', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   await ctx.say('Dig the north bed.');
   await ctx.settle();
@@ -64,7 +64,7 @@ test('it runs a tool use and offers the model no operation of a context source',
     dug: ['north'],
     result: {
       role: 'result',
-      callID: 'call-1',
+      toolUseID: 'call-1',
       name: 'garden_dig',
       isError: false,
       text: 'The north bed is dug.',
@@ -76,7 +76,7 @@ test('it never runs a use again that a crash cut inside its action, and the mode
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'I will look.' },
   );
 
@@ -96,7 +96,7 @@ test('it never runs a use again that a crash cut inside its action, and the mode
     dug: ['north'],
     result: {
       role: 'result',
-      callID: 'call-1',
+      toolUseID: 'call-1',
       name: 'garden_dig',
       isError: true,
       text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
@@ -108,7 +108,7 @@ test('it never runs a use again that a crash cut inside its action, and the mode
 test('it gives the model the real result of an action that a crash cut off before it was kept', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   ctx.hooks.acted = () => {
     delete ctx.hooks.acted;
@@ -134,7 +134,7 @@ test('it gives the model the real result of an action that a crash cut off befor
 test('it gives the model the result of an action whose input reads differently after the crash', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   ctx.hooks.acted = () => {
     delete ctx.hooks.acted;
@@ -156,7 +156,7 @@ test('it tells a turn once where its actions stand when a second crash cuts the 
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Lost.', gate: new Promise(() => {}) },
     { text: 'Dug.' },
   );
@@ -187,7 +187,7 @@ test('it tells a cut turn of a proposal that the user approved, beside the actio
   const ctx = await setupTest({ asks: ['garden.dig'] });
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Lost.', gate: new Promise(() => {}) },
     { text: 'Dug.' },
   );
@@ -236,8 +236,8 @@ test('it only looks up a cut use once the user has ended the turn, and says so w
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-    { calls: [{ name: 'garden_dig', input: { bed: 'south' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'south' } }] },
     { text: 'I see.' },
   );
 
@@ -473,12 +473,12 @@ test('it tries a hook that throws again with the same answer, and asks the model
   });
 });
 
-test('it runs both uses of a turn whose answers give their calls one ID, and each hears its own result', async () => {
+test('it runs both uses of a turn whose answers give their tool uses one ID, and each hears its own result', async () => {
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ id: 'call-1', name: 'garden_dig', input: { bed: 'north' } }] },
-    { calls: [{ id: 'call-1', name: 'garden_dig', input: { bed: 'south' } }] },
+    { toolUses: [{ id: 'call-1', name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ id: 'call-1', name: 'garden_dig', input: { bed: 'south' } }] },
     { text: 'Both dug.' },
   );
 
@@ -491,10 +491,10 @@ test('it runs both uses of a turn whose answers give their calls one ID, and eac
   });
 });
 
-test('it gives a message sent during a turn to the next request, after the result of the call that ran', async () => {
+test('it gives a message sent during a turn to the next request, after the result of the tool use that ran', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
 
   ctx.hooks.digging = async () => {
     await ctx.say('Only the edge.');
@@ -615,7 +615,7 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
   const ctx = await setupTest();
 
   ctx.script(
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'I will look.' },
   );
 
@@ -650,7 +650,7 @@ test('it keeps the result of an action that was over when the user interrupted',
 
   const gate = Promise.withResolvers<void>();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
 
   ctx.hooks.acted = () => gate.promise;
 
@@ -676,7 +676,7 @@ test('it never starts an action that the user interrupted before it began', asyn
 
   const gate = Promise.withResolvers<void>();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'I see.' });
 
   ctx.hooks.asking = () => gate.promise;
 
@@ -833,7 +833,7 @@ test('it interrupts the turn of a message sent just after an interrupt', async (
 test('it answers a message sent just after an interrupt that comes as the turn picks its next step', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Hello.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Hello.' });
 
   const reached = Promise.withResolvers<void>();
   const queued = Promise.withResolvers<void>();
@@ -900,7 +900,7 @@ test('it opens the turn of an idle wake that was queued as the user interrupted'
     },
   });
 
-  ctx.script({ text: 'Hello.' }, { calls: [{ name: 'turn_end_silently', input: {} }] });
+  ctx.script({ text: 'Hello.' }, { toolUses: [{ name: 'turn_end_silently', input: {} }] });
 
   await ctx.say('Hi.');
   await ctx.settle();
@@ -923,7 +923,7 @@ test('it wakes a thread that sat idle since the user interrupted its turn', asyn
 
   ctx.script(
     { text: 'One', gate: new Promise(() => {}) },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
   );
 
   await ctx.say('Hi.');
@@ -974,7 +974,7 @@ test('it aborts the model request of a stopped run, and two stopped ones never h
 test('it ends the turn of a thread with a run once the feature says its limit is reached', async () => {
   const ctx = await setupTest({ onRequestEnded: () => 'limit' });
 
-  ctx.script({ text: 'Digging.', calls: [{ name: 'garden_dig', input: { bed: 'north' } }] });
+  ctx.script({ text: 'Digging.', toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
 
   await ctx.plant('peas');
   await ctx.sayTo('peas', 'Dig.');
@@ -991,7 +991,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
     idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
   });
 
-  ctx.script({ text: 'Hello.' }, { calls: [{ name: 'turn_end_silently', input: {} }] });
+  ctx.script({ text: 'Hello.' }, { toolUses: [{ name: 'turn_end_silently', input: {} }] });
 
   await ctx.say('Hi.');
   await ctx.settle();
@@ -1009,7 +1009,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
 test('it tells no turn where its actions stand that only waited to retry, or that a rebuilt transcript opens', async () => {
   const ctx = await setupTest();
 
-  const dig = { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] };
+  const dig = { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] };
 
   ctx.script(
     dig,
@@ -1135,7 +1135,7 @@ test('it reads context for a message that joins the turn, from the words of that
     ],
   });
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
 
   ctx.hooks.digging = async () => {
     await ctx.say('Mind the peas.');

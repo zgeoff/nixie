@@ -1,0 +1,70 @@
+import type { AttachedParts } from '../types.ts';
+import { readClientFile } from './read-client-file.ts';
+
+interface WebParts {
+  // Null while the host starts, and once it stops.
+  readonly parts: AttachedParts | null;
+  readonly webDir: string | null;
+}
+
+// No other site may draw a page in a frame, where it could trick you into a press, and no shared
+// cache may keep one.
+const PAGE_HEADERS = {
+  'cache-control': 'private, no-store',
+  'content-security-policy': "frame-ancestors 'none'",
+  'x-frame-options': 'DENY',
+} as const;
+
+// Answers the API at /rpc and the web client's build on the same origin, and health to anybody in one
+// status word.
+export async function answerWebRequest(web: WebParts, request: Request): Promise<Response> {
+  const pathname = new URL(request.url).pathname;
+
+  if (pathname === '/health/live') {
+    return Response.json({ status: 'ready' });
+  }
+
+  if (pathname === '/health/ready') {
+    const status = web.parts?.health.readStatus() ?? 'unready';
+
+    return Response.json({ status }, { status: status === 'unready' ? 503 : 200 });
+  }
+
+  if (pathname === '/rpc' || pathname.startsWith('/rpc/')) {
+    const transport = web.parts?.web ?? null;
+
+    return transport === null
+      ? Response.json({ status: 'unready' }, { status: 503 })
+      : transport.answerRequest(request);
+  }
+
+  if (web.parts === null) {
+    return new Response('nixie is starting or stopping; try again in a moment', {
+      status: 503,
+      headers: { ...PAGE_HEADERS, 'retry-after': '1' },
+    });
+  }
+
+  if (web.webDir === null) {
+    return new Response('this nixie serves no web client; set NIXIE_WEB_DIR to its build folder', {
+      status: 404,
+      headers: PAGE_HEADERS,
+    });
+  }
+
+  const file = await readClientFile(web.webDir, pathname);
+
+  if (file.kind === 'asset') {
+    return new Response(file.file, { headers: { 'cache-control': file.cacheControl } });
+  }
+
+  // Bun answers a missing file with an empty 404, which reads as a wrong address.
+  if (file.kind === 'no-page') {
+    return new Response(
+      'the folder in NIXIE_WEB_DIR has no index.html; set NIXIE_WEB_DIR to the build folder of the web client',
+      { status: 500, headers: PAGE_HEADERS },
+    );
+  }
+
+  return new Response(file.file, { headers: PAGE_HEADERS });
+}

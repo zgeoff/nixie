@@ -59,7 +59,7 @@ test('it keeps no words of a message that is forgotten as it joins a turn', asyn
 
   const joining = Promise.withResolvers<string>();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   ctx.hooks.digging = async () => {
     ctx.hooks.reading = () => {
@@ -231,7 +231,7 @@ test('it keeps no words of a tool result that quotes something forgotten before 
 
   ctx.script(
     { text: 'Noted.' },
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Dug.' },
   );
 
@@ -278,7 +278,11 @@ test('it keeps no words of a result that no action gave when its source is forgo
     ],
   });
 
-  ctx.script({ text: 'Noted.' }, { calls: [{ name: 'notes_write', input: {} }] }, { text: 'Hm.' });
+  ctx.script(
+    { text: 'Noted.' },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { text: 'Hm.' },
+  );
 
   const secret = await ctx.say('The shed code is 4417.');
 
@@ -303,7 +307,7 @@ test('it keeps the words of a tool result whose source was forgotten before the 
 
   ctx.script(
     { text: 'Noted.' },
-    { calls: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
     { text: 'Dug.' },
   );
 
@@ -321,11 +325,11 @@ test('it keeps the words of a tool result whose source was forgotten before the 
 
   expect({
     result: ctx.requests[2]?.messages.at(-1),
-    sources: records.flatMap((record) => (record.kind === 'call-ended' ? record.sources : [])),
+    sources: records.flatMap((record) => (record.kind === 'tool-use-ended' ? record.sources : [])),
   }).toStrictEqual({
     result: {
       role: 'result',
-      callID: expect.any(String),
+      toolUseID: expect.any(String),
       name: 'garden_dig',
       isError: false,
       text: 'The north bed is dug.',
@@ -337,7 +341,7 @@ test('it keeps the words of a tool result whose source was forgotten before the 
 test('it keeps no words of a tool result whose action is forgotten before the result is kept', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   ctx.hooks.acted = async (actionID) => {
     await ctx.forgetAction(actionID);

@@ -1,18 +1,21 @@
 # 0067: The kernel owns sends, with a probe from the feature
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
+- Not built yet: web fetch, in [Web search and fetch](../design/features/web-search-and-fetch.md)
 
 ## Decision
 
 An operation whose impact lists a destination declares a send, and the kernel refuses the action
 otherwise. The send's intent commits with the action. After the commit, the kernel's send worker
-makes each attempt outside any transaction, with one key for every attempt of that send. The feature
-supplies the attempt, an optional probe, how long the service takes to show what it did, and the
-step that records the outcome, whose return becomes the action's result. The kernel owns the intent,
-the attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
+makes each attempt outside any transaction, under a key made from the action and the send's place in
+it. A plain refusal gives the next attempt a new key, because a service may replay its refusal under
+the old one. The key stays when an earlier attempt under it may have gone. The feature supplies the
+attempt, an optional probe, how long the service takes to show what it did, and the step that
+records the outcome, whose return becomes the action's result. The kernel owns the intent, the
+attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
 
 [`modules/kernel/src/sends/types.ts`](../../modules/kernel/src/sends/types.ts) defines the send
 contract, including the probe, and

@@ -14,7 +14,7 @@ async function setupTest(options: GardenOptions = {}) {
 test('it runs each request of a step in one sandbox, and closes it once the step ends', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
   await ctx.say('Dig the north bed.');
   await ctx.settle();

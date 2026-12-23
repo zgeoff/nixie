@@ -2,15 +2,18 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemClock } from '@zgeoff/std';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
+import { buildNixie } from './build-nixie.ts';
 import { LISTED_ACTORS } from './constants.ts';
 import { installNixieHost } from './install-nixie-host.ts';
-import { startNixieHost } from './start-nixie-host.ts';
+import { openPublicNetwork } from './open-nixie-host.ts';
+import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { AddToNixie } from './test-utils/start-test-nixie.ts';
@@ -46,9 +49,7 @@ function setupTest() {
     clock: systemClock,
     ids: systemIDs,
     encoder: scripted.encoder,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
+    log: throwHookFailure,
   };
 
   const start = async (rootKeyPath = config.rootKeyPath) => {
@@ -56,7 +57,7 @@ function setupTest() {
 
     if (started.kind === 'started') {
       stack.defer(async () => {
-        await started.nixie.stop();
+        await started.nixie.stop({ graceMs: 0 });
       });
     }
 
@@ -81,6 +82,26 @@ function setupTest() {
     start,
     startAdding: (add: AddToNixie) => startTestNixie({ config, deps, add }),
     startInstalled,
+
+    // Starts on a conversation that fails to open, which is the last step of a start.
+    startFailingLast: () =>
+      startWiredHost(config, deps, {
+        openNetwork: openPublicNetwork,
+        buildNixie: (actors, parts) => {
+          const nixie = buildNixie(actors, parts);
+
+          return {
+            ...nixie,
+            built: {
+              ...nixie.built,
+              assistant: {
+                ...nixie.built.assistant,
+                openConversation: () => Promise.reject(new Error('the conversation is damaged')),
+              },
+            },
+          };
+        },
+      }),
   };
 }
 
@@ -92,7 +113,7 @@ test('it refuses to start when nothing was installed at the data path', async ()
   expect(result).toStrictEqual({
     kind: 'refused',
     reason: 'not-installed',
-    detail: `no store at ${ctx.config.dataPath}; run nixie install first`,
+    detail: `no store at ${ctx.config.dataPath}; run the install first`,
   });
 });
 
@@ -152,6 +173,24 @@ test('it frees the store for the next start when building an added feature throw
   expect(result).toMatchObject({ kind: 'started' });
 });
 
+test('it stops the host and frees the store when the conversation fails to open', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const failed = await toSettledResult(ctx.startFailingLast());
+
+  const encoder = [...ctx.encoderSessions];
+
+  const next = await ctx.start();
+
+  expect({ failed, encoder, next: next.kind }).toStrictEqual({
+    failed: { status: 'rejected', reason: new Error('the conversation is damaged') },
+    encoder: ['open', 'close'],
+    next: 'started',
+  });
+});
+
 test('it opens the search encoder in a start and closes it once the host stops', async () => {
   const ctx = setupTest();
 
@@ -161,7 +200,7 @@ test('it opens the search encoder in a start and closes it once the host stops',
     expect(ctx.encoderSessions).toStrictEqual(['open']);
   });
 
-  await nixie.stop();
+  await nixie.stop({ graceMs: 0 });
 
   expect(ctx.encoderSessions).toStrictEqual(['open', 'close']);
 });
@@ -235,8 +274,8 @@ test('it checks a signed-in session as live, and an unknown token as refused, wi
   invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
 
   const headSeq = await nixie.host.readHeadSeq();
-  const checked = await nixie.sessions.check(enrolled.token);
-  const unknown = await nixie.sessions.check('unknown-token');
+  const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
+  const unknown = await nixie.sessions.check('unknown-token', { for: 'call' });
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect({ checked, unknown, headSeqAfter }).toStrictEqual({
@@ -251,13 +290,13 @@ test('it answers stopped to a check from the moment nixie begins to stop, and on
 
   const nixie = await ctx.startInstalled();
 
-  const stopping = nixie.stop();
+  const stopping = nixie.stop({ graceMs: 0 });
 
-  const during = await nixie.sessions.check('any-token');
+  const during = await nixie.sessions.check('any-token', { for: 'call' });
 
   await stopping;
 
-  const after = await nixie.sessions.check('any-token');
+  const after = await nixie.sessions.check('any-token', { for: 'call' });
 
   expect({ during, after }).toStrictEqual({
     during: { kind: 'stopped' },
@@ -346,7 +385,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
     });
 
-    const checked = await nixie.sessions.check(enrolled.token);
+    const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
     const again = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     expect({ checked: checked.kind, again: again.kind }).toStrictEqual({

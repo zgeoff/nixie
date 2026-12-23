@@ -84,7 +84,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'waterings',
-        version: '1',
+        version: 1,
         kinds: ['garden.watered'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
@@ -134,7 +134,7 @@ async function setupTest() {
   const capability = testHost.capability();
 
   const stopHost = () => {
-    stops.push(testHost.host.stop());
+    stops.push(testHost.host.stop({ graceMs: 0 }));
   };
 
   return {

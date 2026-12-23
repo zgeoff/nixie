@@ -6,12 +6,17 @@ import type { RuledAction, RuledPlace, RuledUse } from '../types.ts';
 // short ID of each thing it uses.
 export interface ReadFacts {
   readonly places: readonly RuledPlace[];
+  readonly contacts: readonly RuledPlace[] | 'any';
   readonly uses: readonly RuledUse[];
 }
 
 // An operation that declares no effects has its own name as its one effect. A condition never reads
 // a content argument; when the operation marks none, every argument counts as content.
-export function toRuledAction(input: PolicyInput, zone: string, read: ReadFacts): RuledAction {
+export function toRuledAction(
+  input: PolicyInput,
+  zone: string | null,
+  read: ReadFacts,
+): RuledAction {
   return {
     operation: input.operation,
     actorID: input.actor.id,
@@ -22,6 +27,7 @@ export function toRuledAction(input: PolicyInput, zone: string, read: ReadFacts)
       undoable: input.impact.undoable,
       widensAccess: input.impact.widensAccess,
       destinations: read.places,
+      contacts: read.contacts,
       ...(read.uses.length === 0 ? {} : { uses: read.uses }),
       ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
     },

@@ -11,9 +11,6 @@
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/code": "workspace:*",
@@ -21,11 +18,15 @@
     "@heynixie/conversation": "workspace:*",
     "@heynixie/devices": "workspace:*",
     "@heynixie/encoder-onnx": "workspace:*",
+    "@heynixie/environment": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
+    "@heynixie/http-surface": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/local-server": "workspace:*",
     "@heynixie/log-export": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",
@@ -46,7 +47,6 @@
     "@heynixie/time": "workspace:*",
     "@heynixie/timers": "workspace:*",
     "@orpc/client": "catalog:",
-    "@orpc/contract": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
@@ -55,7 +55,11 @@
   },
   "devDependencies": {
     "@heynixie/sandbox-docker": "workspace:*",
+    "@heynixie/web": "workspace:*",
+    "@tanstack/react-router": "catalog:",
+    "@types/react": "catalog:",
     "@zgeoff/rig": "catalog:",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "react": "catalog:"
   }
 }

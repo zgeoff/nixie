@@ -34,7 +34,7 @@ async function setupTest() {
   const otherRootKey = crypto.getRandomValues(new Uint8Array(32));
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
   const ids = { uuid: () => crypto.randomUUID() };
-  const notes = buildNotesProjection('1');
+  const notes = buildNotesProjection(1);
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER, KEYED_OWNER]);
 
@@ -749,7 +749,7 @@ test('it refuses to append to a log whose key ring is not bound yet', async () =
   const log = openEventLog({
     keyRing: openLocalKeyRing(rootKey),
     ids: { uuid: () => crypto.randomUUID() },
-    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])],
     inMemory: [],
   });
 
@@ -1346,7 +1346,7 @@ test('it reads, erases and reports events of a kind whose feature is not install
     buildOwnedProjections(NOTES_OWNER, [
       {
         name: 'gone',
-        version: '1',
+        version: 1,
         kinds: ['gone.thing'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),
@@ -1489,7 +1489,7 @@ test('it rebuilds a projection whose version changed to the rows the live path l
 
   const live = await ctx.readNotes();
 
-  const nextLog = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('2')])]);
+  const nextLog = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(2)])]);
 
   const sync = await ctx.write((tx) => nextLog.syncProjections(tx));
 
@@ -1497,6 +1497,42 @@ test('it rebuilds a projection whose version changed to the rows the live path l
     sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 3 }] },
     rows: live,
   });
+});
+
+test.each([
+  { name: 'none was recorded', recorded: [], installed: 1, expected: { kind: 'same' } },
+  { name: 'the recorded one matches', recorded: [2], installed: 2, expected: { kind: 'same' } },
+  {
+    name: 'the recorded one is lower',
+    recorded: [9],
+    installed: 10,
+    expected: { kind: 'changed' },
+  },
+  {
+    name: 'the recorded one is higher',
+    recorded: [10],
+    installed: 9,
+    expected: { kind: 'newer', owner: 'notes', name: 'items', recorded: 10, installed: 9 },
+  },
+])('#readProjectionVersions reads $expected.kind when $name', async (row) => {
+  const ctx = await setupTest();
+
+  const earlier = ctx.openLog([
+    buildOwnedProjections(
+      NOTES_OWNER,
+      row.recorded.map((version) => buildNotesProjection(version)),
+    ),
+  ]);
+
+  await ctx.write((tx) => earlier.syncProjections(tx));
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(row.installed)]),
+  ]);
+
+  const versions = await ctx.read((tx) => log.readProjectionVersions(tx));
+
+  expect(versions).toStrictEqual(row.expected);
 });
 
 test('it skips a projection whose recorded version matches', async () => {
@@ -1529,7 +1565,7 @@ test('it reports a failed rebuild and leaves that projection as it was', async (
   });
 
   const failing: Projection<NotesTables> = {
-    ...buildNotesProjection('2'),
+    ...buildNotesProjection(2),
     apply: () => Promise.reject(new Error('synthetic apply failure')),
   };
 
@@ -1553,7 +1589,7 @@ test('it refuses two projections with the same owner and name', async () => {
   const ctx = await setupTest();
 
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1'), buildNotesProjection('1')]),
+    buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1), buildNotesProjection(1)]),
   ]);
 
   const sync = await ctx.write((tx) => log.syncProjections(tx));
@@ -1819,7 +1855,7 @@ test('it gives a projection the same payload values live as in a rebuild', async
 test('it rebuilds a projection that replaces rows by key to the rows live work left', async () => {
   const ctx = await setupTest();
 
-  const keyed = buildKeyedProjection('1');
+  const keyed = buildKeyedProjection(1);
   const log = ctx.openLog([buildOwnedProjections(KEYED_OWNER, [keyed])]);
 
   // k-1 loses its last set, as a replaced timer does. k-2 loses an earlier set after a later one.
@@ -1851,7 +1887,7 @@ test('it rebuilds a projection that replaces rows by key to the rows live work l
 
   await ctx.write((tx) =>
     ctx
-      .openLog([buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection('2')])])
+      .openLog([buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(2)])])
       .syncProjections(tx),
   );
 

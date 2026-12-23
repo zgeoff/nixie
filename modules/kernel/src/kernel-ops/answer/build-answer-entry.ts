@@ -1,3 +1,5 @@
+import { toTagged } from '@zgeoff/std';
+import { collectTouched } from '../../act/collect-sources.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
@@ -5,7 +7,14 @@ import type {
   OutsideAction,
   OutsideResult,
 } from '../../kernel-parts.ts';
-import type { Answer, AnswerResult, KernelScope, Operation, ReadTx } from '../../types.ts';
+import type {
+  ActionID,
+  Answer,
+  AnswerResult,
+  KernelScope,
+  Operation,
+  ReadTx,
+} from '../../types.ts';
 import { buildSharedAnswerResult } from '../decisions/build-shared-answer-result.ts';
 import { ANSWER_ONLY_IMPACT } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -37,7 +46,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   return {
     operation,
     outside: (value, action) => runAnswer(kit, value, action),
-    impact: (ktx, value) => readAnswerImpact(kit, ktx, value),
+    impact: (ktx, value, reads) => readAnswerImpact(kit, ktx, value, reads),
   };
 }
 
@@ -78,7 +87,46 @@ async function runAnswer(
 
   const result = await kit
     .parts()
-    .questions.answer({ actor: action.actor, presence: action.presence }, answer);
+    .questions.answer(
+      { actor: action.actor, presence: action.presence, cause: action.cause },
+      answer,
+    );
 
-  return { applied: { kind: 'done', value: buildSharedAnswerResult(result) }, sources };
+  // A stale answer gives back the card as it stands, which copies what it was drawn from.
+  const drawnOn = result.kind === 'stale' ? await readCardSources(kit, answer.questionID) : [];
+
+  const canRetry =
+    result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
+
+  return {
+    applied: { kind: 'done', value: buildSharedAnswerResult(result) },
+    sources: [...sources, ...drawnOn],
+    ...(canRetry ? { canRetry } : {}),
+  };
+}
+
+function readCardSources(
+  kit: KernelOpsKit,
+  questionID: Answer['questionID'],
+): Promise<readonly SubjectRef[]> {
+  return kit.context.read(async (ktx) => {
+    const row = await ktx.db
+      .selectFrom('kernel_questions')
+      .select(['action_id'])
+      .where('question_id', '=', questionID)
+      .executeTakeFirstOrThrow();
+
+    const actionID = toTagged<ActionID>(row.action_id);
+    const actions = kit.parts().actions;
+
+    const stored = await actions.readInput(ktx, actionID);
+
+    const reads: SubjectRef[] = [];
+
+    if (stored.kind === 'present') {
+      await actions.redraw(ktx, actionID, stored.input, reads);
+    }
+
+    return collectTouched({ reads, writes: [] });
+  });
 }

@@ -58,6 +58,7 @@
       "react": "19.3.1",
       "react-dom": "19.3.1",
       "react-markdown": "10.1.0",
+      "re2js": "2.10.0",
       "remark-gfm": "4.0.1",
       "rrule-temporal": "2.3.1",
       "tiny-invariant": "1.3.3",
@@ -80,10 +81,11 @@
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
     "ci:preview:check": "bun apps/nixie/src/image/run-preview-check.ts",
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",
+    "ci:test-imp:start-impd": "bun scripts/test-imp/start-impd.ts",
     "comparison": "rig unit migration/v1-comparison/src/test-utils/run-v2-conversation.test.ts",
     "comparison:record-v1": "bun migration/v1-comparison/src/recording/run-v1-recording.ts",
-    "contract:operations": "bun apps/nixie/src/transport/operation-types/run-operation-types.ts && oxfmt libs/contract/src/generated/operations.ts",
-    "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && bun apps/nixie/src/host/test-utils/run-host-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json apps/nixie/src/host/host-contract-snapshot.json",
+    "contract:operations": "bun apps/nixie/src/operation-types/run-operation-types.ts && oxfmt apps/nixie/web/operations.ts",
+    "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && bun libs/contract/src/test-utils/run-host-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json libs/contract/src/host/host-contract-snapshot.json",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
@@ -92,13 +94,14 @@
     "package-map": "bun scripts/boundaries/run-package-map.ts",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",
+    "stores:save": "bun apps/nixie/src/saved-stores/test-utils/run-stores-save.ts",
     "test": "rig unit",
     "test:browser": "rig browser",
     "test:docker": "rig docker",
     "test:e2e": "rig e2e",
     "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:related": "rig related",
-    "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck",
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p tsconfig.web.json --noEmit",
     "verify": "bun verify/src/verify/verify.ts",
     "verify:lint": "bun verify/src/verify/verify.ts lint"
   },
@@ -126,7 +129,6 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "@zgeoff/mcp-auth": "0.5.6",
     "koa": "3.3.1"
   },
   "engines": {

@@ -1,6 +1,6 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { parseProviderProfile } from '@heynixie/model-provider';
-import { INVALID_SETTING } from '../config/constants.ts';
+import invariant from 'tiny-invariant';
 import type { NixieEnvSettings } from '../types.ts';
 
 export interface NixieModelSettings {
@@ -62,12 +62,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
 
   const contextWindow = settings.NIXIE_MODEL_CONTEXT_WINDOW;
 
-  if (contextWindow === undefined || contextWindow === INVALID_SETTING) {
-    return {
-      kind: 'invalid',
-      issue: "set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens",
-    };
-  }
+  invariant(contextWindow !== undefined, 'the missing settings left out the context window');
 
   const parsed = parseProviderProfile({
     api,

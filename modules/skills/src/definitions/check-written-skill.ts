@@ -12,13 +12,18 @@ export type CheckedWrittenSkill =
 export function checkWrittenSkill(
   name: string,
   files: Readonly<Record<string, string>>,
+  maxTotalBytes?: number,
 ): CheckedWrittenSkill {
   const paths = Object.keys(files);
 
   const encoder = new TextEncoder();
   const bytes = new Map(paths.map((path) => [path, encoder.encode(files[path] ?? '')] as const));
 
-  const totalProblem = pickTotalProblem([...bytes.values()].map((file) => file.byteLength));
+  const totalProblem = pickTotalProblem(
+    [...bytes.values()].map((file) => file.byteLength),
+    maxTotalBytes,
+  );
+
   const checked = checkSkillFolder(name, bytes, new Map(Object.entries(files)));
 
   const problems = [

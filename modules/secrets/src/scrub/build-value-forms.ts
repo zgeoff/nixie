@@ -1,46 +1,52 @@
 import type { CardPart } from '../types.ts';
+import { buildEscapedParts } from './build-escaped-parts.ts';
+import { buildFormPattern } from './build-form-pattern.ts';
+import { PLAIN_MARK } from './constants.ts';
+import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
+import { toLatin1 } from './to-latin1.ts';
+import type { FormPart, Mark, ValueForm } from './types.ts';
 
-// A pattern that finds more than the bare value only where it holds a % or a +, as a URL-encoded
-// value does. The bare value is a form of its own, so a scrub skips this in a text with neither.
-interface EncodedForm {
-  readonly encoded: RegExp;
-}
-
-// A form a scrub finds: a literal text, or a pattern over the bytes read as latin1.
-export type ValueForm = string | RegExp | EncodedForm;
-
-// The forms a value takes in a header, a body, a page or an error: as written, URL-encoded, escaped
-// for HTML and JSON, and as base64 at each of its 3 alignments. A card's number also takes the gaps
-// people write it with, and its short code never matches inside a longer number.
-export function buildValueForms(value: string, cardPart?: CardPart): readonly ValueForm[] {
+// The forms a value takes in a header, a body, a page or an error: as written, percent-encoded,
+// escaped for HTML and JSON, and as base64 at each of its 3 alignments. A card's number also takes
+// the gaps people write it with, and its short code never matches inside a longer number.
+export function buildValueForms(
+  value: string,
+  cardPart?: CardPart,
+  mark: Mark = PLAIN_MARK,
+): readonly ValueForm[] {
   // a card's expiry is a date that fits too many others, so nothing looks for it
   if (value === '' || cardPart === 'expiry') {
     return [];
   }
 
   if (cardPart === 'security-code') {
-    return [buildCodePattern(value)];
+    return [{ pattern: buildCodePattern(value), parts: [], maxLength: 0, isEncoded: false, mark }];
   }
 
   const digits = value.replaceAll(/[ -]/gu, '');
 
+  // each spelling of a number, because base64 hides the marks between the digits
   if (/^\d{12,19}$/u.test(digits)) {
+    const spellings = [...new Set([digits, value])];
+
+    // a JSON number holds about 16 digits and no leading zero, so it can spell the digits differently
+    const asNumber = String(Number(digits));
+    const isRespelt = asNumber !== digits && !isTooShortToScrub(asNumber);
+
     return [
-      buildGappedPattern(digits),
-      ...buildBase64Patterns(digits),
-      ...(value === digits ? [] : [value]),
+      toForm(buildNumberParts(digits), mark),
+      ...spellings.flatMap((spelling) => buildEscapedForms(spelling, mark)),
+      ...spellings.flatMap((spelling) => buildBase64Forms(spelling, mark)),
+      ...(value === digits ? [] : [toForm(buildBareParts(value), mark)]),
+      ...(isRespelt ? [toForm(buildBareParts(asNumber), mark)] : []),
     ];
   }
 
-  const escaped = [escapeHTML(value), JSON.stringify(value).slice(1, -1)].filter(
-    (form) => form !== value,
-  );
-
   return [
-    value,
-    ...escaped,
-    { encoded: buildPercentPattern(value) },
-    ...buildBase64Patterns(value),
+    toForm(buildBareParts(value), mark),
+    ...buildEscapedForms(value, mark),
+    ...buildBase64Forms(value, mark),
+    ...buildHeaderForms(value, mark),
   ];
 }
 
@@ -52,22 +58,47 @@ function buildCodePattern(code: string): RegExp {
   return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
 }
 
-// What people and pages put between the digits: any marks that are no letter or digit, over the
-// bytes read as latin1, or an encoded space or hyphen.
-const GAP = '(?:[^0-9A-Za-z]|%20|%2[Dd])';
-
-function buildGappedPattern(digits: string): RegExp {
-  return new RegExp(
-    Array.from(digits, (digit) => `(?:%3${digit}|${digit})`).join(`${GAP}{0,4}`),
-    'gu',
+function toForm(parts: readonly FormPart[], mark: Mark, isEncoded = false): ValueForm {
+  const longest = parts.map(
+    (part) => (part.upTo ?? 1) * Math.max(...part.ways.map((way) => way.length)),
   );
+
+  return {
+    pattern: buildFormPattern(parts),
+    parts,
+    maxLength: longest.reduce((total, length) => total + length, 0),
+    isEncoded,
+    mark,
+  };
+}
+
+// What people and pages put between the digits: any mark that is no letter or digit, or an encoded
+// space or hyphen.
+const GAP_BYTES = Array.from({ length: 256 }, (_, code) => String.fromCodePoint(code))
+  .filter((byte) => !/[\dA-Za-z]/u.test(byte))
+  .join('');
+
+const GAP: FormPart = { ways: [['%', '2', '0'], ['%', '2', 'Dd'], [GAP_BYTES]], upTo: 4 };
+
+function buildNumberParts(digits: string): readonly FormPart[] {
+  const parts = Array.from(digits, (digit): FormPart => ({ ways: [['%', '3', digit], [digit]] }));
+
+  return parts.flatMap((part, index) => (index === 0 ? [part] : [GAP, part]));
+}
+
+function buildEscapedForms(value: string, mark: Mark): readonly ValueForm[] {
+  return buildEscapedParts(value).map((parts) => toForm(parts, mark, true));
+}
+
+function buildBase64Forms(value: string, mark: Mark): readonly ValueForm[] {
+  return buildBase64Parts(value).map((parts) => toForm(parts, mark));
 }
 
 const leadingBytes = [0, 1, 2] as const;
 
-// One pattern per alignment. A 6-bit character that the value fills only in part takes a class of
-// each character whose known bits match, because the bytes around the value fill the rest.
-function buildBase64Patterns(value: string): readonly RegExp[] {
+// One form per alignment. A 6-bit character that the value fills only in part may be any character
+// whose known bits match, because the bytes around the value fill the rest.
+function buildBase64Parts(value: string): readonly (readonly FormPart[])[] {
   const bits = [...Buffer.from(value, 'utf8')]
     .map((byte) => byte.toString(2).padStart(8, '0'))
     .join('');
@@ -76,20 +107,20 @@ function buildBase64Patterns(value: string): readonly RegExp[] {
     const start = prefixBytes * 8;
     const first = Math.floor(start / 6);
     const last = Math.floor((start + bits.length - 1) / 6);
-    const classes: string[] = [];
+    const parts: FormPart[] = [];
 
     for (let index = first; index <= last; index += 1) {
-      classes.push(buildBase64Class(bits, start, index));
+      parts.push({ ways: [[buildBase64Choice(bits, start, index)]] });
     }
 
-    return new RegExp(classes.join(''), 'gu');
+    return parts;
   });
 }
 
 const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const urlSafeAlphabet = `${base64Alphabet.slice(0, 62)}-_`;
 
-function buildBase64Class(bits: string, start: number, index: number): string {
+function buildBase64Choice(bits: string, start: number, index: number): string {
   // the 6 bits of this character that the value sets, and what it sets them to
   let knownMask = 0;
   let knownBits = 0;
@@ -112,41 +143,18 @@ function buildBase64Class(bits: string, start: number, index: number): string {
     }
   }
 
-  return `[${[...chars].map((char) => (/[-/\\\]^]/u.test(char) ? `\\${char}` : char)).join('')}]`;
+  return [...chars].join('');
 }
 
-function escapeHTML(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+function buildBareParts(value: string): readonly FormPart[] {
+  return Array.from(toLatin1(value), (byte) => ({ ways: [[byte]] }));
 }
 
-// Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
-// every character, only some, or only the reserved ones is matched. A space is also a plus. A bare
-// character is written as its UTF-8 bytes read as latin1, the text every scrub matches against.
-function buildPercentPattern(value: string): RegExp {
-  const source = Array.from(value, (char) => {
-    const bytes = Buffer.from(char, 'utf8');
+// A header gives each byte as one character, so a letter of 2 bytes reads as 2 letters there.
+function buildHeaderForms(value: string, mark: Mark): readonly ValueForm[] {
+  const inHeader = toLatin1(value);
 
-    const encoded = [...bytes]
-      .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
-      .join('');
-
-    const bare = escapePattern(bytes.toString('latin1'));
-
-    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${bare}|${encoded})`;
-  }).join('');
-
-  return new RegExp(source, 'gu');
-}
-
-function buildHexClasses(hex: string): string {
-  return hex.replaceAll(/[\da-f]/giu, (digit) => `[${digit.toLowerCase()}${digit.toUpperCase()}]`);
-}
-
-function escapePattern(text: string): string {
-  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+  return inHeader === value
+    ? []
+    : [toForm(buildBareParts(inHeader), mark), ...buildEscapedForms(inHeader, mark)];
 }

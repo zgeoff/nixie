@@ -10,9 +10,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/nixie": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",

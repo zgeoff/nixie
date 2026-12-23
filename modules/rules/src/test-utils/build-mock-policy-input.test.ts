@@ -15,7 +15,13 @@ test('#buildMockPolicyInput builds a new note write by the assistant, with overr
     input: { title: 'groceries' },
     inputDigest: 'digest-2',
     contentArgs: null,
-    impact: { changesData: true, undoable: true, destinations: [], widensAccess: false },
+    impact: {
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+      widensAccess: false,
+    },
     effects: ['notebook.write'],
     cause: [{ type: 'agent.thread', id: 'main' }],
     presence: null,
@@ -29,6 +35,7 @@ test('#buildMockAnswerCheck builds an answer by the given actor', () => {
     questionID: toTagged<QuestionID>('question-1'),
     answeredBy: { id: 'owner', label: 'you' },
     presence: null,
+    cause: [],
     atMs: Date.UTC(2031, 2, 3),
   });
 });

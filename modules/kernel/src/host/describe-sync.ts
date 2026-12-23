@@ -7,5 +7,7 @@ export function describeSync(
     return `two projections are named ${synced.owner}.${synced.name}`;
   }
 
-  return `${synced.owner}.${synced.name} failed on ${synced.eventID ?? 'no event'}: ${synced.detail}`;
+  return synced.eventID === null
+    ? `${synced.owner}.${synced.name} failed to rebuild: ${synced.detail}`
+    : `${synced.owner}.${synced.name} can't read event ${synced.eventID}: ${synced.detail}`;
 }

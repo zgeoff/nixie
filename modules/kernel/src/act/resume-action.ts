@@ -1,3 +1,4 @@
+import { pick } from '@zgeoff/std';
 import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import type {
@@ -14,13 +15,14 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_EDITED, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -103,6 +105,14 @@ async function writeResume(
       return { kind: 'not-run', result: { kind: 'stopped', hasBegun: plan.isClaimed } };
     }
 
+    if (error instanceof LiftableDenyError) {
+      return writeRefusedAnswer(deps, request, {
+        phase: 'commit',
+        ruling: error.ruling,
+        cardContacts: error.cardContacts,
+      });
+    }
+
     throw error;
   }
 }
@@ -151,6 +161,74 @@ async function readUnclaimed(
   return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
 }
 
+// Thrown inside the commit transaction to roll the claim back, so the question stays open for an
+// answer with better evidence.
+class LiftableDenyError extends Error {
+  readonly ruling: Deny;
+
+  readonly cardContacts: CardContacts;
+
+  constructor(ruling: Deny, cardContacts: CardContacts) {
+    super('the policy refused the answer at its commit, and better evidence may lift that');
+
+    this.name = 'LiftableDenyError';
+    this.ruling = ruling;
+    this.cardContacts = cardContacts;
+  }
+}
+
+type Deny = Extract<Ruling, { kind: 'deny' }>;
+
+interface RefusedAnswer {
+  readonly phase: 'before-prepare' | 'commit';
+  readonly ruling: Deny;
+  readonly cardContacts: CardContacts;
+}
+
+// An answer refused before anything began runs nothing and leaves the question open; the
+// ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
+// an ask refuses too.
+async function writeRefusedAnswer(
+  deps: ActDeps,
+  request: ResumeRequest,
+  refused: RefusedAnswer,
+): Promise<ResumeResult> {
+  const ruling = refused.ruling;
+
+  await deps.context.write(async (ktx) => {
+    await writeRuled(ktx, {
+      actionID: request.actionID,
+      position: await readRulingCount(ktx, request.actionID),
+      check: request.check.kind,
+      phase: refused.phase,
+      ruling,
+      contacts: refused.cardContacts.contacts,
+      copies: refused.cardContacts.reads,
+      routine: false,
+    });
+  });
+
+  return {
+    kind: 'not-run',
+    result: {
+      kind: 'denied',
+      actionID: request.actionID,
+      reason: ruling.reason,
+      ...pick(ruling, ['canRetry']),
+    },
+  };
+}
+
+async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<number> {
+  const row = await ktx.db
+    .selectFrom('kernel_rulings')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('action_id', '=', actionID)
+    .executeTakeFirstOrThrow();
+
+  return row.count;
+}
+
 interface Approval {
   readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
   readonly installed: InstalledOperation;
@@ -197,7 +275,11 @@ async function runApproval(
   }
 
   if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, judged.ruling);
+    return writeRefusedAnswer(deps, request, {
+      phase: 'before-prepare',
+      ruling: judged.ruling,
+      cardContacts: judged.cardContacts,
+    });
   }
 
   const uses = judged.impact.uses ?? [];
@@ -255,45 +337,11 @@ async function runApproval(
       plain: input.plain,
       inputDigest,
       prepared,
-      before: judged.ruling,
+      before: judged,
+      isClaimed,
       run: approval.run,
     }),
   );
-}
-
-// An answer the policy refuses before prepare runs nothing and leaves the question open; the
-// ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
-// an ask refuses too.
-async function writeRefusedAnswer(
-  deps: ActDeps,
-  request: ResumeRequest,
-  ruling: Extract<Ruling, { kind: 'deny' }>,
-): Promise<ResumeResult> {
-  await deps.context.write(async (ktx) => {
-    await writeRuled(ktx, {
-      actionID: request.actionID,
-      position: await readRulingCount(ktx, request.actionID),
-      check: request.check.kind,
-      phase: 'before-prepare',
-      ruling,
-      routine: false,
-    });
-  });
-
-  return {
-    kind: 'not-run',
-    result: { kind: 'denied', actionID: request.actionID, reason: ruling.reason },
-  };
-}
-
-async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<number> {
-  const row = await ktx.db
-    .selectFrom('kernel_rulings')
-    .select((eb) => eb.fn.countAll<number>().as('count'))
-    .where('action_id', '=', actionID)
-    .executeTakeFirstOrThrow();
-
-  return row.count;
 }
 
 // A stop before the claim leaves the question open, since nothing of the action began.
@@ -321,7 +369,10 @@ interface Approved {
   readonly plain: JsonValue;
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
-  readonly before: Ruling;
+  readonly before: Extract<Judgement, { kind: 'ruled' }>;
+
+  // The question is already claimed, so no better answer can come to it.
+  readonly isClaimed: boolean;
   readonly run: CauseRun;
 }
 
@@ -339,7 +390,9 @@ async function writeApproved(
     position: await readRulingCount(ktx, request.actionID),
     check: request.check.kind,
     phase: 'before-prepare',
-    ruling: approved.before,
+    ruling: approved.before.ruling,
+    contacts: approved.before.cardContacts.contacts,
+    copies: approved.before.cardContacts.reads,
     routine: false,
   });
 
@@ -379,12 +432,18 @@ async function writeApproved(
     );
   }
 
+  if (judged.ruling.kind === 'deny' && judged.ruling.canRetry === true && !approved.isClaimed) {
+    throw new LiftableDenyError(judged.ruling, judged.cardContacts);
+  }
+
   await writeRuled(ktx, {
     actionID: request.actionID,
     position: await readRulingCount(ktx, request.actionID),
     check: request.check.kind,
     phase: 'commit',
     ruling: judged.ruling,
+    contacts: judged.cardContacts.contacts,
+    copies: judged.cardContacts.reads,
     routine: false,
   });
 
@@ -408,6 +467,8 @@ async function writeApproved(
     startedSeq: view.startedSeq,
     value: approved.value,
     impact: judged.impact,
+    cardContacts: judged.cardContacts,
+    namesNoPlace: judged.namesNoPlace,
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
     marks,

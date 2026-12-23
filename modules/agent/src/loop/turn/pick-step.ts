@@ -1,10 +1,10 @@
 import type { FailureKind } from '../../types.ts';
 import type {
-  CallRef,
   LoopRecord,
   OpeningReason,
   RenewalReason,
   RequestPurpose,
+  ToolUseRef,
 } from '../state/types.ts';
 import type { LoopSettings } from '../types.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
@@ -21,7 +21,7 @@ export type FailureReason =
   // contextWindow: the window of the model that refused the request, which may not be the thread's now.
   | { readonly kind: 'overflow-after-rebuild'; readonly contextWindow: number };
 
-// silent: a call ended the turn with nothing sent.
+// silent: a tool use ended the turn with nothing sent.
 export type TurnEnd =
   | { readonly outcome: 'finished'; readonly silent?: true }
   | { readonly outcome: 'interrupted' }
@@ -46,18 +46,18 @@ export type Step =
   // A start was recorded and no result. stop says why the turn ends before its next request, and is
   // left out while it goes on.
   | {
-      readonly kind: 'end-call';
+      readonly kind: 'end-tool-use';
       readonly turnID: string;
-      readonly call: CallRef;
+      readonly ref: ToolUseRef;
       readonly stop?: TurnStop;
     }
   | {
-      readonly kind: 'skip-call';
+      readonly kind: 'skip-tool-use';
       readonly turnID: string;
-      readonly call: CallRef;
+      readonly ref: ToolUseRef;
       readonly reason: TurnStop;
     }
-  | { readonly kind: 'call'; readonly turnID: string; readonly call: CallRef }
+  | { readonly kind: 'tool-use'; readonly turnID: string; readonly ref: ToolUseRef }
   | { readonly kind: 'open'; readonly turnID: string; readonly reason: OpeningReason }
   | { readonly kind: 'context'; readonly turnID: string }
   | { readonly kind: 'compact'; readonly turnID: string; readonly contextTokens: number | null }
@@ -100,8 +100,8 @@ export interface StepFacts extends OpeningFacts {
 }
 
 // Takes every record of one thread in seq order. Work recovers what killed work left before it
-// sends anything new: an open request ends as interrupted, and a call with an intent and no result
-// ends as unknown and is never sent again.
+// sends anything new: an open request ends as interrupted, and a tool use with an intent and no
+// result ends as unknown and is never sent again.
 export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step {
   const turn = collectOpenTurn(records);
 
@@ -125,8 +125,8 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   const round = pickRoundStep(turnRecords, turnID);
 
-  // A stop closes every call the round left unanswered first: a provider refuses a transcript
-  // with a call that has no result, and that would fail every later turn.
+  // A stop closes every tool use the round left unanswered first: a provider refuses a transcript
+  // with a tool use that has no result, and that would fail every later turn.
   const stop = findTurnStop(turnRecords, turnID, facts);
   const refusal = pickRefusalEnd(records, turnRecords, turnID, facts);
 
@@ -135,11 +135,11 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
   if (stop === 'interrupt' || (stop === 'limit' && refusal === null)) {
     const outcome = stop === 'interrupt' ? 'interrupted' : 'limit';
 
-    if (round?.kind === 'call') {
-      return { kind: 'skip-call', turnID, call: round.call, reason: stop };
+    if (round?.kind === 'tool-use') {
+      return { kind: 'skip-tool-use', turnID, ref: round.ref, reason: stop };
     }
 
-    return round?.kind === 'end-call'
+    return round?.kind === 'end-tool-use'
       ? { ...round, stop }
       : (round ?? { kind: 'end-turn', turnID, end: { outcome } });
   }
@@ -193,7 +193,7 @@ function findOpenRequest(records: readonly LoopRecord[]): {
     : { requestID: started.requestID, purpose: started.purpose, startedAtMs: started.atMs };
 }
 
-// The newest answer's calls, each answered before the next request goes.
+// The newest answer's tool uses, each answered before the next request goes.
 function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | null {
   const index = records.findLastIndex((record) => record.kind === 'message');
   const message = records[index];
@@ -208,28 +208,28 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
     return null;
   }
 
-  if (message.stop !== 'calls') {
+  if (message.stop !== 'tool_uses') {
     return { kind: 'end-turn', turnID, end: { outcome: 'finished' } };
   }
 
-  for (const call of message.calls) {
+  for (const ref of message.toolUses) {
     const ended = later.findLast(
-      (record) => record.kind === 'call-ended' && record.callID === call.id,
+      (record) => record.kind === 'tool-use-ended' && record.toolUseID === ref.id,
     );
 
-    if (ended !== undefined && ended.kind === 'call-ended' && ended.outcome !== 'stopped') {
+    if (ended !== undefined && ended.kind === 'tool-use-ended' && ended.outcome !== 'stopped') {
       continue;
     }
 
-    // A stop of the host has no result to keep, so the call ends as one that a crash cut does.
+    // A stop of the host has no result to keep, so the tool use ends as one that a crash cut does.
     const isStarted =
       ended !== undefined ||
-      later.some((record) => record.kind === 'call-started' && record.callID === call.id);
+      later.some((record) => record.kind === 'tool-use-started' && record.toolUseID === ref.id);
 
-    return { kind: isStarted ? 'end-call' : 'call', turnID, call };
+    return { kind: isStarted ? 'end-tool-use' : 'tool-use', turnID, ref };
   }
 
-  const endsTurn = later.some((record) => record.kind === 'call-ended' && record.endsTurn);
+  const endsTurn = later.some((record) => record.kind === 'tool-use-ended' && record.endsTurn);
 
   return endsTurn ? { kind: 'end-turn', turnID, end: { outcome: 'finished', silent: true } } : null;
 }
@@ -336,7 +336,7 @@ export function collectLostRecords(records: readonly LoopRecord[]): readonly Loo
       (record.kind === 'input' ||
         record.kind === 'context' ||
         record.kind === 'message' ||
-        record.kind === 'call-ended' ||
+        record.kind === 'tool-use-ended' ||
         record.kind === 'opened' ||
         record.kind === 'renewed'),
   );

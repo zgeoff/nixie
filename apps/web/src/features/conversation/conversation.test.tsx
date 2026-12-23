@@ -266,7 +266,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
 
   const box = await rendered.findByLabelText('Message');
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await user.type(box, 'Order the bulbs');
   await user.click(rendered.getByRole('button', { name: 'Send' }));
@@ -285,7 +285,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
 
   const before = countReads();
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   // the page reads the messages again once it has taken the opening
   await waitFor(() => {
@@ -331,7 +331,7 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
 
   await rendered.findByLabelText('Message');
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
   streams.opened[0]?.push(started);
 
   await rendered.findByRole('button', { name: 'Stop' });
@@ -346,7 +346,7 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
     expect(streams.opened).toHaveLength(2);
   });
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
@@ -386,7 +386,7 @@ test('it stops showing nixie working on a message whose turn ended with no reply
 
   const box = await rendered.findByLabelText('Message');
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await user.type(box, 'Order the bulbs');
   await user.click(rendered.getByRole('button', { name: 'Send' }));
@@ -407,7 +407,7 @@ test('it stops showing nixie working on a message whose turn ended with no reply
     expect(streams.opened).toHaveLength(2);
   });
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
@@ -449,7 +449,7 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
 
   await rendered.findByText('none');
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   streams.opened[0]?.push({
     kind: 'preview',
@@ -522,7 +522,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     expect(streams.opened).toHaveLength(2);
   });
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 9 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
@@ -721,7 +721,7 @@ test('it reads the newest page no more when a read fails after the page hides', 
   const before = countReads();
   const failing = stub.hold('conversation.read');
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(countReads()).toBe(before + 2);
@@ -787,7 +787,7 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
 
   const pendingBefore = timer.countPending();
 
-  streams.opened[1]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   // the open stream has ended the wait for it
   await waitFor(() => {
@@ -861,7 +861,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   const countForgottenReads = () =>
     stub.calls.filter((call) => pickField(call.input, 'forgotten') === true).length;
 
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1 });
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await waitFor(() => {
     expect(countForgottenReads()).toBe(1);
@@ -963,4 +963,49 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
   });
 
   expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+});
+
+test('it sends a message again under the client action ID it went out with first', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'message-1' },
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <OutboxProvider onSignedOut={() => {}}>
+        <Conversation />
+      </OutboxProvider>
+    </LiveProvider>,
+    { nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } } },
+  );
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Water the ferns.');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  answer.reject(new TypeError('Failed to fetch'));
+
+  const retry = await rendered.findByRole('button', { name: 'Retry' });
+
+  stub.release('conversation.post');
+
+  await user.click(retry);
+  await rendered.findByText('Sent');
+
+  const names = stub.calls
+    .filter((call) => call.operation === 'conversation.post')
+    .map((call) => call.clientActionID);
+
+  expect({ names, isOne: new Set(names).size === 1 }).toStrictEqual({
+    names: [expect.toBeString(), expect.toBeString()],
+    isOne: true,
+  });
 });

@@ -19,7 +19,6 @@ import type {
 } from './core-tier/types.ts';
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
-import type { wiredKey } from './feature-kit/wired-key.ts';
 import type { PastHold, StoreHold } from './holds/types.ts';
 import type {
   FileFacts,
@@ -30,12 +29,18 @@ import type {
   Ruling,
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
+import type { Contact, Destination } from './places/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
+import type { WiredRead, WiredTx } from './transactions/types.ts';
 
+export type { Log, LogFields } from '@heynixie/logger';
+export type * from './host/health/types.ts';
 export type * from './host/types.ts';
 export type * from './host/workers/types.ts';
+export type * from './places/types.ts';
 export type * from './service/types.ts';
+export type * from './transactions/types.ts';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -65,16 +70,15 @@ export interface Presence {
 
 // ---------------------------------------------------------------------------------------------
 // Impact, effects, descriptions.
-export interface Destination {
-  readonly kind: string;
-  readonly id: string;
-}
-
 export interface Impact {
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly destinations: readonly Destination[];
   readonly widensAccess: boolean;
+
+  // The places its requests go to. Left out, https at each destination of kind 'host'. 'any' is a
+  // sandbox that may contact any site, and gives the action no request of its own.
+  readonly contacts?: readonly Contact[] | 'any';
 
   // What this one call does, out of the operation's declared effects and those another feature
   // declares on an operation of its own. Left out or empty, the call does everything the operation
@@ -236,14 +240,6 @@ export interface AnyScope extends Scope {
   readonly tables: any;
 }
 
-export interface WiredTx {
-  readonly [wiredKey]: 'write';
-}
-
-export interface WiredRead {
-  readonly [wiredKey]: 'read' | 'write';
-}
-
 export interface ReadTx<S extends Scope> {
   readonly db: ReadDb<S['tables']>;
   readonly readPayload: (eventID: EventID) => Promise<PayloadOpened>;
@@ -380,6 +376,8 @@ export type {
   ProbeResult,
   RetryRule,
   SendTimes,
+  UnknownReason,
+  WhenUnknown,
 } from './sends/types.ts';
 
 // ---------------------------------------------------------------------------------------------

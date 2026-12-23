@@ -6,6 +6,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
 import { manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -16,8 +17,8 @@ interface PostTables {
 
 const HOUR_MS = 3_600_000;
 
-// Past the delay before a send whose answer was cut goes again.
-const RETRY_WAIT_MS = 60_000;
+// The delay before a send whose answer was cut goes again.
+const RETRY_WAIT_MS = 30_000;
 
 // One key for both processes, so the second opens what the first wrote.
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 7);
@@ -26,14 +27,13 @@ const [dataPath = '', serviceURL = ''] = process.argv.slice(2);
 const isNew = !existsSync(dataPath);
 
 const opened = await openSqliteStore(dataPath, {
-  onCommitHookError: (error) => {
-    console.error(error);
-  },
+  log: throwHookFailure,
 });
 
 invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
 const clock = manualClock(0);
+const progress = { isAttempting: false };
 
 const started = await startInstalledHost(opened.store, {
   isNew,
@@ -52,18 +52,26 @@ invariant(ownerActor !== undefined, 'the host has no owner actor');
 
 const you = started.host.capability(ownerActor, ['post.deliver', 'post.count']);
 
-// The start has found any send that a kill cut, and set when it goes again.
-clock.advance(RETRY_WAIT_MS);
-
-const result = await you.act(
+const sending = you.act(
   'post.deliver',
   { text: 'north' },
   { once: 'thread-1/call-1', waitForOutcomeMs: HOUR_MS },
 );
 
+// nixie sets when a send that a kill cut goes again only once it has started. The time stands still
+// from the attempt on, so its limit never cuts it, and before the service would forget the key.
+while (!progress.isAttempting) {
+  if (clock.now() < HOUR_MS / 2) {
+    clock.advance(RETRY_WAIT_MS);
+  }
+
+  await Bun.sleep(20);
+}
+
+const result = await sending;
 const recorded = await you.act('post.count', {});
 
-await started.host.stop();
+await started.host.stop({ graceMs: 0 });
 
 console.log(JSON.stringify({ result, recorded }));
 
@@ -85,7 +93,7 @@ function buildPostFeature() {
 
   const records = kit.projection({
     name: 'records',
-    version: '1',
+    version: 1,
     kinds: ['post.recorded'],
     reset: async (db) => {
       await db.deleteFrom('post_records').execute();
@@ -114,6 +122,8 @@ function buildPostFeature() {
       intent: z.object({ text: z.string() }),
       retry: { kind: 'with-key', windowMs: HOUR_MS },
       attempt: async (intent, context) => {
+        progress.isAttempting = true;
+
         const response = await fetch(new URL('/notes', serviceURL), {
           method: 'POST',
           headers: { 'idempotency-key': context.key },

@@ -10,6 +10,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { createStoreStorage, files } from '@heynixie/files';
 import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -128,6 +129,7 @@ async function setupTest(contents: V1Contents) {
       storage: createStoreStorage(store),
       userID: owner.id,
       threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
       uploads: [],
     }),
     sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
@@ -139,8 +141,11 @@ async function setupTest(contents: V1Contents) {
     capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
+    outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+    log: () => {},
   };
 
   const kept = { ...store, close: () => Promise.resolve() };
@@ -262,7 +267,7 @@ async function setupTest(contents: V1Contents) {
     const started = await startHost(installation, hostPlan);
 
     invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
-    onTestFinished(() => started.host.stop());
+    onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
     const host = started.host;
 
@@ -292,7 +297,7 @@ async function setupTest(contents: V1Contents) {
         }),
       readConversation: () =>
         host.capability(owner, ['conversation.read']).act('conversation.read', {}),
-      stop: () => host.stop(),
+      stop: () => host.stop({ graceMs: 0 }),
     };
   };
 

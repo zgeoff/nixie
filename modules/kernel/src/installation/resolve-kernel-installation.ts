@@ -1,16 +1,12 @@
 import { openEventLog } from '@heynixie/events';
+import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
+import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import type { ImportedActor } from '../host/types.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
 import type { InstallationRefusal } from './types.ts';
-
-interface MigrateRefusal {
-  readonly kind: 'refused';
-  readonly reason: 'migrate';
-  readonly detail: string;
-}
 
 // Migrates the kernel's own tables, then checks the key and resolves the installation for the step
 // in one transaction, before any feature is built. It opens the log with no projection, because it
@@ -31,11 +27,7 @@ export async function resolveKernelInstallation(
   const migrated = await held.store.runMigrations(schemas, held.clock.now());
 
   if (migrated.kind === 'refused') {
-    return {
-      kind: 'refused',
-      reason: 'migrate',
-      detail: `${migrated.owner} ${migrated.reason}: ${migrated.detail}`,
-    };
+    return buildMigrateRefusal(migrated);
   }
 
   const log = openEventLog({

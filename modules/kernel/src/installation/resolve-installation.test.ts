@@ -40,7 +40,7 @@ async function setupTest() {
     const started = await startInstalledHost(kept, { ...platform, roles, features: [orchard] });
 
     if (started.kind === 'started') {
-      onTestFinished(() => started.host.stop());
+      onTestFinished(() => started.host.stop({ graceMs: 0 }));
     }
 
     return started;
@@ -129,7 +129,7 @@ test('#start refuses a store that holds events but neither an installation nor a
   const installed = await ctx.startOrThrow({ owner: 'Owner' });
 
   await ctx.plantAsOwner(installed, 'quince');
-  await installed.stop();
+  await installed.stop({ graceMs: 0 });
   await ctx.seed.lostInstallation();
   await ctx.seed.lostActor('owner');
 
@@ -243,13 +243,13 @@ test('#start keeps the ID of a role the plan stops declaring, and gives it back 
 
   const before = ctx.readActors(first.actors);
 
-  await first.stop();
+  await first.stop({ graceMs: 0 });
 
   const narrowed = await ctx.startOrThrow({ owner: 'Owner' });
 
   const narrowedActors = ctx.readActors(narrowed.actors);
 
-  await narrowed.stop();
+  await narrowed.stop({ graceMs: 0 });
 
   const widened = await ctx.startOrThrow(both);
 
@@ -268,7 +268,7 @@ test('#start relabels a stored actor whose label the plan changed, and keeps its
 
   const before = ctx.readActors(first.actors);
 
-  await first.stop();
+  await first.stop({ graceMs: 0 });
 
   const started = await ctx.startOrThrow({ owner: 'Household owner' });
 
@@ -313,7 +313,7 @@ test('#start refuses an installation whose log lost its key check, and closes th
   const installed = await ctx.startOrThrow({ owner: 'Owner' });
 
   await ctx.plantAsOwner(installed, 'quince');
-  await installed.stop();
+  await installed.stop({ graceMs: 0 });
   await ctx.seed.lostKeyCheck();
 
   const started = await ctx.start({ owner: 'Owner' });
@@ -338,7 +338,7 @@ test('#start opens a store whose lost actor belongs to a role the plan no longer
 
   const before = ctx.readActors(first.actors);
 
-  await first.stop();
+  await first.stop({ graceMs: 0 });
   await ctx.seed.lostActor('helper');
 
   const started = await ctx.startOrThrow({ owner: 'Owner' });

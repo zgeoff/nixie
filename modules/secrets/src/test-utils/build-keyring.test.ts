@@ -48,7 +48,7 @@ async function setupTest() {
   };
 
   const build = () => {
-    const service = secrets.create({ send: network.fetch });
+    const service = secrets.create({ send: network.fetch, alsoKnown: new Set() });
     const web = withSecrets(network, service.unsealing);
 
     return {
@@ -580,7 +580,11 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
   const ctx = await setupTest();
   const ref = await ctx.addServer('shed');
 
-  const other = secrets.create({ send: () => Promise.reject(new Error('nothing to send')) });
+  const other = secrets.create({
+    send: () => Promise.reject(new Error('nothing to send')),
+    alsoKnown: new Set(),
+  });
+
   const otherKeyring = buildKeyring(withSecrets(ctx.web, other.unsealing).fetch);
 
   const otherHost = await startTestHost({

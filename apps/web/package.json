@@ -5,20 +5,21 @@
   "description": "the web client, which speaks to nixie only through the contract",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./modules": "./src/modules/index.ts"
   },
   "scripts": {
     "build": "vite build",
     "codegen": "panda codegen --silent",
     "dev": "vite dev",
-    "postinstall": "panda codegen --silent",
-    "typecheck": "tsrs --fast --noEmit"
+    "postinstall": "panda codegen --silent"
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
     "@orpc/client": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
+    "@zgeoff/std": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:",

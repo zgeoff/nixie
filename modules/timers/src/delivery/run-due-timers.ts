@@ -51,7 +51,7 @@ export async function runDueTimers(
   const errors: unknown[] = [];
 
   for (const key of dueKeys) {
-    if (context.signal.aborted) {
+    if (context.closing.aborted) {
       break;
     }
 

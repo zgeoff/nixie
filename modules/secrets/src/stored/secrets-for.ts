@@ -1,7 +1,9 @@
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { toTableReader } from '../tables/to-table-reader.ts';
+import { buildSecretMark } from './build-secret-mark.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
+import { findSecretShortID } from './find-secret-short-id.ts';
 import { findSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
@@ -80,7 +82,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         await writeSecretVersion(
           tx,
           context,
-          { value, label: meta.label },
+          { value, label: meta.label, shortID: meta.shortID ?? null },
           {
             ref,
             version: 1,
@@ -168,7 +170,10 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           const opened = payloads.get(row.event_id);
 
           if (opened?.kind === 'present' && typeof opened.payload['value'] === 'string') {
-            spec.scrub.add(opened.payload['value'], findCardPart?.(parseSecretRef(row.ref)));
+            spec.scrub.add(opened.payload['value'], {
+              cardPart: findCardPart?.(parseSecretRef(row.ref)),
+              mark: buildSecretMark(row.ref, findSecretShortID(opened)),
+            });
           }
         }
       },

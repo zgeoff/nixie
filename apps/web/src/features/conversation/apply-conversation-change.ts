@@ -88,7 +88,7 @@ function applyPreview(
 
       return { ...state, turn: { ...turn, calls: endCall(turn.calls, ended) } };
     })
-    .with({ kind: P.union('retry-wait', 'model-wait', 'retry-wait-ended') }, () => state)
+    .with({ kind: P.union('retry-wait', 'model-wait', 'retry-wait-ended', 'feature') }, () => state)
     .with({ kind: 'turn-ended' }, (ended) => ({
       ...state,
       turn: null,

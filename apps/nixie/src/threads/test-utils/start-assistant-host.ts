@@ -6,7 +6,7 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, listOperations, toBroughtReach } from '@heynixie/kernel';
+import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, ShortIDs, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -128,6 +128,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       storage,
       userID: USER.id,
       threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
       uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
     });
 
@@ -136,8 +137,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       shortIDs,
       zone: () => ZONE,
       collectResultMarks: null,
-      readFile: (threadID, fileID, wired) =>
-        filing.readThreadFile.readInfo(threadID, fileID, wired),
+      readFile: async (threadID, fileID, wired) => {
+        const info = await filing.readThreadFile.readInfo(threadID, fileID, wired);
+
+        return info === null || 'kind' in info ? null : info;
+      },
     });
 
     const chat = createConversation({
@@ -179,6 +183,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const rules = createRules({
       maxMandateHours: 24,
+      consent: buildNixieConsent(ACTORS),
+      readZone: () => Promise.resolve(ZONE),
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);
 
@@ -308,16 +314,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       reason: { text: 'The rules say so.', credits: [] },
     });
 
-  const consent = buildNixieConsent(
-    ACTORS,
-    () => ZONE,
-    () => listOperations(parts.features, parts.services),
-    {
-      isBrought: () => false,
-    },
-  );
-
-  const policy = options.isRuled === true ? parts.rules.policy(consent) : stubPolicy;
+  const policy: Policy = options.isRuled === true ? parts.rules.policy : stubPolicy;
 
   let testHost = await startTestHost({
     features: parts.features,
@@ -471,11 +468,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     // Uploads a picture as the user, and returns its file ID.
     upload: async (name: string) => {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
-      const made = await act('files.upload', { name, mediaType: 'image/png', bytes: bytes.length });
+      const made = await act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
 
       const fileID = z.object({ file: z.string() }).parse(made).file;
 
-      await parts.filing.web.writeUpload(fileID, bytes);
+      await parts.filing.web.writeUpload(fileID, { name, bytes });
 
       return fileID;
     },

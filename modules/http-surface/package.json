@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/http-surface",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/contract": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@orpc/server": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@orpc/client": "catalog:",
+    "@zgeoff/testing": "catalog:"
+  }
+}

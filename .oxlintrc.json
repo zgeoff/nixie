@@ -15,7 +15,9 @@
     "libs/design-system/build/**",
     "libs/design-system/src/generated/**",
     "libs/styled-system/src/generated/**",
-    "migration/v1-comparison/recorder/**"
+    "migration/v1-comparison/recorder/**",
+    // another project's list of patterns, as data
+    "modules/secrets/src/scan/public-rules.generated.ts"
   ],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
@@ -49,6 +51,7 @@
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "cel": ["modules/rules/**"],
+          "key-shapes": ["modules/secrets/src/scan/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
@@ -60,13 +63,13 @@
           "module": ["modules/**"],
           // the packages that scripts/boundaries/reserved-kinds.ts names as core
           "core": [
-            "modules/{agent,events,files,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+            "modules/{agent,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
           ],
           "storage": ["modules/storage{,/**}"],
           "events": ["modules/events{,/**}"],
           "kernel": ["modules/kernel{,/**}"],
           "core-service": [
-            "modules/{files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
+            "modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}{,/**}"
           ],
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
@@ -74,11 +77,13 @@
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
           "client": ["apps/web{,/**}"],
-          "distribution": ["apps/nixie{,/**}"],
+          "distribution": ["apps/{nixie,small}{,/**}"],
+          // the entry that a distribution's web client starts from, with the list of its pages
+          "web-entry": ["apps/{nixie,small}/web/**"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
-          // only a relative import resolves to a file under src/
-          "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**"]
+          // only a relative import resolves to a file under src/ or web/
+          "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**", "apps/*/web/**"]
         },
         "edges": [
           {
@@ -179,7 +184,16 @@
             "from": ["distribution"],
             "allow": ["module", "lib", "adapter"],
             "allowWithin": "*/*",
-            "reason": "a distribution wires modules and adapters together, and never depends on a client or the migration"
+            "ignore": ["apps/*/web/**"],
+            "reason": "a distribution wires modules and adapters together, and only its web entry imports the client; it never depends on the migration or another distribution, so move what two distributions need to a package"
+          },
+          {
+            "name": "web-entry",
+            "from": ["web-entry"],
+            "allow": ["client", "lib"],
+            "allowWithin": "*/*/*",
+            "ignore": ["**/*.test.ts", "**/*.test.tsx"],
+            "reason": "a web entry runs in the browser, so it lists the client's pages and reaches nixie only through the contract"
           },
           {
             "name": "migration",
@@ -238,6 +252,12 @@
             "modules": ["@marcbachmann/cel-js"],
             "allow": ["cel"],
             "reason": "only modules/rules evaluates CEL; take a ruling through the policy the rules feature builds"
+          },
+          {
+            "name": "key-shapes",
+            "modules": ["re2js"],
+            "allow": ["key-shapes"],
+            "reason": "only the scan in modules/secrets runs the shapes of keys, so its engine can change; call scanText of the secrets service"
           },
           {
             "name": "cipher",
@@ -314,6 +334,22 @@
       "rules": { "nixie/no-lib-state": "error" }
     },
     {
+      // A package writes each line to the log it is given, which holds no words and no secret.
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+      "rules": { "no-console": "error" }
+    },
+    {
+      // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
+      "files": [
+        "apps/{nixie,small}/src/main.ts",
+        "apps/nixie/src/image/run-{image,preview}-check.ts",
+        "migration/v1-comparison/src/recording/run-v1-recording.ts",
+        "**/*.test.ts",
+        "**/test-utils/**"
+      ],
+      "rules": { "no-console": "off" }
+    },
+    {
       // The distribution's start chooses each adapter, the clock and the ID source. A process
       // entry file is its own composition root. The web client is left out, because a browser
       // makes its own clientActionID.
@@ -345,9 +381,27 @@
                 "movedBy": "the end of the core",
                 "files": [
                   "apps/nixie/src/release/write-release-bundle.ts",
-                  "apps/nixie/src/transport/operation-types/read-nixie-listings.ts"
+                  "apps/nixie/src/operation-types/read-nixie-listings.ts"
                 ]
               }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The small distribution's entry point chooses its clock and ID source, its install and start
+      // open the store, and its commands open and call the host socket.
+      "files": ["apps/small/src/**"],
+      "rules": {
+        "nixie/choose-in-start": [
+          "error",
+          {
+            "allow": [
+              "apps/small/src/main.ts",
+              "apps/small/src/run-small-command.ts",
+              "apps/small/src/install-small.ts",
+              "apps/small/src/start-small.ts"
             ]
           }
         ]
@@ -360,14 +414,37 @@
       "rules": { "nixie/no-v1-names": "off" }
     },
     {
-      // decodes and encodes a picture held in memory, and never reads or writes a file
-      "files": ["modules/files/src/pictures/fit-picture.ts"],
+      // each decodes or encodes a picture held in memory, and never reads or writes a file
+      "files": [
+        "modules/files/src/pictures/cut-picture.ts",
+        "modules/files/src/pictures/encode-thumbnail.ts",
+        "modules/files/src/pictures/fit-picture.ts",
+        "modules/files/src/pictures/probe-is-picture.ts",
+        "modules/files/src/pictures/read-fitting-upload.ts"
+      ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
+    },
+    {
+      // the build of the small distribution reaches no file, process or network
+      "files": ["apps/small/src/{build-small,decide}.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "the build reaches nothing outside; open files and connections in start-small.ts, and pass them in"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // printed by bun run contract:operations, one entry per operation, so its length follows the
       // features a distribution wires
-      "files": ["libs/contract/src/generated/**"],
+      "files": ["apps/nixie/web/operations.ts"],
       "rules": { "max-lines": "off" }
     },
     {

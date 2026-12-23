@@ -1,45 +1,32 @@
 import { renameSync } from 'node:fs';
-import { createFolderStorage } from '@heynixie/files';
-import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
+import { readSocketPath, requestOperatorCode } from '@heynixie/local-server';
+import { createLog, toErrorFields } from '@heynixie/logger';
 import {
   COPY_FILES,
+  checkDataFile,
   openSqliteStore,
   openWriterLock,
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
-import { systemClock } from '@zgeoff/std';
+import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
-import { writeBackup } from './backup/write-backup.ts';
 import { writeMissingFiles } from './backup/write-missing-files.ts';
-import { parseNixieEnv } from './config/parse-nixie-env.ts';
+import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
-import { openNodeFolder } from './files/open-node-folder.ts';
 import { HOST_BACKUP_TIMEOUT_MS, HOST_EXPORT_TIMEOUT_MS } from './host/constants.ts';
-import type { BackupAnswer } from './host/host-contract.ts';
-import { requestOperatorCode } from './host/request-operator-code.ts';
-import { serveHostSocket } from './host/serve-host-socket.ts';
-import type { HostSocket } from './host/serve-host-socket.ts';
-import { makePreviewRelay } from './loop/make-preview-relay.ts';
-import { readOutage } from './outage/read-outage.ts';
-import { startHeartbeat } from './outage/start-heartbeat.ts';
-import { openStartingServer } from './serve/open-starting-server.ts';
-import type { NixieWorkerFailure } from './start/build-nixie.ts';
 import { checkNixieEncoder } from './start/check-nixie-encoder.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
-import { openCopiedHost } from './start/open-copied-host.ts';
-import type { NixieHost } from './start/open-nixie-host.ts';
-import { openNixieModel } from './start/open-nixie-model.ts';
+import { makePlainLog } from './start/make-plain-log.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
-import { openNixieStore } from './start/open-nixie-store.ts';
-import { pickNixieEncoder } from './start/pick-nixie-encoder.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
 import type { NixieSettings } from './start/pick-nixie-settings.ts';
+import { runNixieStart } from './start/run-nixie-start.ts';
 import type { NixieStartDeps } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 import type { NixieEnv } from './types.ts';
@@ -62,19 +49,44 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 const usage =
   'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
+const COMMANDS = [
+  'install',
+  'start',
+  'enrol-code',
+  'check-encoder',
+  'backup',
+  'restore',
+  'export',
+] as const;
+
+// These go on past a refused setting, because you may need them to get back in.
+const LENIENT_COMMANDS = ['enrol-code', 'check-encoder'] as const;
+
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
   const [command, ...args] = io.argv;
   const takesFlags = command === 'backup' || command === 'restore' || command === 'export';
 
-  if (command === undefined || (args.length > 0 && !takesFlags)) {
+  if (command === undefined || !isOneOf(command, COMMANDS) || (args.length > 0 && !takesFlags)) {
     io.print(usage);
 
     return 2;
   }
 
-  const settings = parseNixieEnv(io.env);
+  const read = readNixieSettings(io.env);
+
+  if (read.kind === 'refused') {
+    for (const line of read.lines) {
+      io.print(line);
+    }
+
+    if (!isOneOf(command, LENIENT_COMMANDS)) {
+      return 1;
+    }
+  }
+
+  const settings = read.settings;
 
   if (command === 'backup' || command === 'restore') {
     const parsed = parseCopyArgs(command, args);
@@ -136,12 +148,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return printOperatorCode(io, readSocketPath(dataPath));
   }
 
-  if (command !== 'install' && command !== 'start') {
-    io.print(usage);
-
-    return 2;
-  }
-
   const picked = pickNixieSettings(settings, command);
 
   if (picked.kind === 'usage') {
@@ -160,19 +166,31 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   const clock = io.clock ?? systemClock;
 
-  const deps: NixieStartDeps = {
-    clock,
-    ids: systemIDs,
-    onCommitHookError: (error) => {
-      io.print(`warning: a commit hook failed: ${String(error)}`);
+  if (command === 'install') {
+    return runInstall(io, picked.settings, { clock, ids: systemIDs, log: makePlainLog(io.print) });
+  }
+
+  const log = createLog({
+    // print ends each line itself.
+    write: (text) => {
+      io.print(text.trimEnd());
     },
-  };
+    clock,
+    level: settings.NIXIE_LOG_LEVEL ?? 'info',
+  });
 
-  const exitCode = await (command === 'install'
-    ? runInstall(io, picked.settings, deps)
-    : runStart(io, { ...picked.settings, webDir: settings.NIXIE_WEB_DIR ?? null }, deps));
+  const webDir = settings.NIXIE_WEB_DIR ?? null;
 
-  return exitCode;
+  try {
+    const deps = { clock, ids: systemIDs, log };
+
+    return await runNixieStart(io, { ...picked.settings, webDir }, deps);
+  } catch (error) {
+    // Left to the runtime, it would print the error's message.
+    log('nixie.failed', { ...toErrorFields(error) }, 'error');
+
+    return 1;
+  }
 }
 
 interface CopyPaths {
@@ -205,12 +223,8 @@ function runCopyCommand(
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
-      openStore: (path) =>
-        openSqliteStore(path, {
-          onCommitHookError: (error) => {
-            io.print(`warning: a commit hook failed: ${String(error)}`);
-          },
-        }),
+      checkFile: checkDataFile,
+      openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
     });
   }
 
@@ -220,6 +234,7 @@ function runCopyCommand(
     filesDir: paths.filesDir,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
+    log: makePlainLog(io.print),
     clock,
     ids: systemIDs,
     openLock: openWriterLock,
@@ -230,11 +245,6 @@ function runCopyCommand(
     writeMissingFiles,
     moveStore: renameSync,
   });
-}
-
-// The running host's socket for the operator's commands, beside the store it holds.
-function readSocketPath(dataPath: string): string {
-  return `${dataPath}.host.sock`;
 }
 
 // The operator's way to enrol a device: it works while other devices are signed in, so an owner
@@ -277,207 +287,4 @@ async function runInstall(
   io.print(`installed ${settings.dataPath}`);
 
   return 0;
-}
-
-async function runStart(
-  io: CommandIO,
-  settings: NixieSettings & { readonly webDir: string | null },
-  deps: NixieStartDeps,
-): Promise<number> {
-  // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
-  const opened = await openNixieStore(settings, deps);
-
-  if (opened.kind === 'refused') {
-    io.print(`refused ${opened.reason}: ${opened.detail}`);
-
-    return 1;
-  }
-
-  const started = await openModel(io, settings);
-
-  if (started.kind === 'failed') {
-    await opened.store.close();
-
-    io.print(
-      `refused model: ${started.error}; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model`,
-    );
-
-    return 1;
-  }
-
-  const encoder = pickNixieEncoder(settings.encoderDir);
-  const previews = makePreviewRelay();
-
-  const served =
-    settings.serve === null
-      ? null
-      : openStartingServer(settings.serve, {
-          clock: io.clock ?? systemClock,
-          print: io.print,
-          previews,
-        });
-
-  if (served?.kind === 'failed') {
-    await opened.store.close();
-
-    io.print(`start failed at serve: ${served.error}`);
-
-    return 1;
-  }
-
-  const printWorkerFailure = makeWorkerWarnings(io.print);
-  const alivePath = `${settings.dataPath}.alive`;
-
-  const outage = await readOutage(alivePath, deps.clock.now());
-
-  const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
-    ...deps,
-    deniedRanges: settings.deniedRanges,
-    ...(outage === null ? {} : { outage }),
-    onUpdate: previews.writeUpdate,
-    onWorkerFailure: printWorkerFailure,
-    ...started.model,
-    ...(encoder === null ? {} : { encoder }),
-    ...(settings.filesDir === null
-      ? {}
-      : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
-  }).catch(async (error: unknown) => {
-    await served?.server.stop();
-
-    throw error;
-  });
-
-  if (hosted.kind === 'refused') {
-    await served?.server.stop();
-
-    io.print(`refused ${hosted.reason}: ${hosted.detail}`);
-
-    return 1;
-  }
-
-  const nixie = hosted.nixie;
-  const socketPath = readSocketPath(settings.dataPath);
-
-  // A backup copies the store this start holds, and holds its writes while it copies.
-  const backup = async (folder: string) => {
-    const written = await writeBackup(opened.store, {
-      folder,
-      dataPath: settings.dataPath,
-      filesDir: settings.filesDir,
-      rootKeyPath: settings.rootKeyPath,
-      clock: deps.clock,
-      ids: deps.ids,
-      writeCopy: writeStoreCopy,
-    });
-
-    if (written.kind === 'written') {
-      io.print(`backed up into ${folder}, holding writes for ${String(written.copyMs)} ms`);
-    }
-
-    return written;
-  };
-
-  const socket = openHostSocket(nixie, backup, socketPath);
-
-  if (socket.kind === 'failed') {
-    await served?.server.stop();
-    await nixie.stop();
-
-    io.print(`start failed at host-socket: ${socket.error}`);
-
-    return 1;
-  }
-
-  const stopHeartbeat = startHeartbeat({
-    path: alivePath,
-    clock: deps.clock,
-    onError: (error) => {
-      io.print(
-        `warning: could not write when nixie was last alive to ${alivePath}: ${String(error)}`,
-      );
-    },
-  });
-
-  served?.attach(nixie);
-  io.print(`running ${settings.dataPath}`);
-
-  if (served !== null) {
-    io.print(`serving ${served.server.url}`);
-  }
-
-  await io.stopRequested;
-  await stopHeartbeat();
-
-  await served?.server.stop();
-  await socket.socket.stop();
-
-  const report = await nixie.stop();
-
-  for (const error of report.errors) {
-    io.print(`stop error: ${error}`);
-  }
-
-  for (const abandoned of report.abandoned) {
-    io.print(`stop abandoned: ${abandoned}`);
-  }
-
-  io.print('stopped');
-
-  return report.errors.length === 0 && report.abandoned.length === 0 ? 0 : 1;
-}
-
-type Opened<T> =
-  | ({ readonly kind: 'open' } & T)
-  | { readonly kind: 'failed'; readonly error: string };
-
-// Opens the model from its settings, or none when no model is set. Its failure is the operator's to
-// fix in the settings or their files, so it comes back as a value with the error's message.
-async function openModel(
-  io: CommandIO,
-  settings: NixieSettings,
-): Promise<Opened<{ model: Awaited<ReturnType<typeof openNixieModel>> }>> {
-  if (settings.model === null) {
-    return { kind: 'open', model: {} };
-  }
-
-  try {
-    const model = await openNixieModel(settings.model, {
-      openRuntime: io.openRuntime,
-      readGuestScript: io.readGuestScript,
-      send: io.fetch,
-    });
-
-    return { kind: 'open', model };
-  } catch (error) {
-    return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-// The worker that waits for the sandbox host may try for days, so each of its reasons prints once.
-function makeWorkerWarnings(print: CommandIO['print']): (failure: NixieWorkerFailure) => void {
-  const printedReasons = new Set<string>();
-
-  return (failure) => {
-    if (failure.worker === SANDBOX_HOST_WORKER) {
-      if (printedReasons.has(failure.reason)) {
-        return;
-      }
-
-      printedReasons.add(failure.reason);
-    }
-
-    print(`worker warning: ${failure.worker}: ${failure.reason}`);
-  };
-}
-
-function openHostSocket(
-  nixie: NixieHost,
-  backup: (folder: string) => Promise<BackupAnswer>,
-  socketPath: string,
-): Opened<{ socket: HostSocket }> {
-  try {
-    return { kind: 'open', socket: serveHostSocket(nixie.hostCommands, backup, socketPath) };
-  } catch (error) {
-    return { kind: 'failed', error: `${socketPath}: ${String(error)}` };
-  }
 }

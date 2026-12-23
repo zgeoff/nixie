@@ -22,14 +22,65 @@ test.each([
 });
 
 test.each([
-  ['a type of the kernel', 'kernel.action', new Set(['tasks.run'])],
-  ['a type that something installed has', 'tasks.run', new Set(['tasks.run'])],
-  ['any type when nobody said which types there are', 'tasks.jbo', null],
-])('it never flags %s in a cause', (_type, cause, causeTypes) => {
+  ['a type of the kernel', 'kernel.action'],
+  ['a type that a feature has', 'tasks.run'],
+])('it never flags %s in a cause', (_type, cause) => {
   const issues = collectRuleIssues(
     { name: 'no night jobs', ruling: 'deny', cause: [cause] },
-    { effects: new Set(), placeLists: new Set(), causeTypes },
+    {
+      effects: new Set(),
+      placeLists: new Set(),
+      causeTypes: new Set(['kernel.action', 'tasks.run']),
+    },
   );
 
   expect(issues).toStrictEqual([]);
+});
+
+test('it flags a host with a scheme, a port or a path, and never one that is an address', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'no trackers',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['tracker.example:8443', '[2001:db8::7]', 'shop.example'] },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the host tracker.example:8443, and a host has no scheme, port or path, so that name matches no place',
+  ]);
+});
+
+test('it flags an origin with a path or no scheme, and never a pattern, a list or a usual port', () => {
+  const issues = collectRuleIssues(
+    {
+      name: 'the lamp at home',
+      ruling: 'allow',
+      impact: {
+        destinations: [
+          {
+            kind: 'origin',
+            in: [
+              'https://shop.example/pay',
+              'shop.example:8443',
+              'https://Shop.example:443',
+              'https://*.shop.example:8443',
+              '@known',
+            ],
+          },
+        ],
+      },
+    },
+    { effects: new Set(), placeLists: new Set(['@known']), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the origin https://shop.example/pay, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
+    'it names the origin shop.example:8443, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact',
+  ]);
 });

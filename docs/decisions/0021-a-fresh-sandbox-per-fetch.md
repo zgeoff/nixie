@@ -3,6 +3,7 @@
 - Date: 2026-10-22
 - Decided by: the user
 - Status: decided
+- Not built yet: [Web search and fetch](../design/features/web-search-and-fetch.md)
 
 ## Decision
 

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
+import type { ScrubPayload, StopOptions } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -21,12 +22,12 @@ import type { V1NotebookSource } from './types';
 import { v1Notebook } from './v1-notebook';
 
 async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
-  const hosts: { readonly stop: () => Promise<unknown> }[] = [];
+  const hosts: { readonly stop: (options: StopOptions) => Promise<unknown> }[] = [];
 
   // Registered before the store's own close, so each host stops before the store closes.
   onTestFinished(async () => {
     for (const host of hosts) {
-      await host.stop();
+      await host.stop({ graceMs: 0 });
     }
   });
 
@@ -66,8 +67,11 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     capabilities: buildTestCapabilities(features),
     policy: allowAll,
     policyTimeoutMs: 5000,
+    whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
+    outbox: () => Promise.resolve({ kind: 'delivered' as const }),
+    log: () => {},
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.

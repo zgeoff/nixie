@@ -26,6 +26,7 @@ interface SendFact {
 
   // What the send's outcome event says. An event from before the field says nothing, so it is false.
   readonly mayHaveGone: boolean;
+  readonly tooLate: boolean;
 }
 
 export interface ActionRecordFacts {
@@ -73,6 +74,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
       sendID: send.sendID,
       outcome: pickSendOutcome(send.state),
       ...(send.mayHaveGone ? { mayHaveGone: true } : {}),
+      ...(send.tooLate ? { tooLate: true } : {}),
       sources: [],
     })),
   };
@@ -104,7 +106,7 @@ function pickResultKind(state: ActionState): ActionRecord['result'] {
 
 function pickSendOutcome(state: SendState): ActionRecord['sends'][number]['outcome'] {
   return match(state)
-    .with('queued', 'waiting-answer', 'attempting', () => 'pending' as const)
+    .with('queued', 'waiting-answer', 'attempting', 'working', () => 'pending' as const)
     .with('unknown', 'done', 'failed', 'abandoned', (settled) => settled)
     .exhaustive();
 }

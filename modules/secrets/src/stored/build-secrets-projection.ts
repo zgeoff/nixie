@@ -20,7 +20,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-secrets`,
-    version: '1',
+    version: 1,
     kinds: [kinds.stored, kinds.renewal],
 
     reset: async (db) => {

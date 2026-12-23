@@ -93,13 +93,18 @@ test('it saves the rule as it came, beside the approval', async () => {
     expect(ctx.calls.filter((call) => call.operation !== 'kernel.actors')).toStrictEqual([
       {
         operation: 'kernel.answer',
+        clientActionID: expect.any(String),
         input: {
           questionID: 'question-1',
           choice: 'approve',
           seenDescriptionVersion: 'version-1',
         },
       },
-      { operation: 'rules.change', input: { kind: 'write', body: rule } },
+      {
+        operation: 'rules.change',
+        clientActionID: expect.any(String),
+        input: { kind: 'write', body: rule },
+      },
     ]);
   });
 });
@@ -314,4 +319,39 @@ test('it turns every button of the card off while the page catches up, and still
   ]);
 
   expect(rendered.getByLabelText(/^Note/u)).toBeEnabled();
+});
+
+test('it says why nixie lost track of a send, and what each check found when', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'unknown-send',
+          sendID: 'send-1',
+          attempts: 2,
+          why: 'probe-unknown',
+          probes: [
+            { found: 'missing', atMs: 1_800_000_000_000 },
+            { found: 'unknown', atMs: 1_800_000_600_000 },
+          ],
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const checks = rendered.getByRole('list', { name: 'Checks' });
+
+  expect(rendered.container).toHaveTextContent(
+    'Whether this went through is unknown after 2 tries: nixie checked, and could not tell.',
+  );
+
+  expect(checks).toHaveTextContent(
+    /^nixie checked at .+: it had not gone through\.nixie checked at .+: nixie could not tell\.$/u,
+  );
 });

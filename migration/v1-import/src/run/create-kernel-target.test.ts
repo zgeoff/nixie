@@ -59,7 +59,7 @@ async function setupTest() {
     const stopping: { done: Promise<unknown> | null } = { done: null };
 
     const stop = () => {
-      stopping.done ??= started.host.stop();
+      stopping.done ??= started.host.stop({ graceMs: 0 });
 
       return stopping.done;
     };

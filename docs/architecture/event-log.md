@@ -95,6 +95,12 @@ A projection lists the kinds it reads, and the log calls its `apply` for each ne
 kinds in the same transaction. Make a projection give the same rows for the same events: read only
 the event and the projection's own tables, never the clock or randomness.
 
+The log keeps events for good, so a release reads events that much older releases wrote. Give each
+kind one parser that takes every shape the kind ever had, and call it from the projection and from
+every other read of the kind. Build it on `parseStored`, whose error names the kind and the field
+that doesn't fit, so a refused start can name both. Before you change what a kind stores, read
+[the rules for changing a shape](../design/core/stored-shapes.md#changing-a-shape).
+
 `forget` runs when an event is erased, when an erased record is imported, and during a rebuild for
 each erased event, in `seq` order. Live and rebuilt rows must match. Write `forget` to leave the
 rows that `apply` followed by `forget` would leave at the erased event's place in `seq` order, using
@@ -105,10 +111,12 @@ projection that keeps one row per key can compare the `seq` it stored with the e
 
 At start, `log.syncProjections(tx)` resets and replays each projection whose version is new or
 changed, or that missed an event while it was not installed, each in its own savepoint. It records
-the version and the kinds each projection lists in `events_projections`. Change a projection's
-`version` whenever its kinds, its `apply` or its tables change. The kernel registers each feature's
-projections with `buildOwnedProjections(owner, projections)`, so each one writes only its owner's
-tables.
+the version and the kinds each projection lists in `events_projections`. A version is a whole
+number. Raise it whenever the projection's kinds, its `apply` or its tables change, and never lower
+it: a start refuses a store that holds a higher version than its own, because a newer release wrote
+it. Before the start runs a migration, or rebuilds a projection whose recorded version differs, it
+copies the store. The kernel registers each feature's projections with
+`buildOwnedProjections(owner, projections)`, so each one writes only its owner's tables.
 
 An in-memory projection keeps its state outside the store, and sees only committed events. At start,
 call `log.replayInMemory(tx)` once. After that commits, the log feeds each in-memory projection
@@ -136,6 +144,12 @@ and `read` throw on a damaged record.
 
 The envelope stays unsealed and survives erasure, so keep user text out of it too, as
 [What an event holds](#what-an-event-holds) says.
+
+Most of the time to keep one action goes to its statements, because each is a round trip to the
+worker thread. The rest goes to waking the worker loops and to the disk confirming the commit. To
+make it faster, send fewer statements. Keep `synchronous = full`, because the record that a send
+began must survive a power cut. Keep the worker thread, because a long query would otherwise stop
+everything else.
 
 ## Derived attachments
 

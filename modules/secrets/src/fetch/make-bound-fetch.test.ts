@@ -208,6 +208,43 @@ test('it scrubs the secret from the reply status, headers and body', async () =>
   });
 });
 
+test('it scrubs a secret with a letter outside ASCII from a reply header', async () => {
+  // a header reads each byte of its text as one character
+  const echoed = Buffer.from('grün-garden-key').toString('latin1');
+
+  const ctx = setupTest([new Response('ok', { headers: { 'x-echo': echoed } })], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  expect(reply.headers.get('x-echo')).toBe('[secret removed]');
+});
+
+test.each([
+  { name: 'as text', echoed: 'grün-garden-key' },
+  {
+    name: 'with each byte as one character',
+    echoed: Buffer.from('grün-garden-key').toString('latin1'),
+  },
+])('it scrubs a secret with a letter outside ASCII from the reply status, $name', async (row) => {
+  const ctx = setupTest([new Response('ok', { statusText: row.echoed })], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  expect(reply.statusText).toBe('[secret removed]');
+});
+
 test('it scrubs the secret from each event of a stream', async () => {
   const ctx = setupTest([
     new Response('event: a\ndata: garden-secret-value\n\nevent: b\ndata: plain\n\n', {
@@ -311,6 +348,24 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
   await expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
+test('it scrubs a secret from an error that quotes a header, with each byte as one character', async () => {
+  const quoted = Buffer.from('grün-garden-key').toString('latin1');
+
+  const failing = new ReadableStream({ pull: () => Promise.reject(new Error(`bad ${quoted}`)) });
+
+  const ctx = setupTest([new Response(failing)], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  await expect(reply.text()).rejects.toThrowWithMessage(Error, 'bad [secret removed]');
+});
+
 test('it scrubs the secret from an error the reply body fails with', async () => {
   const ctx = setupTest([
     new Response(
@@ -322,12 +377,14 @@ test('it scrubs the secret from an error the reply body fails with', async () =>
     ),
   ]);
 
-  const sent = ctx.boundFetch('https://model.test/v1/messages', {
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': 'nixie-stand-in' },
   });
 
-  await expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
+  const reading = reply.text();
+
+  await expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
 test('it scrubs the secret from an error an event stream fails with after the reply returned', async () => {
@@ -467,4 +524,46 @@ test('it scrubs a secret that arrives split across two chunks of a stream', asyn
   const text = await reply.text();
 
   expect(text).toBe('data: [secret removed]\n\n');
+});
+
+test('it scrubs a secret of 4 characters from the reply to its own request', async () => {
+  const ctx = setupTest([new Response('bad key pea7')]);
+
+  ctx.held.read = { kind: 'present', value: 'pea7' };
+
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  const text = await reply.text();
+
+  expect(text).toBe('bad key [secret removed]');
+});
+
+test('it sends a refused request once alone when nothing renews its secret', async () => {
+  const ctx = setupTest([new Response('denied', { status: 401 }), new Response('{}')]);
+
+  const reply = await ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  expect({ status: reply.status, requests: ctx.recorded.requests.length }).toStrictEqual({
+    status: 401,
+    requests: 1,
+  });
+});
+
+test('it says why it has no secret to send', async () => {
+  const ctx = setupTest([]);
+
+  ctx.held.read = { kind: 'missing' };
+
+  const sent = ctx.boundFetch('https://model.test/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': 'nixie-stand-in' },
+  });
+
+  await expect(sent).rejects.toMatchObject({ why: 'missing', canClear: false });
 });

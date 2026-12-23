@@ -1,44 +1,83 @@
-import type { SecretScrub } from '../types.ts';
+import type { CardPart, SecretScrub } from '../types.ts';
 import { buildValueForms } from './build-value-forms.ts';
-import type { ValueForm } from './build-value-forms.ts';
+import { PLAIN_MARK } from './constants.ts';
 import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
 import { resolvePatternSet } from './resolve-pattern-set.ts';
+import { scrubBytes } from './scrub-bytes.ts';
 import { scrubText } from './scrub-text.ts';
+import type { ValueForm } from './types.ts';
+
+// A mark that a later add may name.
+interface KnownMark {
+  text: string;
+}
+
+const NONE: ReadonlySet<string> = new Set();
 
 // One per host. Each use adds the value it reads, and the distribution passes every result and
-// reply through it. A value stays known after it rotates, so an old copy is still scrubbed.
-export function createSecretScrub(): SecretScrub {
-  const values = new Set<string>();
+// reply through it. A value stays known after it rotates, so an old copy is still scrubbed. The
+// distribution's own secrets are read from alsoKnown at each scrub, so one it adds later counts too.
+export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): SecretScrub {
+  const values = new Map<string, KnownMark>();
 
   // apart from the values, because a code's form differs from the form of the same digits
-  const codes = new Set<string>();
+  const codes = new Map<string, KnownMark>();
 
   // one list that only grows, so each scrub compiles only the forms added since the last
   const forms: ValueForm[] = [];
 
   const held = new Map<symbol, readonly ValueForm[]>();
 
+  const readFrom = { size: 0 };
+
+  const add: SecretScrub['add'] = (value, known = {}) => {
+    const isCode = known.cardPart === 'security-code';
+
+    // a card's number and expiry take the forms of any other value
+    if (value === '' || (!isCode && isTooShortToScrub(value))) {
+      return;
+    }
+
+    const listed = isCode ? codes : values;
+    const mark = listed.get(value);
+
+    if (mark !== undefined) {
+      mark.text = known.mark ?? mark.text;
+
+      return;
+    }
+
+    const owner = known.sameAs === undefined ? undefined : values.get(known.sameAs);
+    const added = { text: known.mark ?? owner?.text ?? PLAIN_MARK.text };
+
+    listed.set(value, added);
+
+    const cardPart = isCode ? known.cardPart : undefined;
+
+    forms.push(...buildValueForms(value, cardPart, added));
+  };
+
+  const addAlsoKnown = (): void => {
+    if (alsoKnown.size === readFrom.size) {
+      return;
+    }
+
+    for (const value of alsoKnown) {
+      add(value);
+    }
+
+    readFrom.size = alsoKnown.size;
+  };
+
+  const buildForms = (value: string, cardPart?: CardPart): readonly ValueForm[] => {
+    const listed = cardPart === 'security-code' ? codes : values;
+
+    return buildValueForms(value, cardPart, listed.get(value));
+  };
+
   return {
-    add: (value, cardPart) => {
-      if (cardPart === 'security-code') {
-        if (value === '' || codes.has(value)) {
-          return;
-        }
-
-        codes.add(value);
-        forms.push(...buildValueForms(value, cardPart));
-
-        return;
-      }
-
-      // a card's number and expiry take the forms of any other value
-      if (isTooShortToScrub(value) || values.has(value)) {
-        return;
-      }
-
-      values.add(value);
-      forms.push(...buildValueForms(value));
-    },
+    add,
+    buildForms,
     hold: (value, cardPart) => {
       if (value === '' || isTooShortToScrub(value, cardPart)) {
         return () => {};
@@ -46,13 +85,15 @@ export function createSecretScrub(): SecretScrub {
 
       const id = Symbol('held');
 
-      held.set(id, buildValueForms(value, cardPart));
+      held.set(id, buildForms(value, cardPart));
 
       return () => {
         held.delete(id);
       };
     },
     scrubText: (text) => {
+      addAlsoKnown();
+
       let scrubbed = scrubText(text, forms);
 
       for (const heldForms of held.values()) {
@@ -61,7 +102,20 @@ export function createSecretScrub(): SecretScrub {
 
       return scrubbed;
     },
+    scrubBytes: (bytes) => {
+      addAlsoKnown();
+
+      let scrubbed = scrubBytes(bytes, forms);
+
+      for (const heldForms of held.values()) {
+        scrubbed = scrubBytes(scrubbed, heldForms);
+      }
+
+      return scrubbed;
+    },
     prepare: () => {
+      addAlsoKnown();
+
       // the engine compiles a pattern on its first run, whatever the text
       for (const group of resolvePatternSet(forms).groups) {
         group.any.lastIndex = 0;

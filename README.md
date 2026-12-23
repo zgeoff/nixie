@@ -26,10 +26,12 @@ leaks, secrets and breaking changes.
 - Find core packages and features in `modules/`, pure libraries in `libs/`, and adapters in
   `adapters/`.
 - Find the `nixie` distribution, which wires the packages together, and the web client in `apps/`.
+- Find what runs inside a sandbox in `guests/`.
 - Find the offline import from v1 in `migration/`.
 - Find the recipe that builds a preview of one pull request in `preview/`.
 - Find repo tooling in `scripts/`, verification tools in `verify/` and documentation in `docs/`.
 
 ## Documentation
 
-Find the architecture and the decisions in the [documentation index](./docs/README.md).
+Find the architecture, the designs for what isn't built yet and the decisions in the
+[documentation index](./docs/README.md).

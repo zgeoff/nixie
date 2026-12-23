@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { LISTED_ACTORS, buildNixieFeatures, startNixieHost, systemIDs } from '@heynixie/nixie';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -58,9 +59,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         clock,
         ids: systemIDs,
         model,
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       },
     );
 
@@ -72,7 +71,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   let nixie = await startNixie();
 
   onTestFinished(async () => {
-    await nixie.stop();
+    await nixie.stop({ graceMs: 0 });
   });
 
   const listAssistantReminders = () =>
@@ -93,7 +92,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
     // Stops nixie and starts the same store again.
     restart: async () => {
-      await nixie.stop();
+      await nixie.stop({ graceMs: 0 });
 
       nixie = await startNixie();
     },
@@ -1056,7 +1055,7 @@ test("it runs the held task metered, after a restart, once prices are set, and s
   // One answer of 3,000,000 input tokens at $1 a million costs $3, past the $2 v1 limit.
   ctx.scripted.push({
     when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-    calls: [{ name: 'time_now', input: {} }],
+    toolUses: [{ name: 'time_now', input: {} }],
     usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
   });
 
@@ -1224,6 +1223,7 @@ test.each([
     'deny' as const,
     'read',
     [
+      'files.look',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1242,6 +1242,7 @@ test.each([
     'allow' as const,
     'read',
     [
+      'files.look',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1561,6 +1562,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.list',
     'devices.revoke',
     'devices.sign-out',
+    'files.list',
     'files.open',
     'files.upload',
     'instructions.change',
@@ -1686,7 +1688,7 @@ test("it lets each run of a converted task open the files of the task's v1 runs"
 
   ctx.scripted.push(
     {
-      calls: [{ name: 'time_now', input: {} }],
+      toolUses: [{ name: 'time_now', input: {} }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
@@ -1731,7 +1733,7 @@ test('it still refuses an imported task the tool that a v1 deny naming its defin
   ctx.scripted.push(
     {
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-      calls: [{ name: 'time_now', input: {} }],
+      toolUses: [{ name: 'time_now', input: {} }],
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
     },
     {

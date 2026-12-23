@@ -6,10 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
-  },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
     "@orpc/client": "catalog:",

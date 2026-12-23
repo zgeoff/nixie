@@ -1,23 +1,32 @@
+import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { EVERYTHING, HOLD_CLEAR, HOLD_KINDS, LET_THROUGH_CLEAR } from './constants.ts';
+import {
+  EVERYTHING,
+  HOLD_CLEAR,
+  HOLD_KINDS,
+  LET_THROUGH_CLEAR,
+  RESTORED_CLEAR,
+  RESTORED_REASON,
+} from './constants.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
-  version: '2',
-  kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough],
+  version: 4,
+  kinds: [HOLD_KINDS.held, HOLD_KINDS.released, HOLD_KINDS.letThrough, HOLD_KINDS.restored],
   reset: async (db) => {
     await db.deleteFrom('kernel_holds').execute();
     await db.deleteFrom('kernel_let_through').execute();
     await db.deleteFrom('kernel_past_holds').execute();
+    await db.deleteFrom('kernel_restored_from').execute();
   },
   apply: async (db, event) => {
     await match(event.kind)
       .with(HOLD_KINDS.held, async () => {
-        const held = HOLD_CLEAR.parse(event.clear);
+        const held = parseStored(HOLD_KINDS.held, HOLD_CLEAR, event.clear);
 
         await db
           .insertInto('kernel_holds')
@@ -31,7 +40,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
           .execute();
       })
       .with(HOLD_KINDS.released, async () => {
-        const released = HOLD_CLEAR.parse(event.clear);
+        const released = parseStored(HOLD_KINDS.released, HOLD_CLEAR, event.clear);
 
         await writePastHold(db, event, released);
 
@@ -41,6 +50,10 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
           .where('subject_id', '=', released.subject.id)
           .where('reason', '=', released.reason)
           .execute();
+
+        if (released.subject.type === EVERYTHING.type && released.reason === RESTORED_REASON) {
+          await db.deleteFrom('kernel_restored_from').execute();
+        }
 
         const left = await db
           .selectFrom('kernel_holds')
@@ -54,12 +67,21 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
         }
       })
       .with(HOLD_KINDS.letThrough, async () => {
-        const through = LET_THROUGH_CLEAR.parse(event.clear);
+        const through = parseStored(HOLD_KINDS.letThrough, LET_THROUGH_CLEAR, event.clear);
 
         await db
           .insertInto('kernel_let_through')
           .values({ subject_type: through.subject.type, subject_id: through.subject.id })
           .onConflict((conflict) => conflict.doNothing())
+          .execute();
+      })
+      .with(HOLD_KINDS.restored, async () => {
+        // A copy restored over one that still waits takes its place.
+        await db.deleteFrom('kernel_restored_from').execute();
+
+        await db
+          .insertInto('kernel_restored_from')
+          .values({ copy_id: parseStored(HOLD_KINDS.restored, RESTORED_CLEAR, event.clear).copyID })
           .execute();
       })
       .otherwise(() => Promise.resolve());

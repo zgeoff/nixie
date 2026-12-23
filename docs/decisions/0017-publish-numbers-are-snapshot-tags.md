@@ -3,6 +3,7 @@
 - Date: 2026-11-13
 - Decided by: the designer
 - Status: decided
+- Not built yet: [Backup and health](../design/core/backup-and-health.md)
 
 ## Decision
 

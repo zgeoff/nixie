@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { createActions } from '../act/create-actions.ts';
 import type { KernelActions } from '../act/create-actions.ts';
+import { createActsInFlight } from '../act/create-acts-in-flight.ts';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { readActions } from '../act/read-actions.ts';
@@ -26,14 +27,16 @@ import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from '../transactions/build-kernel-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
+import { makeScrubbedLog } from '../transactions/make-scrubbed-log.ts';
 import type {
   Clock,
-  Deferred,
   Feature,
   IDSource,
+  Log,
   Outbox,
   Policy,
   ReadFileFacts,
+  ScrubPayload,
 } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
@@ -42,15 +45,18 @@ import { createInstalledOperations } from './create-installed-operations.ts';
 export interface KernelOpening {
   readonly store: Store;
   readonly log: EventLog;
+  readonly writeLine: Log;
   readonly keyRing: KeyRing;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
+  readonly scrubPayload: ScrubPayload;
   readonly failures: FailureRecorder;
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];
@@ -58,6 +64,9 @@ export interface KernelOpening {
   // The features that bring others, and the names none of those may take.
   readonly bringers: readonly Feature[];
   readonly taken: ReadonlySet<string>;
+
+  // The features and services this start has.
+  readonly installed: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wired: WiredRegistry;
@@ -86,14 +95,15 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed,
     bringers: opening.bringers,
     taken: new Set([...opening.taken, 'kernel']),
+    installed: new Set([...opening.installed, 'kernel']),
     owners,
   });
 
   const wakes = createCommitWakes();
 
   // Features, the kernel and ports all append through this one log, so each of their commits wakes
-  // the workers that opted in.
-  const log = wakes.watchLog(opening.log);
+  // the workers that opted in, and each payload is scrubbed.
+  const log = wakes.watchLog(makeScrubbedLog(opening.log, opening.scrubPayload));
 
   const enterWrite = (tx: WriteTransaction, actorID: string, nowMs: number): KernelWriteTx =>
     buildKernelWriteTx(tx, {
@@ -110,10 +120,13 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   const context: KernelContext = {
     store: opening.store,
     log,
+    writeLine: opening.writeLine,
     clock: opening.clock,
     ids: opening.ids,
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
+    whenUnknown: opening.whenUnknown,
+    fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,
@@ -127,7 +140,9 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     signal: opening.signal,
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
+    restored: { copyID: null },
     prepares: createPreparesInFlight(),
+    acts: createActsInFlight(),
     failures: opening.failures,
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>
@@ -199,12 +214,12 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
-    featureRead: (ktx, feature) =>
+    featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,
         buildTxScope(
           { env, log, ids: opening.ids },
-          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads: null, writes: null },
+          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads, writes: null },
         ),
       ),
   };

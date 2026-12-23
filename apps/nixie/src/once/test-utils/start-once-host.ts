@@ -14,6 +14,7 @@ import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -73,9 +74,7 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
   const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
@@ -93,12 +92,10 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
     roles: { owner: 'Owner' },
     features: [feature],
     policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
-    outbox: {
-      get: () => (_tx, notice) => {
-        plan.onNotice(notice);
+    outbox: (_tx, notice) => {
+      plan.onNotice(notice);
 
-        return Promise.resolve({ kind: 'delivered' });
-      },
+      return Promise.resolve({ kind: 'delivered' });
     },
   });
 
@@ -323,7 +320,7 @@ function buildPostFeature(plan: OnceHostPlan) {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: 1,
     kinds: ['post.note-written'],
     reset: async (db) => {
       await db.deleteFrom('post_notes').execute();

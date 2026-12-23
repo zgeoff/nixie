@@ -9,16 +9,12 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { Feature } from '../types.ts';
+import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
+import type { Feature, LogFields } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
-import type { WorkerFailure } from './start-worker-loops.ts';
 
 interface GardenTables {
   readonly garden_weedings: { weeding_id: string };
-}
-
-interface StartOptions {
-  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
 }
 
 function setupTest() {
@@ -39,7 +35,7 @@ function setupTest() {
 
   const weedings = kit.projection({
     name: 'weedings',
-    version: '1',
+    version: 1,
     kinds: ['garden.weeded'],
     reset: async (db) => {
       await db.deleteFrom('garden_weedings').execute();
@@ -69,10 +65,24 @@ function setupTest() {
 
   const clock = manualClock(0);
   const steps: string[] = [];
-  const failures: WorkerFailure[] = [];
+  const lines: LogFields[] = [];
 
-  const start = async (doWork: Work, options: StartOptions = {}) => {
-    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, work: doWork });
+  // The rounds of the test's worker that rejected.
+  const rounds = { failed: 0 };
+
+  const start = async (doWork: Work) => {
+    const weeder = kit.worker({
+      name: 'weeder',
+      everyMs: 60_000,
+      work: async (context) => {
+        try {
+          return await doWork(context);
+        } catch (error) {
+          rounds.failed += 1;
+          throw error;
+        }
+      },
+    });
 
     const garden = kit.feature({
       operations: { 'garden.count': count },
@@ -118,18 +128,16 @@ function setupTest() {
     const started = await startInstalledHost(closing, {
       ...opening,
       ...plan,
-      onWorkerFailure:
-        options.onWorkerFailure ??
-        ((failure) => {
-          failures.push(failure);
-        }),
+      log: (event, fields) => {
+        lines.push({ event, ...fields });
+      },
     });
 
     if (started.kind !== 'started') {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);
     }
 
-    onTestFinished(() => started.host.stop());
+    onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
     return {
       host: started.host,
@@ -181,7 +189,7 @@ function setupTest() {
     };
   };
 
-  return { clock, steps, failures, start };
+  return { clock, steps, lines, rounds, start };
 }
 
 test('#start starts one round of each worker at start', async () => {
@@ -224,24 +232,27 @@ test("#start starts a worker's next round once the clock passes its interval", a
   expect(atMs).toStrictEqual([0, 60_000]);
 });
 
-test("#start reports a worker's failing round and runs the worker again at its next interval", async () => {
+test('#start writes one line for a worker that keeps failing, and runs it again at its next interval', async () => {
   const ctx = setupTest();
 
   await ctx.start(() => Promise.reject(new Error('the hoe broke')));
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(1);
+    expect(ctx.rounds.failed).toBe(1);
   });
+
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(2);
+    expect(ctx.rounds.failed).toBe(2);
   });
 
-  expect(ctx.failures).toStrictEqual([
-    { worker: 'garden.weeder', reason: 'the hoe broke' },
-    { worker: 'garden.weeder', reason: 'the hoe broke' },
+  await waitForQuiet();
+
+  expect(ctx.lines).toStrictEqual([
+    { event: 'kernel.worker_failed', worker: 'garden.weeder', error: 'Error' },
   ]);
 });
 
@@ -251,20 +262,26 @@ test("#start logs a worker's first failure once, and once more as it starts to s
   const started = await ctx.start(() => Promise.reject(new Error('the hoe broke on turnip-7')));
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(1);
+    expect(ctx.rounds.failed).toBe(1);
   });
+
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(2);
+    expect(ctx.rounds.failed).toBe(2);
   });
+
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(3);
+    expect(ctx.rounds.failed).toBe(3);
   });
+
+  await waitForQuiet();
 
   const events = await started.readWorkerEvents();
 
@@ -292,14 +309,18 @@ test('#start lists a worker that keeps failing in the status, with its count and
   const started = await ctx.start(() => Promise.reject(new Error('the hoe broke on turnip-7')));
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(1);
+    expect(ctx.rounds.failed).toBe(1);
   });
+
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(2);
+    expect(ctx.rounds.failed).toBe(2);
   });
+
+  await waitForQuiet();
 
   const status = await started.readStatus();
 
@@ -326,14 +347,18 @@ test('#start takes a worker off the failing list once a round succeeds', async (
   );
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(1);
+    expect(ctx.rounds.failed).toBe(1);
   });
+
+  await waitForQuiet();
 
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.failures).toHaveLength(2);
+    expect(ctx.rounds.failed).toBe(2);
   });
+
+  await waitForQuiet();
 
   weeder.fails = false;
 
@@ -346,28 +371,18 @@ test('#start takes a worker off the failing list once a round succeeds', async (
   });
 });
 
-test('#start runs the worker again after a failure report that throws', async () => {
+test('#start names the feature on each line that its worker writes', async () => {
   const ctx = setupTest();
-  const reports: string[] = [];
 
-  await ctx.start(() => Promise.reject(new Error('the hoe broke')), {
-    onWorkerFailure: (failure) => {
-      reports.push(failure.reason);
-      throw new Error('the log is full');
-    },
+  await ctx.start((context) => {
+    context.log('garden.bed_weeded', { beds: 2 });
+
+    return Promise.resolve();
   });
 
   await waitFor(() => {
-    expect(reports).toHaveLength(1);
+    expect(ctx.lines).toStrictEqual([{ event: 'garden.bed_weeded', beds: 2, feature: 'garden' }]);
   });
-
-  ctx.clock.advance(60_000);
-
-  await waitFor(() => {
-    expect(reports).toHaveLength(2);
-  });
-
-  expect(reports).toStrictEqual(['the hoe broke', 'the hoe broke']);
 });
 
 test("#start writes a worker's events as the feature's system actor", async () => {

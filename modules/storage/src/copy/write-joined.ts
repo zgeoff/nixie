@@ -2,12 +2,17 @@ import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { readRowNumber } from '../rows/read-row-number.ts';
 import { readRowString } from '../rows/read-row-string.ts';
-import { COPY_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
 
 type JoinRefusal = 'no-mark' | 'apart-older' | 'apart-other-line';
 
 export type Joined =
-  | { readonly kind: 'joined' }
+  | {
+      readonly kind: 'joined';
+
+      // The joined store carries a copy's mark, so what was about to go out may have gone since.
+      readonly isCopy: boolean;
+    }
   | { readonly kind: 'refused'; readonly reason: JoinRefusal };
 
 export interface JoinRequest {
@@ -16,6 +21,11 @@ export interface JoinRequest {
 
   // A random ID for the line of history the joined store starts at the seq after the data's.
   readonly lineID: string;
+
+  // Puts back the copy that an upgrade took of the store the apart rows come from. When that store's
+  // log has no event after the copy, nothing ran on it since, so the joined store carries only the
+  // mark that the copied one did.
+  readonly putsBack: boolean;
 }
 
 // Rows kept apart in an earlier copy would bring back what was deleted since, and rows from another
@@ -58,7 +68,11 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       db,
     );
 
-    return { kind: 'joined' };
+    const isCopy = request.putsBack && apartSeq === dataSeq ? await restoreEarlierMark(db) : true;
+
+    await sql`drop table if exists ${sql.id('main', EARLIER_MARK_TABLE)}`.execute(db);
+
+    return { kind: 'joined', isCopy };
   } finally {
     await sql`detach apart`.execute(db);
   }
@@ -92,4 +106,22 @@ function pickJoinRefusal(marks: JoinMarks): JoinRefusal | null {
   }
 
   return marks.dataLine === marks.apartLine ? null : 'apart-other-line';
+}
+
+// Gives the store back the mark it had when it was copied, and says whether it had one.
+async function restoreEarlierMark(db: Kysely<unknown>): Promise<boolean> {
+  const earlier =
+    await sql`select name from main.sqlite_schema where name = ${EARLIER_MARK_TABLE}`.execute(db);
+
+  await sql`drop table ${sql.id('main', COPY_MARK_TABLE)}`.execute(db);
+
+  if (earlier.rows.length === 0) {
+    return false;
+  }
+
+  await sql`alter table ${sql.id('main', EARLIER_MARK_TABLE)} rename to ${sql.id(COPY_MARK_TABLE)}`.execute(
+    db,
+  );
+
+  return true;
 }

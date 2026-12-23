@@ -1,4 +1,5 @@
 import type { MemoryProjection } from '@heynixie/events';
+import { toErrorFields } from '@heynixie/logger';
 import {
   ENCODE_BATCH_SUBJECTS,
   ENCODE_EVERY_MS,
@@ -208,16 +209,16 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
   // Set only once the stored vectors load, so a failed read loads them again on the next round.
   const loaded = { done: false };
 
-  const runWork = async (context: WorkContext, signal: AbortSignal) => {
+  const runWork = async (context: WorkContext) => {
     if (parts.handle === null) {
       return;
     }
 
     if (!loaded.done) {
-      loaded.done = await runStoredVectorsLoad(parts, context, signal);
+      loaded.done = await runStoredVectorsLoad(parts, context);
     }
 
-    if (signal.aborted) {
+    if (context.closing.aborted) {
       return;
     }
 
@@ -234,7 +235,8 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
       parts.index.collectWaiting(ENCODE_BATCH_SUBJECTS),
       {
         index: parts.index,
-        signal,
+        closing: context.closing,
+        signal: context.signal,
         report: parts.report,
       },
     );
@@ -275,7 +277,11 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
       everyMs: ENCODE_EVERY_MS,
       runsWhileHeld: true,
       work: async (context) => {
-        const running = runWork(context, AbortSignal.any([context.signal, parts.closing]));
+        const running = runWork({
+          ...context,
+          closing: AbortSignal.any([context.closing, parts.closing]),
+          signal: AbortSignal.any([context.signal, parts.closing]),
+        });
 
         parts.rounds.add(running);
 
@@ -296,20 +302,16 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
 }
 
 function toErrorName(error: unknown): string {
-  return error instanceof Error ? error.name : 'non-error throw';
+  return toErrorFields(error).error;
 }
 
 // Loads the vectors stored for each current source whose encoder matches, without opening the
 // encoder, a few subjects to each read transaction. Returns false when the round was aborted first.
-async function runStoredVectorsLoad(
-  parts: OwnerParts,
-  context: WorkContext,
-  signal: AbortSignal,
-): Promise<boolean> {
+async function runStoredVectorsLoad(parts: OwnerParts, context: WorkContext): Promise<boolean> {
   const waiting = parts.index.collectWaiting(Number.POSITIVE_INFINITY);
 
   for (let start = 0; start < waiting.length; start += LOAD_BATCH_SUBJECTS) {
-    if (signal.aborted) {
+    if (context.closing.aborted) {
       return false;
     }
 
@@ -342,6 +344,9 @@ interface EncodedText {
 
 interface EncodeBatchContext {
   readonly index: OwnerIndex;
+
+  // Aborts when nixie begins to stop. The encode under way goes on, and no other text starts.
+  readonly closing: AbortSignal;
   readonly signal: AbortSignal;
   readonly report: SearchOptions['report'];
 }
@@ -356,7 +361,7 @@ async function runEncodeBatch(
   const encoded: EncodedText[] = [];
 
   for (const text of waiting) {
-    if (context.signal.aborted) {
+    if (context.closing.aborted) {
       break;
     }
 

@@ -142,16 +142,21 @@ a secret value, and never write one to a file in the repo.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
   skill.
 - Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
-  pull request, and the e2e, docker and browser lanes after each merge. Outside CI, rig and the test
-  preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past the
-  refusal.
+  pull request, the e2e, docker and browser lanes after each merge, and the imp lane every day.
+  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
+  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
-  push. Leave every check of the whole repo to CI, because the host may have little memory.
+  push. Apart from `bun run typecheck`, leave each check of the whole repo to CI, because the host
+  may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script
   sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
-- A bare `bun run lint` and `bun run typecheck` refuse outside CI. CI runs them on the whole repo,
-  and the pre-push hook lints the files you push and typechecks the packages they change. To check
-  your work earlier, lint named files with `bun run lint <file>...`, or typecheck one package by
-  running `bun run typecheck` in its folder.
+- Run `bun run typecheck` over the whole repo whenever you want a check. The pre-push hook runs it
+  too, when you push a file that the typecheck reads. The script runs `tsrs --fast` twice: over
+  `tsconfig.json`, then over `tsconfig.web.json` for `apps/web`, which is browser code. Within each
+  pass, a global that one package declares reaches every package in that pass. `lint:full` checks
+  each file under the nearest `tsconfig.json`, so it catches a use of another package's global.
+- A bare `bun run lint` refuses outside CI. CI runs it on the whole repo, and the pre-push hook
+  lints the files you push. To check your work earlier, lint named files with
+  `bun run lint <file>...`.

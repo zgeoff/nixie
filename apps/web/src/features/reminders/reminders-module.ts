@@ -6,6 +6,7 @@ import { RemindersPage } from './reminders-page.tsx';
 export const remindersModule: WebModule = {
   name: 'reminders',
   nav: [{ label: 'Reminders', to: '/reminders' }],
+  needs: ['reminders.list'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/reminders', component: RemindersPage }),
   ],

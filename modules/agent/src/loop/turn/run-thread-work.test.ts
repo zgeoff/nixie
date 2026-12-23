@@ -92,7 +92,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
 
   ctx.script(
     { text: 'Good morning.' },
-    { calls: [{ name: 'notes_write', input: { text: 'a very long price list' } }] },
+    { toolUses: [{ name: 'notes_write', input: { text: 'a very long price list' } }] },
     { fail: { error: 'overflow', detail: 'prompt is too long' } },
     { text: 'It opens at eight.' },
   );
@@ -353,7 +353,10 @@ test.each<{ title: string; last: ScriptedReply; line: string }>([
 test('it stops a thread that rebuilds again and again at an interrupt between two rebuilds', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
-  const call: ScriptedReply = { calls: [{ name: 'notes_write', input: { text: 'price list' } }] };
+  const call: ScriptedReply = {
+    toolUses: [{ name: 'notes_write', input: { text: 'price list' } }],
+  };
+
   const refusal: ScriptedReply = { fail: { error: 'overflow', detail: 'prompt is too long' } };
 
   ctx.script(call, refusal, call, refusal);
@@ -501,7 +504,7 @@ test('it tells the feature of no error before the last answer when restarts cut 
 
   ctx.script(
     { fail: { error: 'overloaded', detail: 'the queue was full' } },
-    { calls: [{ name: 'notes_write', input: { text: 'price list' } }] },
+    { toolUses: [{ name: 'notes_write', input: { text: 'price list' } }] },
     cut,
     cut,
     cut,
@@ -766,8 +769,8 @@ test('it adds nothing to the thread for woken turns the model ends silently, and
 
   ctx.script(
     { text: 'Hello.' },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
   );
 
   await ctx.say('Hi.');
@@ -798,8 +801,8 @@ test('it adds nothing to the thread for woken turns the model ends silently, and
       'input',
       'request-started',
       'message',
-      'call-input',
-      'call-ended',
+      'tool-use-input',
+      'tool-use-ended',
       'turn-ended',
     ],
   });
@@ -808,7 +811,7 @@ test('it adds nothing to the thread for woken turns the model ends silently, and
 test("it ends a turn silently that only a feature's message opened, on a thread that no clock wakes", async () => {
   const ctx = await setupTest();
 
-  ctx.script({ calls: [{ name: 'turn_end_silently', input: {} }] });
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
 
   await ctx.tell('The frost has gone.');
   await ctx.settle();
@@ -826,7 +829,7 @@ test('it refuses a silent end in a turn that holds a message from the owner, and
     idleWake: { afterMs: 900_000, renderText: () => 'The clock.' },
   });
 
-  ctx.script({ calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Here.' });
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Here.' });
 
   await ctx.say('Are you there?');
   await ctx.settle();
@@ -837,7 +840,7 @@ test('it refuses a silent end in a turn that holds a message from the owner, and
     log: ['said: Here.', 'turn finished'],
     result: {
       role: 'result',
-      callID: 'call-1',
+      toolUseID: 'call-1',
       name: 'turn_end_silently',
       isError: true,
       text: 'this turn has a message from Robin, so reply',
@@ -856,7 +859,7 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
       usage: { inputTokens: 170_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
     },
     { text: 'We settled on pancakes for Sunday.' },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
     { text: 'Maple syrup, then.' },
   );
 
@@ -982,7 +985,7 @@ test("it hides a private note's words, and the turn after them, from the owner's
   });
 
   ctx.script(
-    { calls: [{ name: 'notes_write', input: { text: 'the diary key is in the boot' } }] },
+    { toolUses: [{ name: 'notes_write', input: { text: 'the diary key is in the boot' } }] },
     { text: 'Kept that to myself: the diary key is in the boot.' },
     { text: 'Hello again.' },
   );
@@ -997,15 +1000,15 @@ test("it hides a private note's words, and the turn after them, from the owner's
   expect({
     isShown: JSON.stringify(transcript).includes('diary key'),
     hidden: transcript
-      .filter((entry) => ['message', 'call-input', 'call-ended'].includes(entry.kind))
+      .filter((entry) => ['message', 'tool-use-input', 'tool-use-ended'].includes(entry.kind))
       .map((entry) => [entry.kind, entry.text === null]),
     isSent: JSON.stringify(ctx.requests[2]?.messages).includes('diary key'),
   }).toStrictEqual({
     isShown: false,
     hidden: [
       ['message', false],
-      ['call-input', true],
-      ['call-ended', true],
+      ['tool-use-input', true],
+      ['tool-use-ended', true],
       ['message', true],
       ['message', false],
     ],
@@ -1037,10 +1040,10 @@ test('it hands each tool use the sources and marks of the results the model hold
   });
 
   ctx.script(
-    { calls: [{ name: 'skills_read', input: { path: 'notes.md' } }] },
-    { calls: [{ name: 'skills_read', input: {} }] },
+    { toolUses: [{ name: 'skills_read', input: { path: 'notes.md' } }] },
+    { toolUses: [{ name: 'skills_read', input: {} }] },
     { text: 'Weekly.' },
-    { calls: [{ name: 'skills_read', input: {} }] },
+    { toolUses: [{ name: 'skills_read', input: {} }] },
     { text: 'Still weekly.' },
   );
 
@@ -1087,9 +1090,9 @@ test("it erases a tool result when the owner forgets one of the result's sources
   const code = await ctx.say('The boiler code is 2231.', false);
 
   ctx.script(
-    { calls: [{ name: 'messages_find', input: { id: code } }] },
+    { toolUses: [{ name: 'messages_find', input: { id: code } }] },
     { text: 'Found it.' },
-    { calls: [{ name: 'messages_find', input: { id: code } }] },
+    { toolUses: [{ name: 'messages_find', input: { id: code } }] },
     { text: 'Again.' },
   );
 
@@ -1105,10 +1108,10 @@ test("it erases a tool result when the owner forgets one of the result's sources
   expect({
     erased: records.filter((record) => record.erased).map((record) => record.kind),
     marks: ctx.uses.map((use) => use.seenMarks),
-  }).toStrictEqual({ erased: ['input', 'call-ended'], marks: [[], []] });
+  }).toStrictEqual({ erased: ['input', 'tool-use-ended'], marks: [[], []] });
 });
 
-test('it ends a call as unknown when its result carries a mark that could hold words', async () => {
+test('it ends a tool use as unknown when its result carries a mark that could hold words', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1125,7 +1128,7 @@ test('it ends a call as unknown when its result carries a mark that could hold w
     ],
   });
 
-  ctx.script({ calls: [{ name: 'notes_write', input: {} }] }, { text: 'Done.' });
+  ctx.script({ toolUses: [{ name: 'notes_write', input: {} }] }, { text: 'Done.' });
 
   await ctx.say('How do I keep ferns?');
   await ctx.settle();
@@ -1133,7 +1136,7 @@ test('it ends a call as unknown when its result carries a mark that could hold w
   const records = await ctx.readRecords();
 
   expect({
-    ended: records.flatMap((record) => (record.kind === 'call-ended' ? [record.outcome] : [])),
+    ended: records.flatMap((record) => (record.kind === 'tool-use-ended' ? [record.outcome] : [])),
     result: ctx.requests[1]?.messages.at(-1),
   }).toStrictEqual({
     ended: ['unknown'],
@@ -1162,13 +1165,13 @@ test('it gives a tool use no marks from results and messages that a compaction s
   ctx.hooks.marks = ['skills:beans@2'];
 
   ctx.script(
-    { calls: [{ name: 'notes_write', input: {} }] },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
     {
       text: 'Water them weekly.',
       usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
     },
     { text: 'Summary: ferns need weekly water.' },
-    { calls: [{ name: 'notes_write', input: {} }] },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
     { text: 'Still weekly.' },
   );
 
@@ -1191,7 +1194,10 @@ test('it gives a tool use the well-formed marks of a delivered message, and drop
 
   ctx.hooks.marks = ['skills:beans@2', 'skills:beans with spaces'];
 
-  ctx.script({ calls: [{ name: 'notes_write', input: {} }] }, { text: 'The beans can climb now.' });
+  ctx.script(
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { text: 'The beans can climb now.' },
+  );
 
   await ctx.tell('Beans climb a trellis.');
   await ctx.settle();
@@ -1203,7 +1209,7 @@ test('it streams the answer and reports each turn and tool use as updates', asyn
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
   ctx.script(
-    { text: 'Saving it. ', calls: [{ name: 'notes_write', input: { text: 'rope' } }] },
+    { text: 'Saving it. ', toolUses: [{ name: 'notes_write', input: { text: 'rope' } }] },
     { text: 'Saved now.' },
   );
 
@@ -1345,7 +1351,7 @@ test('it renews after a forget that follows a silent woken turn, with no wake in
 
   ctx.script(
     { text: 'Noted.' },
-    { calls: [{ name: 'turn_end_silently', input: {} }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
     { text: 'Sure.' },
   );
 

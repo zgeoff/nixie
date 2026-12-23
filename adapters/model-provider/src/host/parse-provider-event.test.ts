@@ -9,7 +9,7 @@ function setupTest() {
       { type: 'reasoning', text: 'Think.', signature: 'sig-1' },
       { type: 'text', text: 'Peas.' },
       {
-        type: 'call',
+        type: 'tool-use',
         id: 'call-1',
         name: 'notes_write',
         input: { text: 'sow', count: 2, tags: ['a'] },
@@ -21,7 +21,7 @@ function setupTest() {
   const answer = {
     kind: 'answer',
     message,
-    stop: 'calls',
+    stop: 'tool_uses',
     usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 5, outputTokens: 3 },
   } as const;
 
@@ -67,7 +67,7 @@ test.each([
   {
     name: 'a call whose input is not an object',
     patch: {},
-    messagePatch: { content: [{ type: 'call', id: 'c', name: 'n', input: [1] }] },
+    messagePatch: { content: [{ type: 'tool-use', id: 'c', name: 'n', input: [1] }] },
   },
   {
     name: 'an unknown block type',

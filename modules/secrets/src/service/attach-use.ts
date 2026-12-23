@@ -1,7 +1,7 @@
 import type { InstalledUse, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { Binding } from '../types.ts';
-import type { OAuthGrant } from '../use/types.ts';
+import type { OAuthGrant, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
 // The service key, which is also the owner of the stored secrets.
@@ -34,7 +34,16 @@ interface PutSites {
 }
 
 export type PutSecret =
-  | (PutSites & { readonly ref?: undefined; readonly value: string; readonly label: string })
+  | (PutSites & {
+      readonly ref?: undefined;
+      readonly value: string;
+      readonly label: string;
+
+      // The short ID of the feature's record that the secret belongs to, such as acc_7k2d, as the
+      // record's own event gave it. The mark that takes the value's place then names it. Later values
+      // of the secret keep it.
+      readonly shortID?: string | null;
+    })
 
   // Changes what it names, and keeps the rest.
   | (PutSites & { readonly ref: string; readonly value?: string });
@@ -53,6 +62,10 @@ export interface KeptSecret {
 
   // The scrub leaves this value alone, so a reply or a result that repeats it shows it.
   readonly isTooShortToScrub: boolean;
+
+  // Why the last renewals of a sign-in failed, or null while they work. After a restart it is null
+  // until one fails.
+  readonly trouble: SignInTrouble | null;
 }
 
 export interface RemovedSecret {

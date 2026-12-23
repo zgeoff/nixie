@@ -1,0 +1,375 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
+import { createLiveFeeds } from '@heynixie/http-surface';
+import type { HTTPTransport } from '@heynixie/http-surface';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import type { NixieHost } from '../start/open-nixie-host.ts';
+import { startNixieHost } from '../start/start-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { serveWeb } from './serve-web.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-starting-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const installed = await writeInstalledStore(folder);
+
+  const clock = createFakeClock({ startMs: Date.UTC(2031, 2, 3) });
+  const live = createLiveFeeds({ clock, ids: systemIDs, log: () => {} });
+  const served: { web: HTTPTransport | null } = { web: null };
+
+  const attach = (nixie: NixieHost) => {
+    served.web = serveWeb(nixie, { clock, log: () => {}, live });
+  };
+
+  // Whether the network drops the next answer after nixie gave it.
+  const network = { losesNext: false };
+
+  // Sends a client's request to the web server with no port between.
+  const send = async (input: string, init: RequestInit): Promise<Response> => {
+    invariant(served.web !== null, 'no host is attached');
+
+    const isLost = network.losesNext;
+
+    network.losesNext = false;
+
+    const response = await served.web.answerRequest(new Request(input, init));
+
+    if (isLost) {
+      throw new TypeError('Failed to fetch');
+    }
+
+    return response;
+  };
+
+  const signIn = async (nixie: NixieHost, deviceName: string) => {
+    const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+    invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+    const enrolled = await nixie.sessions.enrol({
+      clientActionID: `enrol ${deviceName}`,
+      code: issued.value.code,
+      deviceName,
+    });
+
+    invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+
+    const client = buildNixieClient({
+      baseURL: 'http://nixie.test',
+      fetch: send,
+      headers: { [clientHeaderName]: 'test-page', authorization: `Bearer ${enrolled.token}` },
+    });
+
+    return { sessionID: enrolled.sessionID, client };
+  };
+
+  return {
+    clock,
+    attach,
+    network,
+
+    // Serves the host, and counts the session checks that the server has had an answer to.
+    attachCounted: (nixie: NixieHost) => {
+      const checks = { answered: 0 };
+
+      attach({
+        ...nixie,
+        sessions: {
+          ...nixie.sessions,
+          check: async (token, options) => {
+            const checked = await nixie.sessions.check(token, options);
+
+            checks.answered += 1;
+
+            return checked;
+          },
+        },
+      });
+
+      return checks;
+    },
+
+    signIn,
+
+    // Signs a browser in, and holds its live stream open as an idle page does.
+    openIdlePage: async (nixie: NixieHost) => {
+      const page = await signIn(nixie, 'kitchen tablet');
+
+      const controller = new AbortController();
+
+      const stream = await page.client.follow({ previews: true }, { signal: controller.signal });
+
+      const seen: unknown[] = [];
+
+      const reading = toSettledResult(
+        (async () => {
+          for await (const event of stream) {
+            seen.push(event);
+          }
+        })(),
+      );
+
+      onTestFinished(async () => {
+        controller.abort();
+
+        await reading;
+      });
+
+      await waitFor(() => {
+        expect(seen).toHaveLength(1);
+      });
+    },
+
+    // Starts nixie on the test's installed store, as a start does once every service is ready.
+    startHost: async () => {
+      const started = await startNixieHost(
+        { ...installed, zone: 'UTC' },
+        {
+          clock,
+          ids: systemIDs,
+          log: throwHookFailure,
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      return started.nixie;
+    },
+  };
+}
+
+test('it adds nothing to the log while a page sits idle for 10 minutes of session checks', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  const checks = ctx.attachCounted(nixie);
+
+  await ctx.openIdlePage(nixie);
+
+  const headSeq = await nixie.host.readHeadSeq();
+
+  const first = checks.answered;
+
+  for (const step of Array.from({ length: 20 }, (_, index) => index + 1)) {
+    ctx.clock.advance(30_000);
+
+    await waitFor(() => {
+      // Wakes a stream that went to sleep only after the clock had moved past its next check.
+      ctx.clock.advance(0);
+
+      expect(checks.answered).toBe(first + step);
+    });
+  }
+
+  const headSeqAfter = await nixie.host.readHeadSeq();
+
+  expect(headSeqAfter).toBe(headSeq);
+});
+
+test("it answers each signed-in browser on its own session's capability", async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  const actingAs: string[] = [];
+
+  ctx.attach({
+    ...nixie,
+    youOn: (sessionID) => {
+      actingAs.push(sessionID);
+
+      return nixie.youOn(sessionID);
+    },
+  });
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const laptop = await ctx.signIn(nixie, 'laptop');
+
+  await phone.client.list({});
+  await laptop.client.list({});
+
+  expect(actingAs).toStrictEqual([phone.sessionID, laptop.sessionID]);
+});
+
+test('it acts once for a press that a page sends twice at once, and answers both with its result', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const press = () =>
+    phone.client.act(
+      'conversation.post',
+      { text: 'Water the ferns.' },
+      { clientActionID: 'press-1' },
+    );
+
+  const [first, second] = await Promise.all([press(), press()]);
+  const read = await phone.client.act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({ isSame: Bun.deepEquals(first, second), posted: read.value.length }).toStrictEqual({
+    isSame: true,
+    posted: 1,
+  });
+});
+
+test('it posts once when the answer was lost, nixie restarted and the page sent the press again', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const press = () =>
+    phone.client.act(
+      'conversation.post',
+      { text: 'Water the ferns.' },
+      { clientActionID: 'press-1' },
+    );
+
+  ctx.network.losesNext = true;
+
+  const lost = await toSettledResult(press());
+
+  await nixie.stop({ graceMs: 0 });
+
+  const restarted = await ctx.startHost();
+
+  ctx.attach(restarted);
+
+  const again = await press();
+  const read = await phone.client.act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({ lost: lost.status, again: again.kind, posted: read.value.length }).toStrictEqual({
+    lost: 'rejected',
+    again: 'done',
+    posted: 1,
+  });
+});
+
+test('it refuses a client action ID that came before for another input with CLIENT_ACTION_ID_REUSED and 409', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const press = { clientActionID: 'press-1' };
+
+  await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
+
+  const reused = await toSettledResult(
+    phone.client.act('conversation.post', { text: 'Water the moss.' }, press),
+  );
+
+  invariant(reused.status === 'rejected', 'the second press is refused');
+
+  expect({ reason: reused.reason, status: readErrorStatus(reused.reason) }).toStrictEqual({
+    reason: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
+    status: 409,
+  });
+});
+
+test('it takes one client action ID from two sessions as two presses', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const laptop = await ctx.signIn(nixie, 'laptop');
+
+  const press = { clientActionID: 'press-1' };
+
+  await phone.client.act('conversation.post', { text: 'Water the ferns.' }, press);
+
+  const found = await laptop.client.find('conversation.post', 'press-1');
+
+  await laptop.client.act('conversation.post', { text: 'Water the moss.' }, press);
+
+  const read = await phone.client.act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 2 });
+});
+
+test('it finds what a press became, also after nixie restarted', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const posted = await phone.client.act(
+    'conversation.post',
+    { text: 'Water the ferns.' },
+    { clientActionID: 'press-1' },
+  );
+
+  await nixie.stop({ graceMs: 0 });
+
+  const restarted = await ctx.startHost();
+
+  ctx.attach(restarted);
+
+  const found = await phone.client.find('conversation.post', 'press-1');
+
+  expect(found).toStrictEqual(posted);
+});
+
+test('it finds nothing for a press that never reached nixie, and posts nothing by looking', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+  const found = await phone.client.find('conversation.post', 'press-1');
+  const read = await phone.client.act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({ found, posted: read.value.length }).toStrictEqual({ found: null, posted: 0 });
+});
+
+test('it refuses a client action ID for an operation that names its own repeats, and issues no code', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const issued = await phone.client.act(
+    'devices.issue-code',
+    { clientActionID: 'code-1' },
+    { clientActionID: 'press-1' },
+  );
+
+  expect(issued).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['clientActionID'], message: expect.any(String) }],
+  });
+});

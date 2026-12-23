@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { InputOf } from '@heynixie/kernel';
@@ -111,12 +111,12 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // Starts a task whose model makes the calls in its first turn, and hands back what each call
     // answered once the task's second turn has read them.
-    runTaskCalls: async (calls: readonly ScriptedCall[]) => {
+    runTaskCalls: async (toolUses: readonly ScriptedToolUse[]) => {
       const taskName = 'Tidy the garden notes';
       const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
       testHost.scripted.push(
-        { calls, when: isTaskRequest },
+        { toolUses, when: isTaskRequest },
         { text: 'The notes are tidy.', when: isTaskRequest },
         { text: 'Noted.', when: (request) => !isTaskRequest(request) },
       );
@@ -151,7 +151,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     readNewestActivity: () => nixie.you.act('kernel.activity', { newestFirst: true }),
 
     // How the rules in force decide one action of the assistant's in the conversation.
-    testRuling: (row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'>) =>
+    testRuling: (
+      row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
+        readonly destinations?: { kind: string; id: string }[];
+      },
+    ) =>
       nixie.you.act('rules.test', {
         draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
         action: {
@@ -163,7 +167,8 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             changesData: row.changesData,
             undoable: row.undoable,
             widensAccess: false,
-            destinations: [],
+            destinations: row.destinations ?? [],
+            contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
           },
         },
       }),
@@ -174,7 +179,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         })
         .act('code.run', { language: 'bash', program }),
     readQuestions: (state: 'open' | 'answered') => nixie.you.act('kernel.questions', { state }),
-    stop: () => nixie.stop(),
+    stop: () => nixie.stop({ graceMs: 0 }),
 
     // The name of each data file, and the files that hold each text.
     readDataFileHolders: (
@@ -248,7 +253,7 @@ test.each([
 test('it holds a skill the model writes under your ask rule, and runs its read in the same turn', async () => {
   const ctx = await setupTest([
     {
-      calls: [
+      toolUses: [
         {
           name: 'skills_write',
           input: {
@@ -263,7 +268,7 @@ test('it holds a skill the model writes under your ask rule, and runs its read i
         },
         { name: 'skills_read', input: { name: 'garden' } },
       ],
-      stop: 'calls',
+      stop: 'tool_uses',
     },
     { text: 'I asked you about the new version.' },
   ]);
@@ -559,7 +564,11 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
       actionID: expect.any(String),
       questionID: expect.any(String),
       shortID: expect.stringMatching(/^qst_/u),
-      reason: { text: 'it widens access, so it always asks', credits: [] },
+      reason: {
+        text: 'it widens access, so it always asks',
+        credits: [],
+        detail: { answerTakes: 'none' },
+      },
     },
   });
 });
@@ -850,7 +859,7 @@ test.each(['notebook.read', 'memory.recall'])(
     const rules = await ctx.readRules();
     const tested = await ctx.testRuling({ operation, changesData: false, undoable: true });
 
-    const reads = `the rule allow-reads allows ${operation} (Reading inside nixie never asks.)`;
+    const reads = `the rule allow-reads allows ${operation} (Reading never asks, inside nixie or outside it.)`;
     const undoable = `the rule allow-undoable-changes allows ${operation} (A change that stays inside nixie and can be undone never asks.)`;
 
     const ruling = {
@@ -1151,7 +1160,26 @@ test('it asks before the assistant forgets a memory, because no starter rule all
     reason: {
       text: 'no rule allows memory.forget',
       credits: [],
-      detail: { held: { by: 'no-rule', effects: ['memory.forget'] } },
+      detail: { answerTakes: 'none', held: { by: 'no-rule', effects: ['memory.forget'] } },
     },
   });
+});
+
+test('it lets the assistant read a site outside nixie with no question, and asks about a change there', async () => {
+  const ctx = await setupTest();
+
+  const site = { destinations: [{ kind: 'host', id: 'garden.example' }] };
+
+  const testAt = async (changesData: boolean) => {
+    const tested = await ctx.testRuling({
+      operation: 'web.open',
+      changesData,
+      undoable: true,
+      ...site,
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
 });
