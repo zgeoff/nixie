@@ -116,6 +116,7 @@ export interface FeatureTxScope {
   readonly wireRead: (tx: ReadTransaction) => WiredRead;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
+  readonly dropWords: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
 
   // The cause of the action the transaction runs for, or empty outside an action.
   readonly cause: readonly SubjectRef[];
@@ -239,6 +240,7 @@ export interface KernelOpsKit {
   readonly context: KernelContext;
   readonly parts: KernelParts;
   readonly enter: (tx: WriteTx<KernelScope>) => KernelWriteTx;
+  readonly enterRead: (tx: ReadTx<KernelScope>) => KernelReadTx;
 
   // A feature's read transaction over the same store transaction, such as the feature of the
   // action an answer approves.
@@ -274,6 +276,9 @@ export interface KernelContext {
   readonly whenUnknown: HostPlan<readonly Feature[]>['whenUnknown'];
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly operations: InstalledOperations;
+
+  // The subject types that only their own feature can end.
+  readonly neverForgotten: ReadonlySet<string>;
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];

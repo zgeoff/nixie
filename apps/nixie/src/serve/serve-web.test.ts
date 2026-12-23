@@ -373,3 +373,35 @@ test('it refuses a client action ID for an operation that names its own repeats,
     issues: [{ path: ['clientActionID'], message: expect.any(String) }],
   });
 });
+
+test('it answers for a press whose message was forgotten since in the words the web client drops it on', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const phone = await ctx.signIn(nixie, 'phone');
+
+  const posted = await phone.client.act(
+    'conversation.post',
+    { text: 'Water the ferns.' },
+    { clientActionID: 'press-1' },
+  );
+
+  invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+  const forgotten = await phone.client.act('conversation.forget', {
+    messageID: posted.value.messageID,
+  });
+
+  const found = await phone.client.find('conversation.post', 'press-1');
+
+  expect({ forgotten: forgotten.kind, found }).toStrictEqual({
+    forgotten: 'done',
+    found: {
+      kind: 'failed',
+      actionID: posted.actionID,
+      reason: 'the record of this action was forgotten',
+    },
+  });
+});

@@ -59,6 +59,9 @@ interface WebModule {
   // Left out of the bar and the routes when the session holds none of them.
   needs?: readonly string[];
 
+  // Each operation that posts what you write on one of this module's pages.
+  sends?: readonly MessageSend[];
+
   // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
   forgets?: { operation: string; toInput: (subject: SubjectRef) => unknown };
@@ -114,6 +117,18 @@ type PressEnd<Name extends OperationName> =
 ### An unsent message
 
 ```ts
+// In a module. The browser stores the words, never the input. toInput builds the input each time
+// the message goes out, so a message stored before an update still goes out correctly after it.
+sends: [
+  buildMessageSend('garden.note', (message) => ({ bed: message.about.id, text: message.text })),
+];
+
+// On the module's page.
+const unsent = useUnsentMessages();
+unsent.add({ operation: 'garden.note', about: { type: 'garden.bed', id: 'b3' }, text, files });
+```
+
+```ts
 // Kept in the browser's storage. Pictures and recordings go in the browser's database, by its ID.
 interface UnsentMessage {
   clientActionID: string;
@@ -121,13 +136,20 @@ interface UnsentMessage {
   about: SubjectRef | null; // whose page you wrote it on, such as a task. null for the conversation
   sessionID: string; // the ID protects only the session that made it
   text: string;
-  spans: readonly PastedSpan[];
+  spans: readonly PastedSpan[]; // comes with the composer that tells a paste from typing
   zone: string;
   writtenAtMs: number;
   files: readonly { name: string; mediaType: string; uploadedAs: string | null }[];
 }
 
-type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
+type UnsentState =
+  | 'sending'
+  | 'waiting'
+  | 'held'
+  | 'refused'
+  | 'asked' // it waits for your approval
+  | 'maybe-sent' // nixie may have posted it, so it never goes out again
+  | 'files-missing';
 ```
 
 ## Constraints
@@ -195,15 +217,20 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 ### Unsent messages
 
 - A message is stored before its first send.
-- After a reload, the client asks `operations.find` before it sends. A posted message leaves the
-  list. A failed one shows as refused, with nixie's reason, and your Send gives it a new ID.
-- When the feed says that a message was forgotten, every tab drops its stored copy.
+- After a reload or a lost answer, the client asks `operations.find` before it sends. A posted
+  message leaves the list. A failed one shows as refused, with nixie's reason, and your Send gives
+  it a new ID.
+- When the feed says that something was forgotten, the client asks `find` again about each message
+  it keeps. Every tab drops a message whose record was forgotten. When an action ends, the client
+  asks again about each message that waited for your approval.
+- A message shows as maybe sent, with Discard alone, when nixie may have posted it or no longer
+  keeps its result.
 - A message written over 2 minutes ago waits for Send or Discard, and shows its age. The client asks
   `find` before it shows one as unsent.
 - A message that another session wrote waits too, whatever its age, and the page says that it may
   already be posted. Sending it takes a new ID.
-- One tab of a session sends at a time. A lock of the browser's own, named for the session, decides
-  which.
+- Only one tab of a session at a time sends the messages about one thing. A lock of the browser's
+  own, named for the session and the thing, decides which.
 - A message that you chose to send keeps trying by itself.
 - Messages about one thing go one after another, in the order you wrote them, and show on its page.
   A held or refused one stops no other.
@@ -211,21 +238,24 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
-- Signing out removes every unsent message, after the page says how many there are.
+- Signing out removes every unsent message, after the page says how many there are. It also ends the
+  session's other tabs, so none of them stores another message.
+- With each `find`, the client checks that the browser still holds the page's own session. When
+  another tab has signed in anew, the old page ends.
 - A lock hides unsent messages, and nothing is sent while the browser is locked.
 - When the browser's storage is full or refused, the page says that the message is kept only until
   you close it.
 
 ### What arrives in the middle
 
-| Arrives                | A press                                                 | An unsent message                                             | A forget's confirmation                           |
-| ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list               | The subject is already gone, and the page says so |
-| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused | Runs                                              |
-| a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                | Opens again and asks each module again            |
-| a silent service       | Tries again with growing pauses, up to a minute         | The same, until it is 2 minutes old                           | Names the feature it couldn't check               |
-| the same request twice | One action                                              | One message                                                   | The second forget finds nothing left              |
-| an older store         | Not touched                                             | A stored message with no session or no time waits for you     | Not touched                                       |
+| Arrives                | A press                                                 | An unsent message                                                                         | A forget's confirmation                           |
+| ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list                                           | The subject is already gone, and the page says so |
+| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused                             | Runs                                              |
+| a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                                            | Opens again and asks each module again            |
+| a silent service       | Tries again with growing pauses, up to a minute         | Tries again with growing pauses. Once nixie answers, one over 2 minutes old waits for you | Names the feature it couldn't check               |
+| the same request twice | One action                                              | One message                                                                               | The second forget finds nothing left              |
+| an older store         | Not touched                                             | A stored message with no session or no time waits for you                                 | Not touched                                       |
 
 ## Shared with other pieces
 
@@ -249,8 +279,11 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 ## Accepted risks
 
 - **A message can read as not sent after it was posted and forgotten.** This takes a lost answer,
-  and then a forget from another device before this page asks again. The kernel's answer says that
-  the record was forgotten, and you discard the message.
+  then a forget, and then a new sign-in in this browser. The new session can't ask about the old
+  session's message, so the page says that it may already be posted, and you discard it.
+- **A file can be uploaded twice when the answer to its upload is lost.** The second upload takes
+  time. The [files](files.md) service removes the first after an hour, because no message arrives
+  for it.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you

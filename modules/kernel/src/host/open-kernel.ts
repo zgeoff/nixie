@@ -71,6 +71,7 @@ export interface KernelOpening {
   readonly installed: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
+  readonly neverForgotten: ReadonlySet<string>;
   readonly wired: WiredRegistry;
   readonly signal: AbortSignal;
 }
@@ -133,6 +134,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,
+    neverForgotten: opening.neverForgotten,
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     readFileFacts: (ktx, file) => {
@@ -172,6 +174,21 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     forget: (tx, request) =>
       parts().actions.forget(enterWrite(tx, request.actorID, request.atMs), request),
+    dropWords: async (tx, request) => {
+      const dropped = await log.dropWords(tx, request.subject, {
+        actorID: request.actorID,
+        atMs: request.atMs,
+      });
+
+      if (dropped.erasedEventIDs.length > 0) {
+        // The store's scrub never throws: one a reader blocks stays pending and is retried.
+        tx.queueCommitHook(() => {
+          void opening.store.scrub();
+        });
+      }
+
+      return dropped.erasedEventIDs.length;
+    },
     stopCause: (tx, request) =>
       writeStopCause(
         { context, parts, env },
@@ -217,6 +234,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     context,
     parts,
     enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
+    enterRead: (tx) =>
+      buildKernelReadTx(opening.wired.readRead(tx.wired), { owner: KERNEL_OWNER, nowMs: tx.nowMs }),
     featureRead: (ktx, feature, reads) =>
       buildFeatureReadTx(
         ktx.tx,

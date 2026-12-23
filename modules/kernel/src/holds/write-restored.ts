@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import type { KernelWriteTx } from '../kernel-parts.ts';
+import type { Closing } from '../questions/close-question.ts';
 import { closeQuestion } from '../questions/close-question.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import { writeSendLost } from '../sends/steps/write-send-lost.ts';
@@ -55,7 +56,7 @@ export async function writeRestored(
     .execute();
 
   for (const row of open) {
-    await writeRestoredSend(ktx, deps, row, copy.takenAtMs);
+    const isForgotten = await writeRestoredSend(ktx, deps, row, copy.takenAtMs);
 
     const question = await ktx.db
       .selectFrom('kernel_questions')
@@ -66,17 +67,26 @@ export async function writeRestored(
 
     // The send has moved on by now, so closing its question changes nothing else.
     if (question !== undefined) {
-      await closeQuestion(ktx, deps.parts, question, { kind: 'expired', source: 'policy' });
+      const subject = { type: 'kernel.action', id: row.action_id };
+
+      const closing: Closing = isForgotten
+        ? { kind: 'withdrawn', by: { kind: 'forget', subject } }
+        : { kind: 'expired', source: 'policy' };
+
+      await closeQuestion(ktx, deps.parts, question, closing);
     }
   }
+
+  await withdrawForgottenQuestions(ktx, deps);
 }
 
+// Returns whether a forget made since the copy ended the send.
 async function writeRestoredSend(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   held: SendRow,
   takenAtMs: number,
-): Promise<void> {
+): Promise<boolean> {
   await ktx.append({
     kind: 'kernel.send-restored',
     subject: { type: 'kernel.send', id: held.send_id },
@@ -98,5 +108,32 @@ async function writeRestoredSend(
     await writeSendWorking(ktx, deps, row, ktx.nowMs);
   } else {
     await writeSendLost(ktx, deps, row);
+  }
+
+  return isForgotten;
+}
+
+// What was forgotten since the copy was taken is gone from it too, so a question about it would
+// show a card with no words.
+async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
+  const open = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .where('state', '=', 'open')
+    .orderBy('raised_at_ms')
+    .orderBy('question_id')
+    .execute();
+
+  for (const question of open) {
+    const subject = { type: 'kernel.action', id: question.action_id };
+
+    const isForgotten = await deps.context.log.readIsErased(ktx.tx, subject);
+
+    if (isForgotten) {
+      await closeQuestion(ktx, deps.parts, question, {
+        kind: 'withdrawn',
+        by: { kind: 'forget', subject },
+      });
+    }
   }
 }

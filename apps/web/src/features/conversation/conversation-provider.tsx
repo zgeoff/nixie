@@ -28,7 +28,7 @@ export function ConversationProvider(props: OutboxProviderProps): ReactNode {
   return (
     <OpenTurnContext value={openTurnID}>
       <RetryWaitContext value={retryWait}>
-        <OutboxProvider onSignedOut={props.onSignedOut}>{props.children}</OutboxProvider>
+        <OutboxProvider>{props.children}</OutboxProvider>
       </RetryWaitContext>
     </OpenTurnContext>
   );

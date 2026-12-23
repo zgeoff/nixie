@@ -100,6 +100,7 @@ test('it collects every operation with the feature that owns it, and each subjec
       ['kernel.question', 'qst'],
       ['garden.bed', 'bed'],
     ]),
+    neverForgotten: new Set(),
   });
 });
 

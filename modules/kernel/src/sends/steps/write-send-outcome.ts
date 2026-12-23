@@ -1,3 +1,4 @@
+import { isStoreFailure } from '@heynixie/storage';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -86,14 +87,20 @@ async function writeOutcome(
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const recording = { kept, isForgotten, began: ending.began };
 
-  // A send given up on has no answer to keep, so once its action is forgotten a record that fails
-  // stops neither the forget nor the user's answer.
-  const standsWithoutRecord =
-    ending.standsWithoutRecord || (isForgotten && outcome.kind === 'abandoned');
+  // A send given up on has no answer to keep, so a record that fails stops neither a forget nor the
+  // user's answer about a forgotten action.
+  const isDropped = outcome.kind === 'abandoned' && (isForgotten || outcome.by === 'forget');
+  const standsWithoutRecord = ending.standsWithoutRecord || isDropped;
+  const recordedAfterSeq = isForgotten ? await deps.context.log.readHeadSeq(ktx.tx) : null;
 
   const ended = standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
+
+  // Before the outcome, which holds no forgotten word and stays.
+  if (isForgotten || isDropped) {
+    await eraseEndedSend(ktx, deps, row, recordedAfterSeq);
+  }
 
   const foundDigest =
     outcome.kind === 'done'
@@ -164,7 +171,8 @@ interface SendEnd {
 
 const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
 
-// Runs record in a savepoint, so a record that fails leaves none of its writes.
+// Runs record in a savepoint, so a record that fails leaves none of its writes. A failure of the
+// store still throws.
 async function runRecordOrNothing(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -175,7 +183,11 @@ async function runRecordOrNothing(
     return await ktx.tx.withSavepoint((inner) =>
       runRecord({ ...ktx, tx: inner }, deps, row, recording),
     );
-  } catch {
+  } catch (error) {
+    if (isStoreFailure(error)) {
+      throw error;
+    }
+
     return NOTHING_RECORDED;
   }
 }
@@ -216,6 +228,53 @@ async function runRecord(
     touched: recording.isForgotten ? NOTHING_RECORDED.touched : touched,
     answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
   };
+}
+
+// No attempt needs what the send was to say any more, so it goes with what was forgotten. When the
+// action was forgotten, record still got the send's words, so all that it wrote goes too, linked to
+// the action or not. recordedAfterSeq is where that begins, or null for an action that stays.
+async function eraseEndedSend(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  recordedAfterSeq: number | null,
+): Promise<void> {
+  const send = { type: 'kernel.send', id: row.send_id };
+  const action = { type: 'kernel.action', id: row.action_id };
+  const forgotten = recordedAfterSeq === null ? [send] : [send, action];
+
+  const traced = await deps.context.log.traceCopies(ktx.tx, forgotten);
+
+  const recordedIDs =
+    recordedAfterSeq === null ? [] : await readIDsAfter(ktx, deps, recordedAfterSeq);
+
+  await deps.context.log.erase(
+    ktx.tx,
+    { subject: send, eventIDs: [...traced.events.map((event) => event.eventID), ...recordedIDs] },
+    { actorID: 'kernel', atMs: ktx.nowMs },
+  );
+
+  ktx.afterCommit(() => {
+    void deps.context.store.scrub();
+  });
+}
+
+async function readIDsAfter(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  afterSeq: number,
+): Promise<readonly string[]> {
+  const eventIDs: string[] = [];
+
+  let page = await deps.context.log.read(ktx.tx, { afterSeq });
+
+  while (page.length > 0) {
+    eventIDs.push(...page.map((event) => event.eventID));
+
+    page = await deps.context.log.read(ktx.tx, { afterSeq: page.at(-1)?.seq ?? afterSeq });
+  }
+
+  return eventIDs;
 }
 
 // Tells the action's caller how its send stands when no record ran, such as an unknown outcome.

@@ -12,7 +12,15 @@ async function setupTest() {
     keyRing,
     ids: { uuid: () => crypto.randomUUID() },
     projections: [],
-    inMemory: [{ name: 'garden', kinds: ['garden.planted'], apply: () => {}, forget: () => {} }],
+    inMemory: [
+      {
+        name: 'garden',
+        kinds: ['garden.planted'],
+        apply: () => {},
+        forget: () => {},
+        clear: () => {},
+      },
+    ],
   });
 
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));

@@ -1,4 +1,4 @@
-import { isStatementFailure } from '@heynixie/storage';
+import { isStoreFailure } from '@heynixie/storage';
 import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR, RESULT_EXPIRY_LOOP } from '../../act/constants.ts';
 import { readIntactEnvelopes } from '../../act/read-intact-envelopes.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
@@ -126,7 +126,7 @@ async function eraseResult(
   atMs: number,
 ): Promise<readonly string[]> {
   const log = context.log;
-  const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs };
+  const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs, why: 'expiry' } as const;
 
   const ownIDs = await log.readPresent(ktx.tx, action);
   const copyIDs = await log.readCopies(ktx.tx, action);
@@ -152,7 +152,7 @@ async function eraseResult(
     try {
       await log.erase(ktx.tx, { eventID }, by);
     } catch (error) {
-      if (isStatementFailure(error)) {
+      if (isStoreFailure(error)) {
         throw error;
       }
 
