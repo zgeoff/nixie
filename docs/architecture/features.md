@@ -213,8 +213,7 @@ To install the feature:
    `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes an
    event, and names the operations that read them. For a kind that no story can write, give the
    reason in `UNWRITTEN_KINDS`. Then run `bun run stores:save`, and commit
-   `apps/nixie/saved-stores/`. CI opens each saved store with the code of every later change, so a
-   change that can't read an older event fails there.
+   `apps/nixie/saved-stores/`.
 
 ## Wiring between features
 
