@@ -311,8 +311,8 @@ holds the photo, so it uploads again and sends the same message.
   v1 writes each file there before the store's write commits, so an imported store opens under
   either recipe with every file.
 - `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
-  upload of yours stay whole. A file counts as a picture only when its bytes start as the type it
-  claims and its header reads, so text sent as a picture is scrubbed.
+  upload of yours stay whole. A file counts as a picture only when its bytes decode as the type it
+  claims, so text sent as a picture is scrubbed. One past 25 million pixels counts by its header.
 - No expiry removes a file. A file goes when you forget it or what it copies.
 - `listKept` gives the ID of every file saved before that moment and still kept, so a file saved
   after a backup was staged doesn't fail its check.
@@ -359,8 +359,9 @@ No part of this service calls an outside service.
 - **A scaled picture comes out the same each time.** Two processes on the pinned Bun gave the same
   bytes for a PNG and a JPEG, at 4 and at 25 million pixels.
 - **A region is cut from decoded pixels.** The pinned Bun's picture codec can scale and has no crop.
-  The cut reads the pixels a piece at a time, so a cut of a picture of 25 million pixels blocked the
-  event loop for 12 ms at most.
+  The cut reads the pixels a piece at a time, so a cut of a picture of 25 million pixels to a long
+  edge of 1568 pixels blocked the event loop for 12 ms at most. A cut that kept 5,000 pixels of
+  noise blocked it for 55 ms at worst, and no model asks for one that large.
 
 ## Accepted risks
 
@@ -368,9 +369,10 @@ No part of this service calls an outside service.
 - **A large file takes several times its size in memory.** A file of 50 MB took 315 to 350 MB to
   save in the store and 230 MB to read, against about 100 MB and 160 MB in a folder. A host with
   little memory keeps its files in a folder.
-- **The scrub finds no secret inside a compressed file,** such as a zip or a spreadsheet, and leaves
-  one hidden in a real picture. A task that writes such a file can keep a password it was shown, so
-  forget the file when you find one.
+- **The scrub finds no secret inside a compressed file,** such as a zip or a spreadsheet. It leaves
+  one in the bytes of a picture, such as text after the picture's end, or behind the header of one
+  too large to decode. A task that writes such a file can keep a password it was shown, so forget
+  the file when you find one.
 - **The scrub of a large file holds up other work.** 20 MiB, the most that a code run writes, took
   0.1 to 0.4 seconds.
 - **Pictures are decoded in nixie's own process,** also those from outside. One that crashes the

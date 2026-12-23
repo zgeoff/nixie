@@ -11,15 +11,20 @@ import {
   buildMP3Bytes,
   buildOpusBytes,
   buildPNGHeader,
+  createOutsideStorage,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
 import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
+import { field } from '@heynixie/kernel';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { buildNixieFiles } from './build-nixie-files.ts';
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -373,4 +378,54 @@ test('it refuses a message from another session that names an upload of this one
   const posted = await ctx.postFromLaptop([file]);
 
   expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
+});
+
+test('it lets the conversation read a picture that you sent to a task, and no other task', async () => {
+  const actors = buildMockActors();
+  const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes);
+
+  const testHost = await startTestHost({
+    features: [],
+    services: [service, buildSubjectsService('threads', ['thread', 'message'])],
+    actors: [actors.owner],
+  });
+
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const made = await testHost.host
+    .capability(actors.owner, ['files.upload'])
+    .actByName('files.upload', { mediaType: 'image/png', bytes: picture.length });
+
+  invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+
+  await service.web.writeUpload(file, { name: 'fence.png', bytes: picture });
+
+  const givenFile = field.file();
+  const schema = z.toJSONSchema(z.object({ file: givenFile }));
+
+  await testHost.host.writePorts((wired) =>
+    service.give(wired, {
+      schema,
+      value: { file },
+      threadID: 'tasks/fence',
+      message: { type: 'threads.message', id: 'message-1' },
+      from: { kind: 'action', action: { actor: actors.owner, cause: [] } },
+    }),
+  );
+
+  const fit = { longEdge: 1568, maxBytes: 5_000_000 };
+
+  const reads = {
+    task: await service.readThreadFile.readPicture('tasks/fence', file, fit),
+    conversation: await service.readThreadFile.readPicture(CONVERSATION_THREAD_ID, file, fit),
+    otherTask: await service.readThreadFile.readPicture('tasks/seeds', file, fit),
+  };
+
+  expect(reads).toMatchObject({
+    task: { kind: 'picture' },
+    conversation: { kind: 'picture' },
+    otherTask: { kind: 'missing' },
+  });
 });

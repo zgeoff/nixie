@@ -32,6 +32,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
   'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
   'file.send': { kind: 'renamed', operation: 'code.send-file' },
+  'log.read_image': { kind: 'renamed', operation: 'files.look' },
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
   'task.list_runs': {
