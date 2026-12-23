@@ -1,0 +1,287 @@
+import { expect, test } from 'bun:test';
+import { UnreadableEventError } from '@heynixie/kernel';
+import { parseLoopClear } from './parse-loop-clear.ts';
+
+test.each([
+  [
+    'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 900,
+      shortID: 'k3f9',
+      messageType: 'reminder',
+      sinceTurnMs: 60,
+      sinceOwnerMs: 70,
+      scopeID: 'r-1',
+      marks: ['skills:k3f9@4'],
+    },
+    {
+      kind: 'input',
+      wake: false,
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 900,
+      shortID: 'k3f9',
+      messageType: 'reminder',
+      sinceTurnMs: 60,
+      sinceOwnerMs: 70,
+      scopeID: 'r-1',
+      marks: ['skills:k3f9@4'],
+    },
+  ],
+  [
+    'agent.input',
+    { turnID: 't-1', messageID: 'm-1', source: { type: 'threads.message', id: 'm-1' } },
+    {
+      kind: 'input',
+      wake: false,
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+    },
+  ],
+  [
+    'agent.input',
+    { turnID: 't-1', wake: true, key: 'idle:1', scopeID: 'r-1' },
+    { kind: 'input', wake: true, turnID: 't-1', key: 'idle:1', scopeID: 'r-1' },
+  ],
+  ['agent.wake', { key: 'idle:1' }, { kind: 'wake', key: 'idle:1' }],
+  ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
+  [
+    'agent.context',
+    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }] },
+    { kind: 'context', turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], marks: [] },
+  ],
+  [
+    'agent.opened',
+    { reason: 'first', digest: 'd-1', model: 'fern' },
+    { kind: 'opened', reason: 'first', digest: 'd-1', model: 'fern' },
+  ],
+  ['agent.heads-up', { turnID: 't-1' }, { kind: 'heads-up', turnID: 't-1' }],
+  [
+    'agent.request-started',
+    { turnID: 't-1', requestID: 'q-1', purpose: 'turn', cutBy: 'm-1', contextWindow: 9000 },
+    {
+      kind: 'request-started',
+      turnID: 't-1',
+      requestID: 'q-1',
+      purpose: 'turn',
+      cutBy: 'm-1',
+      contextWindow: 9000,
+    },
+  ],
+  [
+    'agent.message',
+    {
+      turnID: 't-1',
+      requestID: 'q-1',
+      stop: 'tool_uses',
+      toolUses: [{ id: 'u-1', name: 'dig' }],
+      reply: { type: 'threads.message', id: 'm-2' },
+      contextTokens: 12,
+      usage: { inputTokens: 10 },
+    },
+    {
+      kind: 'message',
+      turnID: 't-1',
+      requestID: 'q-1',
+      stop: 'tool_uses',
+      toolUses: [{ id: 'u-1', name: 'dig' }],
+      reply: { type: 'threads.message', id: 'm-2' },
+      contextTokens: 12,
+    },
+  ],
+  [
+    'agent.message',
+    { turnID: 't-1', requestID: 'q-1', stop: 'end', toolUses: [] },
+    {
+      kind: 'message',
+      turnID: 't-1',
+      requestID: 'q-1',
+      stop: 'end',
+      toolUses: [],
+      reply: null,
+      contextTokens: null,
+    },
+  ],
+  [
+    'agent.tool-use-input',
+    { turnID: 't-1', toolUseID: 'u-1' },
+    { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'u-1' },
+  ],
+  [
+    'agent.tool-use-started',
+    { turnID: 't-1', toolUseID: 'u-1', name: 'dig' },
+    { kind: 'tool-use-started', turnID: 't-1', toolUseID: 'u-1', name: 'dig' },
+  ],
+  [
+    'agent.tool-use-ended',
+    {
+      turnID: 't-1',
+      toolUseID: 'u-1',
+      outcome: 'asked',
+      sources: [{ type: 'notes.note', id: 'n-1' }],
+      marks: ['skills:k3f9@4'],
+      private: true,
+      untraced: true,
+      endsTurn: true,
+      questionShortID: 'k3f9',
+    },
+    {
+      kind: 'tool-use-ended',
+      turnID: 't-1',
+      toolUseID: 'u-1',
+      outcome: 'asked',
+      sources: [{ type: 'notes.note', id: 'n-1' }],
+      marks: ['skills:k3f9@4'],
+      isPrivate: true,
+      isUntraced: true,
+      endsTurn: true,
+      questionShortID: 'k3f9',
+    },
+  ],
+  [
+    'agent.tool-use-ended',
+    { turnID: 't-1', toolUseID: 'u-1', outcome: 'done' },
+    {
+      kind: 'tool-use-ended',
+      turnID: 't-1',
+      toolUseID: 'u-1',
+      outcome: 'done',
+      sources: [],
+      marks: [],
+      isPrivate: false,
+      isUntraced: false,
+      endsTurn: false,
+    },
+  ],
+  [
+    'agent.request-ended',
+    { turnID: 't-1', requestID: 'q-1', purpose: 'turn', outcome: 'failed', error: 'overloaded' },
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'q-1',
+      purpose: 'turn',
+      outcome: 'failed',
+      error: 'overloaded',
+    },
+  ],
+  [
+    'agent.request-ended',
+    { turnID: 't-1', requestID: 'q-1', purpose: 'compaction', outcome: 'interrupted' },
+    {
+      kind: 'request-ended',
+      turnID: 't-1',
+      requestID: 'q-1',
+      purpose: 'compaction',
+      outcome: 'interrupted',
+      error: null,
+    },
+  ],
+  [
+    'agent.turn-ended',
+    { turnID: 't-1', outcome: 'finished', silent: true, omitted: true },
+    { kind: 'turn-ended', turnID: 't-1', outcome: 'finished', silent: true, omitted: true },
+  ],
+  [
+    'agent.turn-ended',
+    { turnID: 't-1', outcome: 'failed', reason: 'unanswered' },
+    { kind: 'turn-ended', turnID: 't-1', outcome: 'failed', silent: false, omitted: false },
+  ],
+  [
+    'agent.compacted',
+    { turnID: 't-1', requestID: 'q-1' },
+    { kind: 'compacted', turnID: 't-1', requestID: 'q-1' },
+  ],
+  ['agent.compacted', {}, { kind: 'compacted', turnID: null, requestID: null }],
+  ['agent.cleared', { reason: 'fresh' }, { kind: 'cleared', reason: 'fresh' }],
+  [
+    'agent.renewed',
+    { reason: 'forget', afterMessageID: null, sources: [] },
+    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
+  ],
+  [
+    'agent.limited',
+    { turnID: 't-1', requestID: 'q-1' },
+    { kind: 'limited', turnID: 't-1', requestID: 'q-1' },
+  ],
+  ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
+  [
+    'agent.news',
+    { turnID: 't-1', version: '2.0.0', persona: 'p-1' },
+    { kind: 'news', turnID: 't-1', version: '2.0.0', persona: 'p-1', outageToMs: null },
+  ],
+  ['agent.task-state', { turnID: 't-1' }, { kind: 'task-state', turnID: 't-1' }],
+])('it reads %s with %o', (kind, clear, record) => {
+  const parsed: unknown = parseLoopClear({ kind, atMs: 1000, clear });
+
+  expect(parsed).toStrictEqual(record);
+});
+
+test('it drops a field it does not know, at every level', () => {
+  const parsed = parseLoopClear({
+    kind: 'agent.renewed',
+    atMs: 1000,
+    clear: {
+      reason: 'import',
+      sources: [{ type: 'threads.message', id: 'm-1', stale: true }],
+      stale: true,
+    },
+  });
+
+  expect(parsed).toStrictEqual({
+    kind: 'renewed',
+    reason: 'import',
+    afterMessageID: null,
+    sources: [{ type: 'threads.message', id: 'm-1' }],
+  });
+});
+
+test.each([
+  ['agent.input', { messageID: 'm-1' }, 'turnID'],
+  ['agent.input', { turnID: 't-1', messageID: 'm-1', source: { id: 'm-1' } }, 'source.type'],
+  ['agent.input', { turnID: 't-1', wake: true }, 'key'],
+  ['agent.wake', {}, 'key'],
+  ['agent.cursor', {}, 'messageID'],
+  ['agent.context', { turnID: 't-1' }, 'sources'],
+  ['agent.opened', { reason: 'bored', digest: 'd-1', model: 'fern' }, 'reason'],
+  ['agent.heads-up', {}, 'turnID'],
+  ['agent.request-started', { turnID: 't-1', requestID: 'q-1' }, 'purpose'],
+  [
+    'agent.message',
+    { turnID: 't-1', requestID: 'q-1', stop: 'end', toolUses: [{ id: 'u-1' }] },
+    'toolUses.0.name',
+  ],
+  ['agent.tool-use-input', { turnID: 't-1' }, 'toolUseID'],
+  ['agent.tool-use-started', { turnID: 't-1', toolUseID: 'u-1' }, 'name'],
+  [
+    'agent.tool-use-ended',
+    { turnID: 't-1', toolUseID: 'u-1', outcome: 'done', private: 'yes' },
+    'private',
+  ],
+  ['agent.request-ended', { turnID: 't-1', requestID: 'q-1', purpose: 'turn' }, 'outcome'],
+  ['agent.turn-ended', { turnID: 't-1' }, 'outcome'],
+  ['agent.compacted', { turnID: 7 }, 'turnID'],
+  ['agent.cleared', {}, 'reason'],
+  ['agent.renewed', { reason: 'forget' }, 'sources'],
+  ['agent.limited', { turnID: 't-1' }, 'requestID'],
+  ['agent.interrupt', {}, 'turnID'],
+  ['agent.news', { turnID: 't-1', version: '2.0.0' }, 'persona'],
+  ['agent.task-state', null, 'content'],
+])('it refuses %s with %o, and names the field', (kind, clear, field) => {
+  expect(() => parseLoopClear({ kind, atMs: 1000, clear })).toThrowWithMessage(
+    UnreadableEventError,
+    `${kind} has no usable ${field}`,
+  );
+});
+
+test("it refuses a kind that is no transcript's event", () => {
+  expect(() => parseLoopClear({ kind: 'agent.slept', atMs: 1000, clear: {} })).toThrow(
+    'agent.slept is not a transcript event kind',
+  );
+});

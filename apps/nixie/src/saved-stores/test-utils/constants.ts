@@ -15,4 +15,8 @@ export const SAVED_FILES = {
 export const STORY_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 export const STORY_START_MS = Date.parse('2026-03-02T09:00:00Z');
 export const HOUR_MS = 60 * 60 * 1000;
+
+// How long the conversation sits idle before nixie wakes the assistant. It is longer than any part
+// waits by accident, so only a part that waits for it sees a wake.
+export const IDLE_WAKE_MS = 72 * HOUR_MS;
 export const JSON_VALUE: z.ZodType<JsonValue> = z.json();

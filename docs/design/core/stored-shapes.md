@@ -122,6 +122,7 @@ interface StoryNixie {
   runWorker: (name: string) => Promise<void>;
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
+  restart: () => Promise<void>; // stops nixie, which cuts an open model request, and starts it again
 }
 
 // reads.json

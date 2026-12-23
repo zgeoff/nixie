@@ -1,10 +1,8 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
-import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { systemIDs } from '../../start/system-ids.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
@@ -20,53 +18,66 @@ export interface WrittenStory {
   readonly lines: readonly string[];
 }
 
-// Installs nixie in a new folder and writes the part's events there. Then acts the part's reads, and
-// stops nixie, so the data file holds the whole store. dataKeys holds each feature's paths, because
-// a part also writes events of the features that its own works with.
+// Copies a new install of nixie into a new folder and writes the part's events there. Then acts the
+// part's reads, and stops nixie, so the data file holds the whole store. dataKeys holds each
+// feature's paths, because a part also writes events of the features that its own works with.
 export async function writeStory(
   folder: string,
   part: StoryPart,
   dataKeys: ReadonlyMap<string, readonly string[]>,
 ): Promise<WrittenStory> {
-  const dataPath = join(folder, 'nixie.db');
-  const rootKeyPath = join(folder, 'root.key');
   const clock = manualClock(STORY_START_MS);
 
   await mkdir(folder, { recursive: true });
-  await writeFile(rootKeyPath, STORY_ROOT_KEY, { mode: 0o600 });
 
-  const installed = await installNixieHost(
-    { dataPath, rootKeyPath, zone: 'UTC' },
-    { clock, ids: systemIDs, onCommitHookError: throwHookError },
-  );
+  const store = await writeInstalledStore(folder, STORY_START_MS, STORY_ROOT_KEY);
 
-  invariant(installed.kind === 'installed', () => `not installed: ${JSON.stringify(installed)}`);
+  const dataPath = store.dataPath;
 
-  const nixie = await startStoredNixie({
-    dataPath,
-    clock,
-    purpose: 'write',
-    onCommitHookError: throwHookError,
-  });
+  const start = async () => {
+    const started = await startStoredNixie({
+      dataPath,
+      clock,
+      purpose: 'write',
+      onCommitHookError: throwHookError,
+    });
 
-  invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
+    invariant(started.kind === 'started', () => `not started: ${JSON.stringify(started)}`);
+
+    return started;
+  };
+
+  const throwAnswersIssue = () => {
+    const issue = nixie.findAnswersIssue();
+
+    if (issue !== null) {
+      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
+    }
+  };
+
+  let nixie = await start();
 
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
 
   try {
     await part.write({
-      act: nixie.act,
-      runWorker: nixie.runWorker,
+      act: (operation, input) => nixie.act(operation, input),
+      runWorker: (name) => nixie.runWorker(name),
       advance: clock.advance,
-      queueAnswers: nixie.queueAnswers,
+      queueAnswers: (...answers) => {
+        nixie.queueAnswers(...answers);
+      },
+      restart: async () => {
+        throwAnswersIssue();
+
+        await nixie.stop();
+
+        nixie = await start();
+      },
     });
 
-    const issue = nixie.findAnswersIssue();
-
-    if (issue !== null) {
-      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
-    }
+    throwAnswersIssue();
 
     for (const read of part.reads) {
       const output = await nixie.act(read.operation, read.input);
