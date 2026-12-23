@@ -248,14 +248,14 @@ type UnsentState =
 
 ### What arrives in the middle
 
-| Arrives                | A press                                                 | An unsent message                                             | A forget's confirmation                           |
-| ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list               | The subject is already gone, and the page says so |
-| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused | Runs                                              |
-| a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                | Opens again and asks each module again            |
-| a silent service       | Tries again with growing pauses, up to a minute         | The same, until it is 2 minutes old                           | Names the feature it couldn't check               |
-| the same request twice | One action                                              | One message                                                   | The second forget finds nothing left              |
-| an older store         | Not touched                                             | A stored message with no session or no time waits for you     | Not touched                                       |
+| Arrives                | A press                                                 | An unsent message                                                                         | A forget's confirmation                           |
+| ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list                                           | The subject is already gone, and the page says so |
+| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused                             | Runs                                              |
+| a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                                            | Opens again and asks each module again            |
+| a silent service       | Tries again with growing pauses, up to a minute         | Tries again with growing pauses. Once nixie answers, one over 2 minutes old waits for you | Names the feature it couldn't check               |
+| the same request twice | One action                                              | One message                                                                               | The second forget finds nothing left              |
+| an older store         | Not touched                                             | A stored message with no session or no time waits for you                                 | Not touched                                       |
 
 ## Shared with other pieces
 

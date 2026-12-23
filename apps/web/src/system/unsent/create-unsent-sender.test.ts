@@ -1001,3 +1001,113 @@ test('it keeps what a new sign-in wrote when an old tab hears of the sign-out la
     'nixie.unsent.signed-out',
   ]);
 });
+
+test('it settles on a stored message that no module sends any more, after a reload and a reconnect', async () => {
+  const ctx = setupTest();
+
+  ctx.device.texts.set(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'garden.write',
+      text: 'Water the ferns.',
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+    }),
+  );
+
+  const page = ctx.openPage();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'refused']]);
+  });
+
+  page.lookAgain();
+
+  // a second message about the same thing still goes out, so the round ended
+  page.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([
+      ['Water the ferns.', 'refused'],
+      ['And the moss.', 'sent'],
+    ]);
+  });
+});
+
+test('it posts nothing on its own once a message grew old while nixie was out of reach', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  page.close();
+  ctx.timer.advance(120_001);
+  ctx.stub.hold('operations.find').reject(new TypeError('Failed to fetch'));
+
+  const reloaded = ctx.openPage();
+
+  await waitFor(() => {
+    expect(reloaded.list()[0]).toMatchObject({ state: 'waiting', message: { failures: 2 } });
+  });
+
+  const before = ctx.stub.calls.length;
+
+  ctx.stub.release('operations.find');
+  ctx.stub.release('conversation.post');
+  reloaded.wake();
+
+  await waitFor(() => {
+    expect(reloaded.readStates()).toStrictEqual([['Water the ferns.', 'held']]);
+  });
+
+  const whileHeld = ctx.stub.calls.length;
+
+  reloaded.send(reloaded.findID('Water the ferns.'));
+
+  await waitFor(() => {
+    expect(reloaded.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  expect({ before, whileHeld, after: ctx.stub.calls.length }).toStrictEqual({
+    before: 1,
+    whileHeld: 1,
+    after: 2,
+  });
+});
+
+test('it tries again when nixie stopped before it began to post, or while it was asked', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', { kind: 'stopped', hasBegun: false });
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]).toMatchObject({ state: 'waiting', message: { failures: 1 } });
+  });
+
+  // the stub keeps the stop under the ID, so the next lookup answers it too
+  page.wake();
+
+  await waitFor(() => {
+    expect(page.list()[0]).toMatchObject({ state: 'waiting', message: { failures: 2 } });
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  page.wake();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+});

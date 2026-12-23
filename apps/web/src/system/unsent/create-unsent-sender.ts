@@ -291,6 +291,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     const send = findSend(message);
 
     if (send === undefined) {
+      // nothing can ask about it, so the round goes on without it
+      looked.add(message.clientActionID);
+
       refuse(message, {
         kind: 'refused',
         reason: 'This nixie no longer has the feature it was written to.',
