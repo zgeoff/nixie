@@ -2,15 +2,14 @@ import { unsealBytes } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { buildOwner } from '@heynixie/storage';
 import type { ReadTransaction } from '@heynixie/storage';
-import { z } from 'zod';
 import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
 import { FILES_MIGRATIONS } from '../schema/files-migrations.ts';
+import { parseOpenedClear } from '../state/parse-opened-clear.ts';
 import { parseSavedClear } from '../state/parse-saved-clear.ts';
 import { parseSavedPayload } from '../state/parse-saved-payload.ts';
 import type { FileContentsTables } from '../types.ts';
 
 const owner = buildOwner<FileContentsTables>(FILES_SERVICE, FILES_MIGRATIONS);
-const openedClear = z.object({ threadID: z.string() });
 
 // An imported file has one event per thread v1 showed it in, far below this.
 const EVENTS_PER_FILE = 1000;
@@ -61,7 +60,7 @@ export async function readImportedFile(
 
   const opens = byteEvents
     .filter((event) => event.kind === FILE_KINDS.opened)
-    .map((event) => openedClear.parse(event.clear).threadID);
+    .map((event) => parseOpenedClear(event.clear).threadID);
 
   const row = await owner
     .toTables(tx)

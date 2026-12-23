@@ -122,6 +122,7 @@ interface StoryNixie {
   actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
   actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
   checkToken: (token: string) => Promise<void>; // as each request of a device does
+  upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   runWorker: (name: string) => Promise<void>;
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
@@ -227,7 +228,8 @@ Give each one its reader's default, its projection's new version and its line in
   and object ID of each file, in its compare step.
 - A saved store holds invented text only, and a fixed root key that the test code states.
 - No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
-  The check adds it too, because a saved store names its operations.
+  It also saves files, because running the program that saves one needs a sandbox. The check adds it
+  too, because a saved store names its operations.
 
 ### What arrives in the middle of a start
 

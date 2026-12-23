@@ -5,6 +5,7 @@ import { STORY_MARK } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 
 function setupTest() {
+  const uploads: string[] = [];
   const acted: JsonValue[] = [];
   const answers: ScriptedReply[] = [];
 
@@ -19,6 +20,11 @@ function setupTest() {
     actAs: (_caller, _operation, input) => recordInput(input),
     actOn: (_sessionID, _operation, input) => recordInput(input),
     checkToken: () => Promise.resolve(),
+    upload: (file) => {
+      uploads.push(file.name);
+
+      return Promise.resolve('file-1');
+    },
     runWorker: () => Promise.resolve(),
     addRead: () => {},
     advance: () => {},
@@ -27,7 +33,7 @@ function setupTest() {
     },
   });
 
-  return { nixie, acted, answers };
+  return { nixie, acted, answers, uploads };
 }
 
 test('it marks both ends of each text of an input, however deep, and leaves a value with no space in it', async () => {
@@ -62,6 +68,18 @@ test('it marks a text that a signed-in device writes', async () => {
   await ctx.nixie.actOn('laptop', 'devices.sign-out', { why: 'to be sure' });
 
   expect(ctx.acted).toStrictEqual([{ why: `${STORY_MARK} to be sure ${STORY_MARK}` }]);
+});
+
+test.each([
+  ['hedge.png', `${STORY_MARK}-hedge.png`],
+  ['garden/spring/hedge.png', `garden/spring/${STORY_MARK}-hedge.png`],
+  [`garden/${STORY_MARK}.png`, `garden/${STORY_MARK}.png`],
+])('it uploads the file %s as %s', async (name, marked) => {
+  const ctx = setupTest();
+
+  await ctx.nixie.upload({ name, mediaType: 'image/png', bytes: new Uint8Array() });
+
+  expect(ctx.uploads).toStrictEqual([marked]);
 });
 
 test('it leaves a text that holds the mark already', async () => {

@@ -1,5 +1,6 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
+import { FILES_STORY } from './files-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
@@ -24,4 +25,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   RULES_STORY,
   DEVICES_STORY,
   SECRETS_STORY,
+  FILES_STORY,
 ];

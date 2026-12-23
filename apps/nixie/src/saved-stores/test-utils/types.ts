@@ -15,6 +15,12 @@ export interface StoryPart {
   readonly dataKeys?: readonly string[];
 }
 
+interface StoryUpload {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
@@ -32,6 +38,9 @@ export interface StoryNixie {
   // Checks the token that a device holds, as each request it sends does, and records the use or the
   // refusal.
   readonly checkToken: (token: string) => Promise<void>;
+
+  // Uploads a file as the user's client does, and returns its ID for a message to name.
+  readonly upload: (file: StoryUpload) => Promise<string>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

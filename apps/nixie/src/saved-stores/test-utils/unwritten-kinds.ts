@@ -16,11 +16,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'code.run-imported': NO_PART,
   'conversation.quiet-armed': NO_PART,
   'conversation.quiet-cleared': NO_PART,
-  'files.dropped': NO_PART,
-  'files.opened': NO_PART,
-  'files.removed': NO_PART,
-  'files.saved': NO_PART,
-  'files.staged': NO_PART,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

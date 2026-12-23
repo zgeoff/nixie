@@ -18,6 +18,7 @@ import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -47,6 +48,7 @@ export type StoredNixie =
       readonly actAs: StoryNixie['actAs'];
       readonly actOn: StoryNixie['actOn'];
       readonly checkToken: StoryNixie['checkToken'];
+      readonly upload: StoryNixie['upload'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -59,9 +61,11 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
+const uploadRoom = z.object({ file: z.string() });
+
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, a stand-in for the network, a feature that keeps secrets, and no worker
-// running. The caller stops it.
+// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
+// no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     log: plan.log,
@@ -160,6 +164,20 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       }
 
       invariant(checked.kind === 'live', () => `the token was not checked: ${checked.kind}`);
+    },
+    upload: async (file) => {
+      const room = await runAct(you, 'files.upload', {
+        mediaType: file.mediaType,
+        bytes: file.bytes.length,
+      });
+
+      const fileID = uploadRoom.parse(room).file;
+
+      const written = await nixie.built.files.web.writeUpload(fileID, file);
+
+      invariant(written.kind === 'stored', () => `${file.name} was not stored: ${written.kind}`);
+
+      return fileID;
     },
     runWorker: async (name) => {
       await started.runWorker(name);
