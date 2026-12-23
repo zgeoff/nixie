@@ -27,6 +27,9 @@ export interface SecretProbePlan {
   // Set, the host opens the real network with these ranges denied, as nixie start does, and only
   // the probe's read leaves through the test network.
   readonly deniedRanges?: readonly string[];
+
+  // Each secret the start reads from a mounted file. The start adds the root key.
+  readonly mountedSecrets?: Set<string>;
 }
 
 type ProbeFeature = ReturnType<typeof buildProbeFeature>;
@@ -52,6 +55,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       onCommitHookError: logError,
       onWorkerFailure: logError,
       ...(plan.deniedRanges === undefined ? {} : { deniedRanges: plan.deniedRanges }),
+      ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
         bootstrap: {
           profile: {

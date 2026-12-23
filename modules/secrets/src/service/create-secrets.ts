@@ -5,10 +5,11 @@ import type {
   ReadTx,
   Service,
   ServiceContext,
-  WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
 import { parseBinding } from '../binding/parse-binding.ts';
+import { makeTextScanner } from '../scan/make-text-scanner.ts';
+import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -37,6 +38,11 @@ export interface SecretsOptions {
   // What a renewal and the last word to a provider leave through. The network adapter's, which
   // connects only to the address it checked.
   readonly send: HttpSend;
+
+  // Each secret that the distribution read from a mounted file, such as its root key as text. It may
+  // add one while nixie runs, such as a token that was replaced, and never takes one out. Nothing
+  // stores them.
+  readonly alsoKnown: ReadonlySet<string>;
 }
 
 export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
@@ -45,6 +51,10 @@ export interface SecretsService extends Service<typeof SECRETS_SERVICE> {
 
   // For the plan's scrubText: scrubs every secret nixie knows.
   readonly scrubText: (text: string) => string;
+
+  // What secret a text holds, or null. Each value nixie knows counts, and with shapes the public
+  // shapes of keys too. It names the rule, and never the text that matched.
+  readonly scanText: (text: string, options: ScanOptions) => SecretMatch | null;
 
   // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
   readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
@@ -64,6 +74,7 @@ const RETRY_FIRST_MS = 30_000;
 interface NewValue {
   readonly value: string;
   readonly label: string;
+  readonly shortID?: string | null | undefined;
 }
 
 // What a sealed secret stands for. The options are its feature's, for what the secret has none of
@@ -82,7 +93,7 @@ interface Running {
 // feature reaches only its own, because the service names the holder in each ref and makes each
 // sealed secret.
 export function createSecrets(options: SecretsOptions): SecretsService {
-  const scrub = createSecretScrub();
+  const scrub = createSecretScrub(options.alsoKnown);
   const stored = secretsFor<ServiceTables>()({ owner: SECRETS_SERVICE, type: 'secret', scrub });
 
   const sealed = new WeakMap<SealedSecret, SealedFor>();
@@ -127,15 +138,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return findCardPart(pickSites(own, holder?.sites));
   };
 
-  // After the put's sites are written, so the value is known as the part of a card it is now.
-  const addPutValue = async (wired: WiredTx, ref: SecretRef, value: string): Promise<void> => {
-    const own = await readSites(wired, ref);
-
-    scrub.add(value, findSecretCardPart(ref, own));
-  };
-
-  // A put that changes only the sites may make the kept value a card's code, which then takes its
-  // own form, as a start would add it.
+  // Adds the kept value as a start would, once a put's sites are written. New sites may make it a
+  // card's code, which takes a form of its own.
   const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
     const own = await readOwnSites(tx, ref);
 
@@ -143,7 +147,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   });
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
-    const head = await stored.create(tx, given.value, { label: given.label, prefix });
+    const head = await stored.create(tx, given.value, {
+      label: given.label,
+      shortID: given.shortID,
+      prefix,
+    });
 
     return head.ref;
   });
@@ -169,7 +177,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     const base = await stored.readKeptVersion(tx, ref);
 
     if (base === null) {
-      throw new SecretRefusedError('that secret is gone');
+      throw new SecretRefusedError('that secret is gone', { why: 'missing' });
     }
 
     if (value !== undefined) {
@@ -291,7 +299,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             await writeSites(tx.wired, ref, given);
           }
 
-          await addPutValue(tx.wired, ref, given.value);
+          await readKeptIntoScrub(tx.wired, ref);
 
           return ref;
         }
@@ -310,9 +318,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           await writeSites(tx.wired, ref, given);
         }
 
-        if (given.value !== undefined) {
-          await addPutValue(tx.wired, ref, given.value);
-        } else if (given.sites !== undefined) {
+        if (given.value !== undefined || given.sites !== undefined) {
           await readKeptIntoScrub(tx.wired, ref);
         }
 
@@ -339,6 +345,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               sites,
               isEnded: head.isEnded,
               isTooShortToScrub: head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
+              trouble: getRunning().door.getTrouble(head.ref),
             };
           }),
           removed: [
@@ -514,6 +521,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     }),
     check: readRepeatedType,
     scrubText: scrub.scrubText,
+    scanText: makeTextScanner(scrub),
     canHoldSecret,
     unsealing: {
       fetch: async (secret, url, init, send) => {

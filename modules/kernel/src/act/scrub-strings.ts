@@ -1,6 +1,8 @@
-// The same value with every string in it put through the scrub. A key names a field, so it stays.
-// Only arrays and plain objects are walked: any other object, such as a Date, passes through as it
-// is, so the plain-data check still refuses it and never sees it emptied.
+import { collectScrubbedKeys } from './collect-scrubbed-keys.ts';
+
+// The same value with every string in it put through the scrub, the keys too, because a service can
+// answer with a secret as a key. Any object that is no plain one, such as a Date, passes through as
+// it is, so the plain-data check still refuses it and never sees it emptied.
 export function scrubStrings(value: unknown, scrubText: (text: string) => string): unknown {
   if (typeof value === 'string') {
     return scrubText(value);
@@ -11,9 +13,11 @@ export function scrubStrings(value: unknown, scrubText: (text: string) => string
   }
 
   if (isPlainObject(value)) {
+    const keys = collectScrubbedKeys(Object.keys(value), scrubText);
+
     return Object.fromEntries(
       Object.entries(value).map(([key, item]: [string, unknown]) => [
-        key,
+        keys.get(key) ?? scrubText(key),
         scrubStrings(item, scrubText),
       ]),
     );

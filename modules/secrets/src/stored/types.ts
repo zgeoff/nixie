@@ -118,6 +118,9 @@ interface SecretAuditLine {
 interface SecretMeta {
   readonly label: string;
 
+  // The short ID of the record that the secret belongs to, for the mark that takes its place.
+  readonly shortID?: string | null | undefined;
+
   // Starts the ref, for a store that holds the secrets of several holders.
   readonly prefix?: string;
 }

@@ -63,6 +63,9 @@ export interface NixieFeatureOptions extends Omit<
   // a plan that is only listed, which fetch nothing, so each send there throws.
   readonly vaultSend: VaultSend | null;
 
+  // Each secret the start read from a mounted file, which grows when it reads another.
+  readonly mountedSecrets: ReadonlySet<string>;
+
   // The reader of the whole log, and what writes an export's file. null for install and a plan that
   // is only listed, which export nothing.
   readonly logExport: LogExportPorts | null;
@@ -120,6 +123,7 @@ const NO_MODEL: NixieFeatureOptions = {
   outage: null,
   fileStorage: null,
   vaultSend: null,
+  mountedSecrets: new Set(),
   logExport: null,
 };
 
@@ -251,7 +255,12 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
-  const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
+
+  const vault = secrets.create({
+    send: options.vaultSend ?? sendNothing,
+    alsoKnown: options.mountedSecrets,
+  });
+
   const warnings = makeSandboxWarnings(vault.scrubText);
 
   const assistant = buildNixieAssistantFeatures(actors, {

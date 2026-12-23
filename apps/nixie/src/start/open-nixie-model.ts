@@ -5,7 +5,7 @@ import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieHostDeps } from './build-nixie.ts';
-import { readTrimmedFile } from './read-trimmed-file.ts';
+import { readMountedSecret } from './read-mounted-secret.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
 
 export interface NixieSandboxImages {
@@ -17,10 +17,11 @@ export interface NixieSandboxImages {
 
 export interface NixieModelPorts {
   // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name once
-  // its host answers.
+  // its host answers. It adds the host's token to the known secrets each time it reads it.
   readonly openRuntime: (
     settings: NixieModelSettings,
     images: NixieSandboxImages,
+    mountedSecrets: Set<string>,
   ) => Promise<NixieRuntime>;
 
   // Reads the bundled program that sends each model request from its sandbox.
@@ -28,6 +29,9 @@ export interface NixieModelPorts {
 
   // The platform's fetch, which the model's requests leave nixie through.
   readonly send: SendRequest;
+
+  // Gets each secret that is read from a mounted file, for the vault to scrub.
+  readonly mountedSecrets: Set<string>;
 }
 
 // The model as its settings name it. Each request goes out from a sandbox, and gets the provider's
@@ -43,7 +47,7 @@ export async function openNixieModel(
 
   // read first, so a build without it fails before nixie reaches the sandbox runtime
   const guestScript = await ports.readGuestScript();
-  const runtime = await ports.openRuntime(settings, images);
+  const runtime = await ports.openRuntime(settings, images, ports.mountedSecrets);
 
   // A test's clock can jump hours ahead, and a request to the provider still takes real time.
   const sending = createSandboxHarness({
@@ -57,7 +61,7 @@ export async function openNixieModel(
       bootstrap: { profile: settings.profile, contextWindow: settings.contextWindow },
       send: makeBrokerSend({
         profile: settings.profile,
-        readSecret: () => readTrimmedFile(settings.keyPath),
+        readSecret: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
         send: ports.send,
       }),
       harness: sending.harness,

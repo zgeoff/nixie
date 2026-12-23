@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestCertificate, openTestNetwork } from '@heynixie/network/test-utils';
@@ -40,13 +40,18 @@ async function setupTest() {
     certificate.cert,
   ).allowing(() => Promise.resolve('127.0.0.1/32'));
 
+  const store = await writeInstalledStore(folder);
+
+  const mountedSecrets = new Set<string>();
+
   const started = await startSecretProbeHost({
-    store: await writeInstalledStore(folder),
+    store,
+    mountedSecrets,
     origin: `https://shed.test:${String(site.port)}`,
     network,
   });
 
-  return { ...started, reply, requests };
+  return { ...started, store, mountedSecrets, reply, requests };
 }
 
 test('it renews the grant through the network it was given, and scrubs a secret that a reply repeats from the result an action keeps', async () => {
@@ -121,6 +126,26 @@ test('it returns each read its own result when one host reads twice', async () =
           value: { text: 'the shed holds a spade' },
         },
       },
+    },
+  });
+});
+
+test('it scrubs the root key, and a sandbox host token that was read while nixie runs, from the result an action keeps', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.put('shed-token-larkspur');
+
+  const rootKey = readFileSync(ctx.store.rootKeyPath);
+
+  ctx.mountedSecrets.add('sandbox-host-thyme');
+
+  ctx.reply.text = `${rootKey.toString('hex')} and ${rootKey.toString('base64')} and sandbox-host-thyme`;
+
+  const kept = await ctx.read(sent);
+
+  expect(kept).toMatchObject({
+    kind: 'done',
+    value: {
+      result: { value: { text: '[secret removed] and [secret removed] and [secret removed]' } },
     },
   });
 });

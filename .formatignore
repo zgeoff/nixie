@@ -10,5 +10,8 @@ apps/web/src/styled-system/**
 **/dist/**
 **/coverage/**
 
+# another project's list of patterns, as data
+modules/secrets/src/scan/public-rules.generated.ts
+
 # nested checkouts
 .worktrees/**

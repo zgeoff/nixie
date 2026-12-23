@@ -157,8 +157,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
-  `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, and the
-  CEL library outside `modules/rules`;
+  `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
+  library outside `modules/rules`, and `re2js` outside the scan in `modules/secrets`;
 - an import of a `test-utils` file, or of another package's `./test-utils` subpath, from any file
   but a test or another test helper;
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in

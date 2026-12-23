@@ -46,6 +46,8 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   await writeFile(keyPath, 'orchard-secret-key\n');
 
+  const mountedSecrets = new Set<string>();
+
   const opened = await openNixieModel(
     {
       profile: {
@@ -73,6 +75,7 @@ export async function startModelHost(plan: ModelHostPlan) {
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
       send: plan.send,
+      mountedSecrets,
     },
   );
 
@@ -80,6 +83,7 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, zone: 'UTC' },
     {
       ...opened,
+      mountedSecrets,
       clock,
       ids: systemIDs,
       onCommitHookError: (error: unknown) => {
