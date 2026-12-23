@@ -1,8 +1,11 @@
 import { renameSync } from 'node:fs';
 import { createFolderStorage } from '@heynixie/files';
+import { createLiveFeeds } from '@heynixie/http-surface';
 import { SANDBOX_HOST_WORKER } from '@heynixie/sandboxes';
 import {
   COPY_FILES,
+  checkDataFile,
+  openInstalledStore,
   openSqliteStore,
   openWriterLock,
   restoreStoreCopy,
@@ -26,7 +29,7 @@ import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
 import type { HostSocket } from './host/serve-host-socket.ts';
-import { makePreviewRelay } from './loop/make-preview-relay.ts';
+import { makePreviewWriter } from './loop/make-preview-writer.ts';
 import { readOutage } from './outage/read-outage.ts';
 import { startHeartbeat } from './outage/start-heartbeat.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
@@ -38,7 +41,6 @@ import { openCopiedHost } from './start/open-copied-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
 import { openNixieModel } from './start/open-nixie-model.ts';
 import type { NixieModelPorts } from './start/open-nixie-model.ts';
-import { openNixieStore } from './start/open-nixie-store.ts';
 import { pickNixieEncoder } from './start/pick-nixie-encoder.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
 import type { NixieSettings } from './start/pick-nixie-settings.ts';
@@ -226,6 +228,7 @@ function runCopyCommand(
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
+      checkFile: checkDataFile,
       openStore: (path) =>
         openSqliteStore(path, {
           onCommitHookError: (error) => {
@@ -310,7 +313,7 @@ async function runStart(
   const deps = { ...startDeps, mountedSecrets };
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
-  const opened = await openNixieStore(settings, deps);
+  const opened = await openInstalledStore(settings, deps);
 
   if (opened.kind === 'refused') {
     io.print(`refused ${opened.reason}: ${opened.detail}`);
@@ -331,7 +334,14 @@ async function runStart(
   }
 
   const encoder = pickNixieEncoder(settings.encoderDir);
-  const previews = makePreviewRelay();
+
+  const live = createLiveFeeds({
+    clock: deps.clock,
+    ids: deps.ids,
+    printFailure: (line) => {
+      io.print(`warning: ${line}`);
+    },
+  });
 
   const served =
     settings.serve === null
@@ -339,7 +349,7 @@ async function runStart(
       : openStartingServer(settings.serve, {
           clock: io.clock ?? systemClock,
           print: io.print,
-          previews,
+          live,
         });
 
   if (served?.kind === 'failed') {
@@ -359,7 +369,7 @@ async function runStart(
     ...deps,
     deniedRanges: settings.deniedRanges,
     ...(outage === null ? {} : { outage }),
-    onUpdate: previews.writeUpdate,
+    onUpdate: makePreviewWriter(live),
     onWorkerFailure: printWorkerFailure,
     ...started.model,
     ...(encoder === null ? {} : { encoder }),

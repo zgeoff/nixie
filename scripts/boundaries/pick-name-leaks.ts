@@ -55,6 +55,12 @@ const exceptions = [
     reason: 'a time is one kind of answer a question can ask for',
   },
   {
+    where: 'modules/http-surface/src',
+    names: ['files'],
+    reason:
+      'the web server takes uploads and serves bytes at /rpc/files/, round the two operations that decide on them',
+  },
+  {
     where: 'modules/agent/src',
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",

@@ -12,7 +12,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `modules/`   | core packages and features, one domain area each, with no I/O                             |
 | `libs/`      | code that belongs to no domain, such as the API contract                                  |
 | `adapters/`  | one outside system each, such as SQLite or a model API                                    |
-| `apps/`      | what a person runs: the `nixie` distribution, which wires every feature, and the web      |
+| `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
 | `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build     |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
@@ -35,6 +35,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/agent`             | core         | the agent: the model loop that runs each thread, and the context, model tool and harness contracts that a distribution implements                | `./import`, `./test-utils`     |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
 | `modules/files`             | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                 | `./import`, `./test-utils`     |
+| `modules/http-surface`      | core         | the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live                        |                                |
 | `modules/kernel`            | core         | runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit                                            | `./import`, `./test-utils`     |
 | `modules/sandboxes`         | core         | the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds                             | `./test-utils`                 |
 | `modules/search`            | core         | the search service: keyword and vector search over the event kinds that features declare, held in memory and fed by the event log                | `./test-utils`                 |
@@ -66,9 +67,10 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                                                     | `./test-utils`                 |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                 |
-| `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                                                          | `./test-utils`                 |
+| `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock, the root key read beside the file, and the worker thread that runs the store's queries              | `./test-utils`                 |
 | `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  |                                |
 | `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                        | `./test-utils`                 |
+| `apps/small`                | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                         |                                |
 | `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                                        |                                |
 | `migration/v1-code`         | migration    | the import extension for v1's code files and their sends                                                                                         | `./test-utils`                 |
 | `migration/v1-comparison`   | migration    | the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again |                                |
@@ -94,31 +96,31 @@ tests included.
 
 <!-- generated:edges -->
 
-| Edge            | Files in                                                            | May import                                    |
-| --------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| `lib`           | `libs/`                                                             | lib                                           |
-| `client`        | `apps/web`                                                          | lib                                           |
-| `module`        | `modules/`                                                          | core, lib                                     |
-| `storage`       | `modules/storage`                                                   | lib                                           |
-| `events`        | `modules/events`                                                    | storage, lib                                  |
-| `kernel`        | `modules/kernel`                                                    | events, storage, lib                          |
-| `core-service`  | `modules/{files,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
-| `threads`       | `modules/threads`                                                   | kernel, events, storage, search, lib          |
-| `threads-tests` | `modules/threads`                                                   | kernel, events, storage, search, timers, lib  |
-| `agent`         | `modules/agent`                                                     | kernel, events, storage, threads, lib         |
-| `adapter`       | `adapters/`                                                         | core, lib                                     |
-| `distribution`  | `apps/nixie`                                                        | module, lib, adapter                          |
-| `migration`     | `migration/`                                                        | module, lib, adapter, distribution, migration |
-| `verify`        | `verify`                                                            | core, lib, adapter, verify                    |
+| Edge            | Files in                                                                         | May import                                    |
+| --------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| `lib`           | `libs/`                                                                          | lib                                           |
+| `client`        | `apps/web`                                                                       | lib                                           |
+| `module`        | `modules/`                                                                       | core, lib                                     |
+| `storage`       | `modules/storage`                                                                | lib                                           |
+| `events`        | `modules/events`                                                                 | storage, lib                                  |
+| `kernel`        | `modules/kernel`                                                                 | events, storage, lib                          |
+| `core-service`  | `modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
+| `threads`       | `modules/threads`                                                                | kernel, events, storage, search, lib          |
+| `threads-tests` | `modules/threads`                                                                | kernel, events, storage, search, timers, lib  |
+| `agent`         | `modules/agent`                                                                  | kernel, events, storage, threads, lib         |
+| `adapter`       | `adapters/`                                                                      | core, lib                                     |
+| `distribution`  | `apps/{nixie,small}`                                                             | module, lib, adapter                          |
+| `migration`     | `migration/`                                                                     | module, lib, adapter, distribution, migration |
+| `verify`        | `verify`                                                                         | core, lib, adapter, verify                    |
 
 <!-- end generated:edges -->
 
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
-package under `modules/`, `distribution` holds `apps/nixie`, and each other zone holds the package
-or folder it is named for. The `threads` edge leaves out tests and test helpers, which
-`threads-tests` covers.
+package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
+holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
+which `threads-tests` covers.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of

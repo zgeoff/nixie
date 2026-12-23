@@ -143,7 +143,7 @@ async function setupTest(contents: V1Contents) {
     whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    outbox: () => Promise.resolve({ kind: 'delivered' as const }),
   };
 
   const kept = { ...store, close: () => Promise.resolve() };

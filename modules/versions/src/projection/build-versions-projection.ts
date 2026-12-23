@@ -25,7 +25,7 @@ export function buildVersionsProjection<Tables extends TableShape<Tables>>(
 ): Projection<Tables> {
   return {
     name: `${type}-versions`,
-    version: 1,
+    version: 2,
     kinds,
 
     reset: async (db) => {
@@ -49,12 +49,12 @@ async function applyVersionsEvent(
   names: TableNames,
   event: ProjectedEvent,
 ): Promise<void> {
-  const clear = parseVersionsClear(event.clear, event.eventID);
+  const clear = parseVersionsClear(event.kind, event.clear);
   const itemID = event.subject.id;
   const items = toTableWriter<ItemRow>(db);
 
-  await match(clear.change)
-    .with('write', async () => {
+  await match(clear)
+    .with({ change: 'write' }, async (write) => {
       invariant(event.shortID !== null, () => `versions write ${event.eventID} lacks its short ID`);
 
       await items
@@ -73,9 +73,9 @@ async function applyVersionsEvent(
         .execute();
 
       await writeVersionRow(db, names, event, clear.version);
-      await writeStartFlags(db, names, itemID, clear.flags ?? []);
+      await writeStartFlags(db, names, itemID, write.flags ?? []);
     })
-    .with('edit', async () => {
+    .with({ change: 'edit' }, async () => {
       await items
         .updateTable(names.items)
         .set({
@@ -89,15 +89,15 @@ async function applyVersionsEvent(
 
       await writeVersionRow(db, names, event, clear.version);
     })
-    .with('retire', 'restore', async (change) => {
+    .with({ change: 'retire' }, { change: 'restore' }, async (changed) => {
       await items
         .updateTable(names.items)
-        .set({ is_retired: change === 'retire' ? 1 : 0, changed_at_ms: event.atMs })
+        .set({ is_retired: changed.change === 'retire' ? 1 : 0, changed_at_ms: event.atMs })
         .where('item_id', '=', itemID)
         .execute();
     })
-    .with('flag', async () => {
-      await writeFlag(db, names, event, clear);
+    .with({ change: 'flag' }, async (flagged) => {
+      await writeFlag(db, names, event, flagged);
     })
     .exhaustive();
 
@@ -109,8 +109,8 @@ async function applyVersionsEvent(
       seq: event.seq,
       kind: clear.change,
       version: clear.version,
-      flag: clear.flag ?? null,
-      is_on: clear.on === undefined ? null : Number(clear.on),
+      flag: clear.change === 'flag' ? clear.flag : null,
+      is_on: clear.change === 'flag' ? Number(clear.on) : null,
       undoes: clear.undoes ?? null,
       at_ms: event.atMs,
       actor_id: event.actorID,
@@ -167,12 +167,9 @@ async function writeFlag(
   db: object,
   names: TableNames,
   event: ProjectedEvent,
-  clear: VersionsClear,
+  clear: Extract<VersionsClear, { change: 'flag' }>,
 ): Promise<void> {
   const flag = clear.flag;
-
-  invariant(flag !== undefined && clear.on !== undefined, 'a versions flag event names its flag');
-
   const flags = toTableWriter<FlagRow>(db);
 
   await (clear.on
@@ -202,7 +199,7 @@ async function forgetVersionsEvent(
   names: TableNames,
   envelope: EventEnvelope,
 ): Promise<void> {
-  const clear = parseVersionsClear(envelope.clear, envelope.eventID);
+  const clear = parseVersionsClear(envelope.kind, envelope.clear);
 
   const applied = await toTableWriter<ChangeRow>(db)
     .selectFrom(names.changes)

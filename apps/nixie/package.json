@@ -21,6 +21,7 @@
     "@heynixie/environment": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
+    "@heynixie/http-surface": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/log-export": "workspace:*",

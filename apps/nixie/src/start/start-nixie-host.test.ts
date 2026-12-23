@@ -92,7 +92,7 @@ test('it refuses to start when nothing was installed at the data path', async ()
   expect(result).toStrictEqual({
     kind: 'refused',
     reason: 'not-installed',
-    detail: `no store at ${ctx.config.dataPath}; run nixie install first`,
+    detail: `no store at ${ctx.config.dataPath}; run the install first`,
   });
 });
 
@@ -235,8 +235,8 @@ test('it checks a signed-in session as live, and an unknown token as refused, wi
   invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
 
   const headSeq = await nixie.host.readHeadSeq();
-  const checked = await nixie.sessions.check(enrolled.token);
-  const unknown = await nixie.sessions.check('unknown-token');
+  const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
+  const unknown = await nixie.sessions.check('unknown-token', { for: 'call' });
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect({ checked, unknown, headSeqAfter }).toStrictEqual({
@@ -253,11 +253,11 @@ test('it answers stopped to a check from the moment nixie begins to stop, and on
 
   const stopping = nixie.stop({ graceMs: 0 });
 
-  const during = await nixie.sessions.check('any-token');
+  const during = await nixie.sessions.check('any-token', { for: 'call' });
 
   await stopping;
 
-  const after = await nixie.sessions.check('any-token');
+  const after = await nixie.sessions.check('any-token', { for: 'call' });
 
   expect({ during, after }).toStrictEqual({
     during: { kind: 'stopped' },
@@ -346,7 +346,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
     });
 
-    const checked = await nixie.sessions.check(enrolled.token);
+    const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
     const again = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     expect({ checked: checked.kind, again: again.kind }).toStrictEqual({

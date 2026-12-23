@@ -85,13 +85,13 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
     everyMs: KERNEL_DUE_EVERY_MS,
     backOffMs: KERNEL_DUE_BACK_OFF_MS,
     wakesOn: { kinds: KERNEL_DUE_KINDS },
-    work: async (atMs) => {
+    work: async (atMs, signals) => {
       const areas = opened.parts();
       const next: { atMs: number | null } = { atMs: null };
 
       const works = [
-        () => areas.questions.expireDue(write),
-        () => areas.questions.runHeld(write),
+        () => areas.questions.expireDue(write, signals.closing),
+        () => areas.questions.runHeld(write, signals.closing),
         async () => {
           next.atMs = await write(async (ktx) => {
             await areas.notices.deliverDue(ktx, atMs);
@@ -106,6 +106,10 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
 
       await runApart(
         works.map((work) => () => {
+          if (signals.closing.aborted) {
+            return Promise.resolve();
+          }
+
           refuseFenced(fence);
 
           return fence.hold(work);

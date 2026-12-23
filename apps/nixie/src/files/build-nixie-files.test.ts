@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { clientHeaderName } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
@@ -12,13 +13,13 @@ import {
   buildPNGHeader,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
+import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
-import { FILES_PATH, answerFile } from '../transport/files/answer-file.ts';
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -72,14 +73,43 @@ async function setupTest() {
 
   const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));
 
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+  const enrolled = await nixie.sessions.enrol({
+    clientActionID: 'enrol-phone',
+    code: issued.value.code,
+    deviceName: 'Phone',
+  });
+
+  invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+
+  const transport = createHTTPTransport({
+    openCapability: (caller) => nixie.youOn(caller.sessionID),
+    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, printFailure: () => {} }),
+    actor: nixie.actors.owner,
+    signedIn: nixie.sessions,
+    readHeadSeq: () => nixie.host.readHeadSeq(),
+    readCurrentPreviews: nixie.readCurrentPreviews,
+    verifyPresence: null,
+    clock: systemClock,
+    sessionRecheckMs: 30_000,
+    files: nixie.files,
+    printFailure: () => {},
+  });
+
   // The web route, for a signed-in phone.
-  const answerWeb = (path: string, init: RequestInit = {}) =>
-    answerFile(
-      nixie.files,
-      nixie.you,
-      { kind: 'signed-in', caller: { sessionID: 'phone', tokenSource: 'bearer', token: 'tkn' } },
-      new Request(`http://nixie.test${FILES_PATH}${path}`, init),
+  const answerWeb = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+
+    headers.set(clientHeaderName, 'test');
+    headers.set('authorization', `Bearer ${enrolled.token}`);
+
+    return transport.answerRequest(
+      new Request(`http://nixie.test/rpc/files/${path}`, { ...init, headers }),
     );
+  };
 
   return {
     answerWeb,
@@ -104,7 +134,11 @@ async function setupTest() {
       return files;
     },
     post: (files: readonly string[]) =>
-      nixie.you.actByName('conversation.post', { text: 'from the allotment', files }),
+      nixie
+        .youOn(enrolled.sessionID)
+        .actByName('conversation.post', { text: 'from the allotment', files }),
+    postFromLaptop: (files: readonly string[]) =>
+      nixie.youOn('laptop').actByName('conversation.post', { text: 'from the shed', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
 
@@ -295,4 +329,23 @@ test.each([
     status: 422,
     body: row.refusal,
   });
+});
+
+test('it refuses a message from another session that names an upload of this one', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const uploaded = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
+    body: picture,
+  });
+
+  const body: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(body).file;
+
+  const posted = await ctx.postFromLaptop([file]);
+
+  expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
 });

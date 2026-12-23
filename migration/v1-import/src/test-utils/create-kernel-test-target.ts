@@ -66,7 +66,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       whenUnknown: { read: 'fail' as const, change: 'ask' as const },
       scrubText: (text) => text,
       scrubPayload: (event) => event.payload,
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+      outbox: () => Promise.resolve({ kind: 'delivered' }),
     };
   };
 

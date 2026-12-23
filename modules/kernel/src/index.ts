@@ -12,7 +12,6 @@ export { scrubJSON, scrubJSONObject } from './act/scrub-json.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
-export { createDeferred } from './feature-kit/create-deferred.ts';
 export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
@@ -35,7 +34,6 @@ export type {
   AttemptContext,
   Capability,
   Clock,
-  Deferred,
   Description,
   DescriptionField,
   Effect,

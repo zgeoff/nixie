@@ -255,14 +255,12 @@ async function startOnStore<
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
     scrubPayload: options.scrubPayload ?? ((event) => event.payload),
-    outbox: {
-      get: () => (wired, notice) => {
-        shared.notices.push(notice);
+    outbox: (wired, notice) => {
+      shared.notices.push(notice);
 
-        return options.outbox === undefined
-          ? Promise.resolve({ kind: 'delivered' })
-          : options.outbox(wired, notice);
-      },
+      return options.outbox === undefined
+        ? Promise.resolve({ kind: 'delivered' })
+        : options.outbox(wired, notice);
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),

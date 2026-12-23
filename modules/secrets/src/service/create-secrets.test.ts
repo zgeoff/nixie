@@ -1090,3 +1090,46 @@ test('it stops renewing a sign-in that the provider ended', async () => {
     renewed: ctx.provider.renewed,
   }).toStrictEqual({ nextAtMs: null, isEnded: [true], renewed: ['refresh-parsnip-1'] });
 });
+
+test('it tells a provider of no other removal once nixie begins to stop, and tells it after the next start', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  await waitForQuiet();
+
+  const reached = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<Response>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return answer.promise;
+  };
+
+  await ctx.host.host.writePorts(async (wired) => {
+    for (const value of ['refresh-parsnip-1', 'refresh-parsnip-2']) {
+      const ref = await ctx.signIn.put({ wired }, { value, label: 'mail' });
+
+      await ctx.signIn.remove({ wired }, ref);
+    }
+  });
+
+  await reached.promise;
+
+  const stopping = ctx.host.host.stop({ graceMs: 30_000 });
+
+  answer.resolve(new Response(''));
+
+  await stopping;
+
+  const toldAtStop = [...ctx.provider.told];
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+
+  await waitForQuiet();
+
+  expect({ atStop: toldAtStop, afterStart: ctx.provider.told }).toStrictEqual({
+    atStop: ['refresh-parsnip-1'],
+    afterStart: ['refresh-parsnip-1', 'refresh-parsnip-2'],
+  });
+});

@@ -30,7 +30,6 @@ import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import { makeScrubbedLog } from '../transactions/make-scrubbed-log.ts';
 import type {
   Clock,
-  Deferred,
   Feature,
   IDSource,
   Outbox,
@@ -55,7 +54,7 @@ export interface KernelOpening {
   readonly scrubText: (text: string) => string;
   readonly scrubPayload: ScrubPayload;
   readonly failures: FailureRecorder;
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];

@@ -70,7 +70,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    outbox: () => Promise.resolve({ kind: 'delivered' as const }),
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.
