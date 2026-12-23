@@ -99,3 +99,25 @@ test('it stores nothing of a discarded message that takes a new ID in another ta
 
   expect([...ctx.device.texts.keys()]).toStrictEqual([DISCARDS_KEY]);
 });
+
+test('it tells another tab what the 20 newest posts became, and keeps none of their words', () => {
+  const ctx = setupTest();
+  const ids = Array.from({ length: 21 }, (_, index) => `press-${String(index)}`);
+
+  for (const [index, id] of ids.entries()) {
+    ctx.first.put(ctx.buildMessage(id, index));
+    ctx.first.settle(id, { value: { messageID: `message-${String(index)}` }, isEarlier: true });
+  }
+
+  expect({
+    oldest: ctx.second.readPost('press-0'),
+    newest: ctx.second.readPost('press-20'),
+    left: ctx.second.list(),
+    hasWords: [...ctx.device.texts.values()].join('').includes('Ferns.'),
+  }).toStrictEqual({
+    oldest: null,
+    newest: { value: { messageID: 'message-20' }, isEarlier: true },
+    left: [],
+    hasWords: false,
+  });
+});

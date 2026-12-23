@@ -33,6 +33,7 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
   }
 
   return match(input.check)
+    .with({ kind: 'reach' }, () => pickReachRuling(facts))
     .with({ kind: 'answer' }, (answer) => {
       const answerer = answer.answeredBy.id === consent.you ? 'you' : answer.answeredBy.label;
 
@@ -57,7 +58,7 @@ function pickOwnRuling(consent: ConsentOptions, input: PolicyInput): Ruling {
   const text = 'you acted';
 
   return match(input.check)
-    .with({ kind: 'attempt' }, () => buildAllow(text))
+    .with({ kind: 'attempt' }, { kind: 'reach' }, () => buildAllow(text))
     .with({ kind: 'answer' }, (answer) =>
       pickTapRuling(consent, input, { presence: answer.presence, text }),
     )
@@ -104,6 +105,14 @@ function pickInputTap(consent: ConsentOptions, input: PolicyInput): Tap {
     effects: action.effects,
     widensAccess: input.impact.widensAccess,
   });
+}
+
+// Nobody sees a question from work with no action, so its ask carries no offer, no tap and no end.
+function pickReachRuling(facts: ConsentFacts): Ruling {
+  const ruled = facts.ruleRuling(null);
+  const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
+
+  return { kind: ruled.kind, reason: { text: ruled.text, credits } };
 }
 
 // An answer stands against every rule but a deny: with the latest word winning, only a deny changed

@@ -8,9 +8,10 @@ import {
   renameSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { SET_FILES } from '@heynixie/backup-set';
 import type { CopyRequest, Store } from '@heynixie/storage';
 
-export const COPY_FILES = { data: 'nixie.db', apart: 'keys.db' } as const;
+export const COPY_FILES = { data: SET_FILES.data, apart: SET_FILES.keys } as const;
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,

@@ -3,9 +3,11 @@ import { ORPCError } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { buildMessageSend } from './build-message-send.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
+import { createUnsentStore } from './create-unsent-store.ts';
 import { removeUnsentMessages } from './remove-unsent-messages.ts';
 
 function setupTest() {
@@ -19,10 +21,11 @@ function setupTest() {
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
-  const openPage = (sessionID = 'session-1') => {
+  const openPage = (sessionID = 'session-1', page = buildStubPage()) => {
     const sender = createUnsentSender({
       nixie: {
         ...stub.nixie,
+        page: page.view,
         storage: device.buildTab(),
         now: () => 1_800_000_000_000 + timer.now(),
         startTimer: timer.startTimer,
@@ -89,7 +92,7 @@ test('it posts once a message whose answer was lost, after a reload', async () =
   ctx.timer.advance(2000);
 
   await waitFor(() => {
-    expect(reloaded.readStates()).toStrictEqual([]);
+    expect(reloaded.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect({ posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
@@ -115,7 +118,7 @@ test('it posts once a message that two tabs hold', async () => {
   await waitFor(() => {
     expect([first.readStates(), second.readStates()]).toStrictEqual([
       [['Water the ferns.', 'sent']],
-      [],
+      [['Water the ferns.', 'sent']],
     ]);
   });
 
@@ -227,7 +230,17 @@ test('it retries a send nixie did not answer after growing pauses, and sends it 
   ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
   page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
 
+  // the timer that ends a request runs until its answer comes, so wait for each failure
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
   const first = await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(2);
+  });
+
   const second = await ctx.timer.advanceToNext();
 
   await waitFor(() => {
@@ -732,7 +745,10 @@ test('it posts once a refused message that you press Send on in two tabs', async
   second.send(id);
 
   await waitFor(() => {
-    expect(ctx.device.texts.size).toBe(0);
+    expect([first.readStates(), second.readStates()]).toStrictEqual([
+      [['Water the ferns.', 'sent']],
+      [['Water the ferns.', 'sent']],
+    ]);
   });
 
   expect(ctx.readIDs()).toHaveProperty('size', 2);
@@ -831,7 +847,7 @@ test('it drops a message that waited for your approval once nixie posted it', as
   page.lookAtAsked();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
@@ -883,7 +899,7 @@ test('it says that a message waits, and not that nixie has none, while its lost 
   page.wake();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
@@ -969,7 +985,7 @@ test('it asks again about a message when its approval comes while nixie is asked
   gate.resolve();
 
   await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([]);
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
   });
 });
 
@@ -1108,6 +1124,423 @@ test('it tries again when nixie stopped before it began to post, or while it was
   page.wake();
 
   await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+});
+
+test('it keeps showing a message you wrote once another tab posted it, and what nixie answered', async () => {
+  const ctx = setupTest();
+  const gate = Promise.withResolvers<void>();
+  const lockName = 'nixie.unsent/session-1/conversation';
+
+  // the other tab gets the lock first, as one of several open tabs often does
+  const other = ctx.device.buildTab();
+
+  const posting = other.runExclusive(lockName, async () => {
+    await gate.promise;
+
+    const store = createUnsentStore(other);
+
+    for (const message of store.list()) {
+      store.settle(message.clientActionID, {
+        value: { messageID: 'message-9' },
+        isEarlier: false,
+      });
+    }
+  });
+
+  const page = ctx.openPage();
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+  gate.resolve();
+
+  await posting;
+
+  await waitFor(() => {
+    expect(page.list()).toMatchObject([
+      { state: 'sent', value: { messageID: 'message-9' }, isEarlier: false },
+    ]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(0);
+});
+
+test('it keeps no copy of what another tab posted on a page off screen', async () => {
+  const ctx = setupTest();
+  const hidden = ctx.openPage('session-1', buildStubPage(false));
+  const first = ctx.openPage();
+
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect([first.readStates(), hidden.readStates()]).toStrictEqual([
+      [['Water the ferns.', 'sent']],
+      [],
+    ]);
+  });
+});
+
+test('it leaves nothing in the browser when the answer to a post comes after a sign-out', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  await removeUnsentMessages(ctx.device.buildTab(), 'session-1');
+
+  gate.resolve();
+
+  await waitFor(() => {
     expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
+});
+
+test('it never shows a message again that you discarded in another tab while it was posted', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+    expect(second.readStates()).toHaveLength(1);
+  });
+
+  second.discard(second.findID('Water the ferns.'));
+  gate.resolve();
+
+  // the next message goes out only once the first one's answer is in
+  first.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect([first.readStates(), second.readStates()]).toStrictEqual([
+      [['And the moss.', 'sent']],
+      [['And the moss.', 'sent']],
+    ]);
+  });
+});
+
+test('it drops a message you had nixie forget while an older answer about it was on its way', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.loseAnswer('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  const gate = ctx.stub.hold('operations.find');
+
+  page.wake();
+
+  await waitFor(() => {
+    expect(ctx.stub.finds).toHaveLength(1);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the record of this action was forgotten',
+  });
+
+  page.lookAgain();
+  gate.resolve();
+
+  await waitFor(() => {
+    expect({ shown: page.readStates(), stored: ctx.device.texts.size }).toStrictEqual({
+      shown: [],
+      stored: 0,
+    });
+  });
+});
+
+test('it stores no answer after a sign-out for a message the browser would not store', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  ctx.device.refuses.texts = true;
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.device.refuses.texts = false;
+
+  // this tab hears nothing of its own sign-out
+  ctx.device.texts.set('nixie.unsent.signed-out', 'session-1');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([]);
+  });
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.signed-out']);
+});
+
+test('it tries again when a post stays open with no answer', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  // nixie answers every request from now on, and only the first stays open
+  ctx.stub.release('conversation.post');
+
+  await waitFor(
+    () => {
+      ctx.timer.advance(60_000);
+
+      expect(page.readStates()).not.toStrictEqual([['Water the ferns.', 'sending']]);
+    },
+    { timeoutMs: 2000 },
+  );
+});
+
+test('it posts once when the first post arrives before the retry looks, and its late answer changes nothing', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'waiting']]);
+  });
+
+  // nixie posted it meanwhile, and the page hears of it from the look alone
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  ctx.stub.release('conversation.post');
+  gate.resolve();
+
+  // sent after the late answer, so the page heard that one first
+  page.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([
+      ['Water the ferns.', 'sent'],
+      ['And the moss.', 'sent'],
+    ]);
+  });
+
+  expect({ posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
+    posts: 2,
+    finds: 1,
+  });
+});
+
+test('it posts again under the same ID when the first post arrives after the retry looked', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.stub.release('conversation.post');
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'waiting']]);
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  const names = ctx.readIDs().size;
+
+  gate.resolve();
+
+  // sent after the late answer, so the page heard that one first
+  page.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([
+      ['Water the ferns.', 'sent'],
+      ['And the moss.', 'sent'],
+    ]);
+  });
+
+  expect({ names, posts: ctx.stub.calls.length, finds: ctx.stub.finds.length }).toStrictEqual({
+    names: 1,
+    posts: 3,
+    finds: 1,
+  });
+});
+
+test('it still waits for the answer to a post just before a minute', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('conversation.post');
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  ctx.timer.advance(59_999);
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
+
+test.each(['operations.find', 'session.current'] as const)(
+  'it asks again when %s stays open with no answer',
+  async (request) => {
+    const ctx = setupTest();
+    const page = ctx.openPage();
+
+    ctx.stub.hold('conversation.post').reject(new TypeError('Failed to fetch'));
+    ctx.stub.hold(request);
+    page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+    await waitFor(() => {
+      expect(page.list()[0]?.message.failures).toBe(1);
+    });
+
+    ctx.stub.release('conversation.post');
+    ctx.timer.advance(2000);
+
+    await waitFor(() => {
+      expect(ctx.stub.finds).toHaveLength(1);
+    });
+
+    ctx.stub.release(request);
+
+    // the look has a request or two, and each has its own minute
+    await waitFor(() => {
+      expect(ctx.timer.countPending()).toBe(1);
+    });
+
+    ctx.timer.advance(60_000);
+
+    await waitFor(() => {
+      expect(page.list()[0]?.message.failures).toBe(2);
+    });
+
+    ctx.timer.advance(4000);
+
+    await waitFor(() => {
+      expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+    });
+
+    expect(ctx.readIDs()).toHaveProperty('size', 1);
+  },
+);
+
+test('it gives a big upload longer than a minute, then uploads again, and ignores the late answer', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('files.upload');
+
+  // 6.4 MB, which gets 160 seconds
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'What is this?',
+    files: [new File([new Uint8Array(6_400_000)], 'leaf.png', { type: 'image/png' })],
+  });
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  // chosen, so it goes on by itself once it is over 2 minutes old
+  page.send(page.findID('What is this?'));
+  ctx.timer.advance(159_999);
+
+  const pendingBefore = ctx.timer.countPending();
+
+  ctx.stub.release('files.upload');
+  ctx.timer.advance(1);
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['What is this?', 'sent']]);
+  });
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.stub.uploads).toHaveLength(2);
+  });
+
+  expect({ pendingBefore, states: page.readStates(), posted: ctx.readPosted() }).toStrictEqual({
+    pendingBefore: 1,
+    states: [['What is this?', 'sent']],
+    posted: [{ text: 'What is this?', files: ['file-1'], writtenAtMs: 1_800_000_000_000 }],
+  });
+});
+
+test('it lets another tab send a later message once a post of this one stayed open for a minute', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage();
+  const second = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  first.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  second.add({ operation: 'conversation.post', about: null, text: 'And the moss.' });
+  first.discard(first.findID('Water the ferns.'));
+  ctx.stub.release('conversation.post');
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.readPosted().at(-1)).toMatchObject({ text: 'And the moss.' });
   });
 });

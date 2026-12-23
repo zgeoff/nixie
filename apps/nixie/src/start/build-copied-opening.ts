@@ -1,9 +1,7 @@
 import { openEventLog } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { COPY_FILES, writeExportFile, writeStoreCopy } from '@heynixie/store-sqlite';
-import { removeUpgradeKeys } from '../backup/remove-upgrade-keys.ts';
-import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
+import { createUpgradeCopy, readStoreNames, writeExportFile } from '@heynixie/store-sqlite';
 import { makeLogFileWriter } from '../export/make-log-file-writer.ts';
 import type { LogFilePlaces } from '../export/make-log-file-writer.ts';
 import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
@@ -17,29 +15,22 @@ export function buildCopiedOpening(
   places: LogFilePlaces,
   deps: Pick<NixieHostDeps, 'clock' | 'ids'>,
 ): NixieOpening {
-  const dataPath = places.dataPath;
+  const upgrade = createUpgradeCopy(store, {
+    dataPath: places.dataPath,
+    clock: deps.clock,
+    ids: deps.ids,
+  });
 
   return {
     keyRing,
-    beforeUpgrade: () =>
-      writeUpgradeCopy(store, {
-        dataPath,
-        clock: deps.clock,
-        ids: deps.ids,
-        writeCopy: writeStoreCopy,
-        apartFile: COPY_FILES.apart,
-      }),
-    endUpgrade: () => {
-      removeUpgradeKeys(dataPath, COPY_FILES.apart);
-
-      return Promise.resolve();
-    },
+    beforeUpgrade: upgrade.before,
+    endUpgrade: upgrade.end,
     logExport: {
       source: {
         store,
         log: openEventLog({ keyRing, ids: deps.ids, projections: [], inMemory: [] }),
       },
-      writeFile: makeLogFileWriter(places, writeExportFile),
+      writeFile: makeLogFileWriter(places, { writeFile: writeExportFile, readStoreNames }),
     },
   };
 }

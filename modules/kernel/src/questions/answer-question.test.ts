@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { Answer, PolicyInput, Ruling } from '../types.ts';
 
@@ -232,6 +234,19 @@ async function setupTest() {
 
       return answered.value;
     },
+    damageStart: async (actionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('action_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedClear(testHost.store, row.started_event_id);
+    },
+    approveUnread: (questionID: Answer['questionID'], seenDescriptionVersion: string | null) =>
+      capability.act('kernel.answer', { questionID, choice: 'approve', seenDescriptionVersion }),
     forgetAction: (actionID: string) =>
       capability.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     answerOnce: (answer: Answer) =>
@@ -277,6 +292,24 @@ test('#kernel.answer settles an approval whose prepare failed as failed and clos
     },
     open: [],
   });
+});
+
+test('#kernel.answer refuses to run an approved action whose record is damaged, and keeps its question open', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.ask('north');
+  const version = await ctx.readVersion(asked.questionID);
+
+  await ctx.damageStart(asked.actionID);
+
+  const answered = await ctx.approveUnread(asked.questionID, version);
+  const open = await ctx.readQuestions();
+  const beds = await ctx.readBedNames();
+
+  expect({
+    answered: answered.kind,
+    open: open.map((question) => question.description.kind),
+    beds,
+  }).toStrictEqual({ answered: 'failed', open: ['failed'], beds: [] });
 });
 
 test('#kernel.answer answers closed to a rejection that lands while an approval prepares, and runs the approval', async () => {

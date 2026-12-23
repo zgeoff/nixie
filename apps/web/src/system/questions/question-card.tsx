@@ -165,11 +165,11 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
 // card that runs a program. The answer names the description shown, which nixie refuses once stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
-  const answerPress = usePress('kernel.answer');
-  const rulePress = usePress('rules.change');
+  const question = props.question;
+  const answerPress = usePress('kernel.answer', question);
+  const rulePress = usePress('rules.change', question);
   const queryClient = useQueryClient();
   const modules = useWebModules();
-  const question = props.question;
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());

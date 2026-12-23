@@ -27,6 +27,7 @@ test('it says what each kind of failure means for you', async () => {
         },
       ],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 
@@ -55,6 +56,7 @@ test('it shows the latest reason of a worker within a minute, though no event te
       holds: [],
       failing: [{ worker: 'kernel.due', times: 2, sinceMs: 0, reason: 'the disk is full' }],
       leftOut: [],
+      refusedPlaces: [],
     },
   });
 
@@ -68,6 +70,7 @@ test('it shows the latest reason of a worker within a minute, though no event te
     holds: [],
     failing: [{ worker: 'kernel.due', times: 3, sinceMs: 0, reason: 'the key is lost' }],
     leftOut: [],
+    refusedPlaces: [],
   });
 
   act(() => {

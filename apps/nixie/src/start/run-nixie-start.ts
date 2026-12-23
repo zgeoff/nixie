@@ -10,18 +10,16 @@ import {
   createDiskCheck,
   createStoreCheck,
   openInstalledStore,
-  openSqliteStore,
-  writeStoreCopy,
+  openNodeFolder,
+  readOutage,
+  readWayBack,
+  startHeartbeat,
+  writeBackup,
 } from '@heynixie/store-sqlite';
 import type { SqliteStore } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
-import { readWayBack } from '../backup/read-way-back.ts';
-import { writeBackup } from '../backup/write-backup.ts';
-import { openNodeFolder } from '../files/open-node-folder.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import { makePreviewWriter } from '../loop/make-preview-writer.ts';
-import { readOutage } from '../outage/read-outage.ts';
-import { startHeartbeat } from '../outage/start-heartbeat.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
@@ -61,6 +59,7 @@ export async function runNixieStart(
     webDir: settings.webDir,
     socketPath: readSocketPath(settings.dataPath),
     clock: deps.clock,
+    log: deps.log,
   });
 
   if (served.kind === 'refused') {
@@ -157,7 +156,7 @@ async function openHost(
     return null;
   }
 
-  const outage = await readOutage(readAlivePath(settings.dataPath), deps.clock.now());
+  const outage = await readOutage(settings.dataPath, deps.clock.now());
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
   const opened = await openInstalledStore(settings, deps);
@@ -220,10 +219,7 @@ async function openHost(
   });
 
   if (hosted.kind === 'refused') {
-    const wayBack = await readWayBack(
-      { dataPath: settings.dataPath, reason: hosted.reason },
-      openSqliteStore,
-    );
+    const wayBack = await readWayBack({ dataPath: settings.dataPath, reason: hosted.reason });
 
     const next: LogFields = wayBack === null ? {} : { wayBack };
 
@@ -233,11 +229,6 @@ async function openHost(
   }
 
   return { store: opened.store, nixie: hosted.nixie };
-}
-
-// The file that holds when nixie was last alive.
-function readAlivePath(dataPath: string): string {
-  return `${dataPath}.alive`;
 }
 
 type Opened<T> =
@@ -293,7 +284,6 @@ async function runUntilStopped(
   const nixie = running.nixie;
   const listening = running.listening;
   const deps = running.deps;
-  const alivePath = readAlivePath(settings.dataPath);
 
   // A backup copies the store this start holds, and holds its writes while it copies.
   const backup = async (folder: string) => {
@@ -304,7 +294,6 @@ async function runUntilStopped(
       rootKeyPath: settings.rootKeyPath,
       clock: deps.clock,
       ids: deps.ids,
-      writeCopy: writeStoreCopy,
     });
 
     if (written.kind === 'written') {
@@ -321,7 +310,7 @@ async function runUntilStopped(
   });
 
   const stopHeartbeat = startHeartbeat({
-    path: alivePath,
+    dataPath: settings.dataPath,
     clock: deps.clock,
     onError: (error) => {
       nixie.log('nixie.heartbeat_failed', { ...toErrorFields(error) }, 'warn');
