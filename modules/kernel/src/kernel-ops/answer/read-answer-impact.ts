@@ -118,9 +118,11 @@ async function readEditedInput(
 ): Promise<unknown> {
   const json = z.json().safeParse(request.stored);
 
-  const description = await kit
-    .parts()
-    .actions.redraw(ktx, request.actionID, request.stored, request.reads);
+  const drawn = await kit.parts().actions.redraw(ktx, request.actionID, request.stored);
+
+  const description = drawn.description;
+
+  request.reads.push(...drawn.reads);
 
   if (!json.success || description.kind !== 'drawn') {
     return null;

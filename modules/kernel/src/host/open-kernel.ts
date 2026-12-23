@@ -19,6 +19,7 @@ import type {
   KernelParts,
   KernelWriteTx,
 } from '../kernel-parts.ts';
+import type { PassNetwork } from '../network/types.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -51,6 +52,7 @@ export interface KernelOpening {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly network: PassNetwork | null;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -125,6 +127,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     ids: opening.ids,
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
+    network: opening.network,
     whenUnknown: opening.whenUnknown,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     resultsKeptMs: opening.resultsKeptMs,
