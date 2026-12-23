@@ -1,6 +1,6 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { Feature } from '../types.ts';
+import type { AnyScope, Feature, Worker } from '../types.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
@@ -150,10 +150,19 @@ function findWorkerIssue(feature: Feature): string | null {
       return `set everyMs of the worker ${feature.name}/${worker.name} to a whole number of milliseconds above zero`;
     }
 
-    const backOffMs = worker.backOffMs;
+    const waits = pickWaits(worker);
 
-    if (backOffMs !== undefined && (!Number.isSafeInteger(backOffMs) || backOffMs <= 0)) {
-      return `set backOffMs of the worker ${feature.name}/${worker.name} to a whole number of milliseconds above zero`;
+    if (waits.some((waitMs) => !Number.isSafeInteger(waitMs) || waitMs <= 0)) {
+      return `set backOffMs of the worker ${feature.name}/${worker.name} to whole numbers of milliseconds above zero`;
+    }
+
+    if (waits.length === 2 && (waits[0] ?? 0) > (waits[1] ?? 0)) {
+      return `set the longest backOffMs of the worker ${feature.name}/${worker.name} to at least its first`;
+    }
+
+    // The rules know the worker's requests by this name, and an operation's actions by theirs.
+    if (worker.reaches !== undefined && `${feature.name}.${worker.name}` in feature.operations) {
+      return `${feature.name}.${worker.name} names a worker that goes outside and an operation; rename one of them`;
     }
 
     const unknown = pickUnknownKind(feature, worker.wakesOn?.kinds ?? []);
@@ -164,6 +173,16 @@ function findWorkerIssue(feature: Feature): string | null {
   }
 
   return null;
+}
+
+function pickWaits(worker: Worker<AnyScope>): readonly number[] {
+  const backOffMs = worker.backOffMs;
+
+  if (backOffMs === undefined) {
+    return [];
+  }
+
+  return typeof backOffMs === 'number' ? [backOffMs] : [backOffMs.first, backOffMs.longest];
 }
 
 function pickUnknownKind(feature: Feature, kinds: readonly string[]): string | undefined {

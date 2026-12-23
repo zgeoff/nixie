@@ -148,7 +148,7 @@ async function readLateNotice(
   parts: KernelParts,
   actionID: ActionID,
 ): Promise<LateNotice | null> {
-  const action = await parts().actions.readAction(ktx, actionID);
+  const action = await parts().actions.readActionFacts(ktx, actionID);
 
   if (action === null) {
     return null;

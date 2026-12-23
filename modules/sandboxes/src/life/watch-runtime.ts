@@ -4,7 +4,7 @@ import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 import { writeFailure } from './write-failure.ts';
 
-type WatchedStep = Omit<Extract<SandboxFailure, { readonly doing: 'create' | 'wake' }>, 'error'>;
+type WatchedStep = Omit<Extract<SandboxFailure, { readonly kind: string }>, 'error'>;
 
 // Reports a create or a wake that the runtime refused, or did not answer within its time limit. It
 // watches the runtime and no caller, because a caller's own limit can end just before this one, and

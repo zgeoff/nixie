@@ -11,7 +11,7 @@ interface RecordErasure {
 
 // Deletes the key, the sealed payload, the attachments and the derived attachments of one event,
 // and keeps its envelope. Clear fields that no longer open give way to a mark that they are lost, so
-// the envelope opens. A forget of an event already erased only takes over the reason.
+// the envelope opens. A forget of an event already erased takes over its reason.
 export async function eraseEventRecord(
   tx: WriteTransaction,
   eventID: string,
@@ -28,12 +28,7 @@ export async function eraseEventRecord(
 
   if (row === undefined) {
     if (erasure.why === 'forget') {
-      await db
-        .updateTable('events_log')
-        .set({ erased_why: 'forget' })
-        .where('event_id', '=', eventID)
-        .where('erased_why', 'is not', null)
-        .execute();
+      await writeForgottenReason(tx, eventID);
     }
 
     return;
@@ -57,6 +52,27 @@ export async function eraseEventRecord(
       attachment_count: 0,
       ...(isClearIntact(row) ? {} : { clear: LOST_CLEAR }),
     })
+    .where('event_id', '=', eventID)
+    .execute();
+}
+
+async function writeForgottenReason(tx: WriteTransaction, eventID: string): Promise<void> {
+  const db = EVENTS_OWNER.toTables(tx);
+
+  const row = await db
+    .selectFrom('events_log')
+    .select('clear')
+    .where('event_id', '=', eventID)
+    .where('erased_why', 'is not', null)
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    return;
+  }
+
+  await db
+    .updateTable('events_log')
+    .set({ erased_why: 'forget', ...(isClearIntact(row) ? {} : { clear: LOST_CLEAR }) })
     .where('event_id', '=', eventID)
     .execute();
 }

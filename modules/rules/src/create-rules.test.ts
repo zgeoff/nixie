@@ -132,7 +132,23 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   // brings a stall for each one the owner opens, while the host runs
   const market = buildMarket();
-  const features = [ruling.feature, notebook, devices, market, web, wallet] as const;
+
+  // A poll of a mailbox, which goes outside with no action behind it.
+  const mail = defineFeature<object>()({ name: 'mail', subjects: {}, migrations: [] });
+
+  const mailbox = mail.feature({
+    operations: {},
+    workers: [
+      mail.worker({
+        name: 'poll',
+        everyMs: 60_000,
+        reaches: () => [{ origin: 'https://mail.example' }],
+        work: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const features = [ruling.feature, notebook, devices, market, web, wallet, mailbox] as const;
   const services = [buildSubjectsService('tasks', ['run', 'job'])];
 
   const testHost = await startTestHost({
@@ -153,6 +169,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'kernel.answer',
     'kernel.forget',
     'kernel.questions',
+    'kernel.status',
     'rules.change',
     'rules.list',
     'rules.history',
@@ -275,6 +292,16 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         return description;
       }),
     clock: testHost.clock,
+    poll: async () => {
+      await testHost.runWorker('mail.poll');
+
+      const status = await owner.act('kernel.status', {});
+      const asked = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(status.kind === 'done' && asked.kind === 'done', 'the owner can read both');
+
+      return { refused: status.value.refusedPlaces, questions: asked.value };
+    },
     runLapses: () => testHost.runWorker('rules.rule-lapses'),
     readLapses: () =>
       testHost.read(ruling.feature, (tx) =>
@@ -2158,4 +2185,59 @@ test('it refuses to test an action whose contact has a path', async () => {
     kind: 'invalid',
     issues: [{ path: ['action', 'impact', 'contacts'], message: expect.any(String) }],
   });
+});
+
+test('it lets a poll out under a rule that allows reads, with no question', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'reads', ruling: 'allow', impact: { changesData: false } },
+  });
+
+  const polled = await ctx.poll();
+
+  expect(polled).toStrictEqual({ refused: [], questions: [] });
+});
+
+test('it stops one poll under a deny of its work, which shows no issue', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'reads', ruling: 'allow', impact: { changesData: false } },
+  });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no mail', ruling: 'deny', effects: ['mail.poll'] },
+  });
+
+  const listed = await ctx.owner.act('rules.list', {});
+
+  invariant(listed.kind === 'done', 'the owner can list the rules');
+
+  const polled = await ctx.poll();
+
+  expect({ issues: listed.value.map((rule) => rule.issues), polled }).toStrictEqual({
+    issues: [[], []],
+    polled: {
+      refused: [
+        {
+          work: 'mail.poll',
+          origin: 'https://mail.example',
+          reason: 'the rule no mail refuses mail.poll',
+          sinceMs: Date.UTC(2031, 2, 3),
+        },
+      ],
+      questions: [],
+    },
+  });
+});
+
+test('it keeps a poll in, with no question, when no rule covers it', async () => {
+  const ctx = await setupTest();
+  const polled = await ctx.poll();
+
+  expect(polled).toMatchObject({ refused: [{ work: 'mail.poll' }], questions: [] });
 });

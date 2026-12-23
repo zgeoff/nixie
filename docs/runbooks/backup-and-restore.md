@@ -2,11 +2,12 @@
 
 Back up the store before you move nixie to another disk, and on a schedule you choose. After you
 forget something, [replace your older backups](#after-a-forget), because they still hold it. Run
-each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
-`nixie start`. The exception is the trial restore in [After a forget](#after-a-forget). Give it a
-data path and a files folder of its own. When a command can't go on, it prints `refused <reason>:`
-and the cause, and most refusals then say what to do. When `nixie start` refuses, read the same in
-the `reason` and `detail` of its `nixie.start_refused` log line.
+each command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH`, `NIXIE_FILES_DIR` and
+`NIXIE_BACKUP_DIR` as `nixie start`. The exception is the trial restore in
+[After a forget](#after-a-forget). Give it a data path and a files folder of its own, and no backup
+folder. When a command can't go on, it prints `refused <reason>:` and the cause, and most refusals
+then say what to do. When `nixie start` refuses, read the same in the `reason` and `detail` of its
+`nixie.start_refused` log line.
 
 ## Back up
 
@@ -38,7 +39,9 @@ when it ran and into which folder.
 
 A restore replaces the store and loses what nixie wrote since the backup. When the backup holds
 `files`, the restore adds each file that the files folder lacks, and never replaces or removes a
-file there.
+file there. When you set `NIXIE_BACKUP_DIR` to the folder that nixie shares with a backup job, the
+restore also removes the sets that wait there, because they are copies of the store you replace.
+Before you confirm, copy out any set in the warning that you want to keep.
 
 1. Stop nixie.
 2. Run the restore without `--yes`, and read the warning it prints:
@@ -48,8 +51,9 @@ file there.
    ```
 
    Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
-   files it adds when the backup holds `files`, then `refused unconfirmed:` and the command with
-   `--yes`. Nothing changes.
+   files it adds when the backup holds `files`, then a `warning:` line with the sets it removes when
+   any wait in `NIXIE_BACKUP_DIR`, then `refused unconfirmed:` and the command with `--yes`. Nothing
+   changes.
 
 3. Run it again with `--yes`:
 
@@ -60,8 +64,11 @@ file there.
    Expect: `restored <data_path> from <backup_folder>`.
 
 4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
-   runs. To run them again, press **Resume nixie** in the banner the web client shows on every page.
-   For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
+   runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
+5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
+   device out, so a device that you signed out after the backup can't get back in.
+6. To run the held work again, press **Resume nixie** in the banner the web client shows on every
+   page.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
@@ -85,7 +92,7 @@ When `nixie start` refuses a store because of the release you changed to, read h
 
 When the restore's last line says that nixie starts held, nixie ran or was restored after it took
 the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
-as step 4 of [Restore](#restore) says.
+as step 6 of [Restore](#restore) says.
 
 ## After a forget
 
@@ -96,12 +103,13 @@ backups yourself:
 
 1. Make a new backup, as [Back up](#back-up) says.
 2. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a
-   data path and a files folder of its own, so the restore never touches your live store:
+   data path and a files folder of its own and no backup folder, so the restore never touches your
+   live store or the sets that wait for your backup job:
 
    ```bash
    mkdir <trial_folder>
    NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     nixie restore --from <new_backup_folder>
+     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder>
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
@@ -111,7 +119,7 @@ backups yourself:
 
    ```bash
    NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     nixie restore --from <new_backup_folder> --yes
+     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder> --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.

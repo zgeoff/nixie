@@ -1,17 +1,27 @@
 export { createHTTPTransport } from './create-http-transport.ts';
+export { MAX_MESSAGE_BYTES } from './connections/hold-connection.ts';
 export { createLiveFeeds } from './live/create-live-feeds.ts';
 export { toWireListing } from './operations/to-wire-listing.ts';
 
 export type {
+  AcceptSocket,
   Caller,
   CheckedSession,
+  ConnectionHandlers,
+  ConnectionSocket,
   FailedCheck,
+  FrameAnswer,
+  FramePage,
+  FramePolicy,
   HTTPTransport,
   HTTPTransportOptions,
+  LiveConnection,
   LiveFeeds,
   OpenCapability,
   OperationCapability,
+  ServerSocket,
   SessionPort,
+  SocketEvents,
   TurnPreview,
   Watchers,
 } from './types.ts';

@@ -1,6 +1,6 @@
-import { parseContact } from '../places/parse-contact.ts';
 import { passStates } from './pass-states.ts';
 import { PlaceRefusedError } from './place-refused-error.ts';
+import { toRequestOrigin } from './to-request-origin.ts';
 import type { CheckedPass, NetworkPass } from './types.ts';
 
 // Checks a request against the pass of the work that makes it, and counts it as one that left until
@@ -43,17 +43,4 @@ export function checkNetworkPass(pass: NetworkPass, url: string): CheckedPass {
       isTakenBack = true;
     },
   };
-}
-
-// The origin a request goes to, written as a contact is, or null for a URL no request can use.
-function toRequestOrigin(url: string): string | null {
-  const parsed = URL.parse(url);
-
-  if (parsed === null || parsed.username !== '' || parsed.password !== '') {
-    return null;
-  }
-
-  const contact = parseContact(`${parsed.protocol}//${parsed.host}`);
-
-  return contact.kind === 'parsed' ? contact.place.origin : null;
 }

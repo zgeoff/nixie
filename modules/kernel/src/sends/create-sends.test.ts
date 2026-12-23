@@ -16,6 +16,7 @@ import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import { createInstalledOperations } from '../host/create-installed-operations.ts';
 import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../kernel-parts.ts';
+import { createRefusedPlaces } from '../reach/create-refused-places.ts';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
@@ -138,6 +139,8 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      you: 'owner',
+      refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),
       network: null,
       whenUnknown: { read: 'fail', change: 'ask' },
       fingerprint: () => new Uint8Array(32),

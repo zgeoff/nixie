@@ -20,7 +20,7 @@ export function pickSleepMs(work: EndedWork): number {
   }
 
   if (work.nextAtMs <= work.atMs && !work.hasAppended) {
-    return Math.min(work.backOffMs, work.everyMs);
+    return work.backOffMs;
   }
 
   return Math.min(Math.max(work.nextAtMs - work.nowMs, 0), work.everyMs);

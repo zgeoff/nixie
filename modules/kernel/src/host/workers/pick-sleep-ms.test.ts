@@ -1,6 +1,19 @@
 import { expect, test } from 'bun:test';
 import { pickSleepMs } from './pick-sleep-ms.ts';
 
+test('it picks the whole back-off when that is longer than the interval', () => {
+  const sleepMs = pickSleepMs({
+    everyMs: 30_000,
+    backOffMs: 60_000,
+    atMs: 1000,
+    nowMs: 1200,
+    nextAtMs: 1000,
+    hasAppended: false,
+  });
+
+  expect(sleepMs).toBe(60_000);
+});
+
 test.each([
   { title: 'its interval with no due time', nextAtMs: null, hasAppended: false, sleepMs: 60_000 },
   { title: 'until a later due time', nextAtMs: 1500, hasAppended: false, sleepMs: 300 },

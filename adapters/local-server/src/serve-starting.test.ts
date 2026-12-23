@@ -12,9 +12,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildHostClient } from '@heynixie/contract/host';
+import type { ServerSocket } from '@heynixie/http-surface';
 import { toSettledResult } from '@zgeoff/std';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { start } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { serveStarting } from './serve-starting.ts';
 import { connectToPort } from './test-utils/connect-to-port.ts';
@@ -45,12 +48,46 @@ function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const health: { status: 'ready' | 'degraded' | 'unready' } = { status: 'ready' };
-  const ends = { count: 0 };
+  const ends = { count: 0, sockets: 0 };
+  const lines: Readonly<Record<string, unknown>>[] = [];
+
+  const log: ServeStartingOptions['log'] = (event, fields, level) => {
+    lines.push({ event, level, ...fields });
+  };
 
   const parts = {
     web: {
       answerRequest: (request) =>
         Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
+
+      // An echo, which says no more than the web server's own events allow it to.
+      answerConnection: (_request, accept) => {
+        const held: { socket: ServerSocket | null } = { socket: null };
+
+        accept({
+          opened: (socket) => {
+            held.socket = socket;
+
+            socket.send('open');
+            socket.ping();
+          },
+          received: (data) => {
+            held.socket?.send(data);
+
+            if (data === 'close') {
+              held.socket?.close(4408);
+            }
+          },
+          answered: () => {
+            held.socket?.send(new Uint8Array([7]));
+          },
+          closed: () => {
+            ends.sockets += 1;
+          },
+        });
+
+        return Promise.resolve(null);
+      },
       stop: () => {
         ends.count += 1;
       },
@@ -76,6 +113,7 @@ function setupTest() {
     clock,
     health,
     ends,
+    lines,
     parts,
     host,
     serve: (options: Partial<ServeStartingOptions> = {}) =>
@@ -84,6 +122,7 @@ function setupTest() {
         webDir,
         socketPath,
         clock,
+        log,
         ...options,
       }),
 
@@ -94,6 +133,7 @@ function setupTest() {
         webDir,
         socketPath,
         clock,
+        log,
         ...options,
       });
 
@@ -150,7 +190,7 @@ test('it answers liveness as ready, and all else as unready or starting, until a
       status: 503,
       body: 'nixie is starting or stopping; try again in a moment',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ]);
@@ -281,7 +321,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -291,7 +331,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -301,7 +341,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -311,7 +351,7 @@ test.each([
     {
       body: '<p>client page</p>',
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     },
   ],
@@ -360,7 +400,7 @@ test.each(['GET', 'HEAD'])(
     expect(answer).toMatchObject({
       status: 500,
       cache: 'private, no-store',
-      policy: "frame-ancestors 'none'",
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
       frame: 'DENY',
     });
   },
@@ -379,6 +419,171 @@ test('it answers the API alone, and says how to serve the client, when it has no
       status: 404,
       body: 'this nixie serves no web client; set NIXIE_WEB_DIR to its build folder',
     },
+  });
+});
+
+test.each(['/health/ready', '/', '/rpc/operations/list'])(
+  'it refuses a request for %s whose host is no host with an empty 400, and logs nothing',
+  async (path) => {
+    const ctx = setupTest();
+
+    const open = await ctx.open();
+
+    open.listening.attach(ctx.parts);
+
+    const answer = await readRawPath(open.port, path, '[marrowfat');
+
+    expect({ answer, lines: ctx.lines }).toStrictEqual({
+      answer: expect.stringMatching(/^HTTP\/1\.1 400 [^<]*\r\n\r\n$/u),
+      lines: [],
+    });
+  },
+);
+
+test('it refuses a command whose host is no host with an empty 400, and logs nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.open();
+
+  const answer = await readRawPath(ctx.socketPath, '/rpc/ping', '[marrowfat');
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: expect.stringMatching(/^HTTP\/1\.1 400 [^<]*\r\n\r\n$/u),
+    lines: [],
+  });
+});
+
+test('it refuses a file whose path is too long for the system with 414, and logs nothing', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const answer = await open.read(`/assets/${'marrowfat-'.repeat(500)}.js`);
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: {
+      status: 414,
+      body: 'the address of this file is too long',
+      cache: 'private, no-store',
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
+      frame: 'DENY',
+    },
+    lines: [],
+  });
+});
+
+test('it answers a request that throws with one word, and logs the class of the error alone', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach({
+    ...ctx.parts,
+    web: {
+      ...ctx.parts.web,
+      answerRequest: () => Promise.reject(new RangeError('the marrowfat bed flooded')),
+    },
+  });
+
+  const answer = await open.read('/rpc/act');
+
+  expect({ answer, lines: ctx.lines }).toStrictEqual({
+    answer: {
+      status: 500,
+      body: '{"status":"unready"}',
+      cache: 'private, no-store',
+      policy: "frame-ancestors 'none'; frame-src about: 'self'",
+      frame: 'DENY',
+    },
+    lines: [{ event: 'web.request_failed', level: 'error', error: 'RangeError' }],
+  });
+});
+
+test('it logs the class of the error alone when a command throws', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach({
+    ...ctx.parts,
+    commands: {
+      ...ctx.parts.commands,
+      issueCode: () => Promise.reject(new RangeError('the marrowfat bed flooded')),
+    },
+  });
+
+  const issued = await toSettledResult(ctx.host.issueCode({}));
+
+  expect({ issued: issued.status, lines: ctx.lines }).toStrictEqual({
+    issued: 'rejected',
+    lines: [{ event: 'host.request_failed', level: 'error', error: 'RangeError' }],
+  });
+});
+
+// Bun prints past what a test in its process can read, so the server runs in one of its own.
+test.each([
+  ['a health status that throws', '/health/ready', 'RangeError'],
+  ['an answer that rejects', '/rpc/reject', 'RangeError'],
+  ['an answer that is no Response', '/rpc/value', 'TypeError'],
+  ['a body that fails after the headers went out', '/rpc/cut', 'RangeError'],
+])('it prints one log line and nothing of its own for %s', async (_name, path, error) => {
+  const ctx = setupTest();
+
+  const server = await start([process.execPath], {
+    args: [join(import.meta.dir, 'test-utils', 'run-faulty-server.ts'), ctx.socketPath, ctx.webDir],
+
+    // the setting that turned on Bun's error page
+    env: { NODE_ENV: 'development' },
+    ready: { stdout: /"event":"test\.serving"/u },
+  });
+
+  const answer = await toSettledResult(readRawPath(server.port, path));
+
+  await server.stop();
+
+  const answered = JSON.stringify(answer);
+
+  expect({ isLeaked: answered.includes('marrowfat'), output: server.output() }).toStrictEqual({
+    isLeaked: false,
+    output: [
+      '{"time":"1970-01-01T00:00:00.000Z","event":"test.serving"}\n',
+      `{"time":"1970-01-01T00:00:00.000Z","event":"web.request_failed","level":"error","error":"${error}"}\n`,
+    ].join(''),
+  });
+});
+
+test('it prints one log line and nothing of its own for a connection that throws, and closes it with 1011', async () => {
+  const ctx = setupTest();
+
+  const server = await start([process.execPath], {
+    args: [join(import.meta.dir, 'test-utils', 'run-faulty-server.ts'), ctx.socketPath, ctx.webDir],
+    ready: { stdout: /"event":"test\.serving"/u },
+  });
+
+  const socket = new WebSocket(`ws://127.0.0.1:${String(server.port)}/rpc/connect/beds.watch`);
+
+  const closed = Promise.withResolvers<number>();
+
+  socket.addEventListener('message', () => {
+    socket.send('marrowfat');
+  });
+
+  socket.addEventListener('close', (event) => {
+    closed.resolve(event.code);
+  });
+
+  const code = await closed.promise;
+
+  await server.stop();
+
+  expect({ code, output: server.output() }).toStrictEqual({
+    code: 1011,
+    output: [
+      '{"time":"1970-01-01T00:00:00.000Z","event":"test.serving"}\n',
+      '{"time":"1970-01-01T00:00:00.000Z","event":"web.request_failed","level":"error","error":"RangeError"}\n',
+    ].join(''),
   });
 });
 
@@ -684,4 +889,68 @@ test('it cuts an answer that a client never finishes reading, a second into its 
   const answer = await underWay;
 
   expect(answer.status).toBe('rejected');
+});
+
+test('it carries a connection both ways, answers its pings, and closes it with the code it is given', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const socket = new WebSocket(`ws://127.0.0.1:${String(open.port)}/rpc/connect/beds.watch`);
+
+  const heard: unknown[] = [];
+  const closed = Promise.withResolvers<number>();
+
+  socket.binaryType = 'arraybuffer';
+
+  socket.addEventListener('message', (event) => {
+    const message: unknown =
+      event.data instanceof ArrayBuffer ? new Uint8Array(event.data) : event.data;
+
+    heard.push(message);
+  });
+
+  socket.addEventListener('close', (event) => {
+    closed.resolve(event.code);
+  });
+
+  await waitFor(() => {
+    expect(heard).toStrictEqual(['open', new Uint8Array([7])]);
+  });
+
+  socket.send('close');
+
+  const code = await closed.promise;
+
+  expect({ code, last: heard.at(-1), sockets: ctx.ends.sockets }).toStrictEqual({
+    code: 4408,
+    last: 'close',
+    sockets: 1,
+  });
+});
+
+test('it closes a connection that sends a message longer than 1 MiB', async () => {
+  const ctx = setupTest();
+
+  const open = await ctx.open();
+
+  open.listening.attach(ctx.parts);
+
+  const socket = new WebSocket(`ws://127.0.0.1:${String(open.port)}/rpc/connect/beds.watch`);
+
+  const closed = Promise.withResolvers<number>();
+
+  socket.addEventListener('open', () => {
+    socket.send(new Uint8Array(1024 * 1024 + 1));
+  });
+
+  socket.addEventListener('close', (event) => {
+    closed.resolve(event.code);
+  });
+
+  const code = await closed.promise;
+
+  expect({ code, sockets: ctx.ends.sockets }).toStrictEqual({ code: 1009, sockets: 1 });
 });

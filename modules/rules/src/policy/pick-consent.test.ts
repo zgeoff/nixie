@@ -591,3 +591,31 @@ test.each([
 
   expect(ruling.kind).toBe(row.kind);
 });
+
+test.each(['allow', 'ask', 'deny'] as const)(
+  "it gives work with no action the rules' own %s, with no offer, tap or end",
+  (ruled) => {
+    const ctx = setupTest();
+    const rule = buildMockStoredRule({ name: 'mailbox', ruling: ruled });
+
+    const input = buildMockPolicyInput({
+      check: { kind: 'reach', work: 'mail.poll' },
+      actor: { id: 'system/mail', label: 'mail' },
+      operation: 'mail.poll',
+      effects: ['mail.poll'],
+    });
+
+    const ruling = ctx.pick({
+      input,
+      ruleRuling: () => ({ kind: ruled, text: 'the rule mailbox decides', credits: [rule] }),
+    });
+
+    expect(ruling).toStrictEqual({
+      kind: ruled,
+      reason: {
+        text: 'the rule mailbox decides',
+        credits: [{ item: rule.item, version: rule.version }],
+      },
+    });
+  },
+);
