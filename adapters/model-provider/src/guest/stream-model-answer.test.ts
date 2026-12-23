@@ -136,7 +136,7 @@ test('it sends a Claude plan login as a bearer stand-in in the plan request shap
   });
 });
 
-test('it returns a call with its JSON input when the model stops for tools', async () => {
+test('it returns a tool use with its JSON input when the model stops for tools', async () => {
   const ctx = setupTest([
     buildMessagesStream({
       blocks: [
@@ -148,14 +148,17 @@ test('it returns a call with its JSON input when the model stops for tools', asy
 
   const events = await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
 
-  expect(events.at(-1)).toMatchObject({
+  expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
     stop: 'tool_uses',
     message: {
+      role: 'assistant',
       content: [
         { type: 'tool-use', id: 'toolu_1', name: 'notes_write', input: { text: 'sow peas' } },
       ],
+      source: expect.any(Object),
     },
+    usage: expect.any(Object),
   });
 });
 

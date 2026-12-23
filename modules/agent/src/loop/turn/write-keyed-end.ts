@@ -2,13 +2,13 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ToolOutcome } from '../../types.ts';
 import { CUT_ACTION_TEXT, FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
 import type { ToolUseRef } from '../state/types.ts';
-import type { LoopScope, ToolUseOutcome } from '../types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
-import { sendUpdate } from './send-update.ts';
+import { sendToolUseEnded } from './send-tool-use-ended.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
-import { writeLoopEvent } from './write-loop-event.ts';
+import { writeToolUseText } from './write-tool-use-text.ts';
 
 export interface KeyedEnd {
   readonly turnID: string;
@@ -101,42 +101,4 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse) {
         : [{ role: 'quotes', target: { type: 'kernel.action', id: outcome.actionID } }]),
     ],
   };
-}
-
-interface ToolUseText {
-  readonly outcome: 'interrupted' | 'unknown';
-  readonly text: string;
-}
-
-// Ends a tool use with words of the loop's own, since it has no result.
-export async function writeToolUseText(
-  run: StepRun,
-  turnID: string,
-  ref: ToolUseRef,
-  ended: ToolUseText,
-): Promise<Moved> {
-  await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
-    clear: { turnID, toolUseID: ref.id, outcome: ended.outcome },
-    payload: { text: ended.text, isError: true },
-  });
-
-  sendToolUseEnded(run, turnID, ref, ended.outcome);
-
-  return 'continue';
-}
-
-// Tells whoever follows the thread that a tool use ended.
-function sendToolUseEnded(
-  run: StepRun,
-  turnID: string,
-  ref: ToolUseRef,
-  outcome: ToolUseOutcome,
-): void {
-  sendUpdate(run.runtime, {
-    kind: 'call-ended',
-    threadID: run.thread.threadID,
-    turnID,
-    name: ref.name,
-    outcome,
-  });
 }

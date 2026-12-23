@@ -6,7 +6,8 @@ import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
 import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import type { Moved, StepRun } from './types.ts';
-import { writeKeyedEnd, writeToolUseText } from './write-keyed-end.ts';
+import { writeKeyedEnd } from './write-keyed-end.ts';
+import { writeToolUseText } from './write-tool-use-text.ts';
 
 type CutToolUse = Extract<Step, { readonly kind: 'end-tool-use' }>;
 

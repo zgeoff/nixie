@@ -226,9 +226,9 @@ test("it runs an answer's tool uses in order and sends the next request once eac
     pickStep(none, ctx.facts),
     pickStep(first, ctx.facts),
     pickStep(both, ctx.facts),
-  ]).toMatchObject([
-    { kind: 'tool-use', ref: { id: 'c-1' } },
-    { kind: 'tool-use', ref: { id: 'c-2' } },
+  ]).toStrictEqual([
+    { kind: 'tool-use', turnID: 't-1', ref: { id: 'c-1', name: 'notes.write' } },
+    { kind: 'tool-use', turnID: 't-1', ref: { id: 'c-2', name: 'notes.write' } },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
@@ -766,10 +766,25 @@ test('it closes each unanswered tool use of the round before it ends an interrup
     pickStep(started, ctx.facts),
     pickStep(unsent, ctx.facts),
     pickStep(stopped, ctx.facts),
-  ]).toMatchObject([
-    { kind: 'end-tool-use', ref: { id: 'c-1' } },
-    { kind: 'skip-tool-use', ref: { id: 'c-2' } },
-    { kind: 'end-tool-use', ref: { id: 'c-1' } },
+  ]).toStrictEqual([
+    {
+      kind: 'end-tool-use',
+      turnID: 't-1',
+      ref: { id: 'c-1', name: 'notes.write' },
+      stop: 'interrupt',
+    },
+    {
+      kind: 'skip-tool-use',
+      turnID: 't-1',
+      ref: { id: 'c-2', name: 'notes.write' },
+      reason: 'interrupt',
+    },
+    {
+      kind: 'end-tool-use',
+      turnID: 't-1',
+      ref: { id: 'c-1', name: 'notes.write' },
+      stop: 'interrupt',
+    },
   ]);
 });
 

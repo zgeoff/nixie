@@ -1,7 +1,7 @@
 import type { ToolUseRef } from '../state/types.ts';
 import type { TurnStop } from './pick-step.ts';
 import type { Moved, StepRun } from './types.ts';
-import { writeToolUseText } from './write-keyed-end.ts';
+import { writeToolUseText } from './write-tool-use-text.ts';
 
 const SKIPPED_TOOL_USE_TEXTS: Readonly<Record<TurnStop, string>> = {
   interrupt: 'This call did not run: the owner interrupted the turn.',
