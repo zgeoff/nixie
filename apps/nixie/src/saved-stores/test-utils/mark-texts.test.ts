@@ -8,12 +8,17 @@ function setupTest() {
   const acted: JsonValue[] = [];
   const answers: ScriptedReply[] = [];
 
-  const nixie = markTexts({
-    act: (_operation, input) => {
-      acted.push(input);
+  const recordInput = (input: JsonValue) => {
+    acted.push(input);
 
-      return Promise.resolve(null);
-    },
+    return Promise.resolve(null);
+  };
+
+  const nixie = markTexts({
+    act: (_operation, input) => recordInput(input),
+    actAs: (_caller, _operation, input) => recordInput(input),
+    actOn: (_sessionID, _operation, input) => recordInput(input),
+    checkToken: () => Promise.resolve(),
     runWorker: () => Promise.resolve(),
     addRead: () => {},
     advance: () => {},
@@ -41,6 +46,22 @@ test('it marks both ends of each text of an input, however deep, and leaves a va
       when: { at: 5, notes: [`${STORY_MARK} by the wall ${STORY_MARK}`, null, true] },
     },
   ]);
+});
+
+test('it marks a text that the sign-in page writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.actAs('sign-in', 'devices.enrol', { deviceName: 'Shed phone' });
+
+  expect(ctx.acted).toStrictEqual([{ deviceName: `${STORY_MARK} Shed phone ${STORY_MARK}` }]);
+});
+
+test('it marks a text that a signed-in device writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.actOn('laptop', 'devices.sign-out', { why: 'to be sure' });
+
+  expect(ctx.acted).toStrictEqual([{ why: `${STORY_MARK} to be sure ${STORY_MARK}` }]);
 });
 
 test('it leaves a text that holds the mark already', async () => {

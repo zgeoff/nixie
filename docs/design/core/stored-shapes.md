@@ -119,6 +119,9 @@ interface StoryPart {
 
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
+  actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
+  actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
+  checkToken: (token: string) => Promise<void>; // as each request of a device does
   runWorker: (name: string) => Promise<void>;
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
@@ -144,9 +147,18 @@ type UnwrittenKinds = Readonly<Record<string, string>>;
 - A field whose meaning changes takes a new name or a new event kind.
 - A value is never removed from a stored enum.
 - A kind's reader, and its place in `kinds`, stay after the last writer of the kind goes.
-- A parser ignores a field it doesn't know. A profile's prices are the exception. The provider's
-  parser refuses a rate it doesn't know, and the profile shows as invalid until you set it again,
-  because a request would otherwise be priced wrong and nobody would notice.
+- A parser ignores a field it doesn't know, with three exceptions, because nobody would notice what
+  went wrong:
+  - **A profile's prices.** The provider's parser refuses a rate it doesn't know, and the profile
+    shows as invalid until you set it again. A request would otherwise be priced wrong.
+  - **The body of a rule.** An active rule with a field that nixie doesn't know can't be read, and
+    nixie treats it as a rule that asks about every action, so no `allow` gets past it. Your own
+    actions, the ones you approved and a matching `deny` stay as they were. That ends when you
+    forget the rule, or start a release that knows the field. The field may have narrowed an
+    `allow`, and without it the rule would let more through.
+  - **Where a secret may go.** When a secret's own sites or sign-in hold a field that nixie doesn't
+    know, the secret goes nowhere until you set them again. The field may have narrowed where the
+    secret goes, and without it the secret could reach more places.
 - The same rules hold for `clear`, for references, and for any JSON kept in an attachment.
 - A change to a stored shape raises the version of each projection that reads the kind. A version is
   a whole number, and only goes up.
@@ -214,6 +226,8 @@ Give each one its reader's default, its projection's new version and its line in
   of a saved store needs a `!` in its title. `breaking-change.yml` prints the lines, and the path
   and object ID of each file, in its compare step.
 - A saved store holds invented text only, and a fixed root key that the test code states.
+- No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
+  The check adds it too, because a saved store names its operations.
 
 ### What arrives in the middle of a start
 

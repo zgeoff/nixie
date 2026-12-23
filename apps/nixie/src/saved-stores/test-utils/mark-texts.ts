@@ -9,6 +9,8 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
   return {
     ...nixie,
     act: (operation, input) => nixie.act(operation, markValue(input)),
+    actAs: (caller, operation, input) => nixie.actAs(caller, operation, markValue(input)),
+    actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, markValue(input)),
     queueAnswers: (...answers) => {
       nixie.queueAnswers(...answers.map((answer) => markAnswer(answer)));
     },

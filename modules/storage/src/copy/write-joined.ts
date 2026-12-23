@@ -1,8 +1,10 @@
+import { pickPairIssue } from '@heynixie/backup-set';
+import type { CopyMark, PairIssue } from '@heynixie/backup-set';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import { readRowNumber } from '../rows/read-row-number.ts';
-import { readRowString } from '../rows/read-row-string.ts';
+import { match } from 'ts-pattern';
 import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { readMarkRow } from './read-mark-row.ts';
 
 type JoinRefusal = 'no-mark' | 'apart-older' | 'apart-other-line';
 
@@ -35,27 +37,17 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
   await sql`attach ${request.apartPath} as apart`.execute(db);
 
   try {
-    const marks = await sql`
-      select (select max(seq) from ${sql.id('main', COPY_MARK_TABLE)}) as data_seq,
-             (select max(seq) from ${sql.id('apart', COPY_MARK_TABLE)}) as apart_seq`.execute(db);
+    const data = await readPairMark(db, 'main');
+    const apart = await readPairMark(db, 'apart');
 
-    const dataSeq = readRowNumber(marks.rows[0], 'data_seq');
-    const apartSeq = readRowNumber(marks.rows[0], 'apart_seq');
-
-    if (dataSeq === undefined || apartSeq === undefined) {
+    if (data === null || apart === null) {
       return { kind: 'refused', reason: 'no-mark' };
     }
 
-    const lines = await sql`
-      select (${buildLineQuery('main', dataSeq)}) as data_line,
-             (${buildLineQuery('apart', dataSeq)}) as apart_line`.execute(db);
+    const issue = pickPairIssue(data, apart);
 
-    const dataLine = readRowString(lines.rows[0], 'data_line');
-    const apartLine = readRowString(lines.rows[0], 'apart_line');
-    const refusal = pickJoinRefusal({ dataSeq, apartSeq, dataLine, apartLine });
-
-    if (refusal !== null) {
-      return { kind: 'refused', reason: refusal };
+    if (issue !== null) {
+      return { kind: 'refused', reason: toJoinRefusal(issue) };
     }
 
     for (const table of request.tables) {
@@ -64,11 +56,12 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       );
     }
 
-    await sql`insert into ${sql.id('main', LINES_TABLE)} values (${request.lineID}, ${dataSeq + 1})`.execute(
+    await sql`insert into ${sql.id('main', LINES_TABLE)} values (${request.lineID}, ${data.logSeq + 1})`.execute(
       db,
     );
 
-    const isCopy = request.putsBack && apartSeq === dataSeq ? await restoreEarlierMark(db) : true;
+    const isCopy =
+      request.putsBack && apart.logSeq === data.logSeq ? await restoreEarlierMark(db) : true;
 
     await sql`drop table if exists ${sql.id('main', EARLIER_MARK_TABLE)}`.execute(db);
 
@@ -78,34 +71,24 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
   }
 }
 
-function buildLineQuery(schema: string, seq: number) {
-  return sql`
-    select json_extract(line.value, '$.lineID')
-      from ${sql.id(schema, COPY_MARK_TABLE)} as mark, json_each(mark.lines) as line
-     where json_extract(line.value, '$.fromSeq') <= ${seq}
-     order by json_extract(line.value, '$.fromSeq') desc
-     limit 1`;
+// The mark of one file of the copy, or null when the file carries no whole mark.
+async function readPairMark(
+  db: Kysely<unknown>,
+  schema: 'main' | 'apart',
+): Promise<CopyMark | null> {
+  const mark = await readMarkRow(db, schema);
+
+  return mark === null || mark.lines.length === 0
+    ? null
+    : { copyID: mark.copyID, logSeq: mark.seq, lines: mark.lines };
 }
 
-interface JoinMarks {
-  readonly dataSeq: number;
-  readonly apartSeq: number;
-
-  // The line each file's mark says its store was on at the data's seq.
-  readonly dataLine: string | undefined;
-  readonly apartLine: string | undefined;
-}
-
-function pickJoinRefusal(marks: JoinMarks): JoinRefusal | null {
-  if (marks.dataLine === undefined || marks.apartLine === undefined) {
-    return 'no-mark';
-  }
-
-  if (marks.apartSeq < marks.dataSeq) {
-    return 'apart-older';
-  }
-
-  return marks.dataLine === marks.apartLine ? null : 'apart-other-line';
+function toJoinRefusal(issue: PairIssue): JoinRefusal {
+  return match(issue)
+    .returnType<JoinRefusal>()
+    .with('keys-older', () => 'apart-older')
+    .with('other-line', () => 'apart-other-line')
+    .exhaustive();
 }
 
 // Gives the store back the mark it had when it was copied, and says whether it had one.

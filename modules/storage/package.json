@@ -9,8 +9,10 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@heynixie/backup-set": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:"
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
   }
 }
