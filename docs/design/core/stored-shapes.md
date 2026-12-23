@@ -121,7 +121,7 @@ interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
   actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
   actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
-  recordUse: (sessionID: string) => Promise<void>; // as each request of a signed-in device does
+  checkToken: (token: string) => Promise<void>; // as each request of a device does
   runWorker: (name: string) => Promise<void>;
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;

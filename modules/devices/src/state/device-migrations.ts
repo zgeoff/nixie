@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 
 export const DEVICE_MIGRATIONS: readonly Migration[] = [
   { name: 'create-sessions', up: createDeviceTables },
+  { name: 'add-session-kinds', up: addSessionKinds },
 ];
 
 async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
@@ -37,6 +38,22 @@ async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
     )
     .addColumn('input_key', 'text', (column) => column.notNull())
     .addColumn('subject_id', 'text', (column) => column.notNull())
+    .modifyEnd(sql`strict`)
+    .execute();
+}
+
+async function addSessionKinds(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('devices_sessions').addColumn('session_kind', 'text').execute();
+  await db.schema.alterTable('devices_sessions').addColumn('issued_on', 'text').execute();
+  await db.schema.alterTable('devices_sessions').addColumn('renamed_event_id', 'text').execute();
+  await db.schema.alterTable('devices_codes').addColumn('session_kind', 'text').execute();
+  await db.schema.alterTable('devices_codes').addColumn('issued_on', 'text').execute();
+  await db.schema.alterTable('devices_codes').addColumn('ended_at_ms', 'integer').execute();
+
+  await db.schema
+    .createTable('devices_refusals')
+    .addColumn('subject_id', 'text', (column) => column.primaryKey())
+    .addColumn('refused_at_ms', 'integer', (column) => column.notNull())
     .modifyEnd(sql`strict`)
     .execute();
 }

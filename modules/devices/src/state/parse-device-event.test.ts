@@ -12,7 +12,19 @@ test.each<DeviceEvent>([
     kind: 'devices.code-issued',
     payload: { codeDigest: 'c-1', expiresAtMs: 9, issuedBy: null, actionDigest: null },
   },
+  {
+    kind: 'devices.code-issued',
+    payload: {
+      codeDigest: 'c-1',
+      expiresAtMs: 9,
+      issuedBy: 'a-1',
+      actionDigest: 'd-1',
+      sessionKind: 'app',
+      issuedOn: 's-1',
+    },
+  },
   { kind: 'devices.code-replaced', payload: { codeDigest: 'c-2' } },
+  { kind: 'devices.code-ended', payload: {} },
   {
     kind: 'devices.enrolled',
     payload: {
@@ -23,10 +35,25 @@ test.each<DeviceEvent>([
       inputDigest: 'i-1',
     },
   },
+  {
+    kind: 'devices.enrolled',
+    payload: {
+      codeID: 'o-1',
+      deviceName: 'Desk',
+      tokenDigest: 't-1',
+      actionDigest: 'd-1',
+      inputDigest: 'i-1',
+      sessionKind: 'screen',
+      issuedOn: 's-1',
+    },
+  },
   { kind: 'devices.token-replaced', payload: { tokenDigest: 't-2' } },
+  { kind: 'devices.renamed', payload: { deviceName: 'Porch' } },
+  { kind: 'devices.token-refused', payload: {} },
   { kind: 'devices.used', payload: {} },
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: 'd-1' } },
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null } },
+  { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null, how: 'lapsed' } },
 ])('it reads $kind with $payload, and drops a field it does not know', (event) => {
   const parsed = parseDeviceEvent(event.kind, { ...event.payload, stale: true });
 

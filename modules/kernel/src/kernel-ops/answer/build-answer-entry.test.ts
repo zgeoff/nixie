@@ -283,6 +283,12 @@ test('#kernel.answer rejects without asking the policy about the held action', a
         'kernel.answer',
         { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
       ],
+
+      // Asked again in the write that keeps the answer.
+      [
+        'kernel.answer',
+        { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
+      ],
     ],
   });
 });

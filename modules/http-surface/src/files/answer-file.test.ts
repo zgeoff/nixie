@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { clientHeaderName } from '@heynixie/contract';
-import { isRecord } from '@zgeoff/std';
+import { isRecord, toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createHTTPTransport } from '../create-http-transport.ts';
@@ -14,7 +15,7 @@ interface UploadHeaders {
   readonly length?: string;
 }
 
-async function setupTest() {
+function setupTest() {
   const sessions = createSessionStandIn();
 
   // The files the stand-in for the files service holds, each with the length its upload said.
@@ -103,18 +104,23 @@ async function setupTest() {
 
   const clock = createFakeClock({ startMs: 1000 });
   const actedOn: string[] = [];
+  const openCapability = sessions.openOver(you);
 
   const transport = createHTTPTransport({
-    openCapability: (caller) => ({
-      ...you,
-      actByName: (name, input) => {
-        actedOn.push(caller.sessionID);
+    openCapability: (caller) => {
+      const capability = openCapability(caller);
+      const name = caller.kind === 'session' ? caller.sessionID : caller.kind;
 
-        return you.actByName(name, input);
-      },
-    }),
+      return {
+        ...capability,
+        actByName: (operation, input) => {
+          actedOn.push(name);
+
+          return capability.actByName(operation, input);
+        },
+      };
+    },
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
-    actor: { id: 'actor-you', label: 'you' },
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
@@ -125,24 +131,20 @@ async function setupTest() {
     log: () => {},
   });
 
-  sessions.issueCode('code-1');
-
-  const enrolled = await sessions.enrol({
-    clientActionID: 'enrol-1',
-    code: 'code-1',
-    deviceName: 'Laptop',
-  });
-
-  invariant(enrolled.kind === 'enrolled', 'the stand-in enrols');
-
-  const headers = { [clientHeaderName]: 'test', authorization: `Bearer ${enrolled.token}` };
+  const signedIn = sessions.signIn();
+  const headers = { [clientHeaderName]: 'test', authorization: `Bearer ${signedIn.token}` };
 
   return {
+    sessions,
+    stored,
+    transport,
     acts: you.acts,
     actedOn,
-    sessionID: enrolled.sessionID,
-    upload: (bytes: Uint8Array, init: UploadHeaders) =>
-      transport.answerRequest(
+    sessionID: signedIn.sessionID,
+    upload: (bytes: Uint8Array | ReadableStream<Uint8Array>, init: UploadHeaders) => {
+      const length = bytes instanceof Uint8Array ? String(bytes.length) : '0';
+
+      return transport.answerRequest(
         new Request('http://nixie.test/rpc/files/?name=bed%20%22one%22.png', {
           method: 'POST',
           headers: {
@@ -150,11 +152,12 @@ async function setupTest() {
             'content-type': init.type,
 
             // A server sets the length a client sent; a Request built here has none of its own.
-            'content-length': init.length ?? String(bytes.length),
+            'content-length': init.length ?? length,
           },
           body: bytes,
         }),
-      ),
+      );
+    },
     download: (fileID: string) =>
       transport.answerRequest(
         new Request(`http://nixie.test/rpc/files/${fileID}`, { method: 'GET', headers }),
@@ -163,7 +166,8 @@ async function setupTest() {
 }
 
 test('it takes an upload whose bytes are as long as it said, and answers its file ID', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const response = await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
 
   expect({ status: response.status, body: await response.json() }).toStrictEqual({
@@ -173,7 +177,7 @@ test('it takes an upload whose bytes are as long as it said, and answers its fil
 });
 
 test('it gives the name of an upload to the files service with its bytes, and to no action', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
 
@@ -197,7 +201,7 @@ test('it gives the name of an upload to the files service with its bytes, and to
 });
 
 test('it refuses an upload that says no length with 411, before asking for any room', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const response = await ctx.upload(Uint8Array.from([1, 2, 3, 4]), {
     type: 'image/png',
@@ -211,7 +215,8 @@ test('it refuses an upload that says no length with 411, before asking for any r
 });
 
 test('it refuses an upload that files.upload refuses with 403 and the result', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const response = await ctx.upload(Uint8Array.from([1, 2]), { type: 'text/html' });
 
   expect({ status: response.status, body: await response.json() }).toStrictEqual({
@@ -226,7 +231,7 @@ test('it refuses an upload that files.upload refuses with 403 and the result', a
 });
 
 test('it refuses bytes that the files service refuses with 422 and the reason', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const response = await ctx.upload(Uint8Array.from([1, 2, 3, 4]), {
     type: 'image/png',
@@ -240,7 +245,7 @@ test('it refuses bytes that the files service refuses with 422 and the reason', 
 });
 
 test('it sends an opened file to download, never to run as a page, and keeps no copy', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
 
@@ -264,14 +269,15 @@ test('it sends an opened file to download, never to run as a page, and keeps no 
 });
 
 test('it refuses a file that files.open refuses with 403', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const response = await ctx.download('file-9');
 
   expect(response.status).toBe(403);
 });
 
 test('it takes an upload and opens a file on the capability of the session that asks', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
   await ctx.download('file-1');
@@ -280,7 +286,7 @@ test('it takes an upload and opens a file on the capability of the session that 
 });
 
 test('it serves a thumbnail as a WebP when the request asks for that size', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
 
@@ -295,11 +301,110 @@ test('it serves a thumbnail as a WebP when the request asks for that size', asyn
 });
 
 test('it answers 404 for the thumbnail of a file that has none', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.upload(Uint8Array.from([1, 2, 3, 4, 5]), { type: 'image/png' });
 
   const response = await ctx.download('file-1?size=thumbnail');
 
   expect(response.status).toBe(404);
+});
+
+test('it stores nothing of an upload whose session is signed out while its bytes come', async () => {
+  const ctx = setupTest();
+
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull: (controller) => {
+        ctx.sessions.revoke(ctx.sessionID);
+        controller.enqueue(Uint8Array.from([1, 2, 3, 4]));
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+
+  const response = await ctx.upload(body, { type: 'image/png', length: '4' });
+
+  expect({ status: response.status, stored: ctx.stored.size }).toStrictEqual({
+    status: 401,
+    stored: 0,
+  });
+});
+
+test('it sends no byte of a file whose session is signed out while it is opened', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: Uint8Array.from([1, 2, 3, 4]) });
+  ctx.sessions.revokeAfterNextCheck(ctx.sessionID);
+
+  const response = await ctx.download('file-1');
+  const bytes = await response.bytes();
+
+  expect({ isOk: response.ok, hasFile: Bun.deepEquals([...bytes], [1, 2, 3, 4]) }).toStrictEqual({
+    isOk: false,
+    hasFile: false,
+  });
+});
+
+test('it stops the bytes of a file that have not gone once its session is signed out', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: new Uint8Array(150_000) });
+
+  const response = await ctx.download('file-1');
+
+  invariant(response.body !== null, 'an opened file has a body');
+
+  const reader = response.body.getReader();
+
+  const first: { value?: Uint8Array | undefined } = await reader.read();
+
+  ctx.sessions.revoke(ctx.sessionID);
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+
+  const second = await toSettledResult(reader.read());
+
+  expect({ firstBytes: first.value?.byteLength, second: second.status }).toStrictEqual({
+    firstBytes: 65_536,
+    second: 'rejected',
+  });
+});
+
+test('it leaves no wait behind for a file that was sent or refused', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: Uint8Array.from([1, 2, 3, 4]) });
+
+  const sent = await ctx.download('file-1');
+
+  await sent.bytes();
+  await ctx.download('file-9');
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+});
+
+test.each([
+  { who: 'a stranger', token: 'token-never', status: 401 },
+  { who: 'a reader', token: 'reader-token', status: 403 },
+])('it refuses a file to $who with $status, and runs nothing', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: Uint8Array.from([1, 2, 3, 4]) });
+
+  const response = await ctx.transport.answerRequest(
+    new Request('http://nixie.test/rpc/files/file-1', {
+      headers: { [clientHeaderName]: 'test', authorization: `Bearer ${row.token}` },
+    }),
+  );
+
+  expect({ status: response.status, acts: ctx.acts }).toStrictEqual({
+    status: row.status,
+    acts: [],
+  });
 });

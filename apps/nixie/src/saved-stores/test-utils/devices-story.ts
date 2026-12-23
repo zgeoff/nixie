@@ -3,44 +3,56 @@ import { z } from 'zod';
 import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// A tablet in use, a phone you revoked and a laptop that signed out. nixie never forgets a device.
+// A tablet in use, which you rename, a phone it signed in and you revoked, and a laptop that signed out
+// with a code nobody used. nixie never forgets a device.
 export const DEVICES_STORY: StoryPart = {
   feature: 'devices',
   write: async (nixie) => {
     const operatorCode = await nixie.actAs('host', 'devices.issue-operator-code', {});
 
-    const tablet = { clientActionID: 'tablet-1', deviceName: 'Greenhouse tablet' };
+    const greenhouse = { clientActionID: 'tablet-1', deviceName: 'Greenhouse tablet' };
 
-    await enrolDevice(nixie, tablet, operatorCode);
+    await enrolDevice(nixie, greenhouse, operatorCode);
 
     // A retry replaces the token.
-    const tabletID = await enrolDevice(nixie, tablet, operatorCode);
+    const tablet = await enrolDevice(nixie, greenhouse, operatorCode);
 
-    await nixie.act('devices.issue-code', { clientActionID: 'phone-code' });
+    await nixie.actOn(tablet.sessionID, 'devices.issue-code', { clientActionID: 'phone-code' });
 
     // A retry replaces the code.
-    const phoneCode = await nixie.act('devices.issue-code', { clientActionID: 'phone-code' });
+    const phoneCode = await nixie.actOn(tablet.sessionID, 'devices.issue-code', {
+      clientActionID: 'phone-code',
+    });
 
-    const phoneID = await enrolDevice(
+    const phone = await enrolDevice(
       nixie,
       { clientActionID: 'phone-1', deviceName: 'Potting shed phone' },
       phoneCode,
     );
 
-    const laptopCode = await nixie.act('devices.issue-code', { clientActionID: 'laptop-code' });
+    const laptopCode = await nixie.actOn(tablet.sessionID, 'devices.issue-code', {
+      clientActionID: 'laptop-code',
+    });
 
-    const laptopID = await enrolDevice(
+    const laptop = await enrolDevice(
       nixie,
       { clientActionID: 'laptop-1', deviceName: 'Seed ledger laptop' },
       laptopCode,
     );
 
-    await nixie.act('devices.revoke', { clientActionID: 'phone-2', sessionID: phoneID });
-    await nixie.actOn(laptopID, 'devices.sign-out', { sessionID: laptopID });
+    await nixie.actOn(laptop.sessionID, 'devices.issue-code', { clientActionID: 'spare-code' });
+    await nixie.actOn(laptop.sessionID, 'devices.sign-out', {});
+    await nixie.act('devices.revoke', { sessionID: phone.sessionID });
+
+    await nixie.act('devices.rename', {
+      sessionID: tablet.sessionID,
+      deviceName: 'Cold frame tablet',
+    });
 
     nixie.advance(HOUR_MS);
 
-    await nixie.recordUse(tabletID);
+    await nixie.checkToken(tablet.token);
+    await nixie.checkToken(phone.token);
   },
   reads: [{ operation: 'devices.list', input: {} }],
 };
@@ -51,18 +63,23 @@ interface NamedDevice {
 }
 
 const issuedCode = z.object({ kind: z.literal('issued'), code: z.string() });
-const enrolledDevice = z.object({ kind: z.literal('enrolled'), sessionID: z.string() });
 
-// Signs a device in with an issued code, and returns its session's ID.
+const enrolledDevice = z.object({
+  kind: z.literal('enrolled'),
+  sessionID: z.string(),
+  token: z.string(),
+});
+
+// Signs a device in with an issued code, and returns its session and token.
 async function enrolDevice(
   nixie: StoryNixie,
   device: NamedDevice,
   issued: JsonValue,
-): Promise<string> {
+): Promise<z.infer<typeof enrolledDevice>> {
   const enrolled = await nixie.actAs('sign-in', 'devices.enrol', {
     ...device,
     code: issuedCode.parse(issued).code,
   });
 
-  return enrolledDevice.parse(enrolled).sessionID;
+  return enrolledDevice.parse(enrolled);
 }

@@ -1,14 +1,31 @@
+import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { FilesPort, OpenCapability, OperationCapability, SignIn } from '../types.ts';
+import { toSessionCaller } from '../sessions/to-session-caller.ts';
+import { waitForEnd } from '../sessions/wait-for-end.ts';
+import { writeCheckFailure } from '../sessions/write-check-failure.ts';
+import type {
+  FilesPort,
+  HTTPTransportOptions,
+  OperationCapability,
+  RequestSession,
+  SignIn,
+} from '../types.ts';
+import { buildClosingBody } from './build-closing-body.ts';
 import { pickServedType } from './pick-served-type.ts';
 
 export const FILES_PATH = '/rpc/files/';
 
+interface FileScope {
+  readonly ports: HTTPTransportOptions;
+  readonly web: FilesPort;
+  readonly session: RequestSession;
+  readonly capability: OperationCapability;
+}
+
 // Files in and out, each decided by an ordinary operation of the session's own capability, so the
 // rules and the record hold here too. Only the bytes go round the action.
 export function answerFile(
-  web: FilesPort | null,
-  openCapability: OpenCapability,
+  ports: HTTPTransportOptions,
   signIn: SignIn,
   request: Request,
 ): Promise<Response> {
@@ -17,38 +34,48 @@ export function answerFile(
   const fileID = url.pathname.slice(FILES_PATH.length);
 
   if (signIn.kind !== 'signed-in') {
-    const status = signIn.kind === 'signed-out' ? 401 : 503;
-
-    return Promise.resolve(new Response(null, { status }));
+    return Promise.resolve(new Response(null, { status: getRefusedStatus(signIn.kind) }));
   }
+
+  const web = ports.files;
 
   if (web === null) {
     return Promise.resolve(new Response('not found', { status: 404 }));
   }
 
-  const capability = openCapability({ kind: 'session', sessionID: signIn.session.sessionID });
+  const session = signIn.session;
+
+  const scope: FileScope = {
+    ports,
+    web,
+    session,
+    capability: ports.openCapability(toSessionCaller(session)),
+  };
 
   if (request.method === 'POST' && fileID === '') {
-    return answerUpload(web, capability, request, url);
+    return answerUpload(scope, request, url);
   }
 
   if (request.method === 'GET' && fileID !== '') {
     return url.searchParams.get('size') === 'thumbnail'
-      ? answerDownload(capability, fileID, web.readThumbnail)
-      : answerDownload(capability, fileID, web.readOpened);
+      ? answerDownload(scope, fileID, web.readThumbnail)
+      : answerDownload(scope, fileID, web.readOpened);
   }
 
   return Promise.resolve(new Response('not found', { status: 404 }));
 }
 
+function getRefusedStatus(kind: Exclude<SignIn['kind'], 'signed-in'>): number {
+  return match(kind)
+    .with('signed-out', () => 401)
+    .with('reader', () => 403)
+    .with('stopped', 'failed', () => 503)
+    .exhaustive();
+}
+
 const uploaded = z.object({ file: z.string() });
 
-async function answerUpload(
-  web: FilesPort,
-  capability: OperationCapability,
-  request: Request,
-  url: URL,
-): Promise<Response> {
+async function answerUpload(scope: FileScope, request: Request, url: URL): Promise<Response> {
   const length = Number(request.headers.get('content-length') ?? '');
 
   if (!Number.isSafeInteger(length) || length < 1) {
@@ -56,21 +83,28 @@ async function answerUpload(
   }
 
   // Refused on its type and length before a byte of it is read.
-  const result = await capability.actByName('files.upload', {
+  const result = await scope.capability.actByName('files.upload', {
     mediaType: request.headers.get('content-type') ?? '',
     bytes: length,
   });
 
   if (result.kind !== 'done') {
-    return Response.json(result, { status: 403 });
+    return answerNotDone(scope, result);
   }
 
   const file = uploaded.parse(result.value).file;
 
   const bytes = await request.bytes();
 
+  // The bytes can take minutes to come, and one signed out meanwhile stores nothing.
+  const refused = await readRefusal(scope);
+
+  if (refused !== null) {
+    return refused;
+  }
+
   // The name goes with the bytes and never in the action, which the log keeps.
-  const written = await web.writeUpload(file, {
+  const written = await scope.web.writeUpload(file, {
     name: url.searchParams.get('name') ?? '',
     bytes,
   });
@@ -80,15 +114,85 @@ async function answerUpload(
     : Response.json(written, { status: 422 });
 }
 
+async function answerNotDone(
+  scope: FileScope,
+  result: Awaited<ReturnType<OperationCapability['actByName']>>,
+): Promise<Response> {
+  // A session that ended first is denied, and its page signs its user out.
+  const refused = result.kind === 'denied' ? await readRefusal(scope) : null;
+
+  return refused ?? Response.json(result, { status: 403 });
+}
+
+// The answer to a session that has ended since its request came in, or that nobody can check, or null
+// for one that is still signed in.
+async function readRefusal(scope: FileScope): Promise<Response | null> {
+  const checked = await scope.ports.signedIn.sessions.check(scope.session.token, { for: 'open' });
+
+  if (checked.kind === 'live') {
+    return null;
+  }
+
+  if (checked.kind === 'failed') {
+    writeCheckFailure(scope.ports.log, checked);
+  }
+
+  const kind = checked.kind === 'refused' ? 'signed-out' : checked.kind;
+
+  return new Response(null, { status: getRefusedStatus(kind) });
+}
+
 async function answerDownload(
-  capability: OperationCapability,
+  scope: FileScope,
   fileID: string,
   readBytes: FilesPort['readOpened'] | FilesPort['readThumbnail'],
 ): Promise<Response> {
-  const result = await capability.actByName('files.open', { file: fileID });
+  const wait = new AbortController();
+  const closing = new AbortController();
+
+  // Before the action and the check, so an end that commits at any moment is heard.
+  const closeWithSession = async () => {
+    const end = await waitForEnd(scope.ports, scope.session.sessionID, wait.signal);
+
+    if (end !== null) {
+      closing.abort();
+    }
+  };
+
+  const endWait = () => {
+    wait.abort();
+  };
+
+  void closeWithSession();
+  let response: Response | null = null;
+
+  try {
+    response = await readDownload(scope, fileID, readBytes, { signal: closing.signal, endWait });
+
+    return response;
+  } finally {
+    // The body of an answer with the file ends the wait itself, once its last byte has gone.
+    if (response?.ok !== true) {
+      endWait();
+    }
+  }
+}
+
+interface Closing {
+  readonly signal: AbortSignal;
+  readonly endWait: () => void;
+}
+
+async function readDownload(
+  scope: FileScope,
+  fileID: string,
+  readBytes: FilesPort['readOpened'] | FilesPort['readThumbnail'],
+  closing: Closing,
+): Promise<Response> {
+  const result = await scope.capability.actByName('files.open', { file: fileID });
 
   if (result.kind !== 'done') {
-    return Response.json(result, { status: 403 });
+    return answerNotDone(scope, result);
   }
 
   const read = await readBytes(fileID);
@@ -97,7 +201,13 @@ async function answerDownload(
     return new Response('not found', { status: 404 });
   }
 
-  return new Response(read.bytes, {
+  const refused = await readRefusal(scope);
+
+  if (refused !== null) {
+    return refused;
+  }
+
+  return new Response(buildClosingBody(read.bytes, closing.signal, closing.endWait), {
     headers: {
       'content-type': pickServedType(read.file.mediaType),
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(read.file.name)}`,

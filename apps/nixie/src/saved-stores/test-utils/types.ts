@@ -29,8 +29,9 @@ export interface StoryNixie {
   // Acts as the user on a signed-in device, whose session causes the action.
   readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
 
-  // Records that a signed-in device was used, as each request it sends does.
-  readonly recordUse: (sessionID: string) => Promise<void>;
+  // Checks the token that a device holds, as each request it sends does, and records the use or the
+  // refusal.
+  readonly checkToken: (token: string) => Promise<void>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

@@ -35,7 +35,7 @@ function setupTest() {
     lines,
     live,
     changes,
-    open: (sessionID: string) => hub.subscribe(true, { sessionID, token: `token-${sessionID}` }),
+    open: (sessionID: string) => hub.subscribe(true, sessionID),
     show: (feedID: string, threadID: string | null) =>
       hub.show({ feedID, sessionID: 'phone', threadID }),
   };

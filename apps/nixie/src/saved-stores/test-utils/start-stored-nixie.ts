@@ -44,7 +44,7 @@ export type StoredNixie =
       readonly act: StoryNixie['act'];
       readonly actAs: StoryNixie['actAs'];
       readonly actOn: StoryNixie['actOn'];
-      readonly recordUse: StoryNixie['recordUse'];
+      readonly checkToken: StoryNixie['checkToken'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -137,8 +137,19 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ),
     actOn: (sessionID, operation, input) =>
       runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
-    recordUse: (sessionID) =>
-      host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
+    checkToken: async (token) => {
+      const signedIn = nixie.built.signedIn;
+
+      const checked = await signedIn.sessions.check(token, { for: 'call' });
+
+      if (checked.kind === 'refused') {
+        await signedIn.recordRefusedToken(checked.sessionID);
+
+        return;
+      }
+
+      invariant(checked.kind === 'live', () => `the token was not checked: ${checked.kind}`);
+    },
     runWorker: async (name) => {
       await started.runWorker(name);
     },
