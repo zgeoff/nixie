@@ -31,8 +31,8 @@ const standStyles = css({ alignItems: 'end', display: 'grid' });
 const layerStyles = css({ gridArea: '[1 / 1]' });
 const roomStyles = css({ visibility: 'hidden' });
 
-// room for the open block's slip, so it does not touch the next one
-const openStyles = css({ marginRight: '6' });
+// the open block slips over the ground, with room so it does not touch the next one
+const openStyles = css({ marginRight: '6', position: 'relative', zIndex: 2 });
 
 const foundStyles = css({
   _calm: { animation: '[none]' },

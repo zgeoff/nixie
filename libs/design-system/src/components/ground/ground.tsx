@@ -1,7 +1,7 @@
 import { css } from '@heynixie/styled-system';
 import type { ComponentProps } from 'react';
 
-// it paints over the bottom of an open block, so blocks stand on it
+// it paints over the bottom edge of the blocks, so they stand on it
 const groundStyles = css({
   backgroundColor: 'border.ground',
   borderRadius: 'ground',
