@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.182.0](https://github.com/zgeoff/nixie/compare/v0.181.0...v0.182.0) (2026-12-23)
+
+
+### Features
+
+* **computer:** move to a new image faster and show the move ([#2345](https://github.com/zgeoff/nixie/issues/2345)) ([2d0f1f8](https://github.com/zgeoff/nixie/commit/2d0f1f8a4a8fac05ac2beb03ae414cc0babb6765))
+
+
+### Bug Fixes
+
+* **approvals:** run an approved photo draw in the asking turn ([#2346](https://github.com/zgeoff/nixie/issues/2346)) ([5eb1abe](https://github.com/zgeoff/nixie/commit/5eb1abe1b3e1059cde09c74376c00b64edc20b25))
+
 ## [0.181.0](https://github.com/zgeoff/nixie/compare/v0.180.1...v0.181.0) (2026-12-23)
 
 
