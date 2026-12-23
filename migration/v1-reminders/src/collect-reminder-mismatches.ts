@@ -1,7 +1,8 @@
+import { UnreadableEventError } from '@heynixie/events';
 import type { JsonObject, Reference, SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import { REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from '@heynixie/reminders';
-import { timerSubjectType } from '@heynixie/timers';
+import { parseTimerEvent, timerSubjectType } from '@heynixie/timers';
 import type { Mismatch } from '@heynixie/v1-import/extension';
 import { match } from 'ts-pattern';
 import type { EventIdentity } from './build-reminder-events.ts';
@@ -78,6 +79,7 @@ export function collectReminderMismatches(
         staged.timerEvents.get(timerKey) ?? [],
         expected.records.filter((record) => record.subject.type !== REMINDER_SUBJECT_TYPE),
       ),
+      ...collectUnreadableTimerEvents(staged.timerEvents.get(timerKey) ?? []),
     ];
 
     for (const detail of differences) {
@@ -146,6 +148,27 @@ function collectEventDifferences(
     return fields.length === 0
       ? []
       : [`its ${record.kind} differs from v1 in ${fields.join(', ')}`];
+  });
+}
+
+// The timers feature opens each of these events once the store starts, so it must read them.
+function collectUnreadableTimerEvents(events: readonly StagedEvent[]): readonly string[] {
+  return events.flatMap((event) => {
+    if (event.payload === null) {
+      return [];
+    }
+
+    try {
+      parseTimerEvent(event.kind, event.payload);
+
+      return [];
+    } catch (error) {
+      if (error instanceof UnreadableEventError) {
+        return [`the timers feature can't read it: ${error.message}`];
+      }
+
+      throw error;
+    }
   });
 }
 
