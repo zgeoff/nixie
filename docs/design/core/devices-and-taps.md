@@ -268,8 +268,8 @@ Sessions:
 - Every end of a session runs `onSessionEnd` in its write, and says how it ended. A worker ends
   lapsed ones hourly, as `lapsed`. `devices.sign-out-all` ends them as `restored`.
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
-  it reads as unused, in one write. After a restore, the start runs it before the server answers
-  anything but health, and stops when it fails.
+  it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
+  before the server answers anything but health, and stops when it fails.
 - Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
   action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a

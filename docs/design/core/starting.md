@@ -54,18 +54,19 @@ const opening = await openInstallation(store, {
   endUpgrade: upgrade.end,
 });
 const installation = openedOrExit(opening);
-const outage = await readOutage(parts.dataPath);
+const outage = await readOutage(parts.dataPath, parts.clock.now());
 const nixie = buildNixie(installation.actors, { ...parts, outage });
 const { host } = openedOrExit(await startHost(installation, nixie.plan));
 
 await openConversation(host); // so a feature can write to it before you do
-await endRestoredSessions(host); // devices.sign-out-all as the host, when host.restoredFrom is set
+const signOutAll = (once: string) => hostCommands.act('devices.sign-out-all', {}, { once });
+openedOrExit(await endRestoredSessions({ restoredFrom: host.restoredFrom, signOutAll }));
 listening.attach({
   web: nixie.serveWeb(host),
   health: nixie.health,
   commands: openHostCommands(host), // the host actor's column, for the socket
 });
-startHeartbeat(parts.dataPath, parts.clock);
+startHeartbeat({ dataPath: parts.dataPath, clock: parts.clock, onError: logHeartbeatFailure });
 ```
 
 `serveStarting` and the socket for host commands are in `adapters/local-server`, which the

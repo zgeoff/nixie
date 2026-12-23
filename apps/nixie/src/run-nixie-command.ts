@@ -104,6 +104,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return runCopyCommand(io, parsed, {
       dataPath,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
+      backupDir: settings.NIXIE_BACKUP_DIR ?? null,
       rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
     });
   }
@@ -219,6 +220,7 @@ interface CopyPaths {
 
   // Each null when its setting is unset.
   readonly filesDir: string | null;
+  readonly backupDir: string | null;
   readonly rootKeyPath: string | null;
 }
 
@@ -253,6 +255,8 @@ function runCopyCommand(
     from: parsed.from,
     dataPath: paths.dataPath,
     filesDir: paths.filesDir,
+    backupDir: paths.backupDir,
+    rootKeyPath: paths.rootKeyPath,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
     log: makePlainLog(io.print),

@@ -13,6 +13,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { formatSetName } from '@heynixie/backup-set';
+import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
@@ -28,10 +30,9 @@ import { writeBackup } from './write-backup.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
-// Where a restore stops short. copied-keys: after the live keys' copy. joined: after the join beside
-// the data path. added-files: after the backup's files go into the files folder. moving and moved:
-// either side of the restored store's move into place.
-type StopPoint = 'copied-keys' | 'joined' | 'added-files' | 'moving' | 'moved';
+// Where a restore stops: after the live keys' copy, the join beside the data path, the backup's files
+// or the sets of the backup job, then on either side of the restored store's move into place.
+type StopPoint = 'copied-keys' | 'joined' | 'added-files' | 'cleared-sets' | 'moving' | 'moved';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
@@ -109,10 +110,16 @@ function setupTest() {
     }
   };
 
-  const buildRequest = (from: string, filesDir: string | null): BackupRestoreRequest => ({
+  const buildRequest = (
+    from: string,
+    filesDir: string | null,
+    backupDir: string | null = null,
+  ): BackupRestoreRequest => ({
     from: join(folder, from),
     dataPath,
     filesDir,
+    backupDir,
+    rootKeyPath: join(folder, 'root.key'),
     isConfirmed: true,
     warn: (line) => {
       lines.push(line);
@@ -157,6 +164,57 @@ function setupTest() {
       filesDir: string | null = null,
     ) => restore(buildRequest(from, filesDir), { ...RESTORE_STEPS, openLock }),
 
+    // Restores with a folder that nixie shares with the backup job.
+    restoreShared: (
+      from: string,
+      backupDir: string,
+      steps: RestoreSteps = RESTORE_STEPS,
+      filesDir: string | null = null,
+    ) => restore(buildRequest(from, filesDir, backupDir), steps),
+
+    // Restores in a process of its own that is killed right after the step, and gives the signal that
+    // ended it.
+    killRestore: async (step: string, from: string, filesDir: string, backupDir: string) => {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, '../test-utils/run-restore-child.ts'),
+          JSON.stringify({
+            from: join(folder, from),
+            dataPath,
+            filesDir,
+            backupDir,
+            rootKeyPath: join(folder, 'root.key'),
+            step,
+          }),
+        ],
+        { stdout: 'inherit', stderr: 'inherit' },
+      );
+
+      await child.exited;
+
+      return child.signalCode;
+    },
+
+    // The shared folder with two sets that wait for the job, and what else nixie and the job keep there.
+    writeSharedFolder: () => {
+      const shared = join(folder, 'shared');
+
+      for (const set of [41, 42]) {
+        const path = join(shared, formatSetName(set));
+
+        mkdirSync(path, { recursive: true });
+
+        for (const name of ['manifest.json', 'nixie.db', 'keys.db', 'complete']) {
+          writeFileSync(join(path, name), 'staged by the store that is replaced');
+        }
+      }
+
+      writeFileSync(join(shared, 'floor.json'), '{"format":1,"set":41}');
+
+      return shared;
+    },
+
     // Keeps two notes, backs up, then forgets the first on the store that runs on.
     writeBackupThenForget: async (
       more: { readonly before?: Partial<BarnPlan>; readonly after?: Partial<BarnPlan> } = {},
@@ -191,7 +249,12 @@ function setupTest() {
     // Stops a restore at the point and leaves the folder as a kill there would. The restore's own
     // clean-up runs as the step's error unwinds, so the folder is copied before the step throws, and
     // the copy takes the folder's place once the restore has ended.
-    stopRestore: async (point: StopPoint, from: string, filesDir: string | null = null) => {
+    stopRestore: async (
+      point: StopPoint,
+      from: string,
+      filesDir: string | null = null,
+      backupDir: string | null = null,
+    ) => {
       const stopped = `${folder}-stopped`;
 
       onTestFinished(() => {
@@ -205,7 +268,7 @@ function setupTest() {
         }
       };
 
-      const restoring = restore(buildRequest(from, filesDir), {
+      const restoring = restore(buildRequest(from, filesDir, backupDir), {
         ...RESTORE_STEPS,
         writeCopy: async (store, request) => {
           await RESTORE_STEPS.writeCopy(store, request);
@@ -223,6 +286,11 @@ function setupTest() {
           await RESTORE_STEPS.writeMissingFiles(backupFiles, to);
 
           stopAt('added-files');
+        },
+        removeSets: async (sharedDir) => {
+          await RESTORE_STEPS.removeSets(sharedDir);
+
+          stopAt('cleared-sets');
         },
         moveStore: (joined, storePath) => {
           stopAt('moving');
@@ -1241,3 +1309,234 @@ test('it leaves the old store whole when stopped after adding the files and befo
     leftovers: [],
   });
 });
+
+test('it clears the sets that wait for the backup job, and keeps the floor', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreShared('saved', shared);
+
+  expect({ ended, files: ctx.readFiles('shared') }).toStrictEqual({
+    ended: 'held',
+    files: ['floor.json', 'job.lock'],
+  });
+});
+
+test('it makes a backup folder that is missing, and restores', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreShared('saved', join(ctx.dataPath, '..', 'shared'));
+
+  expect({ ended, files: ctx.readFiles('shared') }).toStrictEqual({
+    ended: 'held',
+    files: ['job.lock'],
+  });
+});
+
+test('it refuses while the backup job holds its lock, and changes nothing', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  await ctx.writeBackupThenForget();
+
+  const before = ctx.readDataFile();
+
+  const held = await withFileLock(join(shared, 'job.lock'), () =>
+    ctx.restoreShared('saved', shared),
+  );
+
+  expect({
+    held,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    files: ctx.readFiles('shared'),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    held: { kind: 'ran', value: 'refused' },
+    line: expect.stringMatching(/^refused job-running: the backup job works in .*shared; /u),
+    isKept: true,
+    files: ['000000000041', '000000000042', 'floor.json', 'job.lock'],
+    leftovers: [],
+  });
+});
+
+test('it restores past a lock file that no job holds', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(join(shared, 'job.lock'), 'left by a job that was killed');
+
+  const ended = await ctx.restoreShared('saved', shared);
+
+  expect(ended).toBe('held');
+});
+
+test('it holds the lock of the backup job until the restored store is in place', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+  const probes: Promise<string>[] = [];
+
+  await ctx.writeBackupThenForget();
+
+  await ctx.restoreShared('saved', shared, {
+    ...RESTORE_STEPS,
+    moveStore: (from, to) => {
+      const probe = withFileLock(join(shared, 'job.lock'), () => Promise.resolve());
+
+      probes.push(probe.then((result) => result.kind));
+      RESTORE_STEPS.moveStore(from, to);
+    },
+  });
+
+  const kinds = await Promise.all(probes);
+
+  expect(kinds).toStrictEqual(['busy']);
+});
+
+test('it leaves the old store whole and no set when stopped after clearing the sets, and a rerun restores the backup', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  const notes = await ctx.writeBackupThenForget();
+  const stopped = await ctx.stopRestore('cleared-sets', 'saved', null, shared);
+
+  const files = ctx.readFiles('shared');
+
+  const after = await ctx.start(3000);
+  const holds = await after.readHolds();
+
+  await after.stop();
+
+  const ended = await ctx.restoreShared('saved', shared);
+  const rerun = await ctx.start(4000);
+
+  expect({
+    stopped,
+    files,
+    holds,
+    ended,
+    gone: await ctx.readIsErased(rerun, notes.gone),
+    rerunHolds: await rerun.readHolds(),
+  }).toStrictEqual({
+    stopped: { status: 'rejected', reason: new Error('the restore stopped at cleared-sets') },
+    files: ['floor.json', 'job.lock'],
+    holds: [],
+    ended: 'held',
+    gone: true,
+    rerunHolds: ['kernel.restored'],
+  });
+});
+
+test('it refuses a backup in the folder whose sets it would clear, and keeps that backup', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('shared/000000000043');
+
+  const ended = await ctx.restoreShared('shared/000000000043', shared);
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    files: ctx.readFiles('shared/000000000043'),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused backup-in-shared-folder: .* copy the folder out of it/u),
+    files: ['keys.db', 'nixie.db'],
+  });
+});
+
+test('it refuses a backup folder that is a file', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreShared('saved', ctx.dataPath);
+
+  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused backup-dir-not-folder: NIXIE_BACKUP_DIR names /u),
+  });
+});
+
+test('it refuses when the backup folder holds the root key, before it warns or changes anything', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreShared('saved', join(ctx.dataPath, '..'));
+
+  expect({ ended, lines: ctx.lines, leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    lines: [expect.stringMatching(/^refused root-key-in-folder: NIXIE_BACKUP_DIR is /u)],
+    leftovers: [],
+  });
+});
+
+test.each([
+  { step: 'writeCopy', sets: 2, isRestored: false },
+  { step: 'restoreCopy', sets: 2, isRestored: false },
+  { step: 'writeMissingFiles', sets: 2, isRestored: false },
+  { step: 'removeSets', sets: 0, isRestored: false },
+  { step: 'moveStore', sets: 0, isRestored: true },
+] as const)(
+  'it opens a whole store after a restore that was killed right after $step, and a rerun restores the backup',
+  async (row) => {
+    const ctx = setupTest();
+    const shared = ctx.writeSharedFolder();
+    const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+    const original = await ctx.start(1000);
+    const kept = await ctx.writeNote(original, 'buy seed');
+
+    await original.stop();
+    await ctx.backup('saved', ctx.dataPath, filesDir);
+
+    const live = await ctx.start(2000);
+
+    await ctx.forget(live, kept);
+    await live.stop();
+
+    const exit = await ctx.killRestore(row.step, 'saved', filesDir, shared);
+
+    const sets = ctx.readFiles('shared').filter((name) => /^\d+$/u.test(name));
+
+    const after = await ctx.start(3000);
+    const holds = await after.readHolds();
+    const isForgotten = await ctx.readIsErased(after, kept);
+
+    await after.stop();
+
+    const ended = await ctx.restoreShared('saved', shared, RESTORE_STEPS, filesDir);
+    const rerun = await ctx.start(4000);
+
+    expect({
+      exit,
+      sets: sets.length,
+      isRestored: holds.includes('kernel.restored'),
+      isForgotten,
+      ended,
+      isStillForgotten: await ctx.readIsErased(rerun, kept),
+      rerunHolds: await rerun.readHolds(),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      exit: 'SIGKILL',
+      sets: row.sets,
+      isRestored: row.isRestored,
+      isForgotten: true,
+      ended: 'held',
+      isStillForgotten: true,
+      rerunHolds: ['kernel.restored'],
+      leftovers: [],
+    });
+  },
+);

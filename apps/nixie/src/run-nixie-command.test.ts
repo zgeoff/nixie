@@ -1511,6 +1511,21 @@ test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR nam
   });
 });
 
+test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  ctx.writeFilesFolder('shared/000000000041', { complete: '' });
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+  });
+
+  expect({ code, files: ctx.readFiles('shared') }).toStrictEqual({ code: 0, files: ['job.lock'] });
+});
+
 test('it refuses a restore while nixie runs, and leaves the store to the running nixie', async () => {
   const ctx = setupTest();
 

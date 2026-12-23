@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import type { LogFields } from '@heynixie/kernel';
 import type { OwnerSchema, Store } from '@heynixie/storage';
-import { COPY_FILES, openInstalledStore, restoreStoreCopy } from '@heynixie/store-sqlite';
+import {
+  COPY_FILES,
+  openInstalledStore,
+  restoreBackup,
+  restoreStoreCopy,
+  writeBackup,
+} from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -13,6 +19,7 @@ import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openCopiedHost } from './open-copied-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
+import { signInDevice } from './test-utils/sign-in-device.ts';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -59,6 +66,45 @@ async function setupTest() {
       .map((name) => ({ name, files: readdirSync(join(root, folder, name)).toSorted() }));
 
   return {
+    startNixie,
+
+    // Backs up the store of the stopped nixie into the folder named saved.
+    backUp: async (folder: string) => {
+      const config = buildConfig(folder);
+
+      const opened = await openInstalledStore(config, deps);
+
+      invariant(opened.kind === 'opened', 'the installed store did not open');
+
+      try {
+        await writeBackup(opened.store, {
+          folder: join(root, 'saved'),
+          dataPath: config.dataPath,
+          filesDir: null,
+          rootKeyPath: config.rootKeyPath,
+          clock: deps.clock,
+          ids: deps.ids,
+        });
+      } finally {
+        await opened.store.close();
+      }
+    },
+
+    // Restores a backup, or an upgrade copy, by its path in the test's folder.
+    restore: (from: string, folder: string) =>
+      restoreBackup({
+        from: join(root, from),
+        dataPath: buildConfig(folder).dataPath,
+        filesDir: null,
+        backupDir: null,
+        rootKeyPath: buildConfig(folder).rootKeyPath,
+        isConfirmed: true,
+        warn: () => {},
+        log: deps.log,
+        clock: deps.clock,
+        ids: deps.ids,
+      }),
+
     // Copies the folder of the live nixie, as it is now, into the folder named cut.
     copyLive: () => {
       cpSync(join(root, 'live'), join(root, 'cut'), { recursive: true });
@@ -247,5 +293,129 @@ test('it starts and reports the upgrade when the keys cannot be taken out of the
         files: ['keys.db', 'nixie.db'],
       },
     ],
+  });
+});
+
+test('it ends every session and code of the backup before it answers, and a host code signs in again', async () => {
+  const ctx = await setupTest();
+  const backedUp = await ctx.startNixie('live');
+  const kept = await signInDevice(backedUp, 'kitchen tablet');
+  const signedOut = await signInDevice(backedUp, 'lost phone');
+  const issued = await backedUp.hostCommands.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+  await backedUp.stop({ graceMs: 0 });
+  await ctx.backUp('live');
+
+  const later = await ctx.startNixie('live');
+  const revoked = await later.you.act('devices.revoke', { sessionID: signedOut.sessionID });
+
+  invariant(revoked.kind === 'done', `the sign-out ended ${revoked.kind}`);
+
+  await later.stop({ graceMs: 0 });
+  await ctx.restore('saved', 'live');
+
+  const restored = await ctx.startNixie('live');
+
+  const sessions = restored.signedIn.sessions;
+
+  const keptAfter = await sessions.check(kept.token, { for: 'call' });
+  const signedOutAfter = await sessions.check(signedOut.token, { for: 'call' });
+
+  const enrolled = await restored
+    .openCapability({ kind: 'signed-out' })
+    .actByName('devices.enrol', {
+      clientActionID: 'enrol with the code of the backup',
+      code: issued.value.code,
+      deviceName: 'somebody else',
+    });
+
+  const again = await signInDevice(restored, 'new tablet');
+  const againAfter = await sessions.check(again.token, { for: 'call' });
+
+  expect({
+    keptAfter,
+    signedOutAfter,
+    enrolled,
+    againAfter: againAfter.kind,
+  }).toMatchObject({
+    keptAfter: { kind: 'refused', sessionID: kept.sessionID },
+    signedOutAfter: { kind: 'refused', sessionID: signedOut.sessionID },
+    enrolled: { kind: 'done', value: { kind: 'invalid-code' } },
+    againAfter: 'live',
+  });
+});
+
+test('it keeps a device that signed in since the restore, at a second start before you resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.backUp('live');
+  await ctx.restore('saved', 'live');
+
+  const first = await ctx.startNixie('live');
+  const tablet = await signInDevice(first, 'kitchen tablet');
+
+  await first.stop({ graceMs: 0 });
+
+  const second = await ctx.startNixie('live');
+  const checked = await second.signedIn.sessions.check(tablet.token, { for: 'call' });
+
+  expect({ checked: checked.kind, isHeld: second.host.restoredFrom !== null }).toStrictEqual({
+    checked: 'live',
+    isHeld: true,
+  });
+});
+
+test('it ends the sessions again when the same backup is restored a second time', async () => {
+  const ctx = await setupTest();
+  const backedUp = await ctx.startNixie('live');
+  const tablet = await signInDevice(backedUp, 'kitchen tablet');
+
+  await backedUp.stop({ graceMs: 0 });
+  await ctx.backUp('live');
+  await ctx.restore('saved', 'live');
+
+  const first = await ctx.startNixie('live');
+
+  await first.stop({ graceMs: 0 });
+  await ctx.restore('saved', 'live');
+
+  const second = await ctx.startNixie('live');
+  const checked = await second.signedIn.sessions.check(tablet.token, { for: 'call' });
+
+  expect(checked.kind).toBe('refused');
+});
+
+test('it ends no session when a failed upgrade is put back, and starts with no hold', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startNixie('live');
+  const tablet = await signInDevice(nixie, 'kitchen tablet');
+
+  await nixie.stop({ graceMs: 0 });
+
+  await ctx.startUpgraded('live', () => {
+    throw new Error('cut inside the migration');
+  });
+
+  const [copy] = ctx.readUpgradeCopies('live');
+
+  invariant(copy !== undefined, 'the cut upgrade left no copy');
+
+  const putBack = await ctx.restore(join('live', copy.name), 'live');
+  const after = await ctx.startNixie('live');
+  const checked = await after.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const status = await after.you.act('kernel.status', {});
+
+  expect({
+    putBack,
+    checked: checked.kind,
+    restoredFrom: after.host.restoredFrom,
+    status,
+  }).toMatchObject({
+    putBack: { kind: 'restored', isHeld: false },
+    checked: 'live',
+    restoredFrom: null,
+    status: { kind: 'done', value: { holds: [] } },
   });
 });

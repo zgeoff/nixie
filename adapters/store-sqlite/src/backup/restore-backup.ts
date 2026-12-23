@@ -1,8 +1,12 @@
 import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { SHARED_FILES } from '@heynixie/backup-set';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
+import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { match } from 'ts-pattern';
+import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
+import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import type { HeldWriterLock } from '../open-writer-lock.ts';
@@ -10,7 +14,10 @@ import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
+import { isInside } from './is-inside.ts';
+import { readFoldersIssue } from './read-folders-issue.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
+import { removeStagedSets } from './remove-staged-sets.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
 export interface BackupRestoreRequest {
@@ -20,6 +27,12 @@ export interface BackupRestoreRequest {
 
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
+
+  // The folder nixie shares with the backup job, or null when no backups are staged.
+  readonly backupDir: string | null;
+
+  // The root key file that start reads, which neither folder may hold.
+  readonly rootKeyPath: string | null;
   readonly isConfirmed: boolean;
 
   // Takes each line about what the restore loses, brings back or adds, before anything changes.
@@ -38,6 +51,9 @@ export interface RestoreSteps {
   // Adds the backup's files that the files' folder lacks, before the swap.
   readonly writeMissingFiles: typeof writeMissingFiles;
 
+  // Clears the sets that the replaced store staged, before the swap.
+  readonly removeSets: typeof removeStagedSets;
+
   // Renames the restored store over the one at the data path, in one step.
   readonly moveStore: (from: string, to: string) => void;
 }
@@ -47,6 +63,7 @@ export const RESTORE_STEPS: RestoreSteps = {
   writeCopy: writeStoreCopy,
   restoreCopy: restoreStoreCopy,
   writeMissingFiles,
+  removeSets: removeStagedSets,
   moveStore: renameSync,
 };
 
@@ -111,6 +128,39 @@ export async function restoreBackup(
     };
   }
 
+  const backupDir = request.backupDir;
+
+  if (backupDir !== null && probeIsNotFolder(backupDir)) {
+    return {
+      kind: 'refused',
+      reason: 'backup-dir-not-folder',
+      detail: `NIXIE_BACKUP_DIR names ${backupDir}, which is not a folder; set NIXIE_BACKUP_DIR to the folder nixie shares with the backup job, then run the restore again`,
+    };
+  }
+
+  const foldersIssue = readFoldersIssue({
+    filesDir: request.filesDir,
+    backupDir,
+    rootKeyPath: request.rootKeyPath,
+    sources: hasFiles ? [{ name: "the backup's files folder", path: backupFiles }] : [],
+  });
+
+  if (foldersIssue !== null) {
+    return { kind: 'refused', ...foldersIssue };
+  }
+
+  if (
+    backupDir !== null &&
+    existsSync(backupDir) &&
+    isInside(realpathSync(from), realpathSync(backupDir))
+  ) {
+    return {
+      kind: 'refused',
+      reason: 'backup-in-shared-folder',
+      detail: `${from} is in ${backupDir}, which the restore clears of what waits for the backup job; copy the folder out of it, then restore the copy`,
+    };
+  }
+
   const filesCopy =
     hasFiles && request.filesDir !== null ? { from: backupFiles, to: request.filesDir } : null;
 
@@ -146,13 +196,16 @@ export async function restoreBackup(
   }
 
   try {
-    return await writeRestoredStore(request, steps, lock, {
-      from,
-      backupData,
-      backupKeys,
-      hasLive,
-      filesCopy,
-    });
+    const write = () =>
+      writeRestoredStore(request, steps, lock, {
+        from,
+        backupData,
+        backupKeys,
+        hasLive,
+        filesCopy,
+      });
+
+    return await (backupDir === null ? write() : writeUnderJobLock(backupDir, write));
   } finally {
     lock.release();
   }
@@ -261,6 +314,11 @@ async function writeRestoredStore(
     await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
   }
 
+  // The job would ship them as the newest backup, though they hold the store that goes.
+  if (request.backupDir !== null) {
+    await steps.removeSets(request.backupDir);
+  }
+
   // SQLite would replay the old store's log into the restored file.
   rmSync(`${storePath}-wal`, { force: true });
   rmSync(`${storePath}-shm`, { force: true });
@@ -351,4 +409,22 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
       () => `${request.dataPath}${RESTORING_SUFFIX} exists; run the restore again`,
     )
     .exhaustive();
+}
+
+// Holds off the backup job while the restore changes the store and the sets the job reads.
+async function writeUnderJobLock(
+  backupDir: string,
+  write: () => Promise<RestoredBackup>,
+): Promise<RestoredBackup> {
+  await createFolderFlushed(backupDir, writeFolderFlushed);
+
+  const locked = await withFileLock(join(backupDir, SHARED_FILES.lock), write);
+
+  return locked.kind === 'ran'
+    ? locked.value
+    : {
+        kind: 'refused',
+        reason: 'job-running',
+        detail: `the backup job works in ${backupDir}; wait until it ends or stop it, then run the restore again`,
+      };
 }
