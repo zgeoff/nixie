@@ -40,6 +40,7 @@ are services that the distribution starts.
 | Rebuilds every vector at each start                                                   | changed, built                  | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them                 |
 | Destroys at start what an earlier process left                                        | kept, built                     | `it destroys the code sandbox of a call that a restart cut short`                                             |
 | Replaces a kept sandbox whose image has changed                                       | kept, built                     | `it destroys a kept owner’s sandbox on an image the release does not hold`                                    |
+| Moves the files to a new image before anyone opens the sandbox                        | kept, not built                 | The tests of a background move in `ready-sandbox.heavy.test.ts`                                               |
 | Tries every 60 seconds to destroy a code run's sandbox, and holds its slot until then | kept, built, for every kind     | `it retries a failed destroy every 60 s, and holds the slot until it succeeds`                                |
 | Starts while the sandbox host is down, and works once it answers                      | kept, built                     | `it builds a release bundle that answers live, and degraded while impd does not answer`                       |
 | Logs when the kernel killed a program in a sandbox for its memory                     | kept, not built, for every kind | `it logs one memory kill line for a turn that ends after the count rose, and none when the count is the same` |
@@ -129,6 +130,7 @@ uses: {
 }
 
 await using box = await kit.uses.runs.open({ attempt: context }); // null when full, since the kind refuses
+await kit.uses.desktop.open('main', { action, whenMoving: 'refuse' }); // null while its files move
 await kit.uses.desktop.remove(tx.wired, 'main'); // gone once this commits
 ```
 
@@ -159,6 +161,7 @@ interface SandboxesService {
 interface SandboxRuntime {
   // …existing members
   ping: (signal: AbortSignal) => Promise<void>; // settles when the host answers. Touches no sandbox
+  takeImage: (image: string, signal: AbortSignal) => Promise<void>; // settles once the host holds it
 }
 
 class HostSilentError extends Error {} // thrown by any call that can't reach the host
@@ -203,7 +206,17 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - The service notes a sandbox before the runtime makes it, so a crash leaves nothing unknown.
 - One key has one sandbox, shared by whoever has it open. It sleeps `idleMs` after the last one
   closes it, and at once when the kind names none. Opening it again in that time finds it as it was.
-- A carry-over that fails leaves the old sandbox in use, and is tried at the next open.
+- The service calls `takeImage` for each kind's image at the start, and again after a refusal. Once
+  it settles, the service carries over each key that has a sandbox on an older image, when its kind
+  has a `carryOver`, with nobody waiting. A key with no sandbox gets none.
+- A carry-over waits until every handle on the old sandbox is closed, or a late write would be lost.
+  The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
+- An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
+  once, decided in the key's own turn.
+- A carry-over that fails leaves the old sandbox in use. The next open tries again, except one with
+  `whenMoving: 'refuse'`, which opens the old sandbox. So a page that keeps asking starts no copy.
+- Once a `remove` commits, no carry-over starts for its key. The worker stops one under way and
+  waits for it to settle, then destroys both sandboxes. It never waits inside the transaction.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
 - `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
@@ -249,7 +262,7 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 | a crash or restart       | The cut transaction is gone whole                   | nothing in memory to lose                                              | indexes refill from the log, and stored vectors load                      | disposable ones are destroyed, persistent ones go to sleep with their files |
 | a silent host or encoder | none                                                | none                                                                   | answers by words, and says so                                             | The open fails, within 120 seconds. `readHost` turns false                  |
 | the same request twice   | the kernel gives the first result                   | the second is `stale`, or `unchanged`                                  | the same answer                                                           | one persistent sandbox, or two disposable ones                              |
-| an older store           | runs the missing migrations, in one transaction     | old shapes still parse, or read as the default                         | vectors of another encoder are made again                                 | an old image is carried over at the next open                               |
+| an older store           | runs the missing migrations, in one transaction     | old shapes still parse, or read as the default                         | vectors of another encoder are made again                                 | an old image is carried over once the host takes the new one                |
 
 ## Contracts shared with other pieces
 
@@ -307,6 +320,7 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 2. The host worker and `readHost`, and the callers of `readIsHostReady`.
 3. The refused image, and `healthCheck`.
 4. The line for a memory kill.
+5. `takeImage`, the carry-over that starts by itself, and `whenMoving`.
 
 The builder writes these tests first:
 
@@ -323,5 +337,7 @@ The builder writes these tests first:
   opens.
 - A page opened by one act is still there for the next, within `idleMs`.
 - `healthCheck` names a refused image, and turns ready once the host takes it.
+- With an old sandbox and a new image, the carry-over ends with no open. A `remove` while the new
+  sandbox is still being made leaves no sandbox.
 - On Docker, a sandbox whose `open` never settles is still destroyed.
 - `readIsHostReady` is gone from the repo.
