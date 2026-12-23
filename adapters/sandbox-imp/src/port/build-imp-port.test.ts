@@ -11,10 +11,8 @@ async function setupTest() {
   return {
     impd: imp.impd,
     buildPort: (token: string) => buildImpPort({ url: imp.impd.url, token }),
-    createImp: async (name: string) => {
-      await imp.impd.seedImage('guest');
-
-      await imp.port.createImp({
+    createImp: (name: string) =>
+      imp.port.createImp({
         name,
         image: 'guest',
         vcpus: 1,
@@ -22,8 +20,7 @@ async function setupTest() {
         diskMib: 1024,
         labels: {},
         policy: 'none',
-      });
-    },
+      }),
 
     // the error's own texts and its cause's
     readTexts: (error: unknown) => {
@@ -148,6 +145,7 @@ test('it keeps the code of an error it cuts the token from', async () => {
 test('it cuts the token from the error of a command that impd refuses', async () => {
   const ctx = await setupTest();
 
+  await ctx.impd.seedImage('guest');
   await ctx.createImp('shed');
 
   ctx.impd.refuseExec({ code: 'FORBIDDEN', message: `${TEST_TOKEN} may not run this` });

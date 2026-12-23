@@ -78,11 +78,14 @@ test('it is a late runtime while impd is not serving, and connects once impd ser
 
   expect({
     reason: late.reason,
-    early: early.status === 'rejected' ? String(early.reason) : 'connected',
+    early,
     networks: runtime.networks,
   }).toStrictEqual({
     reason: 'Service Unavailable',
-    early: 'Error: Service Unavailable',
+    early: {
+      status: 'rejected',
+      reason: expect.objectContaining({ name: 'Error', message: 'Service Unavailable' }),
+    },
     networks: ['none', 'public'],
   });
 });

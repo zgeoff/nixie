@@ -17,6 +17,9 @@ async function setupTest() {
     impd: imp.impd,
     port,
     image,
+
+    // another test impd, for a test that needs one set up otherwise
+    startImpd: startHostImpd,
     portOf: (connection: Partial<ImpConnection>) =>
       buildImpPort({ url: imp.impd.url, token: TEST_TOKEN, ...connection }),
   };
@@ -130,7 +133,8 @@ test('it refuses an image that impd refuses, naming its reference', async () => 
 });
 
 test('it refuses an impd that enforces no egress', async () => {
-  const imp = await startHostImpd({ isEgressEnforced: false });
+  const ctx = await setupTest();
+  const imp = await ctx.startImpd({ isEgressEnforced: false });
 
   const opening = openImpRuntime({ port: imp.port, images: [] });
 

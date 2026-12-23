@@ -1,8 +1,17 @@
 import { expect, test } from 'bun:test';
 import { startHostImpd } from './start-host-impd.ts';
 
-test('it records the argv, env and signals of a command that a guest runs', async () => {
+async function setupTest() {
   const imp = await startHostImpd();
+
+  // another test impd, for a test that needs one set up otherwise
+  return { imp, startImpd: startHostImpd };
+}
+
+test('it records the env and signals of a command that a guest runs', async () => {
+  const ctx = await setupTest();
+
+  const imp = ctx.imp;
 
   await imp.impd.seedImage('guest');
   await imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
@@ -18,11 +27,12 @@ test('it records the argv, env and signals of a command that a guest runs', asyn
 
   await exec.exit;
 
-  expect(imp.execs).toStrictEqual([{ argv: ['cat'], env: { CROP: 'peas' }, signals: ['SIGTERM'] }]);
+  expect(imp.execs).toStrictEqual([{ env: { CROP: 'peas' }, signals: ['SIGTERM'] }]);
 });
 
 test("it answers a command with the test's own handler, and records nothing", async () => {
-  const imp = await startHostImpd({ guest: { exec: () => ({ code: 7 }) } });
+  const ctx = await setupTest();
+  const imp = await ctx.startImpd({ guest: { exec: () => ({ code: 7 }) } });
 
   await imp.impd.seedImage('guest');
   await imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
@@ -34,8 +44,8 @@ test("it answers a command with the test's own handler, and records nothing", as
 });
 
 test('it takes the token it returns', async () => {
-  const imp = await startHostImpd();
-  const imps = await imp.port.listImps();
+  const ctx = await setupTest();
+  const imps = await ctx.imp.port.listImps();
 
-  expect({ imps, token: imp.token }).toStrictEqual({ imps: [], token: 'test-token' });
+  expect({ imps, token: ctx.imp.token }).toStrictEqual({ imps: [], token: 'test-token' });
 });

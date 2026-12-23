@@ -328,10 +328,6 @@ function setupTest() {
     startFakeModel: async () => {
       const imp = await startHostImpd();
 
-      // the two images that a test here names, which the test impd adds with no registry
-      imp.impd.stubImage(`guest@sha256:${'a'.repeat(64)}`, { digest: `sha256:${'a'.repeat(64)}` });
-      imp.impd.stubImage(`code@sha256:${'b'.repeat(64)}`, { digest: `sha256:${'b'.repeat(64)}` });
-
       const ports: Pick<CommandIO, 'openRuntime'> = {
         openRuntime: (_settings, images) =>
           startImpRuntime({
@@ -346,7 +342,17 @@ function setupTest() {
           .filter((call) => call.procedure === 'images/add')
           .map((call) => z.object({ name: z.string() }).parse(call.input).name);
 
-      return { ports, readImageAdds };
+      // the name of each image that impd holds, past its own builder image
+      const readHeldImages = async () => {
+        const images = await imp.port.listImages();
+
+        return images
+          .map((image) => image.name)
+          .filter((name) => name !== 'imp-builder')
+          .toSorted();
+      };
+
+      return { impd: imp.impd, ports, readImageAdds, readHeldImages };
     },
 
     // starts the host in this process with its files in a folder, as nixie start does with
@@ -1855,11 +1861,17 @@ test('it backs up the store itself when the socket never answers, once a short w
 });
 
 test.each([
-  { title: 'without a code image', env: {}, images: 'nixie-model-guest-aaaaaaaaaaaa' },
+  {
+    title: 'without a code image',
+    env: {},
+    images: 'nixie-model-guest-aaaaaaaaaaaa',
+    held: ['nixie-model-guest-aaaaaaaaaaaa'],
+  },
   {
     title: 'with a code image',
     env: { NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` },
     images: 'nixie-model-guest-aaaaaaaaaaaa nixie-code-bbbbbbbbbbbb',
+    held: ['nixie-code-bbbbbbbbbbbb', 'nixie-model-guest-aaaaaaaaaaaa'],
   },
 ])(
   'it starts on a model $title, holds each image on impd under the start of its digest, and stops',
@@ -1868,17 +1880,24 @@ test.each([
 
     const model = await ctx.startFakeModel();
 
+    // the images that a row may name, which the test impd adds with no registry
+    model.impd.stubImage(`guest@sha256:${'a'.repeat(64)}`, { digest: `sha256:${'a'.repeat(64)}` });
+    model.impd.stubImage(`code@sha256:${'b'.repeat(64)}`, { digest: `sha256:${'b'.repeat(64)}` });
+
     await ctx.run(['install']);
 
     const code = await ctx.run(['start'], { ...ctx.modelEnv, ...row.env }, model.ports);
+    const held = await model.readHeldImages();
 
     expect({
       code,
       images: model.readImageAdds().join(' '),
+      held,
       lines: ctx.lines.slice(-2),
     }).toStrictEqual({
       code: 0,
       images: row.images,
+      held: [...row.held],
       lines: [`running ${ctx.dataPath}`, 'stopped'],
     });
   },

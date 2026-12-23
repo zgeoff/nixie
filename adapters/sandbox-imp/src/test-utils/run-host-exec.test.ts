@@ -6,13 +6,7 @@ import { startHostImpd } from './start-host-impd.ts';
 async function setupTest() {
   const imp = await startHostImpd();
 
-  await imp.impd.seedImage('guest');
-  await imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
-
-  return {
-    openExec: (argv: readonly string[], cwd: string) =>
-      imp.port.openExec('shed', argv, { env: { CROP: 'peas' }, cwd, killGraceMs: 1000 }),
-  };
+  return { imp };
 }
 
 test("it runs the command with the exec's env, directory and input, and returns its output and code", async () => {
@@ -20,7 +14,14 @@ test("it runs the command with the exec's env, directory and input, and returns 
 
   const folder = realpathSync(tmpdir());
 
-  const exec = await ctx.openExec(['sh', '-c', 'cat; echo "$CROP"; pwd >&2; exit 3'], folder);
+  await ctx.imp.impd.seedImage('guest');
+  await ctx.imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
+
+  const exec = await ctx.imp.port.openExec(
+    'shed',
+    ['sh', '-c', 'cat; echo "$CROP"; pwd >&2; exit 3'],
+    { env: { CROP: 'peas' }, cwd: folder, killGraceMs: 1000 },
+  );
 
   await exec.write(new TextEncoder().encode('sown '));
   await exec.closeStdin();
@@ -40,7 +41,11 @@ test("it runs the command with the exec's env, directory and input, and returns 
 
 test('it sends the command the signal that reaches the exec', async () => {
   const ctx = await setupTest();
-  const exec = await ctx.openExec(['cat'], tmpdir());
+
+  await ctx.imp.impd.seedImage('guest');
+  await ctx.imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
+
+  const exec = await ctx.imp.port.openExec('shed', ['cat'], { env: {}, killGraceMs: 1000 });
 
   await exec.started;
 

@@ -6,15 +6,14 @@ import { buildImpPort } from '../port/build-imp-port.ts';
 import type { ImpPort } from '../types.ts';
 import { runHostExec } from './run-host-exec.ts';
 
-export interface HostExec {
-  readonly argv: readonly string[];
+interface HostExec {
   readonly env: Readonly<Record<string, string>>;
 
   // the names of the signals that reached the command
   readonly signals: string[];
 }
 
-export interface HostImpd {
+interface HostImpd {
   readonly impd: TestImpd;
   readonly port: ImpPort;
 
@@ -31,7 +30,7 @@ export async function startHostImpd(options: TestImpdOptions = {}): Promise<Host
   const execs: HostExec[] = [];
 
   const runRecordedExec = (run: TestExec): Promise<TestExit> => {
-    const exec: HostExec = { argv: run.argv, env: run.env, signals: [] };
+    const exec: HostExec = { env: run.env, signals: [] };
 
     execs.push(exec);
 
