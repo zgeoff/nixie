@@ -198,3 +198,29 @@ test('it refuses to show a thread on a feed that has ended', () => {
     lastShownAtMs: null,
   });
 });
+
+test('it forgets what a browser showed once it is locked, and not what another one shows', () => {
+  const ctx = setupTest();
+  const phone = ctx.open('phone');
+
+  ctx.open('phone');
+  ctx.show('feed-1', 'thread-1');
+  ctx.show('feed-2', 'thread-1');
+  phone.end('locked');
+
+  const alone = { count: ctx.live.watchers.read('thread-1'), at: ctx.live.readLastShownAtMs() };
+
+  ctx.open('laptop');
+  ctx.live[hubKey].show({ feedID: 'feed-3', sessionID: 'laptop', threadID: 'thread-1' });
+  phone.end('locked');
+
+  const withLaptop = {
+    count: ctx.live.watchers.read('thread-1'),
+    at: ctx.live.readLastShownAtMs(),
+  };
+
+  expect({ alone, withLaptop }).toStrictEqual({
+    alone: { count: 0, at: null },
+    withLaptop: { count: 1, at: 1000 },
+  });
+});

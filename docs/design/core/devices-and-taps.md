@@ -11,9 +11,9 @@ minutes. You can also lock a browser, sign a wall screen in as an actor of its o
 with a code from the host after you lose every passkey.
 
 Devices is a core service, like files. It owns sessions, sign-in codes, passkeys, the check of a
-tap, the window after a tap, and the lock. The web server calls it and keeps none of it. Sign-in
-codes, sessions, passkeys, taps and the window are built. The lock, and what locked secrets need of
-a passkey, come after them in the [build order](#build-order).
+tap, the window after a tap, and the lock. The web server calls it and keeps none of it. All of it
+is built except what locked secrets need of a passkey, which comes last in the
+[build order](#build-order).
 
 ## Shape
 
@@ -140,6 +140,7 @@ signedIn.sessionKinds; // as declared, the first kind first
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+isSessionOpen: WiredReadPort<[sessionID: string], boolean>; // live, and not locked now
 hasLock: WiredReadPort<[sessionID: string], boolean>; // locked now, or locks by itself
 readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
 ```
@@ -380,7 +381,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
    `devices.sign-out-all` and `neverForgotten`. Add it to the core kinds, its zone and its edge.
 2. Add fixed tokens, `staysWhileOpen`, and `waitForClose` for the end of a session.
 3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
-   `lockNumber`, which is 0 until the lock is built.
+   `lockNumber`.
 4. Build [the lock](browser-lock.md), with the purpose `unlock`.
 5. Add `salt`, `lockCopy`, `readPasskeyNeeds` and `neededFor`, with `onPasskeyAdded` and
    `onPasskeyEnd`, once secrets has locks.

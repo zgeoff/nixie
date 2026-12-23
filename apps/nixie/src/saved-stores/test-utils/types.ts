@@ -1,7 +1,7 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
-import type { Feature, JsonValue } from '@heynixie/kernel';
+import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -42,8 +42,14 @@ export interface StoryNixie {
     input: JsonValue,
   ) => Promise<JsonValue>;
 
-  // Acts as the user on a signed-in device, whose session causes the action.
-  readonly actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>;
+  // Acts as the user on a signed-in device, whose session causes the action. An action that takes a
+  // passkey tap brings the presence that the tap gave.
+  readonly actOn: (
+    sessionID: string,
+    operation: string,
+    input: JsonValue,
+    presence?: Presence,
+  ) => Promise<JsonValue>;
 
   // Checks the token that a device holds, as each request it sends does, and records the use or the
   // refusal.
@@ -52,8 +58,9 @@ export interface StoryNixie {
   // Uploads a file as the user's client does, and returns its ID for a message to name.
   readonly upload: (file: StoryUpload) => Promise<string>;
 
-  // Adds passkeys and checks taps, as the web server does for a signed-in browser.
-  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps'>;
+  // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
+  // signed-in browser.
+  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

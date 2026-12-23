@@ -1,6 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { WireActionResult } from '@heynixie/contract';
-import { readHasEnded } from '../sessions/read-has-ended.ts';
+import { readClose } from '../sessions/read-close.ts';
 import type { SignInErrors } from '../sessions/require-signed-in.ts';
 import type {
   ActOptions,
@@ -34,8 +34,9 @@ const KEEPS_NO_RESULT = {
     'leave clientActionID out: nixie keeps no copy of what this operation answers, so a repeat could not give it again',
 };
 
-// Runs the action. A deny can mean that another device ended the caller's session first. No answer
-// clears the cookie, because the browser can have signed in again while a slow action ran.
+// Runs the action. No answer clears the cookie, because the browser can have signed in again while a
+// slow action ran. A browser that locked while the action ran gets no result, which nixie keeps under
+// the press's ID.
 export async function writeAction(
   scope: ActScope,
   request: ActRequest,
@@ -60,15 +61,23 @@ export async function writeAction(
 
   const result = await scope.capability.actByName(request.operation, request.input, options);
 
-  if (result.kind !== 'denied' || scope.session === null) {
+  if (scope.session === null) {
     return result;
   }
 
-  const hasEnded = await readHasEnded(scope.ports.signedIn, scope.session);
+  const signedIn = scope.ports.signedIn;
+
+  const close = await readClose(signedIn, scope.session, (lockedBy) =>
+    signedIn.canRunLocked(request.operation, lockedBy),
+  );
 
   // The session ended before the action could commit, so the page signs its user out.
-  if (hasEnded) {
+  if (close === 'signed-out' && result.kind === 'denied') {
     throw scope.errors.UNAUTHORIZED();
+  }
+
+  if (close === 'locked') {
+    throw scope.errors.SESSION_LOCKED();
   }
 
   return result;

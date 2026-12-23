@@ -8,6 +8,7 @@ import type {
   AcceptSocket,
   HTTPTransportOptions,
   LiveConnection,
+  LockedBy,
   RequestSession,
 } from '../types.ts';
 import type { ConnectionLife, ConnectionLives } from './create-connection-lives.ts';
@@ -65,8 +66,8 @@ export async function answerConnection(
   const life = lives.start();
   let isAccepted = false;
 
-  // Before the check and the operation, so an end that commits at any moment is heard.
-  void endAtClose(ports, session, life);
+  // Before the check and the operation, so an end or a lock that commits at any moment is heard.
+  void endAtClose(ports, life, { connection, session });
 
   try {
     const opening = await readOpening(ports, life, {
@@ -106,26 +107,39 @@ function parseInput(text: string | null): ParsedInput {
   }
 }
 
-async function endAtClose(
-  ports: HTTPTransportOptions,
-  session: RequestSession,
-  life: ConnectionLife,
-): Promise<void> {
-  const end = await waitForEnd(ports, session.sessionID, life.signal);
-
-  if (end !== null) {
-    // A wait that failed can miss a lock, so the page asks whether it is locked, and nobody is signed out.
-    const reason = end === 'signed-out' ? 'session-ended' : 'locked';
-
-    life.end(reason);
-  }
-}
-
 interface OpeningRequest {
   readonly connection: LiveConnection;
   readonly session: RequestSession;
   readonly input: unknown;
   readonly signal: AbortSignal;
+}
+
+async function endAtClose(
+  ports: HTTPTransportOptions,
+  life: ConnectionLife,
+  asked: Pick<OpeningRequest, 'connection' | 'session'>,
+): Promise<void> {
+  const stays = asked.connection.staysWhenLocked === true;
+
+  await waitForEnd(
+    ports,
+    {
+      sessionID: asked.session.sessionID,
+      until: stays ? 'ended' : 'locked',
+      onEnd: (end) => {
+        if (end === 'signed-out') {
+          life.end('session-ended');
+        }
+
+        // One that stays reads a lock only from a wait that failed, and its next check finds a session
+        // that ended meanwhile.
+        if (end === 'locked' && !stays) {
+          life.end('locked');
+        }
+      },
+    },
+    life.signal,
+  );
 }
 
 // Runs the operation of the connection, unless the session closed first.
@@ -135,8 +149,17 @@ async function readOpening(
   request: OpeningRequest,
 ): Promise<OpeningResult | { readonly kind: 'unchecked' }> {
   const session = request.session;
+  const connection = request.connection;
 
-  const before = await endWithSession(ports, life, session);
+  // Until the feature has the connection, it can't end it for a lock you press.
+  const checking = {
+    session,
+    staysWhen: (lockedBy: Exclude<LockedBy, 'open'>) =>
+      connection.staysWhenLocked === true &&
+      ports.signedIn.canRunLocked(connection.operation, lockedBy),
+  };
+
+  const before = await endWithSession(ports, life, checking);
 
   if (life.readEnd() !== null) {
     return { kind: 'closed' };
@@ -148,10 +171,10 @@ async function readOpening(
 
   const result = await ports
     .openCapability(toSessionCaller(session))
-    .actByName(request.connection.operation, request.input, { signal: request.signal });
+    .actByName(connection.operation, request.input, { signal: request.signal });
 
-  // The session can have ended while the operation ran, and then its page gets no result.
-  const after = await endWithSession(ports, life, session);
+  // The session can have ended or locked while the operation ran, and then its page gets no result.
+  const after = await endWithSession(ports, life, checking);
 
   // An end that was heard says more than a check that failed.
   return after === 'failed' && life.readEnd() === null

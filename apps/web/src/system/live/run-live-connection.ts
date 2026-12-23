@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/client';
+import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import type { LiveEvent, PageView } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { pickReconnectDelay } from './pick-reconnect-delay.ts';
@@ -41,6 +42,9 @@ export interface LiveConnectionOptions {
   // runs once when the API refuses the session; the connection then stops for good
   readonly onRefused: () => void;
 
+  // runs when nixie answers that the browser is locked, which the connection waits out
+  readonly onLocked: () => void;
+
   // calls back when a dead connection may hide behind a live one
   readonly subscribeToWake: SubscribeToWake;
 }
@@ -49,13 +53,20 @@ interface StreamState {
   afterSeq: number | undefined;
   failures: number;
   isRefused: boolean;
+  isLocked: boolean;
 }
 
 // Follows the stream until the signal aborts, and opens it again after a break from the last
 // event it delivered, so a reconnect misses no event and repeats none. Previews are never replayed.
 // Each request ends before the next one starts, so a page never holds two.
 export async function runLiveConnection(options: LiveConnectionOptions): Promise<void> {
-  const state: StreamState = { afterSeq: undefined, failures: 0, isRefused: false };
+  const state: StreamState = {
+    afterSeq: undefined,
+    failures: 0,
+    isRefused: false,
+    isLocked: false,
+  };
+
   const watch = startConnectionWatch(options);
 
   while (!options.signal.aborted && !state.isRefused) {
@@ -75,7 +86,12 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 
     state.failures = connected ? 0 : state.failures + 1;
 
-    options.onAttempt(state.failures);
+    // the page's own reads would find the browser locked too
+    if (state.isLocked) {
+      options.onLocked();
+    } else {
+      options.onAttempt(state.failures);
+    }
 
     await waitForDelay(pickReconnectDelay(state.failures), options.startTimer, attempt);
   }
@@ -161,6 +177,8 @@ async function readLiveStream(
 
   const reading = { isConnected: false };
 
+  state.isLocked = false;
+
   const stopLimit = options.startTimer(() => {
     if (!signal.aborted) {
       options.onSilent();
@@ -193,7 +211,10 @@ async function readLiveStream(
       options.onEvent(event);
     }
   } catch (error) {
-    state.isRefused = error instanceof ORPCError && error.code === 'UNAUTHORIZED';
+    const failure = pickSessionFailure(error);
+
+    state.isRefused = failure === 'signed-out';
+    state.isLocked = failure === 'locked';
 
     // the log has no event at the cursor, such as after a restore, so follow from the head
     if (error instanceof ORPCError && error.code === 'NOT_FOUND') {

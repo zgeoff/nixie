@@ -63,8 +63,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
     readAskedAction: ports.readAskedAction,
     opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
-    isSessionLive: signedIn.isSessionLive,
-    hasLock: signedIn.hasLock,
+    isSessionOpen: signedIn.isSessionOpen,
     returnURL: buildSignInReturnURL(parts.origin),
   });
   const log = scrubLog(parts.log, vault.scrubText);

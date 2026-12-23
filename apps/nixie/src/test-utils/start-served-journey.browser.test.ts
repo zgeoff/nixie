@@ -1224,3 +1224,102 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
     sheetsAfterNewSignIn: 1,
   });
 });
+
+test('it locks and opens every tab of the browser together, and shows nothing of a page while it is locked', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const first = await openBrowserPage(served.url, served.issueCode);
+  const second = await openBrowserPage(served.url, served.issueCode);
+
+  await first.signInWithPasskey();
+  await second.view.navigate(`${served.url}/approvals`);
+  await second.waitForText('Pause nixie');
+  await first.clickButton('Lock now');
+
+  const covers = [
+    await first.waitForText('Open with your passkey'),
+    await second.waitForText('Open with your passkey'),
+  ];
+
+  await second.view.reload();
+
+  const reloaded = await second.waitForText('Open with your passkey');
+
+  await first.clickButton('Open with your passkey');
+
+  const opened = [await first.waitForText('Pause nixie'), await second.waitForText('Pause nixie')];
+
+  expect({
+    covered: [...covers, reloaded].filter((text) => text.includes('Pause nixie')),
+    stillLocked: opened.filter((text) => text.includes('This browser is locked')),
+  }).toStrictEqual({ covered: [], stillLocked: [] });
+});
+
+test('it closes the live updates of an idle browser on time, and keeps it locked after a restart', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/lock`);
+  await page.waitForSelector('input[type=number]');
+  await page.writeField('input[type=number]', '1');
+  await page.clickButton('Save');
+  await page.waitForText('It locks once nobody has touched it for 1 minute.');
+
+  // The page's own clock has a minute to go, so it can hear of the lock from nixie alone.
+  ctx.clock.advance(60_000);
+
+  const locked = await page.waitForText('Open with your passkey');
+
+  await ctx.restart(served);
+  await page.view.reload();
+
+  const restarted = await page.waitForText('Open with your passkey');
+
+  await page.clickButton('Open with your passkey');
+  await page.waitForText('It locks once nobody has touched it for 1 minute.');
+
+  expect([locked, restarted].filter((text) => text.includes('Lock by itself'))).toStrictEqual([]);
+});
+
+test('it wakes covered from a sleep past its deadline, before nixie can be reached', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/lock`);
+  await page.waitForSelector('input[type=number]');
+  await page.writeField('input[type=number]', '5');
+  await page.clickButton('Save');
+  await page.waitForText('It locks once nobody has touched it for 5 minutes.');
+  await page.setOffline(true);
+  await page.advancePageClock(300_000);
+
+  const woken = await page.waitForText('This browser is locked');
+
+  expect(woken).not.toInclude('Lock by itself');
+});
+
+test('it covers a browser that is offline at once, and tells nixie of the lock when it is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.waitForText('Pause nixie');
+  await page.setOffline(true);
+  await page.clickButton('Lock now');
+
+  const offline = await page.waitForText('nixie has not heard of this lock yet.');
+
+  await page.setOffline(false);
+  await page.waitForText('Open with your passkey');
+
+  expect(offline).not.toInclude('Pause nixie');
+});

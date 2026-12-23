@@ -61,8 +61,9 @@ VOLUME /data
 ENV NIXIE_DATA_PATH=/data/nixie.db
 ENV NIXIE_ROOT_KEY_PATH=/run/secrets/nixie-root-key
 # the web client nixie serves once the deployment sets NIXIE_PORT; unset, it runs headless.
-# nixie listens on the container's loopback only, so run it with --network host to reach it; a
-# published port on the default bridge network answers connection refused
+# nixie listens on the container's loopback until the deployment sets NIXIE_LISTEN, such as to
+# 0.0.0.0 for the proxy that serves https in front of it, with NIXIE_ORIGIN as the https address that
+# browsers open. nixie itself speaks plain http, so publish its port to that proxy alone
 ENV NIXIE_WEB_DIR=/app/web
 # memory searches by meaning with the pinned encoder the image carries
 ENV NIXIE_ENCODER_DIR=/app/encoder

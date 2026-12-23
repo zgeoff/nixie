@@ -5,8 +5,11 @@ import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
+import { LockNotice } from '../lock/lock-notice.tsx';
+import { LockNow } from '../lock/lock-now.tsx';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
+import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
@@ -158,6 +161,7 @@ export function AppShell(props: AppShellProps): ReactNode {
           ))}
         </nav>
         <CatchUpNotice />
+        <LockNow className={menuButton} />
         <button
           className={menuButton}
           disabled={signOut.isPending}
@@ -219,13 +223,10 @@ export function AppShell(props: AppShellProps): ReactNode {
         <PauseBanner />
         <FailureNotice />
         <RetryNotice />
+        <LockNotice className={alert} />
         {isAsking && lost > 0 ? (
           <div aria-label="Sign out" className={alert} role="group">
-            <p>
-              {lost === 1
-                ? 'nixie may not have 1 message you wrote. Signing out removes it from this browser.'
-                : `nixie may not have ${String(lost)} messages you wrote. Signing out removes them from this browser.`}
-            </p>
+            <p>{describeLostMessages(lost)}</p>
             <button
               className={menuButton}
               disabled={signOut.isPending}

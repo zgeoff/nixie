@@ -133,6 +133,9 @@ async function setupTest() {
       device.sessions.check(token, { for: use }),
     checkCode: (code: string) => device.sessions.checkCode(code),
     recordRefusedToken: (sessionID: string | null) => device.recordRefusedToken(sessionID),
+    recordInput: (sessionID: string, lockNumber: number) =>
+      device.recordInput(sessionID, lockNumber),
+    readLock: (sessionID: string) => device.sessions.readLock(sessionID),
     waitForClose: (sessionID: string, signal = new AbortController().signal) =>
       device.waitForClose({ sessionID, until: 'ended', signal }),
     lapse: () => testHost.runWorker('devices.lapse'),
@@ -225,6 +228,7 @@ test('it starts a session from an operator code, and the token checks as that se
     kind: 'live',
     sessionID: enrolled.sessionID,
     sessionKind: 'app',
+    lock: 'open',
   });
 });
 
@@ -250,7 +254,7 @@ test('it enrols through a capability that reaches only that operation', async ()
   const listed = await signIn.actByName('devices.list', {});
 
   expect({ checked, listed }).toStrictEqual({
-    checked: { kind: 'live', sessionID, sessionKind: 'app' },
+    checked: { kind: 'live', sessionID, sessionKind: 'app', lock: 'open' },
     listed: { kind: 'unreachable', operation: 'devices.list' },
   });
 });
@@ -385,6 +389,7 @@ test('it answers a retry with the same session and a token that replaces the fir
     kind: 'live',
     sessionID: enrolled.sessionID,
     sessionKind: 'app',
+    lock: 'open',
   });
 
   expect(listed).toHaveLength(1);
@@ -497,6 +502,7 @@ test('it issues a code on a signed-in device that enrols one more', async () => 
       lastUsedAtMs: ctx.clock.now() - 1,
       isThisOne: false,
       issuedOn: null,
+      lock: 'open',
     },
     {
       sessionID: phone.sessionID,
@@ -506,6 +512,7 @@ test('it issues a code on a signed-in device that enrols one more', async () => 
       lastUsedAtMs: ctx.clock.now(),
       isThisOne: true,
       issuedOn: tablet.sessionID,
+      lock: 'open',
     },
   ]);
 });
@@ -594,6 +601,7 @@ test('it starts a session of the kind that its code names', async () => {
     kind: 'live',
     sessionID: screen.sessionID,
     sessionKind: 'screen',
+    lock: 'open',
   });
 });
 
@@ -956,7 +964,7 @@ test('it takes a fixed token as its kind with no session, and records nothing fo
   const after = await ctx.readEventKinds();
 
   expect({ checked, after }).toStrictEqual({
-    checked: { kind: 'live', sessionID: null, sessionKind: 'reader' },
+    checked: { kind: 'live', sessionID: null, sessionKind: 'reader', lock: 'open' },
     after: before,
   });
 });
@@ -1208,6 +1216,35 @@ test('it keeps no session token or enrolment code in any action record', async (
   expect([token, code, operatorCode]).toSatisfyAll(
     (secret: string) => secret !== '' && !stored.includes(secret),
   );
+});
+
+test('it keeps how a browser locks across a rebuild of its rows', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrolFirst('Laptop');
+
+  await ctx.call('devices.set-auto-lock', { afterMinutes: 5 }, laptop.sessionID);
+
+  ctx.clock.advance(120_000);
+
+  await ctx.recordInput(laptop.sessionID, 1);
+
+  const before = await ctx.readLock(laptop.sessionID);
+
+  await ctx.restart();
+  await ctx.rebuild();
+
+  const after = await ctx.readLock(laptop.sessionID);
+
+  expect({ before, after }).toStrictEqual({
+    before: {
+      isLocked: false,
+      lockNumber: 1,
+      afterMinutes: 5,
+      locksAtMs: ctx.clock.now() + 300_000,
+      nowMs: ctx.clock.now(),
+    },
+    after: before,
+  });
 });
 
 test('it keeps names, ends, used codes and refusals across a restart and a rebuild of its rows', async () => {

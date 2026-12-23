@@ -39,13 +39,14 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
   });
 });
 
-test('it reads the owner zone, the port, the address browsers open and the web folder for a start', () => {
+test('it reads the owner zone, the port, the address to listen on, the one browsers open and the web folder for a start', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_PORT: '8080',
+      NIXIE_LISTEN: '0.0.0.0',
       NIXIE_ORIGIN: 'https://nixie.example',
       NIXIE_WEB_DIR: '/web',
     }).settings,
@@ -58,7 +59,7 @@ test('it reads the owner zone, the port, the address browsers open and the web f
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
       zone: 'Australia/Sydney',
-      serve: { port: 8080, origin: 'https://nixie.example' },
+      serve: { port: 8080, hostname: '0.0.0.0', origin: 'https://nixie.example' },
       readerTokensPath: null,
       model: null,
       encoderDir: null,
@@ -553,3 +554,42 @@ test.each([
     settings: { backup: everyMs === null ? null : { folder: '/backup', everyMs } },
   });
 });
+
+test('it refuses to let other machines reach nixie without the address that browsers open', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_PORT: '8080',
+      NIXIE_LISTEN: '0.0.0.0',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'refused',
+    reason: 'no-origin',
+    detail:
+      'NIXIE_LISTEN lets other machines reach nixie, so set NIXIE_ORIGIN to the https address your browser opens, or unset NIXIE_LISTEN',
+  });
+});
+
+test.each([undefined, '127.0.0.1', '::1'])(
+  'it needs no address for browsers when nixie listens on %p',
+  (listen) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: '/data/nixie.db',
+        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+        NIXIE_PORT: '8080',
+        NIXIE_LISTEN: listen,
+      }).settings,
+      'start',
+    );
+
+    expect(picked).toMatchObject({
+      kind: 'picked',
+      settings: { serve: { port: 8080, hostname: listen ?? '127.0.0.1', origin: null } },
+    });
+  },
+);

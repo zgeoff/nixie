@@ -10,7 +10,8 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
     ...nixie,
     act: (operation, input) => nixie.act(operation, markValue(input)),
     actAs: (caller, operation, input) => nixie.actAs(caller, operation, markValue(input)),
-    actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, markValue(input)),
+    actOn: (sessionID, operation, input, presence) =>
+      nixie.actOn(sessionID, operation, markValue(input), presence),
     upload: (file) => nixie.upload({ ...file, name: markFileName(file.name) }),
     failWorker: (name, reason) => nixie.failWorker(name, markText(reason)),
     queueAnswers: (...answers) => {

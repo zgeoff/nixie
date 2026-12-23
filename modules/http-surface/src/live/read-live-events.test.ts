@@ -48,6 +48,7 @@ function setupTest() {
     UNAUTHORIZED: () => new Error('unauthorized'),
     STOPPED: () => new Error('stopped'),
     NOT_FOUND: () => new Error('not found'),
+    SESSION_LOCKED: () => new Error('locked'),
   };
 
   const follow = (afterSeq: number, previews = false) => {
@@ -55,7 +56,7 @@ function setupTest() {
       ports,
       live[hubKey],
       {
-        session: { ...signedIn, sessionKind: 'app', tokenSource: 'bearer' },
+        session: { ...signedIn, sessionKind: 'app', tokenSource: 'bearer', lock: 'open' },
         afterSeq,
         previews,
         signal: controller.signal,
@@ -68,7 +69,7 @@ function setupTest() {
     return stream;
   };
 
-  return { you, current, live, ports, follow };
+  return { you, current, live, ports, follow, sessions, signedIn };
 }
 
 test('it reads the log no further than the event a slow client takes next', async () => {
@@ -132,4 +133,18 @@ test('it ends as stopped when a stop closes the store under its first read', asy
   const settled = await opening;
 
   expect(settled).toStrictEqual({ status: 'rejected', reason: new Error('stopped') });
+});
+
+test('it sends no preview that comes between a lock and the moment its wait hears of it', async () => {
+  const ctx = setupTest();
+  const stream = ctx.follow(0, true);
+
+  await stream.next();
+
+  ctx.sessions.lock(ctx.signedIn.sessionID, 'idle');
+  ctx.live.previewsFor('garden')({ threadID: 'thread-1', value: 'watering' });
+
+  const next = await toSettledResult(stream.next());
+
+  expect(next).toStrictEqual({ status: 'rejected', reason: new Error('locked') });
 });

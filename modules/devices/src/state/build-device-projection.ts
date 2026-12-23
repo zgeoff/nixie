@@ -95,6 +95,10 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
           session_kind: payload.sessionKind,
           issued_on: payload.issuedOn,
           renamed_event_id: null,
+          lock_number: 0,
+          locked_at_ms: null,
+          auto_lock_minutes: null,
+          last_input_at_ms: event.atMs,
         })
         .execute();
 
@@ -161,6 +165,42 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
           subjectID,
         });
       }
+    })
+    .with({ kind: 'devices.locked' }, async () => {
+      await db
+        .updateTable('devices_sessions')
+        .set((row) => ({ lock_number: row('lock_number', '+', 1), locked_at_ms: event.atMs }))
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.unlocked' }, async () => {
+      await db
+        .updateTable('devices_sessions')
+        .set((row) => ({
+          lock_number: row('lock_number', '+', 1),
+          locked_at_ms: null,
+          last_input_at_ms: event.atMs,
+        }))
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.auto-lock-set' }, async (deviceEvent) => {
+      await db
+        .updateTable('devices_sessions')
+        .set((row) => ({
+          lock_number: row('lock_number', '+', 1),
+          auto_lock_minutes: deviceEvent.payload.afterMinutes,
+          last_input_at_ms: event.atMs,
+        }))
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.input-seen' }, async (deviceEvent) => {
+      await db
+        .updateTable('devices_sessions')
+        .set({ last_input_at_ms: deviceEvent.payload.atMs })
+        .where('session_id', '=', subjectID)
+        .execute();
     })
     .with({ kind: 'devices.passkey-added' }, async (deviceEvent) => {
       const payload = deviceEvent.payload;

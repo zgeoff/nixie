@@ -2,9 +2,11 @@ import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { invalidResult } from './invalid-result.ts';
 import { passkeyOptions } from './passkey-options.ts';
-import { forbidden, open, signedIn } from './signed-in.ts';
+import { sessionLock } from './session-lock.ts';
+import { forbidden, open, sessionLocked, signedIn } from './signed-in.ts';
 import { tapAnswer } from './tap-answer.ts';
 import { tapOptions } from './tap-options.ts';
+import { tapRefusedWhy } from './tap-refused-why.ts';
 import { wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
@@ -25,6 +27,7 @@ const tapSchema = z.object({ evidence: z.json() });
 
 const tapPurposeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('act'), operation: operationSchema, input: z.unknown() }),
+  z.object({ kind: z.literal('unlock'), lockNumber: z.int() }),
   z.object({ kind: z.literal('add-passkey') }),
 ]);
 
@@ -83,7 +86,20 @@ const currentSessionSchema = z.object({
   // null when the name can't be read.
   deviceName: z.string().nullable(),
   actor: sessionActorSchema,
+  lock: sessionLock,
 });
+
+const unlockRefusedSchema = z.discriminatedUnion('why', [
+  z.object({ kind: z.literal('refused'), why: tapRefusedWhy }),
+
+  // The lock changed since the tap was asked for, and this is how it stands.
+  z.object({ kind: z.literal('refused'), why: z.literal('newer-lock'), lock: sessionLock }),
+]);
+
+const unlockedSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('open'), lock: sessionLock }),
+  unlockRefusedSchema,
+]);
 
 // The devices that were signed out, by name, this one among them.
 const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
@@ -101,6 +117,7 @@ export const contract = {
         ENROLMENT_CODE_INVALID: { message: 'The enrolment code is unknown, used or lapsed' },
         CLIENT_ACTION_ID_REUSED: clientActionIDReused,
         FORBIDDEN: forbidden,
+        SESSION_LOCKED: sessionLocked,
       })
       .input(
         z.object({
@@ -121,6 +138,17 @@ export const contract = {
 
     // The options for one tap, which covers this input and no other. One try uses them up.
     askTap: signedIn.input(z.object({ purpose: tapPurposeSchema })).output(askedTapSchema),
+
+    // Opens the lock of that number, with a tap asked for with the purpose unlock.
+    unlock: signedIn
+      .input(z.object({ lockNumber: z.int(), evidence: z.json() }))
+      .output(unlockedSchema),
+
+    // Somebody touched the page. Null when that lock is no longer the current one. It adds no event but
+    // one a minute.
+    recordInput: signedIn
+      .input(z.object({ lockNumber: z.int() }))
+      .output(z.object({ locksAtMs: z.number().nullable() }).nullable()),
 
     // The options that the browser makes a passkey from. No code is spent until finishPasskey.
     beginPasskey: signedIn
