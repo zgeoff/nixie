@@ -4,7 +4,6 @@ const NO_PART = 'the part of the story for its owner is not written yet';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cleared': NO_PART,
   'agent.compacted': NO_PART,
   'agent.cursor': NO_PART,
   'agent.heads-up': NO_PART,
@@ -12,8 +11,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.renewed': NO_PART,
   'agent.task-state': NO_PART,
   'agent.wake': NO_PART,
-  'code.ran': NO_PART,
-  'code.run-imported': NO_PART,
+  'code.run-imported':
+    'only the one-time import from v1 writes it, straight into the log, and no operation or worker of a running nixie does',
   'conversation.quiet-armed': NO_PART,
   'conversation.quiet-cleared': NO_PART,
   'devices.code-issued': NO_PART,
@@ -23,10 +22,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'devices.token-replaced': NO_PART,
   'devices.used': NO_PART,
   'files.dropped': NO_PART,
-  'files.opened': NO_PART,
   'files.removed': NO_PART,
-  'files.saved': NO_PART,
-  'files.staged': NO_PART,
   'instructions.prompt-edited': NO_PART,
   'instructions.prompt-flagged': NO_PART,
   'instructions.prompt-restored': NO_PART,

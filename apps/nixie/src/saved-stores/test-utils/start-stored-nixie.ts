@@ -1,4 +1,5 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
@@ -35,6 +36,7 @@ export type StoredNixie =
       readonly act: StoryNixie['act'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
+      readonly loseSandboxes: StoryNixie['loseSandboxes'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
@@ -46,7 +48,7 @@ export type StoredNixie =
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, no network and no worker running. The caller stops it.
+// only what is queued, sandboxes held in memory, no network and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: plan.onCommitHookError,
@@ -76,13 +78,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
+  const boxes = createFakeCodeRuntime(runFakeLines);
 
   const nixie = buildTestNixie(installation.actors, {
     zone: 'UTC',
     clock: plan.clock,
     ids: systemIDs,
     fileStorage: createStoreStorage(store),
-    model: buildStoryModel(scripted.provider),
+    model: buildStoryModel(scripted.provider, boxes.runtime),
+    code: { runtime: boxes.runtime, image: 'orchard-code' },
   });
 
   const hostPlan: HostPlan<readonly Feature[]> = {
@@ -128,6 +132,9 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       queued.count += answers.length;
 
       scripted.push(...answers);
+    },
+    loseSandboxes: () => {
+      boxes.held.clear();
     },
     findAnswersIssue: () =>
       scripted.requests.length === queued.count && scripted.countLeft() === 0

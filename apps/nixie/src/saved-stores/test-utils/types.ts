@@ -26,6 +26,9 @@ export interface StoryNixie {
   // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
+
+  // Takes away every sandbox that the host holds, as after its disk is lost.
+  readonly loseSandboxes: () => void;
 }
 
 interface StoryRead {
