@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { parseBackupArgs } from './parse-backup-args.ts';
 
-test.each([
+test.each<[argv: readonly string[], expected: ReturnType<typeof parseBackupArgs>]>([
   [['run'], { command: 'run' }],
   [['fetch', '--to', 'spare'], { command: 'fetch', to: 'spare', dataSnapshotID: null }],
   [
@@ -16,5 +16,5 @@ test.each([
   [['fetch', '--to', 'spare', '--to', 'other'], null],
   [['loop'], null],
 ])('it reads %j', (argv, expected) => {
-  expect<unknown>(parseBackupArgs(argv)).toStrictEqual(expected);
+  expect(parseBackupArgs(argv)).toStrictEqual(expected);
 });
