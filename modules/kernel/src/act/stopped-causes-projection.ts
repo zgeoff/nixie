@@ -1,7 +1,7 @@
-import { parseStored } from '@heynixie/events';
 import type { Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { CAUSE_STOPPED, CAUSE_STOPPED_CLEAR } from './constants.ts';
+import { CAUSE_STOPPED } from './constants.ts';
+import { parseActionClear } from './parse-action-clear.ts';
 
 // Each row comes from the stop's clear fields and survives a forget, so a stopped cause stays
 // stopped after its subject is forgotten and after a rebuild.
@@ -13,7 +13,7 @@ export const STOPPED_CAUSES_PROJECTION: Projection<KernelTables> = {
     await db.deleteFrom('kernel_stopped_causes').execute();
   },
   apply: async (db, event) => {
-    const clear = parseStored(CAUSE_STOPPED, CAUSE_STOPPED_CLEAR, event.clear);
+    const clear = parseActionClear(CAUSE_STOPPED, event.clear);
 
     await db
       .insertInto('kernel_stopped_causes')

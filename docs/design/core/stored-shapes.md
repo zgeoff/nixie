@@ -120,6 +120,8 @@ interface StoryPart {
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
   runWorker: (name: string) => Promise<void>;
+  failWorker: (name: string, reason: string) => Promise<void>; // a round that failed, as nixie logs it
+  restoreBackup: () => Promise<void>; // backs nixie up, restores that backup and starts on it, held
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
 }

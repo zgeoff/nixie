@@ -20,6 +20,13 @@ export interface StoryNixie {
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Reports a round of a worker that failed for the reason. Two in a row show in nixie's status until
+  // runWorker does a good one.
+  readonly failWorker: (name: string, reason: string) => Promise<void>;
+
+  // Backs nixie up, stops it, restores that backup and starts nixie on it, which holds all its work.
+  readonly restoreBackup: () => Promise<void>;
   readonly advance: (durationMs: number) => void;
 
   // Gives the model its next answers, tool uses included, in the order it asks. A worker of the

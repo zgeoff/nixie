@@ -1,7 +1,9 @@
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { ACTION_SETTLED } from '../../act/constants.ts';
+import { parseActionPayload } from '../../act/parse-action-payload.ts';
+import { parseOrNull } from '../../act/parse-or-null.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
-import { SETTLED_PAYLOAD_SCHEMA } from '../../act/settled-payload-schema.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -41,13 +43,15 @@ function collectSummaryText(facts: ActionTextFacts): string[] {
 
 // A routine read or a kind-only result keeps no result, so its payload parses as none.
 function collectResultText(facts: ActionTextFacts): string[] {
-  if (facts.settled?.kind !== 'present') {
+  const settled = facts.settled;
+
+  if (settled?.kind !== 'present') {
     return [];
   }
 
-  const stored = SETTLED_PAYLOAD_SCHEMA.safeParse(facts.settled.payload).data;
+  const stored = parseOrNull(() => parseActionPayload(ACTION_SETTLED, settled.payload));
 
-  if (stored === undefined || !('result' in stored)) {
+  if (stored === null || !('result' in stored)) {
     return [];
   }
 

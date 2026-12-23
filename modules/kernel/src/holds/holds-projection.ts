@@ -1,17 +1,10 @@
-import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import {
-  EVERYTHING,
-  HOLD_CLEAR,
-  HOLD_KINDS,
-  LET_THROUGH_CLEAR,
-  RESTORED_CLEAR,
-  RESTORED_REASON,
-} from './constants.ts';
+import { EVERYTHING, HOLD_KINDS, RESTORED_REASON } from './constants.ts';
+import { parseHoldClear } from './parse-hold-clear.ts';
+import type { HoldClears } from './parse-hold-clear.ts';
 
 export const HOLDS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-holds',
@@ -26,7 +19,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
   apply: async (db, event) => {
     await match(event.kind)
       .with(HOLD_KINDS.held, async () => {
-        const held = parseStored(HOLD_KINDS.held, HOLD_CLEAR, event.clear);
+        const held = parseHoldClear(HOLD_KINDS.held, event.clear);
 
         await db
           .insertInto('kernel_holds')
@@ -40,7 +33,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
           .execute();
       })
       .with(HOLD_KINDS.released, async () => {
-        const released = parseStored(HOLD_KINDS.released, HOLD_CLEAR, event.clear);
+        const released = parseHoldClear(HOLD_KINDS.released, event.clear);
 
         await writePastHold(db, event, released);
 
@@ -67,7 +60,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
         }
       })
       .with(HOLD_KINDS.letThrough, async () => {
-        const through = parseStored(HOLD_KINDS.letThrough, LET_THROUGH_CLEAR, event.clear);
+        const through = parseHoldClear(HOLD_KINDS.letThrough, event.clear);
 
         await db
           .insertInto('kernel_let_through')
@@ -81,7 +74,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
 
         await db
           .insertInto('kernel_restored_from')
-          .values({ copy_id: parseStored(HOLD_KINDS.restored, RESTORED_CLEAR, event.clear).copyID })
+          .values({ copy_id: parseHoldClear(HOLD_KINDS.restored, event.clear).copyID })
           .execute();
       })
       .otherwise(() => Promise.resolve());
@@ -95,7 +88,7 @@ export const HOLDS_PROJECTION: Projection<KernelTables> = {
 async function writePastHold(
   db: Transaction<KernelTables>,
   event: EventEnvelope,
-  released: z.infer<typeof HOLD_CLEAR>,
+  released: HoldClears[typeof HOLD_KINDS.released],
 ): Promise<void> {
   await db
     .insertInto('kernel_past_holds')

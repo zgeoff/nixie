@@ -1,0 +1,61 @@
+import { expect, test } from 'bun:test';
+import { UnreadableEventError } from '@heynixie/events';
+import { parseActionPayload } from './parse-action-payload.ts';
+
+test.each([
+  ['kernel.action-started', { input: { bed: 'north' }, actor: { id: 'owner', label: 'Owner' } }],
+  ['kernel.action-edited', { input: { bed: 'south' } }],
+  [
+    'kernel.action-ruled',
+    { text: 'a rule', credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }] },
+  ],
+  [
+    'kernel.action-described',
+    { sentence: 'Plant a bed', fields: [{ label: 'Bed', value: 'north' }] },
+  ],
+  ['kernel.action-settled', { result: { kind: 'done', actionID: 'action-1', value: null } }],
+  ['kernel.action-settled', { routine: true }],
+  ['kernel.action-settled', { kept: 'kind' }],
+] as const)('it reads the fields of %s %o', (kind, stored) => {
+  const read: unknown = parseActionPayload(kind, stored);
+
+  expect(read).toStrictEqual(stored);
+});
+
+test('it drops a field it does not know, at every level', () => {
+  const payload = parseActionPayload('kernel.action-ruled', {
+    text: 'a rule',
+    credits: [
+      { item: { type: 'garden.rule', id: 'rule-1', stale: true }, version: 2, stale: true },
+    ],
+    destination: { kind: 'web', id: 'garden.test' },
+  });
+
+  expect(payload).toStrictEqual({
+    text: 'a rule',
+    credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 2 }],
+  });
+});
+
+test('it keeps every field of a result, whose own readers know its shape', () => {
+  const stored = {
+    result: { kind: 'done', actionID: 'action-1', value: { bed: 'north' }, extra: 1 },
+  };
+
+  const read: unknown = parseActionPayload('kernel.action-settled', stored);
+
+  expect(read).toStrictEqual(stored);
+});
+
+test.each([
+  ['kernel.action-started', { input: null, actor: { id: 'owner' } }, 'actor.label'],
+  ['kernel.action-ruled', { text: 'a rule', credits: [{ version: 2 }] }, 'credits.0.item'],
+  ['kernel.action-described', { sentence: 'Plant a bed' }, 'fields'],
+  ['kernel.action-edited', 'south', 'content'],
+  ['kernel.action-settled', { result: 'done' }, 'content'],
+] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
+  expect(() => parseActionPayload(kind, stored)).toThrowWithMessage(
+    UnreadableEventError,
+    `${kind} has no usable ${field}`,
+  );
+});

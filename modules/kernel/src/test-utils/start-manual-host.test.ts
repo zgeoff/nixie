@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { openLocalKeyRing } from '@heynixie/events';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
 import { defineFeature } from '../feature-kit/define-feature.ts';
@@ -66,7 +66,26 @@ async function setupTest(sends: 'running' | 'held' = 'running') {
     await started.host.stop({ graceMs: 0 });
   });
 
-  return { started, clock, rounds, outside, actors: installation.actors };
+  const log = openEventLog({
+    keyRing: opening.keyRing,
+    ids: opening.ids,
+    projections: [],
+    inMemory: [],
+  });
+
+  return {
+    started,
+    clock,
+    rounds,
+    outside,
+    actors: installation.actors,
+    readKinds: () =>
+      store.withReadTransaction(async (tx) => {
+        const events = await log.read(tx, { limit: 100 });
+
+        return events.map((event) => event.kind);
+      }),
+  };
 }
 
 test('it runs a worker only when asked, at the time on the clock', async () => {
@@ -100,4 +119,25 @@ test.each([
   await waitForQuiet();
 
   expect(ctx.outside.asked).toStrictEqual([...row.asked]);
+});
+
+test('it logs a worker that keeps failing and then works again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.started.reportRound('garden.water', 'the can leaks');
+  await ctx.started.reportRound('garden.water', 'the can leaks');
+
+  await waitForQuiet();
+
+  await ctx.started.reportRound('garden.water', null);
+
+  await waitForQuiet();
+
+  const kinds = await ctx.readKinds();
+
+  expect(kinds.filter((kind) => kind.startsWith('kernel.worker-'))).toStrictEqual([
+    'kernel.worker-failed',
+    'kernel.worker-failing',
+    'kernel.worker-recovered',
+  ]);
 });

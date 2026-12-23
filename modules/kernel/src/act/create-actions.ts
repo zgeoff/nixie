@@ -6,6 +6,7 @@ import type {
   PolicyCheck,
   PolicyCheckRequest,
 } from '../kernel-parts.ts';
+import { parseQuestionPayload } from '../questions/parse-question-payload.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
@@ -17,6 +18,7 @@ import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { parseOrNull } from './parse-or-null.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
 import { readActionResult } from './read-action-result.ts';
@@ -88,8 +90,11 @@ export function createActions(deps: ActDeps): KernelActions {
         return null;
       }
 
-      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(read.payload);
-      const text = payload.success ? payload.data.descriptionJSON : undefined;
+      const payload = parseOrNull(() =>
+        parseQuestionPayload('kernel.question-raised', read.payload),
+      );
+
+      const text = payload?.descriptionJSON;
 
       if (text === undefined) {
         return null;

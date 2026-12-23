@@ -5,7 +5,7 @@ import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { openInstallation } from '@heynixie/kernel';
 import type { Clock, Feature, HostPlan } from '@heynixie/kernel';
-import { startManualHost } from '@heynixie/kernel/test-utils';
+import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -34,10 +34,14 @@ export type StoredNixie =
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
       readonly runWorker: StoryNixie['runWorker'];
+      readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
+
+      // Resolves once the log holds each change in what fails, which nixie writes on its own.
+      readonly finishWrites: () => Promise<void>;
 
       // A second log on the same store, which opens every event.
       readonly source: { readonly store: Store; readonly log: EventLog };
@@ -123,7 +127,9 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     },
     runWorker: async (name) => {
       await started.runWorker(name);
+      await started.reportRound(name, null);
     },
+    failWorker: started.reportRound,
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 
@@ -133,6 +139,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null
         : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers, of which ${scripted.countLeft()} are left`,
+    finishWrites: async () => {
+      await waitForQuiet();
+
+      // The store writes in order, so this one lands after those that nixie began.
+      await host.writePorts(() => Promise.resolve());
+    },
     source: {
       store,
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),

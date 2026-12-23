@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Clock } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
@@ -8,7 +9,10 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
+import type { StoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart } from './types.ts';
+import { writeRestoredBackup } from './write-restored-backup.ts';
+import { writeStoryBackup } from './write-story-backup.ts';
 
 export interface WrittenStory {
   // The part's feature, which names its folder in a saved store.
@@ -42,41 +46,53 @@ export async function writeStory(
 
   invariant(installed.kind === 'installed', () => `not installed: ${JSON.stringify(installed)}`);
 
-  const nixie = await startStoredNixie({
-    dataPath,
-    clock,
-    purpose: 'write',
-    onCommitHookError: throwHookError,
-  });
-
-  invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
-
+  const place = { dataPath, folder: join(folder, 'backup'), clock };
+  const running = { nixie: await startStoryNixie(dataPath, clock) };
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
 
-  try {
-    await part.write({
-      act: nixie.act,
-      runWorker: nixie.runWorker,
-      advance: clock.advance,
-      queueAnswers: nixie.queueAnswers,
-    });
-
-    const issue = nixie.findAnswersIssue();
+  const finishPart = async (): Promise<void> => {
+    const issue = running.nixie.findAnswersIssue();
 
     if (issue !== null) {
       throw new Error(`the ${part.feature} part went wrong: ${issue}`);
     }
 
+    await running.nixie.finishWrites();
+  };
+
+  try {
+    await part.write({
+      act: (operation, input) => running.nixie.act(operation, input),
+      runWorker: (name) => running.nixie.runWorker(name),
+      failWorker: (name, reason) => running.nixie.failWorker(name, reason),
+      advance: clock.advance,
+      queueAnswers: (...answers) => {
+        running.nixie.queueAnswers(...answers);
+      },
+      restoreBackup: async () => {
+        await finishPart();
+        await writeStoryBackup(running.nixie.source.store, place);
+
+        await running.nixie.stop();
+
+        await writeRestoredBackup(place);
+
+        running.nixie = await startStoryNixie(dataPath, clock);
+      },
+    });
+
+    await finishPart();
+
     for (const read of part.reads) {
-      const output = await nixie.act(read.operation, read.input);
+      const output = await running.nixie.act(read.operation, read.input);
 
       reads.push({ ...read, output });
     }
 
-    lines = await readEventShapes(nixie.source, dataKeys);
+    lines = await readEventShapes(running.nixie.source, dataKeys);
   } finally {
-    await nixie.stop();
+    await running.nixie.stop();
   }
 
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
@@ -87,4 +103,19 @@ export async function writeStory(
 
 function throwHookError(error: unknown): never {
   throw error;
+}
+
+type StartedNixie = Extract<StoredNixie, { kind: 'started' }>;
+
+async function startStoryNixie(dataPath: string, clock: Clock): Promise<StartedNixie> {
+  const nixie = await startStoredNixie({
+    dataPath,
+    clock,
+    purpose: 'write',
+    onCommitHookError: throwHookError,
+  });
+
+  invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
+
+  return nixie;
 }
