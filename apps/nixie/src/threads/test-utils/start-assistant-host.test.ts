@@ -366,58 +366,6 @@ test('it goes on, and says so, when nixie can not word a message', async () => {
   expect(texts).toStrictEqual(['nixie could not show this message.', 'Hello.', 'Hi.']);
 });
 
-test('it posts a repeat of a key once, with its first message, after a restart', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Hello.' });
-
-  const messageID = await ctx.post({ text: 'Hi.', key: 'first' });
-
-  await ctx.sleep(1000);
-
-  const repeated = await ctx.act('conversation.post', {
-    text: 'Hi.',
-    key: 'first',
-    zone: 'Asia/Tokyo',
-    writtenAtMs: ctx.startMs,
-  });
-
-  expect(repeated).toStrictEqual({ messageID, repeat: 'same-text' });
-});
-
-test('it says that a repeat of a key has other words', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Hello.' });
-
-  const messageID = await ctx.post({ text: 'Hi.', key: 'first' });
-  const answered = await ctx.act('conversation.post', { text: 'Bye.', key: 'first' });
-
-  expect(answered).toStrictEqual({
-    messageID,
-    repeat: 'other-text',
-  });
-});
-
-test('it answers a repeat of a post whose file was forgotten with the first message', async () => {
-  const ctx = await setupTest();
-  const file = await ctx.upload('beans.png');
-
-  ctx.script({ text: 'Nice beans.' });
-
-  const messageID = await ctx.post({ text: 'Look.', files: [file], key: 'photo' });
-
-  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
-
-  const repeated = await ctx.act('conversation.post', {
-    text: 'Look.',
-    files: [file],
-    key: 'photo',
-  });
-
-  expect(repeated).toStrictEqual({ messageID, repeat: expect.any(String) });
-});
-
 test('it shows a file of a message to the user, the model and a read of the record', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');

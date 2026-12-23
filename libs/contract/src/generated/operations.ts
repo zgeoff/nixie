@@ -139,7 +139,6 @@ export interface Operations {
   readonly 'conversation.post': {
     readonly input: {
       readonly text: string;
-      readonly key?: string;
       readonly files?: readonly string[];
       readonly zone?: string;
 
@@ -148,7 +147,6 @@ export interface Operations {
     };
     readonly output: {
       readonly messageID: string;
-      readonly repeat?: 'same-text' | 'other-text';
     };
     readonly refusal: {
       readonly kind: 'no-file' | 'too-many-files';

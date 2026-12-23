@@ -184,8 +184,13 @@ test('it gives the name of an upload to the files service with its bytes, and to
     name: opened.headers.get('content-disposition'),
   }).toStrictEqual({
     acts: [
-      { operation: 'files.upload', input: { mediaType: 'image/png', bytes: 4 }, presence: null },
-      { operation: 'files.open', input: { file: 'file-1' }, presence: null },
+      {
+        operation: 'files.upload',
+        input: { mediaType: 'image/png', bytes: 4 },
+        presence: null,
+        once: null,
+      },
+      { operation: 'files.open', input: { file: 'file-1' }, presence: null, once: null },
     ],
     name: `attachment; filename*=UTF-8''bed%20%22one%22.png`,
   });
