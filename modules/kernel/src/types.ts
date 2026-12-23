@@ -38,6 +38,7 @@ export type { Log, LogFields } from '@heynixie/logger';
 export type * from './host/health/types.ts';
 export type * from './host/types.ts';
 export type * from './host/workers/types.ts';
+export type * from './network/types.ts';
 export type * from './places/types.ts';
 export type * from './service/types.ts';
 export type * from './transactions/types.ts';

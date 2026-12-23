@@ -138,6 +138,7 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      network: null,
       whenUnknown: { read: 'fail', change: 'ask' },
       fingerprint: () => new Uint8Array(32),
       resultsKeptMs: null,

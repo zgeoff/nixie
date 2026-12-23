@@ -1,5 +1,5 @@
+import type { SealedSecret } from '@heynixie/kernel';
 import type { Network, SecretSocket, SocketRequest } from '../use/types.ts';
-import type { SealedSecret } from './create-sealed-secret.ts';
 import type { FetchWithSecret, Unsealing } from './types.ts';
 
 export interface NetworkWithSecrets {
