@@ -30,8 +30,9 @@ export interface SessionStandIn extends SessionPort {
   // Makes every later check fail with the error, as one of a store that can't be read does.
   readonly fail: (error: Error) => void;
 
-  // Makes every later check wait for good, as one of a store that is busy does.
-  readonly holdChecks: () => void;
+  // Makes every later check hold its answer back, as one of a store that is busy does, until the
+  // function it returns is called.
+  readonly holdChecks: () => () => void;
 
   // Makes every wait for the end of a session fail.
   readonly failWaits: (reason: string) => void;
@@ -73,12 +74,12 @@ export function createSessionStandIn(): SessionStandIn {
 
   const state: {
     isStopped: boolean;
-    isHeld: boolean;
+    held: Promise<void> | null;
     failure: Error | null;
     waitFailure: string | null;
   } = {
     isStopped: false,
-    isHeld: false,
+    held: null,
     failure: null,
     waitFailure: null,
   };
@@ -202,7 +203,15 @@ export function createSessionStandIn(): SessionStandIn {
       state.failure = error;
     },
     holdChecks: () => {
-      state.isHeld = true;
+      const released = Promise.withResolvers<void>();
+
+      state.held = released.promise;
+
+      return () => {
+        state.held = null;
+
+        released.resolve();
+      };
     },
     failWaits: (reason) => {
       state.waitFailure = reason;
@@ -222,21 +231,17 @@ export function createSessionStandIn(): SessionStandIn {
       },
     }),
     sessions: {
-      check: (token) => {
-        if (state.isHeld) {
-          return new Promise(() => {});
-        }
-
+      check: async (token) => {
         if (state.isStopped) {
-          return Promise.resolve({ kind: 'stopped' });
+          return { kind: 'stopped' };
         }
 
         if (state.failure !== null) {
-          return Promise.resolve({ kind: 'failed', step: 'read-session', error: state.failure });
+          return { kind: 'failed', step: 'read-session', error: state.failure };
         }
 
         if (token === READER_TOKEN) {
-          return Promise.resolve({ kind: 'live', sessionID: null, sessionKind: 'reader' });
+          return { kind: 'live', sessionID: null, sessionKind: 'reader' };
         }
 
         const session = sessions.get(token);
@@ -250,7 +255,9 @@ export function createSessionStandIn(): SessionStandIn {
           revoke(session.sessionID);
         }
 
-        return Promise.resolve(checked);
+        await state.held;
+
+        return checked;
       },
       checkCode: (code) => {
         if (state.isStopped) {

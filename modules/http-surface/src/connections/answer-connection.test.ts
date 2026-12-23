@@ -535,6 +535,42 @@ test('it goes on pinging while a check of the session waits', async () => {
   });
 });
 
+test('it checks the session again on time after a check that took long', async () => {
+  const ctx = setupTest();
+
+  const connection = await ctx.open();
+
+  const release = ctx.sessions.holdChecks();
+
+  await ctx.advance(30_000);
+
+  connection.events?.answered();
+
+  await ctx.advance(15_000);
+
+  // The check waits, and the next ping alone waits on the clock.
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.sessions.lapse(ctx.signedIn.sessionID);
+
+  await ctx.advance(15_000);
+
+  connection.events?.answered();
+  release();
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(2);
+  });
+
+  await ctx.advance(30_000);
+
+  await waitFor(() => {
+    expect(connection.client.codes).toStrictEqual([4401]);
+  });
+});
+
 test('it tells the feature once when the client goes, and waits on nothing more', async () => {
   const ctx = setupTest();
 

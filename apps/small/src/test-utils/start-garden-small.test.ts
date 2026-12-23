@@ -127,6 +127,7 @@ test('it stops serving the page of a ticket once its session is signed out', asy
   await ctx.revoke(screen.sessionID);
 
   const response = await fetch(`${ctx.origin}/rpc/pages/garden/${ticket}`);
+  const body = await response.text();
 
-  expect(response.status).toBe(404);
+  expect([response.status, body]).toStrictEqual([404, 'not found']);
 });

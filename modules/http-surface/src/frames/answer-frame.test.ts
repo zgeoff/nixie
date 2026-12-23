@@ -103,7 +103,16 @@ test.each([
 
   const answer = await ctx.read(path);
 
-  expect(answer.status).toBe(404);
+  expect(answer).toStrictEqual({
+    status: 404,
+    body: 'not found',
+    headers: {
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+    },
+  });
 });
 
 test('it names its own address to the page, and ignores a forwarded host', async () => {

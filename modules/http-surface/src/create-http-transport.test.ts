@@ -1369,5 +1369,7 @@ test('it answers 404 for a frame ticket that nobody issued', async () => {
     new Request('http://nixie.test/rpc/pages/beds/ticket-2'),
   );
 
-  expect(response.status).toBe(404);
+  const body = await response.text();
+
+  expect([response.status, body]).toStrictEqual([404, 'not found']);
 });
