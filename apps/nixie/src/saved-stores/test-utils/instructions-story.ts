@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// A persona and an override of the session prompt, each edited, and an override of the task prompt
-// that was forgotten and written again.
+// Only two prompts can hold an override, and a forgotten event gives no shape. So the edits of one
+// override cover each mix of parts and template, and the first writes cover the two common ones.
 export const INSTRUCTIONS_STORY: StoryPart = {
   feature: 'instructions',
   write: async (nixie) => {
@@ -49,6 +49,22 @@ export const INSTRUCTIONS_STORY: StoryPart = {
       parts: { output: 'Write in full sentences.' },
       template: null,
       base: 2,
+    });
+
+    await nixie.act('instructions.change', {
+      kind: 'override',
+      prompt: 'session',
+      parts: {},
+      template: null,
+      base: 3,
+    });
+
+    await nixie.act('instructions.change', {
+      kind: 'override',
+      prompt: 'session',
+      parts: {},
+      template: '{{ parts.conversation }}{{ parts.safety }}',
+      base: 4,
     });
   },
   reads: [{ operation: 'instructions.read', input: {} }],

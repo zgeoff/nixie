@@ -18,8 +18,6 @@ interface Held<Body> {
   readonly current: CurrentBody<Body>;
 }
 
-// Reads the body of a written or edited version, and throws UnreadableEventError for one that
-// doesn't fit.
 type ParseBody<Body> = (eventKind: string, payload: JsonObject) => Body;
 
 export interface CurrentBodies<Body> {
@@ -71,9 +69,9 @@ export function createCurrentBodies<Body>(
         const suffix = event.kind.slice(prefix.length);
 
         if (suffix === 'written' || suffix === 'edited') {
-          const parsed = pickReadableBody(parseBody, event.kind, event.data);
+          const picked = pickReadableVersion(parseBody, event);
 
-          if (parsed.kind === 'unreadable') {
+          if (picked.kind === 'unreadable') {
             hideItem(event);
 
             return;
@@ -89,9 +87,9 @@ export function createCurrentBodies<Body>(
             isHidden: false,
             current: {
               itemID: event.subject.id,
-              version: parseVersionsClear(event.kind, event.clear).version,
+              version: picked.version,
               state: before?.current.state ?? waiting ?? 'active',
-              body: parsed.body,
+              body: picked.body,
             },
           });
 
@@ -129,17 +127,20 @@ export function createCurrentBodies<Body>(
   };
 }
 
-type PickedBody<Body> =
-  | { readonly kind: 'read'; readonly body: Body }
+type PickedVersion<Body> =
+  | { readonly kind: 'read'; readonly version: number; readonly body: Body }
   | { readonly kind: 'unreadable' };
 
-function pickReadableBody<Body>(
+function pickReadableVersion<Body>(
   parseBody: ParseBody<Body>,
-  eventKind: string,
-  payload: JsonObject,
-): PickedBody<Body> {
+  event: Pick<EventEnvelope, 'kind' | 'clear'> & { readonly data: JsonObject },
+): PickedVersion<Body> {
   try {
-    return { kind: 'read', body: parseBody(eventKind, payload) };
+    return {
+      kind: 'read',
+      version: parseVersionsClear(event.kind, event.clear).version,
+      body: parseBody(event.kind, event.data),
+    };
   } catch (error) {
     if (error instanceof UnreadableEventError) {
       return { kind: 'unreadable' };

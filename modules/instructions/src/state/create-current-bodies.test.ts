@@ -112,7 +112,10 @@ test('it drops an item whose current version is erased, and keeps one whose olde
   });
 });
 
-test('it drops an item whose current version it cannot read, until a later one arrives', () => {
+test.each([
+  ['body', { body: { text: 4 } }, {}],
+  ['version', { body: { text: 'Beans.' } }, { clear: {} }],
+])('it drops an item when it cannot read the %s of its current version', (_part, stored, lost) => {
   const ctx = setupTest();
 
   ctx.projection.apply(
@@ -124,25 +127,33 @@ test('it drops an item whose current version it cannot read, until a later one a
     }),
   );
 
-  ctx.projection.apply(
-    buildMockVersionEvent({ seq: 2, kind: 'garden.bed-edited', version: 2, body: { text: 4 } }),
-  );
+  ctx.projection.apply({
+    ...buildMockVersionEvent({ seq: 2, kind: 'garden.bed-edited', version: 2, ...stored }),
+    ...lost,
+  });
 
-  const unreadable = ctx.list();
+  expect(ctx.list()).toStrictEqual([]);
+});
+
+test('it holds a version that arrives after one it cannot read', () => {
+  const ctx = setupTest();
+
+  ctx.projection.apply(
+    buildMockVersionEvent({ seq: 1, kind: 'garden.bed-written', version: 1, body: { text: 4 } }),
+  );
 
   ctx.projection.apply(
     buildMockVersionEvent({
-      seq: 3,
+      seq: 2,
       kind: 'garden.bed-edited',
-      version: 3,
+      version: 2,
       body: { text: 'Beans.' },
     }),
   );
 
-  expect({ unreadable, later: ctx.list() }).toStrictEqual({
-    unreadable: [],
-    later: [{ itemID: 'bed-1', version: 3, state: 'active', body: { text: 'Beans.' } }],
-  });
+  expect(ctx.list()).toStrictEqual([
+    { itemID: 'bed-1', version: 2, state: 'active', body: { text: 'Beans.' } },
+  ]);
 });
 
 test('it keeps a retired item retired after a version it cannot read', () => {
