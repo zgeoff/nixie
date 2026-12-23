@@ -222,7 +222,7 @@ test.each<[string, ActionResult, string, boolean]>([
         { subject: { type: 'kernel.all', id: 'everything' }, reason: 'kernel.paused', sinceMs: 1 },
       ],
     },
-    'Not sent yet, because nixie is paused. You get the answer in a message when it comes, so do not make this call again.',
+    'No answer yet, because nixie is paused. You get it in a message when it comes, so do not make this call again.',
     false,
   ],
   [

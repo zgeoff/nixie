@@ -23,6 +23,7 @@ import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
 import { writeDestinationCheck } from '../steps/write-destination-check.ts';
+import { writeOperationGone } from '../steps/write-operation-gone.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
 import { writeSendLost } from '../steps/write-send-lost.ts';
 import { writeTooLate } from '../steps/write-too-late.ts';
@@ -203,6 +204,10 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runProbe = async (due: SendRow): Promise<void> => {
     const found = await readProbeResult(due);
 
+    if (found === 'held') {
+      return;
+    }
+
     const writeFound = (result: ProbeResult<unknown> | null): Promise<void> =>
       deps.context.write((ktx) =>
         writeProbeResult(ktx, deps, {
@@ -226,8 +231,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   };
 
   // Null for a send with no probe. One whose operation or intent is gone cannot be probed either, and
-  // its outcome stays unknown.
-  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown> | null> => {
+  // its outcome stays unknown. Held for one that something holds since it fell due.
+  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown> | 'held' | null> => {
     const installed = deps.context.operations.get(due.operation);
     const send = installed?.operation.send;
 
@@ -242,10 +247,19 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     const actionID = toTagged<ActionID>(due.action_id);
 
-    const read = await deps.context.read(async (ktx) => ({
-      intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
-      action: await deps.parts().actions.readAction(ktx, actionID),
-    }));
+    const read = await deps.context.read(async (ktx) => {
+      const facts = await readHoldFacts(ktx);
+
+      return {
+        intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
+        action: await deps.parts().actions.readAction(ktx, actionID),
+        holds: await readSendHolds(ktx, facts, due, send.runsWhileHeld === true),
+      };
+    });
+
+    if (read.holds.length > 0) {
+      return 'held';
+    }
 
     if (read.intent.kind !== 'present' || read.action === null) {
       return { kind: 'unknown' };
@@ -493,9 +507,19 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       const canStart = send.isFree && row.state !== 'waiting-answer';
 
+      // No attempt can follow the answer it waits for.
+      const isStranded =
+        send.isFree &&
+        row.state === 'waiting-answer' &&
+        deps.context.operations.get(row.operation)?.operation.send === undefined;
+
       if (endsAtMs <= nowMs) {
         startSend(row, null, () =>
           deps.context.write((ktx) => writeTooLate(ktx, deps, row.send_id)),
+        );
+      } else if (isStranded && backoffMs <= nowMs) {
+        startSend(row, null, () =>
+          deps.context.write((ktx) => writeOperationGone(ktx, deps, row.send_id)),
         );
       } else if (canStart && dueAtMs <= nowMs) {
         due.push(send);

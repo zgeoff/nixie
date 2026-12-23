@@ -20,18 +20,70 @@ async function setupTest() {
   const kernelOwner = buildOwner<KernelTables>('kernel', KERNEL_MIGRATIONS);
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
 
+  const openLog = (projection: typeof sendsProjection) =>
+    openEventLog({
+      keyRing: openLocalKeyRing(rootKey),
+      ids: { uuid: () => crypto.randomUUID() },
+      projections: [buildOwnedProjections(kernelOwner, [projection])],
+      inMemory: [],
+    });
+
   const store = await createTestStore([EVENTS_OWNER, kernelOwner]);
 
-  const log = openEventLog({
-    keyRing: openLocalKeyRing(rootKey),
-    ids: { uuid: () => crypto.randomUUID() },
-    projections: [buildOwnedProjections(kernelOwner, [sendsProjection])],
-    inMemory: [],
-  });
+  const log = openLog(sendsProjection);
 
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
+  // A store as it was before the migration, whose sends an older version of the projection read.
+  const openOlderStore = async () => {
+    const added = KERNEL_MIGRATIONS.findIndex((migration) => migration.name === 'add-send-ends');
+
+    const olderStore = await createTestStore([
+      EVENTS_OWNER,
+      { name: 'kernel', migrations: KERNEL_MIGRATIONS.slice(0, added) },
+    ]);
+
+    const older = openLog({
+      ...sendsProjection,
+      version: sendsProjection.version - 1,
+      reset: () => Promise.resolve(),
+      apply: () => Promise.resolve(),
+    });
+
+    await olderStore.withWriteTransaction(async (tx) => {
+      await older.bindKeyRing(tx);
+      await older.syncProjections(tx);
+    });
+
+    return {
+      append: (sendID: string, draft: SendDraft) =>
+        olderStore.withWriteTransaction((tx) =>
+          older.append(tx, {
+            eventID: crypto.randomUUID(),
+            actorID: 'kernel',
+            subject: { type: 'kernel.send', id: sendID },
+            payload: {},
+            ...draft,
+          }),
+        ),
+      upgrade: async () => {
+        await olderStore.runMigrations([EVENTS_OWNER, kernelOwner], 0);
+        await olderStore.withWriteTransaction((tx) => openLog(sendsProjection).syncProjections(tx));
+      },
+      readSends: () =>
+        olderStore.withReadTransaction((tx) =>
+          kernelOwner
+            .toTables(tx)
+            .selectFrom('kernel_sends')
+            .select(['send_id', 'state', 'attempts', 'may_have_gone', 'when_unknown', 'brought_by'])
+            .orderBy('send_id')
+            .execute(),
+        ),
+    };
+  };
+
   return {
+    openOlderStore,
     appendSendEvent: (sendID: string, draft: SendDraft) =>
       store.withWriteTransaction((tx) =>
         log.append(tx, {
@@ -404,4 +456,52 @@ test('it keeps a send as it was when its intent is erased', async () => {
   const send = await ctx.readSend('s-1');
 
   expect(send).toMatchObject({ state: 'queued', next_attempt_at_ms: 1000 });
+});
+
+test('it keeps each send of a store from before the kernel kept what becomes of one, when the store opens', async () => {
+  const ctx = await setupTest();
+  const older = await ctx.openOlderStore();
+
+  const queued = {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: {
+      actionID: 'a-1',
+      operation: 'garden.water',
+      askedAtMs: 400,
+      approvedAtMs: null,
+      retry: { kind: 'never' },
+    },
+    payload: { intent: { bed: 'north' } },
+  };
+
+  const started = {
+    kind: 'kernel.send-attempt-started',
+    atMs: 2000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  };
+
+  await older.append('s-1', queued);
+  await older.append('s-2', queued);
+  await older.append('s-2', started);
+  await older.append('s-3', queued);
+  await older.append('s-3', started);
+
+  await older.append('s-3', {
+    kind: 'kernel.send-unknown',
+    atMs: 3000,
+    clear: { attempts: 1, streak: 1, probeAtMs: null, reason: 'no-retry' },
+  });
+
+  await older.upgrade();
+
+  const sends = await older.readSends();
+
+  const kept = { when_unknown: 'ask', brought_by: null } as const;
+
+  expect(sends).toStrictEqual([
+    { send_id: 's-1', state: 'queued', attempts: 0, may_have_gone: 0, ...kept },
+    { send_id: 's-2', state: 'attempting', attempts: 1, may_have_gone: 0, ...kept },
+    { send_id: 's-3', state: 'unknown', attempts: 1, may_have_gone: 1, ...kept },
+  ]);
 });

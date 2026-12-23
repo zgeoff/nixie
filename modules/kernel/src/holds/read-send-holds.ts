@@ -38,7 +38,11 @@ export async function readSendHolds(
 
   return row.attempts === 0
     ? holds
-    : holds.filter((hold) => !cause.some((subject) => isSame(subject, hold.subject)));
+    : holds.filter(
+        (hold) =>
+          uses.some((subject) => isSame(subject, hold.subject)) ||
+          !cause.some((subject) => isSame(subject, hold.subject)),
+      );
 }
 
 function isSame(left: Hold['subject'], right: Hold['subject']): boolean {

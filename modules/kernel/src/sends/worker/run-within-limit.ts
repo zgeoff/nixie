@@ -29,10 +29,11 @@ export async function runWithinLimit<T>(
   const limit = new AbortController();
   const settled = new AbortController();
 
-  const isOver = (): boolean => limit.signal.aborted || settled.signal.aborted;
+  // The work can keep what it was given past its end, so the end aborts too.
+  const over = AbortSignal.any([plan.signal, limit.signal, settled.signal]);
 
   const refuseIfOver = (): void => {
-    if (isOver()) {
+    if (over.aborted) {
       throw new Error(`a send attempt of ${plan.feature} used the store after it ended`);
     }
   };
@@ -69,10 +70,12 @@ export async function runWithinLimit<T>(
   const runWork = async (): Promise<T> => {
     try {
       const result = await work({
-        signal: AbortSignal.any([plan.signal, limit.signal]),
+        signal: over,
         read: (use) =>
           refuseLate(() =>
-            deps.context.read((ktx) => use(deps.parts().actions.featureReadTx(ktx, plan.feature))),
+            deps.context.read((ktx) =>
+              refuseLate(() => use(deps.parts().actions.featureReadTx(ktx, plan.feature))),
+            ),
           ),
         write: (use) =>
           refuseLate(() =>
@@ -96,6 +99,6 @@ export async function runWithinLimit<T>(
   try {
     return await Promise.race([runWork(), late]);
   } finally {
-    settled.abort();
+    settled.abort(new Error('the attempt has ended'));
   }
 }

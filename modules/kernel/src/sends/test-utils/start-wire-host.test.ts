@@ -19,6 +19,10 @@ function setupTest() {
     lost: () => Promise.reject(new Error('the line went dead')),
     busy: () => Promise.reject(new SendRefusedError('the office is busy', { canClear: true })),
     asking: () => Promise.reject(new NeedsUserError('north asks: which street?')),
+    askingAfter: () =>
+      Promise.reject(
+        new NeedsUserError('north asks: which street?', { fields: [], mayHaveChanged: true }),
+      ),
     working: () => Promise.reject(new StillWorkingError({ lookAtMs: 60_000 })),
     finds: (found: ProbeResult<string>) => () => Promise.resolve(found),
   };
@@ -723,25 +727,27 @@ test('it sends an approved wire no more once its time passed during a pause, and
 
 test('it starts no attempt whose last moment passes while the rules are read', async () => {
   const ctx = setupTest();
-  const line = ctx.buildLine({ startBeforeMs: (_wire, times) => times.queuedAtMs + 1000 });
-  const rules = Promise.withResolvers<undefined>();
+  const line = ctx.buildLine({ startBeforeMs: (_wire, times) => times.queuedAtMs + 31_000 });
+  const rules = { read: () => {} };
+
+  line.attempt = ctx.office.busy;
 
   const host = await startWireHost(line, {
-    policy: async (_wired, input) => {
+    policy: (_wired, input) => {
       if (input.check.kind === 'attempt') {
-        await rules.promise;
+        rules.read();
       }
 
-      return { kind: 'allow', reason: { text: 'fine', credits: [] } };
+      return Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } });
     },
   });
 
   await host.send('north 7');
-  await host.pass(1001);
 
-  rules.resolve(undefined);
+  rules.read = () => {
+    host.advance(1100);
+  };
 
-  await host.pass(0);
   await host.pass(30_000);
 
   const settled = await ctx.readEnd(host, line);
@@ -749,7 +755,7 @@ test('it starts no attempt whose last moment passes while the rules are read', a
   expect(settled).toStrictEqual({
     sends: [{ outcome: 'failed', tooLate: true }],
     questions: [],
-    attempts: 0,
+    attempts: 1,
     looks: 0,
   });
 });
@@ -1117,6 +1123,49 @@ test('it refuses a write that waited for the store until after the limit of its 
   });
 });
 
+test('it never begins a read that waited for the store until after the limit of its attempt', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine({ whenUnknown: 'fail' });
+  const begun = Promise.withResolvers<undefined>();
+  const read = Promise.withResolvers<undefined>();
+  const ended = Promise.withResolvers<string>();
+  const inside: string[] = [];
+
+  line.attempt = async (wire) => {
+    begun.resolve(undefined);
+
+    await read.promise;
+
+    const [checked] = await Promise.allSettled([
+      wire.check(() => {
+        inside.push('read');
+      }),
+    ]);
+
+    ended.resolve(checked.status);
+
+    return 'receipt-1';
+  };
+
+  const host = await startWireHost(line);
+
+  await host.send('north 7');
+
+  await begun.promise;
+
+  const release = await host.holdStore();
+
+  read.resolve(undefined);
+
+  await host.pass(60_000);
+
+  await release();
+
+  await host.pass(5000);
+
+  expect({ ended: await ended.promise, inside }).toStrictEqual({ ended: 'rejected', inside: [] });
+});
+
 test('it sends four wires at once to one office when its feature names no lane', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();
@@ -1193,5 +1242,182 @@ test.each([1, 3])('it gives up on a refused wire that says to try it %d times', 
     questions: [],
     attempts: tries,
     looks: 0,
+  });
+});
+
+test('it sends nothing again when the window of its key closes while the rules are read', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine({ retry: { kind: 'with-key', windowMs: 31_000 } });
+  const rules = { read: () => {} };
+
+  line.attempt = ctx.office.lost;
+
+  const host = await startWireHost(line, {
+    policy: (_wired, input) => {
+      if (input.check.kind === 'attempt') {
+        rules.read();
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'fine', credits: [] } });
+    },
+  });
+
+  await host.send('north 7');
+
+  rules.read = () => {
+    host.advance(1100);
+  };
+
+  await host.pass(30_000);
+
+  const settled = await ctx.readEnd(host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'unknown' }],
+    questions: ['unknown-send'],
+    attempts: 1,
+    looks: 0,
+  });
+});
+
+test('it ends a wire too late when its last attempt never arrived and its time has passed', async () => {
+  const ctx = setupTest();
+
+  const line = ctx.buildLine({
+    tries: () => 1,
+    startBeforeMs: (_wire, times) => times.queuedAtMs + 50_000,
+  });
+
+  line.attempt = ctx.office.lost;
+  line.look = ctx.office.finds({ kind: 'missing' });
+
+  const host = await startWireHost(line);
+
+  await host.send('north 7');
+  await host.pass(60_000);
+
+  const settled = await ctx.readEnd(host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'failed', tooLate: true }],
+    questions: [],
+    attempts: 1,
+    looks: 1,
+  });
+});
+
+test('it gives up a wire of stopped work when its last attempt never arrived', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine({ tries: () => 1 });
+
+  const begun = await ctx.seed['a probe'](line);
+
+  line.look = ctx.office.finds({ kind: 'missing' });
+
+  await ctx.events.stop(begun.host);
+  await begun.host.pass(60_000);
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'abandoned' }],
+    questions: [],
+    attempts: 1,
+    looks: 1,
+  });
+});
+
+test.each([
+  ['asking', 'fails', { outcome: 'failed' }, []],
+  ['askingAfter', 'asks whether it went', { outcome: 'unknown' }, ['unknown-send']],
+] as const)(
+  'it closes the question of a wire whose operation has gone (%s), and %s',
+  async (meets, _name, end, questions) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+
+    line.attempt = ctx.office[meets];
+
+    const host = await startWireHost(line);
+
+    await host.send('north 7');
+    await host.restartWithoutWire();
+
+    const settled = await ctx.readEnd(host, line);
+
+    expect(settled).toStrictEqual({
+      sends: [end],
+      questions: [...questions],
+      attempts: 1,
+      looks: 0,
+    });
+  },
+);
+
+test('it looks at nothing when a hold on all of nixie begins just before the look', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['a probe'](line);
+  const release = await begun.host.holdStore();
+
+  // The worker reads what is due, then the hold commits, then the worker reads the wire.
+  await begun.host.pass(60_000);
+
+  const holding = begun.host.markRestored();
+
+  await release();
+  await holding;
+
+  await begun.host.pass(0);
+
+  expect(line.looks).toStrictEqual([]);
+});
+
+test('it records the answer of a wire that was out when a pause began', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+  const answer = Promise.withResolvers<string>();
+
+  line.attempt = () => answer.promise;
+
+  const host = await startWireHost(line);
+
+  await host.send('north 7');
+  await host.pause();
+
+  answer.resolve('receipt-1');
+
+  await host.pass(0);
+
+  const sends = await host.readSends();
+
+  expect(sends).toStrictEqual([{ outcome: 'done' }]);
+});
+
+test('it sends a wire again on your word only once a pause ends', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['your answer whether it went'](line);
+
+  line.attempt = () => Promise.resolve('receipt-2');
+
+  await begun.host.pause();
+  await begun.host.answer('retry');
+  await begun.host.pass(60_000);
+
+  const held = line.attempts.length;
+
+  await begun.host.resume();
+
+  expect({
+    held,
+    resumed: await begun.host.readSends(),
+    attempts: line.attempts.length,
+  }).toStrictEqual({
+    held: 1,
+    resumed: [{ outcome: 'done' }],
+    attempts: 2,
   });
 });

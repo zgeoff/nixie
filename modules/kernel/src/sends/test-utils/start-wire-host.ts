@@ -1,5 +1,6 @@
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { TestHost, TestHostOptions } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
@@ -48,7 +49,11 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
 
       await waitForQuiet();
     },
-    nowMs: () => running.host.clock.now(),
+
+    // Moves the clock alone, as time that passes inside a step of a worker.
+    advance: (waitMs: number) => {
+      running.host.clock.advance(waitMs);
+    },
     send: async (text: string, wire: WireOptions = {}) => {
       const sender = running.host.capability(['wire.send'], {
         cause: wire.job === undefined ? [] : [{ type: 'wire.job', id: wire.job }],
@@ -126,11 +131,26 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
 
       await waitForQuiet();
     },
+
+    // Starts with the telegraph here, and with no way to send a wire.
+    restartWithoutWire: async () => {
+      const kit = defineFeature<object>()({
+        name: 'wire',
+        subjects: { job: { shortIDPrefix: 'job' } },
+        migrations: [],
+      });
+
+      running.host = await running.host.restart([kit.feature({ operations: {} })]);
+
+      await waitForQuiet();
+    },
     crash: async () => {
       running.host = await running.host.crash([buildTestWire(line)]);
 
       await waitForQuiet();
     },
+
+    markRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
 
     // Marks the store as a copy that was put back, as a start does before any work, and starts on it.
     restore: async () => {

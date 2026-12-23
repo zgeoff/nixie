@@ -17,12 +17,14 @@ import { isSendAway } from '../is-send-away.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
-import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
+import type { SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
 import { readStanding } from './read-standing.ts';
+import { writeOperationGone } from './write-operation-gone.ts';
 import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
+import { writeStuck } from './write-stuck.ts';
 import { writeUnresolved } from './write-unresolved.ts';
 
 export interface ClaimedAttempt {
@@ -77,10 +79,7 @@ export async function writeClaim(
 
   // Nothing of a gone operation can run.
   if (installed === undefined || send === undefined) {
-    await writeStuck(ktx, deps, row, {
-      why: `${row.operation} has gone`,
-      reason: 'operation-gone',
-    });
+    await writeOperationGone(ktx, deps, row.send_id);
 
     return null;
   }
@@ -121,17 +120,21 @@ export async function writeClaim(
   const tries = resolveTries(send, intent.value);
   const isOwnerChoice = isOwnerRetry(row);
 
-  const bar = pickClaimBar({
-    retry: pickRetryRule(parseRetryRule(row), send.retry),
-    mayHaveGone: row.may_have_gone === 1,
-    isOwnerRetry: isOwnerChoice,
-    isRestored: row.is_restored === 1,
-    keyFirstAttemptAtMs: row.key_first_attempt_at_ms,
-    nowMs: ktx.nowMs,
-  });
+  // The window of a key can close while the rules are read too.
+  const readBar = (): ReturnType<typeof pickClaimBar> =>
+    pickClaimBar({
+      retry: pickRetryRule(parseRetryRule(row), send.retry),
+      mayHaveGone: row.may_have_gone === 1,
+      isOwnerRetry: isOwnerChoice,
+      isRestored: row.is_restored === 1,
+      keyFirstAttemptAtMs: row.key_first_attempt_at_ms,
+      nowMs: deps.context.clock.now(),
+    });
 
-  if (bar !== null) {
-    await writeUnresolved(ktx, deps, row, { reason: bar });
+  const barBefore = readBar();
+
+  if (barBefore !== null) {
+    await writeUnresolved(ktx, deps, row, { reason: barBefore });
 
     return null;
   }
@@ -193,6 +196,14 @@ export async function writeClaim(
     return null;
   }
 
+  const barSince = readBar();
+
+  if (barSince !== null) {
+    await writeUnresolved(ktx, deps, row, { reason: barSince });
+
+    return null;
+  }
+
   const action = await deps.parts().actions.readAction(ktx, actionID);
 
   invariant(action !== null, 'a send belongs to a recorded action');
@@ -223,26 +234,6 @@ export async function writeClaim(
     },
     given: await readGiven(ktx, deps, row.given_event_id),
   };
-}
-
-interface Stuck {
-  readonly why: string;
-  readonly reason: UnknownReason;
-}
-
-// Ends a send that no attempt can carry on. Only one that may have gone leaves something to settle.
-function writeStuck(
-  ktx: KernelWriteTx,
-  deps: SendsDeps,
-  row: SendRow,
-  stuck: Stuck,
-): Promise<void> {
-  return row.may_have_gone === 0
-    ? writeSendOutcome(ktx, deps, row, {
-        kind: 'failed',
-        reason: `${stuck.why}, so nothing was sent`,
-      })
-    : writeUnresolved(ktx, deps, row, { reason: stuck.reason });
 }
 
 const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });

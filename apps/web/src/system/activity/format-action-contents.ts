@@ -104,7 +104,7 @@ function formatResult(result: ReadAction['result']): Contents {
         .otherwise((outcome) => toSentence(describeUnfinished({ ...sent, outcome }))),
     )
     .with({ kind: 'sending', heldBy: P.array() }, () =>
-      toSentence('nixie sends it once the hold ends.'),
+      toSentence('nixie goes on with it once the hold ends.'),
     )
     .with({ kind: 'sending' }, () => toSentence('nixie is still sending it.'))
     .with({ kind: 'failed' }, (failed) => toSentence(toFullSentence(failed.reason)))

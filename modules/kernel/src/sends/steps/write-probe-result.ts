@@ -7,11 +7,13 @@ import { pickProbeStep } from '../decide/pick-probe-step.ts';
 import { pickRetryRule } from '../decide/pick-retry-rule.ts';
 import { parseRetryRule } from '../parse-retry-rule.ts';
 import { pickFoundDigest } from '../pick-found-digest.ts';
+import { resolveStartBefore } from '../resolve-start-before.ts';
 import { resolveTries } from '../resolve-tries.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
 import { readStanding } from './read-standing.ts';
+import { writeNeverWent } from './write-never-went.ts';
 import { writeNextTry } from './write-next-try.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeSendWorking } from './write-send-working.ts';
@@ -103,10 +105,7 @@ export async function writeProbeResult(
       writeNextTry(ktx, deps, row, { atMs: retry.atMs, isRefusal: false }),
     )
     .with({ kind: 'never-went' }, () =>
-      writeSendOutcome(ktx, deps, row, {
-        kind: 'failed',
-        reason: 'it never arrived, and nixie ran out of tries',
-      }),
+      writeNeverWent(ktx, deps, row, resolveStartBefore(send, intent.value, row)),
     )
     .with({ kind: 'look-again' }, async (look) => {
       const standing = await readStanding(ktx, deps, row);

@@ -186,5 +186,5 @@ function pickLaterText(
 function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
   const why = pickHoldText(sending.heldBy ?? []);
 
-  return why === null ? 'It is still being sent.' : `It is not sent yet, because ${why}.`;
+  return why === null ? 'It is still being sent.' : `It waits, because ${why}.`;
 }

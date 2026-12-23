@@ -3,6 +3,7 @@ import { closeQuestion } from '../../questions/close-question.ts';
 import { tooLateReason } from '../constants.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import type { SendsDeps } from '../types.ts';
+import { readOpenSendQuestion } from './read-open-send-question.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
@@ -41,12 +42,7 @@ export async function writeTooLate(
     tooLate: true,
   });
 
-  const question = await ktx.db
-    .selectFrom('kernel_questions')
-    .selectAll()
-    .where('send_id', '=', sendID)
-    .where('state', '=', 'open')
-    .executeTakeFirst();
+  const question = await readOpenSendQuestion(ktx, sendID);
 
   if (question !== undefined) {
     await closeQuestion(ktx, deps.parts, question, { kind: 'expired', source: 'operation' });

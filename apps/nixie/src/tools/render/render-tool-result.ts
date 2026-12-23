@@ -189,7 +189,7 @@ function renderSending(sending: Extract<ActionResult, { kind: 'sending' }>): str
   const standing =
     why === null
       ? 'No answer yet. You get it in a message when it comes'
-      : `Not sent yet, because ${why}. You get the answer in a message when it comes`;
+      : `No answer yet, because ${why}. You get it in a message when it comes`;
 
   return `${standing}, so do not make this call again.`;
 }

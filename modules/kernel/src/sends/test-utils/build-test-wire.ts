@@ -43,6 +43,9 @@ export interface WireAttempt extends WireAsk {
 
   // Notes the attempt in the feature's own write.
   readonly note: () => Promise<void>;
+
+  // Reads the feature's own tables, and calls back from inside the read.
+  readonly check: (inside: () => void) => Promise<void>;
 }
 
 interface WireLook extends WireAsk {
@@ -108,6 +111,12 @@ export function buildTestWire(line: Line) {
           attempt: context.attempt,
           signal: context.signal,
           given: context.given,
+          check: (inside) =>
+            context.read(() => {
+              inside();
+
+              return Promise.resolve();
+            }),
           note: () =>
             context.write(async (tx) => {
               await tx.append({ kind: 'wire.noted', subject: tx.newSubject('wire.job') });
