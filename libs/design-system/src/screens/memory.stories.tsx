@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Key } from '../components/key/key.tsx';
 import type { MenuPlace } from '../components/menu/menu.tsx';
 import { Menu } from '../components/menu/menu.tsx';
+import type { OpenMemoryProps } from '../components/open-memory/open-memory.tsx';
 import { OpenMemory } from '../components/open-memory/open-memory.tsx';
 import { Pressable } from '../components/pressable/pressable.tsx';
 import { SearchField } from '../components/search-field/search-field.tsx';
@@ -302,26 +303,29 @@ function MemoryPage(props: MemoryPageProps) {
     setOpenID(next);
   };
 
-  const removeOpened = () => {
-    setMemories(memories.filter((memory) => memory.id !== openID));
-    setOpenID(null);
+  const removeMemory = (id: string) => {
+    setMemories((current) => current.filter((memory) => memory.id !== id));
+    setOpenID((current) => (current === id ? null : current));
     titleRef.current?.focus();
   };
 
-  const answers = {
-    onForget: removeOpened,
+  // each card answers for its own memory, so one still closing never acts on the one opened after it
+  const buildAnswers = (id: string) => ({
+    onForget: () => removeMemory(id),
     onPin: () => {
-      setMemories(
-        memories.map((memory) =>
-          memory.id === openID ? { ...memory, isPinned: !memory.isPinned } : memory,
+      setMemories((current) =>
+        current.map((memory) =>
+          memory.id === id ? { ...memory, isPinned: !memory.isPinned } : memory,
         ),
       );
     },
     onPutAway: () => {
-      setPutAway(putAway + 1);
-      removeOpened();
+      if (memories.some((memory) => memory.id === id)) {
+        setPutAway(putAway + 1);
+        removeMemory(id);
+      }
     },
-  };
+  });
 
   const title = (
     <h1 className={titleStyles} ref={titleRef} tabIndex={-1}>
@@ -359,7 +363,7 @@ function MemoryPage(props: MemoryPageProps) {
               onOpen={toggleOpened}
               openID={openID}
             >
-              {isPhone && <OpenedBelow {...answers} memory={openedHere} />}
+              {isPhone && <OpenedBelow buildAnswers={buildAnswers} memory={openedHere} />}
             </Shelf>
           );
         })}
@@ -407,7 +411,7 @@ function MemoryPage(props: MemoryPageProps) {
       <div className={cx(atStyles, desktop.list)}>{list}</div>
       {opened !== undefined && (
         <div className={cx(atStyles, desktop.open)}>
-          <OpenMemory {...answers} key={opened.id} memory={opened} />
+          <OpenMemory {...buildAnswers(opened.id)} key={opened.id} memory={opened} />
         </div>
       )}
     </Screen>
@@ -423,10 +427,8 @@ function formatFound(count: number, words: string): string {
 }
 
 interface OpenedBelowProps {
+  readonly buildAnswers: (id: string) => Pick<OpenMemoryProps, 'onForget' | 'onPin' | 'onPutAway'>;
   readonly memory: Memory | undefined;
-  readonly onForget: () => void;
-  readonly onPin: () => void;
-  readonly onPutAway: () => void;
 }
 
 // on a phone the open memory comes below its own shelf, and pushes the later shelves down
@@ -443,13 +445,7 @@ function OpenedBelow(props: OpenedBelowProps) {
       <Collapsible.Content className={collapseStyles}>
         {shown !== undefined && (
           <div className={openedStyles}>
-            <OpenMemory
-              key={shown.id}
-              memory={shown}
-              onForget={props.onForget}
-              onPin={props.onPin}
-              onPutAway={props.onPutAway}
-            />
+            <OpenMemory {...props.buildAnswers(shown.id)} key={shown.id} memory={shown} />
           </div>
         )}
       </Collapsible.Content>
