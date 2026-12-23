@@ -11,6 +11,7 @@ import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
+import { makeFenceSource } from './make-fence-source.ts';
 import { NO_BACKUPS } from './no-backups.ts';
 import type { NixieBackups } from './open-nixie-backups.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -121,6 +122,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     ...(parts.readCarriedTask === undefined ? {} : { readCarriedTask: parts.readCarriedTask }),
     codeRunner: parts.code ?? null,
     clock: parts.clock,
+    newFence: makeFenceSource(parts.ids),
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
     guestProxies: parts.guestProxies ?? null,

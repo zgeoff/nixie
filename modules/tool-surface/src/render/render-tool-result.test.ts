@@ -1,0 +1,327 @@
+import { expect, test } from 'bun:test';
+import type { ActionID, ActionResult, QuestionID, SendID } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
+import { renderToolResult } from './render-tool-result.ts';
+
+test.each<[string, ActionResult, string, boolean]>([
+  [
+    'done with a value',
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { litres: 2 } },
+    '{"litres":2}',
+    false,
+  ],
+  [
+    'refused',
+    { kind: 'refused', actionID: toTagged<ActionID>('a1'), refusal: { litres: 2 } },
+    '{"litres":2}',
+    false,
+  ],
+  [
+    'asked',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox.',
+    false,
+  ],
+  [
+    'asked with a reason',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: { text: 'pruning cuts what grew', credits: [] },
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because pruning cuts what grew.',
+    false,
+  ],
+  [
+    'denied',
+    {
+      kind: 'denied',
+      actionID: toTagged<ActionID>('a1'),
+      reason: { text: 'no digging after dark', credits: [] },
+    },
+    'This call was refused: no digging after dark',
+    true,
+  ],
+  [
+    'rejected',
+    { kind: 'rejected', actionID: toTagged<ActionID>('a1'), byActorID: 'owner' },
+    'This call was rejected by the owner, so it did not run.',
+    true,
+  ],
+  [
+    'rejected because the user declined the same call earlier in its run',
+    {
+      kind: 'rejected',
+      actionID: toTagged<ActionID>('a1'),
+      byActorID: 'owner',
+      earlierShortID: 'qst_7k2m',
+    },
+    'denied: the user declined this same action earlier in this run (`qst_7k2m`), so it asks nothing more. Do not propose it again.',
+    true,
+  ],
+  [
+    'withdrawn',
+    {
+      kind: 'withdrawn',
+      actionID: toTagged<ActionID>('a1'),
+      by: { kind: 'stop', cause: { type: 'garden.task', id: 't1' } },
+    },
+    'This call was withdrawn before it ran, so it did not run.',
+    true,
+  ],
+  [
+    'withdrawn because what it would use changed',
+    {
+      kind: 'withdrawn',
+      actionID: toTagged<ActionID>('a1'),
+      by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b1' } },
+    },
+    'This call was withdrawn before it ran, so it did not run.',
+    true,
+  ],
+  [
+    'expired',
+    { kind: 'expired', actionID: toTagged<ActionID>('a1'), source: 'policy' },
+    'The owner did not answer in time, so this call did not run.',
+    true,
+  ],
+  [
+    'sending',
+    {
+      kind: 'sending',
+      actionID: toTagged<ActionID>('a1'),
+      sendID: toTagged<SendID>('s1'),
+    },
+    'No answer yet. You get it in a message when it comes, so do not make this call again.',
+    false,
+  ],
+  [
+    'sending, held by a pause',
+    {
+      kind: 'sending',
+      actionID: toTagged<ActionID>('a1'),
+      sendID: toTagged<SendID>('s1'),
+      heldBy: [
+        { subject: { type: 'kernel.all', id: 'everything' }, reason: 'kernel.paused', sinceMs: 1 },
+      ],
+    },
+    'No answer yet, because nixie is paused. You get it in a message when it comes, so do not make this call again.',
+    false,
+  ],
+  [
+    'sent and failed, after an attempt that may have gone',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    },
+    'There will be no further attempts. Whether this went through is unknown. Check before you call it again. The last try ended with:\n<tool-result source="untrusted" fence="f1">\nit got no answer\n</tool-result fence="f1">',
+    true,
+  ],
+  [
+    'sent and failed, too late to start',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+    },
+    'The time to send this had passed, so it was not sent.',
+    true,
+  ],
+  [
+    'sent and done',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+    },
+    'Done.',
+    false,
+  ],
+  [
+    'sent and failed',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'failed', reason: 'the inbox is full' },
+    },
+    'The call failed:\n<tool-result source="untrusted" fence="f1">\nthe inbox is full\n</tool-result fence="f1">',
+    true,
+  ],
+  [
+    'sent and unknown',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'unknown', attempts: 3 },
+    },
+    'Whether this went through is unknown. Check before you call it again.',
+    true,
+  ],
+  [
+    'sent and abandoned',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'abandoned', by: 'owner' },
+    },
+    'There will be no further attempts.',
+    true,
+  ],
+  [
+    'sent and abandoned after an attempt that may have gone',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      outcome: { kind: 'abandoned', by: 'owner', mayHaveGone: true },
+    },
+    'There will be no further attempts. Whether this went through is unknown. Check before you call it again.',
+    true,
+  ],
+  [
+    'invalid',
+    { kind: 'invalid', issues: [{ path: ['plantID'], message: 'Required' }] },
+    'data/plantID Required',
+    true,
+  ],
+  [
+    'unreachable',
+    { kind: 'unreachable', operation: 'garden.dig' },
+    'You may not call garden.dig.',
+    true,
+  ],
+  [
+    'revoked',
+    { kind: 'revoked', cause: { type: 'garden.task', id: 't1' } },
+    'You may no longer make this call, because the work that allowed it has stopped.',
+    true,
+  ],
+  [
+    'failed',
+    { kind: 'failed', actionID: toTagged<ActionID>('a1'), reason: 'the hose burst' },
+    'The call failed: the hose burst',
+    true,
+  ],
+  [
+    'stopped',
+    { kind: 'stopped', hasBegun: false },
+    'nixie is stopping, so the call did not run.',
+    true,
+  ],
+])('it renders a result that is %s', (_, result, text, isError) => {
+  expect(
+    renderToolResult(result, {
+      value: { litres: 2 },
+      names: new Set(['plantID']),
+      sentInput: { plantID: 'plt_3k9a' },
+      inputSchema: { type: 'object', properties: { plantID: { type: 'string' } } },
+      fence: 'f1',
+      isOutside: false,
+      outside: [],
+      wordRuling: () => null,
+    }),
+  ).toStrictEqual({
+    text,
+    isError,
+  });
+});
+
+test('it says only that a result that gave nothing back is done', () => {
+  const rendered = renderToolResult(
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: undefined },
+    {
+      value: undefined,
+      names: new Set(),
+      sentInput: {},
+      inputSchema: {},
+      fence: 'f1',
+      isOutside: false,
+      outside: [],
+      wordRuling: () => null,
+    },
+  );
+
+  expect(rendered).toStrictEqual({ text: 'Done.', isError: false });
+});
+
+test('it fences the value of a result that holds outside text', () => {
+  const rendered = renderToolResult(
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { text: 'Sow in spring' } },
+    {
+      value: { text: 'Sow in spring' },
+      names: new Set(),
+      sentInput: {},
+      inputSchema: {},
+      fence: 'f1',
+      isOutside: true,
+      outside: [],
+      wordRuling: () => null,
+    },
+  );
+
+  expect(rendered).toStrictEqual({
+    text: '<tool-result source="untrusted" fence="f1">\n{"text":"Sow in spring"}\n</tool-result fence="f1">',
+    isError: false,
+  });
+});
+
+test('it refuses a diverged result, which a regular tool use never makes', () => {
+  expect(() =>
+    renderToolResult(
+      { kind: 'diverged', operation: 'garden.dig', once: 'thread-1/call-1' },
+      {
+        value: undefined,
+        names: new Set(),
+        sentInput: {},
+        inputSchema: {},
+        fence: 'f1',
+        isOutside: false,
+        outside: [],
+        wordRuling: () => null,
+      },
+    ),
+  ).toThrow();
+});
+
+test.each<[string, ActionResult, string]>([
+  [
+    'held',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: { text: 'pruning cuts what grew', credits: [] },
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. held: pruning cuts what grew',
+  ],
+  [
+    'denied',
+    {
+      kind: 'denied',
+      actionID: toTagged<ActionID>('a1'),
+      reason: { text: 'no digging after dark', credits: [] },
+    },
+    'denied: no digging after dark',
+  ],
+])('it gives the words for why an action was %s from whoever ruled on it', (_, result, text) => {
+  const rendered = renderToolResult(result, {
+    value: undefined,
+    names: new Set(),
+    sentInput: {},
+    inputSchema: {},
+    fence: 'f1',
+    isOutside: false,
+    outside: [],
+    wordRuling: (reason, ruling) => `${ruling}: ${reason.text}`,
+  });
+
+  expect(rendered.text).toBe(text);
+});

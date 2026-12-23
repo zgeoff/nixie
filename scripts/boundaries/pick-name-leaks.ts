@@ -94,6 +94,27 @@ const exceptions = [
     reason: "the agent runs threads, as the design's table allows",
   },
   {
+    where: 'modules/agent/src',
+    names: ['files'],
+    reason: 'a message and a result carry files, which the agent words for a model',
+  },
+  {
+    where: 'modules/agent/src/words',
+    names: ['time'],
+    reason: 'a time is one field mark, which the agent words in a zone for a model',
+  },
+  {
+    where: 'modules/tool-surface/src',
+    names: ['agent', 'files'],
+    reason:
+      "the tool surface words the agent's tools and each message of a thread, with a line for each file it carries",
+  },
+  {
+    where: 'modules/tool-surface/src/render',
+    names: ['time'],
+    reason: 'a time is one field mark, which the form of a tool words for a model',
+  },
+  {
     where: 'modules/secrets/src/scan/public-rules.generated.ts',
     names: ['agent', 'code', 'memory', 'notebook', 'search', 'time'],
     reason: "they are keywords and values in another project's patterns of public keys",

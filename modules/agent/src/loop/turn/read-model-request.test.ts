@@ -90,7 +90,7 @@ async function setupTest() {
 
       await append(
         LOOP_KINDS.context,
-        { turnID, sources: [], marks: [] },
+        { turnID, sources: [], shownItems: [] },
         { blocks: [{ title: 'Shelves', text: `The shelf of ${turnID} is oak.` }] },
       );
 
@@ -170,7 +170,7 @@ async function setupTest() {
           system: 'You are a helpful assistant.',
           tools: [],
           settings: { recentTokens },
-          timeZone: 'UTC',
+          homeZone: 'UTC',
           ownerName: 'Robin',
         };
 

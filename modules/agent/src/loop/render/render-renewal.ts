@@ -36,7 +36,8 @@ type HistoryMessage = LoopPayload<typeof LOOP_KINDS.renewed>['messages'][number]
 function renderHistoryLine(message: HistoryMessage, frame: InputFrame, record: LoopRecord): string {
   const text = message.text;
   const atMs = message.atMs;
-  const sent = formatMessageTime(atMs, frame.timeZone, record.atMs);
+  const zone = record.zone ?? frame.homeZone;
+  const sent = formatMessageTime(atMs, zone, record.atMs);
 
   if (message.from === 'owner') {
     const device = pickDeviceFacts(message);
@@ -44,7 +45,7 @@ function renderHistoryLine(message: HistoryMessage, frame: InputFrame, record: L
     return frameOwnerMessage({
       ...(message.shortID === undefined ? {} : { id: message.shortID }),
       from: frame.ownerName,
-      sent: formatMessageWhen({ ...device, atMs }, frame.timeZone, record.atMs),
+      sent: formatMessageWhen({ ...device, atMs }, zone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
       isSpoken: message.isSpoken === true,
       text,

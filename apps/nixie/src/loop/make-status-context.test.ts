@@ -22,7 +22,7 @@ function setupTest() {
           text: 'Hi.',
           epoch: 'start',
           given: [],
-          givenMarks: [],
+          givenItems: [],
           contextWindow: 100_000,
           model,
           opening,

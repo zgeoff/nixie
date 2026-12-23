@@ -2,7 +2,7 @@ import type { ActionResult } from '@heynixie/kernel';
 import type { Message, OverLimit } from '@heynixie/threads';
 import { lateResult, text } from '@heynixie/threads';
 import { z } from 'zod';
-import type { ToolHolder, ToolOutcome, ToolUse } from '../../types.ts';
+import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
 import type { AgentSurface } from '../service/types.ts';
 import type { ScriptedSurface } from './build-scripted-surface.ts';
 import type { GardenHooks } from './types.ts';
@@ -21,32 +21,33 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
   const hooks = parts.hooks;
 
   return {
-    readTools: () =>
-      Promise.resolve((holder) => {
-        const scriptedTools = parts.scripted.tools(holder);
-        const useGarden = makeGardenUse(holder, hooks, parts.bedSuffix);
+    forStep: (step) => {
+      const scriptedTools = parts.scripted.forStep(step);
+      const useGarden = makeGardenUse(step, hooks, parts.bedSuffix);
 
-        const useTool = (use: ToolUse) =>
-          parts.scriptedNames.includes(use.name) ? scriptedTools.use(use) : useGarden(use);
+      const useTool = (use: ToolUse) =>
+        parts.scriptedNames.includes(use.name) ? scriptedTools.use(use) : useGarden(use);
 
-        return {
-          specs: async (wired) => {
-            const offered = await holder.capability.listOffered(wired);
-            const scripted = await scriptedTools.specs(wired);
+      return {
+        readTools: async (asked) => {
+          const offered = await step.capability.listOffered(asked.wired);
+          const scripted = await scriptedTools.readTools(asked);
 
-            return [
+          return {
+            loaded: [
               ...offered.map((listing) => ({
                 name: listing.toolName,
                 description: listing.description,
                 inputSchema: {},
               })),
-              ...scripted,
-            ];
-          },
-          use: useTool,
-        };
-      }),
-    wordMessage: async (message, reader) => {
+              ...scripted.loaded,
+            ],
+          };
+        },
+        use: useTool,
+      };
+    },
+    wordMessage: async (_wired, message, reader) => {
       await hooks.reading?.(reader);
 
       return {
@@ -58,7 +59,7 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
           : { messageType: hooks.messageType ?? 'message' }),
         text: wordValue(message, (operation) => reader.findOperation(operation)?.description),
         source: { type: 'threads.message', id: message.id },
-        ...(message.from.kind === 'feature' ? { marks: hooks.marks ?? [] } : {}),
+        ...(message.from.kind === 'feature' ? { shownItems: hooks.shownItems ?? [] } : {}),
       };
     },
   };
@@ -67,12 +68,12 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
 const BED = z.object({ bed: z.string() });
 
 function makeGardenUse(
-  holder: ToolHolder,
+  step: ToolStep,
   hooks: GardenHooks,
   bedSuffix: string,
 ): (use: ToolUse) => Promise<ToolOutcome> {
   return async (use) => {
-    const listing = holder.capability.findListing(use.name);
+    const listing = step.capability.findListing(use.name);
 
     if (listing === null) {
       return {
@@ -88,7 +89,7 @@ function makeGardenUse(
 
     const input = BED.parse(use.input);
 
-    const result = await holder.capability.actByName(listing.operation, {
+    const result = await step.act(use.toolUseID, listing.operation, {
       bed: `${input.bed}${bedSuffix}`,
     });
 

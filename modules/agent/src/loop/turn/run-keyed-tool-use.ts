@@ -1,6 +1,5 @@
 import type { ToolUse } from '../../types.ts';
 import type { ToolUseRef } from '../state/types.ts';
-import { getUseKey } from './get-use-key.ts';
 import { runSkippedToolUse } from './run-skipped-tool-use.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -18,12 +17,11 @@ export async function runKeyedToolUse(run: StepRun, keyed: KeyedUseInput): Promi
   const step = run.thread.step;
   const turnID = keyed.turnID;
   const ref = keyed.ref;
-  const key = getUseKey(run.records, ref.id);
 
   const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
 
   const ended = await runUntilInterrupted(run, turnID, async (interrupted) => ({
-    used: await step.runKeyed(key, keyed.use, interrupted),
+    used: await step.runKeyed(keyed.use, interrupted),
   }));
 
   // The interrupt was recorded first, so the next step ends the tool use with the turn.

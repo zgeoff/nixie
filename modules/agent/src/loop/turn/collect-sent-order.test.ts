@@ -18,7 +18,7 @@ function setupTest() {
           source: { type: 'chat.message', id: eventID },
           sentAtMs: 1,
         }))
-        .with('context', () => ({ ...base, kind: 'context', sources: [], marks: [] }))
+        .with('context', () => ({ ...base, kind: 'context', sources: [], shownItems: [] }))
         .otherwise(() => ({
           ...base,
           kind: 'message',

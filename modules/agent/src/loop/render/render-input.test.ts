@@ -5,7 +5,7 @@ import { renderInput } from './render-input.ts';
 type InputRecord = Extract<LoopRecord, { kind: 'input' }>;
 
 function setupTest() {
-  const frame = { timeZone: 'Australia/Sydney', ownerName: 'Robin' };
+  const frame = { homeZone: 'Australia/Sydney', ownerName: 'Robin' };
   const atMs = Date.parse('2026-10-13T04:00:00Z');
 
   const message: InputRecord = {
@@ -122,4 +122,18 @@ test.each([
   const ctx = setupTest();
 
   expect(renderInput(ctx.message, row.opened, ctx.frame)).toBe(row.text);
+});
+
+test('it words the time in the zone that the message was kept in', () => {
+  const ctx = setupTest();
+
+  const rendered = renderInput(
+    { ...ctx.message, zone: 'Asia/Tokyo' },
+    { kind: 'present', payload: { text: 'Book the dentist.', from: 'owner' } },
+    ctx.frame,
+  );
+
+  expect(rendered).toBe(
+    '<owner-message from="Robin" sent="Tue 13 Oct, 12:05, Tokyo">\nBook the dentist.\n</owner-message>',
+  );
 });

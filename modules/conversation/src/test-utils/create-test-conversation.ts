@@ -1,4 +1,4 @@
-import { agent } from '@heynixie/agent';
+import { agent, createModelWords } from '@heynixie/agent';
 import type { ThreadMessage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
@@ -63,12 +63,11 @@ export function createTestConversation(options: TestConversationOptions) {
     harness: () => scripted.provider,
     readModel: () => Promise.resolve(modelRead),
     buildSurface: () => ({
-      readTools: () =>
-        Promise.resolve(() => ({
-          specs: () => Promise.resolve([]),
-          use: useNoTool,
-        })),
-      wordMessage: (message) =>
+      forStep: () => ({
+        readTools: () => Promise.resolve({ loaded: [] }),
+        use: useNoTool,
+      }),
+      wordMessage: (_wired, message) =>
         Promise.resolve({
           messageID: message.id,
           atMs: message.atMs,
@@ -78,7 +77,9 @@ export function createTestConversation(options: TestConversationOptions) {
         }),
     }),
     readContext: () => Promise.resolve([]),
-    zone,
+    words: createModelWords({ readZone, files: null }),
+    newFence: () => 'c0ffee123456',
+    homeZone: zone,
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,

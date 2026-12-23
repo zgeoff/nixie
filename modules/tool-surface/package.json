@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/tool-surface",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the assistant's tools: the operations a thread may use as tools for a model, and the words for what became of each tool use and for each message",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

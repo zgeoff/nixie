@@ -15,7 +15,7 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
     {
       kind: 'input',
@@ -29,7 +29,7 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
   ],
   [
@@ -54,12 +54,17 @@ test.each([
   [
     'agent.context',
     { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }] },
-    { kind: 'context', turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], marks: [] },
+    {
+      kind: 'context',
+      turnID: 't-1',
+      sources: [{ type: 'notes.note', id: 'n-1' }],
+      shownItems: [],
+    },
   ],
   [
     'agent.context',
-    { turnID: 't-1', sources: [], marks: null },
-    { kind: 'context', turnID: 't-1', sources: [], marks: [] },
+    { turnID: 't-1', sources: [], shownItems: null },
+    { kind: 'context', turnID: 't-1', sources: [], shownItems: [] },
   ],
   [
     'agent.opened',
@@ -130,7 +135,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       private: true,
       untraced: true,
       endsTurn: true,
@@ -142,7 +147,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       isPrivate: true,
       isUntraced: true,
       endsTurn: true,
@@ -158,7 +163,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'done',
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -289,4 +294,23 @@ test("it refuses a kind that is no transcript's event", () => {
   expect(() => parseLoopClear({ kind: 'agent.slept', atMs: 1000, clear: {} })).toThrow(
     'agent.slept is not a transcript event kind',
   );
+});
+
+test.each([
+  ['agent.input', { turnID: 't-1', wake: true, key: 'idle:1' }],
+  [
+    'agent.input',
+    { turnID: 't-1', messageID: 'm-1', source: { type: 'threads.message', id: 'm-1' } },
+  ],
+  ['agent.context', { turnID: 't-1', sources: [] }],
+  ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }],
+  ['agent.heads-up', { turnID: 't-1' }],
+  ['agent.compacted', {}],
+  ['agent.renewed', { reason: 'forget', sources: [] }],
+  ['agent.news', { turnID: 't-1', version: 'v-1', persona: 'p-1' }],
+  ['agent.task-state', { turnID: 't-1' }],
+])('it reads the zone that %s was written in', (kind, clear) => {
+  const record = parseLoopClear({ kind, atMs: 1000, clear: { ...clear, zone: 'Asia/Tokyo' } });
+
+  expect(record.zone).toBe('Asia/Tokyo');
 });

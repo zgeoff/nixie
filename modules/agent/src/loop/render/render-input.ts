@@ -10,7 +10,8 @@ import { frameSystemMessage } from './frame-system-message.ts';
 import { toBlockID } from './to-block-id.ts';
 
 export interface InputFrame {
-  readonly timeZone: string;
+  // The zone of a record that names none of its own.
+  readonly homeZone: string;
   readonly ownerName: string;
 }
 
@@ -38,6 +39,8 @@ export function renderInput(
     return text;
   }
 
+  const zone = record.zone ?? frame.homeZone;
+
   const gaps = {
     ...(record.sinceTurnMs === undefined ? {} : { sinceTurnMs: record.sinceTurnMs }),
     ...(record.sinceOwnerMs === undefined ? {} : { sinceOwnerMs: record.sinceOwnerMs }),
@@ -50,7 +53,7 @@ export function renderInput(
     return frameOwnerMessage({
       ...(record.shortID === undefined ? {} : { id: record.shortID }),
       from: frame.ownerName,
-      sent: formatMessageWhen(when, frame.timeZone, record.atMs),
+      sent: formatMessageWhen(when, zone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
       gaps,
       text,
@@ -60,7 +63,7 @@ export function renderInput(
   return frameSystemMessage({
     type: record.messageType ?? 'message',
     blockID: toBlockID(record.eventID),
-    at: formatMessageTime(record.sentAtMs, frame.timeZone, record.atMs),
+    at: formatMessageTime(record.sentAtMs, zone, record.atMs),
     gaps,
     body: text,
   });

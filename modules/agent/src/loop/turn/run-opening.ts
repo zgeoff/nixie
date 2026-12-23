@@ -42,7 +42,7 @@ export async function runOpening(
 
     // The prompt may name what the thread works for, such as by its name, so forgetting that erases the
     // prompt too.
-    const named = run.thread.capability.cause.filter(
+    const named = run.thread.cause.filter(
       (subject) => subject.id !== threadID && subject.id !== run.thread.scopeID,
     );
 
@@ -51,6 +51,7 @@ export async function runOpening(
         reason,
         digest: buildDefinitionsDigest(tx, definitions),
         model: model.model,
+        zone: run.runtime.timeZone,
       },
       payload: {
         system: definitions.system,
@@ -68,7 +69,12 @@ export async function runOpening(
     });
 
     if (given.length > 0 || context.inputs.length > 0) {
-      await writeContext(tx, { threadID, turnID, blocks: given });
+      await writeContext(tx, {
+        threadID,
+        turnID,
+        blocks: given,
+        zone: run.runtime.timeZone,
+      });
     }
   });
 

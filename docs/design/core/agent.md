@@ -83,11 +83,12 @@ type ModelEvent = /* …existing */ { kind: 'failed'; /* …existing */ retryAtM
 ```text
 clear part of each event, each field optional
   agent.input            zone, and the fields in agent-pictures.md
+  agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.turn-started     choice, the whole ModelChoice
-  agent.tool-use-ended   zone, actionID, loads (the names of the tools it loaded)
+  agent.tool-use-ended   actionID, loads (the names of the tools it loaded)
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
-  agent.compacted        cause 'threshold' | 'overflow', tokensBefore, tokensAfter
+  agent.compacted        zone, cause 'threshold' | 'overflow', tokensBefore, tokensAfter
 sealed part
   agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
   agent.tool-use-ended   changed
@@ -168,6 +169,7 @@ interface SurfaceHost {
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
   newFence: () => string;
+  read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
 }
 
 interface ModelWords {
@@ -197,6 +199,7 @@ interface AgentOptions<Profile> {
   // …existing fields. zone goes, because words read it
   words: ModelWords;
   newFence: () => string; // for SurfaceHost
+  homeZone: string; // from the settings, for a record with no zone
 }
 
 interface AgentService {
@@ -207,7 +210,8 @@ interface AgentService {
     message: Pick<Message, 'type' | 'value' | 'atMs'>,
     threadID: string,
   ) => Promise<string | null>;
-  wordForUser: (wired: WiredRead, message: Message) => Promise<string | null>; // for your own pages
+  // For your own pages. The words are those that the model of the thread `threadID` reads.
+  wordForUser: (wired: WiredRead, message: Message, threadID: string) => Promise<string | null>;
 }
 ```
 
@@ -314,8 +318,9 @@ so each open transcript is followed by a new one, once.
 
 ### Words
 
-- Each record keeps the zone it was written in, and every request words the record's times in that
-  zone. A changed zone changes only the next words, and opens no transcript.
+- When a request shows a record's time, the record keeps the zone it was written in, and every
+  request shows the time in that zone. The end of a tool use keeps no zone, because its text is
+  already worded. A changed zone changes only the next words, and opens no transcript.
 - A step reads the zone once and passes it to every tool use.
 - The agent binds the host's short IDs as it starts. A call of `ModelWords` before that throws.
 - The agent declares `ThreadFiles` itself, and finds files, IDs and times in a value with the
