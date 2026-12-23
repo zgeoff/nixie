@@ -167,6 +167,17 @@ test("it writes into a folder whose name only starts with the web folder's", asy
   });
 });
 
+test('it writes to the folder that the checks looked in when a link leads there', async () => {
+  const ctx = setupTest({ kind: 'written', remove: () => {} });
+
+  mkdirSync(join(ctx.folder, 'exports'));
+  symlinkSync(join(ctx.folder, 'exports'), join(ctx.folder, 'linked'));
+
+  await ctx.write(join(ctx.folder, 'linked', 'log.db'));
+
+  expect(ctx.writtenPaths).toStrictEqual([join(ctx.folder, 'exports', 'log.db')]);
+});
+
 test('it says which path exists, and what a leftover partial file is', async () => {
   const ctx = setupTest({ kind: 'path-exists', path: '/exports/log.db.partial' });
 

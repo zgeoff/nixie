@@ -42,14 +42,6 @@ export { createStoreCheck } from './checks/create-store-check.ts';
 export { openWriterLock, type HeldWriterLock, type WriterLock } from './open-writer-lock.ts';
 export { sqliteWorkerEntry } from './sqlite/sqlite-worker-entry.ts';
 export { restoreStoreCopy, type RestoreRequest } from './restore-store-copy.ts';
-
-export {
-  makeExportFileWriter,
-  type ExportFileRefusal,
-  type ExportPlaces,
-  type ExportWritten,
-} from './export-file/make-export-file-writer.ts';
-
-export type { ExportFileRequest, ExportFileResult } from './export-file/write-export-file.ts';
+export { makeExportFileWriter, type ExportPlaces } from './export-file/make-export-file-writer.ts';
 export type { StoreFiles } from './opening/types.ts';
 export { COPY_FILES, writeStoreCopy, type StoreCopyRequest } from './write-store-copy.ts';

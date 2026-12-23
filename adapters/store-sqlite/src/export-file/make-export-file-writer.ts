@@ -13,12 +13,12 @@ export interface ExportPlaces {
   readonly webDir: string | null;
 }
 
-export interface ExportFileRefusal {
+interface ExportFileRefusal {
   readonly reason: 'not-absolute' | 'path-exists' | 'no-parent' | 'path-reserved' | 'unwritable';
   readonly detail: string;
 }
 
-export type ExportWritten =
+type ExportWritten =
   | Extract<ExportFileResult, { readonly kind: 'written' }>
   | { readonly kind: 'refused'; readonly refusal: ExportFileRefusal };
 
@@ -30,20 +30,20 @@ export function makeExportFileWriter(
   writeFile: (file: ExportFileRequest) => Promise<ExportFileResult> = writeExportFile,
 ): (file: ExportFileRequest) => Promise<ExportWritten> {
   return async (file) => {
-    const refusal = readPathRefusal(file.path, places);
+    const target = readTarget(file.path, places);
 
-    if (refusal !== null) {
-      return { kind: 'refused', refusal };
+    if (target.kind === 'refused') {
+      return target;
     }
 
-    const written = await writeFile(file);
+    const written = await writeFile({ ...file, path: target.realPath });
 
     return match(written)
       .returnType<ExportWritten>()
       .with({ kind: 'written' }, (whole) => whole)
       .with({ kind: 'path-exists' }, (taken) => ({
         kind: 'refused',
-        refusal: { reason: 'path-exists', detail: formatTaken(file.path, taken.path) },
+        refusal: { reason: 'path-exists', detail: formatTaken(target.realPath, taken.path) },
       }))
       .with({ kind: 'unwritable' }, (unwritable) => ({
         kind: 'refused',
@@ -56,11 +56,21 @@ export function makeExportFileWriter(
   };
 }
 
-function readPathRefusal(path: string, places: ExportPlaces): ExportFileRefusal | null {
+type ExportTarget =
+  | { readonly kind: 'refused'; readonly refusal: ExportFileRefusal }
+
+  // The path that was checked, with no link left in its folder, so the file goes where the checks
+  // looked.
+  | { readonly kind: 'allowed'; readonly realPath: string };
+
+function readTarget(path: string, places: ExportPlaces): ExportTarget {
   if (resolve(path) !== path) {
     return {
-      reason: 'not-absolute',
-      detail: `${path} is not an absolute path; name the file by its absolute path`,
+      kind: 'refused',
+      refusal: {
+        reason: 'not-absolute',
+        detail: `${path} is not an absolute path; name the file by its absolute path`,
+      },
     };
   }
 
@@ -68,8 +78,11 @@ function readPathRefusal(path: string, places: ExportPlaces): ExportFileRefusal 
 
   if (!existsSync(folder)) {
     return {
-      reason: 'no-parent',
-      detail: `${folder} does not exist; make it first, or name a file in a folder that does`,
+      kind: 'refused',
+      refusal: {
+        reason: 'no-parent',
+        detail: `${folder} does not exist; make it first, or name a file in a folder that does`,
+      },
     };
   }
 
@@ -78,19 +91,25 @@ function readPathRefusal(path: string, places: ExportPlaces): ExportFileRefusal 
 
   if (webDir !== null && existsSync(webDir) && isInside(realPath, realpathSync(webDir))) {
     return {
-      reason: 'path-reserved',
-      detail: `${path} is in ${webDir}, which nixie can serve with no sign-in. Name a file outside it`,
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is in ${webDir}, which nixie can serve with no sign-in. Name a file outside it`,
+      },
     };
   }
 
   if (isReservedPath(realPath, readStoreNames(places.dataPath))) {
     return {
-      reason: 'path-reserved',
-      detail: `${path} is a name nixie keeps for itself; name another file`,
+      kind: 'refused',
+      refusal: {
+        reason: 'path-reserved',
+        detail: `${path} is a name nixie keeps for itself; name another file`,
+      },
     };
   }
 
-  return null;
+  return { kind: 'allowed', realPath };
 }
 
 // SQLite would read a file at the first three as its own part of the store. The store's writer lock is
