@@ -381,7 +381,9 @@ const chunkBytes = 1024 * 1024;
 // An argument of an exec is text, so a path goes as its escaped bytes and the shell builds it again.
 // The x keeps a newline at the end of the name.
 const readPathScript = `path=$(printf %bx "$1"); path=\${path%x}; `;
-const readChunkScript = `${readPathScript}dd if="$path" bs=1048576 skip="$2" count=1 status=none`;
+
+// The shell opens the file, because the dd of uutils refuses an argument that is not UTF-8.
+const readChunkScript = `${readPathScript}dd bs=1048576 skip="$2" count=1 status=none < "$path"`;
 
 // The mode goes on with the last piece, because a file whose mode forbids writing takes no more.
 const startFileScript = `${readPathScript}cat > "$path" && { [ -z "$2" ] || chmod -- "$2" "$path"; }`;
