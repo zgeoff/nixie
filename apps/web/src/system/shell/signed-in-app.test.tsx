@@ -1,5 +1,7 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import type { AnyRoute } from '@tanstack/react-router';
+import { createRoute } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
@@ -324,4 +326,181 @@ test('it clears the page once when nixie refuses the session on several calls', 
   await rendered.findByRole('heading', { name: 'Approvals' });
 
   expect(onSignedOut.mock.calls).toStrictEqual([[expect.any(String)]]);
+});
+
+test.each([
+  { page: 'Garden', heading: 'What grows now' },
+  { page: 'Shed', heading: 'Every tool you own' },
+  { page: 'Weather', heading: 'Rain this week' },
+])('it shows the page $page of a distribution that lists three modules of its own', async (row) => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => <h1>What grows now</h1>,
+      }),
+    ],
+  };
+
+  const shed: WebModule = {
+    name: 'shed',
+    nav: [{ label: 'Shed', to: '/shed' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/shed',
+        component: () => <h1>Every tool you own</h1>,
+      }),
+    ],
+  };
+
+  const weather: WebModule = {
+    name: 'weather',
+    nav: [{ label: 'Weather', to: '/weather' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/weather',
+        component: () => <h1>Rain this week</h1>,
+      }),
+    ],
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden, shed, weather]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: row.page });
+
+  await user.click(link);
+
+  await expect(rendered.findByRole('heading', { name: row.heading })).resolves.toBeInTheDocument();
+});
+
+test('it says at the address of a page the session cannot use that it has no such page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = { name: 'garden', nav: [{ label: 'Old link', to: '/orchard' }] };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Old link' });
+
+  await user.click(link);
+
+  await expect(
+    rendered.findByText('This browser has no page at this address.', { exact: false }),
+  ).resolves.toBeInTheDocument();
+});
+
+test('it keeps the bar working when a module throws while it draws its page', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => {
+          throw new Error('the hose came off');
+        },
+      }),
+    ],
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Garden' });
+
+  await user.click(link);
+  await rendered.findByText('This page stopped working', { exact: false });
+  await user.click(rendered.getByRole('link', { name: 'Approvals' }));
+
+  await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
+});
+
+test('it keeps every other page working when the provider of a module throws', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [] },
+  });
+
+  const garden: WebModule = {
+    name: 'garden',
+    Provider: () => {
+      throw new Error('the hose came off');
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+
+  await expect(rendered.findByRole('heading', { name: 'Approvals' })).resolves.toBeInTheDocument();
 });

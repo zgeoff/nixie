@@ -2,7 +2,7 @@ import type { JsonValue, SubjectRef } from '../../core-tier/types.ts';
 import type {
   Actor,
   Effect,
-  Impact,
+  JudgedImpact,
   Listing,
   Presence,
   QuestionID,
@@ -39,7 +39,7 @@ export interface PolicyInput {
 
   // The input fields the operation marks as content, or null when it marks none.
   readonly contentArgs: readonly string[] | null;
-  readonly impact: Impact;
+  readonly impact: JudgedImpact;
   readonly effects: readonly Effect[];
   readonly cause: readonly SubjectRef[];
   readonly presence: Presence | null;

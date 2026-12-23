@@ -9,6 +9,7 @@ import { nameConversationSubject } from './name-conversation-subject.ts';
 export const conversationModule: WebModule = {
   name: 'conversation',
   nav: [{ label: 'Conversation', to: '/', exact: true }],
+  needs: ['conversation.read'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/', component: Conversation }),
   ],

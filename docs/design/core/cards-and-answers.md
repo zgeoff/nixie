@@ -236,7 +236,7 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
 - The first answer that commits counts. Any other gets `closed`, with what became of the action.
 - Several cards answered at once are several calls to `kernel.answer`. A stale one undoes no other.
 - The proof of a tap covers the whole input of `kernel.answer`, so it covers the card's version, the
-  choice and the edits. The version covers the lines that name contacts.
+  choice and the edits. The version covers every contact, the ones that get no line too.
 - The policy judges an answer in the write that holds it too, with the same `cause` and presence.
 - A held answer keeps its tap, and a later one replaces it whole, edits included. When it runs, the
   policy judges it with the time you answered. When the passkey has ended since, the card opens

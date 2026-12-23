@@ -2,17 +2,19 @@ import type { AnyOperation } from '../types.ts';
 import { defaultLaneSize } from './constants.ts';
 import type { LaneUse } from './decide/collect-starts.ts';
 
-// The lane the send goes out in. One that can't be worked out takes the lane of a send that names
-// none, so the send still goes.
+// The lane the send goes out in. One that names none goes with the feature's other sends to the same
+// service, so a silent service holds up no other. One that can't be worked out does too.
 export function resolveLane(
   send: Pick<NonNullable<AnyOperation['send']>, 'lane'> | undefined,
   feature: string,
   intent: { readonly value: unknown } | null,
+  firstContact: string | null,
 ): LaneUse {
-  const own: LaneUse = { lane: JSON.stringify(['feature', feature]), atOnce: defaultLaneSize };
+  const own = firstContact === null ? ['feature', feature] : ['contact', feature, firstContact];
+  const usual: LaneUse = { lane: JSON.stringify(own), atOnce: defaultLaneSize };
 
   if (send?.lane === undefined || intent === null) {
-    return own;
+    return usual;
   }
 
   try {
@@ -29,6 +31,6 @@ export function resolveLane(
       atOnce: lane.atOnce >= 1 ? lane.atOnce : 1,
     };
   } catch {
-    return own;
+    return usual;
   }
 }
