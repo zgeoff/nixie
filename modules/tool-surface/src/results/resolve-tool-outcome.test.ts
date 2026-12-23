@@ -7,6 +7,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createWordingFaults } from '../create-wording-faults.ts';
+import { createToolWords } from '../list/create-tool-words.ts';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';
 
 async function setupTest() {
@@ -58,6 +59,7 @@ async function setupTest() {
       {
         host,
         faults,
+        tools: createToolWords({ findOperation: () => null }, { log: () => {} }),
         options: {
           startsLoaded: 'all',
           threadNames: () => Promise.reject(new Error('a result names no thread')),

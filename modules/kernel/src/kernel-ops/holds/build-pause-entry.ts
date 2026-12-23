@@ -8,8 +8,8 @@ import { describeUnknownSubject, readSubjectRefusal } from './read-subject-refus
 
 const DESCRIPTION = [
   'Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed.',
-  'Messages still arrive, the conversation still answers, and what has begun ends on its own.',
-  'Name one subject, such as a thread, to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.',
+  'Messages still arrive, and what has begun ends on its own.',
+  'Name one subject to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.',
 ].join(' ');
 
 export function buildPauseEntry(kit: KernelOpsKit): KernelOperationEntry {

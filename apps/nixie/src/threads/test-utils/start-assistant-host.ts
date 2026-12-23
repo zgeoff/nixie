@@ -25,6 +25,7 @@ import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import { makeFenceSource } from '../../start/make-fence-source.ts';
@@ -231,6 +232,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       buildSurface: (host) =>
         createToolSurface(host, {
           startsLoaded: 'all',
+          tools: TOOL_WORDING,
           threadNames: async (wired, threadID) => {
             const taskName = await tasks.readTaskName(wired, threadID);
 

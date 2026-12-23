@@ -23,7 +23,7 @@ export async function runToolUse(
 ): Promise<ToolOutcome> {
   const host = parts.host;
   const options = parts.options;
-  const found = step.capability.findListing(use.name);
+  const found = parts.tools.findTool(step.capability, use.name);
 
   if (found === null) {
     return buildInvalidOutcome(`You have no tool named ${use.name}.`);

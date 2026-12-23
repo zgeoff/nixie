@@ -11,6 +11,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createToolSurface } from './create-tool-surface.ts';
 import { createWordingFaults } from './create-wording-faults.ts';
+import { createToolWords } from './list/create-tool-words.ts';
 import { resolveToolOutcome } from './results/resolve-tool-outcome.ts';
 import type { ToolSurfaceOptions } from './types.ts';
 
@@ -371,6 +372,7 @@ async function setupTest() {
         host: surfaceHost,
         options: surfaceOptions,
         faults: createWordingFaults(surfaceOptions.log),
+        tools: createToolWords(surfaceHost, surfaceOptions),
       },
       {
         key: 'late',

@@ -66,6 +66,7 @@ export function createFixedTools(parts: SurfaceParts, step: ToolStep): ToolSurfa
       return { loaded: [...buildToolSpecs(parts, loaded), ...ownTools] };
     },
     use: useTool,
+    findOperation: (name) => parts.tools.findTool(step.capability, name)?.operation ?? null,
   };
 }
 

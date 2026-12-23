@@ -66,6 +66,7 @@ export function createTestConversation(options: TestConversationOptions) {
       forStep: () => ({
         readTools: () => Promise.resolve({ loaded: [] }),
         use: useNoTool,
+        findOperation: () => null,
       }),
       wordMessage: (_wired, message) =>
         Promise.resolve({

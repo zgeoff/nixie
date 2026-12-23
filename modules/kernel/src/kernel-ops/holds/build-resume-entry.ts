@@ -8,7 +8,7 @@ import { describeUnknownSubject, readSubjectRefusal } from './read-subject-refus
 
 const DESCRIPTION = [
   'Resumes nixie after a pause or a restore, and runs each approval that waited for it.',
-  'Name one subject, such as a thread, to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.',
+  'Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.',
 ].join(' ');
 
 export function buildResumeEntry(kit: KernelOpsKit): KernelOperationEntry {

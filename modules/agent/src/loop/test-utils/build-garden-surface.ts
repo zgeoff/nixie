@@ -45,6 +45,7 @@ export function buildGardenSurface(parts: GardenSurfaceParts): AgentSurface {
           };
         },
         use: useTool,
+        findOperation: (name) => step.capability.findListing(name)?.operation ?? null,
       };
     },
     wordMessage: async (_wired, message, reader) => {

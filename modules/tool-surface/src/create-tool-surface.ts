@@ -2,6 +2,7 @@ import type { AssistantTools, SurfaceHost, ToolStep, ToolSurface, ToolUse } from
 import { createWordingFaults } from './create-wording-faults.ts';
 import { createFixedTools } from './fixed-list/create-fixed-tools.ts';
 import { buildToolSpecs } from './list/build-tool-specs.ts';
+import { createToolWords } from './list/create-tool-words.ts';
 import { readOffered } from './list/read-offered.ts';
 import { makeMessageWording } from './messages/make-message-wording.ts';
 import { runToolUse } from './results/run-tool-use.ts';
@@ -20,7 +21,12 @@ export function createToolSurface(host: SurfaceHost, options: ToolSurfaceOptions
     );
   }
 
-  const parts: SurfaceParts = { host, options, faults: createWordingFaults(options.log) };
+  const parts: SurfaceParts = {
+    host,
+    options,
+    faults: createWordingFaults(options.log),
+    tools: createToolWords(host, options),
+  };
 
   return {
     forStep: (step, stepOptions) =>
@@ -55,5 +61,6 @@ function createStepTools(parts: SurfaceParts, step: ToolStep): ToolSurface {
       };
     },
     use: useTool,
+    findOperation: (name) => parts.tools.findTool(step.capability, name)?.operation ?? null,
   };
 }

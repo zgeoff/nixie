@@ -5,6 +5,7 @@ import type { InvalidInput } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { createWordingFaults } from '../create-wording-faults.ts';
+import { createToolWords } from '../list/create-tool-words.ts';
 import type { SurfaceParts } from '../types.ts';
 import { runToolUse } from './run-tool-use.ts';
 
@@ -45,6 +46,7 @@ function setupTest() {
       const parts: SurfaceParts = {
         host: createSurfaceHost({ host: testHost.host, zone: 'Australia/Sydney' }),
         faults: createWordingFaults(() => {}),
+        tools: createToolWords({ findOperation: () => null }, { log: () => {} }),
         options: {
           startsLoaded: 'all',
           threadNames: () => Promise.reject(new Error('a tool use names no thread')),
