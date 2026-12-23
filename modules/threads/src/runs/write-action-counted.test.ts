@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { buildMarket, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScripts, buildYard } from '../test-utils/index.ts';
@@ -51,7 +52,7 @@ async function setupTest() {
 
   // The names in the bench's column, which a test may change.
   const table: { bench: readonly string[] } = {
-    bench: ['yard.plant', 'yard.dig', 'what market brings'],
+    bench: ['yard.plant', 'yard.dig', 'yard.fetch', 'what market brings'],
   };
 
   const createParts = () => {
@@ -89,7 +90,12 @@ async function setupTest() {
           ? Promise.reject(new Error('the spade broke'))
           : Promise.resolve(`dug ${bed}`);
       },
-      fetch: (page) => Promise.resolve(page),
+
+      // The service has no such page, so the send fails and nothing was sent.
+      fetch: (page) =>
+        page === 'gone'
+          ? Promise.reject(new SendRefusedError('no such page'))
+          : Promise.resolve(page),
       plant: (seed) => {
         hooks.onPlant();
         planted.push(seed);
@@ -238,6 +244,22 @@ test('it counts no call that came back with an error, or that the rules denied',
   await ctx.settle();
 
   expect(ctx.results).toStrictEqual(['failed', 'denied', 'done', 'over-limit yard.dig 1']);
+});
+
+test('it counts no call whose send failed while the step waited for it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = [
+    ['a', 'yard.fetch', { page: 'gone' }],
+    ['b', 'yard.fetch', { page: 'ferns' }],
+    ['c', 'yard.fetch', { page: 'moss' }],
+  ];
+
+  await ctx.start({ maxActions: { 'yard.fetch': 1 } });
+  await ctx.wake('job');
+  await ctx.settle();
+
+  expect(ctx.results).toStrictEqual(['sent', 'done', 'over-limit yard.fetch 1']);
 });
 
 test('it counts a call that waits for the user', async () => {
