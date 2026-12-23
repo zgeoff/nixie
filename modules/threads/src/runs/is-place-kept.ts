@@ -33,7 +33,7 @@ export function isPlaceKept(ended: EndedAction): boolean {
     .exhaustive();
 }
 
-// An abandoned send doesn't say whether the user was asked first, so it keeps its place.
+// An abandoned send may be one the user was asked about, so it keeps its place.
 function isSentPlaceKept(outcome: SentOutcome | undefined): boolean {
   return match(outcome)
     .returnType<boolean>()
