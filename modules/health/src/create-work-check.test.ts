@@ -8,7 +8,7 @@ function setupTest() {
   return {
     readReport: (status: Partial<Status>) => {
       const check = createWorkCheck(() =>
-        Promise.resolve({ holds: [], failing: [], leftOut: [], ...status }),
+        Promise.resolve({ holds: [], failing: [], leftOut: [], refusedPlaces: [], ...status }),
       );
 
       return check.check(new AbortController().signal);
@@ -38,6 +38,22 @@ test('it names each worker that keeps failing once, and never why', async () => 
   expect(report).toStrictEqual({
     isReady: false,
     reason: 'this work keeps failing: mail.poll, kernel.sends',
+  });
+});
+
+test('it stays ready, with a note, while the rules keep work from a place', async () => {
+  const ctx = setupTest();
+
+  const report = await ctx.readReport({
+    refusedPlaces: [
+      { work: 'mail.poll', origin: 'https://a.example', reason: 'denied', sinceMs: 1000 },
+      { work: 'mail.poll', origin: 'https://b.example', reason: 'denied', sinceMs: 1000 },
+    ],
+  });
+
+  expect(report).toStrictEqual({
+    isReady: true,
+    note: 'your rules keep this work from a place: mail.poll',
   });
 });
 
