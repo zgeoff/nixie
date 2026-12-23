@@ -17,6 +17,8 @@
 - [Search](architecture/search.md): what a feature finds, when, and what a start does.
 - [Sandboxes](architecture/sandboxes.md): a sandbox's life, a host that goes away, and the move to a
   new image.
+- [A sandbox's network](architecture/sandbox-network.md): what a sandbox is opened for, and the
+  proxies that one on the public web leaves through.
 - [The transcript comparison](architecture/transcript-comparison.md): how nixie's requests to the
   model are checked against v1's, and how to list an accepted difference.
 

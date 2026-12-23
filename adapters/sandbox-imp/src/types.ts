@@ -20,9 +20,6 @@ interface ImpExecOptions {
   readonly killGraceMs: number;
 }
 
-// What an imp reaches: nothing, or the internet with the host's own addresses refused.
-export type ImpPolicyMode = 'none' | 'public';
-
 interface ImpCreateInput {
   readonly name: string;
   readonly image: string;
@@ -30,7 +27,6 @@ interface ImpCreateInput {
   readonly memoryMib: number;
   readonly diskMib: number;
   readonly labels: Readonly<Record<string, string>>;
-  readonly policy: ImpPolicyMode;
 }
 
 type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
@@ -61,14 +57,11 @@ export interface ImpForward {
   readonly stop: () => void;
 }
 
-export interface ImpFeatures {
+interface ImpFeatures {
   readonly hasBackupOptOut: boolean;
 
   // whether impd holds an imp with no network policy to no network at all
   readonly isEgressEnforced: boolean;
-
-  // whether impd can give an imp the internet and refuse it the host's own addresses
-  readonly hasPublicEgress: boolean;
 }
 
 interface ImpImage {

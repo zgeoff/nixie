@@ -3,6 +3,7 @@ import type { FileStorage } from '@heynixie/files';
 import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { Network } from '@heynixie/network';
+import type { GuestProxies } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { withSecrets } from '@heynixie/secrets';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -77,6 +78,9 @@ export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // be listed need.
   readonly network?: Network;
 
+  // What a sandbox on the public web leaves through. Left out, no kind of sandbox may reach it.
+  readonly guestProxies?: GuestProxies;
+
   // What the export of the whole log reads and writes through. Left out, the export fails, as on
   // install and a plan built only to be listed.
   readonly logExport?: LogExportPorts;
@@ -110,6 +114,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     clock: parts.clock,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
+    guestProxies: parts.guestProxies ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
     readerTokenDigests: parts.readerTokenDigests ?? [],
     logExport: parts.logExport ?? null,

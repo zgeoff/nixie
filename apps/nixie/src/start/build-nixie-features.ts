@@ -10,7 +10,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
-import type { PersistentKind } from '@heynixie/sandboxes';
+import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
@@ -20,6 +20,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
+import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
@@ -60,6 +61,10 @@ export interface NixieFeatureOptions extends Omit<
 
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
+
+  // What a sandbox on the public web leaves through. null for install and a plan that is only listed,
+  // which open no sandbox.
+  readonly guestProxies: GuestProxies | null;
 
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
@@ -130,6 +135,7 @@ const NO_MODEL: NixieFeatureOptions = {
   clock: systemClock,
   outage: null,
   fileStorage: null,
+  guestProxies: null,
   mountedSecrets: new Set(),
   readerTokenDigests: [],
   logExport: null,
@@ -283,11 +289,12 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
-  const own = buildNixieServices(
-    options.zone(),
-    pickSandboxRuntime(options),
-    sandboxLog.logSandboxFailure,
-  );
+  const own = buildNixieServices(options.zone(), {
+    runtime: pickSandboxRuntime(options),
+    guestProxies: options.guestProxies,
+    scan: makeGuestScan(vault.scanText),
+    onFailure: sandboxLog.logSandboxFailure,
+  });
 
   const ports = createKernelPorts();
 

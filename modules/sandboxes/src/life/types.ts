@@ -1,5 +1,5 @@
 import type { Clock, Log } from '@heynixie/kernel';
-import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
+import type { AnswerGuest, Guest, RuntimeSpec, SandboxRuntime } from '@heynixie/sandbox';
 import type { NewSandbox } from '../state/write-notes.ts';
 import type { SandboxFailure, SandboxRow } from '../types.ts';
 import type { ImageTakes } from './create-image-takes.ts';
@@ -20,7 +20,26 @@ interface SandboxNotes {
 }
 
 // What a sandbox's life asks of the runtime.
-export type LifeRuntime = Omit<SandboxRuntime, 'networks'>;
+export interface LifeRuntime extends Omit<SandboxRuntime, 'networks' | 'create' | 'open'> {
+  // The kind is <owner>.<name>, such as press.run.
+  readonly create: (
+    id: string,
+    spec: RuntimeSpec,
+    answer: AnswerGuest | null,
+    kind: string,
+  ) => Promise<Guest>;
+
+  // Null when the runtime holds no such sandbox.
+  readonly open: (
+    id: string,
+    spec: RuntimeSpec,
+    answer: AnswerGuest | null,
+    kind: string,
+  ) => Promise<Guest | null>;
+
+  // Ends the sandbox's way out at once, ahead of a sleep or a destroy that can take long.
+  readonly cutOff: (id: string) => void;
+}
 
 export interface SandboxLife {
   readonly runtime: LifeRuntime;

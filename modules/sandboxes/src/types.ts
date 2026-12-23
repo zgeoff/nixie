@@ -1,4 +1,4 @@
-import type { WiredTx } from '@heynixie/kernel';
+import type { ActionID, AttemptContext, FeatureNetwork, WiredTx } from '@heynixie/kernel';
 import type {
   Guest,
   NetworkAccess,
@@ -32,7 +32,18 @@ export interface SandboxKind {
   // Answers what the guest sends to one port on its own loopback, such as to add a credential that
   // the guest never holds. It gets the persistent sandbox's key, or null for a disposable one. A
   // kind with public network has none.
-  readonly answer?: (key: string | null, request: Request) => Promise<Response>;
+  readonly answer?: (
+    key: string | null,
+    request: Request,
+
+    // The network of the attempt or the step that opened a disposable sandbox. Null for one opened
+    // for neither, and for a persistent one, which those who have it open share.
+    opened: OpenedNetwork | null,
+  ) => Promise<Response>;
+}
+
+export interface OpenedNetwork {
+  readonly network: FeatureNetwork;
 }
 
 export interface DisposableKind extends SandboxKind {
@@ -57,12 +68,41 @@ export interface PersistentKind extends SandboxKind {
   // How long a sandbox stays awake after the last one closes it, so an open in that time finds it as
   // it was. Left out, it sleeps at once.
   readonly idleMs?: number;
+
+  // The one guest account that may open encrypted connections, of a kind with public network. Its
+  // driver has nixie scan each request before it is encrypted. Left out, no account may.
+  readonly tunnels?: string;
 }
 
-export interface OpenOptions {
+// What a sandbox is opened for, which ends its use when it ends. A kind with public network opens
+// only for an attempt or an action whose contacts are 'any'.
+type OpenedFor =
+  | {
+      // The context as the attempt got it. It is a Pick, because the context of one feature doesn't
+      // fit that of another.
+      readonly attempt: Pick<AttemptContext, 'network' | 'signal'>;
+      readonly step?: never;
+      readonly action?: never;
+    }
+
+  // A thread's step.
+  | {
+      readonly step: { readonly network: FeatureNetwork; readonly stopped: AbortSignal };
+      readonly attempt?: never;
+      readonly action?: never;
+    }
+
+  // One of the feature's own actions, already done, for a live connection such as your own view of a
+  // desktop.
+  | { readonly action: ActionID; readonly attempt?: never; readonly step?: never }
+
+  // Work that goes nowhere, such as a code run.
+  | { readonly attempt?: never; readonly step?: never; readonly action?: never };
+
+export type OpenOptions = OpenedFor & {
   // Ends a wait, and the sandbox's use: an abort closes it, whatever runs in it.
   readonly signal?: AbortSignal;
-}
+};
 
 export interface DisposableSandboxes {
   readonly open: (options?: OpenOptions) => Promise<OpenSandbox>;
@@ -80,12 +120,11 @@ export interface MovingAnswers {
   readonly refuse: null;
 }
 
-export interface PersistentOpenOptions<
-  When extends keyof MovingAnswers = keyof MovingAnswers,
-> extends OpenOptions {
-  // wait, the default, waits for the move, and refuse answers null at once.
-  readonly whenMoving?: When;
-}
+export type PersistentOpenOptions<When extends keyof MovingAnswers = keyof MovingAnswers> =
+  OpenOptions & {
+    // wait, the default, waits for the move, and refuse answers null at once.
+    readonly whenMoving?: When;
+  };
 
 export interface PersistentSandboxes {
   // Finds the key's sandbox and wakes it, or makes it. Those who have it open share it.
@@ -168,4 +207,38 @@ export interface LateRuntime {
 
   // Asks the host again. It rejects with the reason until the host can hold nixie's sandboxes.
   readonly connect: (signal: AbortSignal) => Promise<SandboxRuntime>;
+}
+
+// A request of a guest as the scan sees it, before it goes anywhere.
+export interface GuestRequest {
+  readonly url: string;
+  readonly headers: string;
+  readonly body: string;
+
+  // Whether it comes from the account in tunnels.
+  readonly isPage: boolean;
+}
+
+// Names the rule that keeps the request in, or null when it may go. One that throws keeps it in.
+export type GuestScan = (request: GuestRequest) => { readonly rule: string } | null;
+
+export interface GuestProxyRequest {
+  readonly scan: GuestScan;
+  readonly canTunnel: boolean;
+
+  // Cuts every connection and lets no more through, while the port stays taken.
+  readonly signal: AbortSignal;
+}
+
+interface GuestProxy {
+  readonly port: number;
+
+  // Frees the port.
+  readonly close: () => void;
+}
+
+// The proxies that sandboxes with public network leave through, which the network adapter builds.
+// Each listens on the host's loopback.
+export interface GuestProxies {
+  readonly start: (options: GuestProxyRequest) => Promise<GuestProxy>;
 }

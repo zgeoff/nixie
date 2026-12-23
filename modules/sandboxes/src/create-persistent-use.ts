@@ -31,9 +31,13 @@ export function createPersistentUse(kind: PersistentKind): PersistentSandboxes &
       key: string,
       options?: PersistentOpenOptions<When>,
     ) => {
-      const opened = await requireAttached(held.life).open(key, options);
+      const life = requireAttached(held.life);
+
+      const opening = await requireAttached(held.host).resolveOpening(options ?? {});
 
       const whenMoving = options?.whenMoving ?? 'wait';
+
+      const opened = await life.open(key, { signal: opening.signal, whenMoving });
 
       return opened ?? MOVING_ANSWERS[whenMoving];
     },

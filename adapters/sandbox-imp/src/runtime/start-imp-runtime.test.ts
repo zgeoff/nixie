@@ -2,18 +2,20 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineFeature } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT, HostSilentError } from '@heynixie/sandbox';
-import { sandboxes } from '@heynixie/sandboxes';
+import {
+  GUEST_PROXY_PORT,
+  GUEST_TOOL_PORT,
+  GUEST_TUNNEL_PORT,
+  HostSilentError,
+} from '@heynixie/sandbox';
 import { createImpClient } from '@impz/client';
 import type { TestExecHandler } from '@impz/testing';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readForwardedBody } from '../test-utils/read-forwarded-body.ts';
 import { startHostImpd } from '../test-utils/start-host-impd.ts';
-import type { ImpForward, ImpPort, PinnedImage } from '../types.ts';
+import type { ImpForward, PinnedImage } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 
 async function setupTest() {
@@ -79,40 +81,30 @@ async function setupTest() {
       return row.state;
     },
 
+    // A server on the loopback of this machine that answers with the text. Returns its port.
+    serveText: (text: string) => {
+      const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(text) });
+
+      onTestFinished(() => server.stop(true));
+
+      return server.port ?? 0;
+    },
+
     // What the guest's port answers, through the forward the runtime opened.
-    readAnswer: async (id: string) => {
+    readAnswer: async (id: string, guestPort = GUEST_TOOL_PORT) => {
       const name = await readImpName(id);
 
       invariant(name !== null, 'the runtime made the imp');
 
       const guest = await imp.impd.startGuest(name);
 
-      return readForwardedBody(guest, GUEST_TOOL_PORT);
-    },
-
-    // Starts a host whose one feature has a sandbox kind with this network, on the runtime.
-    startHostWith: async (port: ImpPort, network: NetworkAccess) => {
-      const kit = defineFeature<object>()({
-        name: 'bench',
-        subjects: {},
-        migrations: [],
-        uses: {
-          desk: sandboxes.persistent({ name: 'desk', ...specOf(network), carryOver: null }),
-        },
-      });
-
-      const runtime = await startImpRuntime({ port, images: [] });
-
-      return startTestHost({
-        features: [kit.feature({ operations: {} })],
-        services: [sandboxes.create({ runtime, onFailure: () => {} })],
-      });
+      return readForwardedBody(guest, guestPort);
     },
   };
 }
 
 test.each<{ network: 'none' | 'public' }>([{ network: 'none' }, { network: 'public' }])(
-  'it creates an imp with $network policy, out of every backup, under the sandbox ID label',
+  'it creates an imp with no network of its own for the access $network, out of every backup, under the sandbox ID label',
   async (row) => {
     const ctx = await setupTest();
 
@@ -130,31 +122,49 @@ test.each<{ network: 'none' | 'public' }>([{ network: 'none' }, { network: 'publ
         memoryMib: 256,
         diskMib: 1024,
         labels: { 'nixie-sandbox': 'desk-1' },
-        policy: { mode: row.network, allow: [] },
+        policy: { mode: 'none', allow: [] },
         backup: false,
       },
     ]);
   },
 );
 
-test.each([
-  { publicEgress: true, networks: ['none', 'public'] },
-  { publicEgress: false, networks: ['none'] },
-])('it offers $networks on an impd whose public egress is $publicEgress', async (row) => {
-  const ctx = await setupTest();
-  const imp = await ctx.startImpd({ features: { publicEgress: row.publicEgress } });
-  const runtime = await startImpRuntime({ port: imp.port, images: [] });
-
-  expect(runtime.networks).toStrictEqual(row.networks);
-});
-
-test('it refuses at start a kind with public network on an impd without public egress', async () => {
+test('it offers public network on an impd without public egress, because each imp has only its forwards', async () => {
   const ctx = await setupTest();
   const imp = await ctx.startImpd({ features: { publicEgress: false } });
+  const runtime = await startImpRuntime({ port: imp.port, images: [] });
 
-  await expect(ctx.startHostWith(imp.port, 'public')).rejects.toThrow(
-    /needs the network access public/u,
-  );
+  expect(runtime.networks).toStrictEqual(['none', 'public']);
+});
+
+test('it carries each forward of a sandbox to its own port, and to the port given at the next open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.imp.impd.seedImage('nixie-desk');
+
+  const runtime = await ctx.startRuntime();
+
+  const spec = ctx.specOf('public');
+
+  await runtime.create('desk-1', spec, null, [
+    { guestPort: GUEST_PROXY_PORT, hostPort: ctx.serveText('proxy') },
+    { guestPort: GUEST_TUNNEL_PORT, hostPort: ctx.serveText('tunnel') },
+  ]);
+
+  const first = [
+    await ctx.readAnswer('desk-1', GUEST_PROXY_PORT),
+    await ctx.readAnswer('desk-1', GUEST_TUNNEL_PORT),
+  ];
+
+  await runtime.sleep('desk-1');
+
+  await runtime.open('desk-1', spec, null, [
+    { guestPort: GUEST_PROXY_PORT, hostPort: ctx.serveText('next proxy') },
+  ]);
+
+  const next = await ctx.readAnswer('desk-1', GUEST_PROXY_PORT);
+
+  expect({ first, next }).toStrictEqual({ first: ['proxy', 'tunnel'], next: 'next proxy' });
 });
 
 test('it refuses to start on an impd without the backup opt-out, naming the feature impd must offer', async () => {
@@ -836,7 +846,6 @@ test("it names each field of the input that impd's check refuses", async () => {
     memoryMib: 256,
     diskMib: 1024,
     labels: { 'nixie-sandbox': 'desk-1' },
-    policy: 'none',
   });
 
   await expect(creating).rejects.toThrow(

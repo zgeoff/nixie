@@ -4,7 +4,7 @@
   [0067](../../decisions/0067-the-kernel-owns-sends.md),
   [0076](../../decisions/0076-settings-and-secrets-are-two-stores.md)
 - **Read with:** [sends](sends.md), which owns how an attempt starts, repeats and ends, and
-  [a sandbox's network](sandbox-network.md)
+  [a sandbox's network](../../architecture/sandbox-network.md)
 
 nixie promises that your rules decide what it does. Today a feature that is handed the network can
 contact a place the rules never saw, and nixie records that it went nowhere. This design gives a
@@ -159,8 +159,9 @@ its refusals are the ones here.
 
 ### Sandboxes that go outside
 
-[A sandbox's network](sandbox-network.md) says how a page's requests come back to the host and leave
-through the attempt's network, and who builds the proxy that a public sandbox leaves through.
+[A sandbox's network](../../architecture/sandbox-network.md) says how a page's requests come back to
+the host and leave through the attempt's network, and who builds the proxy that a public sandbox
+leaves through.
 
 ### Requests that carry a secret
 
@@ -379,8 +380,7 @@ Build [sends](sends.md) first. Then:
    places and `checkAttempt`.
 3. The adapter takes passes, in the same change that moves the vault to `openNetwork` and builds
    [the network of background work](background-network.md). The two can't be split.
-4. [A sandbox's network](sandbox-network.md).
-5. Model requests, last and alone, once local origins work. The scripted models of the tests listen
+4. Model requests, last and alone, once local origins work. The scripted models of the tests listen
    on loopback, so every conversation depends on it.
 
 ## Done when

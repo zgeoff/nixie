@@ -18,16 +18,16 @@ or skipped test. CI also runs the job every day on the default branch.
 To run one suite from your machine, such as while you debug a failure, use an impd of your own as
 the sections below say.
 
-| Suite                                                                                                            | What it checks                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, each network policy, and a reverse forward over a sleep |
-| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle        |
-| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files          |
+| Suite                                                                                                            | What it checks                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, no network, and a reverse forward over a sleep   |
+| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle |
+| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files   |
 
 ## Set up the impd
 
-You need an impd that enforces egress policies and offers public egress, and a token that may
-create, sleep, wake and destroy imps.
+You need an impd that enforces egress policies, and a token that may create, sleep, wake and destroy
+imps.
 
 1. Pick an image that holds `sh` and `curl`, and whose filesystem fits in 4 GiB.
 2. Add the same image a second time under another name, so a test can change a sandbox's image:

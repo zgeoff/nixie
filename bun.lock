@@ -74,6 +74,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -103,7 +104,6 @@
         "@heynixie/sandbox": "workspace:*",
         "@impz/client": "catalog:",
         "@zgeoff/std": "catalog:",
-        "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",

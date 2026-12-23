@@ -19,7 +19,6 @@ export function createStudio(options: StudioOptions) {
     name: 'desktop',
     image: options.image,
     limits: { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 },
-    network: 'public',
     ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
     carryOver: async (from, to) => {
       await carryFiles(from, to);

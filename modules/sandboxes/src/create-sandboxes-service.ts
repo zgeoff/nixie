@@ -21,16 +21,21 @@ import { createKillWatch } from './life/create-kill-watch.ts';
 import { createOpenHealth } from './life/create-open-health.ts';
 import { makeHostWork } from './life/make-host-work.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
+import { makeProxiedRuntime } from './life/make-proxied-runtime.ts';
+import type { GuestExit } from './life/make-proxied-runtime.ts';
 import { makeWatchedRuntime } from './life/make-watched-runtime.ts';
 import { pickHostReport } from './life/pick-host-report.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { runKindCarryOvers } from './life/run-kind-carry-overs.ts';
 import type { SandboxLife } from './life/types.ts';
+import { resolveOpening } from './opening/resolve-opening.ts';
 import { SANDBOXES_MIGRATIONS } from './schema/sandboxes-migrations.ts';
 import { readKeyRows, readSandboxRows } from './state/read-sandbox-rows.ts';
 import { SANDBOXES_PROJECTION } from './state/sandboxes-projection.ts';
 import { writeNotes } from './state/write-notes.ts';
 import type {
+  GuestProxies,
+  GuestScan,
   LateRuntime,
   SandboxFailure,
   SandboxHost,
@@ -42,6 +47,11 @@ export interface SandboxesOptions {
   // A late one lets nixie start while the sandbox host is down. The service asks it again until it
   // answers, and makes no sandbox before then.
   readonly runtime: SandboxRuntime | LateRuntime;
+
+  // What sandboxes with public network leave through, and what scans each request there. Left out,
+  // the service refuses a kind with public network.
+  readonly guestProxies?: GuestProxies;
+  readonly scan?: GuestScan;
   readonly onFailure: (failure: SandboxFailure) => void;
 }
 
@@ -85,6 +95,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
   const late = isLate(options.runtime) ? options.runtime : null;
   const host = createHostState(options.runtime);
   const health = createOpenHealth();
+  const exit = pickGuestExit(options);
 
   // Why each kind that a late host turned out unable to hold stays closed.
   const kindIssues = new Map<string, string>();
@@ -119,16 +130,32 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       }
 
       const networks = isLate(options.runtime) ? null : options.runtime.networks;
+      const [noExit] = exit === null ? named.filter(([, use]) => isPublic(use)) : [];
 
-      return findNamedIssue(named, networks);
+      const noExitIssue =
+        noExit === undefined
+          ? null
+          : `${noExit[0]} has public network, and sandboxes.create() got no guestProxies and scan for it to leave through`;
+
+      return findNamedIssue(named, networks) ?? noExitIssue;
     },
     start: (uses, context) => {
       const live = new Set<string>();
       const stopping = new AbortController();
 
       const clock = context.clock;
-      const runtime = makeWatchedRuntime(host, clock);
       const named = readNamed(uses);
+
+      const tunnelling = new Set(
+        named.flatMap(([name, use]) => (use[attachKey].kind.tunnels === undefined ? [] : [name])),
+      );
+
+      const runtime = makeProxiedRuntime(makeWatchedRuntime(host, clock), {
+        exit,
+        canTunnel: (kind) => tunnelling.has(kind),
+        log: context.log,
+        stopping: stopping.signal,
+      });
 
       const images = createImageTakes({
         images: named.map(([, use]) => use[attachKey].kind.image),
@@ -181,7 +208,21 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const persistent = new Map<string, PersistentLife>();
 
       for (const [name, use] of named) {
-        const made = use[attachKey].attach({ life, name, removeKey });
+        const network = use[attachKey].kind.network ?? 'none';
+        const opened = { name, feature: getFeature(name), network };
+
+        const made = use[attachKey].attach({
+          life,
+          name,
+          removeKey,
+          resolveOpening: (asked) => {
+            const issue = life.findKindIssue(name);
+
+            return issue === null
+              ? resolveOpening(opened, asked, context.readDoneContacts)
+              : Promise.reject(new Error(issue));
+          },
+        });
 
         if (made !== null) {
           persistent.set(name, made);
@@ -294,6 +335,12 @@ function isLate(runtime: SandboxesOptions['runtime']): runtime is LateRuntime {
   return 'connect' in runtime;
 }
 
+function pickGuestExit(options: SandboxesOptions): GuestExit | null {
+  return options.guestProxies === undefined || options.scan === undefined
+    ? null
+    : { guestProxies: options.guestProxies, scan: options.scan };
+}
+
 function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, Attachable])[] {
   return uses.map((installed) => {
     const use = readAttachable(installed, installed.feature);
@@ -302,7 +349,10 @@ function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, A
   });
 }
 
-// Why the service refuses one of the kinds, or null.
+function isPublic(use: Attachable): boolean {
+  return use[attachKey].kind.network === 'public';
+}
+
 function findNamedIssue(
   named: ReturnType<typeof readNamed>,
   networks: SandboxRuntime['networks'] | null,
@@ -310,4 +360,8 @@ function findNamedIssue(
   const issues = named.map(([name, use]) => findKindIssue(name, use[attachKey].kind, networks));
 
   return issues.find((issue) => issue !== null) ?? null;
+}
+
+function getFeature(name: string): string {
+  return name.slice(0, name.indexOf('.'));
 }

@@ -193,7 +193,6 @@ with nothing left to say is not a condition.
 | Reaching outside         | [Sends](core/sends.md)                                               | changing something outside once, and saying what is known |
 |                          | [Outside access](core/outside-access.md)                             | a network for one piece of work and its named places      |
 |                          | [Background network](core/background-network.md)                     | the same for polls, calls and renewals                    |
-|                          | [Sandbox network](core/sandbox-network.md)                           | the one way out of a sandbox on the public web            |
 | Secrets and models       | [Secrets](core/secrets.md)                                           | keeping keys and passwords that no feature reads          |
 |                          | [Locked secrets](core/locked-secrets.md)                             | what opens only with your passkey, and filling a page     |
 |                          | [Browser sign-ins](core/browser-sign-ins.md)                         | connecting an outside account                             |

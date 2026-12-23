@@ -17,7 +17,7 @@ import type {
 } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
-import { openNetwork, resolveHostAddresses } from '@heynixie/network';
+import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
@@ -200,15 +200,15 @@ async function resolveNixiePlan(
     return installation;
   }
 
-  const network = buildStoppableNetwork(
-    wiring.openNetwork(deps.networkSettings ?? pickNetworkSettings({})),
-  );
+  const settings = deps.networkSettings ?? pickNetworkSettings({});
+  const network = buildStoppableNetwork(wiring.openNetwork(settings));
 
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.network,
+    guestProxies: openGuestProxies({ ...settings, resolveHost: resolveHostAddresses }),
     ...(logExport === undefined ? {} : { logExport }),
   });
 

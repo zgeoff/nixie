@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature } from '@heynixie/kernel';
-import type { LogFields } from '@heynixie/kernel';
+import type { ActionID, LogFields } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
@@ -9,8 +8,14 @@ import { SANDBOX_KINDS } from './constants.ts';
 import type { SandboxesService } from './create-sandboxes-service.ts';
 import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
-import { createFakeRuntime } from './test-utils/index.ts';
-import type { DisposableSandboxes, PersistentSandboxes, SandboxFailure } from './types.ts';
+import { buildVisitFeature, createFakeProxies, createFakeRuntime } from './test-utils/index.ts';
+import type {
+  MovingAnswers,
+  OpenOptions,
+  PersistentOpenOptions,
+  PersistentSandboxes,
+  SandboxFailure,
+} from './types.ts';
 
 interface KindRow {
   readonly network: NetworkAccess;
@@ -22,6 +27,7 @@ interface KindRow {
 // Each kind of sandbox that v1 made, on the stand-in runtime, as one feature's only kind.
 function setupTest() {
   const fake = createFakeRuntime();
+  const proxies = createFakeProxies();
 
   const settings: { image: string; workers: 'running' | 'manual' } = {
     image: 'kind:1',
@@ -68,14 +74,7 @@ function setupTest() {
       ...(row.slots === undefined ? {} : { slots: row.slots }),
     });
 
-    const kit = defineFeature<object>()({
-      name: 'kinds',
-      subjects: {},
-      migrations: [],
-      uses: { runs },
-    });
-
-    return { use: runs, feature: kit.feature({ operations: {} }) };
+    return { use: runs, feature: buildVisitFeature({ runs }) };
   };
 
   const buildPersistent = (row: KindRow) => {
@@ -84,20 +83,23 @@ function setupTest() {
       carryOver: row.carriesOver === true ? carryOver : null,
     });
 
-    const kit = defineFeature<object>()({
-      name: 'kinds',
-      subjects: {},
-      migrations: [],
-      uses: { desk },
-    });
-
-    return { use: desk, feature: kit.feature({ operations: {} }) };
+    return { use: desk, feature: buildVisitFeature({ desk }) };
   };
 
-  type KindsFeature = ReturnType<typeof buildDisposable>['feature'];
+  type KindsFeature = ReturnType<typeof buildVisitFeature>;
+
+  const startFirst = (feature: KindsFeature, service: SandboxesService) =>
+    startTestHost({
+      features: [feature],
+      services: [service],
+      workers: settings.workers,
+      log: (event, fields) => {
+        lines.push({ event, ...fields });
+      },
+    });
 
   const running: {
-    host: Awaited<ReturnType<typeof startTestHost>> | null;
+    host: Awaited<ReturnType<typeof startFirst>> | null;
     service: SandboxesService | null;
     feature: KindsFeature | null;
   } = { host: null, service: null, feature: null };
@@ -107,6 +109,8 @@ function setupTest() {
       runtime: late.isOn
         ? { reason: 'the host is down', connect: () => late.connect() }
         : fake.runtime,
+      guestProxies: proxies.guestProxies,
+      scan: () => null,
       onFailure: (failure) => {
         failures.push(failure);
       },
@@ -117,14 +121,7 @@ function setupTest() {
 
     running.host =
       running.host === null
-        ? await startTestHost({
-            features: [feature],
-            services: [service],
-            workers: settings.workers,
-            log: (event, fields) => {
-              lines.push({ event, ...fields });
-            },
-          })
+        ? await startFirst(feature, service)
         : await running.host.restart([feature], [service]);
   };
 
@@ -132,6 +129,14 @@ function setupTest() {
     invariant(running.host !== null, 'the test started a host');
 
     return running.host;
+  };
+
+  const visit = async (): Promise<ActionID> => {
+    const visited = await getHost().capability().act('kinds.visit', {});
+
+    invariant(visited.kind === 'done', visited.kind);
+
+    return visited.actionID;
   };
 
   const getService = () => {
@@ -165,14 +170,7 @@ function setupTest() {
       const first = sandboxes.disposable({ name: 'first', image: images[0], ...spec });
       const second = sandboxes.disposable({ name: 'second', image: images[1], ...spec });
 
-      const kit = defineFeature<object>()({
-        name: 'kinds',
-        subjects: {},
-        migrations: [],
-        uses: { first, second },
-      });
-
-      await startOn(kit.feature({ operations: {} }));
+      await startOn(buildVisitFeature({ first, second }));
 
       return { first, second };
     },
@@ -184,14 +182,7 @@ function setupTest() {
       const first = sandboxes.persistent({ name: 'first', ...spec, carryOver: copies.first });
       const second = sandboxes.persistent({ name: 'second', ...spec, carryOver: copies.second });
 
-      const kit = defineFeature<object>()({
-        name: 'kinds',
-        subjects: {},
-        migrations: [],
-        uses: { first, second },
-      });
-
-      await startOn(kit.feature({ operations: {} }));
+      await startOn(buildVisitFeature({ first, second }));
 
       return { first, second };
     },
@@ -207,24 +198,42 @@ function setupTest() {
 
       return payloads.length;
     },
-    startDisposable: async (row: KindRow): Promise<DisposableSandboxes> => {
+    startDisposable: async (row: KindRow) => {
       const built = buildDisposable(row);
 
       await startOn(built.feature);
 
-      return built.use;
+      const action = await visit();
+
+      return {
+        open: (options: Pick<OpenOptions, 'signal'> = {}) => built.use.open({ ...options, action }),
+      };
     },
-    startPersistent: async (row: KindRow): Promise<PersistentSandboxes> => {
+    startPersistent: async (row: KindRow) => {
       const built = buildPersistent(row);
 
       await startOn(built.feature);
 
-      return built.use;
+      const action = await visit();
+
+      return {
+        ...built.use,
+        open: <When extends keyof MovingAnswers = 'wait'>(
+          key: string,
+          options: Pick<PersistentOpenOptions<When>, 'signal' | 'whenMoving'> = {},
+        ) => built.use.open<When>(key, { ...options, action }),
+      };
     },
     readStartRefusal: async (row: KindRow, lifetime: 'disposable' | 'persistent') => {
       const built = lifetime === 'disposable' ? buildDisposable(row) : buildPersistent(row);
       const runtime = createFakeRuntime(['none']).runtime;
-      const service = sandboxes.create({ runtime, onFailure: () => {} });
+
+      const service = sandboxes.create({
+        runtime,
+        guestProxies: proxies.guestProxies,
+        scan: () => null,
+        onFailure: () => {},
+      });
 
       const [started] = await Promise.allSettled([
         startTestHost({ features: [built.feature], services: [service] }),
@@ -232,7 +241,7 @@ function setupTest() {
 
       return started.status === 'rejected' ? String(started.reason) : null;
     },
-    remove: (desk: PersistentSandboxes, key: string) => {
+    remove: (desk: Pick<PersistentSandboxes, 'remove'>, key: string) => {
       invariant(running.feature !== null, 'the test started a host');
 
       return getHost().write(running.feature, (tx) => desk.remove(tx.wired, key));
@@ -1081,4 +1090,22 @@ test('it tells of a memory kill that came after a sleep that failed', async () =
   expect(ctx.lines.map((line) => [line['event'], line['kills']])).toStrictEqual([
     ['sandboxes.memory_kill', 1],
   ]);
+});
+
+test('it refuses at start a kind with public network when it got no proxies for it', async () => {
+  const ctx = setupTest();
+
+  const lane = sandboxes.disposable({
+    name: 'lane',
+    image: 'kind:1',
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 2048 },
+    network: 'public',
+  });
+
+  const starting = startTestHost({
+    features: [buildVisitFeature({ lane })],
+    services: [sandboxes.create({ runtime: ctx.fake.runtime, onFailure: () => {} })],
+  });
+
+  await expect(starting).rejects.toThrow(/kinds\.lane has public network, .* no guestProxies/u);
 });

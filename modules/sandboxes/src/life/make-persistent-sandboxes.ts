@@ -1,6 +1,6 @@
 import type { AnswerGuest, RuntimeSpec } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
-import type { OpenSandbox, PersistentKind, PersistentOpenOptions } from '../types.ts';
+import type { MovingAnswers, OpenSandbox, PersistentKind } from '../types.ts';
 import { closeHeld } from './key/close-held.ts';
 import { isSameSpec } from './key/is-same-spec.ts';
 import { readySandbox } from './key/ready-sandbox.ts';
@@ -16,9 +16,14 @@ import { waitWithin } from './wait-within.ts';
 // waits: the host doesn't hold the new image yet. settled: there is nothing to wait for.
 export type CarryOverRound = 'waits' | 'settled';
 
+interface HeldOpen {
+  readonly signal: AbortSignal | undefined;
+  readonly whenMoving: keyof MovingAnswers;
+}
+
 export interface PersistentLife {
   // Null only with whenMoving refuse, while the key's files move to a new image.
-  readonly open: (key: string, options?: PersistentOpenOptions) => Promise<OpenSandbox | null>;
+  readonly open: (key: string, options: HeldOpen) => Promise<OpenSandbox | null>;
 
   // When each key this process opened was last closed, for the clean-up of what nobody uses.
   readonly readClosedAtMs: (key: string) => number | null;
@@ -79,7 +84,7 @@ export function makePersistentSandboxes(
     const reply = kind.answer;
 
     const answer: AnswerGuest | null =
-      reply === undefined ? null : (request) => reply(key, request);
+      reply === undefined ? null : (request) => reply(key, request, null);
 
     return {
       answer,
@@ -138,7 +143,7 @@ export function makePersistentSandboxes(
   const openOnce = async (
     key: string,
     hold: KeyHold,
-    options: PersistentOpenOptions,
+    options: HeldOpen,
   ): Promise<Opened | null> => {
     try {
       const opened = await runInTurn(
@@ -164,7 +169,7 @@ export function makePersistentSandboxes(
   const openPastMove = async (
     key: string,
     hold: KeyHold,
-    options: PersistentOpenOptions,
+    options: HeldOpen,
   ): Promise<Opened | null> => {
     let opened = await openOnce(key, hold, options);
 
@@ -265,13 +270,7 @@ export function makePersistentSandboxes(
 
       return 'settled';
     },
-    open: async (key, options = {}) => {
-      const issue = life.findKindIssue(name);
-
-      if (issue !== null) {
-        throw new Error(issue);
-      }
-
+    open: async (key, options) => {
       const hold = getKey(key);
 
       const opened = await openPastMove(key, hold, options);
@@ -281,6 +280,12 @@ export function makePersistentSandboxes(
       }
 
       const closing: { done: Promise<void> | null } = { done: null };
+
+      // Others may have the sandbox open, so a close ends this use of it and not the sandbox.
+      const closed = new AbortController();
+
+      const opening = options.signal === undefined ? [] : [options.signal];
+      const ended = AbortSignal.any([closed.signal, ...opening]);
 
       const leave = async (): Promise<void> => {
         await runInTurn(hold, () =>
@@ -295,6 +300,8 @@ export function makePersistentSandboxes(
       };
 
       const close = (): Promise<void> => {
+        closed.abort();
+
         closing.done ??= leave();
 
         return closing.done;
@@ -313,7 +320,7 @@ export function makePersistentSandboxes(
       }
 
       return {
-        ...toEndableGuest(opened.guest, options.signal),
+        ...toEndableGuest(opened.guest, ended),
         sandboxID: opened.id,
         isNew: opened.isNew,
         close,

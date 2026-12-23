@@ -1,12 +1,12 @@
 import type { ExecSpec, Guest, ProcessIO } from '@heynixie/sandbox';
 import { STOP_GRACE_MS, buildGuestFiles, runCommand, startExecStream } from '@heynixie/sandbox';
-import type { AnswerRegistry } from '../runtime/build-answer-registry.ts';
+import type { ForwardRegistry } from '../runtime/build-forward-registry.ts';
 import type { ImpPort } from '../types.ts';
 import { toProcessIO } from './to-process-io.ts';
 
 export interface ImpGuestContext {
   readonly port: ImpPort;
-  readonly answers: Pick<AnswerRegistry, 'reopen'>;
+  readonly forwards: Pick<ForwardRegistry, 'reopen'>;
 
   // the imp's name
   readonly name: string;
@@ -30,7 +30,7 @@ export function buildImpGuest(ctx: ImpGuestContext): Guest {
 
 // impd can end a forward, such as when it restarts, so each process opens it again first.
 async function startImpProcess(ctx: ImpGuestContext, command: ExecSpec): Promise<ProcessIO> {
-  await ctx.answers.reopen(ctx.name);
+  await ctx.forwards.reopen(ctx.name);
 
   const exec = await ctx.port.openExec(ctx.name, command.argv, {
     env: command.env ?? {},
@@ -43,7 +43,7 @@ async function startImpProcess(ctx: ImpGuestContext, command: ExecSpec): Promise
   try {
     await exec.started;
 
-    await ctx.answers.reopen(ctx.name);
+    await ctx.forwards.reopen(ctx.name);
   } catch (error) {
     exec.close();
     throw error;

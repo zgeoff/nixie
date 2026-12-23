@@ -1,6 +1,6 @@
 import { useKey } from '@heynixie/kernel';
 import { attachKey } from './attach-key.ts';
-import type { SandboxUse } from './attach-key.ts';
+import type { KindHost, SandboxUse } from './attach-key.ts';
 import { SANDBOXES_SERVICE } from './constants.ts';
 import { makeDisposableSandboxes } from './life/make-disposable-sandboxes.ts';
 import type { DisposableLife } from './life/make-disposable-sandboxes.ts';
@@ -17,20 +17,31 @@ export function createDisposableUse(
 export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse;
 
 export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse {
-  const held: { sandboxes: DisposableLife | null } = { sandboxes: null };
+  const held: { host: KindHost | null; sandboxes: DisposableLife | null } = {
+    host: null,
+    sandboxes: null,
+  };
 
   return {
     service: SANDBOXES_SERVICE,
-    open: (options = {}) => requireAttached(held.sandboxes).open(options),
+    open: async (options = {}) => {
+      const life = requireAttached(held.sandboxes);
+
+      const opening = await requireAttached(held.host).resolveOpening(options);
+
+      return life.open(opening);
+    },
     [useKey]: { bind: () => () => {} },
     [attachKey]: {
       kind,
       attach: (host) => {
+        held.host = host;
         held.sandboxes = makeDisposableSandboxes(host.life, kind, host.name, toRuntimeSpec(kind));
 
         return null;
       },
       release: () => {
+        held.host = null;
         held.sandboxes = null;
       },
     },
