@@ -4,12 +4,14 @@ import { css } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import type { ModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
+import type { UnsentEntry } from '../../system/unsent/types.ts';
+import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
 import { formatTurnActivity } from './format-turn-activity.ts';
 import { MessageItem } from './message-item.tsx';
-import { OutboxItem } from './outbox-item.tsx';
+import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
 import { TurnSummary } from './turn-summary.tsx';
-import type { EndedTurn, Message, OutboxEntry, TurnPreview } from './types.ts';
+import type { EndedTurn, Message, TurnPreview } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
@@ -17,13 +19,13 @@ export interface ConversationListProps {
   readonly actors: Actors;
   readonly endedTurns: readonly EndedTurn[];
   readonly turn: TurnPreview | null;
-  readonly entries: readonly OutboxEntry[];
+  readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
 
   // the turn waits to try its model again, which a notice below says
   readonly isWaiting: boolean;
-  readonly onRetry: (clientMessageID: string) => void;
-  readonly onDiscard: (clientMessageID: string) => void;
+  readonly onSend: (clientActionID: string) => void;
+  readonly onDiscard: (clientActionID: string) => void;
   readonly onForgotten: (messageID: string) => void;
 }
 
@@ -59,9 +61,11 @@ const preview = css({ color: 'textMuted' });
 export function ConversationList(props: ConversationListProps): ReactNode {
   const shown = new Set(props.messages.map((message) => message.messageID));
 
-  const unshown = props.entries.filter(
-    (entry) => entry.messageID === undefined || !shown.has(entry.messageID),
-  );
+  const unshown = props.entries.filter((entry) => {
+    const messageID = pickPostedMessageID(entry);
+
+    return messageID === null || !shown.has(messageID);
+  });
 
   const placed = new Set(props.endedTurns.map((turn) => turn.afterMessageID));
 
@@ -98,11 +102,11 @@ export function ConversationList(props: ConversationListProps): ReactNode {
           </Fragment>
         ))}
         {unshown.map((entry) => (
-          <OutboxItem
+          <UnsentItem
             entry={entry}
-            key={entry.clientMessageID}
+            key={entry.message.clientActionID}
             onDiscard={props.onDiscard}
-            onRetry={props.onRetry}
+            onSend={props.onSend}
           />
         ))}
         {props.turn === null || props.turn.text === '' ? null : (

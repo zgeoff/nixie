@@ -23,6 +23,8 @@ interface ArmInput {
 }
 
 async function setupTest(answers: Readonly<Record<string, Answer>>) {
+  const faults = { isForgetBroken: false };
+
   // Each start builds fresh features, as a restarted process would, over the same answers.
   const createFeatures = () => {
     const garden = buildGardenFeature();
@@ -36,7 +38,18 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
 
     const scheduled = createTimerParts({ handlers });
 
-    return { garden, scheduled, features: [scheduled.feature, garden.feature] as const };
+    const timers = {
+      ...scheduled.feature,
+      projections: scheduled.feature.projections.map((projection) => ({
+        ...projection,
+        forget: (...given: Parameters<typeof projection.forget>) =>
+          faults.isForgetBroken
+            ? Promise.reject(new Error('the timers are jammed'))
+            : projection.forget(...given),
+      })),
+    };
+
+    return { garden, scheduled, features: [timers, garden.feature] as const };
   };
 
   const first = createFeatures();
@@ -46,6 +59,7 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
   const live = { testHost: started, built: first };
 
   return {
+    faults,
     clock: started.clock,
     arm: (timer: ArmInput) =>
       live.testHost.write(live.built.scheduled.feature, (tx) =>
@@ -843,6 +857,38 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
     a1: undefined,
     b2: expect.objectContaining({ state: 'pending', attempts: 1 }),
   });
+});
+
+test('it never delivers a timer whose projection threw during the forget of its subject', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({
+    key: 'garden/a1',
+    topic: 'garden',
+    dueAtMs: 1_800_000_001_000,
+    copies: { type: 'garden.delivery', id: 'a1' },
+  });
+
+  await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+
+  ctx.faults.isForgetBroken = true;
+
+  const forgotten = await ctx.forget({ type: 'garden.delivery', id: 'a1' });
+
+  await ctx.runWork();
+
+  const live = await ctx.readDeliveries();
+
+  await ctx.restart();
+  await ctx.runWork();
+
+  const restarted = await ctx.readDeliveries();
+
+  expect({
+    forgotten: forgotten.kind,
+    live: live.map((delivery) => delivery.key),
+    restarted: restarted.map((delivery) => delivery.key),
+  }).toStrictEqual({ forgotten: 'done', live: ['garden/b2'], restarted: ['garden/b2'] });
 });
 
 test('it backs off a handler whose wait outside the database never settles, still delivers others in the same round, and reports the refused write', async () => {

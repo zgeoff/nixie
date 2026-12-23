@@ -99,7 +99,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         };
       },
       replace: (tx, ref, value, options) =>
-        writeSecretReplace(tx, context, { ref, value, base: options.base }),
+        writeSecretReplace(tx, context, { ref, value, base: options.base, old: 'forgotten' }),
       list: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
@@ -245,7 +245,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         },
         write: async (value, base) => {
           const replaced = await access.write((tx) =>
-            writeSecretReplace(tx, context, { ref, value, base }),
+            writeSecretReplace(tx, context, { ref, value, base, old: 'dropped' }),
           );
 
           return replaced.kind === 'applied' ? 'saved' : replaced.kind;

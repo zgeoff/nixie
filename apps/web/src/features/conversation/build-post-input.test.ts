@@ -1,20 +1,31 @@
 import { expect, test } from 'bun:test';
 import { buildPostInput } from './build-post-input.ts';
 
-test('it sends a retry with the zone and the time the message was first sent', () => {
+test('it posts the files, the zone and the time you wrote the message', () => {
   expect(
     buildPostInput({
-      clientMessageID: 'sent-1',
+      about: null,
       text: 'Prune the figs',
+      files: ['file-1'],
       zone: 'Europe/Lisbon',
       writtenAtMs: 1_799_999_000_000,
-      status: 'failed',
-      failures: 3,
-      retryAt: 1_800_000_000_000,
     }),
   ).toStrictEqual({
     text: 'Prune the figs',
+    files: ['file-1'],
     zone: 'Europe/Lisbon',
     writtenAtMs: 1_799_999_000_000,
   });
+});
+
+test('it names no files and no time for a message that has none', () => {
+  expect(
+    buildPostInput({
+      about: null,
+      text: 'Prune the figs',
+      files: [],
+      zone: 'Europe/Lisbon',
+      writtenAtMs: null,
+    }),
+  ).toStrictEqual({ text: 'Prune the figs', zone: 'Europe/Lisbon' });
 });
