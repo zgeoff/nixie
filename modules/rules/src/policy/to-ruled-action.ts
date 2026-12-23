@@ -11,7 +11,11 @@ export interface ReadFacts {
 
 // An operation that declares no effects has its own name as its one effect. A condition never reads
 // a content argument; when the operation marks none, every argument counts as content.
-export function toRuledAction(input: PolicyInput, zone: string, read: ReadFacts): RuledAction {
+export function toRuledAction(
+  input: PolicyInput,
+  zone: string | null,
+  read: ReadFacts,
+): RuledAction {
   return {
     operation: input.operation,
     actorID: input.actor.id,

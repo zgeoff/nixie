@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { checkWrittenSkill } from './check-written-skill.ts';
 
-test('#checkWrittenSkill accepts a skill within the limits', () => {
+test('it accepts a skill within the limits', () => {
   expect(
     checkWrittenSkill('compost', {
       'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
@@ -12,7 +12,7 @@ test('#checkWrittenSkill accepts a skill within the limits', () => {
   });
 });
 
-test('#checkWrittenSkill keeps a file with CRLF line ends with LF line ends', () => {
+test('it keeps a file with CRLF line ends with LF line ends', () => {
   expect(
     checkWrittenSkill('compost', {
       'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
@@ -29,7 +29,7 @@ test('#checkWrittenSkill keeps a file with CRLF line ends with LF line ends', ()
   });
 });
 
-test('#checkWrittenSkill keeps a lone surrogate as the replacement character', () => {
+test('it keeps a lone surrogate as the replacement character', () => {
   expect(
     checkWrittenSkill('compost', {
       'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
@@ -46,26 +46,24 @@ test('#checkWrittenSkill keeps a lone surrogate as the replacement character', (
   });
 });
 
-test('#checkWrittenSkill refuses a skill whose files pass 10 MiB in all', () => {
-  const filler = 'x'.repeat(960_000);
-
-  const entries: [string, string][] = [
-    ['SKILL.md', '---\nname: beds\ndescription: Lists the beds.\n---\nRead each bed.\n'],
-    ...Array.from({ length: 11 }, (_unused, index): [string, string] => [
-      `beds/bed-${String(index)}.md`,
-      filler,
-    ]),
-  ];
-
-  const files = Object.fromEntries(entries);
-
-  expect(checkWrittenSkill('beds', files)).toStrictEqual({
+test('it refuses a skill whose files pass the limit in all', () => {
+  expect(
+    checkWrittenSkill(
+      'beds',
+      {
+        'SKILL.md': '---\nname: beds\ndescription: Lists the beds.\n---\nRead each bed.\n',
+        'beds/bed-1.md': 'Kale.',
+        'beds/bed-2.md': 'Leeks.',
+      },
+      70,
+    ),
+  ).toStrictEqual({
     kind: 'refused',
-    problems: ['beds: the files are past the 10485760-byte limit in all'],
+    problems: ['beds: the files are past the 70-byte limit in all'],
   });
 });
 
-test('#checkWrittenSkill refuses a path outside the folder', () => {
+test('it refuses a path outside the folder', () => {
   expect(
     checkWrittenSkill('compost', {
       'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',

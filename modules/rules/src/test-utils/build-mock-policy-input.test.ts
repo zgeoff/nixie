@@ -29,6 +29,7 @@ test('#buildMockAnswerCheck builds an answer by the given actor', () => {
     questionID: toTagged<QuestionID>('question-1'),
     answeredBy: { id: 'owner', label: 'you' },
     presence: null,
+    cause: [],
     atMs: Date.UTC(2031, 2, 3),
   });
 });

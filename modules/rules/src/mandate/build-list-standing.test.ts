@@ -1,12 +1,24 @@
 import { expect, test } from 'bun:test';
-import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createRules } from '../create-rules.ts';
 import type { RuleBody } from '../types.ts';
 
 async function setupTest() {
-  const rules = createRules({ maxMandateHours: 24 });
+  const rules = createRules({
+    maxMandateHours: 24,
+    readZone: () => Promise.resolve('Australia/Sydney'),
+    consent: {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [],
+      tapLevels: 'none',
+      isPresent: () => false,
+      latestWordWins: true,
+      questionLimitMs: 7 * 24 * 60 * 60 * 1000,
+    },
+  });
+
   const features = [rules.feature] as const;
 
   const testHost = await startTestHost({
@@ -16,18 +28,7 @@ async function setupTest() {
       { id: 'assistant', label: 'the assistant' },
       { id: 'helper', label: 'a helper' },
     ],
-    policy: rules.policy({
-      you: 'owner',
-      readZone: () => 'Australia/Sydney',
-      operations: () => listOperations(features, []),
-      isBrought: () => false,
-      isFreshTap: () => false,
-      widensAccess: 'ask',
-      widenByRule: [],
-      presence: 'none',
-      latestWordWins: true,
-      questionLimitMs: 7 * 24 * 60 * 60 * 1000,
-    }),
+    policy: rules.policy,
 
     // 11:00 in Sydney, so the next midnight there is 13:00 UTC
     startMs: Date.UTC(2031, 2, 3),

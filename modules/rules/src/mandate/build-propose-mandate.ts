@@ -1,4 +1,4 @@
-import type { Operation, WriteTx } from '@heynixie/kernel';
+import type { Operation, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
@@ -18,7 +18,7 @@ import type { MandateInput, MandateRefusal } from './types.ts';
 
 export interface ProposeMandateDeps {
   readonly maxHours: number;
-  readonly readZone: () => string;
+  readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
@@ -30,13 +30,8 @@ type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
-  const readEnd = (input: MandateInput, nowMs: number) =>
-    pickMandateEnd({
-      expires: input.expires,
-      nowMs,
-      zone: deps.readZone(),
-      maxHours: deps.maxHours,
-    });
+  const pickEnd = (input: MandateInput, nowMs: number, zone: string) =>
+    pickMandateEnd({ expires: input.expires, nowMs, zone, maxHours: deps.maxHours });
 
   return {
     description: buildMandateDescription(deps.maxHours),
@@ -44,7 +39,7 @@ export function buildProposeMandate(
     input: mandateInputSchema,
     output: proposeMandateOutputSchema,
     refusal: mandateRefusalSchema,
-    check: (input, tx) => {
+    check: async (input, tx) => {
       if (input.title.trim() === '') {
         return invalid('title', 'Give the mandate a title with more than spaces in it.');
       }
@@ -61,14 +56,17 @@ export function buildProposeMandate(
         };
       }
 
-      const end = readEnd(input, tx.nowMs);
+      const zone = await deps.readZone(tx.wired);
+
+      const end = pickEnd(input, tx.nowMs, zone);
 
       return end.kind === 'refused' ? { kind: 'refused', refusal: end.refusal } : undefined;
     },
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
-    describe: (input, tx) => {
-      const zone = deps.readZone();
-      const end = readEnd(input, tx.nowMs);
+    describe: async (input, tx) => {
+      const zone = await deps.readZone(tx.wired);
+
+      const end = pickEnd(input, tx.nowMs, zone);
       const ends = end.kind === 'ends' ? formatZonedISO(end.expiresAtMs, zone) : 'never';
 
       return {
@@ -89,14 +87,17 @@ export function buildProposeMandate(
         ],
       };
     },
-    expiresAtMs: (input, tx) => {
-      const end = readEnd(input, tx.nowMs);
+    expiresAtMs: async (input, tx) => {
+      const zone = await deps.readZone(tx.wired);
+
+      const end = pickEnd(input, tx.nowMs, zone);
 
       return end.kind === 'ends' ? end.expiresAtMs : tx.nowMs;
     },
     apply: async (tx, input) => {
-      const zone = deps.readZone();
-      const end = readEnd(input, tx.action.askedAtMs);
+      const zone = await deps.readZone(tx.wired);
+
+      const end = pickEnd(input, tx.action.askedAtMs, zone);
 
       // The card closes at the end, so a yes never lands past it.
       if (end.kind === 'refused') {

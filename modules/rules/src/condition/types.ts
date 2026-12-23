@@ -88,8 +88,8 @@ export interface ConditionInput {
   readonly destinations: readonly string[];
   readonly atMs: number;
 
-  // the zone a time method without one reads
-  readonly zone: string;
+  // the zone a time method without one reads, or null when it can't be read, which fails the method
+  readonly zone: string | null;
 }
 
 // The condition and note of a rule, which the check reads

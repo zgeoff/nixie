@@ -7,25 +7,33 @@ import {
 } from '../test-utils/build-mock-policy-input.ts';
 import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import { pickConsent } from './pick-consent.ts';
-import type { ConsentConfig, ConsentFacts } from './pick-consent.ts';
+import type { ConsentFacts } from './pick-consent.ts';
+import type { ConsentOptions } from './types.ts';
 
 function setupTest() {
   return {
     pick: (
-      facts: Omit<ConsentFacts, 'uses' | 'isBrought'> & Partial<ConsentFacts>,
-      overrides: Partial<ConsentConfig> = {},
+      facts: Pick<ConsentFacts, 'input'> & Partial<ConsentFacts>,
+      overrides: Partial<ConsentOptions> = {},
     ) =>
       pickConsent(
         {
           you: 'owner',
           widensAccess: 'ask',
           widenByRule: [],
-          presence: 'tap-to-widen',
+          tapLevels: {},
+          isPresent: (presence, level) =>
+            presence.evidence === 'fresh' || presence.evidence === level,
           latestWordWins: true,
           questionLimitMs: 60_000,
           ...overrides,
         },
-        { uses: [], isBrought: false, ...facts },
+        {
+          uses: [],
+          isBrought: false,
+          ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
+          ...facts,
+        },
       ),
   };
 }
@@ -34,31 +42,36 @@ test('it allows your own action that widens nothing, without asking the rules', 
   const ctx = setupTest();
   const input = buildMockPolicyInput({ actor: { id: 'owner', label: 'you' } });
 
-  expect(
-    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: () => null }),
-  ).toStrictEqual({ kind: 'allow', reason: { text: 'you acted', credits: [] } });
+  expect(ctx.pick({ input })).toStrictEqual({
+    kind: 'allow',
+    reason: { text: 'you acted', credits: [] },
+  });
 });
 
 test.each([
-  ['allows with a fresh tap', true, 'tap-to-widen', 'allow'],
-  ['allows when presence is off', false, 'none', 'allow'],
-] as const)('it %s your own action that widens access', (_title, isTapped, presence, kind) => {
+  ['allows with a recent tap', 'recent', {}, 'allow'],
+  ['allows with a fresh tap', 'fresh', {}, 'allow'],
+  [
+    'refuses with a recent tap when its level is fresh',
+    'recent',
+    { 'notebook.write': 'fresh' },
+    'deny',
+  ],
+  ['allows with no tap when its level is none', null, { 'notebook.write': 'none' }, 'allow'],
+  ['allows with no tap when nixie can take none', null, 'none', 'allow'],
+] as const)('it %s your own action that widens access', (_title, evidence, tapLevels, kind) => {
   const ctx = setupTest();
 
   const input = buildMockPolicyInput({
     actor: { id: 'owner', label: 'you' },
     impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    presence: evidence === null ? null : { transport: 'push', evidence },
   });
 
-  const ruling = ctx.pick(
-    { input, isTapped, isAnswerTapped: false, ruleRuling: () => null },
-    { presence },
-  );
-
-  expect(ruling.kind).toBe(kind);
+  expect(ctx.pick({ input }, { tapLevels }).kind).toBe(kind);
 });
 
-test('it refuses your own untapped widening, naming presence in the detail', () => {
+test('it refuses your own untapped widening in a way that a tap may lift, naming the tap', () => {
   const ctx = setupTest();
 
   const input = buildMockPolicyInput({
@@ -66,16 +79,60 @@ test('it refuses your own untapped widening, naming presence in the detail', () 
     impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
   });
 
-  expect(
-    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: () => null }),
-  ).toStrictEqual({
+  expect(ctx.pick({ input })).toStrictEqual({
     kind: 'deny',
-    reason: {
-      text: 'it widens access, so it needs a fresh passkey tap',
-      credits: [],
-      detail: { needs: 'presence', level: 'fresh' },
-    },
+    canRetry: true,
+    reason: { text: 'it needs a recent passkey tap', credits: [], detail: { level: 'recent' } },
   });
+});
+
+test('it refuses your untapped press of an answer by the tap of the action it lets run', () => {
+  const ctx = setupTest();
+
+  const input = buildMockPolicyInput({
+    actor: { id: 'owner', label: 'you' },
+    operation: 'kernel.answer',
+    effects: ['kernel.answer'],
+    answers: { operation: 'wallet.pay', effects: ['vault.open-locked'] },
+  });
+
+  expect(ctx.pick({ input }, { tapLevels: { 'vault.open-locked': 'fresh' } })).toStrictEqual({
+    kind: 'deny',
+    canRetry: true,
+    reason: { text: 'it needs a fresh passkey tap', credits: [], detail: { level: 'fresh' } },
+  });
+});
+
+test.each(['reject', 'later', 'happened', 'drop'])(
+  'it asks no tap of your answer %s, which lets nothing run, whatever its name and impact take',
+  (choice) => {
+    const ctx = setupTest();
+
+    const input = buildMockPolicyInput({
+      actor: { id: 'owner', label: 'you' },
+      operation: 'kernel.answer',
+      effects: ['kernel.answer'],
+      input: { choice },
+      impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    });
+
+    expect(ctx.pick({ input }, { tapLevels: { 'kernel.answer': 'fresh' } })).toStrictEqual({
+      kind: 'allow',
+      reason: { text: 'you acted', credits: [] },
+    });
+  },
+);
+
+test('it asks no tap of a later attempt of your own action, which carries none', () => {
+  const ctx = setupTest();
+
+  const input = buildMockPolicyInput({
+    actor: { id: 'owner', label: 'you' },
+    check: buildMockAttemptCheck(null),
+    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+  });
+
+  expect(ctx.pick({ input }).kind).toBe('allow');
 });
 
 test('it asks about an action of the assistant that widens access, whatever the rules say', () => {
@@ -89,13 +146,15 @@ test('it asks about an action of the assistant that widens access, whatever the 
   expect(
     ctx.pick({
       input,
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ({ kind: 'allow', text: 'the rule all allows it', credits: [allow] }),
     }),
   ).toStrictEqual({
     kind: 'ask',
-    reason: { text: 'it widens access, so it always asks', credits: [] },
+    reason: {
+      text: 'it widens access, so it always asks',
+      credits: [],
+      detail: { answerTakes: 'recent' },
+    },
     expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
   });
 });
@@ -111,8 +170,6 @@ test('it leaves a widening of the assistant to the rules when the config says so
   const ruling = ctx.pick(
     {
       input,
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ({ kind: 'allow', text: 'the rule all allows it', credits: [allow] }),
     },
     { widensAccess: 'by-rule' },
@@ -132,8 +189,6 @@ test.each([
     const ruling = ctx.pick(
       {
         input: buildMockPolicyInput({ operation }),
-        isTapped: false,
-        isAnswerTapped: false,
         ruleRuling: () => ({ kind: 'ask', text: 'the rule notes asks', credits: [] }),
       },
       { questionLimitByOperationMs: { 'notebook.write': 600_000 } },
@@ -142,23 +197,6 @@ test.each([
     expect(ruling).toMatchObject({ kind: 'ask', expiresAtMs: Date.UTC(2031, 2, 3) + limitMs });
   },
 );
-
-test('it asks about every action of the assistant until the rules read the installed effects', () => {
-  const ctx = setupTest();
-
-  expect(
-    ctx.pick({
-      input: buildMockPolicyInput(),
-      isTapped: false,
-      isAnswerTapped: false,
-      ruleRuling: () => null,
-    }),
-  ).toStrictEqual({
-    kind: 'ask',
-    reason: { text: 'the rules have not read the installed effects yet', credits: [] },
-    expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
-  });
-});
 
 test.each(['allow', 'ask', 'deny'] as const)(
   'it gives the %s of the rules to an action of the assistant, crediting each rule version',
@@ -169,8 +207,6 @@ test.each(['allow', 'ask', 'deny'] as const)(
 
     const ruling = ctx.pick({
       input: buildMockPolicyInput(),
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ruled,
     });
 
@@ -187,8 +223,6 @@ test('it gives an ask rule that held the action and the effects in the detail, a
 
   const ruling = ctx.pick({
     input: buildMockPolicyInput(),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({
       kind: 'ask',
       text: 'the rule ask-notes asks before notebook.write',
@@ -202,7 +236,10 @@ test('it gives an ask rule that held the action and the effects in the detail, a
     reason: {
       text: 'the rule ask-notes asks before notebook.write',
       credits: [{ item: { type: 'rules.rule', id: 'ask-notes' }, version: 1 }],
-      detail: { held: { by: 'ask-rule', rule: 'ask-notes', effects: ['notebook.write'] } },
+      detail: {
+        answerTakes: 'none',
+        held: { by: 'ask-rule', rule: 'ask-notes', effects: ['notebook.write'] },
+      },
     },
     expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
   });
@@ -213,8 +250,6 @@ test('it gives the hold of no matching rule beside the rule that would allow the
 
   const ruling = ctx.pick({
     input: buildMockPolicyInput({ contentArgs: [] }),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({
       kind: 'ask',
       text: 'no rule allows notebook.write',
@@ -224,6 +259,7 @@ test('it gives the hold of no matching rule beside the rule that would allow the
   });
 
   expect(ruling.reason.detail).toStrictEqual({
+    answerTakes: 'none',
     held: { by: 'no-rule', effects: ['notebook.write'] },
     always: {
       name: expect.any(String),
@@ -245,8 +281,6 @@ test('it words the offered rule with the label of the actor, and keeps the ID in
       actor: { id: '6f1c2d3e-0000-4000-8000-000000000001', label: 'the assistant' },
       contentArgs: [],
     }),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({ kind: 'ask', text: 'no rule allows notebook.write', credits: [] }),
   });
 
@@ -272,8 +306,6 @@ test.each([
 
     const ruling = ctx.pick({
       input: buildMockPolicyInput(),
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ({
         kind,
         text: 'the rule notes decides',
@@ -291,8 +323,6 @@ test('it still offers the rule when an allow rule matched but its condition fail
 
   const ruling = ctx.pick({
     input: buildMockPolicyInput({ contentArgs: [] }),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({
       kind: 'ask',
       text: 'no rule allows notebook.write',
@@ -313,8 +343,6 @@ test('it carries a failed condition when a widening asks whatever the rules say'
     input: buildMockPolicyInput({
       impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
     }),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({
       kind: 'ask',
       text: 'no rule allows notebook.write',
@@ -329,6 +357,7 @@ test('it carries a failed condition when a widening asks whatever the rules say'
     text: 'it widens access, so it always asks',
     credits: [],
     detail: {
+      answerTakes: 'recent',
       conditionErrors: [
         { rule: 'spring', ruling: 'allow', code: 'no_such_key', missing: 'season' },
       ],
@@ -337,21 +366,27 @@ test('it carries a failed condition when a widening asks whatever the rules say'
 });
 
 test.each([
-  ['allows your answer to a widening with a fresh tap', 'owner', true, 'allow'],
-  ['refuses your answer to a widening with no fresh tap', 'owner', false, 'deny'],
-  ['allows the answer of another actor to a widening with a fresh tap', 'partner', true, 'allow'],
-  ['refuses the answer of another actor to a widening with no fresh tap', 'partner', false, 'deny'],
-] as const)('it %s', (_title, answererID, isAnswerTapped, kind) => {
+  ['allows your answer to a widening with a recent tap', 'owner', 'recent', 'allow'],
+  ['refuses your answer to a widening with no tap', 'owner', null, 'deny'],
+  [
+    'allows the answer of another actor to a widening with a recent tap',
+    'partner',
+    'recent',
+    'allow',
+  ],
+  ['refuses the answer of another actor to a widening with no tap', 'partner', null, 'deny'],
+] as const)('it %s', (_title, answererID, evidence, kind) => {
   const ctx = setupTest();
 
   const input = buildMockPolicyInput({
-    check: buildMockAnswerCheck({ id: answererID, label: answererID }),
+    check: {
+      ...buildMockAnswerCheck({ id: answererID, label: answererID }),
+      presence: evidence === null ? null : { transport: 'push', evidence },
+    },
     impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
   });
 
-  const ruling = ctx.pick({ input, isTapped: false, isAnswerTapped, ruleRuling: () => null });
-
-  expect(ruling.kind).toBe(kind);
+  expect(ctx.pick({ input }).kind).toBe(kind);
 });
 
 test.each([
@@ -367,8 +402,6 @@ test.each([
 
     const ruling = ctx.pick({
       input: buildMockPolicyInput({ check: buildMockAttemptCheck(answeredAtMs) }),
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: (latestAfterMs) => {
         asked.push(latestAfterMs);
 
@@ -386,8 +419,6 @@ test('it asks the rules again about an attempt that no answer let through', () =
 
   const ruling = ctx.pick({
     input: buildMockPolicyInput({ check: buildMockAttemptCheck(null) }),
-    isTapped: false,
-    isAnswerTapped: false,
     ruleRuling: () => ({ kind: 'ask', text: 'the rule ask-notes asks', credits: [rule] }),
   });
 
@@ -405,8 +436,6 @@ test('it refuses a widening of the assistant that a deny rule matches, before as
   expect(
     ctx.pick({
       input,
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ({ kind: 'deny', text: 'the rule no sharing refuses it', credits: [deny] }),
     }),
   ).toStrictEqual({
@@ -427,8 +456,6 @@ test('it refuses an attempt after an answer when any deny matches and the latest
   const ruling = ctx.pick(
     {
       input: buildMockPolicyInput({ check }),
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: (latestAfterMs) => {
         asked.push(latestAfterMs);
 
@@ -490,8 +517,6 @@ test.each([
   const ruling = ctx.pick(
     {
       input,
-      isTapped: false,
-      isAnswerTapped: false,
       ruleRuling: () => ({ kind: row.ruled, text: 'the rule host codes decides', credits: [rule] }),
     },
     {

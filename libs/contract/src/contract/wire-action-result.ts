@@ -41,7 +41,12 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     refusal: z.unknown(),
     sentence: z.string().optional(),
   }),
-  z.object({ kind: z.literal('denied'), actionID, reason: rulingReasonSchema }),
+  z.object({
+    kind: z.literal('denied'),
+    actionID,
+    reason: rulingReasonSchema,
+    canRetry: z.literal(true).optional(),
+  }),
   z.object({
     kind: z.literal('rejected'),
     actionID,

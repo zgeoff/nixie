@@ -42,7 +42,12 @@ async function setupTest() {
   });
 
   const clock = manualClock(1000);
-  const registry = createWiredRegistry();
+
+  const registry = createWiredRegistry(() => ({
+    operations: [],
+    subjectTypes: new Set(),
+    works: new Set(),
+  }));
 
   const stopping = new AbortController();
 

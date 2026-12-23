@@ -1,13 +1,11 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
-import { listOperations } from '@heynixie/kernel';
-import type { Clock, Feature, HostPlan, IDSource, Service } from '@heynixie/kernel';
+import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { CarriedTask } from '../loop/build-nixie-assistant-features.ts';
-import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieFeatureOptions, NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { RESULTS_KEPT_MS } from './constants.ts';
@@ -94,7 +92,7 @@ const POLICY_TIMEOUT_MS = 5000;
 // under the policy the rules build. Install, start and the one-time import each start a host from
 // it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
-  return assembleNixie(actors, buildNixieFeatures(actors, toFeatureOptions(parts)), parts);
+  return assembleNixie(buildNixieFeatures(actors, toFeatureOptions(parts)));
 }
 
 export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
@@ -117,54 +115,20 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
 }
 
 // The plan on features already built, under the policy the rules build over all of them.
-export function assembleNixie(
-  actors: Actors,
-  built: NixieFeatures,
-  parts: Pick<NixieParts, 'zone'>,
-): Nixie {
+export function assembleNixie(built: NixieFeatures): Nixie {
   const features = built.features;
   const services = built.services;
-  const causeTypes = collectSubjectTypes(features, services);
 
   return {
     built,
     features,
     services,
     capabilities: built.capabilities,
-    policy: built.ruling.policy(
-      buildNixieConsent(
-        actors,
-        () => parts.zone,
-        () => listOperations(features, services),
-        {
-          causeTypes,
-          isBrought: (operation) =>
-            features.some((installed) =>
-              (installed.features?.() ?? []).some((brought) =>
-                Object.hasOwn(brought.operations, operation),
-              ),
-            ),
-        },
-      ),
-    ),
+    policy: built.ruling.policy,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
     scrubText: built.vault.scrubText,
     outbox: { get: () => built.assistant.outbox },
   };
-}
-
-// Every subject type that a feature or a service's owner declares, which a cause may name.
-function collectSubjectTypes(
-  features: readonly Feature[],
-  services: readonly Service[],
-): ReadonlySet<string> {
-  const owners = [...features, ...services.flatMap((service) => service.owner ?? [])];
-
-  return new Set(
-    owners.flatMap((owner) =>
-      Object.keys(owner.subjects).map((subject) => `${owner.name}.${subject}`),
-    ),
-  );
 }

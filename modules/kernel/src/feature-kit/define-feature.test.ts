@@ -25,7 +25,11 @@ function setupTest() {
 test('it refuses a port call when the feature is not installed', () => {
   const ctx = setupTest();
   const water = ctx.kit.port((_tx, bedID: string) => Promise.resolve(bedID));
-  const wired: WiredTx = { [wiredKey]: 'write' };
+
+  const wired: WiredTx = {
+    [wiredKey]: 'write',
+    readInstalled: () => ({ operations: [], subjectTypes: new Set(), works: new Set() }),
+  };
 
   expect(() => water(wired, 'bed-1')).toThrowWithMessage(Error, /garden feature is not installed/u);
 });

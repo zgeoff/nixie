@@ -24,12 +24,13 @@ import type {
 import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
+import { buildInstalled } from './build-installed.ts';
+import { buildListing } from './build-listing.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
 import { collectSendFree } from './collect-send-free.ts';
 import { collectServices } from './collect-services.ts';
-import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
@@ -253,7 +254,12 @@ async function runStart<
 
   const controller = new AbortController();
 
-  const wired = createWiredRegistry();
+  const subjectTypes = collectCauseTypes(plan.features);
+
+  // A read is asked only inside a transaction, which nothing opens before the kernel is.
+  const wired = createWiredRegistry(() =>
+    buildInstalled(opened.context.operations.values(), subjectTypes),
+  );
 
   const opened = openKernel({
     store: gate.store,
@@ -349,7 +355,7 @@ async function runStart<
   // A service names its workers only as it starts, so their wakes are checked here.
   const wakeIssue = findWakeTypeIssue(
     running.map((service) => ({ name: service.name, workers: service.running.workers ?? [] })),
-    collectCauseTypes(plan.features),
+    subjectTypes,
   );
 
   if (wakeIssue !== null) {

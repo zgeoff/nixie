@@ -1,4 +1,4 @@
-import type { Listing, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+import type { Effect, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
 
 type Place = PolicyInput['impact']['destinations'][number];
 
@@ -10,31 +10,13 @@ interface WidenByRule {
   readonly operations: readonly string[];
 }
 
-// The standard distribution's consent choices, and the two small reads the policy needs from
-// settings and from a transport.
-export interface RulesPolicyConfig {
+// recent: a tap inside the window. fresh: a tap made for this one action.
+export type Tap = 'none' | 'recent' | 'fresh';
+
+// Everything the distribution chooses about consent. The package has no default for any of it.
+export interface ConsentOptions {
   // your actor ID: your own actions never meet the rules
   readonly you: string;
-
-  // the zone a condition's local time reads
-  readonly readZone: () => string;
-
-  // Every operation the host offers, with its effects and the input fields it marks as free text.
-  // Read each time, because a feature can bring operations while nixie runs.
-  readonly operations: () => readonly Pick<Listing, 'operation' | 'effects' | 'content'>[];
-
-  // Every subject type that an installed feature or service declares, so a rule that names another in
-  // its cause gets a warning. Left out, no cause gets one.
-  readonly causeTypes?: ReadonlySet<string>;
-
-  // whether another feature brought the operation, such as a connected server's tool
-  readonly isBrought: (operation: string) => boolean;
-
-  // whether the presence a transport verified is a fresh tap bound to this input
-  readonly isFreshTap: (presence: Presence, inputDigest: string) => boolean;
-
-  // the keeper of each list of places a rule can name, such as @known for the places the user knows
-  readonly placeLists?: Readonly<Record<string, ListKeeper>>;
 
   // ask: an action of the assistant's that widens access always becomes a question
   readonly widensAccess: 'ask' | 'by-rule';
@@ -42,8 +24,13 @@ export interface RulesPolicyConfig {
   // the operations each actor may widen access with by rule alone, past the ask above
   readonly widenByRule: readonly WidenByRule[];
 
-  // tap-to-widen: widening access, or approving a widening, needs a fresh tap
-  readonly presence: 'tap-to-widen' | 'none';
+  // The tap that approving an action takes, and that doing it yourself takes, by an effect or an
+  // operation. One that widens access takes a recent tap when no name here says otherwise. none for
+  // the whole table: nixie has no way to take a tap, so nothing needs one.
+  readonly tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
+
+  // Whether the evidence is good enough. The transport already checked what it covers.
+  readonly isPresent: (presence: Presence, level: Exclude<Tap, 'none'>) => boolean;
 
   // true: only a deny changed after an answer stops a later attempt; false: any matching deny does
   readonly latestWordWins: boolean;

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done, listOperations } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -43,6 +43,16 @@ async function setupTest() {
 
   const rules = createRules({
     maxMandateHours: 24,
+    readZone: () => Promise.resolve('UTC'),
+    consent: {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [],
+      tapLevels: 'none',
+      isPresent: () => false,
+      latestWordWins: true,
+      questionLimitMs: 60_000,
+    },
     readTask: (_wired, taskID): Promise<RuledTask | null> => {
       const operations = open.get(taskID);
 
@@ -70,18 +80,7 @@ async function setupTest() {
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
     ],
-    policy: rules.policy({
-      you: 'owner',
-      readZone: () => 'UTC',
-      operations: () => listOperations(features, services),
-      isBrought: () => false,
-      isFreshTap: () => false,
-      widensAccess: 'ask',
-      widenByRule: [],
-      presence: 'none',
-      latestWordWins: true,
-      questionLimitMs: 60_000,
-    }),
+    policy: rules.policy,
     startMs: Date.UTC(2031, 2, 3),
   });
 

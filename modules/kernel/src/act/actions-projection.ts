@@ -17,7 +17,7 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: '10',
+  version: '11',
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -143,8 +143,9 @@ async function writeActionEvent(
       settled_event_id: event.eventID,
       settled_at_ms: event.atMs,
       settled_seq: event.seq,
-      routine: clear.routine === true ? 1 : 0,
+      routine: clear.routine === true || clear.freesKey === true ? 1 : 0,
       holds_result: clear.routine === true ? 0 : 1,
+      ...(clear.freesKey === true ? { once_key: null } : {}),
     })
     .where('action_id', '=', event.subject.id)
     .execute();

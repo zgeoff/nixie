@@ -1,4 +1,4 @@
-import type { ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import type { VersionedCore } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -16,8 +16,8 @@ export interface TaskGrantsDeps {
     'edit' | 'list' | 'read' | 'retire'
   >;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly readEffects: (operation: string) => readonly string[];
-  readonly readZone: () => string;
+  readonly readEffects: (wired: WiredRead, operation: string) => readonly string[];
+  readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
@@ -42,7 +42,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
       actorID: task.actorID,
       operations: task.operations.map((operation) => ({
         operation,
-        effects: deps.readEffects(operation),
+        effects: deps.readEffects(tx.wired, operation),
       })),
       atMs: tx.nowMs,
     });
@@ -86,8 +86,9 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     readChanges,
     readProposal: async (tx, task) => {
       const proposed = await readChanges(tx, task);
+      const zone = await deps.readZone(tx.wired);
 
-      const reader = { task: task.task, zone: deps.readZone() };
+      const reader = { task: task.task, zone };
 
       return {
         changes: proposed.changes.map((change) => renderTaskChange(change, reader)),

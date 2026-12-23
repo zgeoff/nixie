@@ -23,14 +23,14 @@ export interface WiredRegistry {
 
 // A feature passes an opaque token to a wired port; only the host that made it can turn it back
 // into the store transaction, so a port runs inside its caller's transaction and nowhere else.
-export function createWiredRegistry(): WiredRegistry {
+export function createWiredRegistry(readInstalled: WiredRead['readInstalled']): WiredRegistry {
   const writes = new WeakMap<WiredRead, WriteTransaction>();
   const reads = new WeakMap<WiredRead, ReadTransaction>();
   const facts = new WeakMap<WiredRead, WiredFacts>();
 
   return {
     wireWrite: (tx, held) => {
-      const wired: WiredTx = Object.freeze({ [wiredKey]: 'write' } as const);
+      const wired: WiredTx = Object.freeze({ [wiredKey]: 'write', readInstalled } as const);
 
       writes.set(wired, tx);
       reads.set(wired, tx);
@@ -42,7 +42,7 @@ export function createWiredRegistry(): WiredRegistry {
       return wired;
     },
     wireRead: (tx, held) => {
-      const wired: WiredRead = Object.freeze({ [wiredKey]: 'read' } as const);
+      const wired: WiredRead = Object.freeze({ [wiredKey]: 'read', readInstalled } as const);
 
       reads.set(wired, tx);
 
