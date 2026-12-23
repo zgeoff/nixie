@@ -24,7 +24,7 @@ export const NOTES_OWNER = buildOwner<NotesTables>('notes', [
   },
 ]);
 
-export function buildNotesProjection(version: string): Projection<NotesTables> {
+export function buildNotesProjection(version: number): Projection<NotesTables> {
   return {
     name: 'items',
     version,

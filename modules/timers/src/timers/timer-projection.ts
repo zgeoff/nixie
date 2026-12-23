@@ -11,7 +11,7 @@ import { readTimer } from './read-timer.ts';
 // that event at its place in the log, leaves the same rows as the live erasure.
 export const timerProjection: Projection<TimersTables> = {
   name: 'timers',
-  version: '3',
+  version: 3,
   kinds: Object.values(timerEventKinds),
 
   reset: async (db) => {

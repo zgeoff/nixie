@@ -323,7 +323,7 @@ function buildPostFeature(plan: OnceHostPlan) {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: 1,
     kinds: ['post.note-written'],
     reset: async (db) => {
       await db.deleteFrom('post_notes').execute();

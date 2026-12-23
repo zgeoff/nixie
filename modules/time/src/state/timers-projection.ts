@@ -8,7 +8,7 @@ const ARMED = z.object({ name: z.enum(['at', 'repeats']), timerKey: z.string() }
 // The timer that each wait has now. An event names its wait as its subject, and holds no words.
 export const TIMERS_PROJECTION: Projection<TimeTables> = {
   name: 'timers',
-  version: '1',
+  version: 1,
   kinds: Object.values(TIMER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('time_timers').execute();

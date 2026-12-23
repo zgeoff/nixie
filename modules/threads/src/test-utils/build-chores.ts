@@ -327,7 +327,7 @@ export function buildChores(options: ChoresOptions) {
     projections: [
       kit.projection({
         name: 'chores',
-        version: '1',
+        version: 1,
         kinds: [
           'chores.created',
           'chores.ended',

@@ -121,7 +121,7 @@ export interface KernelStartOptions extends StartOptions {
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
 
-  // Copies the store before a feature's migration, and ends the upgrade once the host is whole.
+  // Copies the store before a feature's migration or a rebuild, and ends the upgrade once the host is whole.
   readonly upgrade?: Pick<HeldInstallation, 'beforeUpgrade' | 'endUpgrade'>;
 }
 

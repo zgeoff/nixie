@@ -89,7 +89,7 @@ export function buildBench(options: BenchOptions) {
     projections: [
       kit.projection({
         name: 'results',
-        version: '1',
+        version: 1,
         kinds: ['bench.kept'],
         reset: async (db) => {
           await db.deleteFrom('bench_results').execute();

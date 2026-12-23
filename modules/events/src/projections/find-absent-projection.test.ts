@@ -15,7 +15,7 @@ test.each([
 
   const projections = installed.map((entry) => ({
     ...entry,
-    version: '1',
+    version: 1,
     kinds: ['notes.written'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),

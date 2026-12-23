@@ -42,7 +42,7 @@ async function setupTest() {
 
   const beds = kit.projection({
     name: 'beds',
-    version: '1',
+    version: 1,
     kinds: ['garden.bed-planted', 'garden.bed-watered'],
     reset: async (db) => {
       await db.deleteFrom('garden_beds').execute();
@@ -96,7 +96,7 @@ async function setupTest() {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: 1,
     kinds: ['garden.noted'],
     reset: async (db) => {
       await db.deleteFrom('garden_notes').execute();

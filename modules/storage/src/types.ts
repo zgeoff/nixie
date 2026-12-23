@@ -103,6 +103,12 @@ export interface Refused {
   readonly detail: string;
 }
 
+export interface MigrationsRead {
+  readonly ran: number;
+  readonly pending: number;
+  readonly refusal: Refused | null;
+}
+
 export type MigrationResult =
   | {
       readonly kind: 'migrated';
@@ -163,10 +169,8 @@ export interface Store {
 
   // ran counts what the store ran across every owner, given or not. pending counts what these owners
   // would still run on a store that ran some, so a caller can copy it first: 0 for a new store, and
-  // for a plan that runMigrations would refuse.
-  readonly readMigrations: (
-    owners: readonly OwnerSchema[],
-  ) => Promise<{ readonly ran: number; readonly pending: number }>;
+  // beside a refusal, which is what runMigrations would refuse them with.
+  readonly readMigrations: (owners: readonly OwnerSchema[]) => Promise<MigrationsRead>;
 
   // Runs as one transaction. On any refusal the database and the ledger stay as they were.
   readonly runMigrations: (

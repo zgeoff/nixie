@@ -5,7 +5,7 @@ import { NOTICE_SCHEMAS } from './notice-schemas.ts';
 
 export const NOTICES_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-notices',
-  version: '2',
+  version: 2,
   kinds: [
     'kernel.notice-queued',
     'kernel.notice-waiting',

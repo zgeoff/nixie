@@ -66,6 +66,26 @@ With a store at the data path, the restore keeps that store's newer keys, so wha
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
 after the backup comes back.
 
+## Go back after a failed upgrade
+
+When `nixie start` refuses a store because of the release you changed to, the line after `refused`
+says how to go back.
+
+- **When it says that nothing in the store was changed:** start the release that the line names.
+- **When it says that the store was upgraded:**
+
+  1. Run the `nixie restore` command that it prints, with the release that printed it.
+
+     Expect:
+     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
+
+  2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
+     send that waited goes out once.
+
+When the restore's last line says that nixie starts held, nixie ran or was restored after it took
+the copy, or had not started since an earlier restore. Start the release you had, then resume nixie
+as step 4 of [Restore](#restore) says.
+
 ## After a forget
 
 A forget erases the text and its keys from the live store only. A backup you made before the forget

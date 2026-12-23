@@ -29,7 +29,7 @@ async function setupTest() {
 
   const tokens = kit.projection({
     name: 'tokens',
-    version: '1',
+    version: 1,
     kinds: ['post.token-set'],
     reset: async (db) => {
       await db.deleteFrom('post_tokens').execute();

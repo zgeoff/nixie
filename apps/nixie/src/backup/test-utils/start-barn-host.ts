@@ -26,6 +26,10 @@ export interface BarnPlan {
   // upgrades the store. Left out, none.
   readonly sheds?: number;
 
+  // The version of the barn's one projection, and whether it can still read a kept note. Left out,
+  // version 1, which can.
+  readonly notes?: { readonly version: number; readonly isReadable: boolean };
+
   // Copies the store beside it before an upgrade, as nixie start does.
   readonly isUpgradeCopied?: boolean;
 }
@@ -183,10 +187,13 @@ function buildBarnFeature(plan: BarnPlan) {
 
   const notes = kit.projection({
     name: 'notes',
-    version: '1',
+    version: plan.notes?.version ?? 1,
     kinds: ['barn.noted'],
     reset: async () => {},
-    apply: async () => {},
+    apply: () =>
+      plan.notes?.isReadable === false
+        ? Promise.reject(new Error('barn.noted has no usable words'))
+        : Promise.resolve(),
     forget: async () => {},
   });
 

@@ -9,7 +9,7 @@ const lapseClear = z.object({ version: z.int().positive() });
 export function buildLapsesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-lapses',
-    version: '1',
+    version: 1,
     kinds: [RULE_LAPSED_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_lapses').execute();

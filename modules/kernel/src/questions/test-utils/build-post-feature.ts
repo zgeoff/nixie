@@ -28,7 +28,7 @@ export function buildPostFeature(post: (letter: unknown) => void) {
 
   const rows = kit.projection({
     name: 'rows',
-    version: '1',
+    version: 1,
     kinds: ['post.paper-changed', 'post.picture-kept', 'post.letter-sent'],
     reset: async (db) => {
       await db.deleteFrom('post_rows').execute();

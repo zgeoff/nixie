@@ -1,7 +1,7 @@
 import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import type { ActionsEnv } from '../act/types.ts';
-import type { EventLog, StoppedProjection, Store } from '../core-tier/types.ts';
+import type { EventLog, ProjectionVersions, StoppedProjection, Store } from '../core-tier/types.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -9,6 +9,7 @@ import type {
 } from '../installation/resolve-installation.ts';
 import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan, StartResult } from '../types.ts';
+import { buildMigrateRefusal } from './build-migrate-refusal.ts';
 import { describeSync } from './describe-sync.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 
@@ -28,15 +29,16 @@ export interface OpenPoints {
   // Runs in a commit hook for each index in memory that stops, so it only changes memory.
   readonly onProjectionStopped?: (stopped: StoppedProjection) => void;
 
-  // Runs on a store with migrations to run, before any of them.
+  // Runs before an upgrade changes a store, on one with migrations to run, or with a projection that
+  // another version built.
   readonly beforeUpgrade?: () => Promise<void>;
 
   // Test-only: runs after the migrations commit and before the installation's transaction.
   readonly afterMigrations?: () => Promise<void>;
 }
 
-// Migrates, opens the log, then checks and writes the installation, binds the key on a new store,
-// and rebuilds the projections, in one transaction. Staging an import opens the store this way too.
+// Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
+// the installation, binds the key on a new store, and rebuilds the projections. Staging an import opens the store this way too.
 export async function openLoggedStore(
   plan: Pick<KernelPlan<readonly Feature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
   request: InstallationRequest,
@@ -44,24 +46,6 @@ export async function openLoggedStore(
 ): Promise<LoggedStore | Refusal> {
   const owners = buildFeatureOwners(plan.features);
   const schemas = listOwnerSchemas(plan.features);
-
-  if (points.beforeUpgrade !== undefined) {
-    const ledger = await plan.store.readMigrations(schemas);
-
-    if (ledger.pending > 0) {
-      await points.beforeUpgrade();
-    }
-  }
-
-  const migrated = await plan.store.runMigrations(schemas, plan.clock.now());
-
-  if (migrated.kind === 'refused') {
-    return {
-      kind: 'refused',
-      reason: 'migrate',
-      detail: `${migrated.owner} ${migrated.reason}: ${migrated.detail}`,
-    };
-  }
 
   const log = openEventLog({
     keyRing: plan.keyRing,
@@ -77,6 +61,37 @@ export async function openLoggedStore(
       ? {}
       : { onProjectionStopped: points.onProjectionStopped }),
   });
+
+  const ledger = await plan.store.readMigrations(schemas);
+
+  // Before a copy is taken, so a store that is only ahead gets none.
+  if (ledger.refusal !== null) {
+    return buildMigrateRefusal(ledger.refusal);
+  }
+
+  // A new store has no record of its projections yet.
+  const versions: ProjectionVersions =
+    ledger.ran === 0
+      ? { kind: 'same' }
+      : await plan.store.withReadTransaction((tx) => log.readProjectionVersions(tx));
+
+  if (versions.kind === 'newer') {
+    return {
+      kind: 'refused',
+      reason: 'newer-store',
+      detail: `a newer release wrote this store: it holds version ${String(versions.recorded)} of ${versions.owner}.${versions.name}, and this release has version ${String(versions.installed)}`,
+    };
+  }
+
+  if (ledger.pending > 0 || versions.kind === 'changed') {
+    await points.beforeUpgrade?.();
+  }
+
+  const migrated = await plan.store.runMigrations(schemas, plan.clock.now());
+
+  if (migrated.kind === 'refused') {
+    return buildMigrateRefusal(migrated);
+  }
 
   await points.afterMigrations?.();
 

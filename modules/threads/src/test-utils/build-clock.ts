@@ -86,7 +86,7 @@ export function buildClock(options: ClockOptions = {}) {
     projections: [
       kit.projection({
         name: 'cancelled',
-        version: '1',
+        version: 1,
         kinds: ['clock.cancelled'],
         reset: async () => {},
         apply: async () => {},

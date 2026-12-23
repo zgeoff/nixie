@@ -56,7 +56,7 @@ export function buildWalletFeature(ports: WalletPorts) {
 
   const cards = kit.projection({
     name: 'cards',
-    version: '1',
+    version: 1,
     kinds: ['wallet.card-added'],
     reset: async (db) => {
       await db.deleteFrom('wallet_cards').execute();
@@ -71,7 +71,7 @@ export function buildWalletFeature(ports: WalletPorts) {
 
   const pages = kit.projection({
     name: 'pages',
-    version: '1',
+    version: 1,
     kinds: ['wallet.page-read'],
     reset: async (db) => {
       await db.deleteFrom('wallet_pages').execute();

@@ -49,7 +49,7 @@ export function createShed(options: ShedOptions = {}) {
     projections: [
       kit.projection({
         name: 'sittings',
-        version: '1',
+        version: 1,
         kinds: ['shed.sat'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

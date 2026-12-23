@@ -528,6 +528,7 @@ export type StartResult<Ops extends OperationMap> =
         | 'capabilities'
         | 'key'
         | 'migrate'
+        | 'newer-store'
         | 'projection'
         | 'prefix-clash'
         | 'duplicate-feature'

@@ -12,6 +12,8 @@ import type {
 } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
+import { formatShellWord } from './format-shell-word.ts';
+import { readMarkedCopy } from './read-marked-copy.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
 export interface RestoreCommand {
@@ -42,7 +44,12 @@ export interface RestoreCommand {
 }
 
 type Restored =
-  | { readonly kind: 'restored' }
+  | {
+      readonly kind: 'restored';
+
+      // Work may have run since the backup, so nixie starts held.
+      readonly isHeld: boolean;
+    }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Restores a backup with nixie stopped, with the newest keys there are: a fresh copy of the store
@@ -110,7 +117,9 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   }
 
   if (!command.isConfirmed) {
-    command.print(`refused unconfirmed: to restore, run nixie restore --from ${from} --yes`);
+    command.print(
+      `refused unconfirmed: to restore, run nixie restore --from ${formatShellWord(from)} --yes`,
+    );
 
     return 2;
   }
@@ -132,6 +141,7 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
 
   try {
     restored = await writeRestoredStore(command, lock, {
+      from,
       backupData,
       backupKeys,
       hasLive,
@@ -147,9 +157,11 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
     return 1;
   }
 
-  command.print(
-    `restored ${command.dataPath} from ${from}; nixie starts held, and runs its work again once you resume it`,
-  );
+  const next = restored.isHeld
+    ? 'nixie starts held, and runs its work again once you resume it'
+    : 'the store is as it was before the upgrade, with no new hold';
+
+  command.print(`restored ${command.dataPath} from ${from}; ${next}`);
 
   return 0;
 }
@@ -160,12 +172,23 @@ function probeIsNotFolder(path: string): boolean {
 }
 
 interface BackupFiles {
+  readonly from: string;
   readonly backupData: string;
   readonly backupKeys: string;
   readonly hasLive: boolean;
 
   // The backup's files and the folder they go into, or null when the backup holds none.
   readonly filesCopy: { readonly from: string; readonly to: string } | null;
+}
+
+type Refused = Extract<Restored, { kind: 'refused' }>;
+
+interface LiveKeys {
+  readonly kind: 'written';
+  readonly path: string;
+
+  // The restore puts back the copy that an upgrade of this store took, which hasn't started well.
+  readonly putsBack: boolean;
 }
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
@@ -197,15 +220,17 @@ async function writeRestoredStore(
     rmSync(path, { recursive: true, force: true });
   }
 
+  let isHeld: boolean;
+
   // The fresh copy holds the newest keys, so it goes before the swap: a forget after the restore
   // reaches every key that remains.
   try {
-    const keysPath = files.hasLive
-      ? await writeLiveKeys(command, lock, keysFolder)
-      : files.backupKeys;
+    const keys: LiveKeys | Refused = files.hasLive
+      ? await writeLiveKeys(command, lock, { keysFolder, from: files.from })
+      : { kind: 'written', path: files.backupKeys, putsBack: false };
 
-    if (typeof keysPath !== 'string') {
-      return keysPath;
+    if (keys.kind === 'refused') {
+      return keys;
     }
 
     // The last close removes the log, so a log left now belongs to another connection, and may
@@ -220,15 +245,18 @@ async function writeRestoredStore(
 
     const joined = await command.restoreCopy({
       dataPath: files.backupData,
-      apartPath: keysPath,
+      apartPath: keys.path,
       apart: KEY_TABLES,
       storePath: restoring,
       lineID: command.ids.uuid(),
+      putsBack: keys.putsBack,
     });
 
     if (joined.kind === 'refused') {
       return { kind: 'refused', reason: joined.reason, detail: formatJoinRefusal(command, joined) };
     }
+
+    isHeld = joined.isCopy;
   } finally {
     rmSync(keysFolder, { recursive: true, force: true });
     rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
@@ -251,7 +279,14 @@ async function writeRestoredStore(
   // ignores a mark that a kill here leaves.
   rmSync(`${command.dataPath}.upgrading`, { force: true });
 
-  return { kind: 'restored' };
+  return { kind: 'restored', isHeld };
+}
+
+interface KeysFolders {
+  readonly keysFolder: string;
+
+  // The folder that the restore reads.
+  readonly from: string;
 }
 
 // Copies the store at the data path, under the lock the restore holds, and returns the path of its
@@ -259,8 +294,8 @@ async function writeRestoredStore(
 async function writeLiveKeys(
   command: RestoreCommand,
   lock: HeldWriterLock,
-  keysFolder: string,
-): Promise<string | Extract<Restored, { kind: 'refused' }>> {
+  folders: KeysFolders,
+): Promise<LiveKeys | Refused> {
   const opened = await command.openStore(command.dataPath, {
     writerLock: lock,
     onCommitHookError: (error) => {
@@ -279,18 +314,25 @@ async function writeLiveKeys(
 
   try {
     await command.writeCopy(opened.store, {
-      folder: keysFolder,
+      folder: folders.keysFolder,
       copyID: command.ids.uuid(),
       takenAtMs: command.clock.now(),
       apart: KEY_TABLES,
       seqFrom: LOG_SEQ,
       lineID: command.ids.uuid(),
     });
+
+    const lineID = await opened.store.readLineID();
+    const marked = await readMarkedCopy(command.dataPath, lineID);
+
+    return {
+      kind: 'written',
+      path: join(folders.keysFolder, command.copyFiles.apart),
+      putsBack: marked !== null && realpathSync(marked.folder) === realpathSync(folders.from),
+    };
   } finally {
     await opened.store.close();
   }
-
-  return join(keysFolder, command.copyFiles.apart);
 }
 
 type RestoreRefusal = Extract<

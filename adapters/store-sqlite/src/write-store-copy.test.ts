@@ -79,13 +79,14 @@ async function setupTest() {
 
       return db.query(query).all();
     },
-    restore: (data: string, keys: string, file = 'restored.db') =>
+    restore: (data: string, keys: string, file = 'restored.db', putsBack = false) =>
       restoreStoreCopy({
         dataPath: join(folder, data, COPY_FILES.data),
         apartPath: join(folder, keys, COPY_FILES.apart),
         apart: ['demo_blobs'],
         storePath: join(folder, file),
         lineID: `${file}-line`,
+        putsBack,
       }),
     probeRestored: (file = 'restored.db') => existsSync(join(folder, file)),
 
@@ -177,7 +178,7 @@ test('#restoreStoreCopy joins old data with newer keys, and what they no longer 
 
   const restored = await ctx.restore('before', 'after');
 
-  expect(restored).toStrictEqual({ kind: 'joined' });
+  expect(restored).toStrictEqual({ kind: 'joined', isCopy: true });
 
   expect(ctx.readRows(['restored.db'], 'select id from demo_blobs')).toStrictEqual([
     { id: 'seed' },
@@ -217,7 +218,7 @@ test.each([
 
     const restored = await ctx.restore('before', 'after');
 
-    expect(restored).toStrictEqual({ kind: 'joined' });
+    expect(restored).toStrictEqual({ kind: 'joined', isCopy: true });
 
     expect(ctx.readRows(['restored.db'], 'select id from demo_blobs')).toStrictEqual([
       { id: 'seed' },
@@ -235,7 +236,7 @@ test('#restoreStoreCopy orders copies by the seq, when the clock went backwards 
 
   const restored = await ctx.restore('before', 'after');
 
-  expect(restored).toStrictEqual({ kind: 'joined' });
+  expect(restored).toStrictEqual({ kind: 'joined', isCopy: true });
 });
 
 test('#restoreStoreCopy refuses keys older than the data, and leaves no store', async () => {
@@ -364,7 +365,7 @@ test('#restoreStoreCopy joins old data from a restored store with its newest key
 
   const restored = await ctx.restore('second-copy', 'second-later');
 
-  expect(restored).toStrictEqual({ kind: 'joined' });
+  expect(restored).toStrictEqual({ kind: 'joined', isCopy: true });
   expect(ctx.readRows(['restored.db'], 'select id from demo_blobs')).toStrictEqual([]);
 });
 
@@ -381,6 +382,70 @@ test('#restoreStoreCopy starts the restored store on a new line at the seq after
     { line_id: 'store.db-line', from_seq: 0 },
     { line_id: 'restored.db-line', from_seq: 5 },
   ]);
+});
+
+test('#restoreStoreCopy puts a copy back as no copy when its store wrote nothing since', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('before', 10_000);
+  await ctx.copy('now', 20_000);
+
+  const joined = await ctx.restore('before', 'now', 'restored.db', true);
+  const restored = await ctx.openAt('restored.db');
+
+  expect({ joined, mark: await restored.readMark() }).toStrictEqual({
+    joined: { kind: 'joined', isCopy: false },
+    mark: null,
+  });
+});
+
+test('#restoreStoreCopy puts a copy back as a copy when its store wrote more since', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('before', 10_000);
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+  await ctx.copy('now', 20_000);
+
+  const joined = await ctx.restore('before', 'now', 'restored.db', true);
+  const restored = await ctx.openAt('restored.db');
+
+  expect({ joined, mark: await restored.readMark() }).toStrictEqual({
+    joined: { kind: 'joined', isCopy: true },
+    mark: {
+      copyID: 'before',
+      takenAtMs: 10_000,
+      seq: 1,
+      lines: [{ lineID: 'store.db-line', fromSeq: 0 }],
+    },
+  });
+});
+
+test('#restoreStoreCopy brings back the mark that the copied store still carried', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('first', 10_000);
+  await ctx.restore('first', 'first', 'second.db');
+
+  const second = await ctx.openAt('second.db');
+
+  await second.copy('before', 20_000);
+  await second.copy('now', 30_000);
+
+  const joined = await ctx.restore('before', 'now', 'restored.db', true);
+  const restored = await ctx.openAt('restored.db');
+
+  expect({ joined, mark: await restored.readMark() }).toStrictEqual({
+    joined: { kind: 'joined', isCopy: true },
+    mark: {
+      copyID: 'first',
+      takenAtMs: 10_000,
+      seq: 1,
+      lines: [{ lineID: 'store.db-line', fromSeq: 0 }],
+    },
+  });
 });
 
 test('#readLineID reads no line from a store that was never copied', async () => {

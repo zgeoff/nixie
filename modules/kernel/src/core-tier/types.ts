@@ -15,6 +15,7 @@ export type {
   PayloadRead,
   ProjectedEvent,
   Projection,
+  ProjectionVersions,
   Reference,
   StoppedProjection,
   SubjectRef,

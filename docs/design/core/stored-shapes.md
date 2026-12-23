@@ -81,6 +81,9 @@ When a migration has already changed the store:
   The store was upgraded before this. To go back, run nixie restore --from <copy> --yes
   with this release, then start the release you had.
 
+When a newer release wrote the store, and no failed upgrade left its copy:
+  Nothing in the store was changed. Start the release that wrote it, or a later one.
+
 Otherwise:
   Nothing in the store was changed. Start the release you had.
 ```
@@ -168,7 +171,11 @@ Give each one its reader's default, its projection's new version and its line in
 - A restore of the copy that a failed upgrade took puts the store back as it was. It isn't held,
   ends no session, and counts no send as possibly gone, because no work has run since the copy.
 - That holds only while the store is still the one that the copy was taken from, with no other
-  restore in between. [Backup](backup-and-health.md) keeps the mark that tells.
+  restore in between, and its log has no event that the copy lacks. [Backup](backup-and-health.md)
+  keeps the mark that tells.
+- nixie keeps the last 3 upgrade copies of the schema version it is upgrading from, because an
+  upgrade that only rebuilds a projection leaves the version as it was. It also keeps 2 copies of
+  other versions, highest version first.
 - Every other restore starts held. [Events and forgetting](events-and-forgetting.md) covers a send
   whose action lost its words.
 

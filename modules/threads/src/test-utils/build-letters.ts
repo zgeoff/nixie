@@ -95,7 +95,7 @@ export function buildLetters(options: LettersOptions) {
     projections: [
       kit.projection({
         name: 'place',
-        version: '1',
+        version: 1,
         kinds: ['letters.kept', 'letters.read'],
         reset: async (db) => {
           await db.deleteFrom('letters_place').execute();

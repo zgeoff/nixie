@@ -108,7 +108,7 @@ function pickPendingSteps(
       kind: 'refused',
       reason: 'database-ahead',
       owner: name,
-      detail: `the database has ${String(recorded.length)} migrations and this build declares ${String(revisions.length)}; run a build at least as new as the database`,
+      detail: `a newer release wrote this store: it holds ${String(recorded.length)} migrations of ${name}, and this release has ${String(revisions.length)}`,
     };
   }
 

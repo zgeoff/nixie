@@ -6,7 +6,7 @@ import type { KernelTables } from '../../schema/kernel-tables.ts';
 // worker's subject, so no table holds it.
 export const WORKER_FAILURES_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-worker-failures',
-  version: '2',
+  version: 2,
   kinds: [WORKER_FAILED, 'kernel.worker-failing', 'kernel.worker-recovered'],
   reset: () => Promise.resolve(),
   apply: () => Promise.resolve(),

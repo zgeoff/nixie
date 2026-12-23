@@ -118,7 +118,7 @@ async function setupTest() {
     projections: [
       gardenKit.projection({
         name: 'beds',
-        version: '1',
+        version: 1,
         kinds: ['garden.bed-planted'],
         reset: async (db) => {
           await db.deleteFrom('garden_beds').execute();
@@ -201,7 +201,7 @@ async function setupTest() {
     projections: [
       shedKit.projection({
         name: 'logs',
-        version: '1',
+        version: 1,
         kinds: ['shed.logged'],
         reset: async (db) => {
           await db.deleteFrom('shed_logs').execute();

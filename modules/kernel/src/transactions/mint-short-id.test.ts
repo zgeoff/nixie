@@ -26,7 +26,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'rakes',
-        version: '1',
+        version: 1,
         kinds: ['shed.rake-hung'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

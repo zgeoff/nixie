@@ -39,7 +39,7 @@ function setupTest() {
     secretSender,
     items: {
       name: 'items',
-      version: '1',
+      version: 1,
       kinds: [],
       reset: () => Promise.resolve(),
       apply: () => Promise.resolve(),

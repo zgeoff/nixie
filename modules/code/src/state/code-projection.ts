@@ -9,7 +9,7 @@ import type { CodeTables } from '../types.ts';
 // removes every row it added.
 export const codeProjection: Projection<CodeTables> = {
   name: 'runs',
-  version: '4',
+  version: 4,
   kinds: [CODE_KINDS.ran, CODE_KINDS.runImported],
   reset: async (db) => {
     await db.deleteFrom('code_runs').execute();

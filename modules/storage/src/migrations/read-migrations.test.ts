@@ -3,9 +3,9 @@ import type { Kysely } from 'kysely';
 import { createTestStore } from '../test-utils/create-test-store.ts';
 
 test.each([
-  ['a new store', 0, { ran: 0, pending: 0 }],
-  ['a store that ran the first of two', 1, { ran: 1, pending: 1 }],
-  ['a store that ran every migration', 2, { ran: 2, pending: 0 }],
+  ['a new store', 0, { ran: 0, pending: 0, refusal: null }],
+  ['a store that ran the first of two', 1, { ran: 1, pending: 1, refusal: null }],
+  ['a store that ran every migration', 2, { ran: 2, pending: 0, refusal: null }],
 ])('#readMigrations counts what %s ran and still has to run', async (_name, ranCount, counts) => {
   const migrations = ['one', 'two'].map((name) => ({
     name,
@@ -44,11 +44,11 @@ test.each([
 
     const read = await store.readMigrations([]);
 
-    expect(read).toStrictEqual({ ran, pending: 0 });
+    expect(read).toStrictEqual({ ran, pending: 0, refusal: null });
   },
 );
 
-test('#readMigrations counts none pending for a plan that running would refuse, and what ran', async () => {
+test('#readMigrations gives the refusal of a plan that running would refuse, and what ran', async () => {
   const store = await createTestStore([]);
 
   const first = {
@@ -73,5 +73,14 @@ test('#readMigrations counts none pending for a plan that running would refuse, 
 
   const read = await store.readMigrations([{ name: 'alpha', migrations: [changed, second] }]);
 
-  expect(read).toStrictEqual({ ran: 1, pending: 0 });
+  expect(read).toStrictEqual({
+    ran: 1,
+    pending: 0,
+    refusal: {
+      kind: 'refused',
+      reason: 'edited-revision',
+      owner: 'alpha',
+      detail: expect.stringContaining('one with different content'),
+    },
+  });
 });

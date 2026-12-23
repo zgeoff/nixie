@@ -116,7 +116,7 @@ async function setupTest() {
     projections: [
       kit.projection({
         name: 'books',
-        version: '1',
+        version: 1,
         kinds: ['shelf.book-lent'],
         reset: () => Promise.resolve(),
         apply: () => Promise.resolve(),

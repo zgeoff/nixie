@@ -60,7 +60,7 @@ export function buildKeyring(fetch: FetchWithSecret) {
       projections: [
         kit.projection({
           name: 'leaks',
-          version: '1',
+          version: 1,
           kinds: ['keyring.leaked'],
           reset: () => Promise.resolve(),
           apply: () => Promise.resolve(),

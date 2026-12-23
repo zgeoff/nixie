@@ -41,7 +41,7 @@ async function setupTest() {
     // The log takes an event only once a projection lists its kind.
     const notes = kit.projection({
       name: 'notes',
-      version: '1',
+      version: 1,
       kinds: ['shed.noted'],
       reset: () => Promise.resolve(),
       apply: () => Promise.resolve(),

@@ -16,7 +16,7 @@ const armedSchema = z.object({
 
 export const repeatProjection: Projection<TimersTables> = {
   name: 'repeats',
-  version: '1',
+  version: 1,
   kinds: Object.values(repeatEventKinds),
   reset: async (db) => {
     await db.deleteFrom('timers_repeats').execute();

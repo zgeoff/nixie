@@ -16,7 +16,7 @@ async function setupTest() {
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 
-  const projections = [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])];
+  const projections = [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])];
   const log = openEventLog({ keyRing: openLocalKeyRing(rootKey), ids, projections, inMemory: [] });
 
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
