@@ -96,7 +96,9 @@ test('it destroys an imp whose create was still running when the test finished',
   ignoreRejection(creating, 'the check reads the recorded calls after the test ends');
 
   onTestFinished(() => {
-    expect(ctx.readCalls().map((call) => call.procedure)).toContain('imps/remove');
+    const name = ctx.readInputs('imps/create').at(0)?.['name'];
+
+    expect(ctx.readInputs('imps/remove')).toStrictEqual([{ name }]);
   });
 });
 
