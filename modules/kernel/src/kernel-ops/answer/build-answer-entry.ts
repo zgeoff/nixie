@@ -1,5 +1,4 @@
 import { toTagged } from '@zgeoff/std';
-import { collectTouched } from '../../act/collect-sources.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
@@ -121,12 +120,12 @@ function readCardSources(
 
     const stored = await actions.readInput(ktx, actionID);
 
-    const reads: SubjectRef[] = [];
-
-    if (stored.kind === 'present') {
-      await actions.redraw(ktx, actionID, stored.input, reads);
+    if (stored.kind !== 'present') {
+      return [];
     }
 
-    return collectTouched({ reads, writes: [] });
+    const drawn = await actions.redraw(ktx, actionID, stored.input);
+
+    return drawn.reads;
   });
 }
