@@ -251,7 +251,7 @@ test('it erases what quotes an expired result', async () => {
 
   const quotes = await ctx.readKindPayloads('shed.log-written');
 
-  expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+  expect(quotes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number), why: 'expiry' }]);
 });
 
 test.each([
@@ -394,7 +394,7 @@ test('it leaves a copy that a feature kept of an expired result, until a forget 
         'the result of this action expired: it is old enough that it was removed, which is no error',
     },
     expired: [{ kind: 'present', payload: { text: 'the count said 3' } }],
-    forgotten: [{ kind: 'erased', erasedAtMs: expect.any(Number) }],
+    forgotten: [{ kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' }],
   });
 });
 
@@ -427,7 +427,9 @@ test('it erases the outcome of a send once its result expires', async () => {
 
   const outcomes = await ctx.readKindPayloads('kernel.send-outcome');
 
-  expect(outcomes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+  expect(outcomes).toStrictEqual([
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'expiry' },
+  ]);
 });
 
 test('it clears the write-ahead log once, after the last batch', async () => {

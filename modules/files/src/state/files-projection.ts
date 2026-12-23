@@ -1,13 +1,10 @@
-import { parseStored } from '@heynixie/kernel';
 import type { Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import { FILE_KINDS } from '../constants.ts';
 import type { FilesTables } from '../types.ts';
+import { parseOpenedClear } from './parse-opened-clear.ts';
 import { parseSavedClear } from './parse-saved-clear.ts';
-
-const storedStaged = z.object({ atMs: z.int() });
-const storedOpened = z.object({ threadID: z.string() });
+import { parseStagedClear } from './parse-staged-clear.ts';
 
 // What the row of a file holds before it is saved, and again once it is forgotten.
 const UNSAVED = {
@@ -43,7 +40,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
           .values({
             file_id: fileID,
             state: 'staged',
-            staged_at_ms: parseStored(FILE_KINDS.staged, storedStaged, event.clear).atMs,
+            staged_at_ms: parseStagedClear(event.clear).atMs,
             ...UNSAVED,
           })
           .execute();
@@ -75,7 +72,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
         await writeOpens(db, fileID, clear.threadIDs);
       })
       .with(FILE_KINDS.opened, async () => {
-        const threadID = parseStored(FILE_KINDS.opened, storedOpened, event.clear).threadID;
+        const threadID = parseOpenedClear(event.clear).threadID;
 
         const row = await db
           .selectFrom('files_files')

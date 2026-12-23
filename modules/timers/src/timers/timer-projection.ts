@@ -1,9 +1,16 @@
-import type { JsonObject, Projection } from '@heynixie/kernel';
+import type { Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { timerEventKinds } from '../constants.ts';
-import type { TimersTables } from '../types.ts';
+import type {
+  TimerCancelledPayload,
+  TimerDeferredPayload,
+  TimerFailedPayload,
+  TimerFiredPayload,
+  TimerSetPayload,
+  TimersTables,
+} from '../types.ts';
+import { parseTimerEvent } from './parse-timer-event.ts';
 import { readTimer } from './read-timer.ts';
 
 // Reads only the event and the timer table. Every change after the set names the set event it
@@ -11,7 +18,7 @@ import { readTimer } from './read-timer.ts';
 // that event at its place in the log, leaves the same rows as the live erasure.
 export const timerProjection: Projection<TimersTables> = {
   name: 'timers',
-  version: 3,
+  version: 4,
   kinds: Object.values(timerEventKinds),
 
   reset: async (db) => {
@@ -19,14 +26,14 @@ export const timerProjection: Projection<TimersTables> = {
   },
 
   apply: async (db, event) => {
-    await match(event.kind)
-      .with(timerEventKinds.set, () => applySet(db, event))
-      .with(timerEventKinds.cancelled, () => applyCancelled(db, event.data))
-      .with(timerEventKinds.deferred, timerEventKinds.failed, () => applyRetry(db, event.data))
-      .with(timerEventKinds.fired, () => applyFired(db, event.data))
-      .otherwise((kind) => {
-        throw new Error(`the timer projection got an event it does not list: ${kind}`);
-      });
+    await match(parseTimerEvent(event.kind, event.data))
+      .with({ kind: timerEventKinds.set }, (set) => applySet(db, event, set.payload))
+      .with({ kind: timerEventKinds.cancelled }, (ended) => applyCancelled(db, ended.payload))
+      .with({ kind: timerEventKinds.deferred }, { kind: timerEventKinds.failed }, (tried) =>
+        applyRetry(db, tried.payload),
+      )
+      .with({ kind: timerEventKinds.fired }, (ended) => applyFired(db, ended.payload))
+      .exhaustive();
   },
 
   forget: async (db, event) => {
@@ -42,8 +49,8 @@ type TimerDb = Transaction<TimersTables>;
 
 type ProjectedEvent = Parameters<Projection<TimersTables>['apply']>[1];
 
-async function applySet(db: TimerDb, event: ProjectedEvent): Promise<void> {
-  const key = readString(event.data, 'key');
+async function applySet(db: TimerDb, event: ProjectedEvent, set: TimerSetPayload): Promise<void> {
+  const key = set.key;
 
   const existing = await readTimer(db, key);
 
@@ -51,16 +58,15 @@ async function applySet(db: TimerDb, event: ProjectedEvent): Promise<void> {
     return;
   }
 
-  const dueAtMs = readNumber(event.data, 'dueAtMs');
   const copies = event.references.find((reference) => reference.role === 'copies')?.target;
 
   const row = {
     key,
-    topic: readString(event.data, 'topic'),
+    topic: set.topic,
     set_event_id: event.eventID,
     set_seq: event.seq,
-    due_at_ms: dueAtMs,
-    next_try_at_ms: dueAtMs,
+    due_at_ms: set.dueAtMs,
+    next_try_at_ms: set.dueAtMs,
     attempts: 0,
     state: 'pending' as const,
     copies_type: copies?.type ?? null,
@@ -74,50 +80,34 @@ async function applySet(db: TimerDb, event: ProjectedEvent): Promise<void> {
     .execute();
 }
 
-function readString(data: JsonObject, field: string): string {
-  const value = data[field];
-
-  invariant(typeof value === 'string', `a timer event has no string ${field}`);
-
-  return value;
-}
-
-function readNumber(data: JsonObject, field: string): number {
-  const value = data[field];
-
-  invariant(
-    typeof value === 'number' && Number.isSafeInteger(value),
-    `a timer event has no whole-number ${field}`,
-  );
-
-  return value;
-}
-
-async function applyCancelled(db: TimerDb, data: JsonObject): Promise<void> {
+async function applyCancelled(db: TimerDb, cancelled: TimerCancelledPayload): Promise<void> {
   await db
     .deleteFrom('timers_timers')
-    .where('key', '=', readString(data, 'key'))
-    .where('set_event_id', '=', readString(data, 'setEventID'))
+    .where('key', '=', cancelled.key)
+    .where('set_event_id', '=', cancelled.setEventID)
     .where('state', '=', 'pending')
     .execute();
 }
 
-async function applyRetry(db: TimerDb, data: JsonObject): Promise<void> {
+async function applyRetry(
+  db: TimerDb,
+  tried: TimerDeferredPayload | TimerFailedPayload,
+): Promise<void> {
   await db
     .updateTable('timers_timers')
-    .set({ attempts: readNumber(data, 'attempt'), next_try_at_ms: readNumber(data, 'retryAtMs') })
-    .where('key', '=', readString(data, 'key'))
-    .where('set_event_id', '=', readString(data, 'setEventID'))
+    .set({ attempts: tried.attempt, next_try_at_ms: tried.retryAtMs })
+    .where('key', '=', tried.key)
+    .where('set_event_id', '=', tried.setEventID)
     .where('state', '=', 'pending')
     .execute();
 }
 
-async function applyFired(db: TimerDb, data: JsonObject): Promise<void> {
+async function applyFired(db: TimerDb, fired: TimerFiredPayload): Promise<void> {
   await db
     .updateTable('timers_timers')
-    .set({ attempts: readNumber(data, 'attempt'), state: 'fired' })
-    .where('key', '=', readString(data, 'key'))
-    .where('set_event_id', '=', readString(data, 'setEventID'))
+    .set({ attempts: fired.attempt, state: 'fired' })
+    .where('key', '=', fired.key)
+    .where('set_event_id', '=', fired.setEventID)
     .where('state', '=', 'pending')
     .execute();
 }

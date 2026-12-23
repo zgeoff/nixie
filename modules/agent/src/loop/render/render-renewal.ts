@@ -1,8 +1,10 @@
-import { isRecord } from '@zgeoff/std';
+import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import { formatMessageWhen } from '../time/format-message-when.ts';
-import { parseDeviceFacts } from '../turn/parse-device-facts.ts';
+import type { LoopPayload } from '../turn/loop-payload-schemas.ts';
+import { pickDeviceFacts } from '../turn/pick-device-facts.ts';
+import { pickWords } from '../turn/pick-words.ts';
 import type { Opened } from '../turn/types.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
@@ -19,45 +21,28 @@ export function renderRenewal(
   opened: Opened | undefined,
   frame: InputFrame,
 ): string | null {
-  if (record.kind !== 'renewed' || opened?.kind !== 'present') {
+  if (record.kind !== 'renewed') {
     return null;
   }
 
-  const messages = opened.payload['messages'];
-
-  const lines = Array.isArray(messages)
-    ? messages.flatMap((message: unknown) => {
-        const line = isRecord(message) ? renderHistoryLine(message, frame, record) : null;
-
-        return line === null ? [] : [line];
-      })
-    : [];
+  const messages = pickWords(LOOP_KINDS.renewed, opened)?.messages ?? [];
+  const lines = messages.map((message) => renderHistoryLine(message, frame, record));
 
   return lines.length === 0 ? null : [MESSAGES_LEAD, ...lines].join('\n\n');
 }
 
-function renderHistoryLine(
-  message: Readonly<Record<string, unknown>>,
-  frame: InputFrame,
-  record: LoopRecord,
-): string | null {
-  const text = message['text'];
-  const atMs = message['atMs'];
+type HistoryMessage = LoopPayload<typeof LOOP_KINDS.renewed>['messages'][number];
 
-  if (typeof text !== 'string' || typeof atMs !== 'number') {
-    return null;
-  }
-
+function renderHistoryLine(message: HistoryMessage, frame: InputFrame, record: LoopRecord): string {
+  const text = message.text;
+  const atMs = message.atMs;
   const sent = formatMessageTime(atMs, frame.timeZone, record.atMs);
-  const shortID = message['shortID'];
-  const messageType = message['messageType'];
-  const blockID = message['blockID'];
 
-  if (message['from'] === 'owner') {
-    const device = parseDeviceFacts(message);
+  if (message.from === 'owner') {
+    const device = pickDeviceFacts(message);
 
     return frameOwnerMessage({
-      ...(typeof shortID === 'string' ? { id: shortID } : {}),
+      ...(message.shortID === undefined ? {} : { id: message.shortID }),
       from: frame.ownerName,
       sent: formatMessageWhen({ ...device, atMs }, frame.timeZone, record.atMs),
       ...(device.session === undefined ? {} : { session: device.session }),
@@ -65,13 +50,13 @@ function renderHistoryLine(
     });
   }
 
-  if (message['from'] === 'assistant') {
+  if (message.from === 'assistant') {
     return `[You, ${sent}]\n${text}`;
   }
 
   return frameSystemMessage({
-    type: typeof messageType === 'string' ? messageType : 'message',
-    blockID: typeof blockID === 'string' ? blockID : toBlockID(record.eventID),
+    type: message.messageType ?? 'message',
+    blockID: message.blockID ?? toBlockID(record.eventID),
     at: sent,
     body: text,
   });

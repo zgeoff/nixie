@@ -111,8 +111,11 @@ test('it reports an encoder that fails to close within the budget by the error n
 
   const report = await started.stop();
 
-  expect(report).toStrictEqual({
-    abandoned: [],
-    errors: ['search: the encoder failed to close: RangeError'],
+  expect({ report, logged: started.logged }).toStrictEqual({
+    report: { abandoned: [], errors: ['search: the encoder failed to close: RangeError'] },
+    logged: [
+      { event: 'search.close_failed', feature: 'search', error: 'RangeError' },
+      { event: 'kernel.stop_failed', step: 'service', service: 'search', failures: 1 },
+    ],
   });
 });

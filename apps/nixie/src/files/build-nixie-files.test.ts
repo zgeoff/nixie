@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
@@ -17,12 +17,14 @@ import {
 import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFiles } from './build-nixie-files.ts';
 
@@ -40,9 +42,7 @@ async function setupTest() {
     {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
       code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
       mountedSecrets: new Set(['trowel-pass-1']),
     },
@@ -78,46 +78,58 @@ async function setupTest() {
 
   const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));
 
-  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
-
-  invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
-
-  const enrolled = await nixie.sessions.enrol({
-    clientActionID: 'enrol-phone',
-    code: issued.value.code,
-    deviceName: 'Phone',
-  });
-
-  invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
+  const phone = await signInDevice(nixie, 'Phone');
+  const laptop = await signInDevice(nixie, 'Laptop');
 
   const transport = createHTTPTransport({
-    openCapability: (caller) => nixie.youOn(caller.sessionID),
-    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, printFailure: () => {} }),
-    actor: nixie.actors.owner,
-    signedIn: nixie.sessions,
+    openCapability: nixie.openCapability,
+    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, log: () => {} }),
+    signedIn: nixie.signedIn,
     readHeadSeq: () => nixie.host.readHeadSeq(),
     readCurrentPreviews: nixie.readCurrentPreviews,
     verifyPresence: null,
     clock: systemClock,
     sessionRecheckMs: 30_000,
     files: nixie.files,
-    printFailure: () => {},
+    log: () => {},
   });
 
-  // The web route, for a signed-in phone.
-  const answerWeb = (path: string, init: RequestInit = {}) => {
-    const headers = new Headers(init.headers);
+  const makeWeb =
+    (token: string) =>
+    (path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
 
-    headers.set(clientHeaderName, 'test');
-    headers.set('authorization', `Bearer ${enrolled.token}`);
+      headers.set(clientHeaderName, 'test');
+      headers.set('authorization', `Bearer ${token}`);
 
-    return transport.answerRequest(
-      new Request(`http://nixie.test/rpc/files/${path}`, { ...init, headers }),
-    );
-  };
+      return transport.answerRequest(
+        new Request(`http://nixie.test/rpc/files/${path}`, { ...init, headers }),
+      );
+    };
+
+  // The web route, for a signed-in phone and a laptop.
+  const answerWeb = makeWeb(phone.token);
+
+  const client = buildNixieClient({
+    baseURL: 'http://nixie.test',
+    fetch: (input, init) => {
+      const request = new Request(input, init);
+
+      // a browser says how long a file is
+      if (init?.body instanceof Blob) {
+        request.headers.set('content-length', String(init.body.size));
+      }
+
+      return transport.answerRequest(request);
+    },
+    headers: { [clientHeaderName]: 'test', authorization: `Bearer ${phone.token}` },
+  });
 
   return {
+    client,
     answerWeb,
+    answerLaptop: makeWeb(laptop.token),
+    signOutPhone: () => nixie.you.act('devices.revoke', { sessionID: phone.sessionID }),
     writeRecording,
     writePicture,
 
@@ -141,10 +153,12 @@ async function setupTest() {
     },
     post: (files: readonly string[]) =>
       nixie
-        .youOn(enrolled.sessionID)
+        .youOn(phone.sessionID)
         .actByName('conversation.post', { text: 'from the allotment', files }),
     postFromLaptop: (files: readonly string[]) =>
-      nixie.youOn('laptop').actByName('conversation.post', { text: 'from the shed', files }),
+      nixie
+        .youOn(laptop.sessionID)
+        .actByName('conversation.post', { text: 'from the shed', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
 
@@ -427,5 +441,105 @@ test('it lets the conversation read a picture that you sent to a task, and no ot
     task: { kind: 'picture' },
     conversation: { kind: 'picture' },
     otherTask: { kind: 'missing' },
+  });
+});
+
+test('it takes a picture that the web client uploads, and shows it on the message that names it', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const uploaded = await ctx.client.uploadFile(
+    new File([picture], 'bed.png', { type: 'image/png' }),
+  );
+
+  invariant(uploaded.kind === 'uploaded', 'nixie took the picture');
+
+  const posted = await ctx.client.act(
+    'conversation.post',
+    { text: 'What grows here?', files: [uploaded.fileID] },
+    { clientActionID: 'press-1' },
+  );
+
+  const opened = await ctx.open(uploaded.fileID);
+
+  invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
+
+  expect({ posted: posted.kind, opened: opened.value }).toStrictEqual({
+    posted: 'done',
+    opened: { name: 'bed.png', mediaType: 'image/png', bytes: expect.any(Number) },
+  });
+});
+
+test('it tells the web client why it refused a file', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.client.uploadFile(
+    new File(['no picture at all'], 'bed.png', { type: 'image/png' }),
+  );
+
+  expect(refused).toMatchObject({ kind: 'refused', result: { kind: expect.any(String) } });
+});
+
+test("it lets neither of two signed-in devices open or post the other's upload, and lets its own device do both", async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const uploaded = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
+    body: picture,
+  });
+
+  const body: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(body).file;
+
+  const openedByLaptop = await ctx.answerLaptop(file);
+  const postedByLaptop = await ctx.postFromLaptop([file]);
+  const read = await ctx.readMessages();
+  const postedByPhone = await ctx.post([file]);
+  const openedByPhone = await ctx.answerWeb(file);
+
+  expect({
+    openedByLaptop: openedByLaptop.status,
+    postedByLaptop: postedByLaptop.kind,
+    messages: read.kind === 'done' ? read.value : read.kind,
+    postedByPhone: postedByPhone.kind,
+    openedByPhone: openedByPhone.status,
+  }).toStrictEqual({
+    openedByLaptop: 403,
+    postedByLaptop: 'refused',
+    messages: [],
+    postedByPhone: 'done',
+    openedByPhone: 200,
+  });
+});
+
+test('it takes nothing more from a device that was signed out after it uploaded a picture', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const headers = { 'content-type': 'image/png', 'content-length': String(picture.length) };
+
+  const uploaded = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers,
+    body: picture,
+  });
+
+  const body: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(body).file;
+
+  await ctx.signOutPhone();
+
+  const again = await ctx.answerWeb('?name=pea.png', { method: 'POST', headers, body: picture });
+  const posted = await ctx.post([file]);
+  const read = await ctx.readMessages();
+
+  expect({ again: again.status, posted, read }).toMatchObject({
+    again: 401,
+    posted: { kind: 'denied' },
+    read: { kind: 'done', value: [] },
   });
 });

@@ -1,3 +1,5 @@
+import type { ActionID, Hold } from '../../types.ts';
+
 // One part of a running nixie that a health check asks about. A package gives it, and imports no
 // feature to do so.
 export interface HealthCheck {
@@ -19,4 +21,38 @@ export type PartReport =
 export interface HealthPort {
   // From memory, so an answer never waits for a part.
   readonly readStatus: () => 'ready' | 'degraded' | 'unready';
+}
+
+// What stands in the way of work: what is held, the background work that keeps failing, and what a
+// feature brought that nixie left out.
+export interface Status {
+  readonly holds: readonly Hold[];
+  readonly failing: readonly FailingWorker[];
+  readonly leftOut: readonly LeftOut[];
+}
+
+// Background work that failed since its last success in this run of the host: how many times in a
+// row, since when, and the latest reason. Work that succeeds goes off the list.
+export interface FailingWorker {
+  // The worker's name, or the name of a projection.
+  readonly worker: string;
+  readonly times: number;
+  readonly sinceMs: number;
+  readonly reason: string;
+
+  // The send that waits because the rules could not be checked, when it is one send that fails.
+  readonly send?: { readonly actionID: ActionID; readonly operation: string };
+
+  // Set for an index in memory that stopped, which nothing tries again before a restart.
+  readonly untilRestart?: true;
+
+  // Set for a projection that skipped an event, so what it shows lacks that event until a start
+  // rebuilds it whole.
+  readonly needsRebuild?: true;
+}
+
+export interface LeftOut {
+  // The brought feature's name, or the brought operation's.
+  readonly name: string;
+  readonly reason: string;
 }

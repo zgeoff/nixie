@@ -99,6 +99,7 @@ and says so, and whoever asked can read again.
 throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 
 // The server wants you, and may already have changed something. Without the option nothing has.
+// With the option, the next attempt goes on with the same work and never starts it anew.
 throw new NeedsUserError('garden asks: how deep?', { fields, mayHaveChanged: true });
 
 // The server failed in words of its own, and may have changed something first.
@@ -271,6 +272,11 @@ send: {
 - The kernel works `whenUnknown` out when it queues the send, and never again.
 - An attempt that asked you with `mayHaveChanged` counts as one that may have gone. Your answer to
   it never approves the action.
+- After that answer, the probe still goes first. Unless it finds the send `landed` or `working`, one
+  attempt goes at once with your answer, under any `retry`, and also with no probe or no try left.
+  The attempt goes on with the same work, so nothing goes twice. When it is refused, or asks before
+  it changes anything, the next one may go too. After a restore your answer no longer allows this
+  attempt, because the attempt may have gone since the copy.
 
 ### Probes
 
@@ -322,7 +328,9 @@ that may have gone. They end what comes after it.
 - A send that is still working is probed as in the third column, except that a stop ends it as
   abandoned. Its feature then hears, and can have its worker tell the server to cancel.
 - `record` and whoever asked hear every ending, however late. `record` gets the intent. A forget
-  erases the intent in the write that ends the send, or at once when the send has ended.
+  erases the intent in the write that ends the send, or at once when the send has ended. When you
+  forget the action before its send ends, nixie also erases the words of each event that `record`
+  appends.
 - "Send it again" is newer than a stop, so that one attempt goes.
 - Neither a year's expiry nor nixie putting its own upgrade copy back changes a send.
 - At the first start after a restore, a send whose action lost its words ends as abandoned, may have
@@ -395,5 +403,7 @@ Each line is a test on a real store and the manual clock.
 - No intent of a forgotten action can be read once its send has ended.
 - The card of an unknown outcome gives why nixie can't tell, and each check with its time.
 - A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
+- After the probe, your answer to a question asked with `mayHaveChanged` lets one attempt go, under
+  each kind of `retry`.
 - A send queued before its feature was left out goes, or ends as too late, once the feature is back.
 - A store from before this change opens, and its sends end as the older-store row says.

@@ -1,3 +1,4 @@
+import { findLoopEventIssue } from '@heynixie/agent/import';
 import type { JsonObject, Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { Mismatch } from '@heynixie/v1-import/extension';
@@ -52,6 +53,13 @@ export function collectLoopMismatches(
           detail: `${want.kind} has another ${field} than v1's records give`,
         });
       }
+    }
+
+    // Another kind is reported above, and may be one that the agent never reads.
+    const issue = got.kind === want.kind ? findLoopEventIssue(got) : null;
+
+    if (issue !== null) {
+      mismatches.push({ what, detail: `the agent can't read it: ${issue}` });
     }
   }
 

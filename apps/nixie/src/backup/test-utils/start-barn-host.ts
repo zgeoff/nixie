@@ -5,6 +5,7 @@ import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/ke
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { removeUpgradeKeys } from '../remove-upgrade-keys.ts';
@@ -43,9 +44,7 @@ export async function startBarnHost(plan: BarnPlan) {
   const isNew = !existsSync(plan.path);
 
   const opened = await openSqliteStore(plan.path, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
@@ -108,6 +107,24 @@ export async function startBarnHost(plan: BarnPlan) {
 
         return rows.map((row) => row.wrapped);
       }),
+    readLastForgetSeq: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const row = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_last_forget')
+          .select('seq')
+          .executeTakeFirst();
+
+        return row?.seq ?? 0;
+      }),
+    readHeadSeq: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const row = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select((eb) => eb.fn.max('seq').as('headSeq'))
+          .executeTakeFirst();
+
+        return row?.headSeq ?? 0;
+      }),
     readSends: async () => {
       const page = await capability.act('kernel.activity', {});
 
@@ -115,8 +132,8 @@ export async function startBarnHost(plan: BarnPlan) {
 
       return page.value.records.flatMap((record) => record.sends.map((send) => send.outcome));
     },
-    readQuestions: async () => {
-      const listed = await capability.act('kernel.questions', { state: 'open' });
+    readQuestions: async (state: 'open' | 'expired' | 'withdrawn' = 'open') => {
+      const listed = await capability.act('kernel.questions', { state });
 
       invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
 

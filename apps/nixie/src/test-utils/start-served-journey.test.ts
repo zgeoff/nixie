@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseLogLines } from '@heynixie/logger';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { isRecord } from '@zgeoff/std';
@@ -638,7 +639,9 @@ test('it starts while the sandbox host is down, shows what keeps failing without
     answered,
     requests,
     previews: previews.filter((kind) => kind !== 'text-delta'),
-    printed: served.lines.filter((line) => line.startsWith('worker warning: ')),
+    printed: parseLogLines(served.lines.join('\n')).filter(
+      (line) => line['worker'] === 'sandboxes.host',
+    ),
   }).toStrictEqual({
     failing: expect.stringContaining("can't check [secret removed] yet"),
     whileDown: ['Which bed did I plant?'],
@@ -646,7 +649,16 @@ test('it starts while the sandbox host is down, shows what keeps failing without
     answered: ['Which bed did I plant?', 'The leeks went in.'],
     requests: ['request-started'],
     previews: ['turn-started', 'waits for sandbox-host', 'retry-wait-ended', 'turn-ended'],
-    printed: ["worker warning: sandboxes.host: can't check [secret removed] yet"],
+    printed: [
+      {
+        event: 'kernel.worker_failed',
+        level: 'warn',
+        worker: 'sandboxes.host',
+        error: 'ORPCError',
+        code: 'SERVICE_UNAVAILABLE',
+      },
+      { event: 'kernel.worker_recovered', worker: 'sandboxes.host' },
+    ],
   });
 });
 

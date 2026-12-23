@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import type { SubjectRef } from '../../core-tier/types.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
@@ -26,6 +27,12 @@ async function setupTest() {
     judged,
     rulings,
     capability,
+    actFor: (cause: readonly SubjectRef[]) => host.capability(['garden.plant'], { cause }),
+    restartWithEndedBeds: async () => {
+      const restarted = await host.restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]);
+
+      return restarted.capability();
+    },
     plant: async (name: string) => {
       const planted = await capability.act('garden.plant', { name });
 
@@ -82,25 +89,116 @@ test('#kernel.forget tells the policy it changes data and has no undo', async ()
     .map((input) => input.impact);
 
   expect(impacts).toStrictEqual([
-    { changesData: true, undoable: false, destinations: [], widensAccess: false },
-    { changesData: true, undoable: false, destinations: [], widensAccess: false },
+    { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
+    { changesData: true, undoable: false, destinations: [], contacts: [], widensAccess: false },
   ]);
 });
 
-test('#kernel.forget erases nothing for a subject nixie never held', async () => {
+test('#kernel.forget erases nothing more the second time', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plant('herbs');
+
+  const subject = { type: 'garden.bed', id: planted.value.bedID };
+
+  await ctx.capability.act('kernel.forget', { subject });
+
+  const again = await ctx.capability.act('kernel.forget', { subject });
+
+  expect(again).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 0, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    sources: [],
+  });
+});
+
+test.each([
+  {
+    named: 'a subject nixie never held',
+    subject: { type: 'garden.bed', id: 'no-such-bed' },
+    refusal: { code: 'unknown-subject' },
+    message: "nixie knows no garden.bed no-such-bed, so it can't forget it.",
+  },
+  {
+    named: "a record of nixie's own that is no action",
+    subject: { type: 'kernel.question', id: 'q-1' },
+    refusal: { code: 'kept-by-nixie' },
+    message:
+      "nixie can't forget kernel.question q-1, because it is one of nixie's own records. Forget the action it belongs to.",
+  },
+])('#kernel.forget refuses $named before the user is asked, and says why', async (row) => {
   const ctx = await setupTest();
 
+  ctx.rulings.forget = 'ask';
+
+  const refused = await ctx.capability.act('kernel.forget', { subject: row.subject });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { ...row.refusal, subject: row.subject },
+    sentence: row.message,
+  });
+});
+
+test('#kernel.forget takes a subject that only the cause of an action names', async () => {
+  const ctx = await setupTest();
+
+  const planted = await ctx
+    .actFor([{ type: 'garden.bed', id: 'visitors' }])
+    .act('garden.plant', { name: 'herbs' });
+
   const forgotten = await ctx.capability.act('kernel.forget', {
-    subject: { type: 'garden.bed', id: 'no-such-bed' },
+    subject: { type: 'garden.bed', id: 'visitors' },
   });
 
-  const value = forgotten.kind === 'done' ? forgotten.value : null;
+  expect({ planted: planted.kind, forgotten: forgotten.kind }).toStrictEqual({
+    planted: 'done',
+    forgotten: 'done',
+  });
+});
 
-  expect(value).toStrictEqual({
-    erasedEvents: 0,
-    erasedResults: 0,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
+test('it refuses at run time what became unremovable after the ask, with the same sentence', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plant('herbs');
+
+  const subject = { type: 'garden.bed', id: planted.value.bedID };
+
+  ctx.rulings.forget = 'ask';
+
+  const asked = await ctx.capability.act('kernel.forget', { subject });
+
+  invariant(asked.kind === 'asked', `the policy asks before a forget, got ${asked.kind}`);
+
+  // The next release declares that a bed must be ended.
+  const next = await ctx.restartWithEndedBeds();
+  const early = await next.act('kernel.forget', { subject });
+  const questions = await next.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', 'the questions read');
+
+  const question = questions.value.find((open) => open.id === asked.questionID);
+
+  invariant(question?.description.kind === 'drawn', 'the question has a description');
+
+  const answered = await next.act('kernel.answer', {
+    questionID: asked.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const sentence = `nixie can't forget garden.bed ${subject.id}, because it must be ended. The garden feature ends it.`;
+  const atRun = answered.kind === 'done' ? answered.value : null;
+
+  const refused = {
+    kind: 'refused' as const,
+    actionID: expect.any(String),
+    sentence,
+    refusal: { code: 'never-forgotten' as const, subject, endedBy: 'garden' },
+  };
+
+  expect({ early, atRun }).toStrictEqual({
+    early: refused,
+    atRun: { kind: 'answered', result: refused },
   });
 });
 

@@ -2,7 +2,7 @@ import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import { findEventText } from '../../state/find-event-text.ts';
+import { pickEventWords } from '../../state/pick-event-words.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
@@ -10,6 +10,9 @@ import { parseChoice } from '../choice/parse-choice.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
 import { pickGoneActions } from '../choice/pick-gone-actions.ts';
 import { readTaskTools } from '../read-task-tools.ts';
+import { parseCreatedPayload } from '../state/parse-created-payload.ts';
+import { parseEndingPayload } from '../state/parse-ending-payload.ts';
+import { parseRepliedPayload } from '../state/parse-replied-payload.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import type { TaskParts } from '../types.ts';
@@ -112,12 +115,17 @@ async function readTaskView(
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
   const meter = runs.find((run) => run.limit_meter !== null)?.limit_meter ?? null;
-  const reply = replyID === null ? null : findEventText(payloads.get(replyID), 'text');
-  const reason = endingID === null ? null : findEventText(payloads.get(endingID), 'reason');
+  const created = pickEventWords(payloads.get(task.created_event_id), parseCreatedPayload);
+
+  const reply =
+    replyID === null ? null : pickEventWords(payloads.get(replyID), parseRepliedPayload);
+
+  const ending =
+    endingID === null ? null : pickEventWords(payloads.get(endingID), parseEndingPayload);
 
   return {
     taskID: toSubjectID(taskID, TASK_SUBJECT_TYPE),
-    name: findEventText(payloads.get(task.created_event_id), 'name'),
+    name: created?.name ?? null,
     isOngoing: task.is_ongoing === 1,
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
@@ -127,7 +135,7 @@ async function readTaskView(
     tools: pickGivenTools(tools, parseActions(task.actions)).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     nextAtMs: wait?.nextAtMs ?? null,
-    report: endingID === null ? reply : reason,
+    report: (endingID === null ? reply?.text : ending?.reason) ?? null,
     problem: renderTaskProblem({
       meter,
       isInterrupted: runs.length > 0 && !isAtWork,

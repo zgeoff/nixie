@@ -22,6 +22,8 @@ export interface ScriptedToolUse {
 // One answer of the script. A gate holds the stream after its first delta until the test opens it,
 // so a test can interrupt or stop a request mid-stream.
 export interface ScriptedReply {
+  // What the model thought first, with the signature that its provider asks to have back.
+  readonly reasoning?: readonly Extract<AnswerBlock, { readonly type: 'reasoning' }>[];
   readonly text?: string;
   readonly toolUses?: readonly ScriptedToolUse[];
   readonly stop?: Stop;
@@ -115,7 +117,7 @@ async function* streamScriptedReply(
     return;
   }
 
-  const content: AnswerBlock[] = [];
+  const content: AnswerBlock[] = [...(reply.reasoning ?? [])];
 
   if (reply.text !== undefined) {
     content.push({ type: 'text', text: reply.text });

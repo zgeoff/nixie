@@ -1,16 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { buildActKey } from '../../system/act/build-act-query.ts';
-import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runForValue } from '../../system/act/run-for-value.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface NoteForgetConfirmationProps {
   readonly noteID: string;
@@ -23,21 +24,20 @@ export interface NoteForgetConfirmationProps {
 
 // Forgets the note at the version the owner reads, so nothing written since goes unseen.
 export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('notebook.forget');
   const isCatchingUp = useCatchingUp('notebook.read');
   const queryClient = useQueryClient();
 
   const forget = useMutation({
-    mutationFn: (version: number) =>
-      runRead(nixie, 'notebook.forget', { noteID: props.noteID, version }),
+    mutationFn: (version: number) => runForValue(press, { noteID: props.noteID, version }),
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.list') });
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.find') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.list') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.find') });
 
       match(result)
         .with({ kind: 'stale' }, () => {
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.read') });
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.versions') });
+          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.read') });
+          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.versions') });
         })
         .otherwise((gone) => {
           props.onForgotten(gone.kind === 'forgotten' && gone.mayLeaveQuotes === true);
@@ -63,8 +63,9 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep
       </button>
+      <PressWait state={press.state} />
       {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}
       {forget.data?.kind === 'stale' ? (
         <p role="alert">

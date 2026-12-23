@@ -1,7 +1,9 @@
+import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import { formatMessageWhen } from '../time/format-message-when.ts';
-import { parseDeviceFacts } from '../turn/parse-device-facts.ts';
+import { parseOpened } from '../turn/parse-opened.ts';
+import { pickDeviceFacts } from '../turn/pick-device-facts.ts';
 import type { Opened } from '../turn/types.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
@@ -22,17 +24,15 @@ export function renderInput(
   opened: Opened | undefined,
   frame: InputFrame,
 ): string {
-  if (opened?.kind !== 'present') {
-    return opened?.kind === 'damaged'
+  const said = parseOpened(LOOP_KINDS.input, opened);
+
+  if (said?.kind !== 'present') {
+    return said?.kind === 'damaged'
       ? '(This message could not be opened.)'
       : '(This message was forgotten.)';
   }
 
-  const text = opened.payload['text'];
-
-  if (typeof text !== 'string') {
-    return '(This message could not be opened.)';
-  }
+  const text = said.payload.text;
 
   if (record.wake) {
     return text;
@@ -43,8 +43,8 @@ export function renderInput(
     ...(record.sinceOwnerMs === undefined ? {} : { sinceOwnerMs: record.sinceOwnerMs }),
   };
 
-  if (opened.payload['from'] === 'owner') {
-    const device = parseDeviceFacts(opened.payload);
+  if (said.payload.from === 'owner') {
+    const device = pickDeviceFacts(said.payload);
     const when = { ...device, atMs: record.sentAtMs };
 
     return frameOwnerMessage({

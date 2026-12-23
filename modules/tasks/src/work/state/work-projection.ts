@@ -3,12 +3,12 @@ import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import type { TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
-import { parseWorkEvent } from './parse-work-event.ts';
+import { parseWorkClear } from './parse-work-clear.ts';
 
 // Each task and each of its runs. A forgotten task's rows go with the event that created it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: 1,
+  version: 2,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
     await db.deleteFrom('tasks_runs').execute();
@@ -23,7 +23,7 @@ type TasksDb = Transaction<TasksTables>;
 async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
   const id = event.subject.id;
 
-  await match(parseWorkEvent(event.kind, event.clear))
+  await match(parseWorkClear(event.kind, event.clear))
     .with({ kind: TASK_KINDS.created }, async (created) => {
       const clear = created.clear;
 

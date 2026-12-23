@@ -1,6 +1,6 @@
+import type { SealedSecret } from '@heynixie/kernel';
 import type { HttpSend } from '../types.ts';
 import type { Browser, Network, PageChecks, SecretSocket, SocketRequest } from '../use/types.ts';
-import type { SealedSecret } from './create-sealed-secret.ts';
 
 // What a feature calls: one fetch, with a sealed secret or without one.
 export interface FetchInitWithSecret extends RequestInit {

@@ -1,0 +1,87 @@
+import { HOUR_MS, IDLE_WAKE_MS } from './constants.ts';
+import type { StoryNixie, StoryPart } from './types.ts';
+import { writeStoryTask } from './write-story-task.ts';
+
+// The assistant wakes on its own, fills its transcript and sums it up, starts fresh and reaches a limit.
+export const AGENT_TRANSCRIPT_STORY: StoryPart = {
+  feature: 'agent',
+  name: 'agent-transcript',
+  write: async (nixie) => {
+    await writeIdle(nixie);
+    await writeLong(nixie);
+    await writeFresh(nixie);
+    await writeLimited(nixie);
+  },
+  reads: [{ operation: 'agent.transcript', input: { threadID: 'conversation' } }],
+};
+
+const CONVERSATION = 'threads.conversation-1';
+
+// Nobody writes for days, so nixie wakes the assistant, which has nothing to say. It reads what it
+// remembers as its transcript opens.
+async function writeIdle(nixie: StoryNixie): Promise<void> {
+  await nixie.act('memory.remember', {
+    text: 'The beans like the south bed.',
+    subject: 'shared',
+    isPinned: true,
+  });
+
+  await nixie.act('conversation.post', { text: 'The seeds are in.' });
+
+  nixie.queueAnswers({ text: 'Good.' });
+
+  await nixie.runWorker(CONVERSATION);
+
+  nixie.advance(IDLE_WAKE_MS + HOUR_MS);
+  nixie.queueAnswers({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
+
+  await nixie.runWorker(CONVERSATION);
+}
+
+const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, outputTokens: 20 };
+
+// The transcript nears the end of the model's window, so the assistant is warned, then sums it up.
+async function writeLong(nixie: StoryNixie): Promise<void> {
+  await nixie.act('conversation.post', { text: 'List every bean.' });
+
+  nixie.queueAnswers({ text: 'Broad, runner.', usage: { ...USAGE, inputTokens: 145_000 } });
+
+  await nixie.runWorker(CONVERSATION);
+  await nixie.act('conversation.post', { text: 'And every pea.' });
+
+  nixie.queueAnswers({ text: 'Sugar snap.', usage: { ...USAGE, inputTokens: 170_000 } });
+
+  await nixie.runWorker(CONVERSATION);
+  await nixie.act('conversation.post', { text: 'And every leek.' });
+
+  nixie.queueAnswers(
+    { text: 'The user grows beans and peas.', usage: USAGE },
+    { text: 'Musselburgh.', usage: USAGE },
+  );
+
+  await nixie.runWorker(CONVERSATION);
+}
+
+async function writeFresh(nixie: StoryNixie): Promise<void> {
+  await nixie.act('conversation.start-fresh', {});
+  await nixie.act('conversation.post', { text: 'Good morning.' });
+
+  nixie.queueAnswers({ text: 'Good morning.' });
+
+  await nixie.runWorker(CONVERSATION);
+}
+
+const TASKS = 'threads.tasks-1';
+
+// One request is all that the task may send, so its tool use never runs.
+async function writeLimited(nixie: StoryNixie): Promise<void> {
+  await writeStoryTask(nixie, {
+    name: 'Count the slugs',
+    brief: 'Count them all.',
+    limits: { turns: 1 },
+  });
+
+  nixie.queueAnswers({ toolUses: [{ name: 'time_now', input: {} }] });
+
+  await nixie.runWorker(TASKS);
+}

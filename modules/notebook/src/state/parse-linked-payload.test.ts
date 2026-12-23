@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { UnreadableEventError } from '@heynixie/kernel';
 import { parseLinkedPayload } from './parse-linked-payload.ts';
 
 test.each([
@@ -8,18 +9,37 @@ test.each([
   expect(parseLinkedPayload(payload)).toStrictEqual(payload);
 });
 
+test('it drops a field it does not know', () => {
+  const linked = parseLinkedPayload({
+    to: { kind: 'note', noteID: 'n-2', stale: true },
+    type: 'related',
+    reason: null,
+    stale: true,
+  });
+
+  expect(linked).toStrictEqual({
+    to: { kind: 'note', noteID: 'n-2' },
+    type: 'related',
+    reason: null,
+  });
+});
+
 test.each([
   [
     'a target of another kind',
     { to: { kind: 'memory', id: 'm-1' }, type: 'related', reason: null },
+    'to.kind',
   ],
-  ['an unknown type', { to: { kind: 'note', noteID: 'n-2' }, type: 'likes', reason: null }],
-  ['an empty note ID', { to: { kind: 'note', noteID: '' }, type: 'related', reason: null }],
-  ['no reason field', { to: { kind: 'note', noteID: 'n-2' }, type: 'related' }],
+  ['an unknown type', { to: { kind: 'note', noteID: 'n-2' }, type: 'likes', reason: null }, 'type'],
   [
-    'an extra field',
-    { to: { kind: 'note', noteID: 'n-2' }, type: 'related', reason: null, why: 1 },
+    'an empty note ID',
+    { to: { kind: 'note', noteID: '' }, type: 'related', reason: null },
+    'to.noteID',
   ],
-])('it reads %s as no link', (_name, payload) => {
-  expect(parseLinkedPayload(payload)).toBeNull();
+  ['no reason field', { to: { kind: 'note', noteID: 'n-2' }, type: 'related' }, 'reason'],
+])('it refuses %s, and names the field', (_name, payload, field) => {
+  expect(() => parseLinkedPayload(payload)).toThrowWithMessage(
+    UnreadableEventError,
+    `notebook.linked has no usable ${field}`,
+  );
 });

@@ -1,3 +1,4 @@
+import { STORY_MARK } from './constants.ts';
 import type { StoryPart } from './types.ts';
 
 const CONVERSATION = 'threads.conversation-1';
@@ -25,7 +26,7 @@ export const SANDBOXES_STORY: StoryPart = {
     nixie.queueAnswers({ text: 'They are in.' });
 
     await nixie.runWorker(CONVERSATION);
-    await nixie.act('code.run', { language: 'bash', program: 'echo sown' });
+    await nixie.act('code.run', { language: 'bash', program: `echo ${STORY_MARK} Sown` });
     await nixie.act('conversation.start-fresh', {});
     await nixie.act('conversation.post', { text: 'Good morning.' });
 

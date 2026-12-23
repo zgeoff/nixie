@@ -17,6 +17,15 @@ export type LinkTarget =
 // The whole content of one version, sealed in its event.
 export type NoteContent = z.infer<typeof noteContentSchema>;
 
+// The kinds of the events that hold a version's content.
+export type VersionKind = 'notebook.note-written' | 'notebook.note-edited';
+
+// The event that holds one version's content.
+export interface VersionEvent {
+  readonly eventID: string;
+  readonly kind: VersionKind;
+}
+
 // The tables hold structure only: IDs, versions, privacy, times and links. Every title, body, tag
 // and reason stays sealed in the events, which a read opens by event ID.
 export interface NotebookOwnTables {
@@ -79,8 +88,8 @@ export interface NoteRow {
   readonly state: NoteState;
   readonly version: number;
 
-  // the written or edited event that holds the current content; null once forgotten
-  readonly contentEventID: string | null;
+  // the event that holds the current content; null once forgotten
+  readonly contentEvent: VersionEvent | null;
   readonly isPrivate: boolean;
   readonly createdAtMs: number;
   readonly editedAtMs: number;

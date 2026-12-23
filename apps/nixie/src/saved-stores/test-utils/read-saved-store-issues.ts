@@ -1,9 +1,11 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
+import { createLog } from '@heynixie/logger';
 import { z } from 'zod';
-import { JSON_VALUE, SAVED_FILES } from './constants.ts';
+import { JSON_VALUE, SAVED_FILES, STORY_MARK } from './constants.ts';
 import { findAnswerIssue } from './find-answer-issue.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
 import type { StoredNixie } from './start-stored-nixie.ts';
@@ -17,14 +19,15 @@ const savedReads: z.ZodType<SavedReads> = z.strictObject({
 });
 
 // Opens a copy of a saved store with today's code, rebuilds every projection, and acts each saved
-// read. Returns what went wrong, or nothing when the store still opens and answers as it did.
+// read. Returns what went wrong, or nothing when the store still opens, answers as it did and logs no
+// text of the story.
 export async function readSavedStoreIssues(
   folder: string,
   changeFeatures?: ChangeFeatures,
 ): Promise<readonly string[]> {
   const copy = await mkdtemp(join(tmpdir(), 'nixie-saved-store-'));
 
-  const hookIssues: string[] = [];
+  const logIssues: string[] = [];
 
   try {
     const packed = await readFile(join(folder, SAVED_FILES.store));
@@ -35,27 +38,46 @@ export async function readSavedStoreIssues(
 
     await writeFile(dataPath, Bun.gunzipSync(packed), { mode: 0o600 });
 
+    const clock = manualClock(saved.atMs);
+
+    const writeLine = createLog({
+      write: (line) => {
+        if (line.includes(STORY_MARK)) {
+          logIssues.push(`the log holds a text of the story: ${line.trim()}`);
+        }
+      },
+      clock,
+      level: 'debug',
+    });
+
     const nixie = await startStoredNixie({
       dataPath,
-      clock: manualClock(saved.atMs),
+      clock,
       purpose: 'check',
-      onCommitHookError: (error) => {
-        hookIssues.push(`a commit hook threw: ${String(error)}`);
+      runtime: createFakeCodeRuntime(runFakeLines).runtime,
+      log: (event, fields, level) => {
+        writeLine(event, fields, level);
+
+        if (event === 'store.commit_hook_failed') {
+          logIssues.push(`a commit hook threw: ${JSON.stringify(fields)}`);
+        }
       },
       ...(changeFeatures === undefined ? {} : { changeFeatures }),
     });
 
     if (nixie.kind === 'refused') {
-      return [`refused ${nixie.reason}: ${nixie.detail}`];
+      return [`refused ${nixie.reason}: ${nixie.detail}`, ...logIssues];
     }
 
-    try {
-      const issues = await readAnswerIssues(nixie, saved);
+    let issues: readonly string[] = [];
 
-      return [...hookIssues, ...issues];
+    try {
+      issues = await readAnswerIssues(nixie, saved);
     } finally {
       await nixie.stop();
     }
+
+    return [...logIssues, ...issues];
   } finally {
     await rm(copy, { recursive: true, force: true });
   }

@@ -6,6 +6,7 @@ export { seedDamagedDerived } from './seed-damaged-derived.ts';
 export { seedDamagedPayload } from './seed-damaged-payload.ts';
 export { seedErasedFlag } from './seed-erased-flag.ts';
 export { seedLostAttachment } from './seed-lost-attachment.ts';
+export { seedLostKey } from './seed-lost-key.ts';
 export { seedLostKeyCheck } from './seed-lost-key-check.ts';
 export { seedRecordedVersion } from './seed-recorded-version.ts';
 export { seedStaleProjections } from './seed-stale-projections.ts';

@@ -19,6 +19,7 @@ test('it gives a reason for each kind that a projection or a worker names and sh
       zone: 'UTC',
       clock: systemClock,
       ids: systemIDs,
+      log: () => {},
       code: { runtime: createFakeRuntime().runtime, image: 'orchard-code' },
     }),
   );

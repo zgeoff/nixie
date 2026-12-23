@@ -33,6 +33,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | Package                     | Kind         | Holds                                                                                                                                            | Subpaths beside `.`            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
 | `modules/agent`             | core         | the agent: the model loop that runs each thread, and the context, model tool and harness contracts that a distribution implements                | `./import`, `./test-utils`     |
+| `modules/devices`           | core         | the devices service: signed-in devices, their sessions, and the codes that sign one in                                                           |                                |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
 | `modules/files`             | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                 | `./import`, `./test-utils`     |
 | `modules/http-surface`      | core         | the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live                        |                                |
@@ -47,7 +48,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                                           | `./import`                     |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                                             | `./import`, `./test-utils`     |
 | `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                                                | `./import`, `./test-utils`     |
-| `modules/devices`           | feature      | enrolled devices and their sessions                                                                                                              |                                |
+| `modules/health`            | feature      | whether each part of nixie works: one report in memory, built from the checks that packages give, which run in the background                    |                                |
 | `modules/instructions`      | feature      | the user's persona and prompt overrides, and the prompts built from them                                                                         | `./import`                     |
 | `modules/log-export`        | feature      | the export of the whole event log to one file, with each text opened and every secret left out                                                   |                                |
 | `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                                                   |                                |
@@ -60,6 +61,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                            |                                |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./host`, `./test-utils`       |
 | `libs/environment`          | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                              |                                |
+| `libs/logger`               | lib          | the one log: a JSON line for each event, with no message of an error, and known secrets cut                                                      |                                |
 | `libs/sandbox`              | lib          | what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills                                         | `./test-utils`                 |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                         |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                             |                                |
@@ -69,7 +71,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock, the root key read beside the file, and the worker thread that runs the store's queries              | `./test-utils`                 |
-| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  |                                |
+| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                                  | `./modules`                    |
 | `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                        | `./test-utils`                 |
 | `apps/small`                | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                         |                                |
 | `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                                        |                                |
@@ -97,22 +99,23 @@ tests included.
 
 <!-- generated:edges -->
 
-| Edge            | Files in                                                                         | May import                                    |
-| --------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
-| `lib`           | `libs/`                                                                          | lib                                           |
-| `client`        | `apps/web`                                                                       | lib                                           |
-| `module`        | `modules/`                                                                       | core, lib                                     |
-| `storage`       | `modules/storage`                                                                | lib                                           |
-| `events`        | `modules/events`                                                                 | storage, lib                                  |
-| `kernel`        | `modules/kernel`                                                                 | events, storage, lib                          |
-| `core-service`  | `modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
-| `threads`       | `modules/threads`                                                                | kernel, events, storage, search, lib          |
-| `threads-tests` | `modules/threads`                                                                | kernel, events, storage, search, timers, lib  |
-| `agent`         | `modules/agent`                                                                  | kernel, events, storage, threads, lib         |
-| `adapter`       | `adapters/`                                                                      | core, lib                                     |
-| `distribution`  | `apps/{nixie,small}`                                                             | module, lib, adapter                          |
-| `migration`     | `migration/`                                                                     | module, lib, adapter, distribution, migration |
-| `verify`        | `verify`                                                                         | core, lib, adapter, verify                    |
+| Edge            | Files in                                                                                 | May import                                    |
+| --------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `lib`           | `libs/`                                                                                  | lib                                           |
+| `client`        | `apps/web`                                                                               | lib                                           |
+| `module`        | `modules/`                                                                               | core, lib                                     |
+| `storage`       | `modules/storage`                                                                        | lib                                           |
+| `events`        | `modules/events`                                                                         | storage, lib                                  |
+| `kernel`        | `modules/kernel`                                                                         | events, storage, lib                          |
+| `core-service`  | `modules/{devices,files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
+| `threads`       | `modules/threads`                                                                        | kernel, events, storage, search, lib          |
+| `threads-tests` | `modules/threads`                                                                        | kernel, events, storage, search, timers, lib  |
+| `agent`         | `modules/agent`                                                                          | kernel, events, storage, threads, lib         |
+| `adapter`       | `adapters/`                                                                              | core, lib                                     |
+| `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                          |
+| `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
+| `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
+| `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
 
 <!-- end generated:edges -->
 
@@ -121,7 +124,9 @@ edge. Each edge in the table lets a package import its own files. Each name unde
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
 package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
 holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
-which `threads-tests` covers.
+which `threads-tests` covers. The `distribution` edge leaves out a distribution's `web/` folder,
+which `web-entry` covers. The entry in that folder starts the web client with the distribution's
+pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of

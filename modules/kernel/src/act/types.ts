@@ -15,9 +15,21 @@ import type {
   ActionResult,
   Actor,
   CauseStopped,
+  DescriptionField,
   ForgetResult,
+  JudgedImpact,
   Presence,
 } from '../types.ts';
+
+// What a card says of where an action's requests go. A change in the contacts makes an open card
+// stale, even one between two sites that the card names anyway.
+export interface CardContacts {
+  readonly fields: readonly DescriptionField[];
+  readonly contacts: JudgedImpact['contacts'];
+
+  // The subjects the contacts were read from, so a forget of one erases what copied them.
+  readonly reads: readonly SubjectRef[];
+}
 
 // The newest actions of one of a feature's own operations first, at most limit of them, each with
 // what its record holds.
@@ -89,6 +101,10 @@ export interface ActionsEnv {
   readonly wired: WiredRegistry;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
+  readonly dropWords: (
+    tx: WriteTransaction,
+    request: Omit<ForgetRequest, 'actionID'>,
+  ) => Promise<number>;
   readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;

@@ -7,9 +7,9 @@ export function readNoteContent(
   tx: ReadTx<NotebookScope>,
   row: NoteRow,
 ): Promise<NoteContent | null> {
-  if (row.state === 'forgotten' || row.contentEventID === null) {
+  if (row.state === 'forgotten' || row.contentEvent === null) {
     return Promise.resolve(null);
   }
 
-  return readVersionContent(tx, row.contentEventID);
+  return readVersionContent(tx, row.contentEvent);
 }

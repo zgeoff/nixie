@@ -21,13 +21,13 @@ export async function readSeenNote(
 ): Promise<SeenNote | null> {
   const row = await readNoteRow(tx, noteID);
 
-  if (row === undefined || row.contentEventID === null) {
+  if (row === undefined || row.contentEvent === null) {
     return null;
   }
 
   // Opened even for a note the owner can't read, so a held call counts the note, and forgetting it
   // erases the call with the words it carries; the card still names nothing.
-  const content = await readVersionContent(tx, row.contentEventID);
+  const content = await readVersionContent(tx, row.contentEvent);
 
   if (!isNoteVisible(false, row)) {
     return null;

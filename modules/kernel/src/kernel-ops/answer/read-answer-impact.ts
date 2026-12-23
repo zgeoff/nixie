@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { parseActInput } from '../../act/parse-act-input.ts';
 import { pickEffects } from '../../act/pick-effects.ts';
+import type { SubjectRef } from '../../core-tier/types.ts';
 import type { BorrowedImpact, KernelOpsKit, KernelReadTx } from '../../kernel-parts.ts';
 import { buildEditedInput } from '../../questions/decisions/build-edited-input.ts';
 import type { ActionID, Edit } from '../../types.ts';
@@ -15,6 +16,7 @@ export async function readAnswerImpact(
   kit: KernelOpsKit,
   ktx: KernelReadTx,
   value: unknown,
+  reads: SubjectRef[],
 ): Promise<BorrowedImpact> {
   const answer = KERNEL_OP_SCHEMAS.answer.parse(value);
 
@@ -33,22 +35,30 @@ export async function readAnswerImpact(
 
   // What the user fills in for an attempt changes nothing of the action they approved.
   const edits = row?.send_id === null ? (answer.edits ?? []) : [];
+  const actionID = toTagged<ActionID>(plan.actionID);
 
-  const target = await readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), edits);
+  const target = await readTargetImpact(kit, ktx, { actionID, edits, reads });
 
   return plan.runs ? target : { ...target, answers: null };
 }
 
 const ANSWER_ONLY: BorrowedImpact = { impact: ANSWER_ONLY_IMPACT, answers: null };
 
+interface Target {
+  readonly actionID: ActionID;
+  readonly edits: readonly Edit[];
+  readonly reads: SubjectRef[];
+}
+
 // An input that is gone, or edits the answer will refuse, run nothing, so they carry the answer's
 // own impact.
 async function readTargetImpact(
   kit: KernelOpsKit,
   ktx: KernelReadTx,
-  actionID: ActionID,
-  edits: readonly Edit[],
+  target: Target,
 ): Promise<BorrowedImpact> {
+  const actionID = target.actionID;
+  const edits = target.edits;
   const actions = kit.parts().actions;
 
   const view = await actions.readAction(ktx, actionID);
@@ -69,7 +79,7 @@ async function readTargetImpact(
   const input =
     edits.length === 0
       ? stored.input
-      : await readEditedInput(kit, ktx, { actionID, stored: stored.input, edits });
+      : await readEditedInput(kit, ktx, { ...target, stored: stored.input });
 
   if (input === null) {
     return ANSWER_ONLY;
@@ -87,7 +97,7 @@ async function readTargetImpact(
   }
 
   const impact = await installed.operation.impact(parsed.value, {
-    ...kit.featureRead(ktx, installed.feature),
+    ...kit.featureRead(ktx, installed.feature, target.reads),
     action: { actor: view.actor, cause: view.cause },
   });
 
@@ -97,10 +107,8 @@ async function readTargetImpact(
   };
 }
 
-interface EditRequest {
-  readonly actionID: ActionID;
+interface EditRequest extends Target {
   readonly stored: unknown;
-  readonly edits: readonly Edit[];
 }
 
 async function readEditedInput(
@@ -110,7 +118,11 @@ async function readEditedInput(
 ): Promise<unknown> {
   const json = z.json().safeParse(request.stored);
 
-  const description = await kit.parts().actions.redraw(ktx, request.actionID, request.stored);
+  const drawn = await kit.parts().actions.redraw(ktx, request.actionID, request.stored);
+
+  const description = drawn.description;
+
+  request.reads.push(...drawn.reads);
 
   if (!json.success || description.kind !== 'drawn') {
     return null;

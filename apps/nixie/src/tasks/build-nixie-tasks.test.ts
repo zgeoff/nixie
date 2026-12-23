@@ -4,6 +4,7 @@ import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import type { RuleBody } from '@heynixie/rules';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -242,9 +243,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         {
           clock: testHost.clock,
           ids: systemIDs,
-          onCommitHookError: (error: unknown) => {
-            throw error;
-          },
+          log: throwHookFailure,
           model: testHost.model,
         },
       );

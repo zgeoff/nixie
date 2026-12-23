@@ -9,11 +9,19 @@ test("it builds a skill's event with the version in its clear fields and the bod
       version: 2,
       body: { name: 'garden', files: {} },
     }),
-  ).toMatchObject({
+  ).toStrictEqual({
     eventID: 'event-2',
+    seq: 2,
+    atMs: 2,
+    actorID: 'owner',
     kind: 'skills.skill-edited',
     subject: { type: 'skills.skill', id: 'skill-1' },
-    clear: { versions: { version: 2 } },
+    shortID: null,
+    references: [],
+    clear: { versions: { change: 'edit', version: 2 } },
+    origin: 'native',
+    payload: { kind: 'present' },
+    attachments: [],
     data: { body: { name: 'garden', files: {} } },
   });
 });

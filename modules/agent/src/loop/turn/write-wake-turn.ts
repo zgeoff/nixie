@@ -2,6 +2,7 @@ import { LOOP_KINDS } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
+import { pickWords } from './pick-words.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 
@@ -23,12 +24,11 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
 
     for (const wake of wakes) {
-      const payload = opened.get(wake.eventID);
-      const text = payload?.kind === 'present' ? payload.payload['text'] : undefined;
+      const words = pickWords(LOOP_KINDS.wake, opened.get(wake.eventID));
 
       await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
         clear: { turnID: id, wake: true, key: wake.key, ...pickTurnScope(run.thread) },
-        payload: { text: typeof text === 'string' ? text : '' },
+        payload: { text: words?.text ?? '' },
       });
     }
 

@@ -1,132 +1,37 @@
-import { statSync } from 'node:fs';
-import type { Store } from '@heynixie/storage';
-import { createStore } from '@heynixie/storage';
-import { Kysely, sql } from 'kysely';
-import invariant from 'tiny-invariant';
-import { openWriterLock } from './open-writer-lock.ts';
-import type { HeldWriterLock } from './open-writer-lock.ts';
-import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
+import { toErrorFields } from '@heynixie/logger';
+import type { Log } from '@heynixie/logger';
+import { openReportedStore } from './open-reported-store.ts';
+import type { OpenStore, ReportedStoreOptions } from './open-reported-store.ts';
 
-export type OpenStore =
-  | { readonly kind: 'opened'; readonly store: Store }
-  | { readonly kind: 'locked'; readonly path: string }
-  | { readonly kind: 'hard-linked'; readonly path: string }
-  | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
-
-export interface SqliteStoreOptions {
-  // Gets each error a commit hook threw. The write that queued the hook still returns its result.
-  readonly onCommitHookError: (error: unknown) => void;
-
-  // A writer lock the caller already holds on this path, which outlives the store's close. Left
-  // out, the store takes its own and releases it on close.
-  readonly writerLock?: HeldWriterLock;
+export interface SqliteStoreOptions extends Pick<ReportedStoreOptions, 'writerLock'> {
+  // Gets a line for each commit hook that threw, and one when the store's thread ends on its own. The
+  // write that queued the hook still returns its result.
+  readonly log: Log;
 }
 
-// Holds the writer lock for as long as the store is open. Queries run on a worker thread, so a long
-// one leaves the event loop free.
+// Opens the store, and holds its writer lock until it closes.
 export async function openSqliteStore(
   path: string,
   options: SqliteStoreOptions,
 ): Promise<OpenStore> {
-  invariant(
-    options.writerLock === undefined || options.writerLock.path === path,
-    'the writer lock guards another path',
-  );
+  const { log, ...rest } = options;
 
-  const lock = options.writerLock ?? openWriterLock(path);
-
-  if (lock.kind !== 'held') {
-    return lock;
-  }
-
-  const release = options.writerLock === undefined ? lock.release : () => {};
-
-  // A second hard link is a second name for the same file whose lock file would differ.
-  if (readLinkCount(lock.realPath) > 1) {
-    release();
-
-    return { kind: 'hard-linked', path };
-  }
-
-  const opened = await openDatabase(path, lock.realPath);
-
-  if (opened.kind === 'unreadable') {
-    release();
-
-    return opened;
-  }
-
-  const store = createStore({ db: opened.db, onCommitHookError: options.onCommitHookError });
-  const life: { closing: Promise<void> | undefined } = { closing: undefined };
-
-  return {
-    kind: 'opened',
-    store: {
-      ...store,
-
-      // The first call closes the store and then releases the lock; every later call shares it.
-      close: () => {
-        if (store.isInTransaction()) {
-          return store.close();
-        }
-
-        life.closing ??= closeAndRelease(store, release);
-
-        return life.closing;
-      },
+  const opened = await openReportedStore(path, {
+    ...rest,
+    onCommitHookError: (error) => {
+      log('store.commit_hook_failed', { ...toErrorFields(error) }, 'error');
     },
-  };
-}
-
-function readLinkCount(realPath: string): number {
-  return statSync(realPath, { throwIfNoEntry: false })?.nlink ?? 0;
-}
-
-// Secure delete overwrites deleted content, so an erased value leaves no trace in free pages.
-async function openDatabase(
-  path: string,
-  realPath: string,
-): Promise<{ kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'unreadable' }>> {
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }),
   });
 
-  try {
-    const journal = await sql`pragma journal_mode`.execute(db);
-
-    const [row] = journal.rows;
-
-    if (
-      typeof row === 'object' &&
-      row !== null &&
-      'journal_mode' in row &&
-      row.journal_mode === 'wal'
-    ) {
-      return { kind: 'opened', db };
-    }
-
-    await db.destroy();
-
-    return {
-      kind: 'unreadable',
-      path,
-      reason: 'the store needs a file on disk that can use a write-ahead log',
-    };
-  } catch (error) {
-    await db.destroy();
-
-    return { kind: 'unreadable', path, reason: formatError(error) };
+  if (opened.kind === 'opened') {
+    void logEnd(opened.store.ended, log);
   }
+
+  return opened;
 }
 
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+async function logEnd(ended: Promise<void>, log: Log): Promise<void> {
+  await ended;
 
-async function closeAndRelease(store: Store, release: () => void): Promise<void> {
-  try {
-    await store.close();
-  } finally {
-    release();
-  }
+  log('store.ended', {}, 'error');
 }

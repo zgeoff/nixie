@@ -1,5 +1,5 @@
 import type { WriteTransaction } from '@heynixie/storage';
-import { isStatementFailure } from '@heynixie/storage';
+import { isStoreFailure } from '@heynixie/storage';
 import type { BoundProjection, EventEnvelope } from '../types.ts';
 
 export async function forgetInProjections(
@@ -34,7 +34,7 @@ export async function forgetInProjection(
       try {
         await projection.forget(inner, envelope);
       } catch (error) {
-        refusal = isStatementFailure(error) ? undefined : error;
+        refusal = isStoreFailure(error) ? undefined : error;
         throw error;
       }
     });

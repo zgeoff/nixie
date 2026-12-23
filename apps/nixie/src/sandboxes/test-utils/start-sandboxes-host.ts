@@ -10,6 +10,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 import type { Store } from '@heynixie/storage';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -44,9 +45,7 @@ export async function startSandboxesHost(
   const isNew = !existsSync(dataPath);
 
   const opened = await openSqliteStore(dataPath, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);

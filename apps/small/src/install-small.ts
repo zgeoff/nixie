@@ -9,7 +9,7 @@ import type { Refusal } from './types.ts';
 export async function installSmall(
   parts: SmallParts,
 ): Promise<{ readonly kind: 'installed' } | Refusal> {
-  const opened = await openNewStore(parts.files, { onCommitHookError: parts.onCommitHookError });
+  const opened = await openNewStore(parts.files, { log: parts.log });
 
   if (opened.kind === 'refused') {
     return opened;
@@ -20,7 +20,7 @@ export async function installSmall(
     clock: parts.clock,
     ids: parts.ids,
     roles: ROLES,
-    build: (actors) => buildSmall(actors).plan,
+    build: (actors) => buildSmall(actors, { log: parts.log, clock: parts.clock, checks: [] }).plan,
     imports: [],
   });
 
