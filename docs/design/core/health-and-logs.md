@@ -131,10 +131,11 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   statuses, names of operations and error classes are fine.
 - An adapter is made before the vault, so nothing scrubs its lines. It logs IDs, counts, statuses
   and error classes alone. `scrubLog` covers everything made after.
-- A start that refuses logs its reason and nixie's own sentence about it, or the system's about a
-  file or a port in your settings, because no other output tells you why.
 - The story that writes the saved stores puts a word of its own at both ends of each such text, so a
   text cut short is found too. The check fails when that word is in a log line.
+- A start that refuses logs its reason with a sentence about it, because no other output tells you
+  why. The sentence is nixie's own, or the system's when it is about a file or a port in your
+  settings.
 - Packages never call `console`. A lint rule refuses it outside an app's entry, a program that only
   CI or a person runs, and tests.
 - The kernel adds `feature`, and logs each worker's first failure, each change of its error's class
