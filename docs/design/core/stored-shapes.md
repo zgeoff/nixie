@@ -114,7 +114,7 @@ interface StoryPart {
   feature: string;
   write: (nixie: StoryNixie) => Promise<void>; // runs each operation and worker that appends
   reads: readonly { operation: string; input: JsonValue }[];
-  dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile'
+  dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile' or 'input.byFile'
 }
 
 interface StoryNixie {
@@ -198,6 +198,8 @@ Give each one its reader's default, its projection's new version and its line in
   `{key:shape,…}` with sorted keys. An absent field isn't written. A key under `dataKeys` is `*`. So
   is the whole value at a path that ends in `.**`, such as the JSON Schema of each tool a model was
   given, because no reader of the event depends on its keys.
+- A path under `dataKeys` holds in the feature's own events. One that starts with `input` holds in
+  the `kernel.action-started` of a call to one of the feature's operations.
 - Each part of the story runs on a store of its own, from the same start time. A part's time then
   stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
