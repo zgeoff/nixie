@@ -1,6 +1,6 @@
 import type { WirePreview } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
+import { SESSION_SUBJECT_TYPE, endRestoredSessions } from '@heynixie/devices';
 import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
@@ -237,15 +237,30 @@ async function startNixie(
   const host = started.host;
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
+  const hostCommands = host.capability(actors.host, capabilities.for('host'));
+  let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
-  // A feature can send to the conversation from here on, before you first write in it.
   try {
+    // A feature can send to the conversation from here on, before you first write in it.
     await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+
+    sessions = await endRestoredSessions({
+      restoredFrom: host.restoredFrom,
+      signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
+    });
   } catch (error) {
     await toSettledResult(host.stop({ graceMs: 0 }));
 
     deps.stopNetwork();
     throw error;
+  }
+
+  if (sessions.kind === 'refused') {
+    await toSettledResult(host.stop({ graceMs: 0 }));
+
+    deps.stopNetwork();
+
+    return sessions;
   }
 
   const makeYours = (cause: readonly SubjectRef[]) =>
@@ -311,7 +326,7 @@ async function startNixie(
           ...(retry === null ? [] : [{ kind: 'retry-wait', threadID, ...retry } as const]),
         ];
       },
-      hostCommands: host.capability(actors.host, capabilities.for('host')),
+      hostCommands,
       stop: async (options) => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop(options).catch((error: unknown) => {

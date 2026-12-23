@@ -1,18 +1,27 @@
 import { match } from 'ts-pattern';
-import { ActionFailureError } from '../act/action-failure-error.ts';
-import type { SubjectRef } from '../modules/types.ts';
+import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { NixieClient } from '../types.ts';
-import { pickField } from '../utils/pick-field.ts';
 import type { MessageSend } from './build-message-send.ts';
+import { buildRenamedMessage } from './build-renamed-message.ts';
 import { SIGNED_OUT_KEY } from './constants.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { describeUploadRefusal } from './describe-upload-refusal.ts';
+import { formatThing } from './format-thing.ts';
+import { isFileGone } from './is-file-gone.ts';
 import { pickNextStep } from './pick-next-step.ts';
 import type { NextStep } from './pick-next-step.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 import { pickUnsentState } from './pick-unsent-state.ts';
-import type { UnsentDraft, UnsentEntry, UnsentMessage, UnsentRefusal } from './types.ts';
+import { pickUploadLimit } from './pick-upload-limit.ts';
+import type {
+  UnsentDraft,
+  UnsentEntry,
+  UnsentMessage,
+  UnsentPost,
+  UnsentRefusal,
+  UnsentSender,
+} from './types.ts';
 
 export interface UnsentSenderOptions {
   readonly nixie: NixieClient;
@@ -23,29 +32,6 @@ export interface UnsentSenderOptions {
 
   // runs when nixie refuses the session
   readonly onSignedOut: () => void;
-}
-
-export interface UnsentSender {
-  // Every message that waits, then each one this page posted. The same array until one changes.
-  readonly list: () => readonly UnsentEntry[];
-  readonly subscribe: (onChange: () => void) => () => void;
-  readonly add: (draft: UnsentDraft) => void;
-
-  // Sends a message that waits for you, or one that waits to try again, now.
-  readonly send: (clientActionID: string) => void;
-  readonly discard: (clientActionID: string) => void;
-
-  // Tries every message that waits to try again, now.
-  readonly wake: () => void;
-
-  // Asks nixie again about each message, after something was forgotten.
-  readonly lookAgain: () => void;
-
-  // Asks nixie again about each message that waits for your approval, after an action ended.
-  readonly lookAtAsked: () => void;
-
-  // Sends what waits until the returned function runs.
-  readonly start: () => () => void;
 }
 
 type Step = Extract<NextStep, { kind: 'look' | 'upload' | 'post' }>;
@@ -81,7 +67,32 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   const pickView = () => ({ sessionID: options.sessionID, nowMs: nixie.now(), looked });
 
+  // A message on this page that another tab posted stays as sent until the page reads it. A page off
+  // screen reads it before you come back, and keeps no copy.
+  const keepPosted = (): void => {
+    if (!nixie.page.isShown()) {
+      return;
+    }
+
+    for (const entry of state.entries) {
+      const clientActionID = entry.message.clientActionID;
+      const post = entry.state === 'sent' ? null : store.readPost(clientActionID);
+
+      if (post !== null && findMessage(clientActionID) === undefined) {
+        addPosted(entry.message, post);
+      }
+    }
+  };
+
+  const addPosted = (message: UnsentMessage, post: UnsentPost): void => {
+    if (posted.every((entry) => entry.message.clientActionID !== message.clientActionID)) {
+      posted.push({ message, state: 'sent', isFromOtherSession: false, isStored: true, ...post });
+    }
+  };
+
   const refresh = (): void => {
+    keepPosted();
+
     const waiting = store.list().map((message) => ({
       message,
       state: sending.has(message.clientActionID)
@@ -106,6 +117,25 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   const refuse = (message: UnsentMessage, refusal: UnsentRefusal): void => {
     update(message, { refusal, retryAtMs: null });
+  };
+
+  const settlePost = (message: UnsentMessage, post: UnsentPost): void => {
+    void removeFiles(message);
+
+    if (storage.read(SIGNED_OUT_KEY) === options.sessionID) {
+      store.remove(message.clientActionID);
+
+      return;
+    }
+
+    // you discarded it while the answer was on its way
+    if (findMessage(message.clientActionID) === undefined) {
+      return;
+    }
+
+    addPosted(message, post);
+
+    store.settle(message.clientActionID, post);
   };
 
   const removeMessage = (message: UnsentMessage): void => {
@@ -138,11 +168,17 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const isPosted = await send.readPosted(nixie.client, message.clientActionID);
+    const asksSoFar = state.asks;
+
+    const found = await runWithinLimit(nixie, message, () =>
+      send.readPosted(nixie.client, message.clientActionID),
+    );
 
     // Another tab may have signed in anew, and that session knows nothing of the ID. Asked last, so
     // the answer above came from this session.
-    const current = await nixie.client.session.current({});
+    const current = await runWithinLimit(nixie, { operation: 'session.current' }, () =>
+      nixie.client.session.current({}),
+    );
 
     if (current.sessionID !== options.sessionID) {
       endSession();
@@ -150,10 +186,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    if (isPosted) {
-      removeMessage(message);
-    } else {
+    if (found === null) {
       looked.add(message.clientActionID);
+    } else if (asksSoFar === state.asks) {
+      // otherwise it may be forgotten since, and the round asks again
+      settlePost(message, { value: found.value, isEarlier: true });
     }
 
     refresh();
@@ -174,7 +211,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const answer = await nixie.client.uploadFile(next);
+    const answer = await runWithinLimit(
+      nixie,
+      { operation: 'files.upload', limitMs: pickUploadLimit(next.size, message.failures) },
+      (signal) => nixie.client.uploadFile(next, { signal }),
+    );
 
     if (answer.kind === 'refused') {
       refuse(message, { kind: 'refused', reason: describeUploadRefusal(answer.result) });
@@ -204,21 +245,22 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const post = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const value = await send.post(
-      nixie.client,
-      {
-        about: message.about,
-        text: message.text,
-        files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
-        zone: message.zone,
-        writtenAtMs: message.writtenAtMs,
-      },
-      message.clientActionID,
+    // A post given up at its limit is never aborted, because nixie may be posting it.
+    const value = await runWithinLimit(nixie, message, () =>
+      send.post(
+        nixie.client,
+        {
+          about: message.about,
+          text: message.text,
+          files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
+          zone: message.zone,
+          writtenAtMs: message.writtenAtMs,
+        },
+        message.clientActionID,
+      ),
     );
 
-    removeMessage(message);
-
-    posted.push({ message, state: 'sent', isFromOtherSession: false, isStored: true, value });
+    settlePost(message, { value, isEarlier: false });
   };
 
   // Gives a message a new ID, because nixie answered under the old one or this session never made it.
@@ -228,16 +270,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const renamed = {
-      ...message,
-      sessionID: options.sessionID,
-      failures: 0,
-      retryAtMs: null,
-      refusal: null,
-      files: message.files.map((file) => ({ ...file, uploadedAs: null })),
-      ...change,
-      clientActionID: pickNextID(message),
-    };
+    const renamed = buildRenamedMessage(message, options.sessionID, change);
 
     if (store.isStored(message.clientActionID)) {
       store.put(renamed);
@@ -593,25 +626,4 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       };
     },
   };
-}
-
-// The ID after this one: the first, then the first with a count behind it.
-function pickNextID(message: UnsentMessage): string {
-  const count = Number(message.clientActionID.slice(message.filesID.length + 1));
-
-  return `${message.filesID}.${String(count + 1)}`;
-}
-
-// Whether nixie posted nothing because it no longer has a file that the message names.
-function isFileGone(error: unknown): boolean {
-  return (
-    error instanceof ActionFailureError &&
-    error.result.kind === 'refused' &&
-    pickField(error.result.refusal, 'kind') === 'no-file'
-  );
-}
-
-// What a message is about, as the text that groups the messages sent in one order.
-function formatThing(about: SubjectRef | null): string {
-  return about === null ? 'conversation' : `${about.type}/${about.id}`;
 }

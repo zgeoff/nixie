@@ -1,13 +1,13 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import { toStoredContacts } from '../places/to-stored-contacts.ts';
-import type { ActionID, Check, Destination, JudgedImpact, Ruling } from '../types.ts';
+import type { ActionCheck, ActionID, Destination, JudgedImpact, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
 
 export interface RuledEntry {
   readonly actionID: ActionID;
   readonly position: number;
-  readonly check: Check['kind'];
+  readonly check: ActionCheck['kind'];
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Ruling;
 

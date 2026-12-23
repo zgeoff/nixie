@@ -138,7 +138,7 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
       ) : (
         <MemoryChangeConfirmation
           change={openedChange.change}
-          itemID={item.itemID}
+          item={item}
           onClosed={() => {
             setOpenedChange(null);
           }}

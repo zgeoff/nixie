@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { hostContract } from '@heynixie/contract/host';
-import { implement } from '@orpc/server';
+import { guardBody } from '@heynixie/logger';
+import { ORPCError, implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import type { AttachedParts, HostCommands } from '../types.ts';
 
@@ -11,6 +12,7 @@ interface StartingErrors {
 // Answers the operator's calls with the host's commands, once a host runs.
 export function makeHostAnswer(
   readParts: () => AttachedParts | null,
+  onFault: (error: unknown) => void,
 ): (request: Request) => Promise<Response> {
   const implementer = implement(hostContract);
 
@@ -54,11 +56,33 @@ export function makeHostAnswer(
         return exportLog(call.input.path);
       }),
     }),
+    {
+      interceptors: [
+        // oRPC answers any error as a refusal, so nobody else hears of one that is no refusal.
+        async (call) => {
+          try {
+            return await call.next();
+          } catch (error) {
+            if (!(error instanceof ORPCError)) {
+              onFault(error);
+            }
+
+            throw error;
+          }
+        },
+      ],
+    },
   );
 
   return async (request) => {
+    if (!URL.canParse(request.url)) {
+      return new Response(null, { status: 400 });
+    }
+
     const result = await handler.handle(request, { prefix: '/rpc' });
 
-    return result.matched ? result.response : new Response('not found', { status: 404 });
+    return result.matched
+      ? guardBody(result.response, onFault)
+      : new Response('not found', { status: 404 });
   };
 }

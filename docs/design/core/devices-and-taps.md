@@ -268,8 +268,8 @@ Sessions:
 - Every end of a session runs `onSessionEnd` in its write, and says how it ended. A worker ends
   lapsed ones hourly, as `lapsed`. `devices.sign-out-all` ends them as `restored`.
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
-  it reads as unused, in one write. After a restore, the start runs it before the server answers
-  anything but health, and stops when it fails.
+  it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
+  before the server answers anything but health, and stops when it fails.
 - Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
   action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a
@@ -298,6 +298,9 @@ Taps:
 - The write that keeps a held answer makes the same checks, so an answer from a locked or ended
   session, or an ended window, is never held. Once held, it is judged on its passkey alone. If the
   passkey has ended, the card opens again.
+- The guard always allows `devices.sign-out-all` from an actor that signs in with no device, such as
+  the host, whatever the rules say. After a restore the start needs it before anyone can answer a
+  card, and a store from an older release has no rule for it.
 - The guard leaves an attempt of an action already approved alone, so revoking a passkey stops no
   send on its way.
 - Nothing of the input of a challenge is stored, logged or put in an error.

@@ -42,10 +42,12 @@ export interface StubNixie {
 
   // Holds each answer of the operation until the test resolves the gate, or loses it, as an
   // unreachable nixie does, once the test rejects the gate.
-  readonly hold: (name: OperationName | 'operations.find') => PromiseWithResolvers<void>;
+  readonly hold: (
+    name: OperationName | 'operations.find' | 'session.current',
+  ) => PromiseWithResolvers<void>;
 
   // Answers the operation at once from the next call on, as before a hold.
-  readonly release: (name: OperationName | 'operations.find') => void;
+  readonly release: (name: OperationName | 'operations.find' | 'session.current') => void;
 }
 
 // The real client on a stand-in for the browser's fetch, which answers each named operation as done

@@ -20,6 +20,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/http-surface": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

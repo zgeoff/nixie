@@ -36,7 +36,7 @@ const confirmation = css({
 // The view drops the words as soon as the API confirms the forget, so the owner sees the result
 // even when no live event follows: the stream may be down, or another device forgot it first.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const press = usePress('conversation.forget');
+  const press = usePress('conversation.forget', props.messageID);
   const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({

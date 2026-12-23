@@ -3,16 +3,19 @@ import { z } from 'zod';
 import { HOUR_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// A tablet in use, which you rename, a phone it signed in and you revoked, and a laptop that signed out
-// with a code nobody used. nixie never forgets a device.
+// A kiosk that nobody used for a month, a radio that the host signed out, a tablet in use, which you
+// rename, a phone it signed in and you revoked, and a laptop that signed out with a code nobody used.
+// nixie never forgets a device.
 export const DEVICES_STORY: StoryPart = {
   feature: 'devices',
   write: async (nixie) => {
+    await writeEndedByNixie(nixie);
+
     const operatorCode = await nixie.actAs('host', 'devices.issue-operator-code', {});
 
     const greenhouse = { clientActionID: 'tablet-1', deviceName: 'Greenhouse tablet' };
 
-    await enrolDevice(nixie, greenhouse, operatorCode);
+    const replaced = await enrolDevice(nixie, greenhouse, operatorCode);
 
     // A retry replaces the token.
     const tablet = await enrolDevice(nixie, greenhouse, operatorCode);
@@ -53,9 +56,28 @@ export const DEVICES_STORY: StoryPart = {
 
     await nixie.checkToken(tablet.token);
     await nixie.checkToken(phone.token);
+    await nixie.checkToken(replaced.token);
   },
   reads: [{ operation: 'devices.list', input: {} }],
 };
+
+async function writeEndedByNixie(nixie: StoryNixie): Promise<void> {
+  const kioskCode = await nixie.actAs('host', 'devices.issue-operator-code', {
+    sessionKind: 'app',
+  });
+
+  await enrolDevice(nixie, { clientActionID: 'kiosk-1', deviceName: 'Seed swap kiosk' }, kioskCode);
+
+  nixie.advance(31 * 24 * HOUR_MS);
+
+  await nixie.runWorker('devices.lapse');
+
+  const radioCode = await nixie.actAs('host', 'devices.issue-operator-code', {});
+
+  await enrolDevice(nixie, { clientActionID: 'radio-1', deviceName: 'Allotment radio' }, radioCode);
+
+  await nixie.actAs('host', 'devices.sign-out-all', {});
+}
 
 interface NamedDevice {
   readonly clientActionID: string;
@@ -70,7 +92,6 @@ const enrolledDevice = z.object({
   token: z.string(),
 });
 
-// Signs a device in with an issued code, and returns its session and token.
 async function enrolDevice(
   nixie: StoryNixie,
   device: NamedDevice,
