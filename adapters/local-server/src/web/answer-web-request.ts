@@ -1,3 +1,4 @@
+import type { AcceptSocket } from '@heynixie/http-surface';
 import type { AttachedParts } from '../types.ts';
 import { readClientFile } from './read-client-file.ts';
 
@@ -16,8 +17,12 @@ const PAGE_HEADERS = {
 } as const;
 
 // Answers the API at /rpc and the web client's build on the same origin, and health to anybody in one
-// status word.
-export async function answerWebRequest(web: WebParts, request: Request): Promise<Response> {
+// status word. Null once accept has turned a request into a socket.
+export async function answerWebRequest(
+  web: WebParts,
+  request: Request,
+  accept: AcceptSocket,
+): Promise<Response | null> {
   const pathname = new URL(request.url).pathname;
 
   if (pathname === '/health/live') {
@@ -33,8 +38,12 @@ export async function answerWebRequest(web: WebParts, request: Request): Promise
   if (pathname === '/rpc' || pathname.startsWith('/rpc/')) {
     const transport = web.parts?.web ?? null;
 
-    return transport === null
-      ? Response.json({ status: 'unready' }, { status: 503 })
+    if (transport === null) {
+      return Response.json({ status: 'unready' }, { status: 503 });
+    }
+
+    return request.headers.get('upgrade')?.toLowerCase() === 'websocket'
+      ? transport.answerConnection(request, accept)
       : transport.answerRequest(request);
   }
 

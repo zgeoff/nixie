@@ -3,7 +3,10 @@ import { HANDLER_ERROR_STATUS_MAP, clientHeaderName, liveStreamTiming } from '@h
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
+import { CONNECT_PATH, answerConnection } from './connections/answer-connection.ts';
+import { createConnectionLives } from './connections/create-connection-lives.ts';
 import { FILES_PATH, answerFile } from './files/answer-file.ts';
+import { PAGES_PATH, answerFrame } from './frames/answer-frame.ts';
 import { hubKey } from './live/hub-key.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
 import { createOperationProcedures } from './operations/create-operation-procedures.ts';
@@ -20,6 +23,7 @@ const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 // the session's sign-in and sign-out. It keeps no words and no table of its own.
 export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport {
   const hub = ports.live[hubKey];
+  const lives = createConnectionLives();
 
   const router = transportImplementer.router({
     session: createSessionProcedures(ports),
@@ -78,6 +82,20 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
 
   return {
     async answerRequest(request) {
+      const pathname = new URL(request.url).pathname;
+
+      // A frame can't send the client header, and its page's own ticket is its permission.
+      if (pathname.startsWith(PAGES_PATH)) {
+        return answerFrame(ports, request);
+      }
+
+      if (pathname.startsWith(CONNECT_PATH)) {
+        return new Response('open this address as a WebSocket', {
+          status: 426,
+          headers: { connection: 'upgrade', upgrade: 'websocket' },
+        });
+      }
+
       // A cross-site form cannot send a custom header, so a call without one runs nothing.
       if ((request.headers.get(clientHeaderName) ?? '') === '') {
         return new Response('the client header is missing', { status: 403 });
@@ -89,7 +107,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
         writeCheckFailure(ports.log, signIn);
       }
 
-      if (new URL(request.url).pathname.startsWith(FILES_PATH)) {
+      if (pathname.startsWith(FILES_PATH)) {
         return answerFile(ports, signIn, request);
       }
 
@@ -100,8 +118,10 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
 
       return result.matched ? result.response : new Response('not found', { status: 404 });
     },
+    answerConnection: (request, accept) => answerConnection(ports, lives, request, accept),
     stop() {
       hub.stop();
+      lives.stop();
     },
   };
 }

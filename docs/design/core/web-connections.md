@@ -70,6 +70,8 @@ interface ConnectionHandlers {
 }
 
 // What a page reads from the close: 4403 refused, 4423 locked, 4401 session ended, 4408 too slow.
+// 1009 is a message past 1 MiB, and 1011 a feature that failed. After any other, such as the 1001 of
+// a nixie that stops, the page opens the connection again.
 ```
 
 ### A page in a frame
@@ -144,8 +146,8 @@ adds the session.
   `origin` is set. A request with no `Origin`, or from elsewhere, gets 403, and one with no session
   gets 401. Neither opens a socket.
 - The server waits on `signedIn.waitForClose` first, checks the session again, and then runs the
-  operation. It accepts the socket, sends the result as the first message, and closes with 4403
-  after any result but `done`.
+  operation. It checks the session once more, accepts the socket, sends the result as the first
+  message, and closes with 4403 after any result but `done`.
 - A close that comes before the socket is accepted ends the attempt with its own code. The server
   then sends no result and calls no `open`.
 - A locked session gets 4423, unless `canRunLocked` allows the operation.
@@ -155,8 +157,8 @@ adds the session.
 - When `waitForClose` fails, the server closes the connection as if the browser had locked, a
   staying one excepted, and signs nobody out.
 - The server pings every 30 seconds, and ends a connection that answers none for 80.
-- One message holds at most 1 MiB. A client that leaves more than `maxWaitingBytes` unread is cut
-  off with 4408.
+- One message holds at most 1 MiB, either way. A client that leaves more than `maxWaitingBytes`
+  unread is cut off with 4408.
 - A connection carries no action. A client that wants one calls `operations.act`.
 
 ### Frames
@@ -166,8 +168,9 @@ adds the session.
   it, and is refused while that session is locked. The feature owns its tickets, and asks devices'
   `isSessionLive` and `hasLock`. It checks the session and uses the ticket in one write, and only
   then answers with the page.
-- Every answer carries `sandbox allow-scripts`, `nosniff`, `no-store` and no referrer. Its policy
-  starts from `default-src 'none'`, and only nixie's own pages may frame it.
+- Every answer carries `nosniff`, `no-store` and no referrer. An HTML page carries
+  `sandbox allow-scripts`, its policy starts from `default-src 'none'`, and only nixie's own pages
+  may frame it.
 - An answer that isn't HTML carries `default-src 'none'; sandbox` and
   `access-control-allow-origin: *`, because the frame's own origin is opaque. It is served with no
   credentials.
@@ -214,9 +217,9 @@ sign-in as the session that started it. No server log held the code.
 - **The return address is new.** Someone who registered v1's address with a provider adds this one
   when they connect the account again. Keeping v1's address would name one provider in the core.
 - **A file from a public package gets no cache rule here.** Wall screens keep their own.
-- **Assumes browsers send `Origin` when they open a WebSocket.** The builder proves it in the
-  browser lane before building on it. If one doesn't, the page first asks for a one-time ticket as
-  its session.
+- **Assumes browsers send `Origin` when they open a WebSocket.** The browser lane proves it in
+  Chrome, and proves that Chrome sends nixie's cookie from a page on another port of the same
+  machine. If a browser sends no `Origin`, its page first asks for a one-time ticket as its session.
 
 ## Accepted risks
 
