@@ -579,6 +579,41 @@ test('it ends a wire at once on a refusal that may have changed something, with 
   });
 });
 
+test.each([
+  { found: { kind: 'landed', sent: 'receipt-1' } },
+  { found: { kind: 'missing' } },
+] as const)(
+  'it settles a wire that asked you midway once you answer, and never asks whether it went, when its probe finds it $found.kind',
+  async (row) => {
+    const ctx = setupTest();
+    const line = ctx.buildLine();
+
+    line.attempt = ctx.office.askingAfter;
+    line.look = ctx.office.finds(row.found);
+
+    const host = await startWireHost(line);
+
+    await host.send('north 7');
+
+    line.attempt = () => Promise.resolve('receipt-2');
+
+    await host.answer('approve');
+    await ctx.passThrough(host);
+
+    const settled = await ctx.readEnd(host, line);
+
+    expect({
+      sends: settled.sends,
+      questions: settled.questions,
+      looks: settled.looks,
+    }).toStrictEqual({
+      sends: [{ outcome: 'done' }],
+      questions: [],
+      looks: 1,
+    });
+  },
+);
+
 test('it refuses a write of an attempt past its limit', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine({ whenUnknown: 'fail' });
