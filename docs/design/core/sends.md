@@ -328,8 +328,9 @@ that may have gone. They end what comes after it.
 - A send that is still working is probed as in the third column, except that a stop ends it as
   abandoned. Its feature then hears, and can have its worker tell the server to cancel.
 - `record` and whoever asked hear every ending, however late. `record` gets the intent. A forget
-  erases the intent in the write that ends the send, or at once when the send has ended. When the
-  action was forgotten first, what `record` appends keeps no words either.
+  erases the intent in the write that ends the send, or at once when the send has ended. When you
+  forget the action before its send ends, nixie also erases the words of each event that `record`
+  appends.
 - "Send it again" is newer than a stop, so that one attempt goes.
 - Neither a year's expiry nor nixie putting its own upgrade copy back changes a send.
 - At the first start after a restore, a send whose action lost its words ends as abandoned, may have

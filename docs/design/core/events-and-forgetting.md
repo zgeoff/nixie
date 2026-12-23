@@ -182,11 +182,11 @@ await tx.append({
 - When an index in memory throws from `forget` while nixie runs, the log calls `clear` and stops
   feeding it. It then finds nothing until the next start, and never shows forgotten words.
 - In the replay at a start, the log skips and reports an event that is damaged or whose `forget`
-  throws, and goes on feeding the index. The replay never gave it that event's words.
+  throws, and goes on feeding the index. The replay never gave the index that event's words.
 - The kernel's own projections get no such pass. A fault there fails the forget, and nothing
   changes, because later forgets find their way by those rows. A failure of the store does the same.
-  The exception is an event whose `clear` part is lost: the row stays as it was, so a damaged record
-  can still be forgotten.
+  When `forget` throws for an event that lost its `clear` part, the row stays as it was and the
+  forget goes on, so you can still forget a damaged record.
 - An expiry leaves a record whose `forget` throws, and reports it.
 - A projection's tables never hold a person's words. This is what makes the rules above safe.
 
@@ -284,10 +284,11 @@ takes the file too, and a forget of the file alone leaves the code run and its r
   again.
 - **A projection that skipped an event lacks its row.** nixie shows the fault in `Status`, and tries
   again at each start.
-- **A projection whose `reset` throws too keeps its old rows.** They hold no words, and `Status`
-  lists the projection. A row there can still start work, which then fails on the forgotten words.
-- **A restart without the feature drops its line from `Status`.** Nothing reads its rows while the
-  feature is out, and the mark stays, so the rebuild still comes with the feature.
+- **A projection whose `reset` throws keeps its old rows.** They hold no words, and `Status` lists
+  the projection. An old row can still start work, which then fails because its words are forgotten.
+- **After a restart without a feature, `Status` no longer lists its marked projections.** Nothing
+  reads their rows while the feature is left out. The marks stay, so nixie still rebuilds the
+  projections when the feature comes back.
 
 ## Build order
 
