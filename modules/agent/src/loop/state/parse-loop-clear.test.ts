@@ -15,7 +15,7 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
     {
       kind: 'input',
@@ -29,7 +29,7 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
   ],
   [
@@ -58,12 +58,12 @@ test.each([
   ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
   [
     'agent.context',
-    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], marks: ['skills:k3f9@4'] },
+    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], shownItems: ['skills:k3f9@4'] },
     {
       kind: 'context',
       turnID: 't-1',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
   ],
   [
@@ -135,7 +135,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       private: true,
       untraced: true,
       endsTurn: true,
@@ -147,7 +147,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       isPrivate: true,
       isUntraced: true,
       endsTurn: true,
@@ -163,7 +163,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'done',
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -268,7 +268,7 @@ test.each([
   ['agent.wake', {}, 'key'],
   ['agent.cursor', {}, 'messageID'],
   ['agent.context', { turnID: 't-1' }, 'sources'],
-  ['agent.context', { turnID: 't-1', sources: [] }, 'marks'],
+  ['agent.context', { turnID: 't-1', sources: [] }, 'shownItems'],
   ['agent.opened', { reason: 'bored', digest: 'd-1', model: 'fern' }, 'reason'],
   ['agent.heads-up', {}, 'turnID'],
   ['agent.request-started', { turnID: 't-1', requestID: 'q-1' }, 'purpose'],
@@ -307,4 +307,28 @@ test("it refuses a kind that is no transcript's event", () => {
   expect(() => parseLoopClear({ kind: 'agent.slept', clear: {} })).toThrow(
     'agent.slept is not a transcript event kind',
   );
+});
+
+test.each([
+  ['agent.input', { turnID: 't-1', wake: true, key: 'idle:1' }],
+  [
+    'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+    },
+  ],
+  ['agent.context', { turnID: 't-1', sources: [], shownItems: [] }],
+  ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }],
+  ['agent.heads-up', { turnID: 't-1' }],
+  ['agent.compacted', { turnID: null, requestID: null }],
+  ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }],
+  ['agent.news', { turnID: 't-1', version: 'v-1', persona: 'p-1' }],
+  ['agent.task-state', { turnID: 't-1' }],
+])('it reads the zone that %s was written in', (kind, clear) => {
+  const record = parseLoopClear({ kind, clear: { ...clear, zone: 'Asia/Tokyo' } });
+
+  expect(record.zone).toBe('Asia/Tokyo');
 });

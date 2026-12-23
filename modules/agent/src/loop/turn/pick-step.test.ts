@@ -86,7 +86,7 @@ function setupTest(hasContext = false) {
       toolUseID,
       outcome,
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -97,7 +97,7 @@ function setupTest(hasContext = false) {
       toolUseID,
       outcome: 'done',
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: true,
@@ -169,7 +169,13 @@ test('it sends the first request of a turn that holds a new message', () => {
 test('it reads the context once before the first request when a reader is wired', () => {
   const ctx = setupTest(true);
   const fresh = ctx.build(ctx.input());
-  const read = ctx.build(ctx.input(), { kind: 'context', turnID: 't-1', sources: [], marks: [] });
+
+  const read = ctx.build(ctx.input(), {
+    kind: 'context',
+    turnID: 't-1',
+    sources: [],
+    shownItems: [],
+  });
 
   expect([pickStep(fresh, ctx.facts), pickStep(read, ctx.facts)]).toStrictEqual([
     { kind: 'context', turnID: 't-1' },
@@ -179,7 +185,7 @@ test('it reads the context once before the first request when a reader is wired'
 
 test('it reads the context again for a message that joined the turn, and for a rebuilt transcript', () => {
   const ctx = setupTest(true);
-  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], shownItems: [] };
 
   const joined = ctx.build(
     ctx.input(),
@@ -483,7 +489,7 @@ test.each([
 
 test('it reads the context and rebuilds the transcript before a request that a message sends early', () => {
   const ctx = setupTest(true);
-  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], marks: [] };
+  const context: RecordSpec = { kind: 'context', turnID: 't-1', sources: [], shownItems: [] };
   const failed = [ctx.input(), context, ctx.started(), ctx.failed('r-1', 'rate_limit')];
   const joined = ctx.build(...failed, ctx.input());
   const forgotten = ctx.build(...failed, { kind: 'cleared', reason: 'forget' }, ctx.input());

@@ -48,6 +48,7 @@
     "@heynixie/threads": "workspace:*",
     "@heynixie/time": "workspace:*",
     "@heynixie/timers": "workspace:*",
+    "@heynixie/tool-surface": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",

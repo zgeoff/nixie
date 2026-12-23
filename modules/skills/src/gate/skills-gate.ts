@@ -1,4 +1,4 @@
-import { buildSkillMark } from '../state/build-skill-mark.ts';
+import { buildShownSkill } from '../state/build-shown-skill.ts';
 import type { GateDecision, GateQuery, ListedSkill } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
@@ -13,7 +13,7 @@ export interface SkillsGateOptions {
 }
 
 // v1's first-use rule: a covered call waits until the model holds any version of the skill's
-// instructions. Only the gate's own text and skills_read's instructions give their mark.
+// instructions. Only the gate's own text and skills_read's instructions give their shown item.
 export function skillsGate(
   options: SkillsGateOptions,
 ): (query: GateQuery, signal: AbortSignal) => Promise<GateDecision> {
@@ -25,7 +25,9 @@ function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDec
     return { kind: 'run' };
   }
 
-  const held = new Set(query.seenMarks.map((mark) => mark.slice(0, mark.lastIndexOf('@'))));
+  const held = new Set(
+    query.seenItems.map((shownItem) => shownItem.slice(0, shownItem.lastIndexOf('@'))),
+  );
 
   const covering = options
     .list()
@@ -43,6 +45,6 @@ function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDec
     kind: 'stop',
     text: shown.text,
     sources: shown.shown.map((skill) => skill.item),
-    marks: shown.shown.map((skill) => buildSkillMark(skill)),
+    shownItems: shown.shown.map((skill) => buildShownSkill(skill)),
   };
 }

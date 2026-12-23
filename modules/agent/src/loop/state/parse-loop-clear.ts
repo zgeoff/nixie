@@ -79,8 +79,12 @@ const FAILURE_KINDS = [
 ] as const satisfies readonly FailureKind[];
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
-const marks = z.array(z.string());
+const shownItems = z.array(z.string());
+
+// Absent in an event of a version that didn't record it.
+const zone = z.string().exactOptional();
 const turn = z.object({ turnID: z.string() });
+const zonedTurn = z.object({ turnID: z.string(), zone });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
 const queuedWake = z.object({ key: z.string() });
 const cursor = z.object({ messageID: z.string() });
@@ -88,10 +92,16 @@ const cursor = z.object({ messageID: z.string() });
 const context = z.object({
   turnID: z.string(),
   sources: z.array(subjectRef),
-  marks,
+  shownItems,
+  zone,
 });
 
-const opened = z.object({ reason: z.enum(OPENING_REASONS), digest: z.string(), model: z.string() });
+const opened = z.object({
+  reason: z.enum(OPENING_REASONS),
+  digest: z.string(),
+  model: z.string(),
+  zone,
+});
 
 const requestStarted = z.object({
   turnID: z.string(),
@@ -120,7 +130,7 @@ const toolUseEnded = z.object({
   toolUseID: z.string(),
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
-  marks: marks.default([]),
+  shownItems: shownItems.default([]),
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),
@@ -146,6 +156,7 @@ const turnEnded = z.object({
 const compacted = z.object({
   turnID: z.string().nullable(),
   requestID: z.string().nullable(),
+  zone,
 });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
@@ -154,6 +165,7 @@ const renewed = z.object({
   reason: z.enum(RENEWAL_REASONS),
   afterMessageID: z.string().nullable(),
   sources: z.array(subjectRef),
+  zone,
 });
 
 const news = z.object({
@@ -161,6 +173,7 @@ const news = z.object({
   version: z.string(),
   persona: z.string(),
   outageToMs: z.number().nullable().default(null),
+  zone,
 });
 
 interface LoopEvent {
@@ -168,7 +181,7 @@ interface LoopEvent {
   readonly clear: unknown;
 }
 
-type WithoutBase<T> = T extends unknown ? Omit<T, keyof RecordBase> : never;
+type WithoutBase<T> = T extends unknown ? Omit<T, Exclude<keyof RecordBase, 'zone'>> : never;
 
 // What a transcript event keeps in the clear: a record, apart from its place in the log.
 export type LoopClear = WithoutBase<LoopRecord>;
@@ -185,7 +198,10 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.cursor, (kind) => ({ kind: 'cursor', ...parseStored(kind, cursor, clear) }))
     .with(LOOP_KINDS.context, (kind) => ({ kind: 'context', ...parseStored(kind, context, clear) }))
     .with(LOOP_KINDS.opened, (kind) => ({ kind: 'opened', ...parseStored(kind, opened, clear) }))
-    .with(LOOP_KINDS.headsUp, (kind) => ({ kind: 'heads-up', ...parseStored(kind, turn, clear) }))
+    .with(LOOP_KINDS.headsUp, (kind) => ({
+      kind: 'heads-up',
+      ...parseStored(kind, zonedTurn, clear),
+    }))
     .with(LOOP_KINDS.requestStarted, (kind) => ({
       kind: 'request-started',
       ...parseStored(kind, requestStarted, clear),
@@ -226,7 +242,7 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.news, (kind) => ({ kind: 'news', ...parseStored(kind, news, clear) }))
     .with(LOOP_KINDS.taskState, (kind) => ({
       kind: 'task-state',
-      ...parseStored(kind, turn, clear),
+      ...parseStored(kind, zonedTurn, clear),
     }))
     .otherwise((kind) => {
       throw new Error(`${kind} is not a transcript event kind`);
@@ -240,6 +256,7 @@ const wakeInput = z.object({
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
+  zone,
 });
 
 const messageInput = z.object({
@@ -252,7 +269,8 @@ const messageInput = z.object({
   sinceTurnMs: z.number().exactOptional(),
   sinceOwnerMs: z.number().exactOptional(),
   scopeID: z.string().exactOptional(),
-  marks: marks.exactOptional(),
+  shownItems: shownItems.exactOptional(),
+  zone,
 });
 
 function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear {

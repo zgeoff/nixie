@@ -1,4 +1,4 @@
-import type { JsonObject, WiredTx, WorkerContext } from '@heynixie/kernel';
+import type { JsonObject, SubjectRef, WiredTx, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextBlock,
   ContextQuery,
@@ -7,7 +7,6 @@ import type {
   RequestEnded,
   RequestVerdict,
   ThreadMessage,
-  ToolHolder,
   ToolOutcome,
   ToolSpec,
   ToolUse,
@@ -46,14 +45,19 @@ export interface LoopRuntime {
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
 
   // The thread's prompt and tools now, read outside any transaction.
-  readonly readDefinitions: (holder: ToolHolder) => Promise<Definitions>;
+  readonly readDefinitions: () => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // How a context source acts for the thread, through a capability of its own.
   readonly actForContext: ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
+
+  // The zone the step read as it began, in which each time reaches the model.
   readonly timeZone: string;
+
+  // The zone of a record that names none of its own.
+  readonly homeZone: string;
   readonly ownerName: string;
 
   // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
@@ -108,17 +112,13 @@ export interface ThreadStep {
   // Marks messages as read, in the caller's transaction.
   readonly take: (wired: WiredTx, messages: readonly UnreadMessage[]) => Promise<void>;
 
-  // Runs a tool use under a key, which acts once: a repeat returns what the first try became. An
+  // Runs a tool use under its ID, which acts once: a repeat returns what the first try became. An
   // interrupt ends the wait at once: null before the action began, and cut while it ran, since the
   // action goes on alone.
-  readonly runKeyed: (
-    key: string,
-    use: ToolUse,
-    interrupted: AbortSignal,
-  ) => Promise<KeyedUse | null>;
+  readonly runKeyed: (use: ToolUse, interrupted: AbortSignal) => Promise<KeyedUse | null>;
 
-  // What a use under the key became, or null when none began. It never acts.
-  readonly readKeyed: (key: string, use: ToolUse) => Promise<KeyedUse | null>;
+  // What a use under its ID became, or null when none began. It never acts.
+  readonly readKeyed: (use: ToolUse) => Promise<KeyedUse | null>;
 
   // What the action under the key stands at now, by the tool's name, or null when none began.
   readonly readKept: (
@@ -174,7 +174,11 @@ export interface KnownTurn {
 }
 
 // One thread as the loop reads and answers it, for one step.
-export interface LoopThread extends ToolHolder {
+export interface LoopThread {
+  readonly threadID: string;
+
+  // What each action of the thread comes from.
+  readonly cause: readonly SubjectRef[];
   readonly step: ThreadStep;
 
   // Wakes the thread once it has sat idle. The turn that a wake opens may end with nothing said.

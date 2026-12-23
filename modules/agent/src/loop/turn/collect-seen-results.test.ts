@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { LoopRecord } from '../state/types.ts';
 import { collectSeenResults } from './collect-seen-results.ts';
 
-test('it collects the sources and marks of results that ran or a gate stopped, after the last compaction and not erased', () => {
+test('it collects the sources and shown items of results that ran or a gate stopped, after the last compaction and not erased', () => {
   const ended = (
     [
       [1, 'done', 'before-compaction', false],
@@ -22,7 +22,7 @@ test('it collects the sources and marks of results that ran or a gate stopped, a
     toolUseID: `call-${String(seq)}`,
     outcome,
     sources: [{ type: 'skill', id }],
-    marks: [`skills:${id}@1`],
+    shownItems: [`skills:${id}@1`],
     isPrivate: false,
     isUntraced: false,
     endsTurn: false,
@@ -43,11 +43,11 @@ test('it collects the sources and marks of results that ran or a gate stopped, a
       { type: 'skill', id: 'read' },
       { type: 'skill', id: 'shown' },
     ],
-    seenMarks: ['skills:read@1', 'skills:shown@1'],
+    seenItems: ['skills:read@1', 'skills:shown@1'],
   });
 });
 
-test('it drops the sources and marks of results before the last renewal', () => {
+test('it drops the sources and shown items of results before the last renewal', () => {
   const records: LoopRecord[] = [
     {
       seq: 1,
@@ -59,7 +59,7 @@ test('it drops the sources and marks of results before the last renewal', () => 
       toolUseID: 'call-1',
       outcome: 'done',
       sources: [{ type: 'skill', id: 'before-renewal' }],
-      marks: ['skills:before-renewal@1'],
+      shownItems: ['skills:before-renewal@1'],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -84,7 +84,7 @@ test('it drops the sources and marks of results before the last renewal', () => 
       toolUseID: 'call-3',
       outcome: 'done',
       sources: [{ type: 'skill', id: 'after-renewal' }],
-      marks: ['skills:after-renewal@1'],
+      shownItems: ['skills:after-renewal@1'],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -93,11 +93,11 @@ test('it drops the sources and marks of results before the last renewal', () => 
 
   expect(collectSeenResults(records)).toStrictEqual({
     seen: [{ type: 'skill', id: 'after-renewal' }],
-    seenMarks: ['skills:after-renewal@1'],
+    seenItems: ['skills:after-renewal@1'],
   });
 });
 
-test("it drops the sources and marks of results in a quiet wake's turn, which the model never sees again", () => {
+test("it drops the sources and shown items of results in a quiet wake's turn, which the model never sees again", () => {
   const records: LoopRecord[] = [
     {
       seq: 1,
@@ -109,7 +109,7 @@ test("it drops the sources and marks of results in a quiet wake's turn, which th
       toolUseID: 'call-1',
       outcome: 'done',
       sources: [{ type: 'skill', id: 'in-quiet-wake' }],
-      marks: ['skills:in-quiet-wake@1'],
+      shownItems: ['skills:in-quiet-wake@1'],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -127,5 +127,5 @@ test("it drops the sources and marks of results in a quiet wake's turn, which th
     },
   ];
 
-  expect(collectSeenResults(records)).toStrictEqual({ seen: [], seenMarks: [] });
+  expect(collectSeenResults(records)).toStrictEqual({ seen: [], seenItems: [] });
 });

@@ -45,6 +45,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                               | `./test-utils`                 |
 | `modules/threads`           | core         | the threads service: threads that features deliver typed messages to, and the steps of whatever runs them                                        | `./import`, `./test-utils`     |
 | `modules/timers`            | core         | the timers service: times that call a feature back when they come due, once or on a schedule                                                     | `./test-utils`                 |
+| `modules/tool-surface`      | core         | the assistant's tools: the operations a thread may use as tools for a model, and the words for what became of each tool use and for each message |                                |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                                           | `./import`                     |
 | `modules/backups`           | feature      | backups on a schedule and after each forget: which set is due, what became of each one, and whether the newest still opens                       | `./test-utils`                 |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                                             | `./import`, `./test-utils`     |
@@ -115,6 +116,7 @@ tests included.
 | `threads`       | `modules/threads`                                                                        | kernel, events, storage, search, lib          |
 | `threads-tests` | `modules/threads`                                                                        | kernel, events, storage, search, timers, lib  |
 | `agent`         | `modules/agent`                                                                          | kernel, events, storage, threads, lib         |
+| `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                   |
 | `adapter`       | `adapters/`                                                                              | core, lib                                     |
 | `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                          |
 | `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |

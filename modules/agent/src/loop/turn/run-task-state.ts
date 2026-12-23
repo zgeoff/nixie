@@ -27,7 +27,7 @@ export async function runTaskState(run: StepRun, turn: OpenTurn): Promise<void> 
 
   if (text !== null) {
     await writeLoopEvent(run, LOOP_KINDS.taskState, {
-      clear: { turnID: turn.turnID },
+      clear: { turnID: turn.turnID, zone: run.runtime.timeZone },
       payload: { text },
     });
   }

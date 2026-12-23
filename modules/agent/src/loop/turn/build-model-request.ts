@@ -70,7 +70,7 @@ export function buildModelRequest(
     };
   }
 
-  const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
+  const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.homeZone);
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
 
@@ -145,7 +145,7 @@ function buildRenewedMessages(
   const summary =
     compacted === undefined
       ? null
-      : renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
+      : renderSummary(compacted, payloads.get(compacted.eventID), plan.homeZone);
 
   const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
   const replayed = opening === undefined ? null : renderReplayedNews(opening, payloads, plan);
@@ -169,21 +169,21 @@ const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrot
 function renderSummary(
   record: LoopRecord,
   opened: Opened | undefined,
-  timeZone: string,
+  homeZone: string,
 ): string | null {
   const summary = pickWords(LOOP_KINDS.compacted, opened)?.summary ?? null;
 
   return summary === null
     ? null
-    : frameRecord(record, 'summary', `${SUMMARY_LEAD}\n\n${summary}`, timeZone);
+    : frameRecord(record, 'summary', `${SUMMARY_LEAD}\n\n${summary}`, homeZone);
 }
 
 // A record's own text in v1's system element, stamped with when the record was written.
-function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
+function frameRecord(record: LoopRecord, type: string, body: string, homeZone: string): string {
   return frameSystemMessage({
     type,
     blockID: toBlockID(record.eventID),
-    at: formatMessageTime(record.atMs, timeZone, record.atMs),
+    at: formatMessageTime(record.atMs, record.zone ?? homeZone, record.atMs),
     body,
   });
 }
@@ -195,7 +195,7 @@ function renderRenewalMessage(
 ): string | null {
   const body = renderRenewal(opening, payloads.get(opening.eventID), plan);
 
-  return body === null ? null : frameRecord(opening, 'recent-turns', body, plan.timeZone);
+  return body === null ? null : frameRecord(opening, 'recent-turns', body, plan.homeZone);
 }
 
 // The news of the turns whose messages the renewal carries, told again.
@@ -205,9 +205,9 @@ function renderReplayedNews(
   plan: RequestPlan,
 ): string | null {
   const items = pickWords(LOOP_KINDS.renewed, payloads.get(opening.eventID))?.news ?? [];
-  const body = renderNews(items, 'replay', plan.timeZone);
+  const body = renderNews(items, 'replay', opening.zone ?? plan.homeZone);
 
-  return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
+  return body === null ? null : frameRecord(opening, 'events', body, plan.homeZone);
 }
 
 // What the transcript opened with, in one message as v1 sent it: the status lines, then each block that
@@ -218,7 +218,7 @@ function buildLead(
   payloads: OpenedPayloads,
   plan: RequestPlan,
 ): ModelMessage[] {
-  const status = renderStatus(findOpened(records), payloads, plan.timeZone);
+  const status = renderStatus(findOpened(records), payloads, plan.homeZone);
 
   const blocks = sent
     .filter((record) => record.kind === 'context')
@@ -226,7 +226,7 @@ function buildLead(
       collectBlocks(payloads.get(record.eventID)).flatMap((block) =>
         block.opensAs === undefined
           ? []
-          : [frameRecord(record, block.opensAs, block.text, plan.timeZone)],
+          : [frameRecord(record, block.opensAs, block.text, plan.homeZone)],
       ),
     );
 
@@ -239,7 +239,7 @@ function buildLead(
 function renderStatus(
   opened: LoopRecord | undefined,
   payloads: OpenedPayloads,
-  timeZone: string,
+  homeZone: string,
 ): string | null {
   if (opened === undefined) {
     return null;
@@ -253,7 +253,7 @@ function renderStatus(
 
   const lines = status.map((line) => `- ${line}`);
 
-  return frameRecord(opened, 'status', lines.join('\n'), timeZone);
+  return frameRecord(opened, 'status', lines.join('\n'), homeZone);
 }
 
 function collectBlocks(opened: Opened | undefined) {
@@ -281,11 +281,11 @@ function collectMessages(
       const text = renderNews(
         pickWords(LOOP_KINDS.news, opened)?.items ?? [],
         'live',
-        plan.timeZone,
+        record.zone ?? plan.homeZone,
       );
 
       if (text !== null) {
-        messages.push({ role: 'user', text: frameRecord(record, 'events', text, plan.timeZone) });
+        messages.push({ role: 'user', text: frameRecord(record, 'events', text, plan.homeZone) });
       }
     }
 
@@ -295,7 +295,7 @@ function collectMessages(
       if (text !== null) {
         messages.push({
           role: 'user',
-          text: frameRecord(record, 'task-state', text, plan.timeZone),
+          text: frameRecord(record, 'task-state', text, plan.homeZone),
         });
       }
     }
@@ -306,7 +306,7 @@ function collectMessages(
       if (text !== null) {
         messages.push({
           role: 'user',
-          text: frameRecord(record, 'compaction', text, plan.timeZone),
+          text: frameRecord(record, 'compaction', text, plan.homeZone),
         });
       }
     }
@@ -315,7 +315,7 @@ function collectMessages(
       const text = renderContext(opened);
 
       if (text !== null) {
-        messages.push({ role: 'user', text: frameRecord(record, 'context', text, plan.timeZone) });
+        messages.push({ role: 'user', text: frameRecord(record, 'context', text, plan.homeZone) });
       }
     }
 

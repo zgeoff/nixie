@@ -53,18 +53,18 @@ test('it sends the next message on the same transcript, after its own reply', as
   ]);
 });
 
-test('it gives a context source the marks it gave on the transcript, after a restart too', async () => {
+test('it gives a context source the shown items it gave on the transcript, after a restart too', async () => {
   const queries: (readonly string[])[] = [];
 
   const readMemory: ContextSource = (query) => {
-    queries.push(query.givenMarks);
+    queries.push(query.givenItems);
 
     return Promise.resolve([
       {
         title: 'Pinned',
         text: 'Robin likes tea.',
         sources: [{ type: 'memory.item', id: 'k3f9' }],
-        marks: ['memory:k3f9@1'],
+        shownItems: ['memory:k3f9@1'],
       },
     ]);
   };
@@ -730,7 +730,7 @@ test('it answers one thread while another holds its own request open', async () 
 
 test('it offers each thread the tools its surface gives it, and the silent end', async () => {
   const ctx = await setupTest({
-    tools: [{ ...buildNoteTool(), offers: (thread) => thread.threadID === 'plants' }],
+    tools: [{ ...buildNoteTool(), offers: (step) => step.thread.id === 'plants' }],
   });
 
   await ctx.plant('plants');
@@ -1025,7 +1025,7 @@ test("it hides a private note's words, and the turn after them, from the owner's
   });
 });
 
-test('it hands each tool use the sources and marks of the results the model holds, after a restart too', async () => {
+test('it hands each tool use the sources and shown items of the results the model holds, after a restart too', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1041,7 +1041,7 @@ test('it hands each tool use the sources and marks of the results the model hold
             isError: false,
             sources: [{ type: 'skills.skill', id: 'ferns' }],
             isPrivate: false,
-            ...(path === undefined ? { marks: ['skills:ferns@3'] } : {}),
+            ...(path === undefined ? { shownItems: ['skills:ferns@3'] } : {}),
           };
         },
       },
@@ -1062,20 +1062,20 @@ test('it hands each tool use the sources and marks of the results the model hold
   await ctx.say('And again?');
   await ctx.settle();
 
-  expect(ctx.uses.map((use) => ({ seen: use.seen, seenMarks: use.seenMarks }))).toStrictEqual([
-    { seen: [], seenMarks: [] },
-    { seen: [{ type: 'skills.skill', id: 'ferns' }], seenMarks: [] },
+  expect(ctx.uses.map((use) => ({ seen: use.seen, seenItems: use.seenItems }))).toStrictEqual([
+    { seen: [], seenItems: [] },
+    { seen: [{ type: 'skills.skill', id: 'ferns' }], seenItems: [] },
     {
       seen: [
         { type: 'skills.skill', id: 'ferns' },
         { type: 'skills.skill', id: 'ferns' },
       ],
-      seenMarks: ['skills:ferns@3'],
+      seenItems: ['skills:ferns@3'],
     },
   ]);
 });
 
-test("it erases a tool result when the owner forgets one of the result's sources, and gives the next tool use none of its marks", async () => {
+test("it erases a tool result when the owner forgets one of the result's sources, and gives the next tool use none of its shown items", async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1090,7 +1090,7 @@ test("it erases a tool result when the owner forgets one of the result's sources
             { type: 'threads.message', id: z.object({ id: z.string() }).parse(use.input).id },
           ],
           isPrivate: false,
-          marks: ['garden:found@1'],
+          shownItems: ['garden:found@1'],
         }),
       },
     ],
@@ -1116,11 +1116,11 @@ test("it erases a tool result when the owner forgets one of the result's sources
 
   expect({
     erased: records.filter((record) => record.erased).map((record) => record.kind),
-    marks: ctx.uses.map((use) => use.seenMarks),
-  }).toStrictEqual({ erased: ['input', 'tool-use-ended'], marks: [[], []] });
+    shownItems: ctx.uses.map((use) => use.seenItems),
+  }).toStrictEqual({ erased: ['input', 'tool-use-ended'], shownItems: [[], []] });
 });
 
-test('it ends a tool use as unknown when its result carries a mark that could hold words', async () => {
+test('it ends a tool use as unknown when its result carries a shown item that could hold words', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1131,7 +1131,7 @@ test('it ends a tool use as unknown when its result carries a mark that could ho
           isError: false,
           sources: [],
           isPrivate: false,
-          marks: ['skills:water the ferns@1'],
+          shownItems: ['skills:water the ferns@1'],
         }),
       },
     ],
@@ -1156,7 +1156,7 @@ test('it ends a tool use as unknown when its result carries a mark that could ho
   });
 });
 
-test('it gives a tool use no marks from results and messages that a compaction summarised away', async () => {
+test('it gives a tool use no shown items from results and messages that a compaction summarised away', async () => {
   const skill: ScriptedTool = {
     ...buildNoteTool(),
     answer: () => ({
@@ -1165,13 +1165,13 @@ test('it gives a tool use no marks from results and messages that a compaction s
       isError: false,
       sources: [{ type: 'skills.skill', id: 'ferns' }],
       isPrivate: false,
-      marks: ['skills:ferns@3'],
+      shownItems: ['skills:ferns@3'],
     }),
   };
 
   const ctx = await setupTest({ contextWindow: 1000, tools: [skill] });
 
-  ctx.hooks.marks = ['skills:beans@2'];
+  ctx.hooks.shownItems = ['skills:beans@2'];
 
   ctx.script(
     { toolUses: [{ name: 'notes_write', input: {} }] },
@@ -1191,17 +1191,17 @@ test('it gives a tool use no marks from results and messages that a compaction s
 
   expect({
     instruction: ctx.requests[2]?.messages.at(-1),
-    marks: ctx.uses.map((use) => use.seenMarks),
+    shownItems: ctx.uses.map((use) => use.seenItems),
   }).toStrictEqual({
     instruction: { role: 'user', text: expect.stringContaining('type="compaction"') },
-    marks: [['skills:beans@2'], []],
+    shownItems: [['skills:beans@2'], []],
   });
 });
 
-test('it gives a tool use the well-formed marks of a delivered message, and drops a malformed one', async () => {
+test('it gives a tool use the well-formed shown items of a delivered message, and drops a malformed one', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
-  ctx.hooks.marks = ['skills:beans@2', 'skills:beans with spaces'];
+  ctx.hooks.shownItems = ['skills:beans@2', 'skills:beans with spaces'];
 
   ctx.script(
     { toolUses: [{ name: 'notes_write', input: {} }] },
@@ -1211,7 +1211,7 @@ test('it gives a tool use the well-formed marks of a delivered message, and drop
   await ctx.tell('Beans climb a trellis.');
   await ctx.settle();
 
-  expect(ctx.uses.map((use) => use.seenMarks)).toStrictEqual([['skills:beans@2']]);
+  expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([['skills:beans@2']]);
 });
 
 test('it streams the answer and reports each turn and tool use as updates', async () => {
@@ -1774,4 +1774,50 @@ test('it cuts the wait once for the owner under a lasting overload, and waits ou
   expect({ afterMessages, afterRestart, beforeWait, afterWait: ctx.requests.length }).toStrictEqual(
     { afterMessages: 2, afterRestart: 2, beforeWait: 2, afterWait: 3 },
   );
+});
+
+test('it sends the same bytes for what it kept, across a restart and a change of your zone', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      () => Promise.resolve([{ title: 'Garden', text: 'The beans are up.', sources: [] }]),
+    ],
+  });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+    { text: 'Good evening.' },
+    { text: 'Good night.' },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  ctx.zone.name = 'Asia/Tokyo';
+
+  await ctx.restart({ appVersion: '2.1.0' });
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.zone.name = 'Europe/Lisbon';
+
+  await ctx.restart();
+  await ctx.say('Bye.');
+  await ctx.settle();
+
+  const sent = ctx.requests.map((request) => request.messages.map((one) => JSON.stringify(one)));
+  const last = sent.at(-1) ?? [];
+  const cities = last.map((one) => /, (?<city>UTC|Tokyo|Lisbon)\\"/u.exec(one)?.groups?.['city']);
+
+  expect({
+    isKept: sent.map(
+      (messages) => messages.join('\n') === last.slice(0, messages.length).join('\n'),
+    ),
+    cities: [...new Set(cities.filter((city) => city !== undefined))],
+    openings: new Set(ctx.requests.map((request) => request.cacheKey)).size,
+  }).toStrictEqual({
+    isKept: [true, true, true, true],
+    cities: ['UTC', 'Tokyo', 'Lisbon'],
+    openings: 1,
+  });
 });

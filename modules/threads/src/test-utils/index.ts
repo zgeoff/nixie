@@ -10,6 +10,7 @@ export {
   type DeskScope,
 } from './build-desk.ts';
 
+export { buildMessage, type MessageFacts } from './build-message.ts';
 export { buildScript } from './build-script.ts';
 export { buildScripts, type ScriptsScope } from './build-scripts.ts';
 export { buildYard, type YardOutside } from './build-yard.ts';

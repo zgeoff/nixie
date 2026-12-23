@@ -64,6 +64,7 @@ export async function writeNews(
   await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.news, {
     clear: {
       turnID: turn.turnID,
+      zone: run.runtime.timeZone,
       version: start.version,
       persona,
       ...(news.outageToMs === null ? {} : { outageToMs: news.outageToMs }),
@@ -144,10 +145,7 @@ async function readHolds(
 
   const toldAtMs = run.allRecords.findLast((record) => record.kind === 'input')?.atMs ?? 0;
 
-  const holds = await tx.readPastHolds(
-    run.thread.capability.cause,
-    Math.max(toldAtMs, waitingSinceMs),
-  );
+  const holds = await tx.readPastHolds(run.thread.cause, Math.max(toldAtMs, waitingSinceMs));
 
   return holds;
 }

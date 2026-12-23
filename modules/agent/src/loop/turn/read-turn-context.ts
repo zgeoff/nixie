@@ -8,7 +8,7 @@ import { buildFailedBlocks } from './build-failed-blocks.ts';
 import { collectGivenSources } from './collect-given-sources.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findFreshStart } from './find-fresh-start.ts';
-import { pickMarkIssue } from './pick-mark-issue.ts';
+import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
@@ -92,7 +92,7 @@ async function readBlocks(
   try {
     const blocks = await readContext(query, signal);
 
-    const issue = pickMarkIssue(blocks.flatMap((block) => block.marks ?? []));
+    const issue = pickShownItemIssue(blocks.flatMap((block) => block.shownItems ?? []));
 
     return issue === null ? blocks : buildFailedBlocks(issue);
   } catch (error) {

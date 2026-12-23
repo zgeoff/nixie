@@ -40,7 +40,7 @@ export async function runUnreadJoin(run: StepRun, turnID: string): Promise<boole
       await writeNews(tx, run, { turnID, messages }, definitions);
     }
 
-    await writeInputs(tx, run.thread, { turnID, messages });
+    await writeInputs(tx, run.thread, { turnID, messages, zone: run.runtime.timeZone });
 
     return hasWords;
   });
