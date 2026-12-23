@@ -94,6 +94,7 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
 
   for await (const heard of speech.messages) {
     // the assistant's words: step.commit((tx) => tx.say({ text, copies: [call] }))
+    // a reply cut short:     the same, with isCutShort: true
     // the caller's words:    step.commit((tx) => tx.hear({ text, copies: [call] }))
     // a tool request: tools.use({ toolUseID: request.id, … }), once for each request
     // sound:          the browser's connection, held in memory by call ID
@@ -104,6 +105,7 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
 // Ends a ring that nobody answered. A pause doesn't hold it, as it would hold a timer.
 kit.worker({
   name: 'end-rings',
+  everyMs: 5_000, // a ring that runs out makes no event of its own
   wakesOn: { subjectTypes: ['calls.call'] },
   runsWhileHeld: true,
   work: endOldRings,
@@ -149,6 +151,11 @@ export interface CallsOptions {
 // whileLocked gets { operation: 'calls.hang-up', by: 'idle' }.
 export const handleSessionEnd = kit.port(endCallOfSession);
 export const handleLock = kit.port(endCallOfSession);
+
+// For whatever sends the ring to your browsers.
+export const isCallLive = kit.readPort(readIsCallLive);
+export const isRinging = kit.readPort(readIsRinging); // by the cause that ring was given
+export const noteRung = kit.port(writeRung); // how many browsers it reached. 0 ends the ring
 ```
 
 | Event                               | Clear                                                   | Sealed            |
@@ -156,7 +163,6 @@ export const handleLock = kit.port(endCallOfSession);
 | `calls.opened`                      | who started it, the session, the model, voice and price | the ring's reason |
 | `calls.answered`, `calls.connected` | the session, the time                                   |                   |
 | `calls.minute-started`              | the minute, the price                                   |                   |
-| `calls.reply-cut`                   | the message that was cut short                          |                   |
 | `calls.ended`                       | who or what ended it                                    |                   |
 
 The words live in the thread's record, so forgetting a message or the call works as on any thread.
@@ -166,7 +172,7 @@ The words live in the thread's record, so forgetting a message or the call works
 - A crash ends the step. The page runs `calls.listen` again, and the next step waits up to 30
   seconds for the same session, then ends the call as dropped.
 - Each tool request acts under the speech service's request ID, so a repeat acts once.
-- A reply that was cut short stays out of what a new speech session is given.
+- A reply marked `isCutShort` in the thread stays out of what a new speech session is given.
 - While nixie is paused, you can go on talking, and what the tools send waits.
 - One call at a time is a check on the calls table, not a slot, so a new call can start while the
   last one's summary is written.

@@ -71,16 +71,33 @@ await session.act('owner', 'models.choose', { conversation, taskModels });
 - The import refuses a v1 that is running, paused, held by a restore, or part-way through a forget.
   Finish each forget and resume v1 before you stop it. It also refuses a key that opens none of its
   records.
-- Files stay in the store, so `NIXIE_FILES_DIR` stays unset, in the import and afterwards.
-  `NIXIE_DEFINITIONS_DIR` names the folder of definitions, for this command alone. Take it away
+- Both recipes keep files in a folder, so the import writes them there. It takes `NIXIE_FILES_DIR`,
+  writes each file's bytes before the store's write commits, and checks them through the same
+  storage. Today's import writes them into the store and refuses the setting, so this must land
+  before the move.
+- `NIXIE_DEFINITIONS_DIR` names the folder of definitions, for this command alone. Take it away
   before you start nixie, which refuses a setting it doesn't know.
 - The import writes today's stored shapes, so later releases open the store like any other.
 - The import never changes the v1 folder. You keep it until every feature you use has landed.
+- A forget in v2 reaches neither the v1 folder nor v1's backups, which keep the words and the keys
+  that open them. The import's report says so, and tells you to delete both once you no longer need
+  them.
+- The report pairs each v1 setting with its v2 name, or says that it has none, such as
+  `IMP_HOST_ADDRESSES` with `NIXIE_HOST_ADDRESSES` and `IMP_EGRESS_DENY` with `NIXIE_EGRESS_DENY`.
+  It reads the names and prints no value.
+- The report names what v1 may have left on the sandbox host, such as sandboxes whose names start
+  with `code-run-`. nixie removes only the sandboxes that it labelled, so you delete those by hand,
+  once.
 - Nothing fires, sends or asks during the import. A reminder that came due while nixie was off says
   that it is late.
+- Kept secrets and locks come in through `secrets.importKept`. A locked entry with no recovery copy
+  stops the import, by name.
 - IDs stay, so a link in an old message still opens what it names.
 - A trial on a copy of a real v1 store comes before the move. It shows records with no key, and
-  kinds of record that the import does not know.
+  kinds of record that the import does not know. An early trial refused the store for records with
+  no key that no forget explained, and for three kinds: `model.session_reset`, `task.routed` and
+  `connection.picker_set`. Give each kind an importer or a reason to skip it, and decide whether a
+  record with no key is listed as lost or stops the import.
 
 **A crash half-way.** The store isn't turned on until the last importer has checked its work, so no
 start accepts it. You delete it and run the import again. The v1 folder is as it was.

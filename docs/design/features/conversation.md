@@ -26,7 +26,7 @@ to recordings have a sketch of their own, and so does the [activity page](./acti
 | Says when a summary failed, how many times in a row, and that the conversation stops once its context is full                                                                                   | Kept                                                                                                                                            |
 | Shows each turn's tools and outcomes after a reload                                                                                                                                             | Kept                                                                                                                                            |
 | Lists, before a forget, the memories that quote the message and the notes that link to it, and says how many moments hold it                                                                    | Kept                                                                                                                                            |
-| Offers neither button when that list can't load, and says to reload                                                                                                                             | Changed: the confirmation names the feature it couldn't check and still offers the forget, so one broken feature never blocks it                |
+| Offers neither button when that list can't load, and says to reload                                                                                                                             | Changed: still offers the forget when a list can't load, and names the feature it couldn't check                                                |
 | Says that memories quoting a forgotten message lose their history                                                                                                                               | Changed: [a forget is narrow](../../decisions/0072-forget-is-narrow.md), so a memory keeps its own text and history, and the page says so       |
 | Says before a forget that the model provider keeps what nixie already sent, and after it whether backups are off, still hold the text, failed or dropped it                                     | Kept                                                                                                                                            |
 | Lets the assistant ask to forget a message, a reply, or a tool call or result of its own thread, on a card that says what goes with it. Your rules may allow it with no card                    | Kept                                                                                                                                            |
@@ -43,6 +43,8 @@ to recordings have a sketch of their own, and so does the [activity page](./acti
 | Shows the records of what the model was sent, behind a switch that is off by default and kept per device                                                                                        | Kept                                                                                                                                            |
 | Shows a compaction's cause and its size before and after. The thresholds and sizes are settings                                                                                                 | Kept                                                                                                                                            |
 | Puts the waiting cards that widen access first, then others that need a tap, then routine ones by task, then those put off, each oldest first. A closed card names the browser that answered it | Kept                                                                                                                                            |
+| Searches past messages by words and by meaning                                                                                                                                                  | Kept, built: the distribution turns on `isRecordSearchable`, and `threads.read` takes the search                                                |
+| Wakes the assistant after a set idle time, with your local time, and lets it end with nothing said                                                                                              | Kept, built. The agent keeps the clock, and the distribution sets the time                                                                      |
 
 ## The feature in code
 
@@ -56,7 +58,7 @@ await nixie.operations.act({
   input: {
     text: 'Move the seed swap to Friday.\n\nSwap moved to Sat 9am, bring labels',
     pasted: [{ start: 31, end: 66, source: 'pasted' }],
-    files: ['file_8k2m'], // text may be blank when there is at least one
+    files: ['fle_8k2m'], // text may be blank when there is at least one
     zone: 'Europe/Lisbon',
     writtenAtMs,
   },
@@ -93,8 +95,11 @@ await act('backups.read', {}); // → { forget: 'pending', … }, for the line a
 ```
 
 - The feature stores no event of its own for a message: the thread keeps the only copy.
-- The web client keeps the unsent messages, uploads their files and sends them one at a time. The
-  feature says only which operation posts one.
+- The web client keeps the unsent messages, uploads their files and sends them one at a time. Each
+  names its `operation`, here `conversation.post`, and what it is `about`, which is null here.
+- A summary's line reads `compaction` of `agent.turns`: its cause, and its tokens before and after.
+- The question before a stop reads `kernel.activity({ about, state: 'open' })`. It says which sends
+  the stop cancels, and which run to their end.
 - The confirmation of a forget asks each module what quotes the message, through `describeForget`,
   so the conversation names no other feature.
 - `conversation.forget` erases a call of the conversation's own thread through `tx.forget`, and

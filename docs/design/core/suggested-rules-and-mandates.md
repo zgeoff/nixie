@@ -112,8 +112,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ### Offering a rule
 
-- An offered rule pins each contact beside the destinations, so the next same call is covered and a
-  call through another provider asks.
+- An offered rule pins each contact beside the destinations, so the next same action is covered and
+  one through another provider asks.
 - An action with `contacts: 'any'` gets no offer, unless `pins` holds one of its arguments to a
   command's first words. That rule names the operation and the first words, and no place. Its words
   say that the command can contact any site.
@@ -192,7 +192,7 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - **An answer is kept whole and compared when it counts.** Turned down: a stored digest of the
   places. Anyone could guess an address from it, and it would outlive a forget.
-- **Suggestions compare contacts and used things too.** Two calls through different providers or
+- **Suggestions compare contacts and used things too.** Two actions through different providers or
   accounts are different consent.
 - **A mandate has its own short ID**, because one card can write several rules and you end them
   together. Turned down: naming it by its question, which a forget or an expiry can take away.

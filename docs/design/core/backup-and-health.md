@@ -328,6 +328,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Accepted risks
 
+- **nixie writes nothing while it copies its store.** You may see it pause for that long.
 - **A forget isn't in the backups until the job runs.** The page says `pending`, and health turns
   `degraded` after two intervals.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive

@@ -33,7 +33,7 @@ flowchart LR
 | Holds the key of a tap for one action, for 2 minutes, in memory | kept    | `it gives the key back to the action it was held for and to no other`, `it finds no key once the tap lifetime has passed`                                                                                                                                       |
 | Drops that key on a pause, a stop and a refusal                 | kept    | `it drops the key of an action whose task paused and resumed before the sweep read it`, `it drops the key of an action that a stop cancelled`                                                                                                                   |
 | Makes a backup due when a lock changes                          | kept    | `it writes the record that makes a backup due, with the cause lock`                                                                                                                                                                                             |
-| Types a card into the frames of the shop you approved           | changed | The card names each payment frame's site, and a fill into any other is refused                                                                                                                                                                                  |
+| Types a card at the shop you approved                           | changed | The card names each payment frame's site, and a fill into any other is refused                                                                                                                                                                                  |
 | Forgets the old password once the site's page moves on          | changed | Both stay until a sign-in with the new one works. A site can also move on after it refused                                                                                                                                                                      |
 
 ## Contracts
@@ -201,11 +201,11 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
   passkey ends, on a pause of the work, on a stop, and at a restart. A resume doesn't bring it back.
 - Each held key carries the passkey of its tap, which the web server takes from the verified
   presence. A key whose passkey has ended is refused when it is offered and when a fill opens it.
-- A call that ends without approving drops the key it brought, and no other.
+- A request that ends without approving drops the key it brought, and no other.
 - Secrets adds the line for `secrets.reveal` itself, from the `ref` in its input. A reveal of a
   locked secret uses the key of its own tap, in `apply`. Without that key it is refused, and shows
   nothing.
-- A key that doesn't open its lock refuses the call, and changes nothing.
+- A key that doesn't open its lock refuses the request, and changes nothing.
 - `put({ lockWith })` of a locked secret needs the key of this action's tap. Without it, the action
   fails and keeps nothing.
 - An opened value is held for its tab alone and never joins the scrub's lasting list. The end of the
@@ -258,23 +258,17 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 | a `payment-frame` destination                                         | the wallet names it, secrets reads it  | [rules](rules.md): a deny or an ask catches it, and an allow doesn't need to name it |
 | `FillPage`                                                            | secrets                                | the feature that drives the browser                                                  |
 
-## What other pieces asked for
-
-| Need                                                | Answer                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Locked secrets, sealed to a key pair                | Provided differently: `lock(tx, refs)` takes no key, because secrets keeps the one public key |
-| One tap, one opening                                | Provided as `runWithTapKey`                                                                   |
-| A fill that names its action                        | Provided differently: `attempt: context` in place of `actionID`                               |
-| A structured fill report, `expect` and plain values | Provided as asked, with `hasFilled`                                                           |
-| A card typed at the shop you approved               | Provided as `approvedByAction`                                                                |
-| A guard on ending a passkey                         | Provided as `readPasskeyNeeds`, so no feature wires one                                       |
-
 ## Designer's calls and assumptions
 
 - **Secrets owns the lock, and no feature does.** Passwords, cards and any later secret share one
   passkey set-up. Turned down: keys in the vault, where a second feature could lock nothing.
 - **A tap sends the key of one lock.** Turned down: sending the private half, which would open every
   locked secret at once.
+- **A tab takes no click while a card field is filled.** A click could press "Pay" outside the total
+  you approved. The check on where the card goes wouldn't stop it, because the card would go to the
+  right shop.
+- **A tap's key lasts 2 minutes.** Without that limit, a payment held by a pause could go out long
+  after your tap.
 - **The fill reads the shop from the approved action.** Turned down: a site argument, because one
   wrong line in a feature would type your card anywhere.
 - **Assumes a passkey can give the browser a key** (the WebAuthn PRF extension). The builder tries
@@ -285,13 +279,14 @@ attempt, the key is gone. The fill types nothing, and the card asks for your pas
 
 ## Accepted risks
 
-- **A locked value isn't cut from text while its lock is closed.** nixie can't know it. You see it
-  only if a site echoes it later.
+- **A locked value isn't scrubbed from text while its lock is closed.** nixie can't know it. You see
+  it only if a site echoes it later.
+- **A picture may show part of a card number once the page has emptied its card fields** and the tab
+  hasn't left it. The page's text is still scrubbed.
 - **A backup from before a lock still opens the secret** until that backup is pruned. The page says
   so, and you change the password if it matters.
 - **Losing every passkey and the recovery code loses what is locked.** The page says so at the first
   lock. You reset those passwords at their sites.
-
 - **A feature's mistake can type the wrong one of its own unlocked cards at the shop you approved.**
   You see it on the card's statement.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after

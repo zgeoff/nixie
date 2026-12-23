@@ -146,15 +146,6 @@ interface ServiceContext {
 | The `reach` check                                | [rules](rules.md)                  | every policy must answer it                                     |
 | `step.network`, `step.forgotten`                 | [threads](threads-and-triggers.md) | runners. The agent opens its own network for each model request |
 
-## What other pieces asked for
-
-| Need                                           | Answer                                                                               |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A poll that the rules know and the log doesn't | Provided as `reaches`. It replaces `context.reach` and a worker's `checkDestination` |
-| `WorkerContext.act` with a cause               | Provided as asked                                                                    |
-| A socket for a runner                          | Provided as `step.network.connect`, in place of `step.connect`                       |
-| A growing back-off                             | Provided on `backOffMs`                                                              |
-
 ## Designer's calls and assumptions
 
 - **A poll is judged and not recorded.** An outside read is a send when somebody asked for it. A

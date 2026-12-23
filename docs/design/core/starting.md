@@ -22,7 +22,7 @@ flowchart LR
 
 | What v1 does                                                                           | v2      | v1 test to carry across, or the reason for a change                                          |
 | -------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| Warns about an unknown key in the configuration, names its path, and starts            | changed | A misspelt deny list would go unnoticed, so the start refuses and names the setting          |
+| Warns about an unknown key in the configuration, names its path, and starts            | changed | The start refuses, and names the setting                                                     |
 | Names a bad setting without printing its value                                         | kept    | A new test, because v1 has none                                                              |
 | Fills in the default of each setting that the deployment leaves out                    | kept    | `it reads every section, with the default of each setting the file leaves out`               |
 | Refuses a data folder on a network file system                                         | kept    | Built in the store's adapter                                                                 |

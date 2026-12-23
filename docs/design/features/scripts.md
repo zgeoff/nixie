@@ -24,6 +24,7 @@ that offers both ways is the test of the whole architecture.
 | Shows the model up to 4 pictures the program made                                               | kept, as pictures in the result       |
 | Stops at 60 s, and says which limit was reached with the output so far                          | kept, built                           |
 | Shows the first 32 KiB of each stream, with the rest as a file                                  | kept, built                           |
+| Saves a stream kept as a file with `isListed: false`, and `code.send-file` refuses it           | kept                                  |
 | Runs two programs at once, and refuses a third                                                  | kept, built                           |
 | Shows the sandbox, its network and its credentials on the approval card                         | kept, built                           |
 | Sends you a file the program made                                                               | kept, built, as `code.send-file`      |
@@ -105,9 +106,13 @@ output: z.object({
 The model sees at most 4 of the pictures, and reads the ID of every file. Inside a script the same
 result is data, and `nixie.scripts.show` puts a picture in front of the model.
 
-On the files page, the web module of `code` gives `describeFile`, which names the message or the
-task that a file came from, and `describeForget`, which offers to forget the whole of what the
-program made.
+The files page asks every module's `describeFile` and shows each line. The web module of `code` says
+that a code run sent the file, and tasks names the task whose thread the file is in. The code
+module's `describeForget` offers to forget the whole of what the program made:
+
+```ts
+describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
+```
 
 ## A program over a note, interrupted
 
@@ -134,5 +139,5 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 
 ## Open choices
 
-- **The name `scripts.run`, and the parser library.** The
-  [open questions](../core/scripts.md#open-questions) of the scripts design hold both.
+- **The parser library.** The [open questions](../core/scripts.md#open-questions) of the scripts
+  design hold it.

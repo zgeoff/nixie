@@ -32,14 +32,14 @@ keeps what it bought, what it cost and what repeats.
 
 ```ts
 const paid = await act('wallet.pay', {
-  view: 'vue3k', // the checkout the assistant read
+  view: 'vue_3k9a', // the checkout the assistant read
   submit: 'E12',
   amount: { value: '8.00', currency: 'EUR' },
   item: 'one font licence',
   waitMs: 6 * 60_000, // the bank's check can take 5 minutes, and nothing else runs on the desktop then
 });
-// → { status: 'paid', purchase: 'pur3', charged: '9.10 USD', after: { text } }
-//   { status: 'unconfirmed', purchase: 'pur3', note: 'your bank may ask you to confirm it' }
+// → { status: 'paid', purchase: 'pur_3n8t', charged: '9.10 USD', after: { text } }
+//   { status: 'unconfirmed', purchase: 'pur_3n8t', note: 'your bank may ask you to confirm it' }
 //   refused: { kind: 'which-card' | 'total-mismatch' | 'no-card-field' | 'page-changed' | 'card-changed' }
 ```
 
@@ -144,7 +144,8 @@ takes your answer.
   wallet holds a card, with `wallet.refresh-rates`, a send whose `contacts` name the rates site. The
   margin is a package option, 3% when left out.
 
-The distribution's part. Its starter rules allow payments. A limit on one payment is a condition you
+The distribution's part. Its starter rules allow payments. A rule for the shop covers a checkout
+with payment frames, and the card still names each frame. A limit on one payment is a condition you
 add, and a limit over time is your bank's.
 
 ```ts

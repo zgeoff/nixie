@@ -2,7 +2,7 @@
 
 - **Decision records:** [0006](../../decisions/0006-own-client.md),
   [0069](../../decisions/0069-operations-are-the-only-api.md)
-- **Read with:** [the web server](web-server.md), which owns every call the client makes, and
+- **Read with:** [the web server](web-server.md), which owns every request the client makes, and
   [the browser lock](browser-lock.md), which owns the cover
 
 nixie's web client has two halves. The system half draws what every feature shares: questions,
@@ -77,7 +77,7 @@ interface WebModule {
 interface ForgetDescription {
   lines: readonly { sentence: string; items: readonly string[] }[]; // "1 memory quotes it, and stays:"
 
-  // The call to run in place of a plain forget, when what you forget was made together with more: the
+  // The action to run in place of a plain forget, when what you forget was made together with more: the
   // code run, for a file it sent. Only the module that owns the subject gives it.
   forget?: { operation: string; input: unknown };
 }
@@ -156,7 +156,7 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
   feature, and still offers the forget.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
-  owner. The page runs one call: the `forget` that its owner describes, or else the owner's
+  owner. The page runs one action: the `forget` that its owner describes, or else the owner's
   `forgets`, or else `kernel.forget`.
 - `describeForget` replaces `SourceOffer`, which goes. What a module would have offered after the
   forget is a line of the confirmation before it.
@@ -235,12 +235,12 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 
 ## Designer's calls and assumptions
 
-- **`describeForget` gives a call and not only a subject.** Every forget is an operation, and the
+- **`describeForget` gives an action and not only a subject.** Every forget is an operation, and the
   page can't know which one removes a code run.
 - **An old message is looked up before it is sent.** Sending again with the same ID is safe too, but
   it would post an old message before you could discard it.
-- **Unsent messages live in plain browser storage.** v1 does the same. The words were typed on that
-  device, and a signed-out device keeps none.
+- **Unsent messages live in plain browser storage.** The words were typed on that device, and a
+  signed-out device keeps none.
 
 ## Accepted risks
 
@@ -254,7 +254,9 @@ type UnsentState = 'sending' | 'waiting' | 'held' | 'refused' | 'files-missing';
 
 ## Build order
 
-1. Make the client a package, with `startWeb` and the generated `Operations`.
+1. Make the client a package, with `startWeb` and the generated `Operations`. Rename `runAct` to
+   `runOperation` and `buildActQuery` to `buildOperationQuery` as the client moves. `act` stays
+   where somebody is acting, as in `you.act` and `step.act`.
 2. Add `usePress` with taps, once the server takes a `clientActionID`.
 3. Add stored unsent messages, then one sender for all tabs.
 4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.

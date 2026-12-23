@@ -130,29 +130,30 @@ The notebook exports read ports. The distribution wires them, so no feature name
 
 ```ts
 // For a code run's input files, and for the links that a recalled memory shows.
-readText: kit.readPort((tx, noteID: string, asker: ActionOrigin) => Promise<NoteText | null>);
+readText: kit.readPort(
+  (tx, noteID: string) => Promise<{ files: readonly CodeFile[]; subject: SubjectRef } | null>,
+);
 readLinksTo: kit.readPort((tx, targets: readonly SubjectRef[]) => Promise<readonly NoteLink[]>);
 
-// The code feature declares the textFiles port. The distribution answers only a caller that may read
-// the note itself.
+// The code feature declares readSources. It copies a note in only for a caller that may read it.
 code({
-  textFiles: {
-    note: (wired, asker, id) =>
-      asker.holds('notebook.read', [{ type: 'notebook.note', id }])
-        ? notes.readText(wired, id, asker)
-        : null,
-  },
+  readSources: [{ name: 'note', operation: 'notebook.read', read: notes.readText }],
 });
 ```
 
 - Each read runs in the asking action's transaction, so the action's sources name the note, and a
   forget of the note erases the copy in the result.
+- A link to anything but a note names a record that exists and that the caller may read, by its
+  short ID. nixie stores the record's own ID. An ID it can't find, or the ID of an action, is
+  refused. Today any text is stored, so such a link leads nowhere, and the list before a forget
+  misses it. Check the citations of memories, tasks and reminders for the same fault.
 - `notebook.list-linking` gives you the notes that link to one subject, for the confirmation before
   a forget. It gives a private note with no title.
 
 ```ts
 // The web module of the notebook. When you forget a memory that two notes link to:
-describeForget: async (subject, read) => ({
+// describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>
+describeForget: async (subject, read) => ({ // null when no note links to it
   lines: [{ sentence: '2 notes link to it, and stay:', items: ['Seed order', 'a private note'] }],
 }),
 // Forgetting a note runs the notebook's own operation, so the conversation hears of it.
@@ -179,4 +180,5 @@ forgets: { operation: 'notebook.forget', toInput: (note) => ({ noteID: note.id }
 
 - **The limit of 250 notes.** It came from the time that search by meaning took to prepare at the
   start. The sketch keeps it as an option of the feature until v2's search is measured with 1,000
-  long notes.
+  long notes. In v1, 1,000 long notes took about 33 minutes to prepare. Measure v2 before you choose
+  a number.

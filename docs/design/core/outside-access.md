@@ -166,7 +166,7 @@ The secrets design owns how a secret is stored, bound and renewed. A request rel
 - The secrets layer checks the pass, then that the secret is bound to that place, and only then
   reads the value. The adapter checks the pass again before it connects.
 - The value never enters the pass, an event or an error.
-- What comes back has the value cut out, in the forms that [secrets](secrets.md) lists. A reply
+- What comes back has the value scrubbed, in the forms that [secrets](secrets.md) lists. A reply
   streams as it arrives, also when it names no content type.
 - A `PlaceRefusedError` keeps its type on the way out through the secrets layer.
 - A secret goes over plain http only to a local origin, or to an origin whose `within` is a single
@@ -222,6 +222,8 @@ impact: async (input, tx) => ({
 - Two pieces of work never share a pass.
 - Secret renewals, model requests and notices leave through a pass too. The vault takes no network
   of its own, and asks `openNetwork` for one.
+- The adapter passes `timeout: false` to Bun's `fetch`, which otherwise ends a request after about 5
+  minutes with no byte. `timeLimitMs` and the agent's `silentAfterMs` then end a silent one.
 - `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
   Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
   unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.
@@ -316,16 +318,6 @@ happens to its network.
 | Naming the contacts on a card, and "can contact any site"                          | the kernel draws the lines. Clients show them             | every card                                                                                  |
 | `NIXIE_LOCAL_ORIGINS` and `NIXIE_EGRESS_DENY`                                      | the distribution's settings                               | the network adapter                                                                         |
 
-## What other pieces asked for
-
-| Need                                              | Answer                                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| The provider's site apart from the person reached | Provided as `contacts`, a list of origins beside the destinations                                 |
-| The private range of a named server               | Provided as `within` on the contact, in place of `network.allowing`                               |
-| A model at home over http                         | Provided with `within`, or as a local origin                                                      |
-| A feature that opens the network where it likes   | Refused. Name the place in `contacts` or `reaches`                                                |
-| A pattern such as `*.shop.example` in `contacts`  | Refused. A card can't name what it covers. Use `checkDestination` for a host you learn on the way |
-
 ## Designer's calls and assumptions
 
 - **nixie itself blocks an unnamed place.** Turned down: a review rule for authors. Nobody would see
@@ -345,9 +337,9 @@ happens to its network.
 
 ## Accepted risks
 
-- **A service can send back the secret it holds in a form the cut misses,** also in a part of the
+- **A service can send back the secret it holds in a form the scrub misses,** also in a part of the
   reply that a feature needs. The model and nixie's records can then hold it, and you may not
-  notice. The cut guards against accidents. A service that means harm already has the secret, so
+  notice. The scrub guards against accidents. A service that means harm already has the secret, so
   give each one a secret of its own. A feature stores and forwards only the parts of a reply it
   needs.
 - **A secret sent over plain http can be read by anyone who can listen on your network, or who takes
@@ -366,6 +358,9 @@ happens to its network.
 
 - How a secret is stored, bound, renewed and typed into a page.
 - What each rule says, and how a card looks.
+- A feature that opens the network where it likes. Name the place in `contacts` or `reaches`.
+- A pattern such as `*.shop.example` in `contacts`. A card can't name what it covers. Use
+  `checkDestination` for a host you learn on the way.
 
 ## Build order
 

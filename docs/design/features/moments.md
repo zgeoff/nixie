@@ -1,8 +1,8 @@
 # Moments
 
 A moment is a stretch of a conversation kept whole, so the reason behind a fact can be read again in
-its own words. You or the assistant keeps one where a rule was set or a hard case was decided. nixie
-clears old tool results by age, and a kept moment outlives that. You can add a note, and the
+its own words. You or the assistant keeps one where a rule was set or a hard case was decided. A
+tool result expires after a year, and a kept moment outlives that. You can add a note, and the
 assistant can add a reflection, written later from a fresh reading.
 
 ## Behaviours
@@ -104,8 +104,9 @@ await tx.append({
 - A forget of the moment never follows its copies back to the messages.
 - Moving an edge copies each record the span gains, and forgets each copy it loses.
 - A call whose words are private, forgotten or expired when the moment is kept is a gap.
-- The feature reads the messages and the calls between the two edges, 200 calls at a time, and puts
-  them in the order of their `seq`.
+- An edge that is a call is found with `readCalls({ threadID, limit: 1, actionID })`.
+- The feature reads what lies between the two edges by `fromSeq` and `toSeq`, a page of messages and
+  200 calls at a time, and puts them in the order of their `seq`.
 - Your client reads the rule decision beside a call from `kernel.activity({ actionID })`, and so
   does the assistant.
 - The conversation opens a picture that you uploaded to any thread. A task that wasn't given the

@@ -7,25 +7,25 @@ wrong and get the same answer.
 
 ## Behaviours
 
-| What v1 does                                                                                              | v2      | Reason for a change                                                                                                                       |
-| --------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `/health/live` answers whether the process can query its database                                         | changed | It passes whenever nixie answers. nixie exits when the thread of its store ends, and the deployment starts it again                       |
-| `/health/ready` answers 503 when the database can't be used                                               | kept    |                                                                                                                                           |
-| Answers 200 and `degraded` when something it depends on is down, so nixie stays reachable                 | kept    |                                                                                                                                           |
-| Watches the disk, and warns at 90% full                                                                   | kept    |                                                                                                                                           |
-| Watches backups, and warns when none was published in two intervals                                       | kept    |                                                                                                                                           |
-| Watches the sandbox host and its images                                                                   | kept    |                                                                                                                                           |
-| Watches the conversation's own sandbox, and whether its work has started                                  | kept    | A sandbox that fails belongs to the agent's check. The sandbox host has its own                                                           |
-| Counts a check that has not run yet as not ready                                                          | kept    | So does an answer older than three of its intervals                                                                                       |
-| Reports failed conversation turns as advice, which never changes the status                               | kept    |                                                                                                                                           |
-| Answers from the last disk and sandbox reports in memory, so a slow check never holds a probe up          | kept    |                                                                                                                                           |
-| `nixie health` prints the report and exits 0 only when it is ready. `--live` asks about the process alone | kept    |                                                                                                                                           |
-| Answers anyone who can reach the address with every part and its reason                                   | changed | Browsers now open the same address, so the two public addresses answer the status word alone. The host command and the page give the rest |
-| Shows the last good backup and each plan's sign-in on a page                                              | kept    | A plan's sign-in is on the [Models page](models.md), beside the button that fixes it                                                      |
-| Reports the model gateway and the definitions sync                                                        | dropped | v2 has neither                                                                                                                            |
-| Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                                           |
-| Leaves out of a line any field that holds an object or a list                                             | kept    | An error gives its class and code, and never its message                                                                                  |
-| Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                                           |
+| What v1 does                                                                                              | v2      | Reason for a change                                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/health/live` answers whether the process can query its database                                         | changed | It passes whenever nixie answers. nixie exits when the thread of its store ends, and the deployment starts it again |
+| `/health/ready` answers 503 when the database can't be used                                               | kept    |                                                                                                                     |
+| Answers 200 and `degraded` when something it depends on is down, so nixie stays reachable                 | kept    |                                                                                                                     |
+| Watches the disk, and warns at 90% full                                                                   | kept    |                                                                                                                     |
+| Watches backups, and warns when none was published in two intervals                                       | kept    |                                                                                                                     |
+| Watches the sandbox host and its images                                                                   | kept    |                                                                                                                     |
+| Watches the conversation's own sandbox, and whether its work has started                                  | kept    | The sandboxes service gives this check, with the host and the images. The agent's check is about failing turns      |
+| Counts a check that has not run yet as not ready                                                          | kept    | So does an answer older than three of its intervals                                                                 |
+| Reports failed conversation turns as advice, which never changes the status                               | kept    |                                                                                                                     |
+| Answers from the last disk and sandbox reports in memory, so a slow check never holds a probe up          | kept    |                                                                                                                     |
+| `nixie health` prints the report and exits 0 only when it is ready. `--live` asks about the process alone | kept    |                                                                                                                     |
+| Reports each part and its reason                                                                          | changed | The two public addresses answer the status word alone. The host command and the page give the rest                  |
+| Shows the last good backup and each plan's sign-in on a page                                              | kept    | A plan's sign-in is on the [Models page](models.md), beside the button that fixes it                                |
+| Reports the model gateway and the definitions sync                                                        | dropped | v2 has neither                                                                                                      |
+| Logs one JSON line per event, with a level when it isn't info                                             | kept    |                                                                                                                     |
+| Leaves out of a line any field that holds an object or a list                                             | kept    | An error gives its class and code, and never its message                                                            |
+| Logs a part when it breaks, again when its reason changes, and once when it recovers                      | kept    |                                                                                                                     |
 
 ## In code
 
@@ -35,9 +35,10 @@ const health = createHealth({
   checks: [
     createStoreCheck(store), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
-    sandboxes.check, // dependency
+    boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
     backups.check, // dependency
-    running.check, // advice: failed turns
+    running.healthCheck, // advice: failed turns
+    models.check, // advice: a key file that is missing or empty
     createWorkCheck(ports.readStatus), // advice: failing work, refused places, features left out
   ],
 });
@@ -75,7 +76,8 @@ answers again, and one line says so.
 
 - [Health and logs](../core/health-and-logs.md): the report, the two addresses, the log and its
   rules. This feature adds a page.
-- [Built services](../core/built-services.md): the check of the sandbox host and its images.
+- [Built services](../core/built-services.md): the check of the sandbox host, its images and the
+  sandboxes that nixie keeps.
 - [Agent](../core/agent.md): the check of failed turns.
 - [Backup and restore](../core/backup-and-health.md): the check of late and failed backups.
 - [Kernel actions](../core/kernel-actions.md): `readStatus`, with the failing work.

@@ -355,6 +355,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   again.
 - **Adapters list the models.** Turned down: asking each provider for its list, which gives no
   price. A model newer than the release can't be picked until the next one.
+- **Assumes that OpenRouter's Messages API works with tools for each model.** In December 2026, 392
+  of its 412 models were listed for another API. The builder tries a tool use and its result on each
+  model, and the adapter leaves out one that fails.
 - **One role for all small requests.** Turned down: a role for each feature that asks.
 - **A refused key is tried again after an hour.** A provider's own fault can look like a bad key.
 
@@ -363,7 +366,6 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - **A disconnected key still works at a provider that can't be told.** The page says to end it
   there.
 - **A price can be out of date until the next release.** The page dates its list.
-
 - **A provider that reports too little usage can take a task past its dollar limit.** You see it on
   the provider's bill.
 
@@ -394,4 +396,4 @@ either.
 
 - How an adapter maps a provider's errors to the agent's kinds, and the script that writes the list
   of models.
-- The table layout, and the names of internal functions, files and tests.
+- The table layout, and internal names.

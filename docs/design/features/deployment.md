@@ -10,7 +10,8 @@ to the next release.
 | What v1 does                                                                                                      | v2      | Reason for a change                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Publishes images tagged by version and digest, from the commit that CI tested                                     | kept    |                                                                                                                                           |
-| Attests each image, and refuses to move a tag to another digest                                                   | kept    |                                                                                                                                           |
+| Refuses to move an image tag to another digest                                                                    | kept    |                                                                                                                                           |
+| Attests each image                                                                                                | dropped | It comes back when someone other than the person who runs nixie needs to check where an image came from                                   |
 | Publishes the API contract and the Pulumi component to npm                                                        | kept    |                                                                                                                                           |
 | Runs by Compose, behind one Caddy origin                                                                          | kept    |                                                                                                                                           |
 | Runs by a Pulumi component: one replica, a volume claim, a backup job                                             | kept    |                                                                                                                                           |
@@ -18,7 +19,7 @@ to the next release.
 | Has a separate web server image                                                                                   | changed | nixie serves the web app's build itself, so one address needs no second server                                                            |
 | Runs a model gateway beside nixie                                                                                 | dropped | nixie holds each provider's credential, and adds it as a request leaves                                                                   |
 | Syncs definitions from a Git repository                                                                           | dropped | Rules, skills and prompts live in nixie, with their versions                                                                              |
-| Reads `config.yaml`, and warns about a key it does not know                                                       | changed | Settings are `NIXIE_*` variables. nixie refuses an unknown one, because a misspelt `NIXIE_EGRESS_DENY` would leave an address open        |
+| Reads `config.yaml`, and warns about a key it does not know                                                       | changed | Settings are `NIXIE_*` variables, and nixie refuses an unknown one                                                                        |
 | Decrypts one secrets file with SOPS at start                                                                      | changed | Each secret is a mounted file, and the deployment chooses how to encrypt it at rest. Other keys are pasted in the app and sealed by nixie |
 | Turns each optional feature on in the config                                                                      | changed | [0057](../../decisions/0057-every-optional-feature-has-a-switch.md): the distribution is the switch                                       |
 | Holds a lock, so a second writer on a data folder fails to start                                                  | kept    |                                                                                                                                           |
@@ -26,7 +27,7 @@ to the next release.
 | Gives the data folder to nixie's own user, and makes the folder that the backup job mounts                        | kept    | A setup step in each recipe                                                                                                               |
 | Stops within 45 seconds, and lets each step under way commit                                                      | kept    | nixie waits 30 seconds for them                                                                                                           |
 | Tells the assistant when nixie was off for longer than a set time, 10 minutes by default                          | kept    |                                                                                                                                           |
-| Names each migration and each changed setting in the release notes                                                | kept    |                                                                                                                                           |
+| Names each migration and each changed setting in the release notes, and tags the sandbox images before nixie's    | kept    | The notes also say when the upgrade copy is the only way back. A release never points at an image that is missing                         |
 | Keeps the data of a feature that is turned off, and holds its queued work                                         | kept    | The same holds for a feature that a distribution leaves out                                                                               |
 | Checks the sandbox images it needs against the release's list                                                     | kept    |                                                                                                                                           |
 | Has a setting for the log level                                                                                   | kept    |                                                                                                                                           |
@@ -71,7 +72,7 @@ const nixie = createNixie('nixie', {
   origin: 'https://nixie.example.com',
   rootKey, // a secret input, mounted as a file
   storageClassName, // a local filesystem
-  settings: { NIXIE_OWNER_ZONE: 'Australia/Hobart' },
+  settings: { NIXIE_OWNER_ZONE: 'Europe/Lisbon' },
   secretFiles: { NIXIE_IMPD_TOKEN_PATH: impdToken },
   backup: { environment, schedule: '*/5 * * * *' },
 });
@@ -91,10 +92,15 @@ nixie backup, nixie restore, nixie export, nixie health, nixie check-encoder
 - A liveness probe asks `/health/live`, and a readiness probe `/health/ready`. A long upgrade is
   live and not ready, so nothing restarts nixie in the middle of one.
 - The proxy passes requests that upgrade to a socket, and logs no ticket or code from an address.
+- The proxy speaks HTTP/2 to the browser. Without it a browser opens six connections to one address,
+  and each nixie window on screen holds one, so a few windows would block the rest.
 - The files folder and the backup folder sit side by side, because nixie refuses one inside the
   other.
 - The release check starts both recipes on the images it is about to publish, and signs a browser
   in. It also puts back the copy from before an upgrade that was refused, with the older image.
+- Before a release, a person runs the
+  [tests on a real sandbox host](../../runbooks/imp-isolation-tests.md), because CI has no such
+  host. CI runs the search encoder's own tests on the model files inside the image it built.
 
 **An upgrade that is refused.** The new release copies the store, changes it, then meets an event it
 can't read. It logs the way back and exits, and the recipe starts it again, with the same answer and

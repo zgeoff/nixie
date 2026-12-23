@@ -102,14 +102,14 @@ times: timers.use<RemindersScope>({ onDue: (tx, due) => deliverReminder(tx, due)
 
 const comeDue = threads.messages.type({
   value: z.object({
-    name: z.string().nullable(),
-    note: z.string(),
+    name: field.modelText().nullable(), // the package puts each in a block with a random ID
+    note: field.modelText(),
     setForMs: field.time(),
     late: z.string().nullable(),
     missed: z.int().nonnegative(),
   }),
   pickShownAs: () => 'reminder',
-  formatWords: formatDueWords, // marks the name and the note as words that the assistant wrote
+  formatWords: formatDueWords, // marks neither, because they come marked
 });
 ```
 

@@ -71,16 +71,16 @@ holds no words, so nothing needs erasing from it when a source is forgotten.
 ## What a turn reads
 
 One context source gives all of it, in this order: the pinned items, the index, news, and the items
-that the text brought up. The index comes only when `opening` is set. Marks say what the thread
-already holds:
+that the text brought up. The index comes only when `opening` is set. `shownItems` says what the
+thread already holds:
 
 ```ts
-marks: ['memory:7k2p@4', 'memory-index:all@0', 'memory-news:k9@0'];
+shownItems: ['memory:5c1e…@4', 'memory-index:all@0', 'memory-news:k9@0'];
 ```
 
-- News is what changed after the newest news mark, read from memory's own events. An item made and
-  lapsed between two turns gives one line.
-- An item that this thread wrote is marked as given by the write itself, so the next turn doesn't
+- News is what changed after the newest `memory-news` item, read from memory's own events. An item
+  made and lapsed between two turns gives one line.
+- An item that this thread wrote counts as shown by the write itself, so the next turn doesn't
   repeat it.
 
 ## Related memories

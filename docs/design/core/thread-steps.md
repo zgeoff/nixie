@@ -140,9 +140,9 @@ your message, and with it a mail that came since. The provider answers 429, so t
 `{ nextAtMs, isTurnOpen: true }`. A minute later the retry goes, and you get your answer. The next
 mail starts nothing until you resume.
 
-**A limit that a script can't pass.** A task run may call `web.fetch` 3 times. It fetches once, then
-starts a script that fetches in a loop. The script's thread follows its starter, so its calls count
-toward the same 3. Its third call is over the limit, and the program hears so.
+**A limit that a script can't pass.** A task run may use `web.fetch` 3 times. It fetches once, then
+starts a script that fetches in a loop. The script's thread follows its starter, so its actions
+count toward the same 3. Its third action is over the limit, and the program hears so.
 
 ## Constraints
 
@@ -220,19 +220,6 @@ After a restore:
 | `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered` | [kernel actions](./kernel-actions.md)                        | threads                                                                       |
 | `threads.read-restored`                                                 | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |
 
-## What the features asked for
-
-| Asked                                                   | Answer                                                                        |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| A cap on calls in one task run                          | Provided as `maxActions`                                                      |
-| Which threads may use an operation                      | Provided as `readThreadsThatMay`                                              |
-| Whether a message of mine arrived                       | Provided as `findDelivered`                                                   |
-| Any thread's record, for the feature that keeps moments | Provided on the service. The distribution hands it over                       |
-| Whether you typed an address                            | Provided as `wasTyped`                                                        |
-| A signal when anything is forgotten                     | Provided as `forgotten(sinceSeq)`, so a forget between two reads isn't missed |
-| Words heard on a call                                   | Provided as `hear`                                                            |
-| A pause of one thread                                   | Built, as a hold on a subject of its cause                                    |
-
 ## Designer's calls and assumptions
 
 - **A pause leaves only you able to wake the conversation.** With `true`, each mail that arrived
@@ -259,10 +246,6 @@ After a restore:
 
 - What a turn is, and what it takes from its messages: [the agent](./agent.md).
 - What a script is told at its limit: [scripts](./scripts.md).
-
-## Open questions
-
-None.
 
 ## Build order
 

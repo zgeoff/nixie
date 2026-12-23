@@ -45,14 +45,14 @@ await Promise.all(
 );
 
 return { checked: mails.length, reminded: unpaid.map((mail) => mail.id) };
-// → { state: 'returned', result: { checked: 14, reminded: ['msg-8k2q', …] },
+// → { state: 'returned', result: { checked: 14, reminded: ['msg_8k2q', …] },
 //     actions: [{ operation: 'mail.search', became: 'done', times: 1 },
 //               { operation: 'reminders.set', became: 'done', times: 3 }] }
 ```
 
 ```js
 await nixie.scripts.help({ area: 'mail' }); // each function of an area, with its form
-await nixie.scripts.show({ file: 'fil-3m9d' }); // the model sees this picture with the outcome
+await nixie.scripts.show({ file: 'fle_3m9d' }); // the model sees this picture with the outcome
 ```
 
 ### What a distribution writes
@@ -114,6 +114,7 @@ interface Script {
   functions: readonly string[]; // full operation names, fixed at the script's first step
   startedAtMs: number; // what Date.now() starts from
   zone: string; // fixed at the first step too
+  seed: string; // what Math.random starts from, fixed with it
 }
 
 interface Heard {
@@ -171,7 +172,7 @@ the `Next` back with its next request for work.
 | Event              | Clear                                                                | Sealed                                 | Subject, and its references                                                                      |
 | ------------------ | -------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `scripts.started`  | the starter's thread, the time                                       | the code                               | `scripts.script`, which `copies` the `scripts.run` action                                        |
-| `scripts.fixed`    | the zone, the functions                                              |                                        | `scripts.script`, with none                                                                      |
+| `scripts.fixed`    | the zone, the functions, the seed                                    |                                        | `scripts.script`, with none                                                                      |
 | `scripts.heard`    | the operation, its count, the place in the order, the kind of answer | the answer, when the kernel keeps none | `scripts.script`, which `quotes` the action it heard                                             |
 | `scripts.reported` | the state, whether the caller was told                               | the outcome                            | `scripts.outcome`, which `quotes` each action it heard and `copies` each source of those answers |
 
@@ -183,7 +184,7 @@ the `Next` back with its next request for work.
   libs. It never imports `@heynixie/tool-surface`: the type `AssistantTools` belongs to the agent.
 - `@heynixie/script-replay` under `libs/` holds the replay and its types, and
   `@heynixie/script-process` under `adapters/` holds the program and the engine. The first is of the
-  kind feature, so no edge changes.
+  kind feature.
 - No feature has a line of code for scripts, or knows that they exist.
 - The engine is `quickjs-wasi`. It gives a script plain JavaScript, `nixie`, `Date` and `console`
   that prints nowhere, and no module, file, timer or network.
@@ -219,8 +220,10 @@ the `Next` back with its next request for work.
 - A call acts through `actOnce`, so a repeat with other input gets the first answer, and nothing
   acts twice.
 - What a script heard is stored, in order, before the program hears it.
-- At most 16 calls of one script are out at once, and 1,000 in its life. A replay computes for at
-  most 1 second in 64 MB, and a result has at most 100,000 characters.
+- A replay gets the same code, answers, zone, start time and random numbers. `Math.random` starts
+  from a seed that nixie keeps with the script. Nothing else that can change reaches the program.
+- By default, at most 16 calls of one script are out at once, and 1,000 in its life. A replay
+  computes for at most 1 second in 64 MB, and a result has at most 100,000 characters.
 - A script ends when its program ends and every call it made has settled, also one that it never
   waited for.
 - `changed-path`, `stuck` and `limit` end the script as `stopped`, and so does its 1,001st call. The
@@ -295,18 +298,13 @@ the `Next` back with its next request for work.
 | an older store                                              | It has no scripts. After an upgrade, a stored script replays in the new engine, and `changed-path` ends it if it takes another path | the same                                                                                                        | the same                                                    | It reads as it did                             |
 | an upgrade that removes an operation                        | `fixed` leaves it out                                                                                                               | Its earlier answers stand, and a new call throws `unreachable`                                                  | the same                                                    | nothing                                        |
 
-## Two scripts against the contract
+## A script against the contract
 
 **Three mails, one card each.** A script sends 3 mails with `Promise.all`, and your rules ask about
 each. The step stores 3 actions, 3 cards open, and the script waits. nixie restarts. You approve the
 second card. The thread wakes, replays the program with one answer, looks up the other two, and
 waits again. You reject the first, which throws in the program, and the program catches it. You
 approve the third. The program returns, and the conversation gets one message.
-
-**A crash between an action and its record.** A script adds a calendar entry. The action commits,
-and nixie dies before `scripts.heard` is stored. After the start, the program asks for
-`calendar.create#1` again. The zone in `scripts.fixed` is the old one, so its input is the same. If
-it did differ, `actOnce` still gives the entry that exists, and the calendar has one entry.
 
 ## Contracts shared with other pieces
 
@@ -321,7 +319,8 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
 
 ## Decisions
 
-- One tool named `execute` takes plain JavaScript, with no interpreter written for it.
+- The model reads one tool, `execute`, which takes plain JavaScript. The operation is `scripts.run`,
+  because the record needs a noun for what the model wrote.
 - A script that goes on looks up what it did and doesn't compare the input. The text of
   [decision 0068](../../decisions/0068-an-action-runs-once-under-its-callers-key.md), which stops a
   script on other input, changes to say so.
@@ -329,44 +328,45 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
 
 ## Designer's calls and assumptions
 
-- **One sandbox for all scripts.** A new process for each replay keeps them apart. Turned down: one
-  for each thread, which holds memory for each open task.
+- **The skills a script needs are read from its syntax tree.** Turned down: a dry run with
+  placeholder answers. On eight awkward scripts it missed an action in five, and the tree in none.
+- **The engine is `quickjs-wasi`.** It sets the clock, the random seed, the memory and the loop
+  limit itself. Turned down: `node:vm`, where a script reached `process`; `isolated-vm`, which
+  doesn't load in Bun; and `quickjs-emscripten-core`, which gave scripts the real clock and new
+  random values. Endless recursion crashes it, so each replay needs its own process.
+- **Scripts are shaped for strong models that write large programs,** and tested with them.
+- **The description of `execute` is a short guide with one sentence on what nixie can do.** In small
+  trials, two models looked something up unasked on 19 of 20 tries with it, and on none without.
+  About 450 characters did as well as full signatures, and bare names half as well. Write functions
+  in full, as `nixie.notebook.read`.
+- **One sandbox for all scripts.** A new process for each replay keeps them apart. One for each
+  thread would hold memory for each open task.
 - **A replay from the top each time.** Measured at about 7 ms with 200 answers, and 50 ms to start a
-  process. Turned down: keeping the program in memory while it waits, which a restart loses.
-- **30 seconds, 16 calls, 1,000 actions and 50,000 characters** are settings of the package, with
-  these defaults.
-- **Assumes the sandbox wakes in well under a second.** Nobody has measured it with this program.
-  The builder measures it first. When it takes longer, the sandbox stays awake while any turn is
-  open, and no contract changes.
-- **Assumes `quickjs-wasi` gives the same path for the same answers.** The builder replays each test
-  script twice and compares.
+  process. Turned down: keeping the program in memory, which a restart loses.
+- **Assumes the sandbox wakes in well under a second.** The builder measures it first. When it takes
+  longer, the sandbox stays awake while any turn is open.
+- **Assumes the same answers give the same path.** The builder replays each test script twice.
 
 ## Accepted risks
 
-- **A bug in the engine could let one script read another's words in the sandbox.** Both belong to
-  you, and the sandbox reaches nothing else.
-- **A stored script may stop after an engine upgrade.** You would see `changed-path` in its outcome,
-  with what it did, and the assistant can write a new one.
+- **A bug in the engine could let one script read another's words in the sandbox.** Both are yours,
+  and it reaches nothing else.
+- **A stored script may stop after an engine upgrade.** Its outcome says `changed-path` and what it
+  did.
 
 ## Builder decides
 
-- How the program talks over `answer`, and how it limits a child's time and memory.
-- The words of each refusal, and the description of `execute` until it is tuned.
+- How the program talks over `answer` and limits a child, and the words of each refusal.
 
 ## Out of scope
 
-- The program that `code.run` starts, and its languages.
-- A script that you write or keep. Each script belongs to one call.
+- The program that `code.run` starts, and a script that you write or keep.
 
 ## Open questions
 
-- **The owner settles the name `scripts.run`.** The model reads `execute`, and rules, cards and the
-  activity page show `scripts.run`. The recommendation is to keep it, and the code uses it until
-  then.
 - **The owner picks the library that reads a script's syntax.** The recommendation is `oxc-parser`,
   because it reads TypeScript, gives the line of each fault, and comes from the project that already
-  lints nixie. One function takes the code and gives the operations or a refusal, so another parser
-  changes nothing else.
+  lints nixie.
 
 ## Build order
 
@@ -377,7 +377,7 @@ it did differ, `actOnce` still gives the entry that exists, and the calendar has
    threads, and `ping` in sandboxes, come first. The text of decision 0068 changes here.
 5. `execute`, `help` and `show`, on both ways to offer it.
 
-The builder writes these tests first. No v1 test carries across, because v1 has no scripts.
+The builder writes these tests first:
 
 - nixie is killed at each write of a script with 3 actions, and each action exists once.
 - A task held to 3 fetches makes 3, through `execute` too.

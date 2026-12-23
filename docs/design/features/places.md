@@ -36,7 +36,7 @@ is built.
 | No place changes from the page while the assistant acts in a browser                                                                              | kept    |                                                                                          |
 | Your own places come from connected accounts and from nixie's phone number, and nothing on the page changes them                                  | kept    |                                                                                          |
 | nixie's phone number is stored as an entry                                                                                                        | changed | Places reads it from the feature that has it, so it leaves when the number does          |
-| A redirect is judged by the blocks as they stood when the call began                                                                              | changed | It is judged by the blocks as they stand, so a new block works at once                   |
+| Judges a redirect by the blocks                                                                                                                   | changed | It reads the blocks as they stand at that moment                                         |
 | An address, a number or a handle stays out of the open part of the log                                                                            | kept    |                                                                                          |
 | The host's commands list, mark and unmark places                                                                                                  | kept    | They act as you                                                                          |
 | A file in a repo seeds places, and blocked addresses stay out of its export                                                                       | dropped | The owner dropped definition files                                                       |
@@ -76,7 +76,7 @@ export interface PlacesOptions {
 }
 
 interface OwnPlace {
-  readonly place: string; // 'robin@home.example', '+61 3 7010 0000'
+  readonly place: string; // 'robin@home.example', '+15550100003'
   readonly sinceMs: number;
 }
 

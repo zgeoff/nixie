@@ -35,7 +35,7 @@ behaviour.
 | Keeps a file name with no path and no control character, cut to 100 characters              | changed, not built | The limit is 255                                                                                                                                                                          |
 | Refuses a recording while nothing can listen to it                                          | kept, not built    | `#conversation.send refuses audio when the listen feature is off`                                                                                                                         |
 | Decodes and encodes each picture a tool shows, so a broken one can't stall the conversation | kept, not built    | `it returns a JPEG cut off halfway as a whole JPEG the model can read`, `it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable`                         |
-| Cuts each known secret from the files a tool makes                                          | changed, not built | `it cuts a value from each attachment and keeps an attachment that holds none`. A picture stays whole, because a cut breaks it                                                            |
+| Scrubs each known secret from the files a tool makes                                        | changed, not built | `it cuts a value from each attachment and keeps an attachment that holds none`. A picture stays whole, because a cut breaks it                                                            |
 | Opens a file only to the thread that made it                                                | kept, built        | `it refuses a file of another thread`                                                                                                                                                     |
 | Opens a library picture in every thread                                                     | kept, not built    | `it sends an image by its short ID from any thread and writes no send row`                                                                                                                |
 | Opens a photo or recording you sent on any thread                                           | changed            | The conversation opens every file you uploaded. A task opens only what it made or was given                                                                                               |
@@ -295,7 +295,10 @@ holds the photo, so it uploads again and sends the same message.
 ### Stored bytes
 
 - Bytes never change under their ID, so a backup copies each file once.
-- `stage` cuts every secret nixie knows from a file's bytes before it seals them. A picture and an
+- Both deployment recipes keep the bytes in the folder that `NIXIE_FILES_DIR` names. An import from
+  v1 writes each file there before the store's write commits, so an imported store opens under
+  either recipe with every file.
+- `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
   upload of yours stay whole.
 - No expiry removes a file. A file goes when you forget it or what it copies.
 - `listKept` gives the ID of every file saved before that moment and still kept, so a file saved
@@ -338,27 +341,24 @@ No part of this service calls an outside service.
   a file of other work. `isShared` and `opensUploads` are the two exceptions.
 - **The model's copy is made for each request and never stored.** A stored copy needs its own rule
   for a forget, an expiry and a backup. The cost is scaling a large picture again on each request.
-  An upload is already small, so it is passed through.
-- **An uploaded photo keeps 1568 pixels.** Larger pictures come from features, whose files are
-  stored whole, and a look into one uses its full size. The distribution can raise the number.
-- **`isShared` is fixed when the file is saved.** Sharing one later would need a write, and no
-  feature asks for it.
-- **The list holds uploads and attachments too.** A list called Files that left some out would
-  mislead.
+- **An uploaded photo keeps 1568 pixels.** The distribution can raise the number. A feature's file
+  is stored whole, and a look into it uses its full size.
 - **A scaled picture comes out the same each time.** Two processes on the pinned Bun gave the same
   bytes for a PNG and a JPEG, at 4 and at 25 million pixels.
 - **The builder cuts a region from decoded pixels.** The pinned Bun's picture codec can scale and
   has no crop.
-- **Assumes a cut of a large picture is fast enough on the event loop.** The builder times a cut of
-  a 25-million-pixel picture. Past 50 ms, the builder scales the whole picture to 2048 pixels first,
-  which costs detail.
+- **Assumes a cut of a large picture is fast enough on the event loop.** The builder times one of 25
+  million pixels. Past 50 ms, the picture is scaled to 2048 pixels first, which costs detail.
 
 ## Accepted risks
 
-- **A crash between an upload and its message loses the upload.** You see the message fail to send,
-  and the page sends the file again.
-- **An upgrade may scale a picture into different bytes.** The model provider then charges once for
-  a request it had cached. Nothing else changes.
+- **A crash between an upload and its message loses the upload.** The page sends the file again.
+- **A large file takes several times its size in memory.** A file of 50 MB took 315 to 350 MB to
+  save in the store and 230 MB to read, against about 100 MB and 160 MB in a folder. A host with
+  little memory keeps its files in a folder.
+- **Pictures are decoded in nixie's own process,** also those from outside. One that crashes the
+  decoder restarts nixie, and the work goes on.
+- **An upgrade may scale a picture into different bytes,** which costs one cached request.
 
 ## Builder decides
 
@@ -374,7 +374,7 @@ No part of this service calls an outside service.
 1. The columns and the projection's version, then `files.list`.
 2. The one opening rule, with `isShared`, `opensUploads` and `readOwn`, and `damaged` as a value.
 3. `readPicture` and `fitPicture`, then `files.look` and `readThumbnail`.
-4. The secrets cut in `stage`, and `isOn`.
+4. The scrub in `stage`, and `isOn`.
 5. The upload's name moves from the input of `files.upload` to its bytes. The web server, the client
    and the contract's snapshot change in the same pull request.
 

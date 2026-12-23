@@ -50,7 +50,7 @@ flowchart LR
 | Notifies you while nixie is paused                                                | kept                             | `runsWhileHeld`, below                                                                                                                                                                                                                                                                                                                                                       |
 | Lets one text settle one send only                                                | kept                             | `foundID`, below                                                                                                                                                                                                                                                                                                                                                             |
 | Records a payment that may have gone as unconfirmed, and asks nobody              | kept                             | `whenUnknown: 'fail'`, below                                                                                                                                                                                                                                                                                                                                                 |
-| Cuts a call to a tool server at 60 seconds                                        | changed                          | The limit stays the default. A server that says it is still working is asked again later                                                                                                                                                                                                                                                                                     |
+| Ends a request to a tool server at 60 seconds                                     | changed                          | The limit stays the default. A server that says it is still working is asked again later                                                                                                                                                                                                                                                                                     |
 
 ## Contracts
 
@@ -220,13 +220,11 @@ send: {
   installed feature no longer has ends the send, as failed when nothing may have gone.
 - When it has passed, a question about whether a send happened stays open, without "Send it again".
 - Waits between attempts are 30 seconds, then 2, 8 and 30 minutes, and 30 minutes from then on. An
-  attempt that asked you isn't counted. When you press "Send it again", one attempt goes whatever
-  `tries` says.
+  attempt that asked you isn't counted. "Send it again" gives one attempt, whatever `tries` says.
 
 ### Lanes
 
-- An attempt or a probe takes one place in its lane from its start to its end. A send in any other
-  state takes none.
+- An attempt or a probe takes one place in its lane, from its start to its end.
 - The lane of a send that names none is its feature and the first contact in its impact, 4 at once.
   A send that contacts nothing uses its feature's own lane.
 - When the sends in one lane give different numbers, the smallest `atOnce` holds.
@@ -297,6 +295,8 @@ send: {
 
 - A send with `runsWhileHeld` goes out during a pause of all nixie. It still waits for a hold on
   what it uses, and for the hold of a restored store.
+- A task that finishes leaves its sends going, also those that wait for your yes. Each later outcome
+  goes to the thread that started the task. Only a stop withdraws sends that haven't started.
 - A caller that waits for a held send is answered at once with `heldBy`, also when the pause starts
   during the wait.
 
@@ -353,8 +353,7 @@ that may have gone. They end what comes after it.
 
 - **A feature that names a lane for every site can run many at once.** You would see a busy machine.
 - **A server that says "working" for ever keeps its send open.** You see it, and a stop ends it.
-- **A restore brings back work you stopped since the copy.** It waits, and the resume screen says
-  so.
+- **A restore brings back work you stopped since the copy.** It waits until you resume.
 
 ## Builder decides
 

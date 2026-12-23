@@ -28,7 +28,7 @@ flowchart LR
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Asks a model one small question outside any conversation, in a sandbox that goes afterwards | kept                                                                                                                            | `it sends one tool-free request on a separate gateway count and returns only the text`, `it retires a sandbox that finishes registering after cancellation`                                                                                        |
 | Drops that answer when it was cut off, or holds a known secret                              | kept                                                                                                                            | `it drops text from an answer that stopped with %s` for the first. None covers a known secret, so write one                                                                                                                                        |
-| Cuts known secrets from the question before it is shortened                                 | kept                                                                                                                            | `it scrubs before clipping and keeps four recent calls and their results within the byte limit`                                                                                                                                                    |
+| Scrubs known secrets from the question before it is shortened                               | kept                                                                                                                            | `it scrubs before clipping and keeps four recent calls and their results within the byte limit`                                                                                                                                                    |
 | Says how many summaries failed in a row                                                     | kept                                                                                                                            | `it counts a failed compaction from 1 again on a transcript whose opening wrote a forget's rebuild notice in the same step`                                                                                                                        |
 | Asks no such question once the deployment's spending limit is reached                       | dropped                                                                                                                         | You leave overall limits to the provider, as [0012](../../decisions/0012-spending-stop.md) says                                                                                                                                                    |
 | Keeps a copy of each request as it leaves, when that is turned on                           | changed: a question with no thread is never copied, because nixie can't say what it quotes, and a forget couldn't find the copy | A hook. The request goes even when the copy fails                                                                                                                                                                                                  |
@@ -88,7 +88,7 @@ interface AgentOptions<Profile> {
     atOnce?: number; // 4
   };
 
-  // The secrets module's two calls.
+  // Both from the secrets module.
   scrubText: (text: string) => string;
   scanText: (text: string, options: { shapes: boolean }) => { rule: string } | null;
 }
@@ -143,7 +143,7 @@ interface ThreadCall {
   outcome: CallOutcome | null; // null while it runs
   isPrivate: boolean;
   input: string | null; // JSON text. null when private, forgotten, expired or damaged
-  result: string | null; // the words the model read. Both are whole, with known secrets cut out
+  result: string | null; // the words the model read. Both are whole, with known secrets scrubbed
 }
 
 type TranscriptRef = { id: string; openedSeq: number }; // null for an action that no model's thread asked for
@@ -156,7 +156,7 @@ type TranscriptRef = { id: string; openedSeq: number }; // null for an action th
 // → [{ turnID, startedAtMs, endedAtMs, outcome: 'finished', replyID: 'msg_b7k2',
 //      tools: [{ name: 'notebook_write', outcome: 'done', actionID }],
 //      context: { tokens: 61200, window: 200000 }, failedSummaries: 0,
-//      compaction: { cause: 'threshold', tokensBefore: 161000, tokensAfter: 24000 }, givenMarks: ['memory:k3f9@4'] }]
+//      compaction: { cause: 'threshold', tokensBefore: 161000, tokensAfter: 24000 }, shownItems: ['memory:5c1e…@4'] }]
 ```
 
 ### Hooks for the distribution
@@ -227,7 +227,7 @@ ask events has no asks to end.
 
 - An ask holds no tools, opens no transcript and is never retried.
 - The system text and the prompt lose every known secret before they leave. A caller that shortens
-  other text for a prompt cuts known secrets out of it first, with the distribution's `scrubText`.
+  other text for a prompt scrubs known secrets from it first, with the distribution's `scrubText`.
 - An answer in which `scanText` finds a known secret, with `shapes: false`, is dropped whole.
 - An answer that hit `maxTokens`, or is blank, is `cut-short` or `failed`, and its words are
   dropped.
@@ -251,7 +251,7 @@ ask events has no asks to end.
   result in a list, leaves private and forgotten ones out of a search, and reads past a compaction.
 - `readCalls` answers for any thread that a model runs, a task's too, and after a compaction or a
   fresh start.
-- `readCalls` cuts known secrets out of `input` and `result` before it returns them, and before
+- `readCalls` scrubs known secrets from `input` and `result` before it returns them, and before
   anything shortens them. A clip could otherwise split a secret into a half that nothing recognises.
   `agent.read-results` does the same before it cuts a result into pages.
 - `turn.startedSeq` compares with `readLastForgetSeq`, so a reader knows, after a restart too,
@@ -276,20 +276,6 @@ ask events has no asks to end.
 | `ChosenModel` for a role                                            | model providers | agent                                        |
 | `scrubText`, `scanText`                                             | secrets         | agent                                        |
 
-## What each need got
-
-| Need                                                            | Answer                                                                                                        |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| A small question with no thread                                 | Provided as `ask`, with a role, and with the reason for no answer                                             |
-| Turns that a page can read after a reload                       | Provided as `agent.turns`, with the count of failed summaries                                                 |
-| A thread's calls between two events, and those of the open turn | Provided differently: by place in the log, so an edge can be a message or a call                              |
-| The model behind a thread, a task's too                         | Provided as `readThreadModel`                                                                                 |
-| One transcript's ID, for links that last as long                | Provided as `readTranscript`. It is null when no model's thread asked, and the caller then keys by the action |
-| Hearing that a transcript ended                                 | Provided as `onTranscriptOpened`                                                                              |
-| One place that hears what every request cost                    | Provided as `onRequestPriced`, with why a request failed                                                      |
-| A copy of each request as it left                               | Provided as `onRequestSent`, and never for an ask                                                             |
-| Whether a thread waits for your answer                          | Refused here. The kernel's open questions say so                                                              |
-
 ## Decisions
 
 - **No overall spending meter.** [0012](../../decisions/0012-spending-stop.md)
@@ -312,14 +298,11 @@ ask events has no asks to end.
 - How the agent hears of a forget. A worker of its own with `wakesOn: { forgets: true }` would do,
   and it goes on in a pause.
 
-## Open questions
-
-None.
-
 ## Out of scope
 
 - What each question says, and when a feature asks it.
 - Where request copies are kept, and for how long, which model providers owns.
+- Whether a thread waits for your answer. The kernel's open questions say so.
 
 ## Build order
 

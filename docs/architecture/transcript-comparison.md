@@ -75,3 +75,27 @@ v1's random IDs, which would otherwise differ between two recordings of the same
 
 When you change the script, change both drivers, record v1 again and update the expected differences
 in the same change.
+
+Record v1 again before the final comparison. Its tool for looking at a picture in the log has since
+gained a `region`, so the digest of `log_read_image` in the expected differences changes with it.
+
+## Words the script doesn't reach
+
+Read these beside v1's before you close the review of the prompts:
+
+- `rule_list` and `rule_propose_mandate`. Their descriptions say `rule.list` and
+  `rule.propose_mandate`, which are not tool names.
+- The mandate title's "It is never part of a rule", and the "returns its ID" in
+  `rule_propose_mandate`. Check both against what the code does.
+- The late notices: a withdrawn card, an approved send that is still going, a declined action asked
+  for again, a question that a forget closed.
+- `kernel_activity` and `threads_read`: every field, the pointer from one to the other, `about` in
+  its two senses, and the order of a word search.
+- The refusals: a file that is gone, a time that the clocks skip or pass twice, a request still too
+  big after a rebuild, a task with no tool to grant.
+- A task that stopped at a limit or at a request with no price, a wait that broke, a repeated
+  `tasks_create`, and a time already set.
+- A retry you pressed, a result that nixie can't word, a memory forgotten while a step read it, a
+  transcript cleared by an expiry, and the warning after a rebuild.
+- A missing exchange rate, a file shown as a tag in a message and as JSON in a result, and the words
+  of a private action.

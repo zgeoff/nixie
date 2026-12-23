@@ -173,6 +173,8 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - A released migration never changes. A store that ran an edited, unknown or missing one doesn't
   open.
 - Migrations of all features run in one transaction, or none do.
+- Reads and writes share one connection. Add no second one for reads, unless a measurement shows
+  that reads wait behind writes for long enough to notice.
 - `scrub` fails while a reader holds the write-ahead log, and its caller tries again.
 
 ### Settings and versions
@@ -204,6 +206,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - A carry-over that fails leaves the old sandbox in use, and is tried at the next open.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
+- `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
+  for one sandbox in turn today, so a call that hangs also blocks its removal. `destroy` cuts in and
+  ends that call.
 - A kind that needs a network the runtime can't enforce stops the start, or keeps the kind closed
   when the host answers late.
 - The host worker always runs, in a pause too. While the host answers, it pings once a minute. While
@@ -224,6 +229,16 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   the count before a sleep or a destroy, and waits at most 2 seconds for it.
 - When what a sandbox holds must go with a forget, its feature calls `remove` in the write that
   handles the forget.
+- Code that a model wrote, and pages from outside, never run in nixie's own process.
+
+| Runs in a sandbox                                     | v1  | v2                                                                                              |
+| ----------------------------------------------------- | --- | ----------------------------------------------------------------------------------------------- |
+| Code that the assistant runs                          | yes | yes                                                                                             |
+| Requests to a model, and reading its answers          | yes | yes, small asks too                                                                             |
+| The assistant's browser and desktop                   | yes | yes                                                                                             |
+| Fetching a page                                       | yes | yes, and the HTML of a mail, packages for a wall screen, and a skill's file at a public address |
+| Drawing a page to a picture                           | yes | yes, and the preview of a wall screen                                                           |
+| A script the assistant writes against nixie's actions | no  | yes                                                                                             |
 
 ### What arrives in the middle
 
@@ -257,6 +272,12 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 
 - **`readHost` replaces `readIsHostReady`.** The old call stays true once the host has answered, so
   a host that stops later would look healthy.
+- **The keyword index stays in memory, so each start replays the log.** With 50,000 messages that
+  took about 4 seconds, against 37 ms without the index, and 33 MB more heap. A common word took up
+  to 167 ms to find, and a rare one about 25 ms. Turned down: a full-text table on disk, because it
+  is a readable copy of what the log seals.
+- **Vectors are stored, because making them is the slow part.** On a store of about 36,000 records,
+  opening the words took 3.6 seconds and making the vectors again about 60.
 - **A ping each minute, whether or not a sandbox is in use.** Turned down: learning it from the next
   use, because a turn that waits for the host never makes that use.
 
@@ -264,6 +285,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 
 - **A search just after a start misses matches by meaning.** The result says `rebuilding`, and the
   next search is whole once the vectors load.
+- **The first connection from inside a sandbox may be refused once after its host put it to sleep.**
+  imp ends an idle forward after about a minute, and the adapter opens it again at the next command.
+  A retry works.
 - **A host that fails shows as ready for up to a minute.** Whoever opens a sandbox in that minute
   sees the failure first.
 
@@ -299,4 +323,5 @@ The builder writes these tests first:
   opens.
 - A page opened by one act is still there for the next, within `idleMs`.
 - `healthCheck` names a refused image, and turns ready once the host takes it.
+- On Docker, a sandbox whose `open` never settles is still destroyed.
 - `readIsHostReady` is gone from the repo.

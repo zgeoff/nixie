@@ -44,9 +44,9 @@ You write: "Tell Sam that 10 still works on Saturday."
 
 1. The [web server](core/web-server.md) runs the post as your device's session. The message lands in
    the conversation's [thread](core/threads-and-triggers.md) and wakes it.
-2. The [agent](core/agent.md) builds a request from the thread and asks the model. The model calls
-   the tool for `mail.send`.
-3. The call becomes an [action](core/kernel-actions.md). Mail says what it would do: send to Sam's
+2. The [agent](core/agent.md) builds a request from the thread and asks the model. The model asks
+   for `mail.send` with a tool use.
+3. That becomes an [action](core/kernel-actions.md). Mail says what it would do: send to Sam's
    address, through the mail service's site, with no way to undo it.
 4. Your [rules](core/rules.md) judge that. If one allows mail to Sam, the action goes on. If not,
    you see [a card](core/cards-and-answers.md), where you can change the words before you approve.
@@ -60,8 +60,9 @@ You write: "Tell Sam that 10 still works on Saturday."
    record, with no model in between.
 8. Sam answers. Mail's poll finds the reply, and the wait that mail set wakes the conversation.
 
-A forget can come at any step. It erases the words and every copy of them, and still finishes when a
-feature is broken. See [events and forgetting](core/events-and-forgetting.md).
+A forget can come at any step. It erases the words, every copy of them and the results of the
+actions that opened them, and still finishes when a feature is broken. See
+[events and forgetting](core/events-and-forgetting.md).
 
 ## Writing a feature
 
@@ -104,9 +105,9 @@ export function createReminders(options: ReminderOptions) {
 }
 ```
 
-From that one operation, nixie gets a tool for the assistant, a call for the page, a function for
+From that one operation, nixie gets a tool for the assistant, an action for the page, a function for
 scripts, a card, a record and a forget. The distribution adds the feature to its list, says who may
-call each operation, and gives it the thread that hears a reminder.
+run each operation, and gives it the thread that hears a reminder.
 
 ## When the designs don't answer
 
@@ -120,16 +121,25 @@ Take these in order. The first one that settles the question wins.
    means opening the core again for each feature.
 4. **Keep the boundaries hard.** Features never know about each other, and no package exists to
    bridge two of them. When a boundary is in the way, move the code to the package that owns it.
+   Hold each boundary with a type or a check that CI runs. Nobody reads the code to spot a break.
 5. **Leave consent to the distribution.** A feature says plainly what an action would do. Whether
    that asks, needs a tap or runs is a setting, so a cautious default never enters the core.
 6. **Let a distribution be long, and never clever.** When a second distribution would have to write
-   the same thing again, that thing belongs in a package.
+   the same thing again, that thing belongs in a package. For each choice, say who has to get it
+   right: the core, the feature's author or the distribution's author. Prefer the core, then a type
+   error.
 7. **Don't over-engineer.** Say what each guard is for, and drop one that guards an obscure case.
-   Keep every exported interface as small as its users allow.
+   Keep every exported interface as small as its users allow. A new property on an operation has to
+   be a part of its life, from the request to its result. Anything else belongs to the feature or
+   the distribution. Never guard against the person nixie works for. They know what a rule does, so
+   tell them plainly and let them.
 8. **Never leave a dead end.** An error says how to get past it, and nixie gets going again by
    itself where it can.
 9. **Name things plainly.** A name that shows one part knowing another's insides marks a leak in the
-   design. Every new public name goes to the owner.
+   design. Use one word for one thing. One run of an operation is an action, and a model asks for
+   one with a tool use. A call is only ever a phone call. Choose names yourself and go on. The owner
+   reads the whole list of public names once, at the end of the core, because a rename is
+   mechanical.
 
 Bring the owner, who approves these designs, a choice when it changes how nixie feels to use, or
 when it can't be undone. Show it as code, in plain words, with the answer you would pick.
@@ -145,7 +155,7 @@ when it can't be undone. Show it as code, in plain words, with the answer you wo
 ## How the core is proved
 
 - **One nixie, two ways for a model to act.** The standard distribution offers the regular tools and
-  [scripts](core/scripts.md), where the model writes a program that calls nixie. Both reach the same
+  [scripts](core/scripts.md), where the model writes a program that uses nixie. Both reach the same
   operations under the same rules, and no feature writes a line for either.
 - **A second, small nixie.** [`apps/small`](core/distribution.md) has no rules feature, a policy of
   about 20 lines, and one feature that goes outside with a key. It copies nothing from the first.
@@ -165,6 +175,10 @@ with nothing left to say is not a condition.
 - **Fix the design first.** When a contract turns out wrong, change it in the page that owns it, and
   check who else relies on it, before any code goes round it.
 - **Finish a sketch before you build it,** then check the feature against v1 as it stands that day.
+- **Check each design against the vision in [the agent guidelines](../../AGENTS.md), the engineering
+  principles and the shape on this page.** Say in the pull request what the check found.
+- **Have each finished design checked before you build it,** by someone who didn't write it, against
+  v1 and the contracts it links. Say in the pull request who checked what.
 - **Fold a built design into [the architecture docs](../architecture/) and delete it here.**
 - **Keep no notes elsewhere.** Use a design, the issue or a [decision record](../decisions/).
 
@@ -172,7 +186,7 @@ with nothing left to say is not a condition.
 
 | Area                     | Page                                                                 | What it settles                                           |
 | ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------- |
-| Acting                   | [Actions](core/kernel-actions.md)                                    | the path from a call to its result                        |
+| Acting                   | [Actions](core/kernel-actions.md)                                    | the path from a request to its result                     |
 |                          | [Cards and answers](core/cards-and-answers.md)                       | asking you, and hearing what you changed                  |
 |                          | [Rules](core/rules.md)                                               | what the rules judge, and which rulings win               |
 |                          | [Suggested rules and mandates](core/suggested-rules-and-mandates.md) | rules that nixie offers, and rules that end               |

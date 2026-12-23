@@ -9,20 +9,23 @@ Task limits belong to [tasks](tasks.md). This feature owns the allowances and th
 
 ## Behaviours
 
-| v1                                                                                                                                                                         | v2                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Limits on each task run, which you can raise                                                                                                                               | Kept, in tasks. Built                                                            |
-| A task that reaches a limit pauses with its work kept                                                                                                                      | Kept, in tasks. Built                                                            |
-| A paid tool has a daily and a monthly allowance: 5 and 50 dollars for web search, 2 and 20 for drawing, 1 and 10 for listening. A file can set others, also for a week     | Changed: you set each on a page in place of a file. Open                         |
-| A charge that would pass an allowance stops the call. The assistant hears which allowance and when it starts again, and no figure                                          | Kept, open                                                                       |
-| nixie charges a direct paid call before it goes, and credits it when the service refuses without billing. It charges an approved call after, so one can pass the allowance | Changed: every call is charged before it goes. Open                              |
-| nixie keeps the charge when it cannot tell whether the service billed                                                                                                      | Kept, open                                                                       |
-| A phone call is charged by the minute, and ends when the next minute has no room                                                                                           | Kept, open                                                                       |
-| A page of model spending today and this month, by provider                                                                                                                 | Kept, open. The figures come from nixie's own records, because v2 has no gateway |
-| Dollar figures also show in a currency you pick. The rate is read once a day, and the last good one stays when the source is silent                                        | Kept, open, marked as approximate                                                |
-| A daily and monthly cap on all model spending and on all turns, its stop and its raise                                                                                     | Dropped by the owner. Caps outside nixie do this                                 |
-| A gateway that counts and refuses requests, and the reset of its counts                                                                                                    | Dropped by the owner                                                             |
-| A purchase is checked against rules on its price                                                                                                                           | Kept, in [rules](rules.md) and the wallet                                        |
+| v1                                                                                                                                                                     | v2                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Limits on each task run, which you can raise                                                                                                                           | Kept, in tasks. Built                                                            |
+| A task that reaches a limit pauses with its work kept                                                                                                                  | Kept, in tasks. Built                                                            |
+| A paid tool has a daily and a monthly allowance: 5 and 50 dollars for web search, 2 and 20 for drawing, 1 and 10 for listening. A file can set others, also for a week | Changed: you set each on a page in place of a file. Open                         |
+| A charge that would pass an allowance stops the call. The assistant hears which allowance and when it starts again, and no figure                                      | Kept, open                                                                       |
+| Charges a paid call, and credits it when the service refuses without billing                                                                                           | Changed: every call is charged before it goes. Open                              |
+| nixie keeps the charge when it cannot tell whether the service billed                                                                                                  | Kept, open                                                                       |
+| A phone call is charged by the minute, and ends when the next minute has no room                                                                                       | Kept, open                                                                       |
+| A page of model spending today and this month, by provider                                                                                                             | Kept, open. The figures come from nixie's own records, because v2 has no gateway |
+| Dollar figures also show in a currency you pick. The rate is read once a day, and the last good one stays when the source is silent                                    | Kept, open, marked as approximate                                                |
+| A daily and monthly cap on all model spending and on all turns, its stop and its raise                                                                                 | Dropped by the owner. Caps outside nixie do this                                 |
+| A gateway that counts and refuses requests, and the reset of its counts                                                                                                | Dropped by the owner                                                             |
+| A purchase is checked against rules on its price                                                                                                                       | Kept, in [rules](rules.md) and the wallet                                        |
+
+A service that has a limit or a prepaid balance of its own gets no allowance here, unless this table
+lists it.
 
 ## In code
 
@@ -48,6 +51,15 @@ interface Charge {
 type Charged =
   | { kind: 'charged' }
   | { kind: 'no-room'; left: number; period: 'day' | 'week' | 'month'; resetsOn: string };
+```
+
+```ts
+// In spending. Each port names the event it writes, so a paid read can call it and stay a read.
+export const paid = {
+  readRoom: kit.readPort(readRoomLeft),
+  charge: kit.port(writeCharge, { recordsUse: ['spending.charged'] }),
+  settle: kit.port(writeSettled, { recordsUse: ['spending.settled'] }),
+};
 ```
 
 ```ts

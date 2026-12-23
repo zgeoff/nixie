@@ -119,6 +119,15 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 });
 ```
 
+```ts
+interface Trigger {
+  // …existing fields. wait: the firing isn't lost while the waiter's last run still works
+  whileRunning: 'skip' | 'count' | 'wait'; // time.repeats changes from skip to wait
+}
+// onFired may also answer { kind: 'busy' }, for a trigger with wait. Nothing is then delivered, and
+// fire answers the same, so the time feature answers its timer with { kind: 'wait' }.
+```
+
 An outside server's events come through one fixed trigger, such as `mcp.event` with the match
 `{ server, event, where }`. Its `checkWait` refuses an event that the server doesn't list, and says
 which it does.
@@ -205,6 +214,11 @@ Hearing:
   `onlyUses` doesn't allow them.
 - One firing wakes a thread once, whatever number of its waits match.
 - A trigger that fires with no wait writes nothing.
+- A trigger with `wait` fires for one wait at a time, so a busy waiter holds up no other.
+- A field that takes a trigger lists every trigger the thread may use, with when it fires and the
+  fields of its match. nixie writes the list from the installed features. The full set has 8 so far:
+  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event`,
+  `screens.tapped` and `screens.changed`.
 
 Setting and ending:
 
@@ -252,17 +266,6 @@ Setting and ending:
 | `ActionOrigin`                                                         | [kernel actions](./kernel-actions.md)               | `mayStop`                                        |
 | `wordMessage`, for `wordRecent`                                        | [the agent](./agent.md)                             | threads, wired by the distribution as a function |
 
-## What the features asked for
-
-| Asked                                 | Answer                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------- |
-| A reply wakes whoever sent the mail   | Provided as `setForAsker`, with the end set later by `endForAsker`            |
-| What a new wait just missed           | Provided as `readRecent`, returned by all three ways to set a wait            |
-| A wait that starts in the past        | Refused. It would wake for news the caller has just been shown                |
-| The conversation waits as a task does | Provided for every thread as operations of threads                            |
-| Triggers that an outside server lists | Provided differently: one trigger names the server and the event in its match |
-| One task asking another               | Refused here. Tasks builds it from messages                                   |
-
 ## Decisions
 
 - **Each arrival is its own message.** A mail that is forgotten then takes only its own words with
@@ -294,13 +297,11 @@ Setting and ending:
 
 ## Out of scope
 
-- Which triggers exist, and their matches: each feature's design.
+- What the match of each trigger holds: each feature's design.
 - When a task ends while a wait of its own stands: tasks, with `countWaits`.
 - Times and schedules: [timers and the zone](./timers-and-zone.md).
-
-## Open questions
-
-None.
+- A wait that starts in the past. It would wake for news the caller has just been shown.
+- One task asking another. Tasks builds it from messages.
 
 ## Build order
 

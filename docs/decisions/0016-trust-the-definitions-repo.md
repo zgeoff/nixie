@@ -1,7 +1,7 @@
 # 0016: nixie doesn't ask about a rule change you make yourself
 
 - Date: 2026-11-19
-- Updated: 2026-12-17
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 - Not built yet: the passkey tap, in [Devices and taps](../design/core/devices-and-taps.md)
@@ -9,9 +9,9 @@
 ## Decision
 
 When you change a rule yourself in the app, nixie applies the change without a question, even when
-it widens access. In the standard distribution, a change that widens access needs a fresh passkey
-tap, as [decision 0066](0066-presence-is-opaque-evidence.md) says. A rule change the assistant
-proposes is a question, and it takes effect only when you approve it.
+it widens access. In the standard distribution, a change that widens access needs a passkey tap from
+the last ten minutes, as [decision 0066](0066-presence-is-opaque-evidence.md) says. A rule change
+the assistant proposes is a question, and it takes effect only when you approve it.
 
 ## Why
 

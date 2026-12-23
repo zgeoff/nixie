@@ -6,11 +6,10 @@
   [sends](sends.md), whose outcomes this piece words
 
 The tool package turns the operations a thread may use into tools for a model, and turns what became
-of each call into words. It is `@heynixie/tool-surface`, so that any distribution can use it. Today
-it sits inside the standard distribution, puts every tool's form in each prompt, and opens a new
-transcript each time that list changes. When a read fails for a moment, it stores "could not show
-the result" for good. This design settles those, and gives a runner that isn't the agent the same
-tools.
+of each tool use into words. It is `@heynixie/tool-surface`, so that any distribution can use it.
+Today it sits inside the standard distribution, puts every form in each prompt, and opens a new
+transcript when that list changes. When a read fails for a moment, it stores "could not show the
+result" for good. This design settles those, and gives a runner with no agent the same tools.
 
 ## Shape
 
@@ -41,7 +40,7 @@ flowchart LR
 | Uses a connected server's own description as its line                   | kept            | `it uses the description of an MCP server from the config`                                                                                                             |
 | Keeps a list in the core of which tools belong to which group           | changed         | Each feature gives its own line, so the core names no feature                                                                                                          |
 | Keeps a newly registered tool out until the next transcript             | changed         | The model hears of it on its next turn, and a search finds it                                                                                                          |
-| Cuts the error of an outside call to 1,000 characters                   | kept, not built | `it cuts the text of a server error the same way`                                                                                                                      |
+| Cuts the error of an outside request to 1,000 characters                | kept, not built | `it cuts the text of a server error the same way`                                                                                                                      |
 | Shows the model a picture that a tool returned                          | kept, not built | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                              |
 
 v2 already has the forms, the short IDs, the markers around text from outside, the times and the
@@ -66,7 +65,7 @@ const running = agent.create({
       wordRuling: rules.renderHeld,
       ownerName: config.ownerName,
       triggers: threading.readTriggers,
-      collectShown,
+      listShownItems,
       log,
     }),
 });
@@ -80,17 +79,17 @@ interface ToolSurfaceOptions {
   tools?: Record<string, { name?: string; description?: string }>; // left out: the operation's own
   gate?: InstructionGate; // left out: nothing has instructions to read first
   threadNames: (wired: WiredRead, threadID: string) => Promise<ThreadNames>;
-  // For a held call and a denied one. null or left out: reason.text, as it is
+  // For a held action and a denied one. null or left out: reason.text, as it is
   wordRuling?: (reason: RulingReason) => string | null;
   ownerName: string;
   triggers?: ReadTriggers; // as built
-  collectShown?: CollectResultMarks; // as built, under a plainer name
+  listShownItems?: ListShownItems; // which items a result showed the model. Built as collectResultMarks
   log: Log; // each fault gives the operation and the error's class, and no words
 }
 
 interface ThreadNames {
   self: string; // 'this conversation', or 'this task'
-  other: string; // 'the conversation', or 'the task "Water the beans" (tsk-4k2p)'
+  other: string; // 'the conversation', or 'the task "Water the beans" (tsk_4k2p)'
 }
 ```
 
@@ -174,7 +173,7 @@ The kernel owns `about`, `isOffered`, `capability.listOffered` and the `group` o
 ### A runner that isn't the agent
 
 A phone call fixes its tools when it opens, so a search can't add one later. Its list holds the
-tools that start loaded, the search tool, and one tool that calls any other by name.
+tools that start loaded, the search tool, and one tool that uses any other by name.
 
 ```ts
 const tools = options.tools.forStep(step, { list: 'fixed' }); // the feature's own port
@@ -198,9 +197,9 @@ already began with input that reads differently, it answers what became of the f
 
 ### The package
 
-- `@heynixie/tool-surface` is a package under `modules/`, of the kind feature. It imports the
-  kernel, threads, the agent, files and libs, and no feature. It declares no feature, table, event
-  or operation of its own.
+- `@heynixie/tool-surface` is a core package under `modules/`, with an entry in `reserved-kinds.ts`,
+  a place in the `core` zone and an edge of its own. It imports the kernel, threads, the agent,
+  files and libs, and no feature. It declares no feature, table, event or operation of its own.
 - The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
   to `modules/agent`. The walk of a value beside its schema (`isMatchingNode`, `pickTarget`) moves
   from files to the kernel, beside `field`. So the agent needs no edge to files.
@@ -242,9 +241,10 @@ already began with input that reads differently, it answers what became of the f
 - The agent keeps the whole form with the result that loaded it. It sends a model the forms that
   start loaded, then the loaded ones in the order they loaded. A loaded name keeps its first form
   within one transcript, byte for byte, because a provider treats a changed form as a new prompt.
-- A call is checked against the operation as it is now. It goes through when the input still fits.
-  When it doesn't, and the form has changed since it loaded, the refusal gives the new form as text.
-- A call of a waiting tool, or of one whose operation has gone, does nothing and is refused.
+- A tool use is checked against the operation as it is now. It goes through when the input still
+  fits. When it doesn't, and the form has changed since it loaded, the refusal gives the new form as
+  text.
+- A use of a waiting tool, or of one whose operation has gone, does nothing and is refused.
 - A transcript opened by a compaction, a new prompt, a new model, an expiry or a forget starts with
   the tools the last one had loaded, in the form they have now. One opened by `startFresh` doesn't.
 - When `canLoad` is false, `loaded` holds every offered tool, and there is no search tool.
@@ -261,22 +261,26 @@ already began with input that reads differently, it answers what became of the f
 - The third failure in a row of one result or message stores "nixie could not show this" and is
   reported, so no result can hold a thread for good. The count is in memory, and a restart starts it
   again.
-- That text keeps today's three forms: the call ran, the call was refused and did nothing, or part
-  of it may have happened. It gives the action's short ID when there is one. A fault in the wording
-  itself gives it at once.
+- That text keeps today's three forms: the action ran, it was refused and did nothing, or part of it
+  may have happened. It gives the action's short ID when there is one. A fault in the wording itself
+  gives it at once.
 - `pictures` holds the files of fields marked `isShown`, at most 4, that the thread may open. The
   text says how many were left out.
 - `changed` is set for an action that ended `done` and changes your data, unless it is private. Its
   text joins the operation's `content` fields.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
-- The error text of a call to an outside service loses every known secret, and is then cut to 1,000
-  characters.
+- The error text of a request to an outside service loses every known secret, and is then cut to
+  1,000 characters.
+- A tool's form goes to the model API as its schema, with a plain description on each field. As
+  text, in a refusal, a search or `help`, it lists the fields in plain words with an example, and
+  never as raw JSON Schema.
 - Times are read and shown in the zone that the step read as it began. A stored result keeps its
   text.
-- The package acts under `toolUseID`, and the agent passes its own key as that ID. A call that was
-  open during the upgrade then acts once.
-- `use.signal` aborts when you interrupt the turn. Only looking up what a cut call became goes on.
+- The package acts under `toolUseID`, and the agent passes its own key as that ID. A tool use that
+  was open during the upgrade then acts once.
+- `use.signal` aborts when you interrupt the turn. Only looking up what became of an action that was
+  cut off goes on.
 
 ### Each kind of answer
 
@@ -290,7 +294,7 @@ already began with input that reads differently, it answers what became of the f
 | `sent`, `failed` or `abandoned` with `mayHaveGone`                                                             | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal      |
 | `failed` with `tooLate`, and no `mayHaveGone`                                                                  | It was not sent, because its time had passed, and nothing went out                                                       |
 | `failed`, any other                                                                                            | the words it has today                                                                                                   |
-| `over-limit`                                                                                                   | How many such actions this piece of work may take, and that this one did not happen                                      |
+| `over-limit`                                                                                                   | How many such actions this task run may take, and that this one did not happen                                           |
 | `diverged`                                                                                                     | never reached, because each caller acts through `actOnce`                                                                |
 
 ### Messages
@@ -305,10 +309,10 @@ already began with input that reads differently, it answers what became of the f
 
 ## What arrives in the middle
 
-| Arrives                              | A tool call                                                                                     | A search, and what it loaded                                                                                                                          | A late result or a message                            |
+| Arrives                              | A tool use                                                                                      | A search, and what it loaded                                                                                                                          | A late result or a message                            |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | a forget                             | The result says that the content was forgotten. The agent takes the words out of the transcript | A loaded form holds nothing of yours, so it stays. A transcript that the forget opens carries it                                                      | It is worded without the content                      |
-| a pause                              | The call acts or waits by the kernel's rules, and a held send answers at once                   | works, because it only reads                                                                                                                          | It is worded when the thread next steps               |
+| a pause                              | The action runs or waits by the kernel's rules, and a held send answers at once                 | works, because it only reads                                                                                                                          | It is worded when the thread next steps               |
 | a crash or restart                   | The same tool use asks again under the same key, and gets the answer of the first               | The search is done again, and may load other tools. Only a kept result counts                                                                         | It is worded again from the stored message            |
 | a silent service                     | `sending`, once the operation's own wait is over                                                | nothing outside is asked                                                                                                                              | nothing outside is asked                              |
 | the same request twice               | one action, and the same words                                                                  | the same tools, with nothing loaded twice                                                                                                             | The agent takes each message once                     |
@@ -322,8 +326,8 @@ opening block. You add a mailbox. The next turn starts with "New tools: mail_sen
 the model searches and loads them. The transcript and the prompt stay the same.
 
 **A connected server that changes a tool.** The model loaded `garden_water` an hour ago, and the
-server has since added a required field. The model calls it in the old form. The operation refuses
-the input, and the answer gives the new form. The model calls it again, and the call goes through. A
+server has since added a required field. The model uses it in the old form. The operation refuses
+the input, and the answer gives the new form. The model tries again, and the action goes through. A
 compaction later opens with the new form.
 
 ## Contracts shared with other pieces
@@ -335,7 +339,7 @@ compaction later opens with the new form.
 | Sending a form that loads later without a new prompt                                                       | each model provider's adapter   | the agent                             |
 | `listOffered`, `Listing.group`, `about`, `isOffered`, `edits`, `field.file({ isShown })`                   | [kernel](./kernel-actions.md)   | this package, scripts, the prompt     |
 | `readZone`                                                                                                 | [threads](./timers-and-zone.md) | `ModelWords`                          |
-| `renderHeld`, for a held call and a denied one                                                             | [rules](./rules.md)             | this package, as `wordRuling`         |
+| `renderHeld`, for a held action and a denied one                                                           | [rules](./rules.md)             | this package, as `wordRuling`         |
 | `readInfo`, which answers `damaged`                                                                        | [files](./files.md)             | `ModelWords`                          |
 
 ## Designer's calls and assumptions
@@ -344,15 +348,16 @@ compaction later opens with the new form.
   a prompt that keeps old lines until the next transcript, which tells the model of tools that have
   gone.
 - **The whole form is kept with the search's result.** Turned down: keeping the name and reading the
-  form again, because a changed form would break the prompt's cache and the model's earlier
-  thinking.
-- **A fixed list gets `tool_call`.** Turned down: a smaller set with no search, because a caller
-  could then use far less than the thread may.
+  form again, because a changed form breaks the prompt's cache.
+- **The tool that calls another by name is `tool_call`,** beside `tool_search`, and only a fixed
+  list gets it. Turned down: a smaller set with no search.
+- **An allowed action says nothing of a rule whose condition failed.** v1 did. The final comparison
+  with v1 settles it.
 - **The distribution says what starts loaded.** Turned down: a flag on the operation, because one
-  feature can't know what the others take up.
+  feature can't see the others.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
   [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
-  that can't sets `canLoadTools: false`, and pays with a new transcript for each change, as today.
+  that can't sets `canLoadTools: false`.
 
 ## Accepted risks
 
@@ -361,12 +366,6 @@ compaction later opens with the new form.
 ## Builder decides
 
 - The sentence that names tools that came and went.
-- The names of internal functions, files and tests.
-
-## Open questions
-
-- **The owner settles the name `tool_call`.** It is new, and the speech model reads it. The
-  recommendation is to keep it, beside `tool_search`, and the code uses it until then.
 
 ## Build order
 
@@ -374,8 +373,9 @@ compaction later opens with the new form.
    passes `listOffered` on.
 2. Record the words a model reads today, for every kind of result and message.
 3. Move the translation, the markers and `actOnce` to the agent, and the rest to the package,
-   `pick-late-notice-text.ts` included. Nothing a model reads changes. The tests that need the
-   `time` feature stay in `apps/nixie`.
+   `pick-late-notice-text.ts` included. Rename `collectResultMarks` to `listShownItems` everywhere,
+   and "mark" to "shown item". Nothing a model reads changes. The tests that need the `time` feature
+   stay in `apps/nixie`.
 4. Send each model API the two requests that the [agent](./agent.md#designers-calls-and-assumptions)
    design asks for. An adapter that loses its cache sets `canLoadTools: false`.
 5. Search, groups and carried tools. The tool is named `tool_search`.

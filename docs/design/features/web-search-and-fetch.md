@@ -87,6 +87,7 @@ const fetchPage = kit.operation({
   // matches, and picture: field.file({ types: ['image/*'], isShown: true })
   refusal: webRefused, // { kind: 'refused' | 'failed' | 'paused', message }
   effects: ['web.read'],
+  recordsUse: ['web.fetched'],
 
   // The URL is a place, and the rules judge it as one. Reading a stored page by its ID names none.
   content: [],
@@ -179,7 +180,7 @@ const search = kit.operation({
   output: z.object({ hits: z.array(searchHit) }),
   refusal: webRefused,
   effects: ['web.search'],
-  recordsUse: ['web.searched'], // the day's count
+  recordsUse: ['web.searched', 'web.linked'], // the day's count, and the links of the hits
   check: checkRoom, // the day's cap, then paid.readRoom, so a call with no room is never made
   impact: () => ({
     changesData: false,
@@ -209,6 +210,19 @@ const search = kit.operation({
     },
   },
 });
+```
+
+`apply` makes the charge through `paid`. The action stays a read, because `paid` names the events
+that it writes.
+
+Mail and other features turn the links in their own texts into the same link IDs, through a port:
+
+```ts
+// The text with each link as an ID that web_fetch opens, from the sequence of the thread that asked.
+export const tagLinks = kit.port(
+  (tx, action: ActionOrigin, text: string): Promise<string> => writeLinks(tx, action, text),
+  { recordsUse: ['web.linked'] }, // so a read, such as mail.read, may call it
+);
 ```
 
 A search that may have been answered keeps its charge, even when the transcript ended before nixie

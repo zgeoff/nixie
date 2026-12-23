@@ -31,7 +31,7 @@ flowchart LR
 | Counts those two intervals from the start, when the last backup is older                            | kept    | `it reports backups ready within twice the interval of a restart, after an upload older than that`                                                |
 | Watches the sandbox host and its images, the conversation's sandbox, and failed turns               | kept    | [Built services](built-services.md) and the [agent](agent.md) give the checks                                                                     |
 | Logs a part when it breaks, again when its reason changes, and once when it recovers                | kept    | `it logs an unready part again when its reason changes`                                                                                           |
-| Answers anyone the whole report                                                                     | changed | Browsers open the same address, so a stranger reads one word. You and the host command read the rest                                              |
+| Reports health at an address                                                                        | changed | The public addresses say one word. You and the host command read the rest                                                                         |
 | `nixie health` exits 0 only when ready, and `--live` asks about the process alone                   | kept    | `it prints the liveness report and exits 0 from health --live when the server is live`                                                            |
 | Writes one JSON line for each event, and drops a field that holds an object or a list               | kept    | `it writes no field that holds an object or a list, such as a message's text or a tool's result`                                                  |
 | Has a lowest level that it writes, and leaves the level out of an info line                         | kept    | `it writes no event below the threshold`                                                                                                          |
@@ -83,11 +83,11 @@ both do I/O. The health module owns `createWorkCheck`.
 ### Logs
 
 ```ts
-context.log('mail.poll_failed', { account: 'acc-2k7d', status: 503 }, 'warn');
+context.log('mail.poll_failed', { account: 'acc_2k7d', status: 503 }, 'warn');
 ```
 
 ```text
-{"time":"2027-03-02T10:15:00.000Z","event":"mail.poll_failed","level":"warn","feature":"mail","account":"acc-2k7d","status":503}
+{"time":"2027-03-02T10:15:00.000Z","event":"mail.poll_failed","level":"warn","feature":"mail","account":"acc_2k7d","status":503}
 ```
 
 ```ts
@@ -99,7 +99,7 @@ type LogFields = Readonly<Record<string, string | number | boolean | null>>;
 
 // libs/logger
 const log = createLog({ write: writeStdout, clock, level: 'info' });
-scrubLog(log, vault.scrubText); // cuts known secrets out of every string
+scrubLog(log, vault.scrubText); // scrubs known secrets from every string
 toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no message
 ```
 
@@ -169,7 +169,7 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - **Health is a feature, and its checks run in its worker.** It gets the clock, the time limit and
   the back-off that every worker has. The answer is kept in memory, and its age shows a dead loop.
 - **An error's message never reaches the log.** It can quote a page or an address. The class and the
-  code go in the line, and `kernel.status` keeps the reason for you. v1 logged the message.
+  code go in the line, and `kernel.status` keeps the reason for you.
 
 ## Accepted risks
 

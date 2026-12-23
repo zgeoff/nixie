@@ -19,8 +19,8 @@ flowchart LR
   threads -->|a step| loop
   sources[context sources] -->|blocks| loop
   loop -->|a request| harness
-  harness -->|an answer with calls| loop
-  loop -->|each call, once| tools[tool package]
+  harness -->|an answer with tool uses| loop
+  loop -->|each tool use, once| tools[tool package]
   tools -->|"words, pictures, loads, changed"| loop
   loop --> log[(transcript in the log)]
   log -->|reads and hooks| features[other features]
@@ -132,12 +132,12 @@ const { loaded, carried, groups } = await surface.readTools({
 ### Context after a change
 
 ```ts
-// Once every call of an answer has ended, and before the next request:
+// Once every tool use of an answer has ended, and before the next request:
 await source(
   { ...query, text: '', changed: [{ operation: 'reminders.set', text: 'Return the…' }] },
   signal,
 );
-// → [{ title: 'Related memories', text: '…', sources: [memory], marks: ['memory:k3f9@4'] }]
+// → [{ title: 'Related memories', text: '…', sources: [memory], shownItems: ['memory:5c1e…@4'] }]
 
 interface ContextQuery {
   // …existing fields
@@ -216,7 +216,7 @@ interface AgentService {
 You send a photo of a letter and ask for a reminder. The step takes the message, opens the turn, and
 asks the context sources about its words. The request carries the marker, and the picture after it.
 The model searches for a reminder tool. The result loads its form, the next request carries it, and
-the model sets the reminder. That call changed something, so the loop asks the sources again with
+the model sets the reminder. That action changed something, so the loop asks the sources again with
 `changed`, and memory answers that you read letters on Sundays. The next request holds the block
 after the results, and the model replies.
 
@@ -226,12 +226,12 @@ after the results, and the model replies.
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Building a request     | A record or a shown picture that is gone by the time the request is recorded sends nothing, and the step builds again | The next step waits, unless the runner goes on in a pause | Nothing is kept, so it builds again                                           | A file read that fails shows the marker                                                                                                              | The same records give the same bytes                          |
 | A model request        | One that carries the forgotten words or picture is cut, priced and built again. A summary from it is never kept       | It ends, and the turn goes on as its runner says          | The start is open, so it ends with `cutBy: 'restart'` and counts toward the 3 | A sandbox that stops answering ends it. So does a provider that sends nothing for `silentAfterMs`, as `server_error`, and the loop waits and retries | A retry records a start of its own, because it can cost again |
-| A call                 | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
+| A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
 **An older store.** Every new field is optional to its reader. An opening with no provider counts as
-the same provider. A call with no `actionID` in clear reads it from its reference. A record with no
-zone reads in the home zone from the settings, as it did before. A request that ended with no
+the same provider. A tool use with no `actionID` in clear reads it from its reference. A record with
+no zone reads in the home zone from the settings, as it did before. A request that ended with no
 `cutBy` and no error counts as cut by a restart. The digest of an older opening covers every tool,
 so each open transcript is followed by a new one, once.
 
@@ -248,9 +248,9 @@ so each open transcript is followed by a new one, once.
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
   carries none.
 - `ToolUse.loaded` names every tool in the request that the answer came from, and no later one.
-- A call of a tool that no request of this transcript held in full is refused, and says to search. A
-  call in the same answer as the search that loads it is refused too.
-- The tool package decides on a call of a loaded tool that has changed since. It checks the input
+- A use of a tool that no request of this transcript held in full is refused, and says to search. A
+  use in the same answer as the search that loads it is refused too.
+- The tool package decides on a use of a loaded tool that has changed since. It checks the input
   against the form of now, and refuses with that form only when the input no longer fits. A tool
   that has gone is refused. The turn goes on.
 - Every request of a transcript sends the forms that its opening kept. At the start of a turn,
@@ -260,10 +260,10 @@ so each open transcript is followed by a new one, once.
 
 ### Context after a change
 
-- The sources are asked once for each answer whose calls changed something, with every change of
-  that answer in call order.
+- The sources are asked once for each answer whose tool uses changed something, with every change of
+  that answer in order.
 - Nothing is asked when the turn has ended, was interrupted or has reached its limit.
-- A call that waits for you, failed, or was private brings no `changed`.
+- An action that waits for you, failed, or was private brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
 - The loop keeps a context record even when no source answered, so a restart doesn't ask again.
@@ -291,6 +291,9 @@ so each open transcript is followed by a new one, once.
   it ends the request with `cutBy: 'forget'`. Otherwise the request goes on.
 - The transaction that keeps an answer or a summary looks for both once more, and keeps neither when
   either is gone.
+- nixie asks for a summary at the end of the live transcript, with the same prompt, tools and
+  messages as a turn, so the request reads from the prompt cache. It never copies the transcript
+  into a separate request.
 - A request too long for the model rebuilds the transcript once. The second time, the turn stops and
   says why.
 - `over-limit` from `step.act` goes through `actOnce` to the tool package, which words it. The turn
@@ -298,6 +301,8 @@ so each open transcript is followed by a new one, once.
 
 ### News
 
+- The agent keeps the idle clock, because it knows when a turn ends. No feature or distribution
+  keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
   other than yours. A conversation that you talked to in the pause hears it too.
 - Under the hold of a restored store, each lasting thread's next turn says once when nixie was
@@ -311,7 +316,7 @@ so each open transcript is followed by a new one, once.
 
 - Each record keeps the zone it was written in, and every request words the record's times in that
   zone. A changed zone changes only the next words, and opens no transcript.
-- A step reads the zone once and passes it to every call.
+- A step reads the zone once and passes it to every tool use.
 - The agent binds the host's short IDs as it starts. A call of `ModelWords` before that throws.
 - The agent declares `ThreadFiles` itself, and finds files, IDs and times in a value with the
   kernel's walk. It imports nothing from files.
@@ -328,22 +333,18 @@ so each open transcript is followed by a new one, once.
 | `HealthCheck`, `Host.restoredFrom`, the walk of a value                    | the kernel                 | agent                                    |
 | `Step`, `StepEnd`, `OverLimit`, `endsBatch`                                | [threads](thread-steps.md) | agent                                    |
 
-## What each need got
-
-| Need                                                         | Answer                                                |
-| ------------------------------------------------------------ | ----------------------------------------------------- |
-| Related items after a change, with no feature naming another | Provided as `changed`, for a late result too          |
-| Tools on demand                                              | Provided, with the tool design                        |
-| A question with no thread, and reads of a thread             | Provided in [asks and reads](agent-asks-and-reads.md) |
-| Your own words for the summary                               | Provided there, as `renderCompaction`                 |
-
 ## Designer's calls and assumptions
 
 - **A tool known only by name can change without a new transcript.** The option turned down opens
   one for each change.
 - **15 minutes of silence ends a request.** A model can think for minutes without a word, so a short
   limit would cut good answers. The builder measures the longest silence of each provider at its
-  highest thinking level, and raises the default when one comes near.
+  highest thinking level, and raises the default when one comes near. Bun's own `fetch` ended a
+  stream after 5 minutes of silence in a test, so each hop between the loop and the provider passes
+  `timeout: false`, in the sandbox too. A test holds a stream silent for longer than that and still
+  gets the answer.
+- **Tool results stay in the transcript until a compaction.** Turned down: clearing old ones sooner.
+  Regular wakes keep the prompt cache warm, and a change in the middle of the transcript loses it.
 - **Assumes each model API takes a tool whose form arrives after the request's first bytes, without
   losing its cache.** v1 measured this for tools it had named at the opening, and not for new ones.
   Before building, send two requests to each API, with a new tool loaded between them, and compare
@@ -359,10 +360,6 @@ so each open transcript is followed by a new one, once.
 
 - The wording of notices, failures and the news of tools, starting from v1's.
 - How the existing translation moves into the agent.
-
-## Open questions
-
-None.
 
 ## Out of scope
 
@@ -392,7 +389,7 @@ loaded once is still callable after two compactions; a forget during a request k
 - [ ] A forget of a message or a result while a request is out keeps no answer and counts no try. A
       forget of something else leaves the request running.
 - [ ] A provider that says nothing ends within the limit, and the thread goes on.
-- [ ] A search loads a tool, and the next answer can call it. A call in the same answer is refused.
+- [ ] A search loads a tool, and the next answer can use it. A use in the same answer is refused.
 - [ ] After a restore, the assistant says so once, and no thread woke for it.
 - [ ] Each API's cache check is written down, with `canLoadTools` set to match.
 - [ ] Each v1 test named under Behaviours passes on v2.

@@ -68,6 +68,10 @@ await act('models.keep-copies', { forHours: 24 }); // only when the distribution
   million tokens. The page dates the price list.
 - A provider that ended is at the top, with the button that fixes it. The same words stand in the
   conversation and in the notice.
+- Before the page saves a key for a place on plain http, it says: "Anyone on your network can read
+  this key."
+- The distribution adds `models.check` to its health checks. It names a key file that is missing or
+  empty.
 - A Claude plan takes a token that you paste. The page says which command prints it.
 - The page says before you switch the conversation to another provider that it starts a new
   transcript with a summary, and that the summary goes to that company.

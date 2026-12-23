@@ -83,11 +83,9 @@ code at each start and leave no events. A write under such a name is refused.
 ## Skills in a code run
 
 ```ts
+// The port that the code feature declares, as notes and fetched pages use it too.
 code({
-  textFolders: {
-    skill: (wired, asker, name) =>
-      asker.holds('skills.read') ? skillReads.readFolder(wired, name, asker) : null,
-  },
+  readSources: [{ name: 'skill', operation: 'skills.read', read: skillReads.readFolder }],
 });
 ```
 

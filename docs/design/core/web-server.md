@@ -7,11 +7,11 @@
   [connections, frames and sign-in returns](web-connections.md), and
   [the web client](web-client.md), which owns pages and unsent messages
 
-Your browser, a wall screen and the command line all reach nixie through one web server. Today that
-server lives inside the app. An action runs as the device that asked, while an upload, a file read
-and the live feed run as you, with no device named. This design makes the server a core package,
-`modules/http-surface`, where everything a device does runs as that device's own session, and where
-a button pressed twice acts once.
+Your browser and a wall screen reach nixie through one web server. Today that server lives inside
+the app. An action runs as the device that asked, while an upload, a file read and the live feed run
+as you, with no device named. This design makes the server a core package, `modules/http-surface`,
+where everything a device does runs as that device's own session, and where a button pressed twice
+acts once.
 
 ## Shape
 
@@ -190,9 +190,9 @@ type WirePreview =
 
 ### Who is asking
 
-- Every call, upload, file read, feed and connection runs on the capability of the checked session,
-  and its cause names that session. The server holds no capability of its own. Signing out runs this
-  way too.
+- Every action, upload, file read, feed and connection runs on the capability of the checked
+  session, and its cause names that session. The server holds no capability of its own. Signing out
+  runs this way too.
 - An upload that is in no message yet belongs to the session that made it. Another session can
   neither post it nor open it.
 - A session lists and runs only what its kind's column holds.
@@ -206,7 +206,7 @@ type WirePreview =
 
 ### The lock
 
-- A locked session may call `session.current`, `session.askTap` for an unlock, `session.unlock` and
+- A locked session may run `session.current`, `session.askTap` for an unlock, `session.unlock` and
   sign out, and run each operation that `signedIn.canRunLocked` allows. Anything else answers
   `SESSION_LOCKED` with 423.
 - A lock closes the session's feeds and clears what its pages showed.
@@ -244,7 +244,8 @@ type WirePreview =
 
 - Only the first kind of session has a feed, with previews. A screen works through its own
   connection, and so never hears of another screen or of your conversation.
-- A tab holds one feed, and only while it is on screen. A page's connections come beside it.
+- A tab holds one feed, and only while it is on screen, because a browser without HTTP/2 opens six
+  connections to one address. A page's connections come beside it.
 - The server waits on `signedIn.waitForClose` first, checks the session again, and only then sends a
   feed's first event. It also checks the token every `sessionRecheckMs`, as an open feed and not as
   a use.
@@ -308,21 +309,12 @@ type WirePreview =
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
 devices, files and secrets.
 
-## What other pieces asked for
-
-| Asked for                                                               | Answer                                                                                                         |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| An address and an origin to listen on                                   | Provided                                                                                                       |
-| Ready, degraded and unready                                             | Provided as one word. The report is an operation                                                               |
-| Who watches a thread, and when a page last showed nixie                 | Provided through `live.show`                                                                                   |
-| A preview that any feature may send                                     | Provided, as one kind with a name                                                                              |
-| A thumbnail                                                             | Provided on the file route                                                                                     |
-| A read of a message by the key its sender gave                          | Provided for every action, as `operations.find`                                                                |
-| A list of what waits for you                                            | Refused here. [Kernel actions](kernel-actions.md) gives the questions, and the notifier declares what it reads |
-| A page to write to a thread that is neither the conversation nor a task | Refused. No feature needs it                                                                                   |
-
 ## Designer's calls and assumptions
 
+- **Every action goes through one endpoint, `act`.** The kernel has one way in, so the page, the
+  tools and scripts all take the same path through the rules, and a new operation changes no server
+  code. The cost is that each action looks alike in the browser's network tab. Turned down: an
+  address for each operation, which nothing needs yet.
 - **The listener is an adapter,** because a module does no I/O. A second distribution uses the same
   one, and a test calls the transport directly.
 - **An ID is not checked across operations.** That takes a second index, for a client fault that
@@ -334,15 +326,15 @@ devices, files and secrets.
 
 ## Accepted risks
 
-- **A page left open over an upgrade can have a press refused,** when the call it makes changed. A
-  reload mends it.
+- **A page left open over an upgrade can have a press refused,** when the operation it uses changed.
+  A reload mends it.
 - **A notice waits up to 90 seconds after a tab closes badly.** nixie still counts that tab as on
   screen. The notice then arrives.
 
 ## Build order
 
 1. Move the server out of the app into `modules/http-surface` with its tests, with `createLiveFeeds`
-   and every call on the caller's own capability.
+   and every action on the caller's own capability.
 2. Move the listener into `adapters/local-server`, with `attach`, the cache headers and the frame
    headers.
 3. Add `clientActionID` and `find`, and drop `key` and `repeat`, in one change across the contract,
@@ -382,3 +374,7 @@ devices, files and secrets.
 - How a feature draws something rich inside the conversation.
 - What a tap proves, and how a lock is set or opened.
 - A public package of the API's types.
+- A list of what waits for you. [Kernel actions](kernel-actions.md) gives the questions.
+- A page to write to a thread that is neither the conversation nor a task. No feature needs it.
+- A command line for nixie's actions. It would be one more client of this server, and nobody needs
+  it yet. The host's own commands only run the machine, and use their own socket.

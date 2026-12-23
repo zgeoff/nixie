@@ -28,6 +28,7 @@ out.
 | Refuses to forget an action that hasn't run yet                                                                                                | Changed: the forget withdraws its card and drops what it was about to send                                                   |
 | Gives up after 10 seconds, or when the answer is cut off, and shows no error                                                                   | Kept                                                                                                                         |
 | Asks nothing again when you leave and come back to the same work                                                                               | Kept                                                                                                                         |
+| (new)                                                                                                                                          | Built: a line on every page opens "What keeps failing"                                                                       |
 
 ## The feature in code
 
@@ -41,7 +42,15 @@ await act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } })
 ```
 
 For an action that sends something out, the page says "may have gone out", "too late to send",
-"still working" or "no answer came".
+"still working" or "no answer came". A summary's line reads `compaction` of `agent.turns`: its
+cause, and its tokens before and after. The question before a stop reads
+`kernel.activity({ about, state: 'open' })`, and says which sends it cancels and which run to their
+end.
+
+The activity page links to "What keeps failing", which lists background work that fails again and
+again, from `kernel.status`. The line that opens the same list shows on every page once something
+has failed for 10 minutes, or at once when only a restart will fix it. The assistant can read the
+list when you ask, and never raises it by itself.
 
 The working line is a feature with one worker and no operation, table or event:
 
@@ -67,13 +76,15 @@ createWorkingLine({
 // First, in a read:
 const { turn, calls } = await options.readCalls(tx.wired, { threadID, turn: 'open', limit: 4 });
 const cards = await tx.readOpenQuestions({ type: 'threads.thread', id: threadID });
-const forgottenSeq = await tx.readLastForgetSeq();
+const isQuiet = turn === null || (await tx.readLastForgetSeq()) > turn.startedSeq;
 
 // Then outside any transaction:
 const answer = await kit.uses.asks.ask({
   role: 'working-line', // the distribution gives it the small model, or none
   system: `${persona}\n\n${INSTRUCTIONS}`,
-  prompt, // up to 4 calls, each with 510 bytes of input and 510 of result
+  // Up to 4 calls, each cut to 510 bytes of input and 510 of result. readCalls has already taken
+  // known secrets out, so the worker only shortens.
+  prompt,
   maxTokens: 256,
   signal, // aborts after 10 seconds, at the turn's end and when nobody watches
 });

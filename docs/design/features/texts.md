@@ -35,9 +35,9 @@ never takes it as your words.
 
 ```ts
 // What the assistant calls
-await act('texts.send', { to: '+61400000000', body: 'Running 10 minutes late' });
+await act('texts.send', { to: '+15550100001', body: 'Running 10 minutes late' });
 // → { kind: 'done', value: { textID: 'txt_4k2p' } }
-await act('texts.list', { from: '+61400000000', limit: 20 });
+await act('texts.list', { from: '+15550100001', limit: 20 });
 // → { number, texts: [{ textID, from, body, atMs }], next }
 await act('texts.read', { textID });
 await act('texts.forget', { textID });
@@ -50,7 +50,7 @@ await act('threads.wait', {
 // → { waitID, isNew: true, recent: [{ atMs, text }] }
 
 // What you call
-await act('texts.connect', { number: '+61411111111', account: 'AC…', keyID: 'SK…', keySecret });
+await act('texts.connect', { number: '+15550100002', account: 'AC…', keyID: 'SK…', keySecret });
 await act('texts.disconnect', {});
 ```
 
@@ -157,6 +157,10 @@ The feature keeps these events, and its tables come from them:
 - A forget erases the sealed half and keeps the provider ID, so the next poll skips the text. The
   message it woke and the results that listed it go too.
 - The poll goes on through a pause. A text that arrives in one wakes its waiter at the resume.
+- When the provider names a time to wait, the round throws an error that carries it as
+  `retryAfterMs`, and nixie waits at least that long.
+- While the feature is left out of a release, its queued sends wait at the step they are at.
+- `texts.readOwnPlaces` gives nixie's number to the [places feature](places.md).
 - A text sent before a wait ended reaches it, even when a slow poll reads it afterwards. A text over
   an hour old when it is read is stored and fires nothing.
 - The arrivals and the poll's place are one commit. A crash or a failed poll leaves the place where

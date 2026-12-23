@@ -61,7 +61,7 @@ impact: (input, tx) => ({
   widensAccess: false,
   destinations: [{ kind: 'address', id: 'robin@shop.example' }], // whom it reaches
   contacts: ['https://api.mail.example'], // where the request goes
-  effects: ['mail.send'], // what this one call does, out of those the operation lists
+  effects: ['mail.send'], // what this one action does, out of those the operation lists
   uses: [account], // things a rule can name
   price: 12.5, // in the distribution's currency; null when no rate is known
 }),
@@ -202,28 +202,34 @@ An `except` block reads the lists the other way to its rule, as it does today.
 
 ### The standard starter rules
 
-```ts
-{ name: 'allow-reads', ruling: 'allow', impact: { changesData: false }, note: 'Reading never asks.' }
-{ name: 'allow-host-sign-out', ruling: 'allow', actors: ['host'], effects: ['devices.sign-out-all'] }
-```
+These are all of them. `allow-reads` loses its `destinations: 'none'`, and `allow-host-sign-out` is
+new, for the start after a restore. A feature's page owns its own.
 
-The first loses `destinations: 'none'`, and the second is new, for the start after a restore. Each
-feature that goes outside brings its own starter rules with its port. The
-[places feature](../features/places.md) brings the one that denies `@blocked`.
+| Starter rules                                                                                                | With no question, they let                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `allow-reads`                                                                                                | anyone read, outside nixie too                                                               |
+| `allow-undoable-changes`                                                                                     | a change happen inside nixie that you can undo                                               |
+| `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
+| `allow-sign-in`, `allow-host-codes`, `allow-host-sign-out`, `allow-log-export`                               | a device sign in, and the host make a code, sign every device out and export the log         |
+| `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
+| `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
+| of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
+| of [places](../features/places.md)                                                                           | a place be blocked or removed. Another rule denies `@blocked`                                |
+| of [the wallet](../features/wallet.md)                                                                       | a payment go out. One with a locked card still asks                                          |
+| of [images](../features/images.md), [notifications](../features/notifications.md), [MCP](../features/mcp.md) | a picture be drawn, a notice be pushed, and a server be asked to end a long tool             |
+| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)                              | input reach a session you joined, a session nixie started stop, and a screen show and report |
 
-## Two cases against the contract
+Erasing a note asks you. No starter rule asks about everything that can't be undone, because an ask
+beats an allow, so "always allow" would do nothing. An import leaves out the rules for tasks, skills
+and notes, because your own v1 rules decide. With them, a schedule that waits for your yes in v1
+would start.
 
-**A mail to a shop you know.** The impact names `robin@shop.example` and the contact
-`https://api.mail.example`. The starter rule allows a send to `@known`. It names no host, so the
-contact doesn't stop it. You write a deny on the host `mail.example`. The next attempt is refused,
-because a deny catches a contact and a subdomain. The mailbox's poll is refused within a minute, by
-the same rule.
+## A card number at a shop
 
-**A card number at a shop.** The assistant asks to pay with a locked card. An allow rule covers the
-shop and the price. `vault.open-locked` is on the `alwaysAsk` list, so nixie asks anyway. The card
-says that the answer takes a fresh tap and offers no standing rule. You answer with a tap from two
-minutes ago, and the policy refuses the answer with `level: 'fresh'` and `canRetry`. The question
-stays open, the client asks for the tap, and the same press goes through.
+The assistant asks to pay with a locked card, and an allow rule covers the shop and the price.
+`vault.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
+standing rule. You answer with a tap from two minutes ago, and the policy refuses it with
+`level: 'fresh'` and `canRetry`. The client asks for the tap, and the same press goes through.
 
 ## Constraints
 
@@ -242,7 +248,7 @@ stays open, the client asks for the tap, and the same press goes through.
 | the place of background work                 | the same, as the work's own name                         |
 
 - A deny refuses an action on the `alwaysAsk` list, with no question.
-- `alwaysAsk` is checked against the effects of the one call, not against all that its operation
+- `alwaysAsk` is checked against the effects of the one action, not against all that its operation
   lists.
 - Your own action never meets a rule or the `alwaysAsk` list. It takes the tap that approving it
   would.
@@ -250,6 +256,8 @@ stays open, the client asks for the tap, and the same press goes through.
 - When `readZone` throws, a condition that reads the time counts as failed.
 - `price.atMost` and `price.over` judge one action. No rule adds amounts up.
 - The policy reads only the store. It never calls a model or the network.
+- An update of the CEL library gets its own pull request, and `renovate.json` keeps it from merging
+  by itself, because a new version can change what a condition answers.
 
 ### Places
 
@@ -268,8 +276,9 @@ stays open, the client asks for the tap, and the same press goes through.
   what the offer did stays, and the card is drawn again.
 - An allow leaves `payment-frame` destinations out when it checks its places, so a rule for a shop
   covers its checkout. An ask or a deny on one still catches it, and the card names it.
-- `rules.test` takes `contacts` in its impact, and matches them as the policy does. Left out, the
-  action has none.
+- `rules.test` gives the ruling that a real action would get, with what the distribution adds:
+  widening, `alwaysAsk` and an unknown price. It takes `contacts`, `uses` and `price`, where null
+  means no known rate. With no `contacts`, the action has none.
 - A condition reads `destinations` and never `contacts`.
 
 ### Work with no action
@@ -305,6 +314,8 @@ stays open, the client asks for the tap, and the same press goes through.
   as built, alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
+- When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
+  because access widens at that moment. The rules page shows it.
 
 ### What arrives in the middle
 
@@ -330,43 +341,36 @@ stays open, the client asks for the tap, and the same press goes through.
 | `placeLists` and `cardOffers`                                          | rules declares, the distribution wires      | the [places feature](../features/places.md), mail                                                                                     |
 | `readZone`                                                             | [threads](threads-and-triggers.md)          | conditions, mandates                                                                                                                  |
 
-## What other pieces asked for
-
-| Need                                              | Answer                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------- |
-| No standing rule for a click or a form fill       | Provided as `consent.neverStanding`                             |
-| A read of a connected service that doesn't ask    | Provided by the starter rule for reads                          |
-| Your addresses and the assistant's own, in a rule | Provided as `placeLists`                                        |
-| A price limit over a day, a week or a month       | Refused. v1 has none for payments, and the owner turned it down |
-| A charge for a paid tool, held by the rules       | Refused. The spending feature refuses a call with no room left  |
-
 ## Designer's calls and assumptions
 
 - **A contact doesn't stop an allow that names only people.** You approve a person, and shouldn't
   have to know their provider's address. A deny on the provider still works. Turned down: every
   allow must name the provider too, which would make every mail ask.
-- **Consent is complete when rules is built.** Turned down: handing it to the policy later, as
-  today, which leaves a time when rules knows no operation and asks about everything.
+- **Consent is complete when rules is built.** Turned down: handing it over later, as today, which
+  leaves a time when rules asks about everything.
 - **An effect can name its own tap.** One payment opens a locked card and another doesn't, and only
   the distribution knows which effect that is. Turned down: a tap level by operation alone.
 - **No store is upgraded for the changed starter rule.** A store that kept the old one asks about
-  each outside read. v2 has no store to keep yet.
+  each outside read. v2 keeps no store yet.
 
 ## Accepted risks
 
-- **An allow for a person lets the feature's provider change unseen.** The card isn't shown for an
-  allowed action. The record names each contact, and connecting a new provider is its own action.
-- **A deny on a shared host, such as a site builder's domain, blocks every site under it.** You see
-  the refusal and the rule's name, and can add an `except`.
+- **An allow for a person lets the feature's provider change unseen.** The record names each
+  contact, and connecting a new provider is its own action.
+- **A deny on a shared host blocks every site under it.** You see the rule's name, and can add an
+  `except`.
 
 ## Builder decides
 
-- The wording of issues and refusals, internal names, files and test layout.
+- The wording of issues and refusals, and internal names.
+- Whether to keep the parsed rules between decisions, where today each one parses them all. Measure
+  first, and drop what you kept in the commit that changes a rule.
 
 ## Out of scope
 
-- The pages for rules, how a card looks, who keeps the lists of places, and the starter rules of
-  each feature.
+- The pages for rules, how a card looks, and who keeps the lists of places.
+- A price limit over a day, a week or a month, which v1 has for no payment.
+- A charge for a paid tool. The spending feature refuses an action with no room left.
 
 ## Build order
 
@@ -389,7 +393,7 @@ The first three are the first tests to write.
 - An approved action on `alwaysAsk` follows a redirect to a place that a rule allows.
 - A place you block after an approval stops the next attempt, and one marked known doesn't start
   one.
-- A tool that a server brings while nixie runs is judged at its first call.
+- A tool that a server brings while nixie runs is judged at its first use.
 - An allow that lists hosts never covers `'any'`, another port or another range.
 - An idle poll of a mailbox passes the standard rules with no question.
 - The v1 tests named above pass in their v2 form.

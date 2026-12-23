@@ -1,7 +1,7 @@
 # 0059: The standard distribution's rules are the consent
 
 - Date: 2026-12-08
-- Updated: 2026-12-17
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
 - Not built yet: the passkey tap, saved passwords and card payments, in
@@ -17,7 +17,9 @@ The standard distribution's configuration sets these consent choices:
 
 - An action of the assistant's whose impact widens access always becomes a question. A change you
   make yourself never does, as [decision 0016](0016-trust-the-definitions-repo.md) says.
-- Widening access yourself, or approving the assistant's widening, needs a fresh passkey tap.
+- Widening access yourself, or approving the assistant's widening, needs a passkey tap. One tap
+  covers the next ten minutes in that browser. Opening a locked secret, removing a passkey and
+  changing the automatic lock each take a tap of their own.
 - A deny you write after your answer stops later attempts.
 - nixie always asks before it adds a site to a saved password and before it uses a locked entry.
 - Only you can undo a change to a job definition.

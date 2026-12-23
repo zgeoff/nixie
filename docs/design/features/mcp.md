@@ -31,7 +31,7 @@ flowchart LR
 | After a failed listing, refuses calls with "unreachable, next try 14:05", waiting 1 minute at first and an hour at most, and marks the server unhealthy after 3 failures | kept. A server that needs a sign-in counts as no failure                                                                                       |
 | After a restart, lists a server again before its first call                                                                                                              | kept: the stored listing shows the tools, and the first call checks them                                                                       |
 | Gives a call 60 s                                                                                                                                                        | kept, unless the server says that it is still working                                                                                          |
-| Takes an https address with no user name, password, query or fragment, and reaches a private one only inside the range you named, never a loopback or link-local one     | kept                                                                                                                                           |
+| Takes an https address with no user name, password, query or fragment, and reaches a private one only inside the range you named, never a loopback or link-local one     | kept, and plain http works inside that range too. The page then says first: "Anyone on your network can read this key."                        |
 | Pins each tool's form, and holds a tool whose input widened until you answer                                                                                             | dropped: 0009 makes connecting the trust, so a change counts at once                                                                           |
 | Tells the conversation, and each open task that holds the tool, what changed, and wakes nobody                                                                           | kept, and it names a new tool too, which v1 leaves out                                                                                         |
 | Asks again when a tool changed between your yes and the first attempt                                                                                                    | kept: the attempt compares the tool with the one on your card                                                                                  |
@@ -84,15 +84,15 @@ return kit.feature({
 });
 ```
 
-| Operation          | Impact                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `mcp.connect`      | Widens access, with the server's origin as its contact and no send. Yours only                                 |
-| `mcp.find-sign-in` | A read and a send. It finds the server's sign-in site and keeps it, in a pause too                             |
-| `mcp.sign-in`      | Widens access, with the token site as its contact. Yours only, with a tap from the last few minutes            |
-| `mcp.refresh`      | A read and a send. It lists the tools now                                                                      |
-| `mcp.cancel`       | A send that asks the server to end a long tool. The worker calls it, so a starter rule allows it               |
-| `mcp.disconnect`   | Stays inside nixie. The tools go in its commit, the key is removed, and the secrets service tells the provider |
-| `mcp.list-servers` | A read inside nixie                                                                                            |
+| Operation          | Impact                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mcp.connect`      | Widens access, with the server's origin as its contact and no send. Yours only                                                             |
+| `mcp.find-sign-in` | A read and a send. It finds the server's sign-in site and keeps it. The send sets `runsWhileHeld: true`, so you can sign in during a pause |
+| `mcp.sign-in`      | Widens access, with the token site as its contact. Yours only, with a tap from the last few minutes                                        |
+| `mcp.refresh`      | A read and a send. It lists the tools now                                                                                                  |
+| `mcp.cancel`       | A send that asks the server to end a long tool. The worker calls it, so a starter rule allows it                                           |
+| `mcp.disconnect`   | Stays inside nixie. The tools go in its commit, the key is removed, and the secrets service tells the provider                             |
+| `mcp.list-servers` | A read inside nixie                                                                                                                        |
 
 - **Events:** `mcp.connected`, `mcp.sign-in-found`, `mcp.listed` (the whole listing),
   `mcp.disconnected`, `mcp.health-changed`, `mcp.asked`, `mcp.task-began`, `mcp.task-left` and
@@ -149,7 +149,9 @@ A server's feature has operations only. Its name is the server's, and `about` is
         throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
       }
 
-      if (reply.kind === 'error') throw new SendRefusedError(reply.text); // tried once, never again
+      if (reply.kind === 'error') {
+        throw new SendRefusedError(reply.text, { mayHaveChanged: true }); // never tried again
+      }
 
       return reply.result; // a picture is a staged file by now
     },
@@ -166,11 +168,15 @@ A server's feature has operations only. Its name is the server's, and `about` is
 }),
 ```
 
+While the feature is left out of a release, its queued sends wait at the step they are at.
+
 ### Signing in
 
 The sign-in site isn't known until the server names it, so the page runs two actions. The first
 follows the server's metadata, asks `context.checkDestination` about the site it names, and keeps
-the provider. The second names that site on its card:
+the provider. The second names that site on its card. The provider it keeps always has an `issuer`,
+and the action is refused when the server's metadata names none. The feature never sets
+`namesNoIssuer`, because that would let a server excuse itself:
 
 ```ts
 'mcp.sign-in': kit.operation({
@@ -277,3 +283,8 @@ row it works from holds the server and the task's ID, and none of your words.
 - **An hour-long tool when you stop the work.** nixie asks the server to cancel, once.
 - **Always allow a tool that then changes.** The rule still covers it, because the rule names the
   tool and the change was told.
+- **Which protocol version the port builds on.** In December 2026 the newest was 2026-07-28, which
+  keeps no session, and the next was planned for 30 March 2027. The events extension was final, but
+  its support in client 2.6.0 was marked experimental and hasn't been run. The pages for long tasks
+  and for interactive pages don't say how stable they are. Check all of this again before the full
+  design.

@@ -64,7 +64,7 @@ const rules = createRules({
   readTask,
   maxMandateHours: 24,
   suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
-  news: { messages: threading.messages, threadID: CONVERSATION_THREAD_ID },
+  news: { threadID: CONVERSATION_THREAD_ID },
 });
 
 const plan = { policy: signedIn.guard(rules.policy), onAnswered: rules.recordAnswer /* … */ };
@@ -110,6 +110,8 @@ A card draws what the kernel's question holds, and the detail that rules put in 
 | whether approving takes a tap                | `detail.answerTakes`: `'none'`, `'recent'` or `'fresh'`              |
 | the task or thread that waits                | the question's `cause`                                               |
 
+The pop-up for a new card belongs to the system half of the web client.
+
 For several cards, the page sends one `kernel.answer` for each, with the version it drew. A stale
 card fails without undoing the others. "Approve all routine" takes the cards whose `answerTakes` is
 `'none'`.
@@ -120,8 +122,8 @@ The assistant reads what you edited in `edits` on the action's result, late or n
 ### The rules page
 
 The page lists the rules in force and the mandates, and lets you write, edit, test, retire and
-restore a rule. Each rule shows when it last decided an action. An edit that widens takes a tap, and
-one that narrows takes none.
+restore a rule. Each rule shows when it last decided an action, from `tx.readLastCredited`. An edit
+that widens takes a tap, and one that narrows takes none.
 
 ## A suggestion, with everything in the middle
 

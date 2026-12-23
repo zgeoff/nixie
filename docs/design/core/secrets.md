@@ -20,7 +20,7 @@ flowchart LR
   exits --> secrets
   secrets -->|"pass and binding match"| place[the bound place]
   place -->|reply| scrub
-  scrub -->|value cut out| feature
+  scrub -->|value scrubbed| feature
 ```
 
 ## Behaviours
@@ -29,15 +29,15 @@ flowchart LR
 | ---------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sends a secret only to its bound sites, and drops it on a redirect elsewhere | kept, built | `it refuses a request to an origin the caller did not pass, and sends nothing`. The network follows no redirect                                        |
 | Never sends a sign-in's token to the provider's own sign-in addresses        | kept        | v2 checks the binding alone today                                                                                                                      |
-| Cuts a sent secret from replies, headers, errors and streams                 | kept        | `it removes a value that the service sends split across stream chunks`, `it removes a mixed-case value from the name of a response header`             |
+| Scrubs a sent secret from replies, headers, errors and streams               | kept        | `it removes a value that the service sends split across stream chunks`, `it removes a mixed-case value from the name of a response header`             |
 | Holds one stream event, up to a cap, before it passes it on                  | changed     | Only a possible start of the secret is held, so an event has no cap and no wait for its end                                                            |
-| Names the entry whose secret it cut                                          | kept        | `it cuts the secret out of a text with a marker that names the entry`                                                                                  |
-| Cuts the deployment's own secrets from results                               | kept        | v2 knows only the secrets it keeps itself                                                                                                              |
+| Names the entry whose secret it scrubbed                                     | kept        | `it cuts the secret out of a text with a marker that names the entry`                                                                                  |
+| Scrubs the deployment's own secrets from results                             | kept        | v2 knows only the secrets it keeps itself                                                                                                              |
 | Finds the public shapes of keys, in linear time                              | kept        | `it scans a 16 KB hostile URL in linear time`                                                                                                          |
 | Sends a refused request again, once, after a renewal                         | kept        | `it refreshes once and retries once on a rejected request`. v2 hands the `401` back today                                                              |
 | Makes a password within the site's rules                                     | kept        | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
 | Shows you one value after a fresh tap                                        | kept        | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
-| Leaves the bytes of a picture alone when it cuts a card's code               | kept        | `it shows a drawn image whose bytes hold a card code`. The sent secret is cut even there                                                               |
+| Leaves the bytes of a picture alone when it scrubs a card's code             | kept        | `it shows a drawn image whose bytes hold a card code`. The sent secret is scrubbed even there                                                          |
 
 The size limits of a reply and of a socket message are in [outside access](outside-access.md).
 
@@ -124,7 +124,7 @@ class SecretRefusedError extends Error {
 ### Finding a secret in text
 
 ```ts
-vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc7]'
+vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
 vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-token' } | null
 ```
 
@@ -140,7 +140,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 - For a request or a socket, secrets checks the pass and then the binding for that exact place. For
   a page, it checks the attempt and then the site. Only after that does it read the value.
-- A request or a socket registers for the cut before secrets reads its binding and its value. So a
+- A request or a socket registers to be cut off before secrets reads its binding and its value. So a
   site or a value that changes while it opens cuts it off before it sends.
 - A secret that is typed is never sent in a request, and one that is sent is never typed.
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
@@ -174,13 +174,13 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   could begin a form of the secret, and passes it on once the next bytes rule that out.
 - The forms are the value as it is, percent-encoded, in base64 at each alignment, and escaped for
   JSON and HTML, in any letter case where the encoding allows it.
-- A request's own secret is cut from its reply at any length. In other text, a value under 8
+- A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for unless it is a card's code, and `put` says so at once.
-- A card's code is cut only where no digit stands beside it. A card's number is also found with
+- A card's code is scrubbed only where no digit stands beside it. A card's number is also found with
   marks between its digits, and as a JSON number.
-- In a picture, the request's own secret is cut at any length. Any other value under 8 characters
-  and a card's code are left alone, and everything else is cut. A picture is PNG, JPEG, WebP or GIF
-  by its type and by its first bytes.
+- In a picture, the request's own secret is scrubbed at any length. Any other value under 8
+  characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
+  JPEG, WebP or GIF by its type and by its first bytes.
 - The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
   `[secret removed]`.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
@@ -227,18 +227,6 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 | size limits, plain http, the pass       | [outside access](outside-access.md)     | every request with a secret                                                       |
 | `secrets.reveal` takes a fresh tap      | the distribution's `tapLevels`          | the rules                                                                         |
 
-## What other pieces asked for
-
-| Need                                             | Answer                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------------------- |
-| A signature with a kept key, and a made key pair | Provided as asked                                                           |
-| A password that nixie makes                      | Provided as `put({ make })`, with `lockWith` for one that takes an old lock |
-| A reveal that skips the feature                  | Provided as `secrets.reveal`. The use must allow it                         |
-| Whether a text holds a secret                    | Provided as `scanText`                                                      |
-| A picture left whole                             | Provided for short values and card codes. A long secret in it is still cut  |
-| The deployment's secrets cut from results        | Provided as `alsoKnown`                                                     |
-| A secret in an input that waits on a card        | Refused. Only you call such an operation, from a page                       |
-
 ## Designer's calls and assumptions
 
 - **The scrub holds back only a possible start of the secret.** Turned down: holding a whole event.
@@ -248,7 +236,6 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - **Assumes that holding back a possible start keeps streams fast and leaks nothing.** The builder
   first tries every form split at every byte, against a reply that ends mid-form. If a form gets
   through, the scrub holds back its longest form's length instead.
-
 - **Assumes that the browser opens a recovery copy that an earlier nixie made.** The builder checks
   v1's key size and the format of its copy first. If they don't fit, the import refuses every locked
   entry.
@@ -278,7 +265,7 @@ in `can-hold-secret.ts`, so an export keeps them.
 
 ## Done when
 
-- Every form of a value, split at every byte of a reply with no content type, comes out cut. An
+- Every form of a value, split at every byte of a reply with no content type, comes out scrubbed. An
   event before it arrives without waiting for the end.
 - A request that gets a `401` goes once more with a new token, body included, and a second `401`
   reaches the caller.
@@ -304,3 +291,4 @@ in `can-hold-secret.ts`, so an export keeps them.
 - What an entry, a group or a card looks like, and which acts ask. The vault, the wallet and the
   rules own those.
 - Signing in to a model provider with a code. [Model providers](model-providers.md) own it.
+- A secret in an input that waits on a card. Only you run such an operation, from a page.

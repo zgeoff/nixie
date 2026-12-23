@@ -13,8 +13,8 @@ project for each deployment.
 ## Why
 
 - You can connect your accounts without giving the nixie project access to your data.
-- In October 2026, we used our unverified production desktop client to access Gmail on day 8, past
-  the seven-day testing limit.
+- In an October 2026 test, an unverified desktop client in production status still reached Gmail on
+  day 8, past the seven-day testing limit.
 
 ## Rejected alternatives
 

@@ -90,6 +90,10 @@ type CodeSignInEvents = {
 
 ## Designer's calls and assumptions
 
+- **A ChatGPT plan signs in with a code, through the client that v1 uses.** Turned down: the
+  provider's own sign-in for open-source apps, because it returns the browser to `127.0.0.1`, which
+  fails when you sign in from a phone. Its page on self-hosted machines hasn't been read. Look again
+  if the provider closes the code sign-in.
 - **Each adapter owns its code sign-in.** The adapter sees the token once, and hands it over.
 - **Assumes a ChatGPT plan works with no account header,** which the adapter otherwise adds. The
   builder makes one real sign-in with the owner, before the release.

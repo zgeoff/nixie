@@ -190,6 +190,9 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 });
 ```
 
+- **A slow host:** a round throws an error that carries the host's `retryAfterMs`, and nixie waits
+  at least that long.
+- **A release without the feature:** its queued sends wait at the step they are at.
 - **Connecting:** `mail.connect` takes the address and a pasted token, which only you can give, from
   the app. It names the host's origin in `contacts`, widens access and sends nothing. The poll then
   cites it as `coveredBy`. `mail.disconnect` removes the token and holds the mailbox. Connecting the

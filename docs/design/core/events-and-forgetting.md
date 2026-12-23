@@ -6,8 +6,8 @@
 nixie keeps everything it knows as events in one log, and rebuilds each feature's tables from them.
 Forgetting has three gaps today: it can leave a quote or a copy of a copy behind, a feature that is
 broken or left out can block it, and it is the only way for a feature to drop old words. In this
-design a forget follows every copy to its end and always finishes, and a feature can drop its own
-words without a forget.
+design a forget reaches an item, every copy of it and the results that opened it, and always
+finishes, and a feature can drop its own words without a forget.
 
 The log itself, its keys, projections, rebuilds, short IDs, import and export are built, and
 [the event log](../../architecture/event-log.md) describes them. This design covers what changes.
@@ -64,7 +64,7 @@ const dropped = await tx.dropWords(page); // → 1, how many events lost their w
 ```
 
 ```ts
-// The kernel module. tx.forget is built, and also takes a call as kernel-actions.md says.
+// The kernel module. tx.forget is built, and also takes an action as kernel-actions.md says.
 interface WriteTx<S extends Scope> {
   // …existing members
   // Erases the words of the subject's own events. Not a forget: results, copies and quotes stay, no
@@ -123,21 +123,24 @@ await tx.append({
 });
 
 // A quote that lives only as long as the result: the same, with the role 'quotes'.
-// A forget of the action, or of anything the action read, takes both.
+// A forget of the action, or of an item that the action opened, takes both.
 ```
 
 ## Constraints
 
 ### What a forget reaches
 
-- A forget walks from the subject to everything that copies it, quotes it, or was copied from it,
-  and to the result of each action that drew on it. It goes on from each of those to the end.
+- A forget takes the item, everything that copies it, quotes it or was copied from it, and the
+  result of each action that opened one of those. It also takes the copies and quotes of those
+  results, and stops there. A copy of a copy counts as a copy.
+- It never goes on to an action that only read one of those results or their copies, so one forget
+  can't empty the rest of nixie.
 - The walk passes through an event whose words are already gone, whatever took them.
 - The walk goes on from a subject only when every event of that subject is reached or already
   erased. A copy of a subject that keeps other events may copy only those, so it stays.
 - A damaged record that the walk reaches is erased like any other.
-- A send of each action that the walk reaches, or that read a reached subject, ends as
-  [sends](sends.md) says, and its question is withdrawn. An attempt under way runs to its end.
+- A send of each action whose result the forget takes ends as [sends](sends.md) says, and its
+  question is withdrawn. An attempt under way runs to its end.
 - What such a send was to say is erased in the write that ends the send, or at once when it had
   already ended. Today it stays readable, because the walk doesn't follow the link from a send to
   its action.
@@ -229,27 +232,29 @@ A drop behaves as a forget does here, except that it cuts off no work.
 - Words the model wrote itself, such as a summary, and what a model provider or a website holds.
 - Exports and backups made earlier, until newer ones replace them. A sign-in's old token stays there
   too after a renewal.
+- The result of an action that read only another action's result, or a copy of it. You can forget
+  that action by itself.
 - A copy whose link a damaged record hid. The answer then has `mayLeaveQuotes`, and nixie says so.
 
 ## Contracts shared with other pieces
 
-| Contract                                        | Owner                              | Who uses it                                                                                                      |
-| ----------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `tx.forget` of a call in the feature's own work | [actions](kernel-actions.md)       | the conversation and tasks                                                                                       |
-| `tx.dropWords`, `wakesOn.forgets`               | the kernel                         | the web feature, secrets and backup                                                                              |
-| `readLastForgetSeq`                             | the kernel                         | backup compares it with the position a set was copied at. A page compares it after any feature's forget          |
-| `step.forgotten(sinceSeq)`                      | [threads](threads-and-triggers.md) | a call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                        |
-| `describeForget(subject, read)`                 | [the web client](web-client.md)    | gives the lines to show, and `forget: { operation, input }` when another call must run in place of the plain one |
-| A send that a forget reaches                    | [sends](sends.md)                  | says what happens to one that is out, or may have gone                                                           |
+| Contract                                           | Owner                              | Who uses it                                                                                                        |
+| -------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `tx.forget` of an action in the feature's own work | [actions](kernel-actions.md)       | the conversation and tasks                                                                                         |
+| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                         | the web feature, secrets and backup                                                                                |
+| `readLastForgetSeq`                                | the kernel                         | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
+| `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md) | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
+| `describeForget(subject, read)`                    | [the web client](web-client.md)    | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
+| A send that a forget reaches                       | [sends](sends.md)                  | says what happens to one that is out, or may have gone                                                             |
 
 **A file that a code run made.** The file's event copies the code run. A forget of the code run
 takes the file too, and a forget of the file alone leaves the code run and its result. So
-`describeForget` answers with the call that forgets the code run.
+`describeForget` answers with the action that forgets the code run.
 
 ## Decisions
 
-- **A forget is narrow.** It follows recorded links, and never chases words the model wrote.
-  [0072](../../decisions/0072-forget-is-narrow.md)
+- **A forget is narrow.** It takes an item, its copies and the results that opened it, by recorded
+  links. It never chases words the model wrote. [0072](../../decisions/0072-forget-is-narrow.md)
 - **The kernel mints short IDs, one per subject for all of nixie.**
   [0074](../../decisions/0074-short-ids-are-global.md)
 
@@ -283,9 +288,10 @@ takes the file too, and a forget of the file alone leaves the code run and its r
    projection does nothing in `forget`, so by reading, the rebuilt row is missing. Write the row
    from `clear`.
 2. Add the reason: the column and its migration, the reads, the envelope and the export.
-3. Make the forget one walk that follows quotes and passes through what is gone. Add `dropWords`,
-   and the refusals of `kernel.forget`. Erase what a forgotten send was to say. Move the renewal of
-   secrets to `dropWords`.
+3. Make the forget one walk that follows quotes and passes through what is gone. Keep today's stop:
+   it finds the actions that opened the item and its copies once, and never the readers of a result.
+   Add `dropWords`, and the refusals of `kernel.forget`. Erase what a forgotten send was to say.
+   Move the renewal of secrets to `dropWords`.
 4. Add `readLastForgetSeq` and `wakesOn.forgets`.
 5. Let a forget pass a broken or missing feature, with `needsRebuild` and `clear`. Reverse the tests
    that expect a refusal when a projection is missing.
@@ -299,6 +305,7 @@ Write each test before the step it belongs to. The last one passes on today's co
 - `it rebuilds the same send row after a queued send is forgotten`
 - `it erases a message that only quotes a result drawn from the forgotten page`
 - `it erases a copy of a copy`
+- `it keeps the result of an action that read only another action's result`
 - `it erases what an ended send was to say when its action is forgotten`
 - `it finishes a forget when a projection throws, and starts with a damaged record beside it`
 - `it asks nothing after a restore about a mail that a forget dropped`
@@ -308,6 +315,7 @@ Write each test before the step it belongs to. The last one passes on today's co
 
 - [ ] Forget a page: a message that only quotes a result drawn from it is gone, and so is a copy of
       a copy, and a copy whose middle link was dropped or expired.
+- [ ] Forget a page: the result of an action that read only another action's result stays.
 - [ ] Drop a page, then forget it: the result that read it stays, then goes. The export says
       `dropped`, then `forget`. At each step the page's row is the same live and rebuilt.
 - [ ] A second forget writes no event and wakes no worker.

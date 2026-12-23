@@ -5,10 +5,10 @@
   [0079](../../decisions/0079-a-restored-store-starts-held.md)
 - **Read with:** [the browser lock](browser-lock.md), the rest of the same service
 
-Today anyone who holds a signed-in browser can give nixie more freedom, such as a rule that always
-allows sending mail. With this design, that takes a passkey tap, and one tap covers the next ten
-minutes. You can also lock a browser, sign a wall screen in as an actor of its own, and get back in
-with a code from the host after you lose every passkey.
+As v2 is built today, anyone who holds a signed-in browser can give nixie more freedom, such as a
+rule that always allows sending mail. With this design, that takes a passkey tap, and one tap covers
+the next ten minutes. You can also lock a browser, sign a wall screen in as an actor of its own, and
+get back in with a code from the host after you lose every passkey.
 
 Devices is a core service, like files. It owns sessions, sign-in codes, passkeys, the check of a
 tap, the window after a tap, and the lock. The web server calls it and keeps none of it. Sign-in
@@ -36,10 +36,10 @@ flowchart LR
 | -------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept, built | v2 has its tests                                                                                                                 |
 | The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept        | `it starts a device session from a code`                                                                                         |
-| nixie logs a code when it starts with nobody signed in                                                   | changed     | You ask the host for one, so no code sits in a log                                                                               |
+| Makes a code at the start when nobody is signed in                                                       | changed     | You ask the host for one                                                                                                         |
 | A session ends after 30 idle days, or when you sign it out                                               | kept        | `it refuses a session unused for more than 30 days`                                                                              |
 | Only a screen stays signed in because something is open                                                  | kept        | `it leaves the last seen time of a full session alone while its page and device streams are open`                                |
-| A session made from another's code outlives it                                                           | changed     | Signing a browser out ends those too, so a stolen browser can't leave a second one behind                                        |
+| Signs one browser out at a time                                                                          | changed     | Signing a browser out also ends each session made from its codes                                                                 |
 | A renamed browser puts its new name on the next message, and leaves older ones                           | kept        | `it puts a renamed label on the next message, and leaves the message before it as it was`                                        |
 | A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept        | `it writes one refusal an hour for every token nixie never issued`                                                               |
 | A token listed in the settings reads the conversation and tasks, and nothing else                        | kept        | `it writes no identity row and no refusal for a read-only token`                                                                 |

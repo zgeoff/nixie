@@ -72,18 +72,18 @@ const kit = defineFeature<CodingTables>()({
 });
 ```
 
-| Operation                                     | Impact and send                                                                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `coding.connect`                              | widens access, with the service's origin as its contact and no send                                                    |
-| `coding.start`                                | stays inside nixie: it opens the work and its thread, so the ID exists at once                                         |
-| `coding.spawn`                                | the thread's first step. Its destination is the target, or the session it joins. `with-key` for 23 hours, with a probe |
-| `coding.steer`                                | reaches the session. `never` repeated, so nixie asks you about an unknown outcome                                      |
-| `coding.ask`                                  | reaches the session. `with-key`                                                                                        |
-| `coding.stop`                                 | stays inside nixie: it ends the work, lifts its pause and marks the session to be released                             |
-| `coding.release`                              | stops a session nixie started, or unbinds one it joined. Goes out during a pause too                                   |
-| `coding.pause`, `coding.resume`               | hold and release the session's subject, so new input waits                                                             |
-| `coding.sessions`, `coding.read`              | reads that reach the service. `recordsUse` lets them give each session its short ID                                    |
-| `coding.notes`, `coding.list`, `coding.watch` | stay inside nixie                                                                                                      |
+| Operation                                     | Impact and send                                                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `coding.connect`                              | widens access, with the service's origin as its contact and no send                                                             |
+| `coding.start`                                | stays inside nixie: it opens the work and its thread, so the ID exists at once                                                  |
+| `coding.spawn`                                | the thread's first step. Its destination is the target, or the session it joins. `with-key` for 23 hours, with a probe          |
+| `coding.steer`                                | reaches the session. `never` repeated, so nixie asks you about an unknown outcome                                               |
+| `coding.ask`                                  | reaches the session. `with-key`                                                                                                 |
+| `coding.stop`                                 | stays inside nixie: it ends the work, lifts its pause and marks the session to be released                                      |
+| `coding.release`                              | stops a session nixie started, or unbinds one it joined. Its send sets `runsWhileHeld: true`, so it goes out during a pause too |
+| `coding.pause`, `coding.resume`               | hold and release the session's subject, so new input waits                                                                      |
+| `coding.sessions`, `coding.read`              | reads that reach the service. `recordsUse` lets them give each session its short ID                                             |
+| `coding.notes`, `coding.list`, `coding.watch` | stay inside nixie                                                                                                               |
 
 Each send names the service's origin in `contacts`, and names the session in `uses`, so a hold on
 the session holds it. The rule for reads covers `coding.read` and `coding.sessions`. Input to a
@@ -162,6 +162,10 @@ for (const session of await context.read(readDueSessions)) {
 
 It gives no cause, because an action whose cause was stopped is refused. A failed try makes the next
 one due under a new key.
+
+The question before a stop reads `kernel.activity({ about, state: 'open' })`. It says which sends
+the stop cancels, and which run to their end. On a session's page, an unsent message names the
+`operation` that posts it, and is `about` that piece of work.
 
 **Prompt words.** `coding.steer` says to use it to change course or to answer a session that waits,
 and `coding.ask` to ask something without changing the work, with the answer to come as an event.

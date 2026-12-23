@@ -60,6 +60,8 @@ const notifications = createNotifications({
   hasLock: signedIn.hasLock, // locked now, or locks by itself
   readLastShownAtMs: live.readLastShownAtMs, // of any session
   isBusy: calls.isCallLive,
+  isRinging: calls.isRinging,
+  onRung: calls.noteRung,
 });
 // createDevices gets notifications.handleSessionEnd under onSessionEnd
 
@@ -79,7 +81,9 @@ interface WaitingItem {
 ```
 
 `readWaitingCards` leaves out a card that is put off, gives its return as `nextAtMs`, and leaves out
-a question about `notifications.push` itself, so a rule that asks about pushes can't start a loop.
+a question about `notifications.push` itself, so a rule that asks about pushes can't start a loop. A
+card's level comes from `detail.answerTakes`: `'none'` is silent, and anything else alerts. A send
+whose outcome is unknown is urgent.
 
 ```ts
 await you.act('notifications.turn-on', { endpoint, keys }); // for the session that asks

@@ -22,7 +22,9 @@ it writes, and hears when somebody taps one.
 | A page can use one exact version of an npm package, checked against its hash                                                                                                                                                                                                          | Kept                                                                                                 |
 | The assistant learns how many views got new inputs, and how many listen for them. It can also message the mounted views, up to 16 KiB, which never waits for an absent one                                                                                                            | Kept                                                                                                 |
 | Widget files live in a private project                                                                                                                                                                                                                                                | Changed: the feature keeps its files and versions itself, because a feature never depends on another |
-| Removing a device ends its screen. A screen whose session lapsed stays in the list with its layouts until you remove it                                                                                                                                                               | Kept                                                                                                 |
+| Removing a device ends its screen                                                                                                                                                                                                                                                     | Kept                                                                                                 |
+| A screen whose session lapsed stays in the list, with its layouts, until you remove it                                                                                                                                                                                                | Kept. `handleSessionEnd` drops them for `signed-out` alone                                           |
+| The screen's own page loads nixie's files alone and talks to nixie alone                                                                                                                                                                                                              | Kept                                                                                                 |
 | A screen counts as online for 60 seconds after its connection drops. A page keeps its address while it is shown, so a reconnect reloads nothing. A screen reads only the pictures it shows now. The tabs of one browser share one view, and a screen that shows something stays awake | Kept                                                                                                 |
 | A show for a screen that is offline waits, and its minutes start when the screen is back. A layout change is refused while the screen is offline or off                                                                                                                               | Kept                                                                                                 |
 | Only the screen turns itself on or off                                                                                                                                                                                                                                                | Kept                                                                                                 |
@@ -45,7 +47,7 @@ createDevices({
     { name: 'app', actor: actors.owner, hasFeed: true },
     { name: 'screen', actor: actors.screen, staysWhileOpen: true }, // no feed of the log
   ],
-  onSessionEnd: [screens.handleSessionEnd],
+  onSessionEnd: [screens.handleSessionEnd], // (wired, sessionID, how). Only 'signed-out' drops layouts
   // …
 });
 
@@ -125,7 +127,9 @@ kit.worker({
 
 - **Placing a page.** `set-layout`, `show`, `place` and `publish` name in `contacts` the origin of
   each address that the pages fetch, all `https`, and scan each address. New content is a new
-  action, so an old approval never covers it.
+  action, so an old approval never covers it. That action covers the page's fetches only when you
+  placed the page or approved it. When a rule placed it, the rules judge each fetch, and an ask
+  counts as a no.
 - **Telling a page.** New inputs and messages go out by a send to the open connections, with
   `contacts: []`. Its answer counts the views that got them.
 - **Triggers.** `screens.tapped` matches a widget instance, and `screens.changed` matches a screen

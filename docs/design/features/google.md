@@ -14,6 +14,7 @@ own mailbox is a separate feature, [mail](mail.md).
 | Adding an account takes a passkey tap when Google sends you back. Signing in again to a known account takes none                                                  | Changed | A tap approves an action, and the return from Google isn't one. The tap approves `google.connect` before you leave, and covers that one sign-in |
 | Signing in again keeps the account's ID, and is refused for a different Google account                                                                            | Kept    |                                                                                                                                                 |
 | You can grant only some permissions, and each tool needs only its own. A daily check brings a tool back once its API is on again                                  | Kept    |                                                                                                                                                 |
+| Once a day, at a fixed time, nixie tries each permission again and clears one that works. A server or quota error changes nothing                                 | Kept    |                                                                                                                                                 |
 | The assistant is told when an account breaks and again 2 days later, when a grant is within 3 days of its end, and when an account is turned off or on            | Kept    | The 2 days are an option                                                                                                                        |
 | When an account works again, it hears which calls failed and which task runs went without it                                                                      | Kept    |                                                                                                                                                 |
 | `connection.list` lists the accounts, their services and their state                                                                                              | Kept    | `google.list-accounts`                                                                                                                          |
@@ -161,7 +162,9 @@ without a request of their own:
   they are tried again. A move to trash has no probe. An event's guests are destinations, so its
   attempt reads them again and compares, as a reply does.
 - **A refusal that names a time** passes it on as `retryAfterMs`, and nixie waits at least that
-  long.
+  long. The poll waits it out for that account alone. When every account waits, the round throws an
+  error that carries the shortest `retryAfterMs`, and the next round waits at least that long.
+- **A release without the feature:** its queued sends wait at the step they are at.
 
 ```ts
 // Which account, when the call names none: those on, with the scope, inside what the caller is held to

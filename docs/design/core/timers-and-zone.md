@@ -95,6 +95,9 @@ await kit.uses.times.readPassed(wired, { sinceMs });
 const time = createTime({ readZone });
 await time.readPassed(wired, { waitID, sinceMs }); // → [{ dueAtMs, cameAtMs, missed, reason }]
 type PassReason = 'too-late' | 'catch-up-off' | 'outside-hours';
+
+// What onDue answers. wait: whoever would hear the time still works, so the time stays due.
+type DueResult = /* …existing */ { kind: 'wait' };
 ```
 
 ### One schedule type
@@ -163,6 +166,11 @@ Due times:
   wait's timer. A resume brings the waiting times at once, and a waiting time keeps no worker busy.
 - A repeat that comes more than half its interval late passes, after downtime and after a pause. A
   single time, and a time you moved, come however late.
+- A repeat that comes while its last run still works waits for that run to end. nixie then applies
+  the rules for a late time, so it starts, or passes with a reason. Several times that come
+  meanwhile make one run.
+- A time that waits counts no failed try. The worker looks at it again each minute, and after a
+  restart.
 - A time that passes keeps why, in clear. `readPassed` gives it to the feature that set it, and
   gives those that came late too. A time is late when it came as a catch-up, after downtime or a
   pause.
@@ -203,17 +211,6 @@ Words:
 | The hourly look of `conversation.quiet` at the zone, also when it finds no next time | the conversation                                       | nobody else                                                                                                    |
 | The zone on each message                                                             | the web client sends it, and the conversation keeps it | `readZone`                                                                                                     |
 
-## What the features asked for
-
-| Asked                                           | Answer                                                                                                                            |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| A schedule type to use in a feature's own input | Provided as `scheduleSchema`. The least gap stays with `checkSchedule`                                                            |
-| A schedule in words                             | Provided as `formatTiming`, which takes a single time too                                                                         |
-| Your zone from your device                      | Provided as `readZone` on threads                                                                                                 |
-| A reminder that comes during a pause            | Refused. v1 holds it until you resume. A feature that must act in a pause, such as one that ends a ring, uses a worker of its own |
-| Times that came late or were skipped            | Provided as `readPassed`                                                                                                          |
-| Skip, postpone and the next times               | Built                                                                                                                             |
-
 ## Designer's calls and assumptions
 
 - **Threads reads your zone.** It holds your messages to every thread. The conversation holds only
@@ -233,6 +230,8 @@ Words:
 - **`time.now` can answer in a newer zone than the step that asks.** Its answer carries the offset.
 - **The timers and the transcript keep a zone's name in the clear,** and a forget of the message
   leaves it.
+- **After you skip or move a time and change zone on the same day, an earlier time that day can be
+  passed over,** and nothing reports it. v1 does the same.
 - **An import brings no zone.** The home zone holds until your first message.
 
 ## Builder decides
@@ -243,12 +242,10 @@ Words:
 
 ## Out of scope
 
-- What a task does when its time comes while it still works: tasks.
+- How a task says that it still works: [threads and triggers](./threads-and-triggers.md).
 - Quiet hours for notifications and calls: their own designs.
-
-## Open questions
-
-None.
+- A reminder that comes during a pause. v1 holds it until you resume, and so does v2. A feature that
+  must act in a pause uses a worker of its own.
 
 ## Build order
 
@@ -270,6 +267,8 @@ with `too-late`; `readZone` that throws stops no due time.
 - [ ] In a pause of all of nixie no time comes, but for a task that you resumed alone. In a pause of
       the conversation alone, a reminder does.
 - [ ] The same schedule set on two days keeps its skip and its start date.
+- [ ] A repeat that comes while its task works starts when the run ends within half the interval,
+      and passes as `too-late` after that. It never starts beside the first.
 - [ ] Nothing in the standard distribution takes a zone as a string but `homeZone`.
 - [ ] `time.now` says whether its zone came from your message or the settings.
 - [ ] Each v1 test named under Behaviours passes on v2.

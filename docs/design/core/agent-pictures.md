@@ -53,7 +53,7 @@ because only it has the input's block ID.
 // Can you answer this?
 //
 // <pasted id="b7f2">Reply by Friday</pasted id="b7f2">
-// <dropped-image id="b7f2-1" n="1" file="file_8k2m"/>     the picture follows its marker
+// <dropped-image id="b7f2-1" n="1" file="fle_8k2m"/>     the picture follows its marker
 // </owner-message>
 ```
 
@@ -74,10 +74,10 @@ type FileRef = { fileID: string; region?: PictureRegion };
 ```
 
 ```text
-<dropped-image id="b7f2-1" n="1" file="file_8k2m"/>
-<dropped-audio id="b7f2-2" n="1" file="file_3qxd" name="voice note.m4a" duration="0:41"/>
-<dropped-file id="b7f2-3" n="1" file="file_9tw4" name="plan.pdf" type="application/pdf" bytes="48211"/>
-<tool-image id="c08d-t1" file="file_2mvn"/>     beside a result, where the picture doesn't go
+<dropped-image id="b7f2-1" n="1" file="fle_8k2m"/>
+<dropped-audio id="b7f2-2" n="1" file="fle_3q7d" name="voice note.m4a" duration="0:41"/>
+<dropped-file id="b7f2-3" n="1" file="fle_9t4w" name="plan.pdf" type="application/pdf" bytes="48211"/>
+<tool-image id="c08d-t1" file="fle_2m5n"/>     beside a result, where the picture doesn't go
 ```
 
 ### Pictures in a request
@@ -102,6 +102,7 @@ interface ModelPicture {
 interface AgentOptions<Profile> {
   // …existing fields
   files?: ThreadFiles; // left out, the model sees markers alone
+  pictureLimits?: Readonly<Record<string, { count: number; bytes: number }>>; // by kind of thread
 }
 
 // The agent declares what it needs, and the files service fits it.
@@ -156,6 +157,8 @@ still name the file to look at it again.
 - The model never gets a recording's bytes, or a picture of any type but the four.
 - A picture that reads as missing, damaged, unreadable or too big leaves its marker, with
   `shown="no"` and the reason.
+- The picture limit is the smaller of the model's and the thread's. The distribution can set a count
+  and a size for each kind of thread, such as a lower one for tasks.
 - A picture counts by its recorded size, in base64. Which ones go follows from the records and the
   limit alone, so a later request leaves out the same ones as the request before it.
 - Past the limit, the newest records that fit half of it stay, whole. A record is never split.
@@ -180,16 +183,6 @@ still name the file to look at it again.
 | `ChosenModel.pictures`                                    | model providers            | agent                                  |
 | `PastedSpan`, words that were heard                       | [threads](thread-steps.md) | agent                                  |
 
-## What each need got
-
-| Need                                 | Answer                                                                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Pasted parts marked for the model    | Provided as asked                                                                                                         |
-| Files and pictures on a message      | Provided differently: `files` marks every one, with no flag for a dropped file, and `pictures` holds what a feature shows |
-| A picture in a tool's result, scaled | Provided, with `readPicture` from files                                                                                   |
-| A reply cut short on a call          | Provided as `isCutShort`                                                                                                  |
-| Words heard on a call                | Provided as `isSpoken`                                                                                                    |
-
 ## Decisions
 
 - **One harness on the event log.** It builds each request from the records alone.
@@ -209,10 +202,6 @@ still name the file to look at it again.
 ## Builder decides
 
 - The wording of the notices, starting from v1's.
-
-## Open questions
-
-None.
 
 ## Out of scope
 
@@ -235,4 +224,6 @@ turn goes on; the same records leave out the same pictures after a restart.
 - [ ] A forget of the picture while a request is out keeps no answer about it.
 - [ ] A message whose own pictures pass the limit is refused once, and the next message is answered.
 - [ ] Every attached file has a marker, and the model never gets a recording's bytes.
+- [ ] A request at the picture limit fits the memory of its sandbox, measured at its peak on each
+      provider's adapter. The adapter keeps no copy of a picture after it has written the request.
 - [ ] Each v1 test named under Behaviours passes on v2.

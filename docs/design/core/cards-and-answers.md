@@ -47,7 +47,7 @@ answer happens there.
 | Takes a tap to send an always-ask action again, and none for "it happened"                              | kept, not built       | `#approvals.answerUnknownOutcome asks for a passkey to retry an always-ask action`, `#approvals.answerUnknownOutcome lets it happened through without a passkey` |
 | Leaves a private note closed until you press, and lets the assistant see when you opened it             | kept, for any feature | `it hides a private note and every link to it until Show private is on`, `it shows ownerOpenedAt on a private note only`                                         |
 
-Counting a call in activity after its words were forgotten is built, and new in v2.
+Counting an action in activity after its words were forgotten is built, and new in v2.
 
 ## Contracts
 
@@ -204,7 +204,7 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
 - The edits and the edited input commit with the claim, before `prepare`. An action that then fails,
   or that a rule denies in the commit, still shows the input you approved.
 - When a rule denies an answer before the claim, the edits aren't kept and the card stays open.
-- The kernel cuts known secrets out of a value before a caller reads it.
+- The kernel scrubs known secrets from a value before a caller reads it.
 - An edit goes when the input goes: with a forget of the action, or of anything the card was drawn
   from. The result then has no `edits`.
 - An action with a secret in its input can't wait on a card, so an edit never holds one.
@@ -216,7 +216,7 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
   `stale` answer, `tx.readOpenQuestions`, activity, the search and a late notice, while the card
   waits and after it ends.
 - The input and the card of an action with a private line go to you alone, with `showPrivate`.
-  Whoever asked has what its own call returned.
+  Whoever asked has what its own request returned.
 - `kernel.answer` marks its own input private when an edit names a private line, or a line it can't
   find.
 - A private line's edit starts at an argument that `content` lists, or the card fails to draw. A
@@ -243,7 +243,7 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
   again. A restore drops every held answer, so nixie asks again.
 - A rejection records who rejected, the note and the time, and no edits. Whoever asked reads the
   note.
-- A call that you rejected isn't asked again in the same stretch of work. Its result names the
+- An action that you rejected isn't asked again in the same stretch of work. Its result names the
   earlier card.
 
 ### Telling the rules
@@ -290,20 +290,6 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
 | The reason and the probes of an unknown outcome | [sends](sends.md)                       | its card                                                                                                               |
 | What a card says of a place                     | [outside access](outside-access.md)     | every card                                                                                                             |
 
-## What other pieces asked for
-
-| Need                                                                 | Answer                                                                                                |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| A private line on a card                                             | Provided on every kind of line                                                                        |
-| `showPrivate` on `kernel.result`                                     | Provided. It also returns the open card's lines, so private words never reach a page before you press |
-| A record that you opened private words, which the assistant can read | Provided as `readPrivateOpenedAtMs`                                                                   |
-| One record of what you changed                                       | Provided on the result and on `tx.action`, in place of three forms                                    |
-| Open cards by what they use                                          | Provided on `readOpenQuestions`                                                                       |
-| Every waiting card with its return time, and whether a thread waits  | Provided as `readWaitingQuestions`                                                                    |
-| Each answer, to suggest a rule                                       | Provided as `onAnswered`, for a rejection too. A held approval fires when it runs                     |
-| One answer for several cards                                         | Refused. The page sends several, so each stands apart                                                 |
-| Asking again when a connected tool changed after your approval       | Refused here. The attempt compares the form that you approved, and refuses                            |
-
 ## Designer's calls and assumptions
 
 - **The assistant reads your new words, and not that you opened a card's public lines.** Turned
@@ -336,6 +322,9 @@ the answer at the time you gave it, the claim commits, `onAnswered` fires once, 
 
 - How a card looks: the [rules sketch](../features/rules.md).
 - A question that a send raises, and its answers: [sends](sends.md).
+- One answer for several cards. The page sends several, so each stands apart.
+- Asking again when a connected tool changed after your approval. The attempt compares the form that
+  you approved, and refuses.
 
 ## Build order
 

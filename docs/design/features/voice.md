@@ -88,6 +88,8 @@ export const isListening = kit.readPort(readHasListener);
 The feature stores no words of its own. The action's record holds the question and the answer, and
 forgetting the file erases both, because the file is among the result's sources.
 
+- `apply` makes the charge through `paid`. The action stays a read, because `paid` names the events
+  that it writes.
 - After a crash the kernel doesn't ask the listener again, because a second request costs money. The
   action fails, says that the file may have been heard and keeps its charge. The assistant may ask
   again.

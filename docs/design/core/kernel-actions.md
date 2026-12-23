@@ -6,8 +6,8 @@
 - **Read with:** [cards and answers](cards-and-answers.md), which owns what you see and press, and
   [sends](sends.md), which owns everything after an action leaves nixie
 
-Everything nixie does is an action: a call to one operation, judged by the rules and recorded. The
-path from a call to its result is built, and
+Everything nixie does is an action: one run of an operation, judged by the rules and recorded. The
+path from the request to its result is built, and
 [features and operations](../../architecture/features.md) describes it. This design adds what the
 other pieces need from it: a press that can be made again with a tap, what a feature may learn about
 its caller, tools that hide until they are of use, reads that record their own use, and what the
@@ -17,7 +17,7 @@ kernel offers before a host starts and while it stops.
 
 ```mermaid
 flowchart LR
-  call --> check
+  request --> check
   check --> rules
   rules -->|allow| prepare
   rules -->|ask| card[a card, then your answer]
@@ -33,9 +33,9 @@ flowchart LR
 | What v1 does                                                                                                              | v2              | v1 test to carry across, or the reason for a change                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | A press refused for want of a passkey can be made again under the same ID                                                 | kept, not built | v1 has no test. The first test below is it                                                                                                |
-| Runs an approved call once, with the version you approved                                                                 | kept, built     | `it runs the approved call once, with the step run, the sequence of the stored call and the approval`                                     |
-| Returns the open card when the same work asks for the same thing again, and joins an approved action that hasn't finished | changed         | Each call is its own action, as record 0068 says. The tools tell the assistant what already waits                                         |
-| Lets the assistant ask to forget a call of its own thread                                                                 | kept            | `it takes the ID that an owner message, a reply and a log.read entry show as a record to remove`. `tx.forget` takes such an action, below |
+| Runs an approved action once, with the version you approved                                                               | kept, built     | `it runs the approved call once, with the step run, the sequence of the stored call and the approval`                                     |
+| Returns the open card when the same work asks for the same thing again, and joins an approved action that hasn't finished | changed         | Each request is its own action, as record 0068 says. The tools tell the assistant what already waits                                      |
+| Lets the assistant ask to forget an action of its own thread                                                              | kept            | `it takes the ID that an owner message, a reply and a log.read entry show as a record to remove`. `tx.forget` takes such an action, below |
 | Lets the assistant read back the earlier tool results of its own thread, paged and searched                               | kept            | The [agent](agent-asks-and-reads.md) owns the read. The kernel keeps the results                                                          |
 | Gives a step under way 30 seconds when nixie stops                                                                        | kept, not built | The builder writes one, on the manual clock                                                                                               |
 | "Always allow" for a command covers its first words, and for a screen act the host alone                                  | kept, not built | An operation says how each argument is pinned. [Rules](rules.md) holds the tests                                                          |
@@ -46,7 +46,7 @@ flowchart LR
 
 ```ts
 type Ruling = /* …existing kinds */ { kind: 'deny'; reason: RulingReason; canRetry?: true };
-// canRetry: better evidence may let the same call through, so it uses up no key
+// canRetry: better evidence may let the same request through, so it uses up no key
 
 type ActionResult = /* …existing kinds */ {
   kind: 'denied';
@@ -78,14 +78,14 @@ const text = tx.action.holds('notebook.read', [note]) ? await notes.readText(tx.
 interface ActionOrigin {
   // …existing fields: actor, cause
   onlyUses: readonly UseLimit[]; // such as the one account a task is held to
-  // Whether the caller can call the operation now, on each of the things when any are named.
+  // Whether the caller may run the operation now, on each of the things when any are named.
   holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
 // check, impact, prepare and apply all get it as tx.action.
 interface UntypedCapability {
   // …existing members
-  origin: ActionOrigin; // for a service that calls a port in the caller's name
+  origin: ActionOrigin; // for a service that uses a port in the caller's name
 }
 ```
 
@@ -130,7 +130,7 @@ interface Listing {
 }
 
 interface WriteTx<S extends Scope> {
-  // Also takes a call: an action whose cause names a subject of this feature's own, or one in the
+  // Also takes an action: one whose cause names a subject of this feature's own, or one in the
   // cause of the action that forgets.
   forget: (subject: OwnSubject<S> | { type: 'kernel.action'; id: string }) => Promise<ForgetResult>;
 }
@@ -199,8 +199,8 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### Keys
 
-- The kernel records an action denied with `canRetry`, and keeps no key for it. The same call under
-  the same key is then judged anew. `findAction` answers null for it.
+- The kernel records an action denied with `canRetry`, and keeps no key for it. The same request
+  under the same key is then judged anew. `findAction` answers null for it.
 - `kernel.answer` that ends as `not-run` around such a deny gives its own key back, in the write
   that settles it. The event says so in clear, so a rebuilt table is the same.
 - Activity leaves such a deny out, as it leaves out a routine read.
@@ -209,8 +209,9 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### Who is asking
 
-- `holds` answers for the capability that made the call: its operations, and its limits on what they
-  may use. A question keeps both, so an action that runs after your answer gets the same reply.
+- `holds` answers for the capability that asked for the action: its operations, and its limits on
+  what they may use. A question keeps both, so an action that runs after your answer gets the same
+  reply.
 - Narrowing a thread later doesn't change what a waiting action holds. The rules still judge it.
 - `holds` is false for an operation that has gone, and for a question of an older store that kept no
   operations.
@@ -219,6 +220,8 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### Reads that record their own use
 
+- `impact` runs at every check of an action, so keep it cheap. Keeping one action takes about 15 ms
+  in memory, and 19 to 20 ms on disk on a quiet machine. The target is 20 ms.
 - An action whose impact says that it changes nothing may append only the kinds in `recordsUse`, and
   only of its own feature or, for `kernel.result`, of the kernel. Any other event fails it, as
   today.
@@ -229,8 +232,8 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 
 ### Offered operations
 
-- `isOffered` hides an operation from `listOffered` alone. A call by name still runs its check and
-  the rules. When `isOffered` throws, the operation shows.
+- `isOffered` hides an operation from `listOffered` alone. A request for it by name still runs its
+  check and the rules. When `isOffered` throws, the operation shows.
 - `findAction` answers for an operation that a release removed or that a feature took away. Today it
   does so only while some feature brings operations of others.
 - The kernel's own operations carry no word for a model about a thread or a task, and no `toolName`.
@@ -263,9 +266,9 @@ card.
 | ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | a forget of the action   | ends as failed, and keeps nothing                                             | cut off once, and ends as failed                                        |
 | a stop of the work       | ends as `revoked`                                                             | runs to its end, then `revoked`, and `apply` never starts               |
-| a pause                  | a call inside nixie runs, and a send waits                                    | goes on, and its send waits                                             |
+| a pause                  | an action inside nixie runs, and a send waits                                 | goes on, and its send waits                                             |
 | a stop of nixie          | isn't claimed                                                                 | has `graceMs`, then ends as a crash would                               |
-| a crash or restart       | A call that didn't commit never happened, and its key finds nothing           | ends as failed, says that part of it may have run, and never runs again |
+| a crash or restart       | An action that didn't commit never happened, and its key finds nothing        | ends as failed, says that part of it may have run, and never runs again |
 | a silent outside service | nothing to wait for                                                           | `prepare` reaches nothing outside, so it can't wait on one              |
 | the same request twice   | One action under one key. A second waits for the first, then reads its result | the same                                                                |
 | an older store           | A deny stored under a key keeps it. The next press has a new ID               | can't be there                                                          |
@@ -273,34 +276,19 @@ card.
 
 ## Contracts shared with other pieces
 
-| Contract                                                      | Owner                                                                    | Who uses it                                                                              |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `canRetry`, `PolicyInput.answers`, the answer check's `cause` | the kernel                                                               | [rules](rules.md) set and read them. The web server words `canRetry` as a call for a tap |
-| `ActionOrigin` and `capability.origin`                        | the kernel                                                               | the agent and threads, when they call a feature's port for a thread                      |
-| `readInstalled`, `pins`                                       | the kernel                                                               | rules                                                                                    |
-| `listOffered`, `group`, the words of the kernel's operations  | the kernel gives them, the assistant's tools word them                   | whatever shows tools to a model                                                          |
-| `createKernelPorts`                                           | the kernel                                                               | health, notifications, secrets                                                           |
-| `HealthCheck`, `PartReport`, `HealthPort`, `Log`              | the kernel declares them, as [health and logs](health-and-logs.md) shows | every package that gives a check                                                         |
-| `Host.restoredFrom`, `host.stop`                              | the kernel                                                               | the [distribution](distribution.md)                                                      |
-| `collectMarkedValues`                                         | the kernel                                                               | files, the agent, the assistant's tools                                                  |
-| `ForgetResult`, and what a forget follows                     | [events and forgetting](events-and-forgetting.md)                        | `tx.forget` of a call                                                                    |
-| `checkAttempt`, with the attempt's contacts                   | [outside access](outside-access.md)                                      | secrets and sandboxes                                                                    |
-| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, workers, rules                                                                   |
-
-## What other pieces asked for
-
-| Need                                                       | Answer                                                     |
-| ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `holds` and `onlyUses` for a feature                       | Provided as asked                                          |
-| Failures outside an action                                 | Provided as `ports.readStatus`                             |
-| A read that records its use                                | Provided as `recordsUse`                                   |
-| A tool hidden until it is of use, and a line about a group | Provided as asked                                          |
-| One activity record by its ID                              | Provided on `kernel.activity`                              |
-| The assistant's forget of a call in its own thread         | Provided on `tx.forget`. `kernel.forget` stays yours alone |
-| Which rule last decided something                          | Provided as `readLastCredited`                             |
-| What a stop would cancel                                   | Provided as `kernel.activity` with `state: 'open'`         |
-| A marked block for text from a model                       | Provided as `field.modelText()`                            |
-| A cost on a result                                         | Refused. The spending feature's port charges and settles   |
+| Contract                                                      | Owner                                                                    | Who uses it                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `canRetry`, `PolicyInput.answers`, the answer check's `cause` | the kernel                                                               | [rules](rules.md) set and read them. The web server words `canRetry` as a request for a tap |
+| `ActionOrigin` and `capability.origin`                        | the kernel                                                               | the agent and threads, when they use a feature's port for a thread                          |
+| `readInstalled`, `pins`                                       | the kernel                                                               | rules                                                                                       |
+| `listOffered`, `group`, the words of the kernel's operations  | the kernel gives them, the assistant's tools word them                   | whatever shows tools to a model                                                             |
+| `createKernelPorts`                                           | the kernel                                                               | health, notifications, secrets                                                              |
+| `HealthCheck`, `PartReport`, `HealthPort`, `Log`              | the kernel declares them, as [health and logs](health-and-logs.md) shows | every package that gives a check                                                            |
+| `Host.restoredFrom`, `host.stop`                              | the kernel                                                               | the [distribution](distribution.md)                                                         |
+| `collectMarkedValues`                                         | the kernel                                                               | files, the agent, the assistant's tools                                                     |
+| `ForgetResult`, and what a forget follows                     | [events and forgetting](events-and-forgetting.md)                        | `tx.forget` of an action                                                                    |
+| `checkAttempt`, with the attempt's contacts                   | [outside access](outside-access.md)                                      | secrets and sandboxes                                                                       |
+| `Status.refusedPlaces`, `reaches`, the `reach` check          | [background network](background-network.md)                              | health, workers, rules                                                                      |
 
 ## Designer's calls and assumptions
 
@@ -325,6 +313,7 @@ card.
 - What the rules decide: [rules](rules.md).
 - Attempts, probes and lanes: [sends](sends.md).
 - What a forget erases and what it leaves: [events and forgetting](events-and-forgetting.md).
+- A cost on a result. The spending feature's port charges and settles.
 
 ## Build order
 
@@ -347,7 +336,7 @@ The first three are the first tests to write.
 - The tables rebuilt from the log hold the same keys.
 - A step under way at a stop commits within `graceMs`, and nothing new starts.
 - `holds` gives the same reply before a card and after your answer, across a restart.
-- A read that appends a kind outside `recordsUse`, its own or that of the port it calls, fails and
+- A read that appends a kind outside `recordsUse`, its own or that of the port it uses, fails and
   leaves no event. A paid read charges once.
 - A queued, a running and a still working send of a task show in `kernel.activity` as open.
 - `findAction` answers for a removed operation in a distribution where nothing brings operations.

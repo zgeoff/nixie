@@ -47,8 +47,9 @@ The files service owns the facts, so it owns the list. Only you hold the operati
 
 ## Opening and saving
 
-The page calls `files.open`, then reads the bytes from the web route. A thumbnail is the same route
-with `?size=thumbnail`, a WebP of at most 512 pixels that nixie keeps nowhere.
+The page reads the bytes from the web route, `GET /rpc/files/<file>`, which checks the session. A
+thumbnail is the same route with `?size=thumbnail`, a WebP of at most 512 pixels that nixie keeps
+nowhere.
 
 ## Forgetting from the page
 
@@ -57,10 +58,16 @@ the feature that made the file what to forget, and says so first:
 
 ```ts
 // The code feature's web module, asked with the file's madeWith.
-describeForget: async (madeWith, read) => ({
-  lines: [{ sentence: 'This forgets the whole code run: its output and its 3 files.', items: [] }],
-  forget: { operation: 'kernel.forget', input: { subject: madeWith } },
-}),
+// describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>
+describeForget: async (subject, read) =>
+  subject.type === 'code.run'
+    ? {
+        lines: [
+          { sentence: 'This forgets the whole code run: its output and its 3 files.', items: [] },
+        ],
+        forget: { operation: 'kernel.forget', input: { subject } },
+      }
+    : null,
 ```
 
 - An upload is forgotten alone, and its message stays.
@@ -77,9 +84,9 @@ describeForget: async (madeWith, read) => ({
 The assistant has no tool for this list. It reaches a file by the ID it read in the thread, and
 `code.send-file` sends one to you.
 
-A tile says where its file came from and whether the assistant sent it to you. The code feature
-knows whether it was sent. The feature that runs the thread knows its name, such as a task's. Each
-module gives its own line through `describeFile`:
+A tile says where its file came from and whether the assistant sent it to you. The page asks every
+module's `describeFile` and shows each line. Tasks names the task whose thread the file is in, and
+code says that a code run sent it:
 
 ```ts
 describeFile: async (file, read) => ({ label: 'From the task “Seed order”', to: '/tasks/tsk_4f2a' }),

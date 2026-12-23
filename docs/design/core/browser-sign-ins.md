@@ -29,7 +29,7 @@ flowchart LR
 | Signs in to Google with a secret client, and to a tool server with none            | kept        | One shape does both. `it sends the code, the verifier of the consent URL, the secret and the registered redirect URI`                    |
 | Names the tool server on the code, renewal and revoke requests                     | kept        | v2 keeps no `resource` today                                                                                                             |
 | Finishes a Google sign-in once, for the session that started it, within 10 minutes | kept        | `it refuses a state that another device session started, and lets the right one finish`, `it works once for a state`                     |
-| Finds a tool server's sign-in by its state alone                                   | changed     | It is tied to the session too                                                                                                            |
+| Finishes a tool server's sign-in once                                              | kept        | Tied to the session that started it, as Google's is                                                                                      |
 | Refuses a return with another issuer, or with none                                 | kept        | Also for Google, unless the feature says that a provider names none                                                                      |
 | Reads the account from the ID token                                                | kept        | `it checks the issuer of an ID token before it reads the claims`                                                                         |
 | Refuses another account when you sign in again to one                              | kept        | `it answers ACCOUNT_MISMATCH for a consent again with another account, and keeps its token out`                                          |
@@ -199,8 +199,8 @@ type NewSignInEvents = {
   due.
 - A renewal that loses to a removal revokes the token that it just received, unless a kept sign-in
   shares its grant.
-- Each outside call names `coveredBy`: the action that connected the sign-in. When that action was
-  forgotten, the rules judge the place alone.
+- Each outside request names `coveredBy`: the action that connected the sign-in. When that action
+  was forgotten, the rules judge the place alone.
 
 ### Ending it
 
@@ -234,15 +234,6 @@ type NewSignInEvents = {
 | `openNetwork` for `secrets.sign-in`, `secrets.renew` and `secrets.revoke` | the kernel                              | secrets, in the name of the feature that holds the secret                         |
 | `onChanged`                                                               | secrets                                 | each feature, for its page and its notices                                        |
 
-## What other pieces asked for
-
-| Need                                            | Answer                                                                                                    |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| One browser sign-in for Google and tool servers | Provided as `signIns.use` and `begin`. `onEnded` becomes `onChanged`, which also says that it works again |
-| A sealed client secret                          | Provided on `client.secret`                                                                               |
-| The end date of a grant                         | Provided as `endsAtMs`. The feature warns, because it knows what stops                                    |
-| Word that a sign-in ran out                     | Refused. The page works it out from `expiresAtMs`                                                         |
-
 ## Designer's calls and assumptions
 
 - **A pending sign-in survives a restart.** It costs one sealed row.
@@ -256,6 +247,10 @@ type NewSignInEvents = {
   that it failed, and you sign in again.
 - **Signing in again with no ID token may bring another account.** nixie can't tell, and the page
   says so.
+
+## Out of scope
+
+- Word that a sign-in ran out. The page works it out from `expiresAtMs`.
 
 ## Build order
 
