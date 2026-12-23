@@ -10,6 +10,7 @@ import { RULES_STORY } from './rules-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
+import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
 
@@ -28,4 +29,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   SECRETS_STORY,
   FILES_STORY,
   TIMERS_STORY,
+  TIME_STORY,
 ];
