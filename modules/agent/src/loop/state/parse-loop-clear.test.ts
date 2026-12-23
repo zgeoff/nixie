@@ -57,6 +57,11 @@ test.each([
     { kind: 'context', turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], marks: [] },
   ],
   [
+    'agent.context',
+    { turnID: 't-1', sources: [], marks: null },
+    { kind: 'context', turnID: 't-1', sources: [], marks: [] },
+  ],
+  [
     'agent.opened',
     { reason: 'first', digest: 'd-1', model: 'fern' },
     { kind: 'opened', reason: 'first', digest: 'd-1', model: 'fern' },

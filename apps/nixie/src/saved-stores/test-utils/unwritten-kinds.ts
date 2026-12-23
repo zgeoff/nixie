@@ -5,7 +5,7 @@ const NO_PART = 'the part of the story for its owner is not written yet';
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor':
-    'no operation, worker or import of this release writes it: the turn only reads it, from a store that holds past messages the model has already read',
+    'only the import of a v1 store writes it, and the story starts from a new install',
   'code.ran': NO_PART,
   'code.run-imported': NO_PART,
   'conversation.quiet-armed': NO_PART,

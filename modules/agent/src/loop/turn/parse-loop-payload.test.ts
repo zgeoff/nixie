@@ -112,7 +112,7 @@ test('it leaves out an item of a list that it cannot read, and keeps the rest', 
     messages: [{ text: 7 }, { atMs: 900, text: 'Water the beans.' }],
   });
 
-  expect(renewed).toStrictEqual({ messages: [{ atMs: 900, text: 'Water the beans.' }], news: [] });
+  expect(renewed).toStrictEqual({ messages: [{ atMs: 900, text: 'Water the beans.' }] });
 });
 
 test.each([
@@ -134,4 +134,19 @@ test.each([
     UnreadableEventError,
     `${kind} has no usable ${field}`,
   );
+});
+
+test('it keeps the messages of a renewal whose news can not be read', () => {
+  const messages = [{ atMs: 900, text: 'Water the beans.' }];
+
+  expect(parseLoopPayload('agent.renewed', { messages, news: 7 }).messages).toStrictEqual(messages);
+});
+
+test('it keeps the prompt and tools of an opening whose status can not be read', () => {
+  const opened = { system: 'You dig.', tools: [] };
+
+  expect(parseLoopPayload('agent.opened', { ...opened, status: 7 })).toStrictEqual({
+    ...opened,
+    status: [],
+  });
 });

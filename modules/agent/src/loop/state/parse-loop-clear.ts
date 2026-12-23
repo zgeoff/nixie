@@ -79,6 +79,7 @@ const FAILURE_KINDS = [
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const marks = z.array(z.string());
+const keptMarks = marks.nullish().transform((kept) => kept ?? []);
 const turn = z.object({ turnID: z.string() });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
 const queuedWake = z.object({ key: z.string() });
@@ -87,7 +88,7 @@ const cursor = z.object({ messageID: z.string() });
 const context = z.object({
   turnID: z.string(),
   sources: z.array(subjectRef),
-  marks: marks.default([]),
+  marks: keptMarks,
 });
 
 const opened = z.object({ reason: z.enum(OPENING_REASONS), digest: z.string(), model: z.string() });
@@ -119,7 +120,7 @@ const toolUseEnded = z.object({
   toolUseID: z.string(),
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
-  marks: marks.default([]),
+  marks: keptMarks,
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),

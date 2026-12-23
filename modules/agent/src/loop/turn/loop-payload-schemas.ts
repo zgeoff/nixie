@@ -23,10 +23,17 @@ const toolSpec = z.object({
   inputSchema: jsonObject,
 });
 
+const statusLines = z.array(z.string());
+
+// Takes the place of a list that isn't one, so what stands beside it still reads.
+const unreadable = z.unknown().transform(() => []);
+
 const opened = z.object({
   system: z.string(),
   tools: z.array(toolSpec),
-  status: z.array(z.string()).default([]),
+
+  // The prompt and the tools stand when the status lines can't be read.
+  status: z.union([statusLines, unreadable]).default([]),
 });
 
 const block = z.object({
@@ -101,7 +108,9 @@ export const LOOP_PAYLOAD_SCHEMAS = {
   [LOOP_KINDS.compacted]: z.object({ summary: z.string() }),
   [LOOP_KINDS.renewed]: z.object({
     messages: readableItems(historyMessage),
-    news: readableItems(newsItem).default([]),
+
+    // Only a renewal that carried news over keeps any. The messages stand when it can't be read.
+    news: z.union([readableItems(newsItem), unreadable]).optional(),
   }),
   [LOOP_KINDS.news]: z.object({ tools: z.array(z.string()), items: readableItems(newsItem) }),
   [LOOP_KINDS.taskState]: words,
