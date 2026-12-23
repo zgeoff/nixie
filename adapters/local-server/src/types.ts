@@ -53,8 +53,8 @@ export interface Listening {
   // Serves the host. Until then health answers unready, and anything else is refused as starting.
   readonly attach: (parts: AttachedParts) => void;
 
-  // Ends every feed and connection, and refuses each new web request and host command. One under way goes on, so
-  // the host can stop before its answers are cut.
+  // Ends every feed and connection, and refuses each new web request and host command. One under way
+  // goes on, so the host can stop before its answers are cut.
   readonly endRequests: () => void;
 
   // Lets the last answers leave, then closes the port and the socket.

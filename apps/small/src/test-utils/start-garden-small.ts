@@ -52,8 +52,8 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
     const started = await startOnStore(
       parts,
       { ...ROLES, screen: 'the garden screen' },
-      (actors) => {
-        const small = buildSmall(actors, parts.log);
+      (actors, options) => {
+        const small = buildSmall(actors, options);
 
         const signedIn = createDevices({
           sessionKinds: [
@@ -68,11 +68,12 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
 
         return {
           capabilities: small.capabilities,
+          health: small.health,
           signedIn,
           garden,
           plan: {
             ...small.plan,
-            features: [garden.feature] as const,
+            features: [...small.plan.features, garden.feature] as const,
             services: [signedIn] as const,
             capabilities: {
               ...small.capabilities,
@@ -168,8 +169,9 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         origin: null,
         log: parts.log,
       }),
-      health: { readStatus: () => 'ready' },
+      health: built.health.status,
       commands: {
+        readHealth: built.health.readReport,
         issueCode: () => Promise.reject(new Error('the garden runs no host command')),
       },
     });
