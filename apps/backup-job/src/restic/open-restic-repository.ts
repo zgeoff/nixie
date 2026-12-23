@@ -203,26 +203,28 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
 }
 
 const MAX_FAILURE_CHARACTERS = 500;
+const SECRET_NAME = /KEY|SECRET|TOKEN|PASS|CREDENTIAL|SAS/iu;
 
-// Short values, such as true, are no secrets, and would cut up the words of the failure.
-const MIN_SECRET_CHARACTERS = 6;
-
-// The address and every value of the environment go from the text, because nixie keeps it in its log,
-// and each kind of storage has its own names for its secrets.
+// The address and every secret go from the text, because nixie keeps it in its log.
 function formatStderr(
   stderr: string,
   options: Pick<ResticRepositoryOptions, 'label' | 'settings' | 'storageEnv'>,
 ): string {
   const settings = options.settings;
 
-  const secrets = Object.values(options.storageEnv)
-    .filter((value) => value.length >= MIN_SECRET_CHARACTERS)
-    .toSorted((left, right) => right.length - left.length);
+  const secrets = Object.entries(options.storageEnv).filter(
+    ([name, value]) => SECRET_NAME.test(name) && value !== '',
+  );
 
-  return secrets
-    .reduce((text, secret) => text.replaceAll(secret, '<setting>'), stderr)
-    .replaceAll(settings.password, '<password>')
-    .replaceAll(settings.address, `<${options.label} repository>`)
+  // Longest first, because one that is a part of another would leave the rest of it in the text.
+  const hidden = [
+    { text: settings.address, label: `<${options.label} repository>` },
+    { text: settings.password, label: '<password>' },
+    ...secrets.map(([, value]) => ({ text: value, label: '<credential>' })),
+  ].toSorted((left, right) => right.text.length - left.text.length);
+
+  return hidden
+    .reduce((text, entry) => text.replaceAll(entry.text, entry.label), stderr)
     .replaceAll(/\/\/[^/\s@]+@/gu, '//<credential>@')
     .trim()
     .slice(0, MAX_FAILURE_CHARACTERS);

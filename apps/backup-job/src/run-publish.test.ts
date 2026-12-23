@@ -423,6 +423,59 @@ test('it makes no key repository at a new address while the data one holds backu
   });
 });
 
+test('it ships nothing to a key repository that is empty while the data one holds backups', async () => {
+  const ctx = setupTest();
+  const mistyped = createTestRepository('mistyped');
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+  await mistyped.create();
+
+  ctx.stage(41, 200);
+
+  await runPublish(
+    { data: ctx.data, keys: mistyped },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
+
+  expect({ keys: mistyped.readIDs(), receipt: ctx.readReceipt(41) }).toStrictEqual({
+    keys: [],
+    receipt: {
+      format: 1,
+      set: 41,
+      outcome: 'failed',
+      failure: expect.stringContaining('there are no keys at the address of theirs'),
+    },
+  });
+});
+
+test('it removes the data of a set nixie took back, also when it fails to remove the keys', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(40, 100);
+
+  await ctx.run();
+
+  ctx.stage(41, 200);
+
+  ctx.data.setHookAt('writePaths', 1, () => {
+    ctx.writeFloor(41);
+  });
+
+  ctx.keys.setHookAt('removeSnapshots', 1, () => {
+    throw new RepositoryError('no answer');
+  });
+
+  await expect(ctx.run()).rejects.toThrow('no answer');
+
+  expect(ctx.data.readIDs()).toStrictEqual(['data-1']);
+});
+
 test("it removes its own snapshots when it can't read the floor after them, and throws", async () => {
   const ctx = setupTest();
 
