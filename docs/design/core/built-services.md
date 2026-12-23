@@ -209,14 +209,19 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - The service calls `takeImage` for each kind's image at the start, and again after a refusal. Once
   it settles, the service carries over each key that has a sandbox on an older image, when its kind
   has a `carryOver`, with nobody waiting. A key with no sandbox gets none.
-- A carry-over waits until every handle on the old sandbox is closed, or a late write would be lost.
-  The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
+- A carry-over starts only while the old sandbox sleeps, or a late write and the open pages would be
+  lost. Until it starts, each open shares the old sandbox and waits for nothing.
+- The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
+- Each command that a carry-over runs in either sandbox ends within 120 seconds. The whole copy has
+  no limit, because a large disk takes minutes.
 - An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
   once, decided in the key's own turn.
-- A carry-over that fails leaves the old sandbox in use. The next open tries again, except one with
-  `whenMoving: 'refuse'`, which opens the old sandbox. So a page that keeps asking starts no copy.
-- Once a `remove` commits, no carry-over starts for its key. The worker stops one under way and
-  waits for it to settle, then destroys both sandboxes. It never waits inside the transaction.
+- A carry-over that fails leaves the old sandbox in use. The service tries again once somebody has
+  used the old sandbox and it sleeps again, and at the next start. An open never starts a copy, so a
+  page that keeps asking doesn't either.
+- Once a `remove` commits, no carry-over starts for its key. The worker stops one under way by
+  refusing its next command, waits for it to settle, then destroys both sandboxes. It never waits
+  inside the transaction.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
 - `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
@@ -339,5 +344,8 @@ The builder writes these tests first:
 - `healthCheck` names a refused image, and turns ready once the host takes it.
 - With an old sandbox and a new image, the carry-over ends with no open. A `remove` while the new
   sandbox is still being made leaves no sandbox.
+- A copy of many short commands that takes longer than 120 seconds still finishes.
+- While somebody has the old sandbox open, a second open shares it at once, and the carry-over
+  starts after both close and it sleeps.
 - On Docker, a sandbox whose `open` never settles is still destroyed.
 - `readIsHostReady` is gone from the repo.
