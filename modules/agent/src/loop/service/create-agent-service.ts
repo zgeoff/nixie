@@ -191,6 +191,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
                           feature,
                           work: MODEL_WORK,
                           reaches: [chosen.reach],
+                          runsWhileHeld: running.options.runsWhileHeld !== undefined,
                           signal,
                         }),
                     }),
