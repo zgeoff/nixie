@@ -52,7 +52,7 @@ export async function writeStory(
 
   try {
     for (const part of parts) {
-      await part.write({ act: nixie.act, runWorker: nixie.runWorker, advance: clock.advance });
+      await part.write({ ...nixie, advance: clock.advance });
     }
 
     for (const read of parts.flatMap((part) => part.reads)) {

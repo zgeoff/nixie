@@ -4,7 +4,7 @@ import type { EventLog } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { openInstallation } from '@heynixie/kernel';
-import type { Clock, Feature, HostPlan } from '@heynixie/kernel';
+import type { Clock, Feature, HostPlan, JsonValue, UntypedCapability } from '@heynixie/kernel';
 import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -33,6 +33,8 @@ export type StoredNixie =
   | {
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
+      readonly actAs: StoryNixie['actAs'];
+      readonly recordUse: StoryNixie['recordUse'];
       readonly runWorker: StoryNixie['runWorker'];
 
       // A second log on the same store, which opens every event.
@@ -105,15 +107,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   return {
     kind: 'started',
-    act: async (operation, input) => {
-      const result = await you.actByName(operation, input);
-
-      if (result.kind !== 'done') {
-        throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
-      }
-
-      return JSON_VALUE.parse(result.value);
-    },
+    act: (operation, input) => runAct(you, operation, input),
+    actAs: (caller, operation, input) =>
+      runAct(
+        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+        operation,
+        input,
+      ),
+    recordUse: (sessionID) =>
+      host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
     runWorker: async (name) => {
       await started.runWorker(name);
     },
@@ -127,4 +129,19 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },
   };
+}
+
+// Returns what the action gave, and throws unless it is done.
+async function runAct(
+  capability: UntypedCapability,
+  operation: string,
+  input: JsonValue,
+): Promise<JsonValue> {
+  const result = await capability.actByName(operation, input);
+
+  if (result.kind !== 'done') {
+    throw new Error(`${operation} was not done: ${JSON.stringify(result)}`);
+  }
+
+  return JSON_VALUE.parse(result.value);
 }

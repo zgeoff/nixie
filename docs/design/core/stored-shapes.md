@@ -119,6 +119,8 @@ interface StoryPart {
 
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
+  actAs: (caller: 'host' | 'sign-in', operation: string, input: JsonValue) => Promise<JsonValue>;
+  recordUse: (sessionID: string) => Promise<void>; // as each request of a signed-in device does
   runWorker: (name: string) => Promise<void>;
   advance: (ms: number) => void;
 }
