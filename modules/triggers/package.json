@@ -9,9 +9,6 @@
     "./wake": "./src/entries/wake/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/clock": "workspace:*",
     "@heynixie/contract": "workspace:*",

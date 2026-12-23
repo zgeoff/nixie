@@ -18,9 +18,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "devDependencies": {
     "@pulumi/kubernetes": "catalog:",
     "@pulumi/pulumi": "catalog:",

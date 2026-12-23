@@ -183,7 +183,15 @@ a secret value, and never write one to a file in the repo.
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script
   sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
-- A bare `bun run lint` and `bun run typecheck` refuse outside CI. CI runs them on the whole repo,
-  and the pre-push hook lints the files you push and typechecks the packages they change. To check
-  your work earlier, lint named files with `bun run lint <file>...`, or typecheck one package by
-  running `bun run typecheck` in its folder.
+- Run `bun run typecheck` over the whole repo whenever you want a check. The pre-push hook runs it
+  too, when you push a file that the typecheck reads. The script runs `tsrs --fast` three times:
+  - over `tsconfig.json`, for the product;
+  - over `tsconfig.web.json`, for browser code: `apps/web` and the paste spike;
+  - over `tsconfig.research.json`, for the other spikes, which fail the product's strict options.
+    The lint skips `research/`, so only this check reads them.
+- Within each pass, a global that one package declares reaches every package in that pass.
+  `lint:full` checks each file under the nearest `tsconfig.json`, so it catches a use of another
+  package's global.
+- A bare `bun run lint` refuses outside CI. CI runs it on the whole repo, and the pre-push hook
+  lints the files you push. To check your work earlier, lint named files with
+  `bun run lint <file>...`.

@@ -1,0 +1,12 @@
+{
+  "extends": "./research/tsconfig.base.json",
+  "include": ["research"],
+  // tsconfig.web.json checks the paste spike, which is browser code; the other two install on their
+  // own, outside the workspace
+  "exclude": [
+    "**/node_modules",
+    "research/paste-spans",
+    "research/encoder",
+    "research/fetch-headless"
+  ]
+}

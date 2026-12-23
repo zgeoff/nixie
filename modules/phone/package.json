@@ -8,9 +8,6 @@
     "./test-utils": "./src/test-utils/index.ts",
     "./fake": "./src/fake/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/actions": "workspace:*",
     "@heynixie/clock": "workspace:*",

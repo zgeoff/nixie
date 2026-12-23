@@ -6,9 +6,6 @@
   "exports": {
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/logger": "workspace:*",
     "@heynixie/models": "workspace:*",

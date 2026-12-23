@@ -9,8 +9,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
-    "test:imp": "bun run --cwd ../.. test:imp adapters/sandbox-imp/",
-    "typecheck": "tsrs --fast --noEmit"
+    "test:imp": "bun run --cwd ../.. test:imp adapters/sandbox-imp/"
   },
   "dependencies": {
     "@heynixie/sandbox": "workspace:*",

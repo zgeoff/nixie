@@ -8,8 +8,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
-    "manifest-schema": "bun src/run-manifest-json-schema.ts",
-    "typecheck": "tsrs --fast --noEmit"
+    "manifest-schema": "bun src/run-manifest-json-schema.ts"
   },
   "dependencies": {
     "@heynixie/clock": "workspace:*",

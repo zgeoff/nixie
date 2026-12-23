@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "bun --no-env-file run.ts",
-    "typecheck": "tsrs --fast --noEmit"
+    "check": "bun --no-env-file run.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

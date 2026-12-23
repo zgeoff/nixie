@@ -1,6 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  // the scripts import each other by their .ts paths
+  // the files import each other by their .ts paths
   "compilerOptions": { "allowImportingTsExtensions": true },
-  "include": ["*.ts", "deploy/**/*.ts", "preview/**/*.ts", "scripts/**/*.ts"]
+  // a wildcard skips a dot-named folder
+  "include": ["**/*", ".claude/hooks/**/*.ts"],
+  // git ignores build output; tsconfig.web.json checks the web app, which is browser code;
+  // tsconfig.research.json checks the spikes, which fail the strict options
+  "exclude": ["**/dist", "apps/web", "research"]
 }

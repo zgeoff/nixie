@@ -8,7 +8,6 @@
     "./migration": "./src/entries/migration/index.ts"
   },
   "scripts": {
-    "typecheck": "tsrs --fast --noEmit",
     "tables": "bun src/run-table-types.ts"
   },
   "dependencies": {

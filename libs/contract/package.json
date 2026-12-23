@@ -15,8 +15,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
-    "openapi": "bun ../../scripts/openapi/write-openapi-document.ts",
-    "typecheck": "tsrs --fast --noEmit"
+    "openapi": "bun ../../scripts/openapi/write-openapi-document.ts"
   },
   "dependencies": {
     "@orpc/client": "catalog:",

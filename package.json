@@ -137,7 +137,7 @@
     "test:bundle": "rig bundle",
     "test:e2e-browser": "bun run test:bundles && bun scripts/test-utils/run-with-pinned-chrome.ts rig browser apps/server/e2e/ apps/server/src/test-utils/start-web-journey.browser.test.ts",
     "test:restic": "rig restic",
-    "typecheck": "workers=$(bun scripts/read-worker-count.ts) && chex ci-only typecheck -- tsrs --fast --noEmit --checkers $workers && turbo run typecheck --concurrency=$workers -- --checkers $workers",
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p tsconfig.web.json --noEmit && tsrs --fast -p tsconfig.research.json --noEmit",
     "verify": "bun verify/src/verify/verify.ts",
     "verify:lint": "bun verify/src/verify/verify.ts lint",
     "ci:install-browser": "bun scripts/test-utils/check-playwright-chrome.ts && bun run --cwd guests/computer playwright-core install --with-deps chromium",

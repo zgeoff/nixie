@@ -9,9 +9,6 @@
     "./credential": "./src/entries/credential/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@zgeoff/std": "catalog:"
   }

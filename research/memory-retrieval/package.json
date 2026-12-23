@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "spike": "bun run.ts",
-    "typecheck": "tsrs --fast --noEmit"
+    "spike": "bun run.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",

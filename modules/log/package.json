@@ -10,9 +10,6 @@
     "./storage": "./src/entries/storage/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/async": "workspace:*",
     "@heynixie/clock": "workspace:*",

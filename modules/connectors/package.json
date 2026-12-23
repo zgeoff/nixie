@@ -14,9 +14,6 @@
     "./web": "./src/entries/web/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@heynixie/clock": "workspace:*",
     "@heynixie/connections": "workspace:*",
