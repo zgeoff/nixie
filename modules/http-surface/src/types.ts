@@ -65,6 +65,9 @@ export interface OperationCapability {
     options?: ActOptions,
   ) => Promise<WireActionResult | Diverged>;
 
+  // False for an operation whose repeat can't give its result again, such as a new secret.
+  readonly isResultKept: (name: string) => boolean;
+
   // What the action under the key became, or null when none began. It never acts.
   readonly findAction: (name: string, once: string) => Promise<WireActionResult | Diverged | null>;
   readonly digest: (name: string, input: unknown) => DigestResult;

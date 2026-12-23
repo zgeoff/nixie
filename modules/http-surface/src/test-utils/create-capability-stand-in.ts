@@ -10,6 +10,9 @@ import type {
 export interface StandInOperation {
   readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
   readonly run: (input: unknown) => WireActionResult;
+
+  // Left out for an operation whose result is kept.
+  readonly isResultKept?: false;
 }
 
 interface StandInAct {
@@ -73,6 +76,7 @@ export function createCapabilityStandIn(
 
       return Promise.resolve(result);
     },
+    isResultKept: (name) => operations[name]?.isResultKept !== false,
     findAction: (name, once) => Promise.resolve(kept.get(`${name} ${once}`) ?? null),
     digest: (name): DigestResult => ({ kind: 'parsed', inputDigest: `digest-of-${name}` }),
     async *follow(afterSeq, signal) {

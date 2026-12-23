@@ -452,6 +452,22 @@ test('#operations.act names the action by its session and the client action ID, 
   expect(ctx.you.acts.map((act) => act.once)).toStrictEqual([`${session.sessionID}/press-1`, null]);
 });
 
+test('#operations.act names two actions by client action IDs that differ only in their spaces', async () => {
+  const ctx = setupTest();
+
+  const session = await ctx.signIn('code-1');
+
+  const act = { operation: 'example.write', input: { text: 'beans' } };
+
+  await session.client.operations.act({ ...act, clientActionID: 'press-1' });
+  await session.client.operations.act({ ...act, clientActionID: ' press-1' });
+
+  expect(ctx.you.acts.map((sent) => sent.once)).toStrictEqual([
+    `${session.sessionID}/press-1`,
+    `${session.sessionID}/ press-1`,
+  ]);
+});
+
 test('#operations.find answers what a press became, and null for a press of another session', async () => {
   const ctx = setupTest();
 

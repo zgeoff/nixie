@@ -117,6 +117,12 @@ export function createOperationProcedures(ports: HTTPTransportOptions, hub: Live
   };
 }
 
+const KEEPS_NO_RESULT = {
+  path: ['clientActionID'],
+  message:
+    'leave clientActionID out: nixie keeps no copy of what this operation answers, so a repeat could not give it again',
+};
+
 interface ActRequest {
   readonly operation: string;
   readonly input: unknown;
@@ -132,6 +138,11 @@ async function writeAction(
   request: ActRequest,
   signal: AbortSignal | undefined,
 ): Promise<WireActionResult | Diverged> {
+  // Such an operation names its own repeats in its input, as devices.issue-code does.
+  if (request.clientActionID !== undefined && !scope.capability.isResultKept(request.operation)) {
+    return { kind: 'invalid', issues: [KEEPS_NO_RESULT] };
+  }
+
   const presence = await readPresence(scope, request);
 
   if (presence.kind === 'invalid') {
