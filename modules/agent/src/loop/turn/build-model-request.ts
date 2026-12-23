@@ -1,7 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
-import { isRecord } from '@zgeoff/std';
 import type { AnswerMessage, ModelMessage, ModelRequest } from '../../types.ts';
-import { FORGOTTEN_RESULT_TEXT } from '../constants.ts';
+import { FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
@@ -16,9 +15,9 @@ import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { findOpened } from './find-opened.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { parseOpened } from './parse-opened.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
-import { pickNewsItems } from './pick-news-items.ts';
-import { isJsonObject } from './to-json-object.ts';
+import { pickWords } from './pick-words.ts';
 import type { Definitions, Opened, OpenedPayloads } from './types.ts';
 
 // What a request takes beside its records and its prompt.
@@ -119,9 +118,7 @@ function makeToolUseInputFinder(
       continue;
     }
 
-    const opened = payloads.get(record.eventID);
-    const input = opened?.kind === 'present' ? opened.payload['input'] : undefined;
-    const readable = isJsonObject(input) ? input : {};
+    const readable = pickWords(LOOP_KINDS.toolUseInput, payloads.get(record.eventID))?.input ?? {};
 
     own.set(`${answerID}/${record.toolUseID}`, readable);
     newest.set(record.toolUseID, readable);
@@ -174,21 +171,11 @@ function renderSummary(
   opened: Opened | undefined,
   timeZone: string,
 ): string | null {
-  const summary = pickText(opened, 'summary');
+  const summary = pickWords(LOOP_KINDS.compacted, opened)?.summary ?? null;
 
   return summary === null
     ? null
     : frameRecord(record, 'summary', `${SUMMARY_LEAD}\n\n${summary}`, timeZone);
-}
-
-function pickText(opened: Opened | undefined, key: string): string | null {
-  if (opened?.kind !== 'present') {
-    return null;
-  }
-
-  const value = opened.payload[key];
-
-  return typeof value === 'string' ? value : null;
 }
 
 // A record's own text in v1's system element, stamped with when the record was written.
@@ -217,7 +204,7 @@ function renderReplayedNews(
   payloads: OpenedPayloads,
   plan: RequestPlan,
 ): string | null {
-  const items = pickNewsItems(payloads.get(opening.eventID), 'news');
+  const items = pickWords(LOOP_KINDS.renewed, payloads.get(opening.eventID))?.news ?? [];
   const body = renderNews(items, 'replay', plan.timeZone);
 
   return body === null ? null : frameRecord(opening, 'events', body, plan.timeZone);
@@ -237,7 +224,7 @@ function buildLead(
     .filter((record) => record.kind === 'context')
     .flatMap((record) =>
       collectBlocks(payloads.get(record.eventID)).flatMap((block) =>
-        block.opensAs === null
+        block.opensAs === undefined
           ? []
           : [frameRecord(record, block.opensAs, block.text, plan.timeZone)],
       ),
@@ -254,42 +241,23 @@ function renderStatus(
   payloads: OpenedPayloads,
   timeZone: string,
 ): string | null {
-  const payload = opened === undefined ? undefined : payloads.get(opened.eventID);
-  const status = payload?.kind === 'present' ? payload.payload['status'] : undefined;
-
-  if (opened === undefined || !Array.isArray(status) || status.length === 0) {
+  if (opened === undefined) {
     return null;
   }
 
-  const lines = status.map((line) => `- ${String(line)}`);
+  const status = pickWords(LOOP_KINDS.opened, payloads.get(opened.eventID))?.status ?? [];
+
+  if (status.length === 0) {
+    return null;
+  }
+
+  const lines = status.map((line) => `- ${line}`);
 
   return frameRecord(opened, 'status', lines.join('\n'), timeZone);
 }
 
-interface KeptBlock {
-  readonly title: string;
-  readonly text: string;
-
-  // The system-message type of a block that leads the transcript, or null for any other.
-  readonly opensAs: string | null;
-}
-
-function collectBlocks(opened: Opened | undefined): readonly KeptBlock[] {
-  const blocks = opened?.kind === 'present' ? opened.payload['blocks'] : undefined;
-
-  return Array.isArray(blocks)
-    ? blocks.flatMap((block: unknown) =>
-        isRecord(block) && typeof block['title'] === 'string' && typeof block['text'] === 'string'
-          ? [
-              {
-                title: block['title'],
-                text: block['text'],
-                opensAs: typeof block['opensAs'] === 'string' ? block['opensAs'] : null,
-              },
-            ]
-          : [],
-      )
-    : [];
+function collectBlocks(opened: Opened | undefined) {
+  return pickWords(LOOP_KINDS.context, opened)?.blocks ?? [];
 }
 
 function collectMessages(
@@ -310,7 +278,11 @@ function collectMessages(
     }
 
     if (record.kind === 'news') {
-      const text = renderNews(pickNewsItems(opened, 'items'), 'live', plan.timeZone);
+      const text = renderNews(
+        pickWords(LOOP_KINDS.news, opened)?.items ?? [],
+        'live',
+        plan.timeZone,
+      );
 
       if (text !== null) {
         messages.push({ role: 'user', text: frameRecord(record, 'events', text, plan.timeZone) });
@@ -318,7 +290,7 @@ function collectMessages(
     }
 
     if (record.kind === 'task-state') {
-      const text = pickText(opened, 'text');
+      const text = pickWords(LOOP_KINDS.taskState, opened)?.text ?? null;
 
       if (text !== null) {
         messages.push({
@@ -329,7 +301,7 @@ function collectMessages(
     }
 
     if (record.kind === 'heads-up') {
-      const text = pickText(opened, 'text');
+      const text = pickWords(LOOP_KINDS.headsUp, opened)?.text ?? null;
 
       if (text !== null) {
         messages.push({
@@ -348,9 +320,9 @@ function collectMessages(
     }
 
     if (record.kind === 'message') {
-      const message = pickAnswer(opened);
+      const message = pickWords(LOOP_KINDS.message, opened)?.message;
 
-      if (message === null) {
+      if (message === undefined) {
         messages.push(buildTextAnswer('(You no longer have this answer: it was forgotten.)'));
         continue;
       }
@@ -378,30 +350,11 @@ function collectMessages(
 
 // The blocks of a context record beside those that lead the transcript, or null when it has none.
 function renderContext(opened: Opened | undefined): string | null {
-  const blocks = collectBlocks(opened).filter((block) => block.opensAs === null);
+  const blocks = collectBlocks(opened).filter((block) => block.opensAs === undefined);
 
   return blocks.length === 0
     ? null
     : blocks.map((block) => `## ${block.title}\n\n${block.text}`).join('\n\n');
-}
-
-function pickAnswer(opened: Opened | undefined): AnswerMessage | null {
-  if (opened?.kind !== 'present') {
-    return null;
-  }
-
-  const message = opened.payload['message'];
-
-  return isAnswerMessage(message) ? message : null;
-}
-
-function isAnswerMessage(value: unknown): value is AnswerMessage {
-  return (
-    isRecord(value) &&
-    value['role'] === 'assistant' &&
-    Array.isArray(value['content']) &&
-    isRecord(value['source'])
-  );
 }
 
 function buildTextAnswer(text: string): AnswerMessage {
@@ -425,19 +378,18 @@ function restoreToolUseInputs(
 }
 
 function buildResult(toolUseID: string, name: string, opened: Opened | undefined): ModelMessage {
-  if (opened?.kind !== 'present') {
-    return { role: 'result', toolUseID, name, isError: false, text: FORGOTTEN_RESULT_TEXT };
-  }
+  const result = parseOpened(LOOP_KINDS.toolUseEnded, opened);
 
-  const text = opened.payload['text'];
-  const isError = opened.payload['isError'];
+  if (result?.kind === 'present') {
+    return { role: 'result', toolUseID, name, ...result.payload };
+  }
 
   return {
     role: 'result',
     toolUseID,
     name,
-    isError: isError === true,
-    text: typeof text === 'string' ? text : '(This result could not be opened.)',
+    isError: false,
+    text: result?.kind === 'damaged' ? '(This result could not be opened.)' : FORGOTTEN_RESULT_TEXT,
   };
 }
 
@@ -494,8 +446,8 @@ function buildRecentMessage(
   }
 
   if (record.kind === 'message' && record.stop !== 'tool_uses') {
-    const answer = pickAnswer(opened);
-    const text = answer === null ? '' : collectAnswerText(answer);
+    const answer = pickWords(LOOP_KINDS.message, opened)?.message;
+    const text = answer === undefined ? '' : collectAnswerText(answer);
 
     return text === '' ? null : buildTextAnswer(text);
   }

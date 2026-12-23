@@ -5,24 +5,36 @@ import { STORY_MARK } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 
 function setupTest() {
+  const uploads: string[] = [];
   const acted: JsonValue[] = [];
   const answers: ScriptedReply[] = [];
 
-  const nixie = markTexts({
-    act: (_operation, input) => {
-      acted.push(input);
+  const recordInput = (input: JsonValue) => {
+    acted.push(input);
 
-      return Promise.resolve(null);
+    return Promise.resolve(null);
+  };
+
+  const nixie = markTexts({
+    act: (_operation, input) => recordInput(input),
+    actAs: (_caller, _operation, input) => recordInput(input),
+    actOn: (_sessionID, _operation, input) => recordInput(input),
+    checkToken: () => Promise.resolve(),
+    upload: (file) => {
+      uploads.push(file.name);
+
+      return Promise.resolve('file-1');
     },
     runWorker: () => Promise.resolve(),
     addRead: () => {},
+    restart: () => Promise.resolve(),
     advance: () => {},
     queueAnswers: (...queued) => {
       answers.push(...queued);
     },
   });
 
-  return { nixie, acted, answers };
+  return { nixie, acted, answers, uploads };
 }
 
 test('it marks both ends of each text of an input, however deep, and leaves a value with no space in it', async () => {
@@ -41,6 +53,34 @@ test('it marks both ends of each text of an input, however deep, and leaves a va
       when: { at: 5, notes: [`${STORY_MARK} by the wall ${STORY_MARK}`, null, true] },
     },
   ]);
+});
+
+test('it marks a text that the sign-in page writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.actAs('sign-in', 'devices.enrol', { deviceName: 'Shed phone' });
+
+  expect(ctx.acted).toStrictEqual([{ deviceName: `${STORY_MARK} Shed phone ${STORY_MARK}` }]);
+});
+
+test('it marks a text that a signed-in device writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.actOn('laptop', 'devices.sign-out', { why: 'to be sure' });
+
+  expect(ctx.acted).toStrictEqual([{ why: `${STORY_MARK} to be sure ${STORY_MARK}` }]);
+});
+
+test.each([
+  ['hedge.png', `${STORY_MARK}-hedge.png`],
+  ['garden/spring/hedge.png', `garden/spring/${STORY_MARK}-hedge.png`],
+  [`garden/${STORY_MARK}.png`, `garden/${STORY_MARK}.png`],
+])('it uploads the file %s as %s', async (name, marked) => {
+  const ctx = setupTest();
+
+  await ctx.nixie.upload({ name, mediaType: 'image/png', bytes: new Uint8Array() });
+
+  expect(ctx.uploads).toStrictEqual([marked]);
 });
 
 test('it leaves a text that holds the mark already', async () => {
@@ -80,4 +120,37 @@ test("it marks a model answer's text, its failure and what it gives a tool", () 
     },
     { fail: { error: 'overloaded', detail: `${STORY_MARK} the shed is full ${STORY_MARK}` } },
   ]);
+});
+
+test('it marks what the model thinks, and leaves a part that shows no text', () => {
+  const ctx = setupTest();
+
+  ctx.nixie.queueAnswers({
+    reasoning: [
+      { type: 'reasoning', text: 'The frost first.', signature: 'signed-1' },
+      { type: 'reasoning', text: '', signature: 'signed-2', isRedacted: true },
+    ],
+  });
+
+  expect(ctx.answers).toStrictEqual([
+    {
+      reasoning: [
+        {
+          type: 'reasoning',
+          text: `${STORY_MARK} The frost first. ${STORY_MARK}`,
+          signature: 'signed-1',
+        },
+        { type: 'reasoning', text: '', signature: 'signed-2', isRedacted: true },
+      ],
+    },
+  ]);
+});
+
+test('it leaves a text that holds the mark already', async () => {
+  const ctx = setupTest();
+  const text = `---\nname: hoeing\n---\n${STORY_MARK} Hoe between the rows.`;
+
+  await ctx.nixie.act('skills.write', { text });
+
+  expect(ctx.acted).toStrictEqual([{ text }]);
 });

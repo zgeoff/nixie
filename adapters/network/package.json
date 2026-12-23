@@ -13,6 +13,8 @@
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
   }
 }

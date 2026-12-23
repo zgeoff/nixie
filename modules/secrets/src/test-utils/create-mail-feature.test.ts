@@ -2,13 +2,15 @@ import { expect, test } from 'bun:test';
 import { SendRefusedError } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
+import type { Unsealing } from '../sealed/types.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { secrets } from '../service/secrets.ts';
-import type { Network } from '../use/types.ts';
+import { buildPlainNetwork } from './build-plain-network.ts';
 import { buildPurse } from './build-purse.ts';
 import { buildReadResponse } from './build-read-response.ts';
 import { createMailFeature } from './create-mail-feature.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
+import { openWorkWeb } from './open-work-web.ts';
 
 async function setupTest() {
   const sent: { readonly url: string; readonly auth: string; readonly body: string }[] = [];
@@ -23,8 +25,8 @@ async function setupTest() {
   const gates = new Map<string, PromiseWithResolvers<undefined>>();
   const answers = new Map<string, () => Response>();
 
-  const network: Network = {
-    fetch: async (url, init) => {
+  const network = buildPlainNetwork({
+    send: async (url, init) => {
       const request = new Request(url, init);
 
       const gate = gates.get(url);
@@ -52,19 +54,33 @@ async function setupTest() {
 
       return answer === undefined ? new Response('no such page', { status: 404 }) : answer();
     },
-    connect: () => Promise.reject(new Error('the test opens no socket')),
+  });
+
+  // A restart keeps the host's options, so the network opens secrets with the service built last.
+  const latest: { unsealing: Unsealing | null } = { unsealing: null };
+
+  const getUnsealing = (): Unsealing => {
+    invariant(latest.unsealing !== null, 'a secrets service was built');
+
+    return latest.unsealing;
   };
+
+  const withLatest = withSecrets(network, {
+    fetch: (...given) => getUnsealing().fetch(...given),
+    connect: (...given) => getUnsealing().connect(...given),
+  });
 
   const mountedSecrets = new Set<string>();
 
   const create = () => {
-    const service = secrets.create({ send: network.fetch, alsoKnown: mountedSecrets });
-    const web = withSecrets(network, service.unsealing);
+    const service = secrets.create({ alsoKnown: mountedSecrets });
+
+    latest.unsealing = service.unsealing;
 
     return {
       service,
-      web,
-      mail: createMailFeature({ fetch: web.fetch, abandoned, swept }),
+      web: openWorkWeb(withSecrets(network, service.unsealing), ['https://mail.test']),
+      mail: createMailFeature({ abandoned, swept }),
       purse: buildPurse(browser.takeSecrets(service.unsealing)),
     };
   };
@@ -75,6 +91,7 @@ async function setupTest() {
     features: [first.mail.feature, first.purse.feature],
     services: [first.service],
     scrubText: first.service.scrubText,
+    network: withLatest,
     workers: 'running',
   });
 

@@ -1,6 +1,6 @@
 import { connect } from 'node:net';
 import type { Socket } from 'node:net';
-import { AddressRefusedError } from '../address-refused-error.ts';
+import { PlaceRefusedError } from '@heynixie/kernel';
 import { readCheckedAddress } from '../read-checked-address.ts';
 import type { AddressLookup } from '../read-checked-address.ts';
 import type { ProxyTarget } from './parse-proxy-target.ts';
@@ -12,9 +12,9 @@ const FAILED: ProxyRefusal = { status: '502 Bad Gateway', reason: 'the connectio
 export async function connectChecked(
   client: Socket,
   target: ProxyTarget,
-  lookup: AddressLookup,
+  lookup: Omit<AddressLookup, 'origin'>,
 ): Promise<Socket | ProxyRefusal> {
-  const address = await readAddress(target.host, lookup);
+  const address = await readAddress(target.host, { ...lookup, origin: target.host });
 
   if (typeof address === 'object') {
     return address;
@@ -60,7 +60,7 @@ async function readAddress(host: string, lookup: AddressLookup): Promise<string 
   try {
     return await readCheckedAddress(host, lookup);
   } catch (error) {
-    return error instanceof AddressRefusedError
+    return error instanceof PlaceRefusedError && !error.canClear
       ? { status: '403 Forbidden', reason: error.message }
       : FAILED;
   }

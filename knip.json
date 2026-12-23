@@ -18,6 +18,10 @@
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
     "apps/web": { "entry": ["postcss.config.js"] },
+    // the kill tests of the restore and the upgrade copy start each child by its path
+    "adapters/store-sqlite": {
+      "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]
+    },
     // the image build downloads the encoder's model with this script, by its path
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
     "apps/nixie": {

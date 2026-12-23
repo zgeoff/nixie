@@ -76,7 +76,11 @@ function setupTest() {
     },
     startReal: (addresses: readonly string[], deniedRanges: readonly string[]) =>
       startOn(
-        openGuestProxies({ resolveHost: () => Promise.resolve(addresses), deniedRanges }),
+        openGuestProxies({
+          resolveHost: () => Promise.resolve(addresses),
+          hostAddresses: [],
+          deniedRanges,
+        }),
         true,
       ),
   };
@@ -297,26 +301,23 @@ test('it refuses a CONNECT tunnel when the client may not tunnel', async () => {
 });
 
 test.each([
-  { addresses: ['127.0.0.1'], denied: [] },
-  { addresses: ['::1'], denied: [] },
-  { addresses: ['93.184.216.34', '10.0.0.7'], denied: [] },
-  { addresses: ['198.41.0.9'], denied: ['198.41.0.0/24'] },
-])(
-  'it refuses a host that resolves to a non-public address: $addresses with $denied denied',
-  async (row) => {
-    const ctx = setupTest();
+  { addresses: ['127.0.0.1'], denied: [], why: 'which is not a public address' },
+  { addresses: ['::1'], denied: [], why: 'which is not a public address' },
+  { addresses: ['93.184.216.34', '10.0.0.7'], denied: [], why: 'which is not a public address' },
+  { addresses: ['198.41.0.9'], denied: ['198.41.0.0/24'], why: 'which is in a denied range' },
+])('it refuses a host at $addresses with $denied denied, $why', async (row) => {
+  const ctx = setupTest();
 
-    const port = await ctx.startReal(row.addresses, row.denied);
-    const plain = await askProxy(port, `GET http://${ctx.site}/ HTTP/1.1\r\n\r\n`);
-    const tunnel = await askProxy(port, `CONNECT ${ctx.site} HTTP/1.1\r\n\r\n`);
+  const port = await ctx.startReal(row.addresses, row.denied);
+  const plain = await askProxy(port, `GET http://${ctx.site}/ HTTP/1.1\r\n\r\n`);
+  const tunnel = await askProxy(port, `CONNECT ${ctx.site} HTTP/1.1\r\n\r\n`);
 
-    expect({ plain, tunnel, arrived: ctx.arrived }).toStrictEqual({
-      plain: expect.stringMatching(/^HTTP\/1\.1 403 Forbidden.*is not a public address/su),
-      tunnel: expect.stringMatching(/^HTTP\/1\.1 403 Forbidden.*is not a public address/su),
-      arrived: [],
-    });
-  },
-);
+  expect({ plain, tunnel, arrived: ctx.arrived }).toStrictEqual({
+    plain: expect.toEndWith(row.why),
+    tunnel: expect.toEndWith(row.why),
+    arrived: [],
+  });
+});
 
 test.each([
   ['http://127.0.0.1:PORT/'],

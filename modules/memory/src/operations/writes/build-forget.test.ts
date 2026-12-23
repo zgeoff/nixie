@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import {
+  seedAlteredClear,
   seedDamagedClear,
   seedDamagedPayload,
   seedStaleProjections,
@@ -152,6 +153,7 @@ test('it refuses to forget from a version that is no longer current', async () =
 test.each([
   { damaged: 'words', seed: seedDamagedPayload, warning: {} },
   { damaged: 'clear fields', seed: seedDamagedClear, warning: { mayLeaveQuotes: true } },
+  { damaged: 'facts', seed: seedAlteredClear, warning: {} },
 ])('it forgets every version of an item whose current one has damaged $damaged', async (row) => {
   const ctx = await setupTest();
 

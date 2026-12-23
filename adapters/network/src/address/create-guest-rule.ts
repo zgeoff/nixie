@@ -1,16 +1,19 @@
-import { makeAddressCheck } from './make-address-check.ts';
-import type { AddressRule } from './types.ts';
+import { createAddressRules } from './create-address-rules.ts';
+import type { AddressSettings } from './create-address-rules.ts';
+import type { FindAddressRefusal } from './types.ts';
 
 // The rule for a guest's requests: public addresses that are outside the denied ranges and are not
 // this machine's own, which can change while nixie runs.
 export function createGuestRule(
-  deniedRanges: readonly string[],
+  settings: AddressSettings,
   readOwnAddresses: () => readonly string[],
-): AddressRule {
-  const check = makeAddressCheck(deniedRanges);
+): FindAddressRefusal {
+  return (address) => {
+    const findRefusal = createAddressRules({
+      hostAddresses: [...settings.hostAddresses, ...readOwnAddresses()],
+      deniedRanges: settings.deniedRanges,
+    });
 
-  return {
-    check: (address) => check(address) && makeAddressCheck(readOwnAddresses())(address),
-    refusal: 'which is not a public address',
+    return findRefusal({ within: [null], isLocal: false, isSecure: true })(address);
   };
 }

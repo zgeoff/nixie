@@ -15,6 +15,7 @@ export { listOperations } from './authoring/list-operations.ts';
 export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
 export { checkAttempt, type CheckedAttempt } from './network/check-attempt.ts';
 export { checkNetworkPass } from './network/check-network-pass.ts';
+export { readRequestBody } from './network/read-request-body.ts';
 export { PlaceRefusedError } from './network/place-refused-error.ts';
 export { sealedSecretMark } from './network/sealed-secret-mark.ts';
 export { parseContact } from './places/parse-contact.ts';
@@ -37,6 +38,7 @@ export type {
   Actor,
   AnyScope,
   ApplyTx,
+  AskedNetwork,
   AttemptContext,
   Capability,
   CheckedPass,

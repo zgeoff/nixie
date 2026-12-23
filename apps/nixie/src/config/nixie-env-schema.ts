@@ -3,6 +3,7 @@ import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
+import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
 
 const text = z.string().optional();
@@ -31,6 +32,11 @@ const ranges = buildSetting(
   parseIPRanges,
 );
 
+const localOrigins = buildSetting(
+  'must hold origins, such as http://localhost:11434, split on commas or spaces',
+  parseLocalOrigins,
+);
+
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
@@ -45,6 +51,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,
   NIXIE_FILES_DIR: text,
+  NIXIE_BACKUP_DIR: text,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
   NIXIE_MODEL_BASE_URL: text,
@@ -58,6 +65,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_CODE_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
+  NIXIE_LOCAL_ORIGINS: localOrigins,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

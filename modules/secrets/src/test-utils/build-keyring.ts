@@ -3,7 +3,6 @@ import type { Impact, JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SHORTEST_SCRUBBED_LENGTH } from '../scrub/constants.ts';
-import type { FetchWithSecret } from '../sealed/types.ts';
 import type { RemovedSecret, Sites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 
@@ -18,7 +17,7 @@ const INSIDE: Impact = { changesData: true, undoable: true, destinations: [], wi
 
 // Holds a password for each site, as a vault does, and a sign-in for each server, as MCP does.
 // Neither use has a default, because each secret goes somewhere else.
-export function buildKeyring(fetch: FetchWithSecret) {
+export function buildKeyring() {
   const kit = defineFeature<object>()({
     name: 'keyring',
     subjects: { leak: { shortIDPrefix: 'lea' }, server: { shortIDPrefix: 'srv' } },
@@ -142,7 +141,7 @@ export function buildKeyring(fetch: FetchWithSecret) {
             retry: { kind: 'repeatable' },
             waitMs: 10_000,
             attempt: async (intent, context) => {
-              const reply = await fetch(`${intent.site}/mcp/call`, {
+              const reply = await context.network.fetch(`${intent.site}/mcp/call`, {
                 method: 'POST',
                 secret: servers.seal(intent.ref),
                 signal: context.signal,

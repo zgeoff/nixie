@@ -8,7 +8,6 @@ test.each([
   { part: 'body', request: { body: 'marrowfat-kept-7' }, isPage: false },
 ])('it refuses a request with a kept value in its $part', (row) => {
   const vault = secrets.create({
-    send: () => Promise.reject(new Error('the test sends nothing')),
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 

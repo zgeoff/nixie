@@ -14,6 +14,7 @@ test.each([
 test.each([
   ['a renewal mark', 'secrets.secret-renewal', { renewal: { ref: 'post/token/1' } }],
   ['a removal', 'secrets.removed', { ref: 'post/token/1', outcome: 'confirmed' }],
+  ['the action that signed in', 'secrets.signed-in', { ref: 'post/token/1', actionID: 'act-7' }],
   ["another feature's event", 'garden.planted', { row: 2 }],
 ])('it says that %s holds no secret', (_case, kind, clear) => {
   expect(canHoldSecret({ kind, clear })).toBe(false);

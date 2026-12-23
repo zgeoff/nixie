@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
-import type { AddressRule } from '../address/types.ts';
+import type { FindAddressRefusal } from '../address/types.ts';
 import type { NetworkOptions } from '../types.ts';
 import { MAX_HELD_BYTES } from './constants.ts';
 import { createByteBudget } from './create-byte-budget.ts';
@@ -14,7 +14,7 @@ const MAX_CONNECTIONS = 512;
 // The proxies whose every connection goes to an address that the rule allows.
 export function openRuledProxies(
   resolveHost: NetworkOptions['resolveHost'],
-  rule: AddressRule,
+  findRefusal: FindAddressRefusal,
 ): GuestProxies {
   return {
     start: async (asked) => {
@@ -51,7 +51,7 @@ export function openRuledProxies(
         // A lookup can outlast the guest that asked for it, and counts with its body until it ends.
         await Promise.allSettled([
           closed.promise,
-          serveGuest(client, { ...asked, rule, resolveHost, budget: own }),
+          serveGuest(client, { ...asked, findRefusal, resolveHost, budget: own }),
         ]);
 
         serving.count -= 1;

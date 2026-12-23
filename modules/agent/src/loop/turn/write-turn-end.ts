@@ -6,6 +6,7 @@ import { isOmittedTurn } from './is-omitted-turn.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { isFailedCompaction } from './pick-step.ts';
 import type { FailureReason, TurnEnd } from './pick-step.ts';
+import { pickWords } from './pick-words.ts';
 import { readPayloads } from './read-payloads.ts';
 import { renderTurnFailure } from './render-turn-failure.ts';
 import { sendUpdate } from './send-update.ts';
@@ -74,10 +75,7 @@ const REQUEST_ENDED_KIND: ReadonlySet<LoopRecord['kind']> = new Set(['request-en
 async function readDetail(run: StepRun, ended: LoopRecord): Promise<string | null> {
   const payloads = await run.ctx.read((tx) => readPayloads(tx, [ended], REQUEST_ENDED_KIND));
 
-  const opened = payloads.get(ended.eventID);
-  const detail = opened?.kind === 'present' ? opened.payload['detail'] : undefined;
-
-  return typeof detail === 'string' ? detail : null;
+  return pickWords(LOOP_KINDS.requestEnded, payloads.get(ended.eventID))?.detail ?? null;
 }
 
 // The detail of the newest request that failed since the turn's last answer, because the answer ended

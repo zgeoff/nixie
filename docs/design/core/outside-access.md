@@ -226,8 +226,8 @@ impact: async (input, tx) => ({
 - Two pieces of work never share a pass.
 - Secret renewals, model requests and notices leave through a pass too. The vault takes no network
   of its own, and asks `openNetwork` for one.
-- The adapter passes `timeout: false` to Bun's `fetch`, which otherwise ends a request after about 5
-  minutes with no byte. `timeLimitMs` and the agent's `silentAfterMs` then end a silent one.
+- The adapter sets no time limit of its own on a reply. `timeLimitMs` and the agent's
+  `silentAfterMs` end a silent one.
 - `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
   Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
   unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.
@@ -291,11 +291,11 @@ impact: async (input, tx) => ({
 ### Private addresses and plain http
 
 - `within` allows an address in that private range and no other, for that origin alone. It never
-  allows a loopback or link-local address, or one in the denied ranges. Today a range wins over a
-  denied one.
+  allows a loopback or link-local address, or one in the denied ranges.
 - An origin in `NIXIE_LOCAL_ORIGINS` may resolve to loopback or to one of the machine's own
-  addresses, with no `within` and over plain http. The rules still judge it, and `NIXIE_EGRESS_DENY`
-  still wins. So `openNetwork` takes the two settings apart.
+  addresses, with no `within` and over plain http. Over plain http it reaches no other machine. The
+  rules still judge it, and `NIXIE_EGRESS_DENY` still wins. So `openNetwork` takes the two settings
+  apart.
 - Plain http to a public address needs an origin that says `http://`, and carries no secret.
 
 ### What arrives in the middle

@@ -306,9 +306,11 @@ export interface Listing {
   readonly operation: string;
   readonly toolName: string;
   readonly description: string;
-  readonly input: Record<string, unknown>;
-  readonly output: Record<string, unknown>;
-  readonly refusal: Record<string, unknown> | null;
+
+  // Every listing of the operation shares these, frozen.
+  readonly input: Readonly<Record<string, unknown>>;
+  readonly output: Readonly<Record<string, unknown>>;
+  readonly refusal: Readonly<Record<string, unknown>> | null;
   readonly effects: readonly Effect[];
 
   // The input's fields that hold free text, or null when the operation marks none.

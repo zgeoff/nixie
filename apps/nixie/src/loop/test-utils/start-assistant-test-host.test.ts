@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
@@ -60,6 +60,51 @@ test('it starts the host clock at the time it is given, in the zone it is given'
     expect.toBeWithin(Date.parse('2027-05-08T07:00:00Z'), Date.parse('2027-05-08T07:01:00Z')),
     'Australia/Sydney',
   ]);
+});
+
+test('it keeps the host clock still between the moves of a test that asks for it', async () => {
+  const testHost = await startAssistantTestHost([], {
+    startAtMs: Date.parse('2027-05-08T07:00:00Z'),
+    isClockStill: true,
+  });
+
+  const before = testHost.clock.now();
+
+  testHost.advanceClock(60_000);
+
+  expect([before, testHost.clock.now()]).toStrictEqual([
+    Date.parse('2027-05-08T07:00:00Z'),
+    Date.parse('2027-05-08T07:01:00Z'),
+  ]);
+});
+
+test('it answers a message on a store in memory, and writes no file', async () => {
+  const testHost = await startAssistantTestHost([{ text: 'Noted.' }], { isStoreInMemory: true });
+
+  await testHost.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
+
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(1);
+  });
+
+  await waitFor(async () => {
+    const read = await testHost.nixie.you.act('conversation.read', {});
+
+    invariant(read.kind === 'done', 'the read did not finish');
+
+    expect(
+      read.value.map((message) => (message.state === 'present' ? message.text : null)),
+    ).toStrictEqual(['Sow the peas.', 'Noted.']);
+  });
+
+  expect(readdirSync(testHost.folder)).toStrictEqual([]);
+});
+
+test('it stops a host on a store in memory with nothing left undone', async () => {
+  const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+  const report = await testHost.nixie.stop({ graceMs: 0 });
+
+  expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
 test('it shows the model the same short IDs on each run with the same ID source', async () => {

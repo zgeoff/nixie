@@ -6,11 +6,8 @@ import type { GuestProxies } from './types.ts';
 
 // The proxies that sandboxes on the public web leave through. Each checks every address of the host
 // a guest names, and scans what it can read before it connects.
-export function openGuestProxies(options: NetworkOptions): GuestProxies {
-  return openRuledProxies(
-    options.resolveHost,
-    createGuestRule(options.deniedRanges, readOwnAddresses),
-  );
+export function openGuestProxies(options: Omit<NetworkOptions, 'localOrigins'>): GuestProxies {
+  return openRuledProxies(options.resolveHost, createGuestRule(options, readOwnAddresses));
 }
 
 function readOwnAddresses(): readonly string[] {

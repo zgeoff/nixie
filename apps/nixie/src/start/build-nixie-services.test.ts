@@ -9,11 +9,12 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 interface LaneDeps {
-  readonly deniedRanges: readonly string[];
+  readonly networkSettings: NetworkSettings;
   readonly mountedSecrets: Set<string>;
 }
 
@@ -98,18 +99,24 @@ test('it keeps a public sandbox from the denied ranges, from this machine and fr
   const ctx = setupTest();
 
   const ask = await ctx.startLane({
-    deniedRanges: ['93.184.216.0/24'],
+    networkSettings: {
+      hostAddresses: ['93.184.218.34'],
+      deniedRanges: ['93.184.216.0/24'],
+      localOrigins: [`http://127.0.0.1`],
+    },
     mountedSecrets: new Set(['marrowfat-kept-7']),
   });
 
   const replies = [
     await ask('http://93.184.216.34/'),
+    await ask('http://93.184.218.34/'),
     await ask('http://127.0.0.1/'),
     await ask('http://93.184.217.34/?q=marrowfat-kept-7'),
   ];
 
   expect(replies).toStrictEqual([
-    expect.stringMatching(/^HTTP\/1\.1 403 .*93\.184\.216\.34, which is not a public address$/su),
+    expect.stringMatching(/^HTTP\/1\.1 403 .*93\.184\.216\.34, which is in a denied range$/su),
+    expect.stringMatching(/^HTTP\/1\.1 403 .*93\.184\.218\.34, which is not a public address$/su),
     expect.stringMatching(/^HTTP\/1\.1 403 .*127\.0\.0\.1, which is not a public address$/su),
     expect.stringMatching(/^HTTP\/1\.1 403 .*the request holds a secret$/su),
   ]);

@@ -1,11 +1,9 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BackupAnswer } from '@heynixie/contract/host';
-import type { OpenStore, checkDataFile } from '@heynixie/store-sqlite';
+import type { BackupRequest, OpenStore, checkDataFile, writeBackup } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { requestHostBackup } from '../host/request-host-backup.ts';
-import { writeBackup } from './write-backup.ts';
-import type { BackupRequest } from './write-backup.ts';
 
 export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   // The folder the operator named, which may be relative to where the command runs.
@@ -17,9 +15,10 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   // How long a running nixie that answered its ping gets to finish the backup.
   readonly hostDeadlineMs: number;
 
-  // The adapter's check of the data file and its open, for a nixie that isn't running.
+  // The adapter's check of the data file, its open and its backup, for a nixie that isn't running.
   readonly checkFile: typeof checkDataFile;
   readonly openStore: (path: string) => Promise<OpenStore>;
+  readonly writeBackup: typeof writeBackup;
 }
 
 // Backs up the store of a running nixie through its host, which holds the store, or opens the store
@@ -113,7 +112,7 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
 
   if (opened.kind === 'opened') {
     try {
-      return await writeBackup(opened.store, { ...command, folder });
+      return await command.writeBackup(opened.store, { ...command, folder });
     } finally {
       await opened.store.close();
     }

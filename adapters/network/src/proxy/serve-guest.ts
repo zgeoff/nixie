@@ -1,5 +1,5 @@
 import type { Socket } from 'node:net';
-import type { AddressRule } from '../address/types.ts';
+import type { FindAddressRefusal } from '../address/types.ts';
 import type { NetworkOptions } from '../types.ts';
 import { answerScanCall } from './answer-scan-call.ts';
 import { buildForwardHead } from './build-forward-head.ts';
@@ -15,7 +15,7 @@ import { readScanRefusal } from './read-scan-refusal.ts';
 import type { GuestProxyOptions, ProxyHead, ProxyRefusal, ScannedRequest } from './types.ts';
 
 export interface ServedProxy extends GuestProxyOptions {
-  readonly rule: AddressRule;
+  readonly findRefusal: FindAddressRefusal;
   readonly resolveHost: NetworkOptions['resolveHost'];
 
   // What a body's bytes count against. The connection gives them back once it is served.

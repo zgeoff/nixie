@@ -50,7 +50,6 @@ async function setupTest() {
   onTestFinished(() => encrypted.stop(true));
 
   const vault = secrets.create({
-    send: () => Promise.reject(new Error('the test sends nothing')),
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 

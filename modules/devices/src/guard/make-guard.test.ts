@@ -4,6 +4,7 @@ import type { Policy, Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';
@@ -15,9 +16,14 @@ async function setupTest() {
   const sown: string[] = [];
 
   // What a test runs while an action prepares, and how the distribution's policy rules a new one.
-  const garden: { whilePreparing: () => Promise<void>; ruling: Ruling['kind'] } = {
+  const garden: {
+    whilePreparing: () => Promise<void>;
+    ruling: Ruling['kind'];
+    signOutRuling: Ruling['kind'];
+  } = {
     whilePreparing: () => Promise.resolve(),
     ruling: 'allow',
+    signOutRuling: 'allow',
   };
 
   const kit = defineFeature<Record<string, never>>()({
@@ -64,8 +70,10 @@ async function setupTest() {
 
   const policy: Policy = (_wired, input) =>
     Promise.resolve({
-      kind:
-        input.operation === 'garden.sow' && input.check.kind === 'new' ? garden.ruling : 'allow',
+      kind: match(input)
+        .with({ operation: 'garden.sow', check: { kind: 'new' } }, () => garden.ruling)
+        .with({ operation: 'devices.sign-out-all' }, () => garden.signOutRuling)
+        .otherwise(() => 'allow' as const),
       reason: { text: 'as set', credits: [] },
     });
 
@@ -91,6 +99,14 @@ async function setupTest() {
     garden,
     net,
     sown,
+    signOutAll: () =>
+      host.capability(helper, ['devices.sign-out-all']).act('devices.sign-out-all', {}),
+    signOutAllFrom: (sessionID: string) =>
+      host
+        .capability(owner, ['devices.sign-out-all'], {
+          cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+        })
+        .act('devices.sign-out-all', {}),
     asOwner: (sessionID: string) => actFor(owner, sessionID),
     asHelper: (sessionID: string) => actFor(helper, sessionID),
     enrol: async (deviceName: string): Promise<string> => {
@@ -133,6 +149,32 @@ async function setupTest() {
     },
   };
 }
+
+test.each(['ask', 'deny'] as const)(
+  'it signs every device out under a policy that would %s',
+  async (ruling) => {
+    const ctx = await setupTest();
+
+    await ctx.enrol('Laptop');
+
+    ctx.garden.signOutRuling = ruling;
+
+    const ended = await ctx.signOutAll();
+
+    expect(ended).toMatchObject({ kind: 'done', value: { ended: 1 } });
+  },
+);
+
+test('it leaves a full sign-out that a device asks for to the policy', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+
+  ctx.garden.signOutRuling = 'deny';
+
+  const ended = await ctx.signOutAllFrom(laptop);
+
+  expect(ended.kind).toBe('denied');
+});
 
 test('it writes nothing for an action whose session was signed out while it prepared', async () => {
   const ctx = await setupTest();

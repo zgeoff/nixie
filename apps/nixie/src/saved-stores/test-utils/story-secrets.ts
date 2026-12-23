@@ -1,0 +1,156 @@
+import type { PutSecret, SignIn } from '@heynixie/secrets';
+import { STORY_MARK } from './constants.ts';
+
+const SITE = 'https://tools.orchard.test';
+
+// The one service that every sign-in of the story uses.
+export const STORY_ACCOUNTS = 'https://accounts.orchard.test';
+
+// Every value is invented, and is no short number, because the scrub would cut that out of any random ID
+// that holds it. No action carries a value or a label, so each one holds the story's mark itself. Each
+// optional field of a stored secret is in one entry and not in another.
+export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, PutSecret>([
+  [
+    'seed-shop',
+    {
+      value: `${STORY_MARK}-seed-key-foxglove`,
+      label: `${STORY_MARK} Seed shop`,
+      shortID: 'acc_7k2d',
+    },
+  ],
+  ['bulb-shop', { value: `${STORY_MARK}-bulb-key-bluebell`, label: `${STORY_MARK} Bulb shop` }],
+  [
+    'tool-shop',
+    {
+      value: `${STORY_MARK}-tool-key-hollyhock`,
+      label: `${STORY_MARK} Tool shop`,
+      sites: {
+        origins: [SITE],
+        hostSuffixes: ['.api.orchard.test'],
+        paths: ['/tools/'],
+        methods: ['GET', 'POST'],
+        placement: { kind: 'header', header: 'x-tool-key' },
+      },
+    },
+  ],
+  [
+    'weather-station',
+    {
+      value: `${STORY_MARK}-weather-key-snowdrop`,
+      label: `${STORY_MARK} Weather station`,
+      sites: {
+        origins: [SITE],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+      },
+    },
+  ],
+  [
+    'map',
+    {
+      value: `${STORY_MARK}-map-key-marigold`,
+      label: `${STORY_MARK} Map`,
+      sites: { origins: [SITE], methods: ['GET'], placement: { kind: 'query', name: 'key' } },
+    },
+  ],
+  [
+    'ledger',
+    {
+      value: `${STORY_MARK}-ledger-key-primrose`,
+      label: `${STORY_MARK} Ledger`,
+      sites: { origins: [SITE], methods: ['GET'], placement: { kind: 'basic', user: 'gardener' } },
+    },
+  ],
+  [
+    'gate',
+    {
+      value: `${STORY_MARK}-gate-key-honesty`,
+      label: `${STORY_MARK} Gate`,
+      sites: { origins: [SITE], methods: [], placement: { kind: 'typed' } },
+    },
+  ],
+  [
+    'gift-card',
+    {
+      value: `${STORY_MARK}-gift-card-daisy`,
+      label: `${STORY_MARK} Gift card`,
+      sites: {
+        origins: [SITE],
+        methods: [],
+        placement: { kind: 'typed', cardPart: 'number' },
+      },
+    },
+  ],
+  [
+    'workbench',
+    {
+      value: `${STORY_MARK}-workbench-key-yarrow`,
+      label: `${STORY_MARK} Workbench`,
+      sites: {
+        origins: [SITE],
+        methods: ['POST'],
+        placement: { kind: 'stand-in', header: 'x-bench-key', standIn: 'bench-stand-in' },
+      },
+    },
+  ],
+  [
+    'potting-bench',
+    {
+      value: `${STORY_MARK}-potting-key-campion`,
+      label: `${STORY_MARK} Potting bench`,
+      sites: {
+        origins: [SITE],
+        methods: ['POST'],
+        placement: {
+          kind: 'stand-in',
+          header: 'authorization',
+          standIn: 'potting-stand-in',
+          scheme: 'bearer',
+        },
+      },
+    },
+  ],
+  [
+    'orchard-account',
+    {
+      value: `${STORY_MARK}-orchard-refresh-1`,
+      label: `${STORY_MARK} Orchard account`,
+      shortID: 'acc_3m9q',
+      sites: {
+        origins: [SITE],
+        methods: ['GET'],
+        placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+      },
+      signIn: {
+        ...buildSignIn('/replaces', '/agrees'),
+        authorizeURL: `${STORY_ACCOUNTS}/asks`,
+        clientSecret: `${STORY_MARK}-orchard-client-secret`,
+        format: 'json',
+      },
+    },
+  ],
+  ['meadow-account', buildAccount('Meadow account', buildSignIn('/keeps'))],
+  ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
+  ['hill-account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
+  ['pond-account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],
+  ['wood-account', buildAccount('Wood account', buildSignIn('/keeps', '/silent'))],
+  ['moor-account', buildAccount('Moor account', buildSignIn('/silent'))],
+]);
+
+// A sign-in whose service answers as the paths say.
+function buildSignIn(tokenPath: string, revokePath?: string): SignIn {
+  return {
+    tokenURL: `${STORY_ACCOUNTS}${tokenPath}`,
+    ...(revokePath === undefined ? {} : { revokeURL: `${STORY_ACCOUNTS}${revokePath}` }),
+    origins: [STORY_ACCOUNTS],
+    clientID: 'nixie-shed',
+  };
+}
+
+function buildAccount(label: string, signIn: SignIn): PutSecret {
+  return {
+    value: `${STORY_MARK}-${label.toLowerCase().replace(' ', '-')}-refresh`,
+    label: `${STORY_MARK} ${label}`,
+    signIn,
+  };
+}

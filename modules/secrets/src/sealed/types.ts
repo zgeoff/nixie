@@ -1,15 +1,7 @@
-import type { SealedSecret } from '@heynixie/kernel';
-import type { HttpSend } from '../types.ts';
-import type { Browser, Network, PageChecks, SecretSocket, SocketRequest } from '../use/types.ts';
+import type { NetworkSocket, NetworkSocketRequest, SealedSecret } from '@heynixie/kernel';
+import type { Browser, PageChecks, RequestOut, SocketOut } from '../use/types.ts';
 
-// What a feature calls: one fetch, with a sealed secret or without one.
-export interface FetchInitWithSecret extends RequestInit {
-  readonly secret?: SealedSecret;
-}
-
-export type FetchWithSecret = (url: string, init?: FetchInitWithSecret) => Promise<Response>;
-
-// The same for a page in nixie's own browser.
+// What a feature hands a page in nixie's own browser.
 interface FillRequest {
   readonly tab: string;
   readonly fields: readonly { readonly control: string; readonly secret: SealedSecret }[];
@@ -27,14 +19,14 @@ export interface Unsealing {
     secret: SealedSecret,
     url: string,
     init: RequestInit,
-    send: HttpSend,
+    out: RequestOut,
   ) => Promise<Response>;
   readonly connect: (
     secret: SealedSecret,
     url: string,
-    request: SocketRequest,
-    connect: Network['connect'],
-  ) => Promise<SecretSocket>;
+    request: NetworkSocketRequest,
+    out: SocketOut,
+  ) => Promise<NetworkSocket>;
   readonly fillPage: (request: FillRequest, browser: Browser) => Promise<string>;
 
   // What the browser asks before it lets anything out of a page.

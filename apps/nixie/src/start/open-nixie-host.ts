@@ -1,6 +1,6 @@
 import type { WirePreview } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
+import { SESSION_SUBJECT_TYPE, endRestoredSessions } from '@heynixie/devices';
 import type { DevicesService } from '@heynixie/devices';
 import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
@@ -17,7 +17,7 @@ import type {
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
-import type { WaysOut } from '@heynixie/network';
+import type { Network } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -25,7 +25,7 @@ import { match } from 'ts-pattern';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
-import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
+import { buildStoppableNetwork } from './build-stoppable-network.ts';
 import {
   APP_KIND,
   LONG_QUESTION_OPERATIONS,
@@ -33,6 +33,8 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
 } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
+import { pickNetworkSettings } from './pick-network-settings.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieRole } from './types.ts';
 
@@ -120,7 +122,7 @@ type ResolvedPlan =
 // How a start opens the installation, makes the one way out of nixie, and builds the plan it runs.
 export interface NixieWiring {
   readonly opening: NixieOpening;
-  readonly openNetwork: (deniedRanges: readonly string[]) => WaysOut;
+  readonly openNetwork: (settings: NetworkSettings) => Network;
   readonly buildNixie: (actors: Actors, parts: NixieParts) => Nixie;
 }
 
@@ -139,9 +141,9 @@ export function openNixieHost(
   );
 }
 
-// The network that reaches every public address outside the denied ranges.
-export function openPublicNetwork(deniedRanges: readonly string[]): WaysOut {
-  return openNetwork({ resolveHost: resolveHostAddresses, deniedRanges });
+// The network that finds each address as the machine does.
+export function openPublicNetwork(settings: NetworkSettings): Network {
+  return openNetwork({ ...settings, resolveHost: resolveHostAddresses });
 }
 
 // Starts the host that the wiring describes. A refusal or a throw closes the store, which frees its
@@ -194,17 +196,15 @@ async function resolveNixiePlan(
     return installation;
   }
 
-  const network = buildStoppableWaysOut(wiring.openNetwork(deps.deniedRanges ?? []));
+  const settings = deps.networkSettings ?? pickNetworkSettings({});
+  const network = buildStoppableNetwork(wiring.openNetwork(settings));
 
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
-    network: network.waysOut,
-    guestProxies: openGuestProxies({
-      resolveHost: resolveHostAddresses,
-      deniedRanges: deps.deniedRanges ?? [],
-    }),
+    network: network.network,
+    guestProxies: openGuestProxies({ ...settings, resolveHost: resolveHostAddresses }),
     ...(logExport === undefined ? {} : { logExport }),
   });
 
@@ -241,15 +241,30 @@ async function startNixie(
   const host = started.host;
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
+  const hostCommands = host.capability(actors.host, capabilities.for('host'));
+  let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
-  // A feature can send to the conversation from here on, before you first write in it.
   try {
+    // A feature can send to the conversation from here on, before you first write in it.
     await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+
+    sessions = await endRestoredSessions({
+      restoredFrom: host.restoredFrom,
+      signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
+    });
   } catch (error) {
     await toSettledResult(host.stop({ graceMs: 0 }));
 
     deps.stopNetwork();
     throw error;
+  }
+
+  if (sessions.kind === 'refused') {
+    await toSettledResult(host.stop({ graceMs: 0 }));
+
+    deps.stopNetwork();
+
+    return sessions;
   }
 
   const makeYours = (cause: readonly SubjectRef[]) =>
@@ -315,7 +330,7 @@ async function startNixie(
           ...(retry === null ? [] : [{ kind: 'retry-wait', threadID, ...retry } as const]),
         ];
       },
-      hostCommands: host.capability(actors.host, capabilities.for('host')),
+      hostCommands,
       stop: async (options) => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop(options).catch((error: unknown) => {

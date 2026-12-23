@@ -119,6 +119,7 @@ function setupTest() {
         profile: own,
         readSecret: () => Promise.resolve(`${name}-secret`),
         send: api.send,
+        scrubReply: (reply) => reply,
       });
 
       return { profile: own, send, requests: api.requests };

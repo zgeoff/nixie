@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { SendRefusedError } from '@heynixie/kernel';
+import { createNetworkPass } from '@heynixie/kernel/test-utils';
 import { createTestCertificate } from './create-test-certificate.ts';
 import { openTestNetwork } from './open-test-network.ts';
 
@@ -31,9 +32,19 @@ async function setupTest() {
 
   onTestFinished(() => site.stop(true));
 
+  const port = String(site.port);
+  const origins = [`https://shed.test:${port}`, `https://other.test:${port}`];
+
+  const opened = createNetworkPass(
+    origins.map((origin) => ({ origin, within: null })),
+    new AbortController().signal,
+  );
+
   const network = openTestNetwork(
     {
+      hostAddresses: [],
       deniedRanges: [],
+      localOrigins: origins,
       resolveHost: (host) => {
         lookups.push(host);
 
@@ -41,14 +52,14 @@ async function setupTest() {
       },
     },
     certificate.cert,
-  ).allowing(() => Promise.resolve('127.0.0.1/32'));
+  );
 
-  return { network, lookups, hosts, port: site.port ?? 0 };
+  return { network, pass: opened.pass, lookups, hosts, port: site.port ?? 0 };
 }
 
 test('#fetch reaches an https site under its name, after one lookup', async () => {
   const ctx = await setupTest();
-  const reply = await ctx.network.fetch(`https://shed.test:${String(ctx.port)}/`);
+  const reply = await ctx.network.fetch(ctx.pass, `https://shed.test:${String(ctx.port)}/`);
 
   expect({ text: await reply.text(), lookups: ctx.lookups, hosts: ctx.hosts }).toStrictEqual({
     text: 'the shed',
@@ -59,11 +70,7 @@ test('#fetch reaches an https site under its name, after one lookup', async () =
 
 test('#connect reaches a wss site under its name, after one lookup', async () => {
   const ctx = await setupTest();
-
-  const socket = await ctx.network.connect(`wss://shed.test:${String(ctx.port)}/talk`, {
-    headers: new Headers(),
-    signal: new AbortController().signal,
-  });
+  const socket = await ctx.network.connect(ctx.pass, `wss://shed.test:${String(ctx.port)}/talk`);
 
   socket.send('one');
 
@@ -83,7 +90,7 @@ test('#connect reaches a wss site under its name, after one lookup', async () =>
 test('#fetch refuses an https site whose certificate names another host', async () => {
   const ctx = await setupTest();
 
-  const sent = ctx.network.fetch(`https://other.test:${String(ctx.port)}/`);
+  const sent = ctx.network.fetch(ctx.pass, `https://other.test:${String(ctx.port)}/`);
 
   await expect(sent).rejects.toThrowWithMessage(
     SendRefusedError,
@@ -96,10 +103,7 @@ test('#fetch refuses an https site whose certificate names another host', async 
 test('#connect refuses a wss site whose certificate names another host', async () => {
   const ctx = await setupTest();
 
-  const opening = ctx.network.connect(`wss://other.test:${String(ctx.port)}/talk`, {
-    headers: new Headers(),
-    signal: new AbortController().signal,
-  });
+  const opening = ctx.network.connect(ctx.pass, `wss://other.test:${String(ctx.port)}/talk`);
 
   await expect(opening).rejects.toThrowWithMessage(
     SendRefusedError,

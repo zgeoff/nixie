@@ -82,6 +82,7 @@ export function buildTestPlan<
     log: options.log ?? (() => {}),
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),
+    ...(options.network === undefined ? {} : { network: options.network }),
   };
 }
 
