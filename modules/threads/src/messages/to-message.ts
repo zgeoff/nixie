@@ -1,18 +1,16 @@
-import type { PayloadOpened } from '@heynixie/kernel';
 import type { Selectable } from 'kysely';
 import type { AnyMessageType, Message, Sender, ThreadsTables } from '../types.ts';
-import { parseRowPayload } from './parse-row-payload.ts';
+import type { MessagePayload } from './parse-message-payload.ts';
 import { typeKey } from './type-key.ts';
 
 export type MessageRow = Selectable<ThreadsTables['threads_messages']>;
 
-// A message from its row and its opened payload, with a null value once what it says was erased.
+// A message from its row and what it says, with a null value once that was erased.
 export function toMessage(
   row: MessageRow,
-  opened: PayloadOpened | undefined,
+  said: MessagePayload | null,
   types: ReadonlyMap<string, AnyMessageType>,
 ): Message {
-  const said = parseRowPayload(row, opened);
   const dueAtMs = said?.dueAtMs ?? null;
 
   return {

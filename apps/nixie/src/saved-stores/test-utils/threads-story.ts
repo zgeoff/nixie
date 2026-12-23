@@ -19,6 +19,9 @@ export const THREADS_STORY: StoryPart = {
   reads: [
     { operation: 'threads.read', input: { thread: 'conversation', order: 'oldest' } },
     { operation: 'threads.read', input: { thread: 'conversation', query: 'peppers' } },
+
+    // What a wait asks for shows only here.
+    { operation: 'tasks.list', input: {} },
   ],
 };
 
@@ -34,7 +37,11 @@ const openQuestions = z.array(openQuestion);
 
 // The model asks for three mandates at once. The user approves one, rejects one and puts one off.
 async function writeAsked(nixie: StoryNixie): Promise<void> {
-  await nixie.act('conversation.post', { text: 'Look after the three beds today.' });
+  await nixie.act('conversation.post', {
+    text: 'Look after the three beds today.',
+    zone: 'Europe/London',
+    writtenAtMs: STORY_START_MS,
+  });
 
   nixie.queueAnswers(
     {
@@ -175,6 +182,8 @@ async function writeRepeats(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker(DUE_TIMERS);
   await nixie.act('tasks.stop', { taskID: working });
+
+  await writeWaitingTask(nixie, 'Air the greenhouse', {});
 }
 
 const createdTask = z.object({ taskID: z.string() });

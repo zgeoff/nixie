@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { TEXT_TYPE, THREAD_KINDS } from '../constants.ts';
 import { text } from './own-types.ts';
 
-const jsonValue: z.ZodType<JsonValue> = z.json();
+// A copy would lose a key such as __proto__, which the type that declared the value may take.
+const jsonValue = z.custom<JsonValue>((value) => value !== undefined);
 const storedText = z.object({ value: text.value });
 
 const storedDelivered = z.object({

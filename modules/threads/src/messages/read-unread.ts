@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, Message, PastLimit, ThreadsScope } from '../types.ts';
 import { collectPastLimit } from './collect-past-limit.ts';
-import { parseRowPayload } from './parse-row-payload.ts';
+import { pickRowPayload } from './pick-row-payload.ts';
 import { readOpenedMessages } from './read-opened-messages.ts';
 import { toMessage } from './to-message.ts';
 
@@ -29,13 +29,18 @@ export async function readUnread(
 
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-  const messages = rows.map((row) => toMessage(row, payloads.get(row.event_id), types));
+  const read = rows.map((row) => ({
+    row,
+    said: pickRowPayload(row, payloads.get(row.event_id)),
+  }));
+
+  const messages = read.map((one) => toMessage(one.row, one.said, types));
 
   const past = collectPastLimit(
-    rows.map((row) => ({
-      messageID: row.message_id,
-      senderID: row.from_id,
-      isPastLimit: parseRowPayload(row, payloads.get(row.event_id))?.isPastLimit === true,
+    read.map((one) => ({
+      messageID: one.row.message_id,
+      senderID: one.row.from_id,
+      isPastLimit: one.said?.isPastLimit === true,
     })),
   );
 

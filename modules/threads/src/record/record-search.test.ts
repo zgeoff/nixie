@@ -85,6 +85,7 @@ test.each([
     { value: { text: 'water the basil' } },
     'water the basil',
   ],
+  ['a text whose words are a number', 'threads.text', { value: { text: 42 } }, null],
   [
     'a typed value with a text field',
     'jobs.memo',

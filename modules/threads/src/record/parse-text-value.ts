@@ -1,7 +1,7 @@
 import type { PayloadOpened } from '@heynixie/kernel';
 import { text } from '../messages/own-types.ts';
-import { parseRowPayload } from '../messages/parse-row-payload.ts';
 import { pickPastedSpans } from '../messages/pick-pasted-spans.ts';
+import { pickRowPayload } from '../messages/pick-row-payload.ts';
 import type { MessageRow } from '../messages/to-message.ts';
 import type { Text } from '../messages/types.ts';
 
@@ -12,7 +12,7 @@ export function parseTextValue(
   row: Pick<MessageRow, 'from_kind' | 'type'>,
   opened: PayloadOpened | undefined,
 ): Text | null {
-  const value = text.value.safeParse(parseRowPayload(row, opened)?.value).data;
+  const value = text.value.safeParse(pickRowPayload(row, opened)?.value).data;
 
   if (value === undefined) {
     return null;

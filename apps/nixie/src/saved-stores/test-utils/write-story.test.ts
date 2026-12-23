@@ -55,6 +55,6 @@ test('it fails when a part queues an answer that the model is never asked for', 
   );
 
   await expect(written).rejects.toThrow(
-    'the reminders part went wrong: the model was asked 0 times and had 1 answers',
+    'the reminders part went wrong: the model was asked 0 times and had 1 answers, of which 1 are left',
   );
 });

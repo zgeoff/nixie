@@ -130,9 +130,9 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       scripted.push(...answers);
     },
     findAnswersIssue: () =>
-      scripted.requests.length === queued.count
+      scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null
-        : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers`,
+        : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers, of which ${scripted.countLeft()} are left`,
     source: {
       store,
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
