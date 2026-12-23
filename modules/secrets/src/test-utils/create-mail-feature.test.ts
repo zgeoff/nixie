@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { withSecrets } from '../sealed/with-secrets.ts';
@@ -54,8 +55,10 @@ async function setupTest() {
     connect: () => Promise.reject(new Error('the test opens no socket')),
   };
 
+  const mountedSecrets = new Set<string>();
+
   const create = () => {
-    const service = secrets.create({ send: network.fetch });
+    const service = secrets.create({ send: network.fetch, alsoKnown: mountedSecrets });
     const web = withSecrets(network, service.unsealing);
 
     return {
@@ -102,6 +105,7 @@ async function setupTest() {
   return {
     ...testHost,
     ...first,
+    mountedSecrets,
     sent,
     gates,
     answers,
@@ -177,6 +181,77 @@ test('it reads with a token the feature never holds, and no record, result or st
   });
 });
 
+test.each([
+  {
+    name: 'a reply repeats',
+    answer: () => new Response('sandbox-token-thyme and root-key-sage'),
+    expected: { kind: 'done', value: { text: '[secret removed] and [secret removed]' } },
+  },
+  {
+    name: 'an error names',
+    answer: () => {
+      throw new SendRefusedError('no route for sandbox-token-thyme and root-key-sage');
+    },
+    expected: {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: 'no route for [secret removed] and [secret removed]' },
+    },
+  },
+])(
+  "it keeps the distribution's own secrets out of the result and the events when $name them",
+  async (row) => {
+    const ctx = await setupTest();
+    const account = await ctx.connect();
+
+    ctx.mountedSecrets.add('root-key-sage');
+
+    // the host's scrub has run by now, and the token was read again after it
+    ctx.service.scrubText('leeks');
+    ctx.mountedSecrets.add('sandbox-token-thyme');
+    ctx.answers.set('https://mail.test/inbox', row.answer);
+
+    const result = await ctx.capability().act('mail.read', { account });
+    const activity = await ctx.capability().act('kernel.activity', {});
+
+    invariant('actionID' in result, `the read ended ${result.kind}`);
+
+    const payloads = await ctx.readActionPayloads(result.actionID);
+
+    const kept = JSON.stringify([result, payloads, activity]);
+
+    expect(result).toMatchObject(row.expected);
+    expect(kept).not.toMatch(/sandbox-token-thyme|root-key-sage/u);
+  },
+);
+
+// v1: create-credential-store, with the reply split in two. This one names no content type.
+test('it removes a value that the service sends split across stream chunks', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set(
+    'https://mail.test/inbox',
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start: (controller) => {
+            controller.enqueue(Buffer.from('before access-token'));
+            controller.enqueue(Buffer.from('-turnip-1 after'));
+            controller.close();
+          },
+        }),
+      ),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', {
+    secret: ctx.mail.accounts.seal(account),
+  });
+
+  const text = await reply.text();
+
+  expect(text).toBe('before [secret removed] after');
+});
+
 test('it renews a token once for two requests that wait for it together', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
@@ -243,22 +318,213 @@ test('it ends a read for good when the provider no longer accepts the account', 
   });
 });
 
-test('it renews the live token once the site has refused one that is no longer new', async () => {
+// v1: create-held-credentials, whose request had no body. v2 sends the same one again.
+test('it refreshes once and retries once on a rejected request', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
-  ctx.answers.set('https://mail.test/inbox', () => new Response('', { status: 401 }));
+  let tokens = 0;
 
-  await ctx.capability().act('mail.read', { account });
+  ctx.answers.set('https://accounts.test/token', () => {
+    tokens += 1;
 
-  ctx.clock.advance(6 * 60_000);
+    return Response.json({ access_token: `access-token-turnip-${tokens}`, expires_in: 3600 });
+  });
 
-  await ctx.capability().act('mail.read', { account });
-  await ctx.capability().act('mail.read', { account });
+  ctx.answers.set('https://mail.test/inbox', () =>
+    ctx.sent.at(-1)?.auth === 'Bearer access-token-turnip-1'
+      ? new Response('denied', { status: 401 })
+      : new Response('sent, not access-token-turnip-1 nor access-token-turnip-2'),
+  );
 
-  const urls = ctx.sent.map((request) => request.url);
+  const reply = await ctx.web.fetch('https://mail.test/inbox', {
+    method: 'POST',
+    body: 'a letter about leeks',
+    secret: ctx.mail.accounts.seal(account),
+  });
 
-  expect(urls.filter((url) => url === 'https://accounts.test/token')).toHaveLength(2);
+  expect({
+    status: reply.status,
+    text: await reply.text(),
+    posts: ctx.sent.filter((request) => request.url === 'https://mail.test/inbox'),
+    tokens,
+  }).toStrictEqual({
+    status: 200,
+    text: 'sent, not [secret removed] nor [secret removed]',
+    posts: [
+      {
+        url: 'https://mail.test/inbox',
+        auth: 'Bearer access-token-turnip-1',
+        body: 'a letter about leeks',
+      },
+      {
+        url: 'https://mail.test/inbox',
+        auth: 'Bearer access-token-turnip-2',
+        body: 'a letter about leeks',
+      },
+    ],
+    tokens: 2,
+  });
+});
+
+test('it hands a second refusal to the caller, and keeps the sign-in', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://mail.test/inbox', () => new Response('denied', { status: 401 }));
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', {
+    secret: ctx.mail.accounts.seal(account),
+  });
+
+  const list = await ctx.host.readPorts((wired) => ctx.mail.accounts.list({ wired }));
+
+  expect({
+    status: reply.status,
+    urls: ctx.sent.map((request) => request.url),
+    kept: list.kept,
+  }).toStrictEqual({
+    status: 401,
+    urls: [
+      'https://accounts.test/token',
+      'https://mail.test/inbox',
+      'https://accounts.test/token',
+      'https://mail.test/inbox',
+    ],
+    kept: [expect.objectContaining({ ref: account, isEnded: false, trouble: null })],
+  });
+});
+
+test('it renews once for two requests that are refused together', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  const secret = ctx.mail.accounts.seal(account);
+  let tokens = 0;
+
+  ctx.answers.set('https://accounts.test/token', () => {
+    tokens += 1;
+
+    return Response.json({ access_token: `access-token-turnip-${tokens}`, expires_in: 3600 });
+  });
+
+  ctx.answers.set('https://mail.test/inbox', () =>
+    ctx.sent.at(-1)?.auth === 'Bearer access-token-turnip-1'
+      ? new Response('denied', { status: 401 })
+      : new Response('ok'),
+  );
+
+  const replies = await Promise.all([
+    ctx.web.fetch('https://mail.test/inbox', { secret }),
+    ctx.web.fetch('https://mail.test/inbox', { secret }),
+  ]);
+
+  expect({ statuses: replies.map((reply) => reply.status), tokens }).toStrictEqual({
+    statuses: [200, 200],
+    tokens: 2,
+  });
+});
+
+test.each([
+  {
+    name: 'a provider that is busy',
+    answer: () => new Response('', { status: 503 }),
+    why: 'renewal-failed',
+    canClear: true,
+    reason: 'busy',
+  },
+  {
+    name: 'a provider that says no',
+    answer: () => Response.json({ error: 'invalid_request' }, { status: 400 }),
+    why: 'renewal-failed',
+    canClear: true,
+    reason: 'refused',
+  },
+  {
+    name: 'a provider that never answers',
+    answer: () => {
+      throw new Error('connection reset by refresh-token-parsnip-1');
+    },
+    why: 'renewal-failed',
+    canClear: true,
+    reason: 'no-answer',
+  },
+  {
+    name: 'a network that refuses the address',
+    answer: () => {
+      throw new SendRefusedError('accounts.test has a private address');
+    },
+    why: 'not-allowed',
+    canClear: false,
+    reason: 'denied',
+  },
+])('it says why a sign-in is in trouble with $name, until a renewal works', async (row) => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  const secret = ctx.mail.accounts.seal(account);
+
+  const readTrouble = async () => {
+    const list = await ctx.host.readPorts((wired) => ctx.mail.accounts.list({ wired }));
+
+    return list.kept[0]?.trouble;
+  };
+
+  const answer = ctx.answers.get('https://accounts.test/token');
+
+  invariant(answer !== undefined, 'the provider renews');
+
+  ctx.answers.set('https://accounts.test/token', row.answer);
+
+  const sinceMs = ctx.clock.now();
+
+  const [first] = await Promise.allSettled([ctx.web.fetch('https://mail.test/inbox', { secret })]);
+
+  ctx.clock.advance(60_000);
+
+  await Promise.allSettled([ctx.web.fetch('https://mail.test/inbox', { secret })]);
+
+  const during = await readTrouble();
+
+  ctx.answers.set('https://accounts.test/token', answer);
+
+  await ctx.web.fetch('https://mail.test/inbox', { secret });
+
+  const after = await readTrouble();
+
+  expect({ first, during, after }).toStrictEqual({
+    first: {
+      status: 'rejected',
+      reason: expect.objectContaining({
+        name: 'SecretRefusedError',
+        why: row.why,
+        canClear: row.canClear,
+        message: expect.not.stringContaining('parsnip'),
+      }),
+    },
+    during: { sinceMs, reason: row.reason },
+    after: null,
+  });
+});
+
+test('it says that the provider ended a sign-in, which is no trouble', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({ error: 'invalid_grant' }, { status: 400 }),
+  );
+
+  const [refused] = await Promise.allSettled([
+    ctx.web.fetch('https://mail.test/inbox', { secret: ctx.mail.accounts.seal(account) }),
+  ]);
+
+  const list = await ctx.host.readPorts((wired) => ctx.mail.accounts.list({ wired }));
+
+  expect({ refused, kept: list.kept }).toMatchObject({
+    refused: { status: 'rejected', reason: { why: 'ended', canClear: false } },
+    kept: [{ isEnded: true, trouble: null }],
+  });
 });
 
 test('it sends nothing for a request that was about to leave when the account is disconnected', async () => {
@@ -429,43 +695,49 @@ test('it leaves another feature’s secret in use when a disconnect names its re
   expect({ ended, paid }).toMatchObject({ ended: { kind: 'refused' }, paid: { kind: 'done' } });
 });
 
-test('it gives a stream as it comes, and nothing more of it after a disconnect, however the service writes its type', async () => {
-  const ctx = await setupTest();
-  const account = await ctx.connect();
+test.each([{ type: 'Text/Event-Stream' }, { type: 'application/json' }, { type: null }])(
+  'it gives a stream of type $type as it comes, and nothing more of it after a disconnect',
+  async (row) => {
+    const ctx = await setupTest();
+    const account = await ctx.connect();
 
-  const feed = new TransformStream<Uint8Array, Uint8Array>();
+    const feed = new TransformStream<Uint8Array, Uint8Array>();
 
-  const writer = feed.writable.getWriter();
+    const writer = feed.writable.getWriter();
 
-  ctx.answers.set(
-    'https://mail.test/inbox',
-    () => new Response(feed.readable, { headers: { 'content-type': 'Text/Event-Stream' } }),
-  );
+    ctx.answers.set(
+      'https://mail.test/inbox',
+      () =>
+        new Response(feed.readable, {
+          headers: row.type === null ? {} : { 'content-type': row.type },
+        }),
+    );
 
-  const reply = await ctx.web.fetch('https://mail.test/inbox', {
-    secret: ctx.mail.accounts.seal(account),
-  });
+    const reply = await ctx.web.fetch('https://mail.test/inbox', {
+      secret: ctx.mail.accounts.seal(account),
+    });
 
-  const reader = reply.body?.getReader();
+    const reader = reply.body?.getReader();
 
-  invariant(reader !== undefined, 'the reply has a body');
-  void writer.write(Buffer.from('data: first letter\n\n'));
+    invariant(reader !== undefined, 'the reply has a body');
+    void writer.write(Buffer.from('data: first letter\n\n'));
 
-  const first = await reader.read();
+    const first = await reader.read();
 
-  const chunk: unknown = first.value;
+    const chunk: unknown = first.value;
 
-  await ctx.disconnect(account);
+    await ctx.disconnect(account);
 
-  void writer.write(Buffer.from('data: new mail\n\n'));
-  const reading = reader.read();
+    void writer.write(Buffer.from('data: new mail\n\n'));
+    const reading = reader.read();
 
-  invariant(chunk instanceof Uint8Array, 'the stream passed on a chunk');
+    invariant(chunk instanceof Uint8Array, 'the stream passed on a chunk');
 
-  expect(new TextDecoder().decode(chunk)).toBe('data: first letter\n\n');
+    expect(new TextDecoder().decode(chunk)).toBe('data: first letter\n\n');
 
-  await expect(reading).rejects.toThrow('nixie may no longer use this secret');
-});
+    await expect(reading).rejects.toThrow('nixie may no longer use this secret');
+  },
+);
 
 test('it says it does not know when a disconnect cut a renewal', async () => {
   const ctx = await setupTest();

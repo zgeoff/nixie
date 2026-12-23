@@ -1,5 +1,6 @@
 import type { SecretScrub } from '../types.ts';
-import { findSecretLabel, readCurrentRow } from './read-secret-value.ts';
+import { buildSecretMark } from './build-secret-mark.ts';
+import { findSecretLabel, findSecretShortID, readCurrentRow } from './read-secret-value.ts';
 import type {
   SecretReplace,
   SecretTableNames,
@@ -21,6 +22,7 @@ export interface SecretContext<Owner extends string, Type extends string> {
 export interface SecretPayload {
   readonly value: string;
   readonly label: string | null;
+  readonly shortID: string | null;
 }
 
 export interface SecretVersion {
@@ -46,13 +48,17 @@ export async function writeSecretVersion<
     throw new Error('a secret value is never empty');
   }
 
-  context.scrub.add(sealed.value);
+  context.scrub.add(sealed.value, { mark: buildSecretMark(version.ref, sealed.shortID) });
 
   await tx.append({
     kind: context.kind,
     subject: tx.newSubject(context.subjectType),
     clear: { secret: { ...version } },
-    payload: { value: sealed.value, label: sealed.label },
+    payload: {
+      value: sealed.value,
+      label: sealed.label,
+      ...(sealed.shortID === null ? {} : { shortID: sealed.shortID }),
+    },
   });
 }
 
@@ -87,12 +93,13 @@ export async function writeSecretReplace<
   const opened = await tx.readPayload(row.event_id);
 
   const label = findSecretLabel(opened);
+  const shortID = findSecretShortID(opened);
   const version = row.version + 1;
 
   await writeSecretVersion(
     tx,
     context,
-    { value: request.value, label },
+    { value: request.value, label, shortID },
     {
       ref: request.ref,
       version,
@@ -128,7 +135,12 @@ export async function writeSecretWithdrawal<
   }
 
   const version = row.version + 1;
-  const sealed = { value: opened.payload['value'], label: findSecretLabel(opened) };
+
+  const sealed = {
+    value: opened.payload['value'],
+    label: findSecretLabel(opened),
+    shortID: findSecretShortID(opened),
+  };
 
   await writeSecretVersion(tx, context, sealed, {
     ref,

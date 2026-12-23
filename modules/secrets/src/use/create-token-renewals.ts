@@ -1,12 +1,13 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
 import { z } from 'zod';
 import { toCleanError } from '../fetch/to-clean-error.ts';
-import { buildValueForms } from '../scrub/build-value-forms.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRead, SecretScrub } from '../types.ts';
 import { buildRenewalDueAtMs } from './build-renewal-due-at-ms.ts';
 import type { RequestsInFlight } from './create-requests-in-flight.ts';
-import type { Network, OAuthGrant } from './types.ts';
+import { GrantFailureError } from './grant-failure-error.ts';
+import type { Network, OAuthGrant, SignInTrouble } from './types.ts';
 
 export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
@@ -14,10 +15,18 @@ export interface TokenRenewals {
 
   // Renews a grant now, for one that nobody used for as long as the provider may keep it idle.
   readonly renew: (ref: string, grant: OAuthGrant) => Promise<void>;
+
+  // The token to use after a site refused one, whatever that one's age: the live token when it is
+  // another already, or else a new one.
+  readonly readAfterRefusal: (
+    ref: string,
+    grant: OAuthGrant,
+    refused: string,
+  ) => Promise<SecretRead>;
   readonly drop: (ref: string) => void;
 
-  // The site refused the live token. The next read renews it, unless it was new.
-  readonly dropRefused: (ref: string) => void;
+  // null while renewals work, and after a restart until one fails.
+  readonly getTrouble: (ref: string) => SignInTrouble | null;
 }
 
 export interface TokenRenewalPlan {
@@ -33,8 +42,6 @@ interface LiveToken {
   readonly endsAtMs: number;
 }
 
-// A refused token younger than this is no stale one, so renewing it would change nothing.
-const STALE_AFTER_MS = 5 * 60_000;
 const ENDED_TEXT = 'the account must be signed in again';
 
 const tokenReplySchema = z.object({
@@ -48,6 +55,7 @@ const tokenReplySchema = z.object({
 export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const live = new Map<string, LiveToken>();
   const renewing = new Map<string, Promise<LiveToken | null>>();
+  const troubles = new Map<string, SignInTrouble>();
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
   const runRenewal = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
@@ -62,7 +70,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       // Only a new sign-in helps, so the provider isn't asked again.
       if (stored.isEnded) {
-        throw new SecretRefusedError(ENDED_TEXT);
+        throw new SecretRefusedError(ENDED_TEXT, { why: 'ended' });
       }
 
       plan.scrub.add(stored.value);
@@ -81,15 +89,17 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       if (isGrantEnded(reply)) {
         await grant.slot.mark(stored.version, { isUnsure: stored.isUnsure, isEnded: true });
 
-        throw new SecretRefusedError(ENDED_TEXT);
+        throw new SecretRefusedError(ENDED_TEXT, { why: 'ended' });
       }
 
       const okBody = reply.isOK ? reply.body : null;
       const tokens = tokenReplySchema.safeParse(okBody);
 
       if (!tokens.success) {
-        throw new SecretRefusedError('the account service did not renew the sign-in', {
+        throw new GrantFailureError('the account service did not renew the sign-in', {
           canClear: true,
+          why: 'renewal-failed',
+          trouble: reply.status === 429 || reply.status >= 500 ? 'busy' : 'refused',
         });
       }
 
@@ -126,7 +136,21 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
   const runAlone = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
     try {
-      return await runRenewal(ref, grant);
+      const renewed = await runRenewal(ref, grant);
+
+      troubles.delete(ref);
+
+      return renewed;
+    } catch (error) {
+      if (error instanceof GrantFailureError) {
+        const sinceMs = troubles.get(ref)?.sinceMs ?? plan.clock.now();
+
+        troubles.set(ref, { sinceMs, reason: error.trouble });
+      } else if (error instanceof SecretRefusedError && error.why === 'ended') {
+        troubles.delete(ref);
+      }
+
+      throw error;
     } finally {
       renewing.delete(ref);
     }
@@ -146,23 +170,42 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     return started;
   };
 
+  const readFresh = async (ref: string, grant: OAuthGrant): Promise<SecretRead> => {
+    const renewed = await startRenewal(ref, grant);
+
+    if (renewed === null) {
+      return { kind: 'missing' };
+    }
+
+    live.set(ref, renewed);
+
+    return { kind: 'present', value: renewed.value };
+  };
+
+  const findLive = (ref: string): LiveToken | null => {
+    const held = live.get(ref);
+
+    return held === undefined || isRenewalDue(held, plan.clock.now()) ? null : held;
+  };
+
   return {
-    read: async (ref, grant) => {
-      const held = live.get(ref);
+    read: (ref, grant) => {
+      const held = findLive(ref);
 
-      if (held !== undefined && !isRenewalDue(held, plan.clock.now())) {
-        return { kind: 'present', value: held.value };
+      return held === null
+        ? readFresh(ref, grant)
+        : Promise.resolve({ kind: 'present', value: held.value });
+    },
+    readAfterRefusal: (ref, grant, refused) => {
+      const held = findLive(ref);
+
+      if (held !== null && held.value !== refused) {
+        return Promise.resolve({ kind: 'present', value: held.value });
       }
 
-      const renewed = await startRenewal(ref, grant);
+      live.delete(ref);
 
-      if (renewed === null) {
-        return { kind: 'missing' };
-      }
-
-      live.set(ref, renewed);
-
-      return { kind: 'present', value: renewed.value };
+      return readFresh(ref, grant);
     },
     renew: async (ref, grant) => {
       live.delete(ref);
@@ -175,14 +218,9 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     },
     drop: (ref) => {
       live.delete(ref);
+      troubles.delete(ref);
     },
-    dropRefused: (ref) => {
-      const held = live.get(ref);
-
-      if (held !== undefined && plan.clock.now() - held.gotAtMs >= STALE_AFTER_MS) {
-        live.delete(ref);
-      }
-    },
+    getTrouble: (ref) => troubles.get(ref) ?? null,
   };
 }
 
@@ -225,14 +263,16 @@ export async function sendGrant(
   const target = URL.parse(request.url);
 
   if (target?.protocol !== 'https:' || !grant.origins.includes(target.origin)) {
-    throw new SecretRefusedError('the account names a sign-in address that nixie may not use');
+    throw new GrantFailureError('the account names a sign-in address that nixie may not use', {
+      trouble: 'denied',
+    });
   }
 
   const client = await readClient(plan, grant, request.signal);
 
   const body = { ...request.token, ...client };
   const isJSON = grant.format === 'json';
-  const forms = Object.values(body).flatMap((value) => buildValueForms(value));
+  const forms = Object.values(body).flatMap((value) => plan.scrub.buildForms(value));
 
   await request.beforeSend?.();
 
@@ -256,7 +296,25 @@ export async function sendGrant(
 
     return { status: reply.status, isOK: reply.ok, body: parseJSONBody(text) };
   } catch (error) {
-    throw toCleanError(error, forms);
+    const cleaned = toCleanError(error, forms);
+
+    // the secret was removed or changed, or nixie is stopping, which says nothing of the provider
+    if (request.signal.aborted) {
+      throw cleaned;
+    }
+
+    if (cleaned instanceof SendRefusedError) {
+      throw new GrantFailureError(cleaned.message, {
+        canClear: cleaned.canClear,
+        trouble: 'denied',
+      });
+    }
+
+    throw new GrantFailureError(cleaned.message, {
+      canClear: true,
+      why: 'renewal-failed',
+      trouble: 'no-answer',
+    });
   } finally {
     answered.abort();
   }
@@ -296,7 +354,10 @@ async function readClient(
   const client = await grant.clientSecret.read(signal);
 
   if (client.kind === 'missing') {
-    throw new SecretRefusedError('nixie holds no client secret for this account');
+    throw new GrantFailureError('nixie holds no client secret for this account', {
+      why: 'missing',
+      trouble: 'refused',
+    });
   }
 
   plan.scrub.add(client.value);

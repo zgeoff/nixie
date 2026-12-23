@@ -24,6 +24,8 @@ async function setupTest() {
 
   await writeFile(impdTokenPath, `${imp.token}\n`);
 
+  const mountedSecrets = new Set<string>();
+
   // Each time limit that a call starts, which ends when a test says so.
   const limits: AbortController[] = [];
   const limitsMs: number[] = [];
@@ -55,8 +57,13 @@ async function setupTest() {
     image,
     signal: new AbortController().signal,
     writeToken: (token: string) => writeFile(impdTokenPath, token),
+    mountedSecrets,
     open: () =>
-      openImpdRuntime({ impdURL: imp.impd.url, impdTokenPath }, { model: image, code: null }),
+      openImpdRuntime(
+        { impdURL: imp.impd.url, impdTokenPath },
+        { model: image, code: null },
+        mountedSecrets,
+      ),
   };
 }
 
@@ -236,4 +243,19 @@ test('it refuses a token that impd refuses, and reads the file again at the next
     'rejected',
     'fulfilled',
   ]);
+});
+
+test('it adds each token it reads to the secrets that the vault scrubs', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('system/info', { status: 503, body: {} });
+
+  const late = await ctx.open();
+
+  invariant('connect' in late, 'impd was not serving at the start');
+
+  await ctx.writeToken('another-garden-token');
+  await Promise.allSettled([late.connect(ctx.signal)]);
+
+  expect([...ctx.mountedSecrets]).toStrictEqual([ctx.token, 'another-garden-token']);
 });

@@ -1,31 +1,30 @@
-import { buildLiteralPattern } from './build-literal-pattern.ts';
-import type { ValueForm } from './build-value-forms.ts';
+import type { ValueForm } from './types.ts';
 
-interface PatternGroup {
+interface FormGroup {
   readonly any: RegExp;
-  readonly patterns: readonly RegExp[];
+  readonly forms: readonly ValueForm[];
 
-  // Its patterns find more than a bare value only in a text with a % or a +.
+  // Its forms find more than a bare value only in a text with an escape.
   readonly isEncoded: boolean;
 }
 
-// One global pattern per form, joined into groups. A group that finds nothing in a text rules out
-// each of its patterns with one pass.
+// The forms joined into groups. A group that finds nothing in a text rules out each of its forms with
+// one pass.
 export interface PatternSet {
-  readonly groups: readonly PatternGroup[];
+  readonly groups: readonly FormGroup[];
 }
 
-// The patterns of one kind and one set of flags, since a group can't mix flags.
+// The forms of one kind and one set of flags, since a group can't mix flags.
 interface Bucket {
   readonly isEncoded: boolean;
   readonly flags: string;
-  readonly groups: PatternGroup[];
+  readonly groups: FormGroup[];
 }
 
 interface Compiled {
   formCount: number;
   readonly buckets: Map<string, Bucket>;
-  groups: readonly PatternGroup[];
+  groups: readonly FormGroup[];
 }
 
 // A scrub of many texts passes the same list each time, so each list compiles once. The scrub's list
@@ -40,34 +39,29 @@ export function resolvePatternSet(forms: readonly ValueForm[]): PatternSet {
     return known;
   }
 
-  const added = new Map<Bucket, RegExp[]>();
+  const added = new Map<Bucket, ValueForm[]>();
 
   for (const form of forms.slice(known.formCount)) {
-    if (form === '') {
-      continue;
-    }
-
-    const entry = toPattern(form);
-    const key = `${String(entry.isEncoded)}/${entry.pattern.flags}`;
+    const key = `${String(form.isEncoded)}/${form.pattern.flags}`;
 
     const bucket = known.buckets.get(key) ?? {
-      isEncoded: entry.isEncoded,
-      flags: entry.pattern.flags,
+      isEncoded: form.isEncoded,
+      flags: form.pattern.flags,
       groups: [],
     };
 
-    const patterns = added.get(bucket) ?? [];
+    const listed = added.get(bucket) ?? [];
 
-    patterns.push(entry.pattern);
+    listed.push(form);
     known.buckets.set(key, bucket);
-    added.set(bucket, patterns);
+    added.set(bucket, listed);
   }
 
-  for (const [bucket, patterns] of added) {
-    // the last group may have room, so it is built again with the new patterns
-    const kept = bucket.groups.splice(-1).flatMap((group) => group.patterns);
+  for (const [bucket, listed] of added) {
+    // the last group may have room, so it is built again with the new forms
+    const kept = bucket.groups.splice(-1).flatMap((group) => group.forms);
 
-    bucket.groups.push(...collectGroups(bucket, [...kept, ...patterns]));
+    bucket.groups.push(...collectGroups(bucket, [...kept, ...listed]));
   }
 
   known.formCount = forms.length;
@@ -78,34 +72,18 @@ export function resolvePatternSet(forms: readonly ValueForm[]): PatternSet {
   return known;
 }
 
-function toPattern(form: Exclude<ValueForm, ''>): { pattern: RegExp; isEncoded: boolean } {
-  if (typeof form === 'string') {
-    return { pattern: makeGlobal(buildLiteralPattern(form)), isEncoded: false };
-  }
-
-  return form instanceof RegExp
-    ? { pattern: makeGlobal(form), isEncoded: false }
-    : { pattern: makeGlobal(form.encoded), isEncoded: true };
-}
-
-function makeGlobal(pattern: RegExp): RegExp {
-  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
-
-  return new RegExp(pattern.source, flags);
-}
-
 // Measured with 3,000 forms: a group of 64 scans 4 KB fastest, and a larger one compiles slower.
 const GROUP_SIZE = 64;
 
-function collectGroups(bucket: Bucket, patterns: readonly RegExp[]): readonly PatternGroup[] {
-  const groups: PatternGroup[] = [];
+function collectGroups(bucket: Bucket, forms: readonly ValueForm[]): readonly FormGroup[] {
+  const groups: FormGroup[] = [];
 
-  for (let start = 0; start < patterns.length; start += GROUP_SIZE) {
-    const run = patterns.slice(start, start + GROUP_SIZE);
+  for (let start = 0; start < forms.length; start += GROUP_SIZE) {
+    const run = forms.slice(start, start + GROUP_SIZE);
 
     groups.push({
-      any: new RegExp(run.map((pattern) => `(?:${pattern.source})`).join('|'), bucket.flags),
-      patterns: run,
+      any: new RegExp(run.map((form) => `(?:${form.pattern.source})`).join('|'), bucket.flags),
+      forms: run,
       isEncoded: bucket.isEncoded,
     });
   }

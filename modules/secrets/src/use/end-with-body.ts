@@ -1,11 +1,10 @@
 import invariant from 'tiny-invariant';
-import { isEventStream } from '../fetch/is-event-stream.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
 
-// Ends a request once its answer is read. A stream is in flight until its reader is done with it,
-// and gives nothing more once the request is cut. Every other body is already read.
+// Ends a request once its answer is read. A body is in flight until its reader is done with it, and
+// gives nothing more once the request is cut.
 export function endWithBody(reply: Response, request: RequestInFlight): Response {
-  if (reply.body === null || !isEventStream(reply.headers)) {
+  if (reply.body === null) {
     request.end();
 
     return reply;

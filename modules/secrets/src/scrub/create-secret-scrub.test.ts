@@ -147,7 +147,7 @@ test('it scrubs a held card code of 3 digits, which no other value of that lengt
 test('it scrubs an added card code of 3 digits only where it stands alone', () => {
   const scrub = createSecretScrub();
 
-  scrub.add('472', 'security-code');
+  scrub.add('472', { cardPart: 'security-code' });
 
   expect(scrub.scrubText('code 472, order 54721')).toBe('code [secret removed], order 54721');
 });

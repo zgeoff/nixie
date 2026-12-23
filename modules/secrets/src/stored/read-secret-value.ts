@@ -132,9 +132,19 @@ function parseSealedValue(opened: Exclude<PayloadOpened, { readonly kind: 'erase
 
 // The sealed label of one version, or null when its payload can't be opened.
 export function findSecretLabel(opened: PayloadOpened | undefined): string | null {
-  if (opened?.kind !== 'present' || typeof opened.payload['label'] !== 'string') {
-    return null;
-  }
+  return findSealedText(opened, 'label');
+}
 
-  return opened.payload['label'];
+// The short ID sealed with one version, or null when its feature gave none.
+export function findSecretShortID(opened: PayloadOpened | undefined): string | null {
+  return findSealedText(opened, 'shortID');
+}
+
+function findSealedText(
+  opened: PayloadOpened | undefined,
+  field: 'label' | 'shortID',
+): string | null {
+  const text = opened?.kind === 'present' ? opened.payload[field] : null;
+
+  return typeof text === 'string' ? text : null;
 }

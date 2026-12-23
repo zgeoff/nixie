@@ -18,3 +18,10 @@ id = "tailnet-host"
 description = "Tailscale MagicDNS host name"
 regex = '''\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.ts\.net\b'''
 keywords = [".ts.net"]
+
+# the list of the public shapes of keys holds patterns, one of which matches a pattern's own text, and
+# its header holds the pinned commit hash; it holds no secret
+[[allowlists]]
+description = "the public key patterns that the secrets service scans for"
+targetRules = ["aws-amazon-bedrock-api-key-short-lived", "sourcegraph-access-token"]
+paths = ['''modules/secrets/src/scan/public-rules\.generated\.ts''']

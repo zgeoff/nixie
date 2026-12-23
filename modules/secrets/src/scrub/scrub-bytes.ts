@@ -1,34 +1,67 @@
-import type { ValueForm } from './build-value-forms.ts';
+import { getHoldStart } from './get-hold-start.ts';
 import { resolvePatternSet } from './resolve-pattern-set.ts';
 import type { PatternSet } from './resolve-pattern-set.ts';
+import type { ValueForm } from './types.ts';
 
-const removedMarker = '[secret removed]';
-const markerBytes = Buffer.from(removedMarker, 'utf8');
-
-// Replaces each occurrence of any form with the marker. Where 2 forms start at the same place, the
+// Replaces each occurrence of any form with its mark. Where 2 forms start at the same place, the
 // longer match is scrubbed whole.
 export function scrubBytes(bytes: Uint8Array, forms: readonly ValueForm[]): Uint8Array {
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const run = scrubUntil(source, forms, (text) => text.length);
 
+  return run.parts.length === 1 && run.parts[0] === source ? bytes : Buffer.concat(run.parts);
+}
+
+export interface SettledScrub {
+  // What no later byte can change, scrubbed.
+  readonly settled: Uint8Array;
+
+  // The end that could begin a form, to be read again with what comes after it.
+  readonly held: Uint8Array;
+}
+
+// The same scrub for the first bytes of a text whose rest hasn't arrived. Scrubbing what is held
+// together with the rest gives what one scrub of the whole text gives.
+export function scrubSettledBytes(bytes: Uint8Array, forms: readonly ValueForm[]): SettledScrub {
+  const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const run = scrubUntil(source, forms, (text, from) => getHoldStart(text, forms, from));
+
+  return { settled: Buffer.concat(run.parts), held: source.subarray(run.end) };
+}
+
+interface ScrubRun {
+  readonly parts: readonly Buffer[];
+
+  // Where the scrub stopped.
+  readonly end: number;
+}
+
+// Scrubs up to where getEnd says, which is asked again from the end of each match.
+function scrubUntil(
+  source: Buffer,
+  forms: readonly ValueForm[],
+  getEnd: (text: string, from: number) => number,
+): ScrubRun {
   // latin1 reads each byte as one character, so an index into the text is an index into the bytes
   const text = source.toString('latin1');
   const ahead = collectFirstMatches(text, resolvePatternSet(forms));
   const parts: Buffer[] = [];
   let position = 0;
+  let end = getEnd(text, 0);
 
-  // ahead holds each pattern's next match, nearest first. A match that starts before the end of the
-  // last scrub is found again from there, so a text is read about once per pattern.
+  // ahead holds each form's next match, nearest first. A match that starts before the end of the
+  // last scrub is found again from there, so a text is read about once per form.
   for (;;) {
     const [nearest] = ahead;
 
-    if (nearest === undefined) {
+    if (nearest === undefined || nearest.index >= end) {
       break;
     }
 
     if (nearest.index < position) {
       popFound(ahead);
 
-      const next = findMatch(text, nearest.pattern, position);
+      const next = findMatch(text, nearest.form, position);
 
       if (next !== null) {
         pushFound(ahead, next);
@@ -37,36 +70,38 @@ export function scrubBytes(bytes: Uint8Array, forms: readonly ValueForm[]): Uint
       continue;
     }
 
-    parts.push(source.subarray(position, nearest.index), markerBytes);
+    parts.push(source.subarray(position, nearest.index), Buffer.from(nearest.form.mark.text));
 
     position = nearest.index + nearest.length;
+
+    if (end < position) {
+      end = getEnd(text, position);
+    }
   }
 
-  if (parts.length === 0) {
-    return bytes;
-  }
+  const rest = position === 0 && end === source.length ? source : source.subarray(position, end);
 
-  parts.push(source.subarray(position));
+  parts.push(rest);
 
-  return Buffer.concat(parts);
+  return { parts, end };
 }
 
-// A pattern's next match.
+// A form's next match.
 interface Found {
-  readonly pattern: RegExp;
+  readonly form: ValueForm;
   readonly index: number;
   readonly length: number;
 }
 
-// The first match of each pattern in a group that matches somewhere. No pattern of a group matches
-// before the group's own first match, so each pattern starts there. An encoded group finds only the
-// bare value in a text with no % and no +, which the value's own form finds too.
+// The first match of each form in a group that matches somewhere. No form of a group matches before
+// the group's own first match, so each form starts there. An encoded group finds only the bare value
+// in a text with no escape, which the value's own form finds too.
 function collectFirstMatches(text: string, set: PatternSet): Found[] {
   const ahead: Found[] = [];
-  const hasEncoding = text.includes('%') || text.includes('+');
+  const hasEscape = /[%&+\\]/u.test(text);
 
   for (const group of set.groups) {
-    if (group.isEncoded && !hasEncoding) {
+    if (group.isEncoded && !hasEscape) {
       continue;
     }
 
@@ -78,8 +113,8 @@ function collectFirstMatches(text: string, set: PatternSet): Found[] {
       continue;
     }
 
-    for (const pattern of group.patterns) {
-      const found = findMatch(text, pattern, hit.index);
+    for (const form of group.forms) {
+      const found = findMatch(text, form, hit.index);
 
       if (found !== null) {
         pushFound(ahead, found);
@@ -91,18 +126,18 @@ function collectFirstMatches(text: string, set: PatternSet): Found[] {
 }
 
 // The first match at or after from that isn't empty.
-function findMatch(text: string, pattern: RegExp, from: number): Found | null {
+function findMatch(text: string, form: ValueForm, from: number): Found | null {
   for (let start = from; start <= text.length;) {
-    pattern.lastIndex = start;
+    form.pattern.lastIndex = start;
 
-    const match = pattern.exec(text);
+    const match = form.pattern.exec(text);
 
     if (match === null) {
       return null;
     }
 
     if (match[0] !== '') {
-      return { pattern, index: match.index, length: match[0].length };
+      return { form, index: match.index, length: match[0].length };
     }
 
     start = match.index + 1;

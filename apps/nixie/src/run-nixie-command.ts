@@ -301,8 +301,12 @@ async function runInstall(
 async function runStart(
   io: CommandIO,
   settings: NixieSettings & { readonly webDir: string | null },
-  deps: NixieStartDeps,
+  startDeps: NixieStartDeps,
 ): Promise<number> {
+  const mountedSecrets = new Set<string>();
+
+  const deps = { ...startDeps, mountedSecrets };
+
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
   const opened = await openNixieStore(settings, deps);
 
@@ -312,7 +316,7 @@ async function runStart(
     return 1;
   }
 
-  const started = await openModel(io, settings);
+  const started = await openModel(io, settings, mountedSecrets);
 
   if (started.kind === 'failed') {
     await opened.store.close();
@@ -454,6 +458,7 @@ type Opened<T> =
 async function openModel(
   io: CommandIO,
   settings: NixieSettings,
+  mountedSecrets: Set<string>,
 ): Promise<Opened<{ model: Awaited<ReturnType<typeof openNixieModel>> }>> {
   if (settings.model === null) {
     return { kind: 'open', model: {} };
@@ -464,6 +469,7 @@ async function openModel(
       openRuntime: io.openRuntime,
       readGuestScript: io.readGuestScript,
       send: io.fetch,
+      mountedSecrets,
     });
 
     return { kind: 'open', model };

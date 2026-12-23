@@ -110,6 +110,15 @@ export interface LastSource {
   readonly read: (signal: AbortSignal) => Promise<LastRead>;
 }
 
+// Why a sign-in's renewals bring no token, since the first that failed in a row.
+export interface SignInTrouble {
+  readonly sinceMs: number;
+
+  // denied: nixie may not contact the provider. refused: the provider said no, and not that the
+  // sign-in ended. busy: it asked to be tried later, or broke. no-answer: nothing came back.
+  readonly reason: 'denied' | 'refused' | 'busy' | 'no-answer';
+}
+
 // An OAuth grant: the stored secret is the refresh token, and requests carry a short-lived one.
 export interface OAuthGrant {
   readonly slot: SecretSlot;

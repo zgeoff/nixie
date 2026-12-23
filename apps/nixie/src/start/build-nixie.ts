@@ -55,6 +55,10 @@ export interface NixieHostDeps {
   // The host's own addresses, then the deny list, which the network a start opens never reaches.
   // Left out, it denies only what is not public.
   readonly deniedRanges?: readonly string[];
+
+  // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
+  // only the secrets it keeps.
+  readonly mountedSecrets?: Set<string>;
 }
 
 export interface NixiePlanOptions {
@@ -107,6 +111,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
+    mountedSecrets: parts.mountedSecrets ?? new Set(),
     logExport: parts.logExport ?? null,
   };
 }

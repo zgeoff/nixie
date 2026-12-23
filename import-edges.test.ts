@@ -151,6 +151,8 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@heynixie/rules/private-file',
     names: ['unresolved'],
   },
+  { from: 'modules/secrets/src/scan/a.ts', specifier: 're2js', names: [] },
+  { from: 'modules/secrets/src/fetch/a.ts', specifier: 're2js', names: ['key-shapes'] },
   { from: 'apps/unheard-of/src/a.ts', specifier: '@heynixie/kernel', names: ['unzoned'] },
 ])('it answers $names for an import of $specifier in $from', async (row) => {
   const ctx = await setupTest();

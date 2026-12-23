@@ -5,6 +5,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
+import { buildKey } from '../test-utils/build-key.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
 import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
@@ -60,7 +61,7 @@ async function setupTest(options: { readonly workers?: 'running' | 'manual' } = 
   const latest = { scrubText: (text: string) => text };
 
   const build = () => {
-    const service = secrets.create({ send: network.fetch });
+    const service = secrets.create({ send: network.fetch, alsoKnown: new Set() });
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
 
     latest.scrubText = service.scrubText;
@@ -246,6 +247,83 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   expect(scrubbed).toBe(
     '[secret removed] and [secret removed] and [secret removed] and [secret removed]',
   );
+});
+
+// v1: create-vault-guard, whose mark says "vault password". v2's names the kind the feature gave.
+test('it cuts the secret out of a text with a marker that names the entry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put(
+      { wired },
+      { value: 'Zk3-plain-password-77', label: 'library card', shortID: 'acc_7k2d' },
+    ),
+  );
+
+  const scrubbed = ctx.service.scrubText(
+    'typed Zk3-plain-password-77 twice Zk3%2dplain-password-77',
+  );
+
+  expect(scrubbed).toBe('typed [account removed: acc_7k2d] twice [account removed: acc_7k2d]');
+});
+
+test('it still names the entry in its mark for a new value, a reply and a restart', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post', shortID: 'acc_7k2d' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { ref, value: 'token-turnip-2' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.code.put({ wired }, { value: '9306', label: 'code', shortID: 'crd_4m9x' }),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.account.seal(ref) });
+  const text = await reply.text();
+
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+
+  expect([text, next.service.scrubText('token-turnip-2 and code 9306.')]).toStrictEqual([
+    'You sent Bearer [account removed: acc_7k2d]',
+    '[account removed: acc_7k2d] and code [code removed: crd_4m9x].',
+  ]);
+});
+
+test.each([
+  { name: 'a kept value', text: 'q=token-turnip-1', shapes: false, found: { rule: 'kept' } },
+  {
+    name: 'a kept value that is percent-encoded',
+    text: 'q=token%2Dturnip%2D1',
+    shapes: true,
+    found: { rule: 'kept' },
+  },
+  {
+    name: 'the shape of a public key',
+    text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
+    shapes: true,
+    found: { rule: 'github-pat' },
+  },
+  {
+    name: 'the shape of a public key when only kept values count',
+    text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
+    shapes: false,
+    found: null,
+  },
+  { name: 'plain words', text: 'rows of beans', shapes: true, found: null },
+])('it scans a text with $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  expect(ctx.service.scanText(row.text, { shapes: row.shapes })).toStrictEqual(row.found);
 });
 
 test('it scrubs a saved card code from a result with no page fill open', async () => {
@@ -479,6 +557,7 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: false,
+        trouble: null,
       },
       {
         ref: expect.stringContaining('purse/card/'),
@@ -490,6 +569,7 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
         },
         isEnded: false,
         isTooShortToScrub: true,
+        trouble: null,
       },
     ],
     removed: [],
@@ -528,6 +608,7 @@ test('it lists a saved card code as long enough to scrub', async () => {
         },
         isEnded: false,
         isTooShortToScrub: false,
+        trouble: null,
       },
     ],
     removed: [],
@@ -535,7 +616,10 @@ test('it lists a saved card code as long enough to scrub', async () => {
 });
 
 test('it refuses two uses of one type in one feature before anything starts', async () => {
-  const service = secrets.create({ send: () => Promise.reject(new Error('nothing to send')) });
+  const service = secrets.create({
+    send: () => Promise.reject(new Error('nothing to send')),
+    alsoKnown: new Set(),
+  });
 
   const kit = defineFeature<object>()({
     name: 'twice',

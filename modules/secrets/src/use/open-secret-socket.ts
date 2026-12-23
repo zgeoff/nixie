@@ -1,9 +1,8 @@
 import { buildPlacedRequest } from '../fetch/build-placed-request.ts';
 import { findBindingRefusal } from '../fetch/find-binding-refusal.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
-import { buildValueForms } from '../scrub/build-value-forms.ts';
-import type { ValueForm } from '../scrub/build-value-forms.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
+import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { Binding, SecretScrub, SecretSource } from '../types.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
@@ -39,12 +38,14 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<S
     const read = await plan.source.read(plan.request.signal);
 
     if (read.kind === 'missing') {
-      throw new SecretRefusedError('there is no secret to open the connection with');
+      throw new SecretRefusedError('there is no secret to open the connection with', {
+        why: 'missing',
+      });
     }
 
     plan.scrub.add(read.value);
 
-    forms = buildValueForms(read.value);
+    forms = plan.scrub.buildForms(read.value);
 
     const placed = buildPlacedRequest(plan.binding.placement, read.value, outgoing);
 

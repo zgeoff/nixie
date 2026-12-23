@@ -1489,6 +1489,33 @@ test('it refuses a model whose impd token file is missing, naming the settings t
   });
 });
 
+test('it reads the sandbox host token and the root key into the secrets that the vault scrubs', async () => {
+  const ctx = setupTest();
+
+  const imp = await startHostImpd();
+
+  await ctx.run(['install']);
+
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, imp.token);
+
+  const read: string[] = [];
+
+  await ctx.run(
+    ['start'],
+    { ...ctx.modelEnv, NIXIE_IMPD_URL: imp.impd.url },
+    {
+      openRuntime: async (settings, images, mountedSecrets) => {
+        await openImpdRuntime(settings, images, mountedSecrets).catch(() => null);
+
+        read.push(...mountedSecrets);
+        throw new Error('the test opens no runtime');
+      },
+    },
+  );
+
+  expect(read).toIncludeAllMembers([readFileSync(ctx.rootKeyPath).toString('hex'), imp.token]);
+});
+
 test('it refuses a start with a token that impd refuses', async () => {
   const ctx = setupTest();
 

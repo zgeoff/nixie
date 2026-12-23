@@ -12,6 +12,10 @@ export interface NixieStoreConfig {
 export interface NixieStoreDeps {
   // Gets each error a commit hook threw; the write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;
+
+  // Gets each secret that is read from a mounted file, for the vault to scrub. Left out, the vault
+  // knows only the secrets it keeps.
+  readonly mountedSecrets?: Set<string>;
 }
 
 export type OpenedStore =
@@ -46,6 +50,10 @@ export async function openNixieStore(
       reason: `store-${opened.kind}`,
       detail: opened.kind === 'unreadable' ? opened.reason : opened.path,
     };
+  }
+
+  for (const text of key.rootKeyTexts) {
+    deps.mountedSecrets?.add(text);
   }
 
   return { kind: 'opened', store: opened.store, keyRing: key.keyRing };

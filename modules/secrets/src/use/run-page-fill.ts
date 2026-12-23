@@ -1,5 +1,4 @@
 import { toCleanError } from '../fetch/to-clean-error.ts';
-import { buildValueForms } from '../scrub/build-value-forms.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { CardPart, SecretScrub } from '../types.ts';
@@ -47,7 +46,7 @@ export async function runPageFill(
     })),
   );
 
-  return typeHeld({ fill, page, values, hold, signal });
+  return typeHeld({ fill, page, values, hold, signal, scrub: plan.scrub });
 }
 
 interface OpenedValue {
@@ -68,13 +67,13 @@ async function readValues(
     const read = await field.use.source.read(signal);
 
     if (read.kind === 'missing') {
-      throw new SecretRefusedError('there is no secret to type');
+      throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
     }
 
     const placement = field.use.binding.placement;
     const cardPart = placement.kind === 'typed' ? placement.cardPart : undefined;
 
-    plan.scrub.add(read.value, cardPart);
+    plan.scrub.add(read.value, { cardPart });
 
     opened.push({
       control: field.control,
@@ -93,10 +92,11 @@ interface HeldFill {
   readonly values: readonly OpenedValue[];
   readonly hold: PageHold;
   readonly signal: AbortSignal;
+  readonly scrub: SecretScrub;
 }
 
 async function typeHeld(held: HeldFill): Promise<string> {
-  const forms = held.values.flatMap((entry) => buildValueForms(entry.value, entry.cardPart));
+  const forms = held.values.flatMap((entry) => held.scrub.buildForms(entry.value, entry.cardPart));
   let report: TypeReport;
 
   try {

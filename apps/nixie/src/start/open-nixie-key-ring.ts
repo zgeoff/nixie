@@ -3,7 +3,13 @@ import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/kernel';
 
 export type OpenedKeyRing =
-  | { readonly kind: 'opened'; readonly keyRing: KeyRing }
+  | {
+      readonly kind: 'opened';
+      readonly keyRing: KeyRing;
+
+      // The root key in each way that a text writes bytes, for the vault to scrub.
+      readonly rootKeyTexts: readonly string[];
+    }
   | {
       readonly kind: 'refused';
       readonly reason: 'missing-root' | 'bad-root';
@@ -34,5 +40,12 @@ export function openNixieKeyRing(rootKeyPath: string): OpenedKeyRing {
     };
   }
 
-  return { kind: 'opened', keyRing: openLocalKeyRing(bytes) };
+  const key = Buffer.from(bytes);
+  const hex = key.toString('hex');
+
+  return {
+    kind: 'opened',
+    keyRing: openLocalKeyRing(bytes),
+    rootKeyTexts: [hex, hex.toUpperCase(), key.toString('base64'), key.toString('base64url')],
+  };
 }

@@ -48,7 +48,10 @@ The size limits of a reply and of a socket message are in [outside access](outsi
 ```ts
 uses: { passwords: secrets.use({ type: 'password', isRevealable: true }) },
 
+const added = await tx.append({ kind: 'vault.added', subject: entry, payload });
+
 const { ref, isTooShortToScrub } = await kit.uses.passwords.put(tx, {
+  shortID: added.shortID, // the entry's, such as 'acc_7k2d', so the mark names it. Left out, it can't
   make: { maxLength: 20 }, // in place of value. nixie makes it, and you see it only by revealing it
   label: 'Tide shop',
   sites: { origins: ['https://tide.example'], methods: [], placement: { kind: 'typed' } },
@@ -67,6 +70,7 @@ interface PasswordRules {
 
 interface Put {
   // …existing fields: ref, label, sites, signIn
+  shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
   make?: PasswordRules | 'key-pair';
   lockWith?: string; // a ref. When that secret is locked, this one takes the same lock
@@ -76,7 +80,11 @@ interface KeptSecret {
   // …existing fields: ref, label, sites, isEnded, isTooShortToScrub
   fingerprint: string; // 8 hex digits, keyed, so you can tell two values apart
   lockID: string | null;
-  trouble: { sinceMs: number; reason: 'denied' | 'refused' | 'busy' | 'no-answer' } | null; // of a sign-in
+
+  // Of a sign-in: since the first renewal that failed in a row, with the reason of the last. In
+  // memory, so it is null after a restart until one fails.
+  trouble: { sinceMs: number; reason: 'denied' | 'refused' | 'busy' | 'no-answer' } | null;
+
   endsAtMs: number | null; // the end of a sign-in's grant, when the provider names one
 }
 
@@ -90,7 +98,7 @@ type Sites =
 
 ```ts
 const vault = secrets.create({
-  alsoKnown: deploymentSecrets, // each secret the distribution read from a mounted file. Never stored
+  alsoKnown: deploymentSecrets, // a set of each secret the distribution read from a mounted file. It may grow. Never stored
   readAskedAction: ports.readAskedAction,
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // see locked secrets
   isSessionLive: signedIn.isSessionLive, // these three are for browser sign-ins
@@ -125,7 +133,7 @@ class SecretRefusedError extends Error {
 
 ```ts
 vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
-vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-token' } | null
+vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
 ```
 
 ### Showing a value
@@ -174,6 +182,7 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   could begin a form of the secret, and passes it on once the next bytes rule that out.
 - The forms are the value as it is, percent-encoded, in base64 at each alignment, and escaped for
   JSON and HTML, in any letter case where the encoding allows it.
+- A reply that ends inside a form passes on what it held, because the service cut the value short.
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for unless it is a card's code, and `put` says so at once.
 - A card's code is scrubbed only where no digit stands beside it. A card's number is also found with
@@ -181,8 +190,10 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - In a picture, the request's own secret is scrubbed at any length. Any other value under 8
   characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
   JPEG, WebP or GIF by its type and by its first bytes.
-- The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
-  `[secret removed]`.
+- The mark names the kind of secret, which is the `type` of its use, and its short ID, when its
+  feature gave one. Any other reads `[secret removed]`.
+- A secret that joins `alsoKnown` while nixie runs, such as a token whose file was replaced, is
+  scrubbed from then on.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
   shapes of keys. Page traffic is scanned for kept values only.
 - The shapes are a fixed list, with a check for text that only looks like a key. `re2js` runs each
@@ -193,6 +204,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 
 - On a `401` to a request that carried a renewed token, secrets renews once, whatever the token's
   age, and sends the same request with the same body again.
+- When another request has renewed the token by then, this one goes again with that token.
+- A renewal that fails after a `401` ends the request with its `SecretRefusedError`.
 - A second `401` goes to the caller, and doesn't end the sign-in.
 - A pasted key is never tried twice.
 

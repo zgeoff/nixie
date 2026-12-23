@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
@@ -52,5 +52,21 @@ test('it refuses a missing key file and says where to put the key', () => {
     kind: 'refused',
     reason: 'missing-root',
     detail: `put the 32-byte root key at ${ctx.missingPath}`,
+  });
+});
+
+test('it gives the root key in each way that a text writes bytes', () => {
+  const ctx = setupTest();
+  const path = ctx.writeKey(32);
+  const key = readFileSync(path);
+  const opened = openNixieKeyRing(path);
+
+  expect(opened).toMatchObject({
+    rootKeyTexts: [
+      key.toString('hex'),
+      key.toString('hex').toUpperCase(),
+      key.toString('base64'),
+      key.toString('base64url'),
+    ],
   });
 });
