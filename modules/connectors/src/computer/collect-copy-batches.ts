@@ -67,7 +67,8 @@ function padToBlock(bytes: number): number {
 const headerNameBytes = 99;
 
 function countLongNameBytes(name: string): number {
-  const bytes = new TextEncoder().encode(name).byteLength;
+  // a listed name holds one byte in each character
+  const bytes = name.length;
 
   // the long name's own blocks end with a NUL
   return bytes > headerNameBytes ? blockBytes + padToBlock(bytes + 1) : 0;

@@ -64,7 +64,7 @@ async function wakeSandbox(state: DesktopState, sandbox: Sandbox): Promise<void>
   state.isAsleep = false;
 }
 
-async function probeCopyDone(context: ComputerContext, sandbox: Sandbox): Promise<boolean> {
+export async function probeCopyDone(context: ComputerContext, sandbox: Sandbox): Promise<boolean> {
   await wakeOld(sandbox);
 
   return !(await probeCopyIncomplete(sandbox, context.options.homeEnv ?? {}));
@@ -96,9 +96,16 @@ async function moveToNewSandbox(
   try {
     state.stopped.signal.throwIfAborted();
 
+    // logged with its clock started before the new disk, so a preparation that stalls shows
+    const startedAtMs = context.clock.now();
+
+    context.options.logger('computer.move_started', { sandboxes: old.length });
+
     const created = await context.options.adapter.create(spec);
 
-    const isReplaced = await replaceOld(context, old, created, () => {
+    const replacement = { old, created, startedAtMs };
+
+    const isReplaced = await replaceOld(context, replacement, () => {
       copyState.isWritten = true;
 
       marked.resolve();
@@ -122,12 +129,17 @@ async function moveToNewSandbox(
   }
 }
 
+interface Replacement {
+  readonly old: readonly Sandbox[];
+  readonly created: Sandbox;
+  readonly startedAtMs: number;
+}
+
 // The new disk counts as started from its first step, so a failure that leaves it behind never
 // makes it a source.
 async function replaceOld(
   context: ComputerContext,
-  old: readonly Sandbox[],
-  created: Sandbox,
+  replacement: Replacement,
   onMarked: () => void,
 ): Promise<boolean> {
   const signal = context.state.stopped.signal;
@@ -136,11 +148,11 @@ async function replaceOld(
   const unverified: Sandbox[] = [];
 
   try {
-    await writeCopyState(created, homeEnv, 'started');
+    await writeCopyState(replacement.created, homeEnv, 'started');
 
     onMarked();
 
-    for (const sandbox of old) {
+    for (const sandbox of replacement.old) {
       await wakeOld(sandbox);
 
       const isIncomplete = await probeCopyIncomplete(sandbox, homeEnv);
@@ -148,19 +160,14 @@ async function replaceOld(
       (isIncomplete ? unverified : sources).push(sandbox);
     }
 
-    const startedAtMs = context.clock.now();
     const copied = { files: 0, bytes: 0 };
-
-    if (sources.length > 0) {
-      context.options.logger('computer.move_started', { sandboxes: sources.length });
-    }
 
     for (const sandbox of sources) {
       for (const folder of computerFolders) {
         const result = await copyComputerFolder({
           from: sandbox,
           fromEnv: homeEnv,
-          to: created,
+          to: replacement.created,
           toEnv: homeEnv,
           folder,
           signal,
@@ -172,19 +179,17 @@ async function replaceOld(
     }
 
     if (sources.length > 0) {
-      await writeDiskUsedMarker(created, homeEnv);
+      await writeDiskUsedMarker(replacement.created, homeEnv);
     }
 
     signal.throwIfAborted();
 
-    await writeCopyState(created, homeEnv, 'finished');
+    await writeCopyState(replacement.created, homeEnv, 'finished');
 
-    if (sources.length > 0) {
-      context.options.logger('computer.move_finished', {
-        ...copied,
-        durationMs: context.clock.now() - startedAtMs,
-      });
-    }
+    context.options.logger('computer.move_finished', {
+      ...copied,
+      durationMs: context.clock.now() - replacement.startedAtMs,
+    });
   } catch (error) {
     context.options.logger('computer.copy_failed', { reason: String(error) }, 'warn');
 
@@ -192,6 +197,11 @@ async function replaceOld(
   }
 
   for (const sandbox of [...sources, ...unverified]) {
+    // a stop that came during the last step keeps the old disks, which the next move reads again
+    if (signal.aborted) {
+      return false;
+    }
+
     await sandbox.destroy();
   }
 

@@ -757,3 +757,63 @@ test('it takes over once the desktop shows after a move', async () => {
 
   expect(status).toBeVisible();
 });
+
+test('it shows that there is no computer when a later ticket request says so during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  network.use(
+    http.post('https://nixie.test/rpc/computer/watch', () =>
+      HttpResponse.json(
+        {
+          json: {
+            code: 'COMPUTER_UNAVAILABLE',
+            defined: true,
+            message: 'This nixie has no computer to watch',
+          },
+        },
+        { status: 503 },
+      ),
+    ),
+  );
+
+  const status = await rendered.findByText('This nixie has no computer to watch.', undefined, {
+    timeout: 4000,
+  });
+
+  expect(status).toBeVisible();
+});
+
+test('it shows a failed connection when a later one fails during a move', async () => {
+  const ctx = setupTest();
+
+  ctx.computer.isMoving = true;
+
+  await createDeviceSession();
+
+  const rendered = render(<ComputerView loadViewer={ctx.loadViewer} />);
+
+  await rendered.findByText('Your computer is moving to a new version.');
+
+  ctx.computer.isMoving = false;
+
+  await waitFor(
+    () => {
+      expect(ctx.started).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+
+  ctx.started[1]?.events.onDisconnect();
+
+  const status = await rendered.findByText('The computer can’t be watched right now.');
+
+  expect(status).toBeVisible();
+});

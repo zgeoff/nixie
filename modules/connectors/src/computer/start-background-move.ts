@@ -4,16 +4,22 @@ import { readySandbox } from './ready-sandbox';
 import { takeTurn } from './take-turn';
 import type { ComputerContext } from './types';
 
-// Moves the disk with no caller waiting, when the probe still says so once the turn is free. One
-// such move runs at a time, and the guest does not start.
-export function startBackgroundMove(context: ComputerContext, probe: () => Promise<boolean>): void {
+// Moves the disk with no caller waiting, when the probe still says so once the turn is free. A
+// caller starts it for a move it has found, and the move counts as running at once. One such move
+// runs at a time, the guest does not start, and the promise resolves when the move ends.
+export async function startBackgroundMove(
+  context: ComputerContext,
+  probe: () => Promise<boolean>,
+): Promise<void> {
   const state = context.state;
 
-  if (state.backgroundMove !== null || state.stopped.signal.aborted) {
+  if (state.stopped.signal.aborted) {
     return;
   }
 
-  state.backgroundMove = runBackgroundMove(context, probe);
+  state.backgroundMove ??= runBackgroundMove(context, probe);
+
+  await state.backgroundMove;
 }
 
 async function runBackgroundMove(
@@ -22,23 +28,14 @@ async function runBackgroundMove(
 ): Promise<void> {
   const state = context.state;
 
+  state.moves.count += 1;
+
   try {
-    const isNeeded = await probe();
-
-    if (!isNeeded) {
-      return;
-    }
-
-    state.moves.count += 1;
-
-    try {
-      await moveInTurn(context, probe);
-    } finally {
-      state.moves.count -= 1;
-    }
+    await moveInTurn(context, probe);
   } catch (error) {
     context.options.logger('computer.move_failed', { reason: String(error) }, 'warn');
   } finally {
+    state.moves.count -= 1;
     state.backgroundMove = null;
   }
 }

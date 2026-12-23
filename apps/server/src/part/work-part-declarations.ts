@@ -21,6 +21,7 @@ import { createConversationTask, reviveHeldTasks } from '@heynixie/tasks/task';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
 import { startTriggerSources } from '@heynixie/triggers/source';
 import { startWakeFlush } from '@heynixie/triggers/wake';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { findConversationClockMs } from '../conversation/find-conversation-clock-ms';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
@@ -162,7 +163,10 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     feature: 'computer',
     needs: ['add_images', 'computer'],
     start: (reader) => {
-      reader.get('computer').startMove();
+      ignoreRejection(
+        reader.get('computer').startMove(),
+        'a move that fails is logged where it runs',
+      );
 
       return Promise.resolve();
     },

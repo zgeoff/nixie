@@ -88,6 +88,11 @@ async function moveSandboxes(
   }
 
   for (const entry of old) {
+    // a stop during one destroy keeps the rest
+    if (signal.aborted) {
+      return false;
+    }
+
     try {
       await entry.sandbox.destroy();
     } catch (error) {

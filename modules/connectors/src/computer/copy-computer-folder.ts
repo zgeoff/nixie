@@ -58,6 +58,14 @@ export async function copyComputerFolder(
 
   const entries = await readFolderEntries(ends.from, source, listing);
 
+  // An empty folder replaces nothing. A disk that a stop left with no copy state is empty, and would
+  // otherwise wipe what another disk gave the new one.
+  if (entries.length === 0) {
+    await runStep(ends.to, ['mkdir', '-p', '--', target], { signal: ends.signal });
+
+    return { files: 0, bytes: 0 };
+  }
+
   // a failed earlier copy may have left some of the folder behind
   await runStep(ends.to, ['sh', '-c', 'rm -rf -- "$1" && mkdir -p -- "$1"', 'sh', target], {
     signal: ends.signal,
@@ -75,7 +83,9 @@ export async function copyComputerFolder(
   }
 
   for (const entry of plan.large) {
-    await copyFile(ends, { from: join(source, entry.path), to: join(target, entry.path) }, entry);
+    const from = join(toByteString(source), entry.path);
+
+    await copyFile(ends, { from, to: join(toByteString(target), entry.path) }, entry);
   }
 
   // a folder whose mode forbids writing takes no more, so the modes go on last
@@ -110,6 +120,8 @@ export interface FolderEntry {
 
   // where a link points, and an empty string for any other kind
   readonly target: string;
+
+  // the path and the target hold one byte in each character, so a name of any bytes stays itself
   readonly path: string;
 }
 
@@ -150,7 +162,8 @@ async function readFolderEntries(
       throw new Error(`the listing of ${folder} passes the output limit of one exec`);
     }
 
-    const page = parseFolderEntries(new TextDecoder().decode(result.bytes));
+    // never as text, which would merge 2 names that differ only in bytes that are no text
+    const page = parseFolderEntries(Buffer.from(result.bytes).toString('latin1'));
 
     entries.push(...page);
 
@@ -270,11 +283,17 @@ async function writeDirs(
   paths: FolderPaths,
   dirs: readonly FolderEntry[],
 ): Promise<void> {
-  const names = dirs.map((entry) => `${join(paths.target, entry.path)}\0`);
+  const target = toByteString(paths.target);
+  const names = dirs.map((entry) => `${join(target, entry.path)}\0`);
 
   for (const stdin of collectNameLists(names)) {
     await runStep(ends.to, ['xargs', '-0', 'mkdir', '-p', '--'], { stdin, signal: ends.signal });
   }
+}
+
+// a path of this program's own text, with one byte in each character, to join with a listed name
+function toByteString(path: string): string {
+  return Buffer.from(path).toString('latin1');
 }
 
 // the most bytes of names that one exec takes on its standard input
@@ -286,7 +305,7 @@ function collectNameLists(items: readonly string[]): Uint8Array[] {
   let current = '';
 
   for (const item of items) {
-    if (current !== '' && Buffer.byteLength(current + item) > nameListBytes) {
+    if (current !== '' && current.length + item.length > nameListBytes) {
       lists.push(current);
 
       current = '';
@@ -299,7 +318,12 @@ function collectNameLists(items: readonly string[]): Uint8Array[] {
     lists.push(current);
   }
 
-  return lists.map((list) => new TextEncoder().encode(list));
+  return lists.map((list) => toBytes(list));
+}
+
+// the bytes of a string that holds one byte in each character
+function toBytes(byteString: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(Buffer.from(byteString, 'latin1'));
 }
 
 // One archive of the old disk's files goes to the new disk on standard input, so neither disk holds
@@ -309,7 +333,7 @@ async function copyBatch(
   paths: FolderPaths,
   batch: readonly FolderEntry[],
 ): Promise<void> {
-  const names = new TextEncoder().encode(batch.map((entry) => `${entry.path}\0`).join(''));
+  const names = toBytes(batch.map((entry) => `${entry.path}\0`).join(''));
 
   const archive = await runStep(
     ends.from,
@@ -346,18 +370,22 @@ async function copyBatch(
   );
 }
 
-// One exec of a sandbox returns at most 1 MiB of output, so a file moves in pieces of that size.
-const chunkBytes = 1024 * 1024;
-const readChunkScript = 'dd if="$1" bs=1048576 skip="$2" count=1 status=none';
-
-// The mode goes on with the last piece, because a file whose mode forbids writing takes no more.
-const startFileScript = 'cat > "$1" && { [ -z "$2" ] || chmod -- "$2" "$1"; }';
-const appendFileScript = 'cat >> "$1" && { [ -z "$2" ] || chmod -- "$2" "$1"; }';
-
 interface FilePaths {
   readonly from: string;
   readonly to: string;
 }
+
+// One exec of a sandbox returns at most 1 MiB of output, so a file moves in pieces of that size.
+const chunkBytes = 1024 * 1024;
+
+// An argument of an exec is text, so a path goes as its escaped bytes and the shell builds it again.
+// The x keeps a newline at the end of the name.
+const readPathScript = `path=$(printf %bx "$1"); path=\${path%x}; `;
+const readChunkScript = `${readPathScript}dd if="$path" bs=1048576 skip="$2" count=1 status=none`;
+
+// The mode goes on with the last piece, because a file whose mode forbids writing takes no more.
+const startFileScript = `${readPathScript}cat > "$path" && { [ -z "$2" ] || chmod -- "$2" "$path"; }`;
+const appendFileScript = `${readPathScript}cat >> "$path" && { [ -z "$2" ] || chmod -- "$2" "$path"; }`;
 
 async function copyFile(ends: FolderEnds, paths: FilePaths, entry: FolderEntry): Promise<void> {
   const chunks = Math.max(1, Math.ceil(entry.bytes / chunkBytes));
@@ -367,22 +395,37 @@ async function copyFile(ends: FolderEnds, paths: FilePaths, entry: FolderEntry):
 
     const read = await runStep(
       ends.from,
-      ['sh', '-c', readChunkScript, 'sh', paths.from, String(index)],
+      ['sh', '-c', readChunkScript, 'sh', toEscapedPath(paths.from), String(index)],
       { signal: ends.signal },
     );
 
     if (read.isCut || read.bytes.byteLength !== expectedBytes) {
-      throw new Error(`the old disk gave ${String(read.bytes.byteLength)} bytes of ${entry.path}`);
+      throw new Error(
+        `the old disk gave ${String(read.bytes.byteLength)} bytes of ${toText(entry.path)}`,
+      );
     }
 
     const script = index === 0 ? startFileScript : appendFileScript;
     const mode = index === chunks - 1 ? entry.mode : '';
 
-    await runStep(ends.to, ['sh', '-c', script, 'sh', paths.to, mode], {
+    await runStep(ends.to, ['sh', '-c', script, 'sh', toEscapedPath(paths.to), mode], {
       stdin: read.bytes,
       signal: ends.signal,
     });
   }
+}
+
+// printable ASCII stays as it is, and every other byte and the backslash become an octal escape
+function toEscapedPath(byteString: string): string {
+  return byteString.replaceAll(
+    /[^ -~]|\\/gu,
+    (byte) => `\\0${(byte.codePointAt(0) ?? 0).toString(8).padStart(3, '0')}`,
+  );
+}
+
+// a name as text for a message, which may lose bytes that are no text
+function toText(byteString: string): string {
+  return Buffer.from(byteString, 'latin1').toString();
 }
 
 // Deepest first, as the listing names a folder before what it holds. Each pair is a mode and a path.
@@ -391,9 +434,8 @@ async function writeDirModes(
   paths: FolderPaths,
   dirs: readonly FolderEntry[],
 ): Promise<void> {
-  const pairs = dirs
-    .toReversed()
-    .map((entry) => `${entry.mode}\0${join(paths.target, entry.path)}\0`);
+  const target = toByteString(paths.target);
+  const pairs = dirs.toReversed().map((entry) => `${entry.mode}\0${join(target, entry.path)}\0`);
 
   for (const stdin of collectNameLists(pairs)) {
     await runStep(ends.to, ['xargs', '-0', '-n', '2', 'chmod', '--'], {
@@ -416,15 +458,15 @@ export function findMismatch(
     const found = heldByPath.get(path);
 
     if (found === undefined) {
-      return `${path} is missing`;
+      return `${toText(path)} is missing`;
     }
 
     if (JSON.stringify(found) !== JSON.stringify(entry)) {
-      return `${path} has other contents or permissions`;
+      return `${toText(path)} has other contents or permissions`;
     }
   }
 
   const extra = [...heldByPath.keys()].find((path) => !oldByPath.has(path));
 
-  return extra === undefined ? null : `${extra} is extra`;
+  return extra === undefined ? null : `${toText(extra)} is extra`;
 }

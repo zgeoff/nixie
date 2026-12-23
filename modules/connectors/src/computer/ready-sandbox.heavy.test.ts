@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
+import type { Sandbox } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -29,7 +30,18 @@ async function setupTest() {
   const events: { event: string; fields: unknown }[] = [];
   const clock = createFakeClock({ startMs: 1_000_000 });
 
-  const adapter = buildStubSandboxAdapter(() => Promise.resolve(0), {
+  // while a state is named, a write of that copy state waits until the test resolves it
+  const marker: {
+    heldState: string | null;
+    reached: PromiseWithResolvers<void>;
+    released: PromiseWithResolvers<void>;
+  } = {
+    heldState: null,
+    reached: Promise.withResolvers<void>(),
+    released: Promise.withResolvers<void>(),
+  };
+
+  const stub = buildStubSandboxAdapter(() => Promise.resolve(0), {
     isSuspendable: true,
     exec: async (command, execContext, signal) => {
       if (hold.isHeld && command.argv.includes('--create')) {
@@ -45,6 +57,46 @@ async function setupTest() {
       return folderExec(command, execContext);
     },
   });
+
+  const woken: string[] = [];
+
+  const toTracked = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    suspension: {
+      kind: 'memory',
+      sleep: () => Promise.resolve(),
+      wake: () => {
+        woken.push(sandbox.id);
+
+        return Promise.resolve();
+      },
+    },
+    copyIn: async (files) => {
+      const states = files.map((entry) => new TextDecoder().decode(entry.content));
+
+      if (marker.heldState !== null && states.includes(marker.heldState)) {
+        marker.reached.resolve();
+
+        await marker.released.promise;
+      }
+
+      await sandbox.copyIn(files);
+    },
+  });
+
+  const adapter: typeof stub = {
+    ...stub,
+    create: async (spec) => {
+      const sandbox = await stub.create(spec);
+
+      return toTracked(sandbox);
+    },
+    list: async (owner) => {
+      const sandboxes = await stub.list(owner);
+
+      return sandboxes.map((sandbox) => toTracked(sandbox));
+    },
+  };
 
   const startImage = (image: string) => {
     const computer = startComputer({
@@ -76,6 +128,8 @@ async function setupTest() {
     startImage,
     lost,
     hold,
+    marker,
+    woken,
     heldExecReached: reached.promise,
     events,
     clock,
@@ -486,9 +540,7 @@ test('it logs the start of a move, and its end with the files, bytes and time it
 test('it creates no sandbox in the background when the deployment has none', async () => {
   const ctx = await setupTest();
 
-  ctx.computer.startMove();
-
-  await ctx.computer.stop();
+  await ctx.computer.startMove();
 
   expect(ctx.adapter.created).toStrictEqual([]);
 });
@@ -497,12 +549,9 @@ test('it leaves a current sandbox asleep and untouched in the background', async
   const ctx = await setupTest();
 
   await ctx.seed.desktopDisk({ image: 'computer-new', files: {} });
+  await ctx.computer.startMove();
 
-  ctx.computer.startMove();
-
-  await ctx.computer.stop();
-
-  expect([ctx.adapter.created.length, ctx.adapter.execs]).toStrictEqual([1, []]);
+  expect([ctx.adapter.created.length, ctx.woken]).toStrictEqual([1, []]);
 });
 
 test('it answers moving to a call that waits out its turn behind a move', async () => {
@@ -652,4 +701,97 @@ test('it copies from the old disk again after a restart in the middle of a move'
     1,
     [['/home/stub/files/note.txt', 'tide times']],
   ]);
+});
+
+test.each([
+  { order: 'after the old desktop', images: ['computer-old', 'computer-new'] },
+  { order: 'before the old desktop', images: ['computer-new', 'computer-old'] },
+])('it keeps the old files when an empty disk with no copy state is listed $order', async (row) => {
+  const ctx = await setupTest();
+
+  for (const image of row.images) {
+    await ctx.seed.desktopDisk({
+      image,
+      files: image === 'computer-old' ? { '/home/stub/files/note.txt': 'tide times' } : {},
+    });
+  }
+
+  await ctx.computer.settleMove();
+
+  const created = ctx.adapter.created.at(-1);
+
+  invariant(created);
+
+  const disk = await readDiskFiles(ctx.root, created.id);
+
+  expect(disk).toStrictEqual([['/home/stub/files/note.txt', 'tide times']]);
+});
+
+test('it keeps the old disk when it stops while the finished copy state is written', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.marker.heldState = 'finished';
+
+  const gate = ctx.computer.settleMove();
+
+  await ctx.marker.reached.promise;
+
+  await ctx.computer.stop();
+
+  ctx.marker.released.resolve();
+
+  await gate;
+
+  expect(ctx.adapter.destroyed).toStrictEqual([]);
+});
+
+test('it logs the start of a move before it prepares the new disk, and times the whole move', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.desktopDisk({
+    image: 'computer-old',
+    files: { '/home/stub/files/note.txt': 'tide times' },
+  });
+
+  ctx.marker.heldState = 'started';
+
+  const gate = ctx.computer.settleMove();
+
+  await ctx.marker.reached.promise;
+
+  const early = ctx.events.map((entry) => entry.event);
+
+  ctx.clock.advance(5000);
+  ctx.marker.released.resolve();
+
+  await gate;
+
+  expect([early, ctx.events.at(-1)]).toStrictEqual([
+    ['computer.move_started'],
+    { event: 'computer.move_finished', fields: { files: 1, bytes: 10, durationMs: 5000 } },
+  ]);
+});
+
+test('it closes a watch as moving when its lone disk has a copy that never finished', async () => {
+  const ctx = await setupTest();
+  const half = await ctx.seed.desktopDisk({ image: 'computer-new', files: {} });
+
+  await writeCopyState(half, {}, 'started');
+
+  const closed = Promise.withResolvers<string | undefined>();
+
+  ctx.marker.heldState = 'started';
+
+  ctx.computer.watch({ send: () => {}, close: closed.resolve }, 'laptop');
+
+  const answer = await closed.promise;
+
+  ctx.marker.released.resolve();
+
+  expect(answer).toBe('moving');
 });

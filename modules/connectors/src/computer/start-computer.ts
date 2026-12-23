@@ -94,8 +94,9 @@ export interface Computer {
   readonly settleMove: () => Promise<MoveGate>;
 
   // Starts to move the disk in the background when a computer sandbox exists that the next use
-  // would replace. It returns at once, and the move holds the turn that calls take.
-  readonly startMove: () => void;
+  // would replace. The move holds the turn that calls take, and the promise resolves when it ends,
+  // so a caller that must not wait leaves it running.
+  readonly startMove: () => Promise<void>;
 
   // keeps the sandbox awake until the returned function runs, or until `forMs` passes
   readonly hold: (forMs: number) => () => void;
@@ -206,9 +207,7 @@ export function startComputer(options: ComputerOptions): Computer {
   return {
     call: (call) => runCall(context, call),
     settleMove: () => settleMove(context),
-    startMove: () => {
-      startBackgroundMove(context, () => probeSandboxReplaced(context));
-    },
+    startMove: () => startDeployMove(context),
     hold: (forMs) => holdAwake(context, forMs),
     watch: (socket, deviceID) => watchAsDevice(host, takeover, socket, deviceID),
     takeover: {
@@ -275,7 +274,10 @@ async function readWatchGuest(
   const isMoveNeeded = await probeMoveNeeded(context);
 
   if (isMoveNeeded) {
-    startBackgroundMove(context, () => probeMoveNeeded(context));
+    ignoreRejection(
+      startBackgroundMove(context, () => probeMoveNeeded(context)),
+      'a move that fails is logged where it runs',
+    );
 
     return 'moving';
   }
@@ -507,6 +509,19 @@ async function settleMove(context: ComputerContext): Promise<MoveGate> {
   } finally {
     release();
     scheduleSleep(context);
+  }
+}
+
+// The move after a deploy. It looks before it starts, so a disk that stays never counts as moving.
+async function startDeployMove(context: ComputerContext): Promise<void> {
+  try {
+    const isNeeded = await probeSandboxReplaced(context);
+
+    if (isNeeded) {
+      await startBackgroundMove(context, () => probeSandboxReplaced(context));
+    }
+  } catch (error) {
+    context.options.logger('computer.move_failed', { reason: String(error) }, 'warn');
   }
 }
 

@@ -148,6 +148,34 @@ test('it copies names with spaces, newlines, a leading dash, a backslash and mor
   expect(copied).toStrictEqual(names);
 });
 
+test('it copies names whose bytes are no text, in archives and in pieces', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  // two names that decode to the same text, and a large file, which moves in pieces
+  const script = [
+    String.raw`printf raw > "$(printf 'a\377')"`,
+    String.raw`printf rep > "$(printf 'a\357\277\275')"`,
+    String.raw`head -c 2097152 /dev/zero > "$(printf 'big\376')"`,
+  ].join(' && ');
+
+  await writeDiskFiles(ctx.root, ends.from.id, { '/home/old/profile/plain': '' });
+
+  await $`sh -c ${script}`.cwd(ends.fromFolder).quiet();
+
+  await copyComputerFolder(ends);
+
+  const listed = await $`find . -type f -printf '%P %s\n'`.cwd(ends.toFolder).quiet();
+
+  expect(listed.stdout.toString('latin1').split('\n').toSorted()).toStrictEqual([
+    '',
+    'a\u{EF}\u{BF}\u{BD} 3',
+    'a\u{FF} 3',
+    'big\u{FE} 2097152',
+    'plain 0',
+  ]);
+});
+
 test('it copies what a folder that forbids writing holds, and keeps its mode', async () => {
   const ctx = await setupTest();
   const ends = await ctx.createEnds();

@@ -70,7 +70,7 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
   const [state, setState] = useState<WatchState>({ kind: 'connecting' });
   const [attempt, setAttempt] = useState(0);
 
-  // true from the close that says the computer is moving until the desktop shows again
+  // true from the close that says the computer is moving until an attempt ends another way
   const [isMoving, setIsMoving] = useState(false);
   const [takeover, setTakeover] = useState<TakeoverState>({ kind: 'watching' });
   const [viewer, setViewer] = useState<Viewer | null>(null);
@@ -97,10 +97,9 @@ export function ComputerView(props: ComputerViewProps): ReactNode {
           onState: (next) => {
             setState(next);
 
-            if (next.kind === 'moving') {
-              setIsMoving(true);
-            } else if (next.kind === 'watching') {
-              setIsMoving(false);
+            // a new attempt says nothing yet, and any other answer replaces the move
+            if (next.kind !== 'connecting' && next.kind !== 'waking') {
+              setIsMoving(next.kind === 'moving');
             }
           },
           onViewer: setViewer,
