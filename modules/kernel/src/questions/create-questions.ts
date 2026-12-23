@@ -14,7 +14,6 @@ import type {
   Questions,
   StoredInput,
 } from '../kernel-parts.ts';
-import { readSendChecks } from '../sends/steps/read-send-checks.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {
   Description,
@@ -273,12 +272,7 @@ async function readQuestions(
 
       const shown = await readFileFacts(ktx, context, description);
 
-      const checks =
-        row.reason === 'unknown-send' && row.send_id !== null
-          ? await readSendChecks(ktx, context.log, row.send_id)
-          : null;
-
-      const question = buildQuestion(row, action, shown, { raised, checks });
+      const question = buildQuestion(row, action, shown, raised);
 
       // Nothing of a gone operation can run, and a send whose action nixie can't describe, such as a
       // forgotten one, can't be sent again. Either card offers only what starts nothing.

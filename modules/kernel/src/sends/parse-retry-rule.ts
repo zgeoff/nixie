@@ -8,7 +8,7 @@ export const RETRY_RULE: z.ZodType<RetryRule> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('repeatable') }),
 ]);
 
-// The rule the send was queued with, or null for a send that kept none.
-export function parseRetryRule(row: Pick<SendRow, 'retry'>): RetryRule | null {
-  return row.retry === null ? null : RETRY_RULE.parse(JSON.parse(row.retry));
+// The rule the send was queued with.
+export function parseRetryRule(row: Pick<SendRow, 'retry'>): RetryRule {
+  return RETRY_RULE.parse(JSON.parse(row.retry));
 }

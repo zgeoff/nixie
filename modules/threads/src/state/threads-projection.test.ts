@@ -83,6 +83,7 @@ test.each([
     await ctx.appendToThread('threads.step-ended', 'home', {
       nextAtMs: null,
       heardInterrupt: false,
+      isTurnOpen: false,
     });
 
     await ctx.erase({ subject: { type: 'threads.message', id: 'late-1' } });
@@ -230,10 +231,9 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
 });
 
 test.each([
-  ['a time with no word of its turn, as an older event has', { nextAtMs: 9000 }, 1 as const],
   ['a time of its open turn', { nextAtMs: 9000, isTurnOpen: true }, 1 as const],
   ['a time of its own, such as an idle wake', { nextAtMs: 9000, isTurnOpen: false }, 0 as const],
-  ['no time', { nextAtMs: null }, 0 as const],
+  ['no time', { nextAtMs: null, isTurnOpen: false }, 0 as const],
 ])(
   'it keeps the turn of the user open by %s, live and rebuilt',
   async (_case, ended, isUserTurn) => {

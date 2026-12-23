@@ -17,7 +17,7 @@ const sendEventKinds = Object.keys(sendClearSchemas).filter(
 // took it live, and a forget of an event the row already holds changes nothing.
 export const sendsProjection: Projection<KernelTables> = {
   name: 'kernel-sends',
-  version: 7,
+  version: 8,
   kinds: sendEventKinds,
   reset: async (db) => {
     await db.deleteFrom('kernel_sends').execute();
@@ -93,12 +93,12 @@ async function writeNewSendEvent(
           given_event_id: null,
           asked_midway_at_ms: null,
           uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
-          retry: queued.retry === undefined ? null : JSON.stringify(queued.retry),
+          retry: JSON.stringify(queued.retry),
           may_have_gone: 0,
           send_key: null,
           refused_keys: 0,
           is_restored: 0,
-          when_unknown: queued.whenUnknown ?? 'ask',
+          when_unknown: queued.whenUnknown,
           brought_by: queued.broughtBy ?? null,
           failed_looks: 0,
           unknown_reason: null,
@@ -153,7 +153,12 @@ async function writeNewSendEvent(
           asked_count: eb('asked_count', '+', count),
           ...(isWordKept ? { owner_retry_at_ms: event.atMs } : {}),
           ...(held.mayHaveChanged === true
-            ? { may_have_gone: 1, asked_midway_at_ms: event.atMs }
+            ? {
+                may_have_gone: 1,
+
+                // The clock may have moved back since the attempt started.
+                asked_midway_at_ms: Math.max(event.atMs, row.last_attempt_at_ms ?? 0),
+              }
             : {}),
         }))
         .where('send_id', '=', sendID)
@@ -283,8 +288,8 @@ async function writeNewSendEvent(
     .otherwise(async () => {});
 }
 
-// An older nixie wrote no time for the look, and only its operation knows the wait, so it gets the
-// usual one.
+// A replay skips the event that says when to look once it is damaged. The usual wait then stands in,
+// so the send never goes again before a look.
 function pickLookFrom(held: SendRow, answeredAtMs: number): number {
   return isAskedMidway(held)
     ? Math.max(answeredAtMs, (held.asked_midway_at_ms ?? answeredAtMs) + defaultSettlesWithinMs)

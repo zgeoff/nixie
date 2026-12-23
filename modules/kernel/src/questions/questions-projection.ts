@@ -18,7 +18,7 @@ const QUESTION_EVENT_KINDS = [
 
 export const QUESTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-questions',
-  version: 6,
+  version: 7,
   kinds: QUESTION_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('kernel_questions').execute();
@@ -65,7 +65,7 @@ async function writeQuestionEvent(
           closed_at_ms: null,
           raised_event_id: event.eventID,
           uses: clear.uses === undefined ? null : JSON.stringify(clear.uses),
-          deadline_ms: clear.deadlineMs ?? null,
+          deadline_ms: clear.deadlineMs,
           later_until_ms: null,
           later_event_id: null,
           seen_at_ms: null,

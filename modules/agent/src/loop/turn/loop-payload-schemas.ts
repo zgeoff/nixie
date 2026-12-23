@@ -33,7 +33,7 @@ const opened = z.object({
   tools: z.array(toolSpec),
 
   // The prompt and the tools stand when the status lines can't be read.
-  status: z.union([statusLines, unreadable]).default([]),
+  status: z.union([statusLines, unreadable]),
 });
 
 const block = z.object({
@@ -77,7 +77,7 @@ const answer = z.object({
 const newsItem = z.object({
   atMs: z.number(),
   text: z.string(),
-  isLiveOnly: z.boolean().default(false),
+  isLiveOnly: z.boolean(),
   source: z.object({ type: z.string(), id: z.string() }).exactOptional(),
 });
 
@@ -104,7 +104,7 @@ export const LOOP_PAYLOAD_SCHEMAS = {
   [LOOP_KINDS.headsUp]: words,
   [LOOP_KINDS.message]: answer,
   [LOOP_KINDS.toolUseInput]: z.object({ input: jsonObject }),
-  [LOOP_KINDS.toolUseEnded]: z.object({ text: z.string(), isError: z.boolean().default(false) }),
+  [LOOP_KINDS.toolUseEnded]: z.object({ text: z.string(), isError: z.boolean() }),
   [LOOP_KINDS.requestEnded]: z.object({ detail: z.string() }),
   [LOOP_KINDS.compacted]: z.object({ summary: z.string() }),
   [LOOP_KINDS.renewed]: z.object({

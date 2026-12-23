@@ -6,6 +6,7 @@ test.each([
   {
     actor: { id: 'owner', label: 'Owner' },
     presence: null,
+    cause: [],
     answer: { questionID: 'q-1', choice: 'approve', seenDescriptionVersion: null },
   },
   {
@@ -31,18 +32,30 @@ test('it drops a field it does not know, at every level', () => {
   const held = parseHeldAnswer({
     actor: { id: 'owner', label: 'Owner', stale: true },
     presence: null,
+    cause: [],
     answer: { ...answer, stale: true },
     stale: true,
   });
 
-  expect(held).toStrictEqual({ actor: { id: 'owner', label: 'Owner' }, presence: null, answer });
+  expect(held).toStrictEqual({
+    actor: { id: 'owner', label: 'Owner' },
+    presence: null,
+    cause: [],
+    answer,
+  });
 });
 
 test.each([
   [{}, 'actor'],
-  [{ actor: { id: 'owner', label: 'Owner' }, presence: null }, 'answer'],
+  [{ actor: { id: 'owner', label: 'Owner' }, presence: null }, 'cause'],
+  [{ actor: { id: 'owner', label: 'Owner' }, presence: null, cause: [] }, 'answer'],
   [
-    { actor: { id: 'owner', label: 'Owner' }, presence: null, answer: { questionID: 'q-1' } },
+    {
+      actor: { id: 'owner', label: 'Owner' },
+      presence: null,
+      cause: [],
+      answer: { questionID: 'q-1' },
+    },
     'answer.choice',
   ],
 ])('it refuses %o, and names the kind and the field', (stored, field) => {

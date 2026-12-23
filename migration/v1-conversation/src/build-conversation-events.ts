@@ -106,7 +106,12 @@ export function buildConversationEvents(
   });
 
   // A take leaves the thread in its step, which this ends.
-  const endedClear = { nextAtMs: null, heardInterrupt: false } satisfies StepEndedClear;
+  const endedClear = {
+    nextAtMs: null,
+    heardInterrupt: false,
+    isTurnOpen: false,
+  } satisfies StepEndedClear;
+
   const ended = buildThreadRecord(THREAD_KINDS.stepEnded, last.atMs, endedClear);
 
   return [opened, ...messages, ...taken, ended];

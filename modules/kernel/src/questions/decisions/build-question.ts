@@ -1,24 +1,16 @@
 import { match } from 'ts-pattern';
 import type { ActionFacts } from '../../act/types.ts';
-import type { SendChecks } from '../../sends/steps/read-send-checks.ts';
 import type { Question, QuestionState } from '../../types.ts';
 import { QUESTION_SCHEMAS } from '../question-schemas.ts';
 import type { QuestionRow, RaisedText } from '../types.ts';
 import { buildQuestionReason } from './build-question-reason.ts';
 import { parseJSONText } from './parse-json-text.ts';
 
-export interface RecordedReason {
-  readonly raised: RaisedText;
-
-  // What nixie did to find out whether a send happened, or null for any other question.
-  readonly checks: SendChecks | null;
-}
-
 export function buildQuestion(
   row: QuestionRow,
   action: ActionFacts,
   description: Question['description'],
-  recorded: RecordedReason,
+  raised: RaisedText,
 ): Question {
   return {
     id: QUESTION_SCHEMAS.questionID.parse(row.question_id),
@@ -27,7 +19,7 @@ export function buildQuestion(
     operation: action.operation,
     actorID: action.actorID,
     cause: action.cause,
-    reason: buildQuestionReason(row, recorded.raised, recorded.checks),
+    reason: buildQuestionReason(row, raised),
     choices: QUESTION_SCHEMAS.choices.parse(JSON.parse(row.choices_json)),
     description,
     raisedAtMs: row.raised_at_ms,

@@ -38,12 +38,6 @@ test.each([
     current: { kind: 'repeatable' },
     rule: { kind: 'repeatable' },
   },
-  {
-    title: 'no repeat for a send that kept no rule',
-    queuedWith: null,
-    current: { kind: 'repeatable' },
-    rule: { kind: 'never' },
-  },
 ] as const)('it picks $title', (row) => {
   expect(pickRetryRule(row.queuedWith, row.current)).toStrictEqual(row.rule);
 });

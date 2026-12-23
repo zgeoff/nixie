@@ -233,11 +233,11 @@ after the results, and the model replies.
 | A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
-**An older store.** Every new field is optional to its reader. An opening with no provider counts as
-the same provider. A tool use with no `actionID` in clear reads it from its reference. A record with
-no zone reads in the home zone from the settings, as it did before. A request that ended with no
-`cutBy` and no error counts as cut by a restart. The digest of an older opening covers every tool,
-so each open transcript is followed by a new one, once.
+**An older store.** An opening with no provider counts as the same provider. A tool use with no
+`actionID` in clear reads it from its reference. A record with no zone reads in the home zone from
+the settings, as it did before. A request that ended with no `cutBy` and no error counts as cut by a
+restart. The digest of an older opening covers every tool, so each open transcript is followed by a
+new one, once.
 
 ## Constraints
 

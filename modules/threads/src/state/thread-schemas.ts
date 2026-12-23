@@ -75,12 +75,11 @@ export const THREAD_SCHEMAS = {
   taken: z.object({ messageIDs: z.array(z.string()) }),
 
   // heardInterrupt: false leaves an interrupt that committed as the step ended for the next step.
-  // isTurnOpen: the time belongs to a turn that isn't finished. An older event has none, and its time
-  // reads as an open turn's.
+  // isTurnOpen: the time belongs to a turn that isn't finished.
   stepEnded: z.object({
     nextAtMs: z.int().nullable(),
     heardInterrupt: z.boolean(),
-    isTurnOpen: z.boolean().optional(),
+    isTurnOpen: z.boolean(),
   }),
   actionCounted: z.object({
     runs: z.array(subjectRef),

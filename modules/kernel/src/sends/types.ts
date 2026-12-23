@@ -243,8 +243,8 @@ export interface SendsTables {
     // the subjects the action said it uses, as JSON, so a hold on one keeps the send waiting
     uses: string | null;
 
-    // the retry rule the operation had when the send was queued, as JSON, or null when none was kept
-    retry: string | null;
+    // the retry rule the operation had when the send was queued, as JSON
+    retry: string;
 
     // 1 while an attempt that has ended was neither refused nor proven missing
     may_have_gone: number;
@@ -316,11 +316,9 @@ export interface SendClears {
     readonly approvedAtMs: number | null;
     readonly uses?: readonly SubjectRef[];
 
-    // the operation's rule at the time; a send with none must not repeat
-    readonly retry?: RetryRule;
-
-    // a send with none asks
-    readonly whenUnknown?: WhenUnknown;
+    // the operation's rule at the time
+    readonly retry: RetryRule;
+    readonly whenUnknown: WhenUnknown;
     readonly broughtBy?: string;
   };
 

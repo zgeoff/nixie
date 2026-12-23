@@ -62,7 +62,10 @@ test.each<Extract<ThreadClear, { readonly clear: object }>>([
     clear: { messageID: 'm-1', type: 'letters.arrived', wakesInRow: 1 },
   },
   { kind: 'threads.taken', clear: { messageIDs: ['m-1'] } },
-  { kind: 'threads.step-ended', clear: { nextAtMs: null, heardInterrupt: true } },
+  {
+    kind: 'threads.step-ended',
+    clear: { nextAtMs: null, heardInterrupt: true, isTurnOpen: false },
+  },
   {
     kind: 'threads.step-ended',
     clear: { nextAtMs: 1000, heardInterrupt: false, isTurnOpen: true },
@@ -175,6 +178,7 @@ test.each([
   ],
   ['threads.taken', { messageIDs: [7] }, 'messageIDs.0'],
   ['threads.step-ended', { nextAtMs: null }, 'heardInterrupt'],
+  ['threads.step-ended', { nextAtMs: null, heardInterrupt: false }, 'isTurnOpen'],
   ['threads.heard', { threadID: 'home' }, 'sender'],
   ['threads.action-counted', { runs: [], operation: 'notes.dig' }, 'keyDigest'],
   ['threads.action-settled', { runs: [], operation: 'notes.dig', keyDigest: 'd-1' }, 'isKept'],

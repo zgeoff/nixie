@@ -7,8 +7,8 @@ import type { ProbeCheck } from '../../types.ts';
 import { readSendChecks } from './read-send-checks.ts';
 
 // The checks the latest question about the send named, so asking again loses none to a record damaged
-// since. An older question kept none, and then the send's own record says them. The rows keep the order the
-// questions were raised in, also after the clock moves back.
+// since. When the question itself can't be read, the send's own record says them. The rows keep the
+// order the questions were raised in, also after the clock moves back.
 export async function readAskedProbes(
   ktx: KernelWriteTx,
   log: EventLog,
@@ -25,7 +25,7 @@ export async function readAskedProbes(
   const reason =
     asked === undefined ? null : parseJSONText(asked.reason_json, QUESTION_SCHEMAS.clearReason);
 
-  if (reason?.kind === 'unknown-send' && reason.probes !== undefined) {
+  if (reason?.kind === 'unknown-send') {
     return reason.probes;
   }
 

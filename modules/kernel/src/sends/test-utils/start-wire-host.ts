@@ -1,3 +1,4 @@
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
@@ -7,7 +8,6 @@ import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ActionID, Feature, OperationsOf } from '../../types.ts';
 import { buildTestWire } from './build-test-wire.ts';
 import type { Line } from './build-test-wire.ts';
-import { seedOlderSends } from './seed-older-sends.ts';
 
 type WireHost = TestHost<OperationsOf<readonly [ReturnType<typeof buildTestWire>]>>;
 
@@ -162,9 +162,9 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await waitForQuiet();
     },
 
-    // Starts on the store as an older nixie wrote it, before a send kept what becomes of it.
-    restartFromOlder: async () => {
-      await seedOlderSends(running.host.store);
+    // Starts with every projection to build again from its events, as after a new version of one.
+    restartRebuilt: async () => {
+      await seedStaleProjections(running.host.store);
 
       running.host = await running.host.restart([buildTestWire(line)]);
 

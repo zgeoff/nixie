@@ -1434,7 +1434,7 @@ test.each([
   ['the end of an attempt that is out', { outcome: 'unknown' }, 1, ['unknown-send']],
   ['your answer whether it went', { outcome: 'unknown' }, 1, ['unknown-send']],
 ] as const)(
-  'it goes on with a wire of an older store whose next step was %s, and asks when nobody can tell',
+  'it goes on with a wire whose next step was %s after a start that rebuilds the sends, and asks when nobody can tell',
   async (state, end, attempts, questions) => {
     const ctx = setupTest();
     const line = ctx.buildLine();
@@ -1443,7 +1443,7 @@ test.each([
 
     line.attempt = () => Promise.resolve('receipt-2');
 
-    await begun.host.restartFromOlder();
+    await begun.host.restartRebuilt();
     await ctx.passThrough(begun.host);
 
     const ended = await ctx.readEnd(begun.host, line);

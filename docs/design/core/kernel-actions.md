@@ -244,8 +244,7 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 - The kept operations are names in clear, on the event that settles the action as asked or sending.
   All that a connected server brings is one name.
 - Narrowing a thread later doesn't change what a waiting action holds. The rules still judge it.
-- `holds` is false for an operation that has gone, and for an action of an older store that kept no
-  operations.
+- `holds` is false for an operation that has gone.
 - `holds` never asks the rules. A feature uses it to leave something out, and never to allow
   something.
 
@@ -310,7 +309,6 @@ card.
 | a crash or restart       | An action that didn't commit never happened, and its key finds nothing        | ends as failed, says that part of it may have run, and never runs again |
 | a silent outside service | nothing to wait for                                                           | `prepare` reaches nothing outside, so it can't wait on one              |
 | the same request twice   | One action under one key. A second waits for the first, then reads its result | the same                                                                |
-| an older store           | A deny stored under a key keeps it. The next press has a new ID               | can't be there                                                          |
 | a rule that changed      | judged by the new rule                                                        | judged again in the commit                                              |
 
 ## Contracts shared with other pieces

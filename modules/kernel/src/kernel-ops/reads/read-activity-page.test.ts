@@ -8,7 +8,6 @@ import { refuse } from '../../authoring/refuse.ts';
 import { StillWorkingError } from '../../authoring/still-working-error.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
-import { seedUnmarkedAbandonedSend } from '../../sends/test-utils/seed-unmarked-abandoned-send.ts';
 import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
@@ -765,22 +764,6 @@ test('it says that a send you dropped after a lost attempt may have gone', async
   expect(sends).toStrictEqual([
     { sendID: expect.any(String), outcome: 'abandoned', mayHaveGone: true, sources: [] },
   ]);
-});
-
-test('it reads an abandoned send whose older outcome event says nothing of a lost attempt as before', async () => {
-  const ctx = await setupTest();
-
-  await ctx.postBook('lost@example.test');
-
-  const [lost] = await ctx.readSends();
-
-  invariant(lost !== undefined, 'the send is listed');
-
-  await seedUnmarkedAbandonedSend(ctx.kernelContext, lost.sendID);
-
-  const sends: unknown = await ctx.readSends();
-
-  expect(sends).toStrictEqual([{ sendID: lost.sendID, outcome: 'abandoned', sources: [] }]);
 });
 
 test('it lists an action that waits on a card as open, until its answer', async () => {
