@@ -20,7 +20,9 @@ test('it reads back a message with its files, its age and why nixie refused it',
     hasUploadedAgain: true,
   };
 
-  expect<unknown>(parseUnsentMessage(JSON.stringify(message))).toStrictEqual(message);
+  const parsed: unknown = parseUnsentMessage(JSON.stringify(message));
+
+  expect(parsed).toStrictEqual(message);
 });
 
 test('it reads a copy with only the ID, the operation and the words', () => {

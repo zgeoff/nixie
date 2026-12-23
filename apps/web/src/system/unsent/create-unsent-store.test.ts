@@ -81,11 +81,10 @@ test('it keeps the newest 500 discards', () => {
 
   ctx.first.discard('press-1');
 
-  const kept = JSON.parse(ctx.device.texts.get(DISCARDS_KEY) ?? '[]');
-
-  expect({ length: kept.length, first: kept[0], last: kept.at(-1) }).toStrictEqual({
-    length: 500,
-    first: 'old-1',
-    last: 'press-1',
-  });
+  expect(ctx.device.texts.get(DISCARDS_KEY)).toBe(
+    JSON.stringify([
+      ...Array.from({ length: 499 }, (_, index) => `old-${String(index + 1)}`),
+      'press-1',
+    ]),
+  );
 });
