@@ -1,5 +1,6 @@
 import type { ReadTx, ServiceContext, WriteTx } from '@heynixie/kernel';
 import { PASSKEY_SUBJECT_TYPE } from '../constants.ts';
+import type { InputTimes } from '../lock/create-input-times.ts';
 import { digestAction } from '../secrets/digest-action.ts';
 import { digestCode } from '../secrets/digest-code.ts';
 import { readDeviceName } from '../state/read-device-name.ts';
@@ -30,6 +31,7 @@ export interface PasskeysOptions {
   readonly address: PasskeyAddress | null;
   readonly firstKind: string;
   readonly taps: TapPort;
+  readonly inputs: InputTimes;
 
   // Throws while the service is not running.
   readonly readContext: () => ServiceContext;
@@ -50,8 +52,13 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
   const kit = options.kit;
   const readContext = options.readContext;
   const pending = createPendingChallenges<SetUp>(() => readContext().clock.now());
-  const readCheck = kit.readPort(readSetUpCheck);
-  const readRoom = kit.readPort(readPasskeyRoom);
+  const inputs = options.inputs;
+  const readCheck = kit.readPort((tx, setUp: SetUp) => readSetUpCheck(tx, inputs, setUp));
+
+  const readRoom = kit.readPort((tx, asking: Parameters<typeof readPasskeyRoom>[2]) =>
+    readPasskeyRoom(tx, inputs, asking),
+  );
+
   const readDigest = kit.readPort((tx, code: string) => Promise.resolve(digestCode(tx, code)));
 
   // The handle says nothing about you.
@@ -125,7 +132,7 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
           return allowance;
         }
 
-        const setUp: SetUp = { ...asking, by: allowance };
+        const setUp: SetUp = { ...asking, by: allowance, lockNumber: room.lockNumber };
 
         const read = await readContext().read(async (tx) => ({
           check: await readCheck(tx.wired, setUp),
@@ -186,6 +193,7 @@ export function createPasskeys(options: PasskeysOptions): Passkeys {
           writePasskey(tx.wired, {
             press,
             setUp: taken.asked,
+            inputs,
             credential,
             label: request.label,
             onEnded: options.onEnded,
@@ -225,6 +233,7 @@ async function readAddedPasskey(
 interface NewPasskey {
   readonly press: string;
   readonly setUp: SetUp;
+  readonly inputs: InputTimes;
   readonly credential: NewCredential;
   readonly label: string | null;
   readonly onEnded: (passkeyID: string) => void;
@@ -239,7 +248,7 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
     return earlier;
   }
 
-  const check = await readSetUpCheck(tx, added.setUp);
+  const check = await readSetUpCheck(tx, added.inputs, added.setUp);
 
   if (check.kind === 'refused') {
     return check;

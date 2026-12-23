@@ -12,6 +12,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_DEFINITIONS_DIR: '/definitions',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
+    NIXIE_LISTEN: '192.0.2.7',
     NIXIE_WEB_DIR: '/web',
     NIXIE_ENCODER_DIR: '/encoder',
     NIXIE_FILES_DIR: '/files',
@@ -44,6 +45,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_DEFINITIONS_DIR: '/definitions',
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
+      NIXIE_LISTEN: '192.0.2.7',
       NIXIE_WEB_DIR: '/web',
       NIXIE_ENCODER_DIR: '/encoder',
       NIXIE_FILES_DIR: '/files',
@@ -102,6 +104,11 @@ test.each([
   ['NIXIE_PORT', '-1', 'must be a port from 1 to 65535, or 0 for any free port'],
   ['NIXIE_PORT', '65536', 'must be a port from 1 to 65535, or 0 for any free port'],
   ['NIXIE_PORT', '8.5', 'must be a port from 1 to 65535, or 0 for any free port'],
+  [
+    'NIXIE_LISTEN',
+    '0.0.0.0:8080',
+    'must be the IP address to listen on, such as 0.0.0.0, with no port. NIXIE_PORT sets the port',
+  ],
   [
     'NIXIE_MODEL_CONTEXT_WINDOW',
     '0',

@@ -2023,6 +2023,13 @@ test("it names you, the installation's owner, as the signed-in actor", async () 
     sessionKind: 'app',
     deviceName: expect.any(String),
     actor: { id: expect.any(String), label: 'you' },
+    lock: {
+      isLocked: false,
+      lockNumber: 0,
+      afterMinutes: null,
+      locksAtMs: null,
+      nowMs: expect.any(Number),
+    },
   });
 });
 
@@ -2268,6 +2275,29 @@ test.each([
     socket: existsSync(ctx.socketPath),
     store: await ctx.reopenStore(),
   }).toStrictEqual({ code: 1, refused: 1, port: 'ECONNREFUSED', socket: false, store: 'opened' });
+});
+
+test('it serves on the address that NIXIE_LISTEN names, and on no other', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+
+  const started = ctx.startUntilStopped({ NIXIE_PORT: String(port), NIXIE_LISTEN: '::1' });
+
+  const live = await waitFor(async () => {
+    const response = await fetch(`http://[::1]:${String(port)}/health/live`);
+
+    expect(response.status).toBe(200);
+
+    return response.status;
+  });
+
+  const other = await ctx.connect(port);
+
+  await started.stop();
+
+  expect({ live, other }).toStrictEqual({ live: 200, other: 'ECONNREFUSED' });
 });
 
 test('it leaves no port or socket after a start on a store that a restore holds, and leaves the lock to the restore', async () => {

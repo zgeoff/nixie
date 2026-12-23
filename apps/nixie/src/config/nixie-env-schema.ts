@@ -3,6 +3,7 @@ import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
+import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseOrigin } from './parse-origin.ts';
@@ -21,6 +22,11 @@ const durationOrOff = buildSetting('must be a duration such as 30m or 1h, or off
 
 const port = buildSetting('must be a port from 1 to 65535, or 0 for any free port', (value) =>
   parseWholeNumber(value, 0, 65_535),
+);
+
+const listen = buildSetting(
+  'must be the IP address to listen on, such as 0.0.0.0, with no port. NIXIE_PORT sets the port',
+  parseListenAddress,
 );
 
 const origin = buildSetting(
@@ -57,6 +63,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_DEFINITIONS_DIR: text,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
+  NIXIE_LISTEN: listen,
   NIXIE_ORIGIN: origin,
   NIXIE_READER_TOKENS: text,
   NIXIE_WEB_DIR: text,

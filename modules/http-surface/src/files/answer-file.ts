@@ -37,6 +37,10 @@ export function answerFile(
     return Promise.resolve(new Response(null, { status: getRefusedStatus(signIn.kind) }));
   }
 
+  if (signIn.session.lock !== 'open') {
+    return Promise.resolve(new Response(null, { status: getRefusedStatus('locked') }));
+  }
+
   const web = ports.files;
 
   if (web === null) {
@@ -88,7 +92,7 @@ async function answerUpload(scope: FileScope, request: Request, url: URL): Promi
 
   const bytes = await request.bytes();
 
-  // The bytes can take minutes to come, and one signed out meanwhile stores nothing.
+  // The bytes can take minutes to come, and one signed out or locked meanwhile stores nothing.
   const refused = await readRefusal(scope);
 
   if (refused !== null) {
@@ -110,19 +114,21 @@ async function answerNotDone(
   scope: FileScope,
   result: Awaited<ReturnType<OperationCapability['actByName']>>,
 ): Promise<Response> {
-  // A session that ended first is denied, and its page signs its user out.
+  // A session that ended or was locked first is denied, and its page has to hear which.
   const refused = result.kind === 'denied' ? await readRefusal(scope) : null;
 
   return refused ?? Response.json(result, { status: 403 });
 }
 
-// The answer to a session that has ended since its request came in, or that nobody can check, or null
-// for one that is still signed in.
+// The answer to a session that has ended or was locked since its request came in, or that nobody can
+// check, or null for one that is still open.
 async function readRefusal(scope: FileScope): Promise<Response | null> {
   const checked = await scope.ports.signedIn.sessions.check(scope.session.token, { for: 'open' });
 
   if (checked.kind === 'live') {
-    return null;
+    return checked.lock === 'open'
+      ? null
+      : new Response(null, { status: getRefusedStatus('locked') });
   }
 
   if (checked.kind === 'failed') {
@@ -142,20 +148,23 @@ async function answerDownload(
   const wait = new AbortController();
   const closing = new AbortController();
 
-  // Before the action and the check, so an end that commits at any moment is heard.
-  const closeWithSession = async () => {
-    const end = await waitForEnd(scope.ports, scope.session.sessionID, wait.signal);
-
-    if (end !== null) {
-      closing.abort();
-    }
-  };
-
   const endWait = () => {
     wait.abort();
   };
 
-  void closeWithSession();
+  // Before the action and the check, so an end or a lock that commits at any moment is heard.
+  void waitForEnd(
+    scope.ports,
+    {
+      sessionID: scope.session.sessionID,
+      until: 'locked',
+      onEnd: () => {
+        closing.abort();
+      },
+    },
+    wait.signal,
+  );
+
   let response: Response | null = null;
 
   try {
@@ -199,7 +208,11 @@ async function readDownload(
     return refused;
   }
 
-  return new Response(buildClosingBody(read.bytes, closing.signal, closing.endWait), {
+  // The lock itself too, because the wait tells of it a moment later.
+  const hasClosed = (): boolean =>
+    closing.signal.aborted || scope.ports.signedIn.findClose(scope.session.sessionID) !== null;
+
+  return new Response(buildClosingBody(read.bytes, hasClosed, closing.endWait), {
     headers: {
       'content-type': pickServedType(read.file.mediaType),
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(read.file.name)}`,

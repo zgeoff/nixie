@@ -411,3 +411,58 @@ test.each([
     acts: [],
   });
 });
+
+test('it refuses a file and an upload to a locked browser with 423, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: Uint8Array.from([1, 2, 3, 4]) });
+  ctx.sessions.lock(ctx.sessionID);
+
+  const opened = await ctx.download('file-1');
+  const uploaded = await ctx.upload(Uint8Array.from([1]), { type: 'image/png' });
+
+  expect({ opened: opened.status, uploaded: uploaded.status, acts: ctx.acts }).toStrictEqual({
+    opened: 423,
+    uploaded: 423,
+    acts: [],
+  });
+});
+
+test('it sends no byte of a file whose browser is locked while it is opened', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: Uint8Array.from([1, 2, 3, 4]) });
+  ctx.sessions.lockAfterNextCheck(ctx.sessionID);
+
+  const response = await ctx.download('file-1');
+  const bytes = await response.bytes();
+
+  expect({ status: response.status, sent: bytes.byteLength }).toStrictEqual({
+    status: 423,
+    sent: 0,
+  });
+});
+
+test('it stops the bytes of a file that have not gone once its browser is locked', async () => {
+  const ctx = setupTest();
+
+  ctx.stored.set('file-1', { name: 'bed.png', bytes: new Uint8Array(150_000) });
+
+  const response = await ctx.download('file-1');
+
+  invariant(response.body !== null, 'an opened file has a body');
+
+  const reader = response.body.getReader();
+
+  await reader.read();
+
+  ctx.sessions.lock(ctx.sessionID, 'idle');
+
+  await waitFor(() => {
+    expect(ctx.sessions.countWaits()).toBe(0);
+  });
+
+  const second = await toSettledResult(reader.read());
+
+  expect(second.status).toBe('rejected');
+});

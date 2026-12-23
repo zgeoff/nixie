@@ -21,6 +21,10 @@ export const DEVICE_EVENT_KINDS = [
   'devices.passkey-added',
   'devices.passkey-used',
   'devices.passkey-ended',
+  'devices.locked',
+  'devices.unlocked',
+  'devices.auto-lock-set',
+  'devices.input-seen',
 ] as const;
 
 // v1's numbers: a code works for 15 minutes, and a session lapses after 30 days unused.
@@ -37,8 +41,12 @@ export const CHALLENGE_LIFETIME_MS = 5 * 60 * 1000;
 // How many of them one session can have open. Asking for one more ends its oldest.
 export const MAX_SESSION_CHALLENGES = 20;
 
-// The lock number that every tap carries while no browser can be locked.
-export const UNLOCKED_NUMBER = 0;
+// How long a browser may go untouched before it locks itself.
+export const MIN_AUTO_LOCK_MINUTES = 1;
+export const MAX_AUTO_LOCK_MINUTES = 24 * 60;
+
+// The last input is stored at most this often, so a restart locks a browser at most this much early.
+export const INPUT_STORED_EVERY_MS = 60 * 1000;
 
 // A session records its use at most once an hour, so a busy client writes few events.
 export const USED_INTERVAL_MS = 60 * 60 * 1000;

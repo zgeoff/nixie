@@ -81,8 +81,8 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
       >
         <h2 className={pageStyles.subheading}>Add a passkey</h2>
         <p>
-          nixie asks for your passkey before you give it more freedom, so nobody else can do that
-          from a browser you left open.
+          nixie asks for your passkey to open a browser you locked, and before you give it more
+          freedom, so nobody else can do that from a browser you left open.
         </p>
         {adding.step === 'needs-code' ? (
           <label className={field}>

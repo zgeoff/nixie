@@ -101,8 +101,7 @@ const vault = secrets.create({
   alsoKnown: mountedSecrets, // a set that may grow: each secret read from a mounted file. Never stored
   readAskedAction: ports.readAskedAction,
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // see locked secrets
-  isSessionLive: signedIn.isSessionLive, // these three are for browser sign-ins
-  hasLock: signedIn.hasLock,
+  isSessionOpen: signedIn.isSessionOpen, // these two are for browser sign-ins
   returnURL: buildSignInReturnURL(origin),
 });
 ```

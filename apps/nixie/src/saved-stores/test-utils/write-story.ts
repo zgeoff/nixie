@@ -105,7 +105,8 @@ export async function writeStory(
       markTexts({
         act: (operation, input) => nixie.act(operation, input),
         actAs: (caller, operation, input) => nixie.actAs(caller, operation, input),
-        actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, input),
+        actOn: (sessionID, operation, input, presence) =>
+          nixie.actOn(sessionID, operation, input, presence),
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         signedIn: () => nixie.signedIn(),

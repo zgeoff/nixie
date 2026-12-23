@@ -10,6 +10,7 @@ import { createHTTPTransport } from './create-http-transport.ts';
 import { createLiveFeeds } from './live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from './test-utils/create-session-stand-in.ts';
+import { procedureCalls } from './test-utils/procedure-calls.ts';
 
 function setupTest() {
   const baseURL = 'http://nixie.test';
@@ -98,6 +99,21 @@ function setupTest() {
         sessions.revoke(sessionID);
 
         return { kind: 'done', actionID: 'action-2', value: {} };
+      },
+    },
+    'example.lock': {
+      listing: {
+        description: 'Locks a browser while it runs.',
+        input: { type: 'object', properties: { sessionID: { type: 'string' } } },
+        output: { type: 'object', properties: { text: { type: 'string' } } },
+        refusal: null,
+      },
+      run: (input) => {
+        const sessionID = isRecord(input) ? String(input['sessionID']) : '';
+
+        sessions.lock(sessionID, 'idle');
+
+        return { kind: 'done', actionID: 'action-6', value: { text: 'the seeds are in the shed' } };
       },
     },
     'example.read-file': {
@@ -404,6 +420,13 @@ test('#session.enrol sets a host-only HttpOnly Secure SameSite=Lax cookie that s
         sessionKind: 'app',
         deviceName: 'Phone',
         actor: { id: 'actor-you', label: 'you' },
+        lock: {
+          isLocked: false,
+          lockNumber: 0,
+          afterMinutes: null,
+          locksAtMs: null,
+          nowMs: expect.any(Number),
+        },
       },
     },
   });
@@ -564,6 +587,7 @@ test("#operations.list lists the operations the session's capability reaches, wi
   const listed = await signedIn.client.operations.list({});
 
   expect(listed.operations.map((listing) => Object.keys(listing).toSorted())).toStrictEqual([
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
@@ -1297,7 +1321,7 @@ test('#live.follow signs nobody out when the wait for the end of its session fai
   ctx.sessions.failWaits('disk I/O error');
 
   await waitFor(() => {
-    expect(live.state.error).toMatchObject({ code: 'STOPPED' });
+    expect(live.state.error).toMatchObject({ code: 'SESSION_LOCKED' });
   });
 
   expect(ctx.lines).toStrictEqual([{ event: 'web.session_wait_failed', error: 'Error' }]);
@@ -1356,6 +1380,13 @@ test('#session.current names the kind and the actor of a screen', async () => {
     sessionKind: 'screen',
     deviceName: 'Laptop',
     actor: { id: 'actor-screen', label: 'screen' },
+    lock: {
+      isLocked: false,
+      lockNumber: 0,
+      afterMinutes: null,
+      locksAtMs: null,
+      nowMs: expect.any(Number),
+    },
   });
 });
 
@@ -1552,4 +1583,291 @@ test('it answers 404 for a frame ticket that nobody issued', async () => {
   const body = await response.text();
 
   expect([response.status, body]).toStrictEqual([404, 'not found']);
+});
+
+test.each(
+  Object.keys(procedureCalls).filter(
+    (name) => !['session.current', 'session.signOut', 'session.unlock'].includes(name),
+  ),
+)(
+  'it answers %s of a locked browser with SESSION_LOCKED and 423, and runs nothing',
+  async (name) => {
+    const ctx = setupTest();
+
+    const signedIn = await ctx.signIn('code-1');
+
+    ctx.sessions.issueCode('code-9');
+    ctx.sessions.lock(signedIn.sessionID);
+
+    const acted = ctx.actedOn.length;
+
+    const failure = await procedureCalls[name]?.(signedIn.client).catch((error: unknown) => error);
+
+    expect({
+      failure,
+      status: readErrorStatus(failure),
+      acted: ctx.actedOn.length - acted,
+    }).toStrictEqual({
+      failure: expect.objectContaining({ code: 'SESSION_LOCKED' }),
+      status: 423,
+      acted: 0,
+    });
+  },
+);
+
+test('it refuses private reads on the locked session and leaves another session open', async () => {
+  const ctx = setupTest();
+
+  const laptop = await ctx.signIn('code-1');
+  const phone = await ctx.signIn('code-2');
+
+  const act = { operation: 'example.write', input: { text: 'hi' } };
+
+  ctx.sessions.lock(laptop.sessionID);
+
+  const refused = await laptop.client.operations.act(act).catch((error: unknown) => error);
+  const done = await phone.client.operations.act(act);
+
+  expect({ refused: readErrorStatus(refused), done: done.kind }).toStrictEqual({
+    refused: 423,
+    done: 'done',
+  });
+});
+
+test('#session.current tells a locked browser how its lock stands', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.lock(signedIn.sessionID);
+
+  const current = await signedIn.client.session.current({});
+
+  expect(current).toMatchObject({
+    deviceName: null,
+    lock: { isLocked: true, lockNumber: 1 },
+  });
+});
+
+test('it opens a locked browser with a tap asked for that lock', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.lock(signedIn.sessionID);
+
+  const asked = await signedIn.client.session.askTap({
+    purpose: { kind: 'unlock', lockNumber: 1 },
+  });
+
+  const opened = await signedIn.client.session.unlock({ lockNumber: 1, evidence: 'challenge-1' });
+  const listed = await signedIn.client.operations.list({});
+
+  expect({
+    asked: asked.kind,
+    opened,
+    isListed: listed.operations.length > 0,
+  }).toMatchObject({
+    asked: 'asked',
+    opened: { kind: 'open', lock: { isLocked: false, lockNumber: 2 } },
+    isListed: true,
+  });
+});
+
+test('#session.unlock answers an unlock of an older lock with the lock as it is', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.lock(signedIn.sessionID);
+  ctx.sessions.lock(signedIn.sessionID);
+
+  const refused = await signedIn.client.session.unlock({ lockNumber: 1, evidence: 'challenge-1' });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    why: 'newer-lock',
+    lock: { isLocked: true, lockNumber: 2 },
+  });
+});
+
+test('#session.recordInput gives the next deadline', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const recorded = await signedIn.client.session.recordInput({ lockNumber: 0 });
+
+  expect(recorded).toStrictEqual({ locksAtMs: 61_000 });
+});
+
+test('#session.recordInput gives null for a lock that is not the current one', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const recorded = await signedIn.client.session.recordInput({ lockNumber: 7 });
+
+  expect(recorded).toBeNull();
+});
+
+test('it lets a locked browser sign out', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.lock(signedIn.sessionID);
+
+  const signedOut = await signedIn.client.session.signOut({});
+
+  expect(signedOut).toStrictEqual({ ended: ['Laptop'] });
+});
+
+test('#operations.act runs what a browser may still do after an idle lock, and not after a lock you press', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const act = { operation: 'example.write', input: { text: 'hi' } };
+
+  ctx.sessions.allowWhileLocked('example.write', 'idle');
+  ctx.sessions.lock(signedIn.sessionID, 'idle');
+
+  const idle = await signedIn.client.operations.act(act);
+
+  ctx.sessions.lock(signedIn.sessionID, 'by-user');
+
+  const pressed = await signedIn.client.operations.act(act).catch((error: unknown) => error);
+
+  expect({ idle: idle.kind, pressed: readErrorStatus(pressed) }).toStrictEqual({
+    idle: 'done',
+    pressed: 423,
+  });
+});
+
+test('#operations.act answers SESSION_LOCKED to an action whose browser was locked on the way, and keeps its press free', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const press = {
+    operation: 'example.write',
+    input: { text: 'hi' },
+    clientActionID: 'press-1',
+  };
+
+  ctx.sessions.lockAfterNextCheck(signedIn.sessionID);
+
+  const locked = await signedIn.client.operations.act(press).catch((error: unknown) => error);
+
+  await signedIn.client.session.unlock({ lockNumber: 1, evidence: 'challenge-1' });
+
+  const opened = await signedIn.client.operations.act(press);
+
+  expect({
+    locked: readErrorStatus(locked),
+    opened: opened.kind,
+    acts: ctx.you.acts.length,
+  }).toStrictEqual({ locked: 423, opened: 'done', acts: 1 });
+});
+
+test('#operations.act keeps the result of an action from a browser that locked while it ran, until it is open', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const press = {
+    operation: 'example.lock',
+    input: { sessionID: signedIn.sessionID },
+    clientActionID: 'press-1',
+  };
+
+  const locked = await signedIn.client.operations.act(press).catch((error: unknown) => error);
+
+  await signedIn.client.session.unlock({ lockNumber: 0, evidence: 'challenge-1' });
+
+  const opened = await signedIn.client.operations.act(press);
+
+  expect({
+    locked: readErrorStatus(locked),
+    opened,
+    acts: ctx.you.acts.length,
+  }).toMatchObject({
+    locked: 423,
+    opened: { kind: 'done', value: { text: 'the seeds are in the shed' } },
+    acts: 1,
+  });
+});
+
+test('#operations.find gives nothing to a browser that locked while it looked', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const press = { operation: 'example.write', clientActionID: 'press-1' };
+
+  await signedIn.client.operations.act({ ...press, input: { text: 'hi' } });
+
+  ctx.sessions.lockAfterNextCheck(signedIn.sessionID);
+
+  const refused = await signedIn.client.operations.find(press).catch((error: unknown) => error);
+
+  expect(readErrorStatus(refused)).toBe(423);
+});
+
+test('it closes a private stream at the idle deadline', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toHaveLength(1);
+  });
+
+  ctx.sessions.lock(signedIn.sessionID, 'idle');
+
+  ctx.you.append({
+    kind: 'example.written',
+    subject: { type: 'example.note', id: 'note-1' },
+    clear: {},
+  });
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'SESSION_LOCKED' });
+  });
+
+  expect(live.events).toHaveLength(1);
+});
+
+test('#live.follow sends no event to a browser that was locked right after its check', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.lockAfterNextCheck(signedIn.sessionID);
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'SESSION_LOCKED' });
+  });
+
+  expect(live.events).toStrictEqual([]);
+});
+
+test('#live.follow ends a stream whose lock nothing told it of, at its next check', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toHaveLength(1);
+  });
+
+  ctx.sessions.lockQuietly(signedIn.sessionID);
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'SESSION_LOCKED' });
+  });
 });

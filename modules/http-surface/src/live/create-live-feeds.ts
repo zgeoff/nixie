@@ -54,10 +54,10 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
   const entries = new Set<Entry>();
   const watching = new Set<() => void>();
 
-  const state: { lastShownAtMs: number | null; isStopped: boolean } = {
-    lastShownAtMs: null,
-    isStopped: false,
-  };
+  const state = { isStopped: false };
+
+  // When a page of each session last said that it was on screen.
+  const lastShown = new Map<string, number>();
 
   const tellWatching = () => {
     for (const onChange of watching) {
@@ -100,6 +100,17 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
     }
   };
 
+  // A locked browser shows its cover, so nobody looks at what its pages showed.
+  const clearSession = (sessionID: string) => {
+    lastShown.delete(sessionID);
+
+    for (const entry of entries) {
+      if (entry.sessionID === sessionID) {
+        clearShown(entry);
+      }
+    }
+  };
+
   // Tells the watchers once a page has gone quiet, since nothing else would.
   const waitForLapse = async (entry: Entry, shown: Shown) => {
     await clock.sleep(SHOWN_FOR_MS, shown.lapse.signal);
@@ -128,7 +139,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
         };
       },
     },
-    readLastShownAtMs: () => state.lastShownAtMs,
+    readLastShownAtMs: () => (lastShown.size === 0 ? null : Math.max(...lastShown.values())),
     previewsFor: (name) => (sent) => {
       const preview = featurePreview.parse({ ...sent, kind: 'feature', name });
 
@@ -164,7 +175,8 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           lapse: new AbortController(),
         };
 
-        state.lastShownAtMs = nowMs;
+        lastShown.set(entry.sessionID, nowMs);
+
         entry.shown = shown;
         before?.lapse.abort();
         void waitForLapse(entry, shown);
@@ -221,6 +233,10 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
           },
           end: (end) => {
             endEntry(entry, end);
+
+            if (end === 'locked') {
+              clearSession(sessionID);
+            }
           },
           readEnd: () => entry.end,
         };

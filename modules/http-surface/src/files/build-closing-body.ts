@@ -4,7 +4,7 @@ const CHUNK_BYTES = 64 * 1024;
 // never do. onDone runs once nothing more goes out.
 export function buildClosingBody(
   bytes: Uint8Array<ArrayBuffer>,
-  closing: AbortSignal,
+  hasClosed: () => boolean,
   onDone: () => void,
 ): ReadableStream<Uint8Array<ArrayBuffer>> {
   let sentBytes = 0;
@@ -12,7 +12,7 @@ export function buildClosingBody(
   return new ReadableStream(
     {
       pull: (controller) => {
-        if (closing.aborted) {
+        if (hasClosed()) {
           controller.error(
             new DOMException('the session closed while its file was being sent', 'AbortError'),
           );

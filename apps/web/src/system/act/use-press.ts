@@ -1,5 +1,6 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
 import { useState } from 'react';
+import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { openPresses } from './open-presses.ts';
 import type { OpenPress } from './open-presses.ts';
@@ -46,6 +47,13 @@ export function usePress<Name extends OperationName>(
       }
     };
 
+    // The next press is the same one, unless another screen had the answer to it.
+    const keep = (): void => {
+      if (open.get(key)?.clientActionID === clientActionID) {
+        open.set(key, { clientActionID, shown, endedAtMs: nixie.now() });
+      }
+    };
+
     try {
       const ended = await runTappedPress(nixie, name, input, {
         clientActionID,
@@ -68,16 +76,21 @@ export function usePress<Name extends OperationName>(
         },
       });
 
-      if (!isStillOpen(ended)) {
+      if (isStillOpen(ended)) {
+        keep();
+      } else {
         end();
-      } else if (open.get(key)?.clientActionID === clientActionID) {
-        // another screen may have had the answer to the same press
-        open.set(key, { clientActionID, shown, endedAtMs: nixie.now() });
       }
 
       return ended;
     } catch (error) {
-      end();
+      if (pickSessionFailure(error) === 'locked') {
+        // nixie may have done it, and keeps the answer from a locked browser
+        keep();
+      } else {
+        end();
+      }
+
       throw error;
     } finally {
       setState('idle');

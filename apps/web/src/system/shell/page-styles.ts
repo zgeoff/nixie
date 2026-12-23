@@ -60,6 +60,17 @@ export const pageStyles = {
       paddingInline: '3',
     },
   }),
+  dialog: css({
+    backgroundColor: 'canvas',
+    borderColor: 'borderStrong',
+    borderRadius: 'lg',
+    borderWidth: '1px',
+    color: 'text',
+    margin: 'auto',
+    maxWidth: 'md',
+    padding: '4',
+    _backdrop: { backgroundColor: 'scrim' },
+  }),
   actions: css({ display: 'flex', flexWrap: 'wrap', gap: '2' }),
   stack: css({ display: 'flex', flexDirection: 'column', gap: '4', minWidth: '0' }),
 };

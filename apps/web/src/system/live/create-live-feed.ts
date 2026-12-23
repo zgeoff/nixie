@@ -48,6 +48,7 @@ export interface LiveFeedOptions {
   readonly readers: readonly LiveReader[];
   readonly page: PageView;
   readonly onRefused: () => void;
+  readonly onLocked: () => void;
   readonly subscribeToWake: SubscribeToWake;
 }
 
@@ -222,6 +223,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
         setAvailable(false);
       },
       onRefused: options.onRefused,
+      onLocked: options.onLocked,
       subscribeToWake: options.subscribeToWake,
     });
   };

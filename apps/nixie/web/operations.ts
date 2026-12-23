@@ -356,6 +356,7 @@ declare module '@heynixie/contract' {
         readonly lastUsedAtMs: number;
         readonly isThisOne: boolean;
         readonly issuedOn: string | null;
+        readonly lock: 'open' | 'by-user' | 'idle';
       }[];
       readonly refusal: never;
     };
@@ -376,6 +377,38 @@ declare module '@heynixie/contract' {
         readonly endedAtMs: number | null;
       }[];
       readonly refusal: never;
+    };
+
+    // Locks the browser that asks, in all its tabs. Opening it again takes a passkey, so it refuses while nixie has none.
+    // effects: devices.lock
+    readonly 'devices.lock': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-passkey';
+          }
+        | {
+            readonly kind: 'wrong-session';
+          };
+    };
+
+    // Says whether the browser that asks is locked, and when it locks itself. lockNumber names this lock when you unlock it.
+    // effects: devices.read-lock
+    readonly 'devices.read-lock': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isLocked: boolean;
+        readonly lockNumber: number;
+        readonly afterMinutes: number | null;
+        readonly locksAtMs: number | null;
+
+        // field: time
+        readonly nowMs: number;
+      };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
     };
 
     // Renames a signed-in device by its session ID from devices.list.
@@ -417,6 +450,18 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'not-found';
+      };
+    };
+
+    // Sets after how many minutes without a key, pointer or touch the browser that asks locks itself, or null for never.
+    // effects: devices.set-auto-lock
+    readonly 'devices.set-auto-lock': {
+      readonly input: {
+        readonly afterMinutes: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'wrong-session';
       };
     };
 

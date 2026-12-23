@@ -43,5 +43,6 @@ test('it signs a device in, whose token then checks as its live session', async 
     kind: 'live',
     sessionID: phone.sessionID,
     sessionKind: 'app',
+    lock: 'open',
   });
 });
