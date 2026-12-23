@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { done } from '../../authoring/done.ts';
+import { defineFeature } from '../../feature-kit/define-feature.ts';
+import type { UserEdit } from '../../types.ts';
+
+export interface PinnedCard {
+  readonly text: string;
+  readonly edits: readonly UserEdit[];
+}
+
+export interface TestBoardOptions {
+  readonly prepare: () => Promise<void>;
+  readonly onPinned: (card: PinnedCard) => void;
+}
+
+// A feature that pins cards to a board. A card's text can be private, and its place goes when its text
+// changes. count writes an event of the board's own, as a hook of the distribution would.
+export function buildTestBoard(options: TestBoardOptions) {
+  const kit = defineFeature<object>()({
+    name: 'board',
+    subjects: { card: { shortIDPrefix: 'crd' }, tally: { shortIDPrefix: 'tly' } },
+    migrations: [],
+  });
+
+  const cards = kit.projection({
+    name: 'cards',
+    version: 1,
+    kinds: ['board.card-pinned', 'board.answer-counted'],
+    reset: () => Promise.resolve(),
+    apply: () => Promise.resolve(),
+    forget: () => Promise.resolve(),
+  });
+
+  const text = z.string().min(1);
+  const place = z.string().optional();
+  const isPrivate = z.boolean().optional();
+
+  const pin = kit.operation({
+    description: 'Pins a card.',
+    input: z.object({ text, place, isPrivate }),
+    content: ['text'],
+    output: z.object({ card: z.string() }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({
+      sentence: 'Pin a card',
+      fields: [
+        {
+          label: 'Text',
+          value: input.text,
+          edit: { path: ['text'], kind: 'text', clears: [['place']] },
+          ...(input.isPrivate === true ? { isPrivate: true } : {}),
+        },
+      ],
+    }),
+    prepare: () => options.prepare(),
+    apply: async (tx, input) => {
+      options.onPinned({ text: input.text, edits: tx.action.edits });
+
+      const card = tx.newSubject('board.card');
+
+      await tx.append({ kind: 'board.card-pinned', subject: card });
+
+      return done({ card: card.id });
+    },
+  });
+
+  const count = kit.port((tx) =>
+    tx.append({ kind: 'board.answer-counted', subject: tx.newSubject('board.tally') }),
+  );
+
+  return {
+    feature: kit.feature({ projections: [cards], operations: { 'board.pin': pin } }),
+    count,
+  };
+}

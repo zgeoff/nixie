@@ -170,6 +170,7 @@ test.each(['restart', 'crash'] as const)(
           choice: 'approve',
           atMs: 4_000_000,
           presence: null,
+          answeredFrom: null,
         },
       ],
       prunes: ['failed'],

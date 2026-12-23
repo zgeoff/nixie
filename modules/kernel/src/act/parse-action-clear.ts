@@ -71,7 +71,12 @@ const settledClear = z.object({
 });
 
 // The operation may keep its result from everyone but the actor who asked, so its summary too.
-const describedClear = z.object({ isPrivate: z.boolean().optional() });
+const describedClear = z.object({
+  isPrivate: z.boolean().optional(),
+
+  // What the action used or wrote, for one with private words.
+  touched: z.array(subjectRef).optional(),
+});
 
 const stoppedClear = z.object({
   cause: subjectRef,

@@ -161,7 +161,10 @@ test('it runs and stores the words the user wrote without the HTML of the old on
     edited: [
       {
         kind: 'present',
-        payload: { input: { to: 'rosa', text: 'The ferns came today.', paper: 'plain' } },
+        payload: {
+          input: { to: 'rosa', text: 'The ferns came today.', paper: 'plain' },
+          edits: [{ path: ['text'], label: 'Text', value: 'The ferns came today.' }],
+        },
       },
     ],
   });

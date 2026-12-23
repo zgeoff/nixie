@@ -2,8 +2,12 @@ import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import { CatchUpContext } from '../live/catch-up-context.ts';
+import { LiveProvider } from '../live/live-provider.tsx';
+import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
 import { QuestionCard } from './question-card.tsx';
 
@@ -353,5 +357,180 @@ test('it says why nixie lost track of a send, and what each check found when', (
 
   expect(checks).toHaveTextContent(
     /^nixie checked at .+: it had not gone through\.nixie checked at .+: nixie could not tell\.$/u,
+  );
+});
+
+test('it keeps a private line closed until you press, then lets you change it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { body: 'a surprise party' } },
+    card: {
+      sentence: 'Write a private note',
+      fields: [
+        {
+          label: 'Text',
+          value: 'a surprise party',
+          edit: { path: ['body'], kind: 'text' },
+          isPrivate: true,
+        },
+      ],
+    },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: { sentence: 'Write a private note', fields: [{ label: 'Text', isPrivate: true }] },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const readsBefore = ctx.calls.filter((call) => call.operation === 'kernel.result');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
+  await rendered.findByText('a surprise party');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const form = rendered.getByRole('textbox', { name: 'Text' });
+
+  await ctx.user.clear(form);
+  await ctx.user.type(form, 'a quiet dinner');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  await waitFor(() => {
+    expect(ctx.calls.map((call) => call.operation)).toContain('kernel.answer');
+  });
+
+  expect({
+    readsBefore,
+    reads: ctx.calls.filter((call) => call.operation === 'kernel.result').map((call) => call.input),
+    answers: ctx.calls
+      .filter((call) => call.operation === 'kernel.answer')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    readsBefore: [],
+    reads: [{ actionID: 'action-1', showPrivate: true }],
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'approve',
+        seenDescriptionVersion: 'version-1',
+        edits: [{ path: ['body'], value: 'a quiet dinner' }],
+      },
+    ],
+  });
+});
+
+test('it closes the private words again on a press, and once a forget erases something', async () => {
+  const ctx = setupTest();
+  const streams = buildLiveStreams();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { body: 'a surprise party' } },
+    card: {
+      sentence: 'Write a private note',
+      fields: [{ label: 'Text', value: 'a surprise party', isPrivate: true }],
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionCard
+        areNamesSettled
+        onSettled={() => {}}
+        outcome={null}
+        question={buildMockQuestion({
+          description: {
+            kind: 'drawn',
+            value: {
+              sentence: 'Write a private note',
+              fields: [{ label: 'Text', isPrivate: true }],
+            },
+            version: 'version-1',
+          },
+        })}
+      />
+    </LiveProvider>,
+    { nixie: { ...ctx.nixie, client: { ...ctx.nixie.client, follow: streams.clientFollow } } },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
+
+  const hide = await rendered.findByRole('button', { name: 'Hide private' });
+
+  await ctx.user.click(hide);
+
+  const afterPress = rendered.queryByText('a surprise party');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
+  await rendered.findByText('a surprise party');
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('a surprise party')).not.toBeInTheDocument();
+  });
+
+  const reads = ctx.calls.filter((call) => call.operation === 'kernel.result');
+
+  expect({ afterPress, reads: reads.length }).toStrictEqual({ afterPress: null, reads: 2 });
+});
+
+test('it names the browser in which you answered a card that left the list', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.questions', [
+    buildMockQuestion({
+      state: {
+        kind: 'answered',
+        byActorID: 'actor-you',
+        choice: 'approve',
+        atMs: 1_800_000_000_500,
+        presence: null,
+        answeredFrom: { type: 'devices.session', id: 'session-2' },
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{ kind: 'gone' }}
+      question={buildMockQuestion()}
+    />,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'devices',
+          subjects: {
+            types: ['devices.session'],
+            name: () => Promise.resolve('the browser “porch tablet”'),
+          },
+        },
+      ],
+    },
+  );
+
+  const status = await rendered.findByText(/porch tablet/u);
+
+  expect(status).toHaveTextContent(
+    'It was already answered: approved. You answered it in the browser “porch tablet”. See Activity for how it ended.',
   );
 });

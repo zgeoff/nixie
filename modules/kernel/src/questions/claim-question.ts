@@ -56,7 +56,7 @@ export async function claimQuestion(
     .with({ kind: 'later' }, async (later) => {
       await writeLater(ktx, parts, row, { untilMs: later.untilMs, note: claim.answer.note });
 
-      return { kind: 'claimed', step: later, row };
+      return { kind: 'claimed', step: later, row, reads: [] };
     })
     .with(
       { kind: 'approve-action' },
@@ -65,6 +65,8 @@ export async function claimQuestion(
       { kind: 'unknown-send' },
       async (route) => {
         const approved = await readApprovedCard(ktx, parts, claim, { row, card: reading.card });
+
+        const [from] = claim.answerer.cause;
 
         await ktx.append({
           kind: 'kernel.question-answered',
@@ -77,6 +79,7 @@ export async function claimQuestion(
             choice: claim.answer.choice,
             byActorID: claim.answerer.actor.id,
             presenceJSON: JSON.stringify(claim.answerer.presence),
+            ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
             ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
           },
 
@@ -96,7 +99,7 @@ export async function claimQuestion(
           await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
         }
 
-        return { kind: 'claimed', step: route, row };
+        return { kind: 'claimed', step: route, row, reads: approved?.reads ?? [] };
       },
     )
     .exhaustive();

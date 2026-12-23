@@ -3,19 +3,19 @@ import { match } from 'ts-pattern';
 import { collectTouched } from '../act/collect-sources.ts';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
-import type { JsonObject } from '../core-tier/types.ts';
+import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
   KernelContext,
   KernelParts,
   KernelReadTx,
   KernelWriteTx,
-  QuestionDraft,
   Questions,
   StoredInput,
 } from '../kernel-parts.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {
+  ActionID,
   Description,
   Issue,
   Question,
@@ -28,6 +28,8 @@ import { answerQuestion } from './answer-question.ts';
 import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
+import { buildShownDescription } from './decisions/build-shown-description.ts';
+import { hasPrivateEdit } from './decisions/has-private-edit.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
@@ -38,7 +40,7 @@ import { readFileFacts } from './read-file-facts.ts';
 import { readLater } from './read-later.ts';
 import { readOpenQuestions } from './read-open-questions.ts';
 import { readRaisedText } from './read-raised-text.ts';
-import type { QuestionRow, RaisedText } from './types.ts';
+import type { QuestionDraft, QuestionRow, RaisedText } from './types.ts';
 import { withdrawAsked } from './withdraw-asked.ts';
 import { withdrawUsing } from './withdraw-using.ts';
 import { writeSeen } from './write-seen.ts';
@@ -59,7 +61,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
           'the action path claims only an approval of a held action',
         );
 
-        return { kind: 'claimed' };
+        return { kind: 'claimed', row: claimed.row, reads: claimed.reads };
       }
 
       if (claimed.kind === 'closed') {
@@ -81,7 +83,21 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
-    readOpen: (ktx, cause) => readOpenQuestions(ktx, parts, cause),
+    readPrivateCard: (ktx, actionID) => readPrivateCard(ktx, context, parts, actionID),
+    readHasPrivateEdit: async (ktx, questionID, edits) => {
+      const row = await readQuestionRow(ktx, questionID);
+
+      if (row === undefined || edits.length === 0) {
+        return edits.length > 0;
+      }
+
+      const raised = await readRaisedText(ktx, context, row);
+
+      const card = buildStoredDescription(row, raised);
+
+      return card.kind !== 'drawn' || hasPrivateEdit(card.value, edits);
+    },
+    readOpen: (ktx, about) => readOpenQuestions(ktx, parts, about),
     expireDue: (write, closing) => expireDueQuestions({ ...context, write }, parts, closing),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db
@@ -238,20 +254,24 @@ async function readQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
   parts: KernelParts,
-  filter: QuestionsFilter,
+  filter: QuestionsFilter & { readonly uses?: SubjectRef },
 ): Promise<readonly Question[]> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
     .selectAll()
     .$if(filter.state !== undefined, (query) => query.where('state', '=', filter.state ?? 'open'))
+    .$if(filter.questionID !== undefined, (query) =>
+      query.where('question_id', '=', filter.questionID ?? ''),
+    )
     .orderBy('raised_at_ms')
     .orderBy('question_id')
     .execute();
 
   const questions: Question[] = [];
   const cause = filter.cause;
+  const uses = filter.uses;
 
-  for (const row of rows) {
+  for (const row of rows.filter((asked) => uses === undefined || isUsing(asked, uses))) {
     const action = await parts().actions.readActionFacts(
       ktx,
       QUESTION_SCHEMAS.actionID.parse(row.action_id),
@@ -270,7 +290,7 @@ async function readQuestions(
       const opened = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
       const description = opened?.description ?? buildStoredDescription(row, raised);
 
-      const shown = await readFileFacts(ktx, context, description);
+      const shown = await readFileFacts(ktx, context, toShown(description));
 
       const question = buildQuestion(row, action, shown, raised);
 
@@ -294,6 +314,12 @@ async function readQuestions(
   }
 
   return questions;
+}
+
+function isUsing(row: QuestionRow, subject: SubjectRef): boolean {
+  const uses = row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses));
+
+  return uses.some((used) => used.type === subject.type && used.id === subject.id);
 }
 
 interface OpenCard {
@@ -337,6 +363,36 @@ async function readInputOrDamage(
 
     throw error;
   }
+}
+
+// Every reader of a card gets a private line's label alone, open or closed.
+function toShown(description: Question['description']): Question['description'] {
+  return description.kind === 'drawn'
+    ? { ...description, value: buildShownDescription(description.value) }
+    : description;
+}
+
+async function readPrivateCard(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  parts: KernelParts,
+  actionID: ActionID,
+): Promise<Description | null> {
+  const row = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .where('action_id', '=', actionID)
+    .where('state', '=', 'open')
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    return null;
+  }
+
+  const card = await readOpenCard(ktx, parts, row);
+  const shown = await readFileFacts(ktx, context, card.description);
+
+  return shown.kind === 'drawn' ? shown.value : null;
 }
 
 // Each expiry commits on its own, so one that fails leaves the others expired, and the round throws

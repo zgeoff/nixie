@@ -1,11 +1,14 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { PRIVATE_OPENED } from '../../act/constants.ts';
 import { parsePlainData } from '../../act/parse-plain-data.ts';
+import { parseSummary } from '../../act/parse-summary.ts';
 import { readActionInput } from '../../act/read-action-input.ts';
 import { scrubJSON } from '../../act/scrub-json.ts';
+import type { ActionInput } from '../../act/types.ts';
 import type { JsonValue } from '../../core-tier/types.ts';
-import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
-import type { ActionResult, KernelOperations } from '../../types.ts';
+import type { KernelOperationEntry, KernelOpsKit, KernelWriteTx } from '../../kernel-parts.ts';
+import type { ActionID, ActionResult, KernelOperations } from '../../types.ts';
 import { isPrivateResult } from '../decisions/is-private-result.ts';
 import { pickShownInput } from '../decisions/pick-shown-input.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -16,6 +19,7 @@ const DESCRIPTION = [
   'result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which.',
   'input holds the edit when the user edited the action, and says when it was forgotten, is private or is damaged.',
   'A private result reads only to the actor who asked for the action, and a private input to nobody.',
+  'With showPrivate, the user reads both, with the card that waits, private lines and all, and nixie notes when they did.',
 ].join(' ');
 
 const ONLY_WHOEVER_ASKED = 'only whoever asked for this may read it';
@@ -28,6 +32,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
     refusal: KERNEL_OP_SCHEMAS.resultRefusal,
     describeRefusal: () => 'There is no such action.',
     impact: () => READ_IMPACT,
+    recordsUse: [PRIVATE_OPENED],
     describe: () => ({ sentence: 'Read what one action was given and returned.', fields: [] }),
     apply: async (tx, request) => {
       const ktx = kit.enter(tx);
@@ -63,19 +68,56 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
       const installed = kit.context.operations.get(row.operation);
       const isAsker = row.actor_id === tx.action.actor.id;
 
-      const shown = pickShownInput({
+      const closed = pickShownInput({
         input: given.input,
         result,
         isSummaryPrivate: row.described_event_id === null ? null : row.is_summary_private === 1,
         mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
+        hasPrivateLine: await readHasPrivateLine(kit, ktx, {
+          actionID: request.actionID,
+          describedEventID: row.described_event_id,
+          isEdited: row.input_event_id !== null,
+          input: given.input,
+        }),
       });
+
+      const isOpening = request.showPrivate === true && tx.action.actor.id === kit.context.you;
+
+      const opened =
+        isOpening && closed.kind === 'private' && given.input.kind === 'present'
+          ? given.input
+          : null;
+
+      // Read before the note, which is the only thing this read may write.
+      const card = isOpening
+        ? await kit.parts().questions.readPrivateCard(ktx, request.actionID)
+        : null;
+
+      // A result that is gone holds no words, so nothing opens then.
+      const isMarkedPrivate = result !== null && 'isPrivate' in result && result.isPrivate === true;
+      const isResultOpened = isOpening && !isAsker && isMarkedPrivate;
+
+      if (opened !== null || isResultOpened) {
+        await tx.append({
+          kind: PRIVATE_OPENED,
+          subject: { type: 'kernel.action', id: request.actionID },
+          clear: { byActorID: tx.action.actor.id },
+        });
+      }
+
+      const shown = opened ?? closed;
 
       const input =
         shown.kind === 'present'
-          ? { ...shown, value: scrubValue(shown.value, ktx.scrubText) }
+          ? { kind: shown.kind, value: scrubValue(shown.value, ktx.scrubText) }
           : shown;
 
-      if (result === null || isAsker || !isPrivateResult(result, row.is_summary_private === 1)) {
+      if (
+        result === null ||
+        isAsker ||
+        isOpening ||
+        !isPrivateResult(result, row.is_summary_private === 1)
+      ) {
         const heldBy =
           result?.kind === 'sending' ? await kit.parts().sends.readHeldBy(ktx, result.sendID) : [];
 
@@ -84,20 +126,64 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
         const shownResult = standing === null ? null : scrubResultValue(standing, ktx.scrubText);
 
-        return { kind: 'done', value: { result: shownResult, input } };
+        return { kind: 'done', value: { result: shownResult, input, card } };
       }
 
       return {
         kind: 'done',
         value: {
-          result: { kind: 'failed', actionID: request.actionID, reason: ONLY_WHOEVER_ASKED },
+          result: {
+            kind: 'failed',
+            actionID: request.actionID,
+            reason: ONLY_WHOEVER_ASKED,
+            ...(isMarkedPrivate ? { isPrivate: true } : {}),
+          },
           input,
+          card,
         },
       };
     },
   };
 
   return { operation, outside: null, impact: null, storesResult: false };
+}
+
+interface GivenAction {
+  readonly actionID: ActionID;
+  readonly describedEventID: string | null;
+  readonly isEdited: boolean;
+  readonly input: ActionInput;
+}
+
+// Whether a line of the action's card is private, by the words the action kept. One that kept none,
+// or whose input the user edited since, is drawn again, and a card that can't be drawn may hold a
+// private line.
+async function readHasPrivateLine(
+  kit: KernelOpsKit,
+  ktx: KernelWriteTx,
+  given: GivenAction,
+): Promise<boolean> {
+  const kept =
+    given.describedEventID === null
+      ? null
+      : await kit.context.log.readPayload(ktx.tx, given.describedEventID);
+
+  const described = kept === null ? null : parseSummary(kept);
+
+  if (described !== null && described.fields.some((line) => !('value' in line))) {
+    return true;
+  }
+
+  if ((described !== null && !given.isEdited) || given.input.kind !== 'present') {
+    return false;
+  }
+
+  const drawn = await kit.parts().actions.redraw(ktx, given.actionID, given.input.value);
+
+  return (
+    drawn.description.kind === 'failed' ||
+    drawn.description.value.fields.some((line) => line.isPrivate === true)
+  );
 }
 
 // A field name can be a word the user chose, so the names in a value are scrubbed too.

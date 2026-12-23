@@ -87,6 +87,26 @@ test.each([
   expect(listed.files.map((file) => file.name)).toStrictEqual([...row.names]);
 });
 
+test('it lists one file by its ID, and the files made with one thing', async () => {
+  const host = await startFilesHost();
+
+  const run = { type: 'shed.sitting', id: 'sitting-1' };
+  const other = { type: 'shed.sitting', id: 'sitting-2' };
+
+  const plan = await host.writeFile('home', { name: 'plan.csv' }, { copies: [run] });
+  const costs = await host.writeFile('home', { name: 'costs.csv' }, { copies: [run] });
+
+  await host.writeFile('home', { name: 'other.csv' }, { copies: [other] });
+
+  const one = await host.readList({ file: plan });
+  const made = await host.readList({ madeWith: run });
+
+  expect([one, made].map((page) => page.files.map((file) => file.file))).toStrictEqual([
+    [plan],
+    [costs, plan],
+  ]);
+});
+
 test('it leaves out a working part and a forgotten file', async () => {
   const host = await startFilesHost();
   const shown = await host.writeFile('home', { name: 'a.csv' });

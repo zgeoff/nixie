@@ -36,6 +36,7 @@ test('it keeps the card of a question answered elsewhere with what nixie said', 
       choice: 'reject',
       atMs: 1_800_000_000_500,
       presence: null,
+      answeredFrom: null,
     },
     result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-owner' },
   } as const;

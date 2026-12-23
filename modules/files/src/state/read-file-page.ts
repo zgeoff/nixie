@@ -1,10 +1,12 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { ReadTx, SubjectRef } from '@heynixie/kernel';
 import type { FilesScope, ListedFile } from '../types.ts';
 import { findSavedPayload } from './find-saved-payload.ts';
 
 export interface FilePageRequest {
   readonly kind?: 'image' | 'other' | undefined;
   readonly feature?: string | undefined;
+  readonly file?: string | undefined;
+  readonly madeWith?: SubjectRef | undefined;
   readonly limit: number;
   readonly after?: number | undefined;
 }
@@ -36,6 +38,16 @@ export async function readFilePage(
 
   if (request.feature !== undefined) {
     query = query.where('feature', '=', request.feature);
+  }
+
+  if (request.file !== undefined) {
+    query = query.where('file_id', '=', request.file);
+  }
+
+  if (request.madeWith !== undefined) {
+    query = query
+      .where('made_with_type', '=', request.madeWith.type)
+      .where('made_with_id', '=', request.madeWith.id);
   }
 
   if (request.after !== undefined) {

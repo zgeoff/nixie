@@ -29,6 +29,7 @@ function setupTest() {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine\nten' } },
       input: { kind: 'present', value: { program: 'a = 9\n<b>print</b>(a)' } },
+      card: null,
     },
   });
 
@@ -141,6 +142,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
       reason: 'the result of this action was forgotten',
     },
     input: { kind: 'forgotten' },
+    card: null,
   });
 
   ctx.pushEvent('events.erased');

@@ -234,3 +234,24 @@ test('it says that a send nixie gave up on may have gone through, a private one 
 
   expect([words.text, hidden.text]).toStrictEqual([expected, expected]);
 });
+
+test('it says what the user changed on the card, for a call that then failed', async () => {
+  const ctx = await setupTest();
+
+  const words = await ctx.readWords(
+    {
+      kind: 'denied',
+      actionID: toTagged('action-1'),
+      reason: { text: 'not on a Sunday', credits: [] },
+      edits: [{ path: ['text'], label: 'Text', value: 'Bring gloves' }],
+    },
+    true,
+  );
+
+  expect(words).toStrictEqual({
+    text: expect.stringMatching(
+      /failed: a rule denied it\.\nThe owner changed this call before approving it\. The new values are:\n- Text: "Bring gloves"$/u,
+    ),
+    messageType: 'outcome',
+  });
+});

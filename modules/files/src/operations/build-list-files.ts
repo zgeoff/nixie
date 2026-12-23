@@ -1,13 +1,19 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { READS_FILES } from '../constants.ts';
+import { FILE_SUBJECT_TYPE, READS_FILES } from '../constants.ts';
 import { readFilePage } from '../state/read-file-page.ts';
 import type { FilesScope } from '../types.ts';
 
 const listInput = z.object({
   kind: z.enum(['image', 'other']).optional(),
   feature: z.string().optional(),
+
+  // one file alone, such as to ask what it was made with
+  file: field.id(FILE_SUBJECT_TYPE).optional(),
+
+  // the files made with this one thing, such as everything a code run wrote
+  madeWith: z.object({ type: z.string(), id: z.string() }).optional(),
   limit: z.int().min(1).max(100),
 
   // the next of the page before

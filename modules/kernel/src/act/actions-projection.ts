@@ -7,6 +7,7 @@ import {
   ACTION_RULED,
   ACTION_SETTLED,
   ACTION_STARTED,
+  PRIVATE_OPENED,
 } from './constants.ts';
 import { parseActionClear } from './parse-action-clear.ts';
 
@@ -14,12 +15,20 @@ import { parseActionClear } from './parse-action-clear.ts';
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: 15,
-  kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
+  version: 16,
+  kinds: [
+    ACTION_STARTED,
+    ACTION_RULED,
+    ACTION_SETTLED,
+    ACTION_EDITED,
+    ACTION_DESCRIBED,
+    PRIVATE_OPENED,
+  ],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
     await db.deleteFrom('kernel_action_sources').execute();
     await db.deleteFrom('kernel_action_causes').execute();
+    await db.deleteFrom('kernel_private_subjects').execute();
     await db.deleteFrom('kernel_rulings').execute();
     await db.deleteFrom('kernel_actions').execute();
   },
@@ -67,6 +76,7 @@ async function writeActionEvent(
         described_event_id: null,
         is_summary_private: 0,
         holds_result: 0,
+        private_opened_at_ms: null,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
       .execute();
@@ -107,6 +117,30 @@ async function writeActionEvent(
         described_event_id: event.eventID,
         is_summary_private: clear.isPrivate === true ? 1 : 0,
       })
+      .where('action_id', '=', event.subject.id)
+      .execute();
+
+    if (clear.touched !== undefined && clear.touched.length > 0) {
+      await db
+        .insertInto('kernel_private_subjects')
+        .values(
+          clear.touched.map((subject) => ({
+            action_id: event.subject.id,
+            subject_type: subject.type,
+            subject_id: subject.id,
+          })),
+        )
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+    }
+
+    return;
+  }
+
+  if (event.kind === PRIVATE_OPENED) {
+    await db
+      .updateTable('kernel_actions')
+      .set({ private_opened_at_ms: event.atMs })
       .where('action_id', '=', event.subject.id)
       .execute();
 

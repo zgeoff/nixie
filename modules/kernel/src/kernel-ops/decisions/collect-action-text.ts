@@ -37,7 +37,10 @@ function collectSummaryText(facts: ActionTextFacts): string[] {
 
   return summary === null
     ? []
-    : [summary.sentence, ...summary.fields.map((summaryField) => summaryField.value)];
+    : [
+        summary.sentence,
+        ...summary.fields.flatMap((line) => ('value' in line ? [line.value] : [])),
+      ];
 }
 
 // A routine read or a kind-only result keeps no result, so its payload parses as none.

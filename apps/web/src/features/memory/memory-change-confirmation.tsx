@@ -12,6 +12,7 @@ import {
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MemoryForgetLines } from './memory-forget-lines.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 
 const questions = {
@@ -84,6 +85,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
       <span>
         {questions[props.change]} It applies to version {props.version}.
       </span>
+      {props.change === 'forget' ? <MemoryForgetLines itemID={props.item.itemID} /> : null}
       <button
         disabled={isCatchingUp || write.isPending}
         onClick={() => {

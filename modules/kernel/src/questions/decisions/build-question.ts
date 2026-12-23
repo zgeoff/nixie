@@ -43,6 +43,9 @@ export function buildQuestionState(row: QuestionRow): QuestionState<string> {
       choice: row.choice ?? '',
       atMs,
       presence: QUESTION_SCHEMAS.presence.parse(JSON.parse(row.answered_presence_json ?? 'null')),
+      answeredFrom: QUESTION_SCHEMAS.answeredFrom
+        .nullable()
+        .parse(JSON.parse(row.answered_from ?? 'null')),
     }))
     .with('withdrawn', () => ({
       kind: 'withdrawn' as const,

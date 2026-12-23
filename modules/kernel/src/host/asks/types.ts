@@ -1,6 +1,7 @@
 import type { JsonValue, SubjectRef } from '../../core-tier/types.ts';
 import type {
   ActionID,
+  Actor,
   Description,
   Presence,
   ProbeResult,
@@ -8,7 +9,7 @@ import type {
   SendID,
   UnknownReason,
 } from '../../types.ts';
-import type { RulingReason } from '../types.ts';
+import type { PolicyFacts, RulingReason } from '../types.ts';
 
 // Questions and answers.
 
@@ -57,6 +58,9 @@ export type QuestionState<Choice extends string> =
       readonly choice: Choice;
       readonly atMs: number;
       readonly presence: Presence | null;
+
+      // What the work that answered was done in, such as the session of a browser, or null.
+      readonly answeredFrom: SubjectRef | null;
     }
   | { readonly kind: 'withdrawn'; readonly by: WithdrawnBy; readonly atMs: number }
   | { readonly kind: 'expired'; readonly source: 'operation' | 'policy'; readonly atMs: number };
@@ -106,6 +110,36 @@ export interface WaitingQuestion {
 export interface Edit {
   readonly path: readonly (string | number)[];
   readonly value: JsonValue;
+}
+
+// One line of a card that the user changed as they approved it.
+export interface UserEdit {
+  // In the operation's input.
+  readonly path: readonly (string | number)[];
+
+  // The card's line.
+  readonly label: string;
+
+  // The new value. Left out for a private line, except on tx.action.
+  readonly value?: JsonValue;
+  readonly isPrivate?: true;
+}
+
+// An approval or a rejection of a card that the rules raised, in the commit that takes it.
+export interface AnsweredAsk {
+  readonly questionID: QuestionID;
+  readonly actionID: ActionID;
+  readonly choice: 'approve' | 'reject';
+  readonly answeredBy: Actor;
+
+  // When the user answered, which for a held answer is before it took effect.
+  readonly atMs: number;
+
+  // Why the rules asked.
+  readonly reason: RulingReason;
+
+  // What the rules judged, or null for an approval that the user edited.
+  readonly asked: PolicyFacts | null;
 }
 
 export interface Answer<Choice extends string = string> {

@@ -1,6 +1,8 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { WaitMarks } from '../act/types.ts';
+import { withWriteSkippingWait } from '../act/with-write-skipping-wait.ts';
 import type { JsonObject } from '../core-tier/types.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
@@ -10,7 +12,7 @@ import type {
   KernelWriteTx,
   StoredInput,
 } from '../kernel-parts.ts';
-import type { Answer, AnswerResult, Hold, Issue } from '../types.ts';
+import type { Answer, AnswerResult, Hold, Issue, UserEdit } from '../types.ts';
 import {
   buildAnswerSnapshot,
   claimQuestion,
@@ -84,7 +86,7 @@ export async function answerQuestion(
   if (step.kind !== 'approve-action') {
     const value = given?.value ?? null;
 
-    return area.context.write(async (ktx) => {
+    return withWriteSkippingWait(area, async (ktx, marks) => {
       if (when.kind === 'now') {
         await when.checkAgain(ktx);
       }
@@ -97,6 +99,7 @@ export async function answerQuestion(
       });
 
       return runClaim(ktx, area.parts, claimed, {
+        marks,
         answerer,
         given: value,
         note: answer.note,
@@ -112,12 +115,14 @@ export async function answerQuestion(
   }
 
   const actionID = QUESTION_SCHEMAS.actionID.parse(before.row.action_id);
-  const isEdited = (answer.edits ?? []).length > 0;
 
   // The user edited the call, so its check runs again. The question stays open for another try.
-  const checked = isEdited
-    ? await area.context.read((ktx) => area.parts().actions.checkEdited(ktx, actionID, input.value))
-    : null;
+  const checked =
+    input.edits.length > 0
+      ? await area.context.read((ktx) =>
+          area.parts().actions.checkEdited(ktx, actionID, input.value),
+        )
+      : null;
 
   if (checked !== null) {
     return checked.kind === 'invalid'
@@ -130,6 +135,7 @@ export async function answerQuestion(
     answer,
     answerer,
     input: input.value,
+    edits: input.edits,
     check: {
       kind: 'answer',
       questionID: answer.questionID,
@@ -203,6 +209,7 @@ function writeHeld(
 }
 
 interface GivenAnswer {
+  readonly marks: WaitMarks;
   readonly answerer: Answerer;
   readonly given: JsonObject | null;
   readonly note: string | undefined;
@@ -240,6 +247,12 @@ async function runClaim(
 
   await match(step)
     .with({ kind: 'reject-action' }, async () => {
+      await parts().actions.tellRejected(ktx, answered.marks, {
+        row: claimed.row,
+        answerer: answered.answerer,
+        heldAtMs: answered.heldAtMs,
+      });
+
       await parts().actions.settle(ktx, actionID, {
         kind: 'rejected',
         actionID,
@@ -272,7 +285,7 @@ async function runClaim(
 }
 
 type ApprovedInput =
-  | { readonly kind: 'parsed'; readonly value: unknown }
+  | { readonly kind: 'parsed'; readonly value: unknown; readonly edits: readonly UserEdit[] }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
 
 // The stored input stays on the action; an edited copy goes back through the operation's schema.
@@ -286,7 +299,7 @@ function buildApprovedInput(
   const edits = answer.edits ?? [];
 
   if (edits.length === 0) {
-    return { kind: 'parsed', value: stored.input };
+    return { kind: 'parsed', value: stored.input, edits: [] };
   }
 
   const json = z.json().safeParse(stored.input);
@@ -308,6 +321,6 @@ function buildApprovedInput(
 
   // The action path parses the input it runs, so it takes the edited JSON and never a parsed value.
   return parsed.ok
-    ? { kind: 'parsed', value: edited.input }
+    ? { kind: 'parsed', value: edited.input, edits: edited.changes }
     : { kind: 'invalid', issues: parsed.issues };
 }

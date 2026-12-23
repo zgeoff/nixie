@@ -24,6 +24,14 @@ import type { FoundPlace } from './places/parse-found-place.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { ClosedQuestion } from './questions/read-closed.ts';
 import type { PutOff } from './questions/read-later.ts';
+import type {
+  Claim,
+  ClaimRequest,
+  OpenQuestions,
+  QuestionDraft,
+  QuestionRow,
+  QuestionsAbout,
+} from './questions/types.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { RefusedPlaces } from './reach/create-refused-places.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
@@ -36,14 +44,15 @@ import type {
   Answer,
   AnswerResult,
   AnsweredAction,
+  AnsweredAsk,
   AnyOperation,
   AnyScope,
   Applied,
   CauseStopped,
-  ChoiceSpec,
   Clock,
   Description,
   Destination,
+  Edit,
   Effect,
   Feature,
   FileFacts,
@@ -62,12 +71,12 @@ import type {
   Presence,
   Question,
   QuestionID,
-  QuestionReason,
-  QuestionState,
   QuestionsFilter,
   ReadTx,
   Ruling,
   Service,
+  UserEdit,
+  WiredPort,
   WiredRead,
   WiredTx,
   WithdrawnBy,
@@ -124,7 +133,10 @@ export interface FeatureTxScope {
 
   // The cause of the action the transaction runs for, or empty outside an action.
   readonly cause: readonly SubjectRef[];
-  readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
+  readonly readOpenQuestions: (
+    tx: ReadTransaction,
+    about: QuestionsAbout,
+  ) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
@@ -305,6 +317,9 @@ export interface KernelContext {
   // The user's actor ID.
   readonly you: string;
 
+  // Hears each answer to a card the rules raised, or null when the distribution has nothing to tell.
+  readonly onAnswered: WiredPort<[AnsweredAsk], void> | null;
+
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
   readonly signal: AbortSignal;
@@ -343,6 +358,9 @@ export interface ResumeRequest {
 
   // The stored input, or the edited input once re-parsed.
   readonly input: unknown;
+
+  // What the answer changed of the input, or none.
+  readonly edits: readonly UserEdit[];
   readonly check: Extract<ActionCheck, { kind: 'answer' }>;
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
@@ -414,6 +432,14 @@ export interface DrawnCard {
   readonly reads: readonly SubjectRef[];
 }
 
+interface RejectedAsk {
+  readonly row: QuestionRow;
+  readonly answerer: Answerer;
+
+  // When a held answer was given; null for an answer given now.
+  readonly heldAtMs: number | null;
+}
+
 export interface TouchedSubjects {
   readonly reads: SubjectRef[];
   readonly writes: SubjectRef[];
@@ -453,6 +479,13 @@ export interface Actions {
     actionID: ActionID,
   ) => Promise<boolean>;
 
+  // Tells the distribution's hook of a rejection, with what the rules would judge of the action now.
+  readonly tellRejected: (
+    ktx: KernelWriteTx,
+    marks: WaitMarks,
+    rejected: RejectedAsk,
+  ) => Promise<void>;
+
   // Adds each subject the work reads or writes to touched, when given.
   readonly featureWriteTx: (
     ktx: KernelWriteTx,
@@ -471,38 +504,6 @@ export interface Actions {
 
 // ---------------------------------------------------------------------------------------------
 // questions/ (questions builder).
-export interface QuestionDraft {
-  readonly actionID: ActionID;
-  readonly reason: QuestionReason;
-  readonly choices: readonly ChoiceSpec<string>[];
-  readonly description: Question['description'];
-  readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
-
-  // The subjects the held action uses, as its impact named them.
-  readonly uses?: readonly SubjectRef[];
-
-  // The subjects the description was drawn from, so a forget of one erases it here too.
-  readonly copies?: readonly SubjectRef[];
-}
-
-interface ClaimRequest {
-  readonly questionID: QuestionID;
-  readonly answerer: Answerer;
-  readonly answer: Answer;
-
-  // The input the action runs with: the stored input, or the edited input once re-parsed.
-  readonly input: unknown;
-
-  // When a held answer was given; null for an answer given now.
-  readonly heldAtMs: number | null;
-}
-
-export type Claim =
-  | { readonly kind: 'claimed' }
-  | { readonly kind: 'held'; readonly by: readonly Hold[] }
-  | { readonly kind: 'stale'; readonly current: Description }
-  | { readonly kind: 'closed'; readonly state: Exclude<QuestionState<string>, { kind: 'open' }> };
-
 export interface Answerer {
   readonly actor: Actor;
   readonly presence: Presence | null;
@@ -510,8 +511,6 @@ export interface Answerer {
   // The cause of the work that answers.
   readonly cause: readonly SubjectRef[];
 }
-
-export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
 
 export interface Questions {
   readonly raise: (
@@ -553,8 +552,22 @@ export interface Questions {
 
   // The action's question that closed last, with when the user approved the action, or null.
   readonly readClosed: (ktx: KernelReadTx, actionID: ActionID) => Promise<ClosedQuestion | null>;
-  readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
-  readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
+  readonly read: (
+    ktx: KernelReadTx,
+    filter: QuestionsFilter & { readonly uses?: SubjectRef },
+  ) => Promise<readonly Question[]>;
+
+  // The action's open card as it would be drawn now, private lines and all, or null when none waits
+  // or it can't be drawn. Only the user, who asked to see the words, may read it.
+  readonly readPrivateCard: (ktx: KernelReadTx, actionID: ActionID) => Promise<Description | null>;
+
+  // Whether an edit names a private line of the question's card, or none that it can find there.
+  readonly readHasPrivateEdit: (
+    ktx: KernelReadTx,
+    questionID: QuestionID,
+    edits: readonly Edit[],
+  ) => Promise<boolean>;
+  readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it. It gives no other
   // once closing aborts, and the rest stay held for the next start.
