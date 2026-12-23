@@ -97,6 +97,19 @@ test('it reports an event that the agent can not read, though it holds what the 
   ]);
 });
 
+test('it reports an event of a kind that the agent does not know', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectLoopMismatches(
+      [ctx.expected('agent.cursor', { messageID: 'm-3' }, {})],
+      [ctx.found('agent.other', { messageID: 'm-3' }, {})],
+    ),
+  ).toStrictEqual([
+    { what: 'loop event 1 of 1', detail: "agent.cursor has another kind than v1's records give" },
+  ]);
+});
+
 test('it reports an event the import should not hold', () => {
   const ctx = setupTest();
 

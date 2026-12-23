@@ -55,7 +55,8 @@ export function collectLoopMismatches(
       }
     }
 
-    const issue = findLoopEventIssue(got);
+    // Another kind is reported above, and may be one that the agent never reads.
+    const issue = got.kind === want.kind ? findLoopEventIssue(got) : null;
 
     if (issue !== null) {
       mismatches.push({ what, detail: `the agent can't read it: ${issue}` });
