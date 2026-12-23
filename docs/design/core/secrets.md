@@ -195,10 +195,10 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   left alone, because a card's code would match an ordinary count.
 - The kernel passes the payload of every event through `scrubPayload` before the log keeps it,
   whichever feature appends it. That cuts only the secrets in `alsoKnown`. A value that nixie keeps
-  for a feature stays, because a weak one can read like a word the feature stored. An export scrubs
-  that value.
-- An event that seals a secret keeps its payload whole. The clear part, the subject and the
-  references of an event are never scrubbed, so a feature must put no secret in them.
+  for a feature stays, because a weak one can read like a word the feature stored.
+- An event of the secrets service that seals a secret, or may, keeps its payload whole. The clear
+  part, the subject and the references of an event are never scrubbed, so a feature must put no
+  secret in them.
 - In a picture, the request's own secret is scrubbed at any length. Any other value under 8
   characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
   JPEG, WebP or GIF by its type and by its first bytes.

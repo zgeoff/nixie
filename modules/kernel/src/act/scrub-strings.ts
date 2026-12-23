@@ -1,5 +1,4 @@
 import { collectScrubbedKeys } from './collect-scrubbed-keys.ts';
-import { scrubNumber } from './scrub-number.ts';
 
 // The same value with every string, key and long number put through the scrub. A number that the scrub
 // changes becomes text, whatever the output schema says. An object that is no plain one, such as a
@@ -29,6 +28,20 @@ export function scrubStrings(value: unknown, scrubText: (text: string) => string
   }
 
   return value;
+}
+
+// A card's 3-digit code would match an ordinary count or a fraction, so only a long whole number is
+// scrubbed.
+function scrubNumber(value: number, scrubText: (text: string) => string): number | string {
+  const text = String(value);
+
+  if (!/^-?\d{8,}$/u.test(text)) {
+    return value;
+  }
+
+  const scrubbed = scrubText(text);
+
+  return scrubbed === text ? value : scrubbed;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

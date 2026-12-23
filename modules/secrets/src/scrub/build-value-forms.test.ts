@@ -103,10 +103,13 @@ test.each([
   expect(scrubbed).toContain('[secret removed]');
 });
 
-test('it finds a card number of 19 digits that a JSON number rounded', () => {
-  const text = String(JSON.parse('6200001234567890123'));
+test.each([
+  { name: 'rounds', digits: '6200001234567890123' },
+  { name: 'strips of leading zeros', digits: '0012345678901234' },
+])('it finds a card number that a JSON number $name', (row) => {
+  const text = String(Number(row.digits));
 
-  expect(scrubText(text, buildValueForms('6200001234567890123'))).toBe('[secret removed]');
+  expect(scrubText(text, buildValueForms(row.digits))).toBe('[secret removed]');
 });
 
 test.each([

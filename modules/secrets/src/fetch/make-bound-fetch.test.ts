@@ -348,6 +348,24 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
   await expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
+test('it scrubs a secret from an error that quotes a header, with each byte as one character', async () => {
+  const quoted = Buffer.from('grün-garden-key').toString('latin1');
+
+  const failing = new ReadableStream({ pull: () => Promise.reject(new Error(`bad ${quoted}`)) });
+
+  const ctx = setupTest([new Response(failing)], {
+    origins: ['https://seeds.test'],
+    methods: ['GET'],
+    placement: { kind: 'basic', user: 'mia' },
+  });
+
+  ctx.held.read = { kind: 'present', value: 'grün-garden-key' };
+
+  const reply = await ctx.boundFetch('https://seeds.test/packets');
+
+  await expect(reply.text()).rejects.toThrowWithMessage(Error, 'bad [secret removed]');
+});
+
 test('it scrubs the secret from an error the reply body fails with', async () => {
   const ctx = setupTest([
     new Response(
