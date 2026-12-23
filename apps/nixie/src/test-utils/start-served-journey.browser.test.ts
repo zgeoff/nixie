@@ -130,6 +130,18 @@ async function setupTest() {
 
       return started;
     },
+
+    // Stops nixie, and starts it again on the same store and port.
+    restart: async (model: JourneyModel, stopped: ServedJourney) => {
+      await stopped.stop();
+
+      const webDir = await writeWebClientBuild(folder);
+      const started = await startServedJourney(store, stopped.port, { clock, model, webDir });
+
+      running.push(started);
+
+      return started;
+    },
   };
 }
 
@@ -216,36 +228,41 @@ test.each([
     name: 'pause',
     before: [],
     button: 'Pause nixie',
-    alert: 'The pause did not finish. Try again.',
+    after: 'Resume nixie',
   },
   {
     name: 'resume',
     before: ['kernel.pause'] as const,
     button: 'Resume nixie',
-    alert: 'The resume did not finish. Try again.',
+    after: 'Pause nixie',
   },
-])('it says the $name did not finish when nixie has stopped', async (row) => {
-  const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
+])(
+  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
+  async (row) => {
+    const ctx = await setupTest();
+    const model = await ctx.writeModel([]);
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+    const laptop = served.client(enrolled.token);
 
-  for (const operation of row.before) {
-    await laptop.act(operation, {});
-  }
+    for (const operation of row.before) {
+      await laptop.act(operation, {});
+    }
 
-  await page.signIn();
-  await page.waitForText(row.button);
-  await served.stop();
-  await page.clickButton(row.button);
+    await page.signIn();
+    await page.waitForText(row.button);
+    await served.stop();
+    await page.clickButton(row.button);
+    await page.waitForText('nixie has not answered. Trying again…');
+    await ctx.restart(model, served);
 
-  const shown = await page.waitForText(row.alert);
+    const shown = await page.waitForText(row.after);
 
-  expect(shown).toInclude(row.button);
-});
+    expect(shown).not.toInclude('nixie has not answered.');
+  },
+);
 
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();
