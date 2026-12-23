@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { collectShapeIssues } from './collect-shape-issues.ts';
-import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_START_MS } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { STORY_PARTS } from './story-parts.ts';
 import type { StoryPart } from './types.ts';
@@ -52,10 +52,24 @@ test('it acts a read that a part added with an ID the store gave', async () => {
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },
-      output: expect.objectContaining({
+      output: {
         kind: 'found',
-        note: expect.objectContaining({ title: 'Seed swap', body: 'Bring peas.' }),
-      }),
+        note: {
+          noteID: expect.any(String),
+          shortID: expect.any(String),
+          version: 1,
+          state: 'active',
+          title: 'Seed swap',
+          body: 'Bring peas.',
+          tags: [],
+          isPrivate: false,
+          createdAtMs: STORY_START_MS,
+          editedAtMs: STORY_START_MS,
+          retiredAtMs: null,
+          links: [],
+          linkedFrom: [],
+        },
+      },
     },
   ]);
 });
