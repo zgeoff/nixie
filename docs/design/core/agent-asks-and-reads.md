@@ -177,6 +177,7 @@ interface PricedRequest extends Omit<RequestEnded, 'turnID' | 'purpose' | 'scope
   run: SubjectRef | null;
   provider: string; // ChosenModel.provider
   model: string;
+  startedSeq: number; // the log's newest place when the request's start was recorded
   error: FailureKind | null; // null when it answered or was cut. 'auth': the provider refused
 }
 

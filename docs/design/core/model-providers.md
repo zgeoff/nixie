@@ -176,7 +176,7 @@ type WaitReason =
   | 'key-refused';
 
 // Wired to the agent's onRequestPriced, in the write that ends the request.
-models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedAtMs, error: FailureKind | null }
+models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedSeq, error: FailureKind | null }
 models.findPrice({ provider: end.provider, model: end.model }, end.usage);
 
 models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
@@ -226,6 +226,7 @@ and the old one isn't sent to a company that never saw it. A turn under way keep
 
 ### Connecting
 
+- Every credential is kept in one commit with its `models.connected`.
 - A pasted key is saved without a request, so a wrong one shows at the first use.
 - `models.connect` names the model site in its contacts. For a key it sends nothing.
 - Connecting again keeps the old credential working until the new one is kept, under the same ref.
@@ -287,9 +288,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 - An `auth` with a key, or with a sign-in that still renews, is `key-refused`. The work waits for an
   hour, or until you connect.
-- A refusal counts only when you last connected the provider before the request's `startedAtMs`.
-  After a connect at that moment or later, it marks nothing, and the step tries again at once with
-  the credential of now. A bad new key can so cost one request more before the turn waits.
+- A refusal counts only when you last connected the provider before the request started, by their
+  places in the log and never by the clock. `startedSeq` gives the request's place, and models keeps
+  the place of each `models.connected`. After a later connect, the refusal marks nothing, and the
+  step tries again at once with the credential of now. A bad new key can so cost one request more
+  before the turn waits.
 
 ### Money
 
