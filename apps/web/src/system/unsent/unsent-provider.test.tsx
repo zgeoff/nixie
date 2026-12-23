@@ -94,7 +94,7 @@ test('it sends a waiting message at once when the network comes back', async () 
 
   await rendered.findByText('sent 1');
 
-  expect(ctx.device.texts.size).toBe(0);
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.posted']);
 });
 
 test('it sends a waiting message at once when you come back to the tab', async () => {
@@ -117,7 +117,7 @@ test('it sends a waiting message at once when you come back to the tab', async (
 
   await rendered.findByText('sent 1');
 
-  expect(ctx.device.texts.size).toBe(0);
+  expect([...ctx.device.texts.keys()]).toStrictEqual(['nixie.unsent.posted']);
 });
 
 test('it warns before the page closes only while a message is not stored', () => {
@@ -166,8 +166,8 @@ test('it asks nixie again about a message whose answer was lost, once something 
   });
 
   await waitFor(() => {
-    expect({ stored: ctx.device.texts.size, posts: ctx.stub.calls.length }).toStrictEqual({
-      stored: 0,
+    expect({ stored: [...ctx.device.texts.keys()], posts: ctx.stub.calls.length }).toStrictEqual({
+      stored: ['nixie.unsent.posted'],
       posts: 1,
     });
   });

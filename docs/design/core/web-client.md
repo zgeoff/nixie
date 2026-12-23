@@ -246,6 +246,8 @@ type UnsentState =
 - A file is uploaded before its message, and a retry reuses the upload. When a post is refused with
   `no-file`, the client uploads again and posts once more under a new ID. A second `no-file` shows
   as refused.
+- A page on screen keeps showing a message that another tab posted, until the page reads the
+  conversation again.
 - A discard reaches every tab through the browser's storage. The 500 newest discards are kept.
 - Signing out removes every unsent message, after the page says how many there are. It also ends the
   session's other tabs, so none of them stores another message.
@@ -293,6 +295,9 @@ type UnsentState =
 - **A file can be uploaded twice when the answer to its upload is lost.** The second upload takes
   time. The [files](files.md) service removes the first after an hour, because no message arrives
   for it.
+- **A message can leave the page for a moment when the browser's storage is full.** This happens
+  only when a second open tab posts the message and has no room to tell the first. The message comes
+  back when the page next reads the conversation.
 - **A picture is lost when the browser clears its own database.** You see the message with its files
   marked missing, and add them again.
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you
