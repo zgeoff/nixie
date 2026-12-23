@@ -90,17 +90,24 @@ test('it closes the network and opens no provider when the rules refuse the plac
   });
 });
 
-test.each([
+test.each<{ what: string; refusal: SendRefusedError; error: 'not_allowed' | 'unknown' }>([
   {
     what: 'the place',
     refusal: new PlaceRefusedError(
       'https://models.orchard.test',
       'its address is in a denied range',
     ),
+    error: 'not_allowed',
   },
   {
     what: 'the key',
     refusal: new SendRefusedError('the key goes to another place only'),
+    error: 'not_allowed',
+  },
+  {
+    what: 'a connection that may open later',
+    refusal: new SendRefusedError('the connection failed', { canClear: true }),
+    error: 'unknown',
   },
 ])('it ends a request with the reason when nixie refuses $what', async (row) => {
   const ctx = setupTest(() => Promise.reject(row.refusal));
@@ -109,7 +116,7 @@ test.each([
 
   const events = opened.kind === 'open' ? await ctx.readEvents(opened.provider) : null;
 
-  expect(events).toStrictEqual([{ kind: 'failed', error: 'unknown', detail: row.refusal.message }]);
+  expect(events).toStrictEqual([{ kind: 'failed', error: row.error, detail: row.refusal.message }]);
 });
 
 test("it leaves a failure of the provider's own as it is", async () => {

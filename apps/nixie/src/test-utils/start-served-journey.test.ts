@@ -850,36 +850,56 @@ test.each([
     env: { NIXIE_LOCAL_ORIGINS: 'http://localhost:9' },
     reason: '{"detail":"a secret goes over plain http only to this machine',
   },
-])('it sends a model on this machine nothing when $why, and keeps the reason', async (row) => {
-  const ctx = await setupTest();
+])(
+  'it sends a model on this machine nothing when $why, ends the turn with the reason, and tries no more',
+  async (row) => {
+    const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
-    () => ({ blocks: [{ type: 'text', text: 'Hello.' }], stopReason: 'end_turn' }),
-  ]);
+    const model = await ctx.writeModel([
+      () => ({ blocks: [{ type: 'text', text: 'Hello.' }], stopReason: 'end_turn' }),
+    ]);
 
-  const served = await ctx.start(0, { model: { ...model, env: { ...model.env, ...row.env } } });
-  const laptop = await served.enrol('Laptop');
+    const served = await ctx.start(0, { model: { ...model, env: { ...model.env, ...row.env } } });
+    const laptop = await served.enrol('Laptop');
 
-  const you = served.client(laptop.token);
+    const you = served.client(laptop.token);
 
-  await you.act('conversation.post', { text: 'Hi.' });
+    await you.act('conversation.post', { text: 'Hi.' });
 
-  const ended = await waitFor(async () => {
-    const read = await you.act('agent.transcript', { threadID: 'conversation' });
+    const readRecords = async () => {
+      const read = await you.act('agent.transcript', { threadID: 'conversation' });
 
-    const records = read.kind === 'done' ? read.value : [];
-    const found = records.find((record) => record.kind === 'request-ended');
+      return read.kind === 'done' ? read.value : [];
+    };
 
-    invariant(found !== undefined, 'no request has ended yet');
+    await waitFor(async () => {
+      const records = await readRecords();
 
-    return found;
-  });
+      expect(records.map((record) => record.kind)).toContain('turn-ended');
+    });
 
-  expect({ text: ended.text, requests: model.requests }).toStrictEqual({
-    text: expect.stringContaining(row.reason),
-    requests: [],
-  });
-});
+    // Past the longest wait before a retry.
+    ctx.clock.advance(60 * 60_000);
+
+    // The message that a later turn would answer first, so its end shows that no retry came before it.
+    await you.act('conversation.post', { text: 'And now?' });
+
+    const records = await waitFor(async () => {
+      const found = await readRecords();
+
+      expect(found.filter((record) => record.kind === 'turn-ended')).toHaveLength(2);
+
+      return found;
+    });
+
+    const ends = records.filter((record) => record.kind === 'request-ended');
+
+    expect({ texts: ends.map((record) => record.text), requests: model.requests }).toStrictEqual({
+      texts: [expect.stringContaining(row.reason), expect.stringContaining(row.reason)],
+      requests: [],
+    });
+  },
+);
 
 test('it begins no model request while one of your rules denies models.step, and shows the place as refused', async () => {
   const ctx = await setupTest();

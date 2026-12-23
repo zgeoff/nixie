@@ -329,6 +329,9 @@ export type FailureKind =
 
   // The sandbox's memory limit killed the request.
   | 'out_of_memory'
+
+  // nixie itself may not send the request, and trying again can't change that.
+  | 'not_allowed'
   | 'unknown';
 
 export type ModelEvent =

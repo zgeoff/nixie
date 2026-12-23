@@ -405,6 +405,15 @@ test.each<{
     },
   },
   {
+    title: 'the request that nixie may not send and how to get past it',
+    threadID: 'bed',
+    replies: [{ fail: { error: 'not_allowed', detail: 'the address is in a denied range' } }],
+    failure: {
+      text: "nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow, then write again.",
+      lastError: 'the address is in a denied range',
+    },
+  },
+  {
     title: 'the refused key and how to get past it',
     threadID: 'bed',
     replies: [{ fail: { error: 'auth', detail: 'the key is unknown' } }],
@@ -1587,7 +1596,7 @@ test("it sends nothing while the thread's model is no longer current, and sends 
   }).toStrictEqual({ before: 0, requests: 1, started: 1 });
 });
 
-test('it begins no request while your rules refuse the place the model is at, and sends once they allow it', async () => {
+test('it sends nothing when the send check refuses the place the model is at, and sends once your rules allow it', async () => {
   const ctx = await setupTest();
 
   ctx.model.isAllowed = false;

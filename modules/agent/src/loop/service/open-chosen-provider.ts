@@ -62,7 +62,7 @@ async function* nameRefusal(
     const refusal = readRefusal();
 
     yield event.kind === 'failed' && refusal !== null
-      ? { ...event, error: 'unknown', detail: refusal.message }
+      ? { ...event, error: refusal.canClear ? 'unknown' : 'not_allowed', detail: refusal.message }
       : event;
   }
 }
