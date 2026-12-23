@@ -41,7 +41,7 @@ test.each(STORY_PARTS)(
   },
 );
 
-test('it acts a read that a part added with an ID the store gave', async () => {
+test("it acts a read that a part added with an ID the store gave, after the part's own reads", async () => {
   const ctx = await setupTest();
 
   const part: StoryPart = {
@@ -57,12 +57,13 @@ test('it acts a read that a part added with an ID the store gave', async () => {
         input: { noteID: z.object({ noteID: z.string() }).parse(written).noteID },
       });
     },
-    reads: [],
+    reads: [{ operation: 'reminders.list', input: {} }],
   };
 
   const story = await writeStory(ctx.story, part, new Map());
 
   expect(story.saved.reads).toStrictEqual([
+    { operation: 'reminders.list', input: {}, output: [] },
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },
