@@ -4,7 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
@@ -73,7 +73,7 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
       </button>
       <PressWait state={press.state} />
       {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}
     </div>
   );

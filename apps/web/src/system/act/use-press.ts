@@ -1,51 +1,53 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { openPresses } from './open-presses.ts';
+import type { OpenPress } from './open-presses.ts';
 import { runPress } from './run-press.ts';
 import type { Press, PressEnd } from './types.ts';
 
-interface NamedPress {
-  readonly clientActionID: string;
+const keptMs = 120_000;
 
-  // the input it went out with, as JSON
-  readonly input: string;
-}
-
-// One button that changes something. Its ID lasts from the press until nixie answers, so a press
-// repeated after a lost answer acts once. A changed input is another press, with an ID of its own.
-export function usePress<Name extends OperationName>(name: Name): Press<Name> {
+// One button that changes something. Its ID lasts until nixie answers, so a press repeated after a
+// lost answer acts once, also from another screen. Another input is another press, and so is one
+// made once the page showed something newer, which seen names, or 2 minutes after no answer.
+export function usePress<Name extends OperationName>(name: Name, seen = ''): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
-  const open = useRef<NamedPress | null>(null);
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
-    const text = JSON.stringify(input);
+    const open = openPresses.get(nixie) ?? new Map<string, OpenPress>();
+    const key = JSON.stringify([name, seen, input]);
+    const kept = open.get(key);
 
-    const press =
-      open.current?.input === text
-        ? open.current
-        : { clientActionID: crypto.randomUUID(), input: text };
+    const isKept =
+      kept !== undefined && (kept.keptUntilMs === null || nixie.now() < kept.keptUntilMs);
 
-    open.current = press;
+    const clientActionID = isKept ? kept.clientActionID : crypto.randomUUID();
+
+    openPresses.set(nixie, open);
+    open.set(key, { clientActionID, keptUntilMs: null });
 
     setState('sending');
 
     // nixie answered, so the next press is a new one
     const end = (): void => {
-      if (open.current === press) {
-        open.current = null;
+      if (open.get(key)?.clientActionID === clientActionID) {
+        open.delete(key);
       }
     };
 
     try {
       const ended = await runPress(nixie, name, input, {
-        clientActionID: press.clientActionID,
+        clientActionID,
         onRetry: () => {
           setState('retrying');
         },
       });
 
-      if (!isStillOpen(ended)) {
+      if (isStillOpen(ended)) {
+        open.set(key, { clientActionID, keptUntilMs: nixie.now() + keptMs });
+      } else {
         end();
       }
 

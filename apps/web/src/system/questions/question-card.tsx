@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { P, isMatching, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
+import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
@@ -197,7 +198,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         try {
           await runForValue(rulePress, { kind: 'write', body: given.rule });
         } catch (error) {
-          setRuleError(describeCallError(error));
+          // the card has no button left to press again
+          const sentence =
+            error instanceof NoAnswerError
+              ? 'Approved. nixie did not answer about the rule, so check Rules for it.'
+              : `Approved, but nixie did not save the rule. ${describeCallError(error)}`;
+
+          setRuleError(sentence);
         }
       }
 
@@ -333,9 +340,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>
       ) : null}
       {outcome === null ? null : renderOutcome(outcome)}
-      {ruleError === null ? null : (
-        <p role="alert">Approved, but nixie did not save the rule. {ruleError}</p>
-      )}
+      {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>

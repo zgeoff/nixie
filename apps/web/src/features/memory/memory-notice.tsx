@@ -9,7 +9,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
 import { pickNoticeStatus } from './pick-notice-status.ts';
@@ -153,5 +153,5 @@ function describeRefusal(error: unknown): string {
   const code = readRefusalCode(error);
   const refusal = code === null ? undefined : refusals[code];
 
-  return refusal ?? `The change did not finish. ${describeCallError(error)}`;
+  return refusal ?? describePressError('The change did not finish.', error);
 }

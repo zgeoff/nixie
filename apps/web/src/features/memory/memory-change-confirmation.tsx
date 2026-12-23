@@ -5,7 +5,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
@@ -98,7 +98,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
         <PressWait key={press.name} state={press.state} />
       ))}
       {write.isError ? (
-        <p role="alert">The change did not finish. {describeCallError(write.error)}</p>
+        <p role="alert">{describePressError('The change did not finish.', write.error)}</p>
       ) : null}
     </div>
   );

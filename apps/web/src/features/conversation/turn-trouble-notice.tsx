@@ -4,7 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
 import type { RetryWait, TurnTrouble } from './types.ts';
 import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
@@ -89,7 +89,10 @@ function RetryControl(): ReactNode {
         {retry.isPending ? 'Retrying…' : 'Retry'}
       </button>
       {retry.isError ? (
-        <span role="status"> The retry did not go through. {describeCallError(retry.error)}</span>
+        <span role="status">
+          {' '}
+          {describePressError('The retry did not go through.', retry.error)}
+        </span>
       ) : null}
       <PressWait state={press.state} />
     </div>

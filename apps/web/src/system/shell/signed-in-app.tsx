@@ -69,13 +69,25 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       client: props.client,
       now: props.now,
       page: browserPageView,
-      startTimer: startPlatformTimer,
+
+      // a press that waits to go out again ends with the session that made it
+      startTimer: (onTimeout, delayMs) =>
+        startPlatformTimer(() => {
+          if (!page.isCleared) {
+            onTimeout();
+          }
+        }, delayMs),
     };
 
     const queryClient = new QueryClient({
       queryCache: new QueryCache({ onError }),
       mutationCache: new MutationCache({ onError }),
-      defaultOptions: { queries: { retry: shouldRetryQuery, retryDelay: pickRetryDelay } },
+      defaultOptions: {
+        queries: { retry: shouldRetryQuery, retryDelay: pickRetryDelay },
+
+        // by default a press made offline waits for the network, and says nothing
+        mutations: { networkMode: 'always' },
+      },
     });
 
     // Signing out ends the session on nixie first, so a failed sign-out leaves the owner signed

@@ -5,6 +5,7 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
+import { describePressError } from '../errors/describe-press-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { pickPause } from './pick-pause.ts';
 import { ShownTime } from './shown-time.tsx';
@@ -77,7 +78,9 @@ export function PauseBanner(): ReactNode {
           </button>
         </div>
         <PressWait state={pausePress.state} />
-        {pause.isError ? <p role="alert">The pause did not finish. Try again.</p> : null}
+        {pause.isError ? (
+          <p role="alert">{describePressError('The pause did not finish.', pause.error)}</p>
+        ) : null}
       </div>
     );
   }
@@ -104,7 +107,9 @@ export function PauseBanner(): ReactNode {
         </button>
       </div>
       <PressWait state={resumePress.state} />
-      {resume.isError ? <p role="alert">The resume did not finish. Try again.</p> : null}
+      {resume.isError ? (
+        <p role="alert">{describePressError('The resume did not finish.', resume.error)}</p>
+      ) : null}
     </section>
   );
 }

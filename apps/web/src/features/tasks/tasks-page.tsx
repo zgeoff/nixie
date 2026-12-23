@@ -7,6 +7,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -144,7 +145,7 @@ function TaskRow(props: TaskRowProps): ReactNode {
       ) : null}
       <PressWait state={press.state} />
       {stop.isError ? (
-        <p role="alert">The task did not stop. {describeCallError(stop.error)}</p>
+        <p role="alert">{describePressError('The task did not stop.', stop.error)}</p>
       ) : null}
     </li>
   );

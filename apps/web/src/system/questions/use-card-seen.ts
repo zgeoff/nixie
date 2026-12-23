@@ -36,17 +36,10 @@ export function useCardSeen(questionID: string, isOpen: boolean): RefObject<HTML
       { threshold: [0, VISIBLE_RATIO] },
     );
 
-    // the watch tries again by itself, each time as the same report
-    const clientActionID = crypto.randomUUID();
-
     const watch = createSeenWatch({
       startTimer: nixie.startTimer,
       writeSeen: async () => {
-        const result = await nixie.client.act(
-          'kernel.mark-seen',
-          { questionID },
-          { clientActionID },
-        );
+        const result = await nixie.client.act('kernel.mark-seen', { questionID });
 
         pickActDone('kernel.mark-seen', result);
       },

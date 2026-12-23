@@ -8,7 +8,7 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { Composer } from './composer.tsx';
@@ -166,7 +166,7 @@ export function Conversation(): ReactNode {
       <PressWait state={stopPress.state} />
       {interrupt.isError ? (
         <p className={notice} role="alert">
-          The stop did not go through. {describeCallError(interrupt.error)}
+          {describePressError('The stop did not go through.', interrupt.error)}
         </p>
       ) : null}
       <div className={composerBar}>

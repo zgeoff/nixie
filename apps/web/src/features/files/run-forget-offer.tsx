@@ -4,7 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   DAMAGED_MAY_LEAVE_QUOTES_TEXT,
@@ -68,7 +68,7 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
       </button>
       <PressWait state={press.state} />
       {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}
     </div>
   );

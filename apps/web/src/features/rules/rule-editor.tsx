@@ -7,7 +7,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { parseRuleDraft } from './parse-rule-draft.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
@@ -150,7 +150,7 @@ function SaveProblem(props: SaveProblemProps): ReactNode {
       <p role="alert">The stored rule would not open ({damaged.detail}), so nothing was saved.</p>
     ))
     .with({ kind: 'failed' }, () => (
-      <p role="alert">The rule did not save. {describeCallError(props.error)}</p>
+      <p role="alert">{describePressError('The rule did not save.', props.error)}</p>
     ))
     .exhaustive();
 }

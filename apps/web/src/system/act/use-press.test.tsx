@@ -14,15 +14,29 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
   const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } }, results);
   const nixie = { ...stub.nixie, now: timer.now, startTimer: timer.startTimer };
 
-  const hook = renderHook(() => usePress('reminders.cancel'), {
-    wrapper: (props: PropsWithChildren) => (
-      <NixieClientContext value={nixie}>{props.children}</NixieClientContext>
-    ),
-  });
+  const openScreen = (seen?: string) =>
+    renderHook(() => usePress('reminders.cancel', seen), {
+      wrapper: (props: PropsWithChildren) => (
+        <NixieClientContext value={nixie}>{props.children}</NixieClientContext>
+      ),
+    });
+
+  const hook = openScreen();
 
   return {
     stub,
     timer,
+    openScreen,
+
+    // Moves time to the next try, once the last one failed, and answers how long the pause was.
+    advanceToRetry: async () => {
+      await waitFor(() => {
+        // the next try, and the minute that ends them
+        expect(timer.countPending()).toBe(2);
+      });
+
+      return timer.advanceToNext();
+    },
     readState: () => hook.result.current.state,
     press: (reminderID = 'reminder-1') => hook.result.current.run({ reminderID }),
 
@@ -92,7 +106,7 @@ test('it stops trying after a minute with no answer, and sends the next press un
     const waited = [];
 
     for (let tries = 0; tries < 5; tries += 1) {
-      const pause = await ctx.timer.advanceToNext();
+      const pause = await ctx.advanceToRetry();
 
       waited.push(pause);
     }
@@ -145,4 +159,59 @@ test('it throws a refusal of the session at once, and starts no other try', asyn
   });
 
   expect(ctx.timer.countPending()).toBe(0);
+});
+
+test('it stops after a minute when a request stays open with no answer', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.hold('reminders.cancel');
+
+  const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
+
+  act(() => {
+    ctx.timer.advance(60_000);
+  });
+
+  const ended = await act(() => open.pressed);
+
+  expect({ ended, tries: ctx.stub.calls.length }).toStrictEqual({
+    ended: { kind: 'no-answer' },
+    tries: 1,
+  });
+});
+
+test('it keeps the ID of a press with no answer when you leave the screen and come back', async () => {
+  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+
+  await act(() => ctx.press());
+
+  const other = ctx.openScreen();
+
+  await act(() => other.result.current.run({ reminderID: 'reminder-1' }));
+
+  expect(new Set(ctx.readIDs())).toHaveProperty('size', 1);
+});
+
+test('it takes a new ID once the page shows something newer than the press with no answer', async () => {
+  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+
+  await act(() => ctx.press());
+
+  const later = ctx.openScreen('message-2');
+
+  await act(() => later.result.current.run({ reminderID: 'reminder-1' }));
+
+  expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
+});
+
+test('it takes a new ID 2 minutes after a press got no answer', async () => {
+  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+
+  await act(() => ctx.press());
+
+  ctx.timer.advance(120_000);
+
+  await act(() => ctx.press());
+
+  expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });
