@@ -24,12 +24,14 @@ export async function runFetch(
   const folder = resolve(command.to);
   const partial = `${folder}.partial`;
 
+  const refusal: FetchEnd = {
+    kind: 'refused',
+    reason: 'folder-exists',
+    detail: `${folder} is there already; name a folder that doesn't exist yet`,
+  };
+
   if (existsSync(folder)) {
-    return {
-      kind: 'refused',
-      reason: 'folder-exists',
-      detail: `${folder} is there already; name a folder that doesn't exist yet`,
-    };
+    return refusal;
   }
 
   await mkdir(dirname(folder), { recursive: true });
@@ -49,6 +51,13 @@ export async function runFetch(
       reason: 'unfinished',
       detail: `${partial} is there already, from a fetch that is running or was cut short; delete it once none runs, then try again`,
     };
+  }
+
+  // Another fetch may have ended between the first look and the claim.
+  if (existsSync(folder)) {
+    await rm(partial, { recursive: true });
+
+    return refusal;
   }
 
   const fetched = await copyPair(repositories, {

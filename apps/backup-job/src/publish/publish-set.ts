@@ -71,7 +71,9 @@ export async function publishSet(
     ...(request.filesDir === null ? [] : [request.filesDir]),
   ];
 
-  const dataWritten = await readFailure(() => data.writePaths(paths, mark));
+  // Nothing tells the repositories apart while the data's can't be listed.
+  const dataWritten =
+    listed.kind === 'failed' ? listed : await readFailure(() => data.writePaths(paths, mark));
 
   const dataID = dataWritten.kind === 'done' ? dataWritten.value : null;
 
@@ -134,9 +136,9 @@ async function readPublishNumber(repositories: Repositories): Promise<number> {
   }
 
   // At a mistyped address, new keys would pass for the only ones while the old ones stay.
-  if (inKeys === null && inData !== null && inData.length > 0) {
+  if ((inKeys ?? []).length === 0 && inData !== null && inData.length > 0) {
     throw new RepositoryError(
-      'the data repository holds backups, but no repository for the keys is at its address; correct the address, or give both new ones to start again',
+      'the data repository holds backups, but there are no keys at the address of theirs; correct the address, or give both new ones to start again',
     );
   }
 
@@ -170,14 +172,16 @@ async function removeWithdrawn(
     return false;
   }
 
-  await repositories.keys.removeSnapshots([own.keysID]);
+  // One that fails doesn't keep the other.
+  const removals = await Promise.allSettled([
+    repositories.keys.removeSnapshots([own.keysID]),
+    own.dataID === null ? null : repositories.data.removeSnapshots([own.dataID]),
+  ]);
 
-  if (own.dataID !== null) {
-    await repositories.data.removeSnapshots([own.dataID]);
-  }
+  const failed = [read, ...removals].find((step) => step.status === 'rejected');
 
-  if (read.status === 'rejected') {
-    throw read.reason;
+  if (failed !== undefined) {
+    throw failed.reason;
   }
 
   return true;
@@ -188,7 +192,7 @@ async function removeOlderKeys(repositories: Repositories, newestID: string): Pr
 
   const listed = await keys.listSnapshots();
 
-  if (listed.some((snapshot) => !snapshot.paths.includes(`/${SET_FILES.keys}`))) {
+  if (listed.some((snapshot) => snapshot.paths.join('\n') !== `/${SET_FILES.keys}`)) {
     throw new RepositoryError(
       'the key repository holds something else than keys, so nothing was removed; give the keys a repository of their own',
     );

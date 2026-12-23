@@ -172,7 +172,7 @@ interface BackupStaging {
   readFloor: () => Promise<number>; // 0 when there is none
   writeFloor: (set: number) => Promise<void>;
   askForFetch: (atMs: number) => Promise<void>;
-  readAskedFetch: () => Promise<number | null>; // when the open request was made, also over a restart
+  readAskedFetch: () => Promise<number | null>; // when the open request was made; a restart keeps it
   readFetched: (atMs: number) => Promise<Fetched | null>;
   clearFetch: () => Promise<void>;
 }
@@ -241,40 +241,33 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - A folder with no marker is removed. One with a marker and no record gets its record, when the last
   line in its manifest is the store's own.
 - A set is removed only after its receipt is recorded.
-- An ask is an event, so it stands over a restart. The next set staged, for any reason, answers it.
+- An ask is an event, so it survives a restart. The next set staged, for any reason, answers it.
 - With backups off, nothing is staged, also after a forget.
 - `backups.read` never reads the folder. The worker keeps in memory whether its last look worked.
 - nixie never holds a credential of the storage.
 
 ### The job
 
-- It works in this order: keys, floor, data, floor, thin out the data beside removing the older keys
+- It works in this order: keys, floor, data, floor, thin out the data while removing the older keys
   and checking that they went, receipt. Nothing older goes before the last read of the floor passes,
   so a withdrawn set removes only its own two snapshots and leaves no receipt.
-- The files folder has to be there, because a missing mount looks the same as a nixie with no files.
-  nixie makes it at the start. The job refuses with `no-folder` without it.
-- Two addresses can name one repository. So before the data goes out, the job looks for the set's
-  keys in the data's repository, and fails the set when they are there. It removes no older key
-  while the key repository holds anything but keys.
-- It makes no key repository while the data's repository holds backups, because at a mistyped
-  address the old keys would stay with nobody told. To move the keys, give both repositories new
-  addresses, and delete the old ones.
-- It fails a set whose manifest says that nixie keeps its files in a folder when it was given none.
+- The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
+  the same as a nixie with no files. nixie makes the folder when it starts.
+- It makes no key repository while the data repository holds backups. Otherwise a mistyped address
+  would get new keys, and the old ones would stay with nobody told.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the
-  floor. When it can't read the floor, it publishes nothing, and removes what it wrote of the set.
+  floor. When it can't read the floor, it publishes nothing.
 - Each snapshot carries its publish number, log position and lines of history as tags.
 - `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
   there means nothing.
 - A fetch refuses data that the newest keys don't fit, and names data that they do. On any failure
-  the folder stays marked as unfinished: a fetch fills `<folder>.partial`, and renames it at the
-  end.
+  the folder stays marked as unfinished.
 - The job leaves out names that end in `.partial`. It runs as nixie's user, because a set is
   readable by that user alone.
 - nixie refuses to start when the files folder and the backup folder are one inside the other, or
-  when either holds the store, or the root key file by its real path or as a hard link. The job
-  refuses folders inside each other too.
+  when either holds the store, or the root key file by its real path or as a hard link.
 
 ### Restoring
 
@@ -310,8 +303,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
   sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
   list.
-- nixie asks for the first pair once a set is published. An answer may take a day, counted from the
-  start when nixie started after it asked.
+- The job has a day to answer. When nixie restarts in that time, the day counts from the restart.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.
 
@@ -322,7 +314,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - `backups.waiting` wakes on `backups.set`. It gives one item, at level `alert`, while a set has
   failed or none was received for an interval, and its `nextAtMs` is when that interval ends. The
   interval runs from the first set staged since the last one received, so a forget that replaces the
-  set that waits doesn't start it again. It never starts before nixie did.
+  waiting set doesn't restart the interval. The interval never starts before nixie did.
 - A copy made with `nixie backup` counts for neither, and the file that recorded it goes.
 
 ### What arrives in the middle
@@ -370,10 +362,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   have gone out twice. [0079](../../decisions/0079-a-restored-store-starts-held.md) holds the rule.
 - **A copy runs beside the store, in three steps.** The store's own connection writes the line of
   history, a read-only one runs `vacuum into`, and a third moves the keys out of the copy. A copy of
-  a 1 GB store took 3 to 5 seconds, too long to hold every write.
-- **The job's snapshot of a folder that changes passes** when a file goes away under it. restic
-  leaves the file out and succeeds. When a whole folder is missing, restic writes a snapshot of the
-  rest and fails, so the job removes that snapshot.
+  a 1 GB store took 3 to 5 seconds, too long to hold up every write.
+- **The job's snapshot succeeds** when a file goes away from the files folder while restic reads it.
+  restic leaves the file out.
 
 ## Accepted risks
 
@@ -385,10 +376,11 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   under the hold.** Its key gives the same answer at each start. The refusal says to back the store
   up and restore that backup, which loses nothing.
 - **Storage that keeps deleted files keeps forgotten keys.** nixie can't see that, and says
-  `complete`. The runbook says to turn it off for the keys, whose password and root key you still
-  hold.
-- **The 30-day check reads the names of the files, and no bytes.** Storage that lost a file's bytes
-  is found out only by a fetch.
+  `complete`. The runbook says to turn that setting off for the keys.
+- **The 30-day check reads the names of the files, and no bytes.** Only a fetch finds out that
+  storage lost a file's bytes.
+- **The job ships whatever folder `NIXIE_FILES_DIR` names for it.** It can't tell that the folder
+  isn't nixie's own. When files are missing, the 30-day check says so.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 

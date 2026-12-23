@@ -66,7 +66,7 @@ export async function runNixieStart(
 
   // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
   if (settings.backup !== null && settings.filesDir !== null) {
-    const made = await toSettledResult(mkdir(settings.filesDir, { recursive: true }));
+    const made = await toSettledResult(mkdir(settings.filesDir, { recursive: true, mode: 0o700 }));
 
     if (made.status === 'rejected') {
       logRefusal(deps.log, {

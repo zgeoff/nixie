@@ -15,7 +15,7 @@ export async function createFolderFlushed(
 
   if (!existsSync(folder)) {
     await createFolderFlushed(parent, flushFolder);
-    await mkdir(folder, { recursive: true });
+    await mkdir(folder, { recursive: true, mode: 0o700 });
   }
 
   try {

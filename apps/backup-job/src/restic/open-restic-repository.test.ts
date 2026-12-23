@@ -18,7 +18,7 @@ function setupTest() {
       label: 'data',
       settings: { address: 'rest:https://sam:gate@shed.test/data', password: 'open sesame' },
       resticPath: 'restic',
-      storageEnv: { AWS_REGION: 'garden', AWS_SESSION_TOKEN: 'larkspur' },
+      storageEnv: { AWS_REGION: 'garden', AZURE_ACCOUNT_SAS: 'larkspur' },
       access,
       startRestic: (call) => {
         calls.push(call);
@@ -87,7 +87,7 @@ test('it gives restic the password by its environment alone', async () => {
       command: ['restic', '--no-cache', 'check', '--read-data'],
       env: {
         AWS_REGION: 'garden',
-        AWS_SESSION_TOKEN: 'larkspur',
+        AZURE_ACCOUNT_SAS: 'larkspur',
         RESTIC_REPOSITORY: 'rest:https://sam:gate@shed.test/data',
         RESTIC_PASSWORD: 'open sesame',
       },
@@ -106,7 +106,7 @@ test("it keeps the password, the address and the storage's own secrets out of a 
   });
 
   await expect(ctx.open('writes').check()).rejects.toThrow(
-    'restic check in the data repository exited 1: cannot open <data repository> with <password> and <credential>, tried https://<credential>@mirror.test',
+    'restic check in the data repository exited 1: cannot open <data repository> with <password> and <setting>, tried https://<credential>@mirror.test',
   );
 });
 

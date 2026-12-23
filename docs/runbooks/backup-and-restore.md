@@ -4,11 +4,11 @@ Let nixie [back itself up on a schedule](#back-up-on-a-schedule), or [back up by
 before you move nixie to another disk. After you forget something,
 [replace the backups you made by hand](#after-a-forget), because they still hold it. Run each
 `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH`, `NIXIE_FILES_DIR` and
-`NIXIE_BACKUP_DIR` as `nixie start`. The exception is the trial restore in
-[After a forget](#after-a-forget). Give it a data path and a files folder of its own, and no backup
-folder. When a command can't go on, it prints `refused <reason>:` and the cause, and most refusals
-then say what to do. When `nixie start` refuses, read the same in the `reason` and `detail` of its
-`nixie.start_refused` log line.
+`NIXIE_BACKUP_DIR` as `nixie start`, except in the trial restore in
+[After a forget](#after-a-forget). Give that restore a data path and a files folder of its own, and
+no backup folder. When a `nixie` command can't go on, it prints `refused <reason>:` and the cause,
+and most refusals then say what to do. When `nixie start` refuses, read the same in the `reason` and
+`detail` of its `nixie.start_refused` log line.
 
 ## Back up
 
@@ -37,12 +37,12 @@ When the files folder doesn't exist yet, because nixie has kept no files, make a
 ## Back up on a schedule
 
 nixie puts a copy of its store in a folder every hour, and at once after you forget something. A
-program of its own, `nixie-backup`, encrypts the copies with [restic](https://restic.net) and sends
+separate program, `nixie-backup`, encrypts the copies with [restic](https://restic.net) and sends
 them to storage. It keeps the store's keys in a repository apart from the data, and only the newest
 keys, so no backup in storage opens what you forgot.
 
-1. Build the job in a checkout of this repository, on a machine with Bun and restic. Where the steps
-   below say `nixie-backup`, run `bun <checkout>/apps/backup-job/dist/main.js`.
+1. Build the job in a checkout of this repository, on a machine with Bun and restic. Where this
+   runbook says `nixie-backup`, run `bun <checkout>/apps/backup-job/dist/main.js`.
 
    ```bash
    cd apps/backup-job && bun run build
@@ -55,12 +55,13 @@ keys, so no backup in storage opens what you forgot.
    old keys stay, and they still open what you forgot.
 3. Start nixie with `NIXIE_BACKUP_DIR` set to a folder that isn't inside `NIXIE_FILES_DIR` and
    doesn't hold it, the store or the root key. To back up more or less often, set
-   `NIXIE_BACKUP_EVERY` to a duration such as `30m`, or to `off`.
+   `NIXIE_BACKUP_EVERY` to a duration such as `30m`. To turn these backups off, set it to `off`.
 
    Expect: a folder such as `000000000001` in the backup folder, with a file named `complete`.
 
-4. Choose a password for each repository, and keep both somewhere safe, apart from the backups and
-   beside your copy of the root key. Without all three, no backup opens.
+4. Choose one password for the data repository and one for the key repository. Keep both somewhere
+   safe, apart from the backups and beside your copy of the root key. Without all three, no backup
+   in storage opens.
 5. Run the job every few minutes from your scheduler, as the user that nixie runs as. Give it
    nixie's `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`, the settings below, and the variables that
    restic needs for your storage, such as `AWS_ACCESS_KEY_ID`. Never give nixie the passwords or
@@ -70,28 +71,28 @@ keys, so no backup in storage opens what you forgot.
    nixie-backup run
    ```
 
-   Expect: a log line with `"event":"backup.published"`, and exit code 0. The first run makes both
-   repositories.
+   Expect: a log line with `"event":"backup.published"`, and exit code 0. The job makes both
+   repositories when it sends its first backup.
 
 | Setting for the job                                            | What it holds                                                |
 | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| `NIXIE_BACKUP_DATA_REPOSITORY`                                 | The restic address of the data's repository                  |
+| `NIXIE_BACKUP_DATA_REPOSITORY`                                 | The restic address of the data repository                    |
 | `NIXIE_BACKUP_DATA_PASSWORD`                                   | Its password                                                 |
-| `NIXIE_BACKUP_KEY_REPOSITORY`                                  | The restic address of the keys' repository                   |
+| `NIXIE_BACKUP_KEY_REPOSITORY`                                  | The restic address of the key repository                     |
 | `NIXIE_BACKUP_KEY_PASSWORD`                                    | Its password                                                 |
 | `NIXIE_BACKUP_RESTIC`                                          | The path of restic, when it isn't on the `PATH`              |
 | `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and `_MONTHLY` | How many backups of the data stay: 24, 7, 4 and 6 by default |
 
 To move to other storage, give both repositories new addresses, then delete the old ones, because
-the old keys still open what you forget from then on. The job makes no key repository beside data
-that is there already.
+the old keys still open what you forget from then on. Change both, because the job refuses to start
+a new key repository while the data repository holds backups.
 
 To back up at once, run `nixie stage-backup`, then the job. nixie refuses with `set-waits` while an
 earlier copy still waits for the job.
 
-`nixie health` reports backups as not ready after two intervals with none received. Every 30 days
-nixie asks the job for the newest backup, opens it, and reports backups as not ready when it doesn't
-open.
+`nixie health` reports backups as not ready after two intervals in which storage received none, or
+when the newest backup doesn't open. To check that it opens, nixie asks the job for it every 30
+days.
 
 ## Fetch a backup from storage
 
@@ -104,8 +105,8 @@ open.
    ```
 
    Expect: a log line with `"event":"backup.fetched"`. To go back further, add
-   `--data-snapshot <id>` with the whole ID of a snapshot in the data's repository. It opens with
-   the newest keys, so what you forgot since then stays forgotten.
+   `--data-snapshot <id>` with the whole ID of an older snapshot in the data repository. The newest
+   keys open that snapshot, so what you forgot since then stays forgotten.
 
 3. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
    `<backup_folder>`.
@@ -177,9 +178,9 @@ as step 6 of [Restore](#restore) says.
 ## After a forget
 
 A forget erases the text and its keys from the live store. When nixie backs itself up on a schedule,
-the next run of the job takes the keys out of storage too. A backup you made by hand before the
-forget, or fetched, holds both the text and the keys it had then, so your root key still opens the
-text there. nixie never deletes such a folder. Replace your older ones yourself:
+the job takes the keys out of storage too, the next time it runs. A backup you made by hand before
+the forget, or fetched, holds both the text and the keys it had then, so your root key still opens
+the text there. nixie never deletes such a folder. Replace your older ones yourself:
 
 1. Make a new backup, as [Back up](#back-up) says.
 2. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a

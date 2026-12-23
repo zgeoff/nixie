@@ -374,6 +374,23 @@ test('it removes nothing from a key repository that holds something else', async
   });
 });
 
+test('it ships no data that it could not tell from the keys, once the listing fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(41, 200);
+
+  ctx.data.setHookAt('listSnapshots', 1, () => {
+    throw new RepositoryError('no answer');
+  });
+
+  await ctx.run();
+
+  expect({ receipt: ctx.readReceipt(41), data: ctx.data.readIDs() }).toStrictEqual({
+    receipt: { format: 1, set: 41, outcome: 'failed', failure: 'no answer' },
+    data: [],
+  });
+});
+
 test('it makes no key repository at a new address while the data one holds backups', async () => {
   const ctx = setupTest();
   const mistyped = createTestRepository('mistyped');
@@ -401,7 +418,7 @@ test('it makes no key repository at a new address while the data one holds backu
       format: 1,
       set: 41,
       outcome: 'failed',
-      failure: expect.stringContaining('no repository for the keys is at its address'),
+      failure: expect.stringContaining('there are no keys at the address of theirs'),
     },
   });
 });
