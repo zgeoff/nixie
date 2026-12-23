@@ -89,7 +89,6 @@ try {
         },
         contextWindow: 200_000,
       },
-      send: fetch,
       harness: () => scripted.provider,
     },
   });

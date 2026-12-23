@@ -1,8 +1,10 @@
+import { onTestFinished } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
@@ -13,7 +15,7 @@ type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
 
 // One answer of the scripted model, made from the body of the request it answers, so a later turn
 // can use an ID that an earlier tool call returned. A turn that returns a promise holds its answer
-// until the promise settles.
+// until the promise settles, and one that rejects is a model out of service.
 export type JourneyTurn = (body: string) => JourneyAnswer | Promise<JourneyAnswer>;
 
 export interface JourneyModelOptions {
@@ -23,12 +25,8 @@ export interface JourneyModelOptions {
 }
 
 export interface JourneyModel {
-  // The model settings nixie start reads, pointed at the scripted API.
+  // The model settings nixie start reads, pointed at the scripted API on this machine.
   readonly env: Readonly<Record<string, string>>;
-
-  // The platform fetch nixie start sends through: the scripted API for the model's origin, and the
-  // real fetch for everything else.
-  readonly fetch: typeof fetch;
 
   // Process sandboxes for the model's requests and the given runtime for its code, in place of
   // impd, and the guest the release build writes.
@@ -38,13 +36,11 @@ export interface JourneyModel {
   readonly requests: readonly string[];
 }
 
-const MODEL_ORIGIN = 'https://models.journey.test';
-
 // what the key file holds, which only the host broker reads
 const MODEL_KEY = 'journey-model-key';
 
-// Writes a scripted model's key into folder and returns the model. Each request runs the release
-// guest as a process of this host, through the host broker, and the next turn answers it. A request
+// Serves a scripted model on a local port until the test ends, and writes its key into folder. Each
+// request runs the release guest as a process of this host, and the next turn answers it. A request
 // past the last turn gets an error, so a re-delivery shows as an extra request.
 export async function writeJourneyModel(
   folder: string,
@@ -60,9 +56,7 @@ export async function writeJourneyModel(
   const code = options.code;
   const processes = setupProcessSandboxes();
 
-  const answer = async (url: string, init: RequestInit) => {
-    const request = new Request(url, init);
-
+  const answerRequest = async (request: Request): Promise<Response> => {
     const body = await request.text();
 
     invariant(
@@ -74,27 +68,36 @@ export async function writeJourneyModel(
 
     requests.push(body);
 
-    const scriptedAnswer = turn === undefined ? null : await turn(body);
+    const run = turn === undefined ? null : await toSettledResult(Promise.resolve(turn(body)));
+
+    if (run?.status === 'rejected') {
+      return Response.json({ type: 'error', error: { type: 'api_error' } }, { status: 503 });
+    }
+
+    const scriptedAnswer = run === null ? null : run.value;
     const answers = scriptedAnswer === null ? [] : [buildMessagesStream(scriptedAnswer)];
     const scripted = buildScriptedFetch(answers);
 
-    return scripted.send(url, { ...init, body });
+    return scripted.send(request.url, { method: request.method, body });
   };
 
-  const send: typeof fetch = Object.assign(
-    (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : String(input);
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    idleTimeout: 0,
+    fetch: answerRequest,
+  });
 
-      return url.startsWith(MODEL_ORIGIN) ? answer(url, init ?? {}) : fetch(input, init);
-    },
-    { preconnect: fetch.preconnect },
-  );
+  onTestFinished(() => server.stop(true));
+
+  const origin = `http://127.0.0.1:${String(server.port)}`;
 
   return {
     env: {
       NIXIE_MODEL_API: 'anthropic-messages',
       NIXIE_MODEL: 'claude-haiku-5-5',
-      NIXIE_MODEL_BASE_URL: MODEL_ORIGIN,
+      NIXIE_MODEL_BASE_URL: origin,
+      NIXIE_LOCAL_ORIGINS: origin,
       NIXIE_MODEL_EFFORT: 'medium',
       NIXIE_MODEL_KEY_PATH: keyPath,
       NIXIE_MODEL_CONTEXT_WINDOW: '200000',
@@ -103,7 +106,6 @@ export async function writeJourneyModel(
       NIXIE_MODEL_IMAGE: TEST_IMAGE,
       ...(code === undefined ? {} : { NIXIE_CODE_IMAGE: TEST_IMAGE }),
     },
-    fetch: send,
     ports: {
       openRuntime: (_settings, images) => {
         const runtime =

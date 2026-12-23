@@ -179,6 +179,7 @@ async function writeNixieEnv(options: SpawnNixieOptions, webDir: string) {
     // nixie refuses a model that its provider catalog does not list
     NIXIE_MODEL: 'claude-haiku-5-5',
     NIXIE_MODEL_BASE_URL: options.modelURL,
+    NIXIE_LOCAL_ORIGINS: new URL(options.modelURL).origin,
     NIXIE_MODEL_EFFORT: 'medium',
     NIXIE_MODEL_KEY_PATH: modelKeyPath,
     NIXIE_MODEL_CONTEXT_WINDOW: '200000',

@@ -78,6 +78,11 @@ test.each([
     issue: 'query or fragment',
   },
   {
+    name: 'a base URL whose host ends in a dot',
+    overrides: { baseURL: 'https://model.test./v1' },
+    issue: 'leave the dot out',
+  },
+  {
     name: 'an http base URL to a public host',
     overrides: { baseURL: 'http://model.test' },
     issue: 'use https',

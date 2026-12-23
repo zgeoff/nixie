@@ -47,7 +47,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       },
       contextWindow: 200_000,
     },
-    send: fetch,
     harness: () => scripted.provider,
   };
 

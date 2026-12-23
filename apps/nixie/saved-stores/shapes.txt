@@ -301,6 +301,7 @@ kernel.question-answered clear{byActorID:string,choice:string,presenceJSON:strin
 kernel.question-put-off clear{expiresAtMs:number,expirySource:string,untilMs:number} payload{} references[copies:kernel.action] attachments[]
 kernel.question-raised clear{actionID:string,choicesJSON:string,deadlineMs:number,descriptionVersion:string,expiresAtMs:number,expirySource:string,reason:string,reasonJSON:string,sendID:null} payload{descriptionJSON:string,reasonJSON:string} references[copies:kernel.action] attachments[]
 kernel.reach-ruled clear{credits:[{item:{id:string,type:string},version:number}],place:string,ruling:string,work:string} payload{feature:string,origin:null,reason:null,within:null} references[] attachments[]
+kernel.reach-ruled clear{credits:[{item:{id:string,type:string},version:number}],place:string,ruling:string,work:string} payload{feature:string,origin:string,reason:string,within:null} references[] attachments[]
 kernel.reach-ruled clear{credits:[{item:{id:string,type:string},version:number}],place:string,ruling:string,work:string} payload{feature:string,origin:string,reason:string,within:null} references[copies:kernel.action] attachments[]
 kernel.released clear{reason:string,subject:{id:string,type:string}} payload{} references[] attachments[]
 memory.item-edited clear{memory:{byOwner:boolean,provenance:string,subject:string,untilMs:null},versions:{change:string,version:number}} payload{body:{gist:string,sources:[],subject:string,text:string,topic:string,triggers:[],untilMs:null}} references[] attachments[]

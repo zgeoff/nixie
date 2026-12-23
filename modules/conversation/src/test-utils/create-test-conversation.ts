@@ -55,6 +55,7 @@ export function createTestConversation(options: TestConversationOptions) {
           profile: null,
           model: 'orchard-large',
           contextWindow: 200_000,
+          reach: { origin: 'https://models.orchard.test' },
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
 

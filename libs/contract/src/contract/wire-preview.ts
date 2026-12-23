@@ -64,6 +64,7 @@ export const wirePreview = z.discriminatedUnion('kind', [
       'server_error',
       'sandbox',
       'out_of_memory',
+      'not_allowed',
       'unknown',
     ]),
     nextAtMs: z.int(),

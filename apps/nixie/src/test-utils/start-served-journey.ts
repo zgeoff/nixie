@@ -71,7 +71,7 @@ export async function startServedJourney(
   const run = (argv: readonly string[], until: Promise<void>, extra: Record<string, string>) =>
     runNixieCommand({
       argv,
-      fetch: model?.fetch ?? fetch,
+      fetch,
       openRuntime: model?.ports.openRuntime ?? openImpdRuntime,
       readGuestScript: model?.ports.readGuestScript ?? readGuestScript,
       ...(options.clock === undefined ? {} : { clock: options.clock }),

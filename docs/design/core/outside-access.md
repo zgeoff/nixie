@@ -228,6 +228,8 @@ impact: async (input, tx) => ({
   of its own, and asks `openNetwork` for one.
 - The adapter sets no time limit of its own on a reply. `timeLimitMs` and the agent's
   `silentAfterMs` end a silent one.
+- The adapter connects to the address it checked, and takes no proxy from its environment. When a
+  host adds a credential through a proxy, give nixie a local origin that passes the requests on.
 - `fetch` gives up on a reply past `maxBytes`, 32 MiB when left out, counted after decompression.
   Every request keeps the limit, with a secret or without. A socket ends at 16 MiB in one message or
   unread in all, at 10,000 unread messages, or at a handshake past 30 seconds.

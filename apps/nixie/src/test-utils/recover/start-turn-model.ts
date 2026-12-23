@@ -97,6 +97,7 @@ export async function startTurnModel(
       NIXIE_MODEL_API: 'anthropic-messages',
       NIXIE_MODEL: 'claude-haiku-5-5',
       NIXIE_MODEL_BASE_URL: server.url,
+      NIXIE_LOCAL_ORIGINS: new URL(server.url).origin,
       NIXIE_MODEL_EFFORT: 'medium',
       NIXIE_MODEL_KEY_PATH: keyPath,
       NIXIE_MODEL_CONTEXT_WINDOW: '200000',
