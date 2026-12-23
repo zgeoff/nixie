@@ -11,9 +11,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
-import { makeStarterRules } from '../../rules/make-starter-rules.ts';
 import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
-import { createNixieInstallation } from '../../start/install-nixie-host.ts';
 import { openNixieHost } from '../../start/open-nixie-host.ts';
 import type {
   NixieHost,
@@ -23,6 +21,7 @@ import type {
 } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface AssistantTestHost {
@@ -186,19 +185,8 @@ export async function startAssistantTestHost(
 }
 
 async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
-  const store = await createTestStore([]);
+  const installed = await readInstalledStore();
+  const store = await createTestStore([], { bytes: installed.data });
 
-  const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
-
-  // The installation closes the store it fills, and the host still needs this one.
-  const installed = await createNixieInstallation(
-    { ...store, close: () => Promise.resolve() },
-    keyRing,
-    { ...options, ...deps },
-    (readActors) => [makeStarterRules(readActors)],
-  );
-
-  invariant(installed.kind === 'created', `install refused: ${JSON.stringify(installed)}`);
-
-  return openNixieHost(store, { keyRing }, options, deps);
+  return openNixieHost(store, { keyRing: openLocalKeyRing(installed.rootKey) }, options, deps);
 }

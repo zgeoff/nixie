@@ -1,5 +1,6 @@
 export { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 export { signInDevice } from '../start/test-utils/sign-in-device.ts';
+export { readInstalledStore } from './read-installed-store.ts';
 
 export type {
   AssistantTestHost,
