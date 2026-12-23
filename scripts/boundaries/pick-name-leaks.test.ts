@@ -49,12 +49,23 @@ test('it checks the src folder of each core package for each feature name and se
     ]),
   ).toStrictEqual({
     folders: ['modules/storage/src', 'modules/events/src'],
-    names: ['alpha', 'timers', 'search', 'files', 'secrets', 'threads', 'agent', 'sandboxes'],
+    names: [
+      'alpha',
+      'devices',
+      'timers',
+      'search',
+      'files',
+      'secrets',
+      'threads',
+      'agent',
+      'sandboxes',
+    ],
     plainWords: ['code', 'health', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
     owned: {
       agent: [],
+      devices: [],
       files: [],
       sandboxes: [],
       search: [],
@@ -79,6 +90,7 @@ test('it lets a core package that holds a service name that service', () => {
     ]).owned,
   ).toStrictEqual({
     agent: [],
+    devices: [],
     files: [],
     sandboxes: [],
     search: ['modules/search/src'],

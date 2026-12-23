@@ -285,6 +285,8 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
     installed: action.installed,
     outside,
     value: action.value,
+    onlyUses: action.request.onlyUses,
+    inputDigest: action.inputDigest,
     actor: action.request.actor,
     cause: action.request.cause,
     presence: action.request.presence,

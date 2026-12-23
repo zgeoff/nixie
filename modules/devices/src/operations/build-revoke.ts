@@ -1,69 +1,39 @@
-import type { ReadTx } from '@heynixie/kernel';
-import { done, field } from '@heynixie/kernel';
-import { z } from 'zod';
+import { done, refuse } from '@heynixie/kernel';
 import { SESSION_IMPACT } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
-import { digestAction } from '../secrets/digest-action.ts';
-import { readAction } from '../state/read-action.ts';
+import { writeSessionEnds } from '../life/write-session-ends.ts';
+import type { EndParts } from '../life/write-session-ends.ts';
+import { readSessionNames } from '../state/read-session-names.ts';
 import { readSession } from '../state/read-session.ts';
-import type { ActionRow, DeviceKit, DeviceScope } from '../types.ts';
-import { writeRevocation } from './write-revocation.ts';
+import type { DeviceKit } from '../types.ts';
+import { endedOutput } from './ended-output.ts';
+import { unknownSessionRefusal } from './unknown-session-refusal.ts';
 
-const output = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('revoked'), revokedAtMs: field.time() }),
-  z.object({ kind: z.literal('not-found') }),
-  z.object({ kind: z.literal('reused') }),
-]);
-
-type Revoked = z.infer<typeof output>;
-
-// Ends a session, another device's or the caller's own. Revoking a revoked session answers the time
-// of the first revoke, and so does a retry of the same action.
-export function buildRevoke(kit: DeviceKit) {
+// Ends a session, another device's or the caller's own, and every session made from its codes. One
+// that already ended answers that nothing more did.
+export function buildRevoke(kit: DeviceKit, endParts: EndParts) {
   return kit.operation({
     description:
-      'Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.',
+      'Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.',
     input: deviceInputs.revoke,
-    output,
+    output: endedOutput,
+    ...unknownSessionRefusal,
     impact: () => SESSION_IMPACT,
     describe: () => ({ sentence: 'Sign a device out', fields: [] }),
     apply: async (tx, input) => {
-      const actionDigest = digestAction(tx, input.clientActionID);
+      const session = await readSession(tx, 'session_id', input.sessionID);
 
-      const earlier = await readAction(tx, actionDigest);
-
-      if (earlier !== undefined) {
-        const retried = await readRetriedRevocation(tx, earlier, input.sessionID);
-
-        return done(retried);
+      if (session === undefined) {
+        return refuse({ kind: 'not-found' });
       }
 
-      const revokedAtMs = await writeRevocation(tx, {
-        sessionID: input.sessionID,
-        revokedBy: tx.action.actor.id,
-        actionDigest,
+      const ended = await writeSessionEnds(tx, endParts, {
+        sessionIDs: [session.session_id],
+        how: 'signed-out',
+        by: tx.action.actor.id,
       });
 
-      const revoked: Revoked =
-        revokedAtMs === null ? { kind: 'not-found' } : { kind: 'revoked', revokedAtMs };
-
-      return done(revoked);
+      return done({ ended: [...(await readSessionNames(tx, ended))] });
     },
   });
-}
-
-async function readRetriedRevocation(
-  tx: ReadTx<DeviceScope>,
-  earlier: ActionRow,
-  sessionID: string,
-): Promise<Revoked> {
-  if (earlier.procedure !== 'revoke' || earlier.input_key !== sessionID) {
-    return { kind: 'reused' };
-  }
-
-  const session = await readSession(tx, 'session_id', sessionID);
-
-  const revokedAtMs = session?.revoked_at_ms ?? null;
-
-  return revokedAtMs === null ? { kind: 'not-found' } : { kind: 'revoked', revokedAtMs };
 }

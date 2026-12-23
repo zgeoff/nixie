@@ -1,5 +1,5 @@
 import type { Harness, SendOut } from '@heynixie/agent';
-import { devices } from '@heynixie/devices';
+import { createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
 import { createHealth, createWorkCheck } from '@heynixie/health';
@@ -27,7 +27,8 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, TASKS_FEATURE } from './constants.ts';
+import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE } from './constants.ts';
+import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
@@ -68,6 +69,9 @@ export interface NixieFeatureOptions extends Omit<
 
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
+
+  // The SHA-256 of each token that may read the conversation and the tasks, and do nothing else.
+  readonly readerTokenDigests: readonly string[];
 
   // The reader of the whole log, and what writes an export's file. null for install and a plan that
   // is only listed, which export nothing.
@@ -111,6 +115,7 @@ type PlanFeatures = readonly [
 export type NixieOperations = OperationsOf<
   readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
   readonly [
+    NixieFeatureParts['signedIn'],
     ...ReturnType<typeof buildNixieServices>['services'],
     NixieFeatureParts['files'],
     NixieFeatureParts['vault'],
@@ -133,6 +138,7 @@ const NO_MODEL: NixieFeatureOptions = {
   fileStorage: null,
   vaultSend: null,
   mountedSecrets: new Set(),
+  readerTokenDigests: [],
   logExport: null,
   log: () => {},
   checks: [],
@@ -191,7 +197,7 @@ export function assembleNixieFeatures(
             readIsHostReady: own.readIsHostReady,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
-    readDeviceName: parts.signIn.readDeviceName,
+    readDeviceName: parts.signedIn.readDeviceName,
   };
 
   const assistant = buildNixieAssistant(
@@ -213,7 +219,7 @@ export function assembleNixieFeatures(
 
   return {
     ruling: parts.ruling,
-    signIn: parts.signIn,
+    signedIn: parts.signedIn,
     modelChoice: parts.modelChoice,
     assistant,
     capabilities,
@@ -225,6 +231,7 @@ export function assembleNixieFeatures(
     health: parts.health,
     search: searching,
     services: [
+      parts.signedIn,
       ...own.services,
       searching,
       parts.files,
@@ -266,7 +273,14 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     },
   });
 
-  const signIn = devices();
+  const signedIn = createDevices({
+    sessionKinds: listSessionKinds(actors, options.readerTokenDigests.length > 0),
+    fixedTokens: options.readerTokenDigests.map((digest) => ({
+      sessionKind: READER_KIND,
+      digest,
+    })),
+  });
+
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
 
   const vault = secrets.create({
@@ -281,7 +295,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   const assistant = buildNixieAssistantFeatures(actors, {
     ...options,
     files,
-    readDeviceName: signIn.readDeviceName,
+    readDeviceName: signedIn.readDeviceName,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
   });
@@ -302,7 +316,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
 
   return {
     ruling,
-    signIn,
+    signedIn,
     modelChoice,
     files,
     vault,
@@ -318,7 +332,6 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     },
     features: [
       ruling.feature,
-      signIn.feature,
       modelChoice.feature,
       logExport,
       health.feature,

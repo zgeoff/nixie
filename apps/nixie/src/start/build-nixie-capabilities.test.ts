@@ -419,6 +419,7 @@ test('it keeps from you only what a task, the host command and sign-in do, takin
     'kernel.withdraw',
     'files.look',
     'devices.issue-operator-code',
+    'devices.sign-out-all',
     'log.export',
     'devices.enrol',
   ]);
