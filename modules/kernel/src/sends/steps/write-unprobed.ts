@@ -18,7 +18,9 @@ export async function writeUnprobed(
   const step = pickRepeatStep({
     retry: pickRetryRule(parseRetryRule(row), attempted.send.retry),
     hasProbe: false,
-    isAnswered: row.asked_midway_at_ms !== null,
+
+    // An attempt that just ended has used the answer up.
+    isAnswered: row.state !== 'attempting' && row.asked_midway_at_ms !== null,
     isRestored: row.is_restored === 1,
     streak: row.unknown_streak,
     attempts: countScheduledTries(row),

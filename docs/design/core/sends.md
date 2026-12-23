@@ -99,7 +99,7 @@ and says so, and whoever asked can read again.
 throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 
 // The server wants you, and may already have changed something. Without the option nothing has.
-// With it, the next attempt goes on with the same work and never starts it anew.
+// With the option, the next attempt goes on with the same work and never starts it anew.
 throw new NeedsUserError('garden asks: how deep?', { fields, mayHaveChanged: true });
 
 // The server failed in words of its own, and may have changed something first.
@@ -274,9 +274,10 @@ send: {
   it never approves the action.
 - After that answer, the probe still goes first. Unless it finds the send `landed` or `working`, one
   attempt goes at once with your answer, under any `retry`, and also when no try is left. A send
-  with no probe goes straight to that attempt. It goes on with the work that asked, so nothing goes
-  twice. After a restore your answer no longer allows this attempt, because it may have gone since
-  the copy.
+  with no probe goes straight to that attempt. The attempt goes on with the same work, so nothing
+  goes twice. When it is refused, or asks before it changes anything, the next one may go too. After
+  a restore your answer no longer allows this attempt, because the attempt may have gone since the
+  copy.
 
 ### Probes
 
@@ -401,7 +402,7 @@ Each line is a test on a real store and the manual clock.
 - No intent of a forgotten action can be read once its send has ended.
 - The card of an unknown outcome gives why nixie can't tell, and each check with its time.
 - A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
-- Your answer to a question asked with `mayHaveChanged` reaches one attempt under each `retry`,
-  after the probe, and never a second.
+- After the probe, your answer to a question asked with `mayHaveChanged` lets one attempt go, under
+  each kind of `retry`.
 - A send queued before its feature was left out goes, or ends as too late, once the feature is back.
 - A store from before this change opens, and its sends end as the older-store row says.

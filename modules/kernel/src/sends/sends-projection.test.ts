@@ -506,3 +506,41 @@ test('it keeps each send of a store from before the kernel kept what becomes of 
     { send_id: 's-3', state: 'unknown', attempts: 1, may_have_gone: 1, ...kept },
   ]);
 });
+
+test('it looks at a send first that an older nixie queued on your answer to a question asked midway', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true, mayHaveChanged: true },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: false },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'unknown',
+    next_attempt_at_ms: 5000,
+    asked_midway_at_ms: 2000,
+    may_have_gone: 1,
+  });
+});

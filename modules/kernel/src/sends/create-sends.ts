@@ -9,6 +9,7 @@ import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '..
 import { readGivenAtMs } from '../questions/read-given-at-ms.ts';
 import type { ActionID, Hold, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
+import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { resolveProbeAt } from './resolve-probe-at.ts';
 import { resolveStartBefore } from './resolve-start-before.ts';
 import { readSendIntent } from './steps/read-send-intent.ts';
@@ -358,7 +359,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
       // The attempt that asked may have changed something, so its probe goes before the next one. The
       // service did answer, so the streak of unknown outcomes stays as it was.
-      if (row.held_by === 'attempt' && row.asked_midway_at_ms !== null) {
+      if (row.asked_midway_at_ms !== null && isAskedMidway(row)) {
         await ktx.append({
           kind: 'kernel.send-unknown',
           subject: { type: 'kernel.send', id: sendID },

@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { JsonObject, ProjectedEvent, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { isOwnerRetry } from './decide/is-owner-retry.ts';
 import { RETRY_RULE } from './parse-retry-rule.ts';
 import type { SendClears, SendEventKind, SendRow } from './types.ts';
@@ -205,7 +206,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
 
       const values: Partial<SendRow> =
         answered.choice === 'approve'
-          ? { state: 'queued', next_attempt_at_ms: event.atMs, ...answeredAttempt }
+          ? {
+              // The worker looks at it first. The event after this one says when.
+              state: isAskedMidway(held) ? 'unknown' : 'queued',
+              next_attempt_at_ms: event.atMs,
+              ...answeredAttempt,
+            }
           : {
               state: 'queued',
               next_attempt_at_ms: event.atMs,
@@ -228,7 +234,6 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           next_attempt_at_ms: null,
           last_attempt_at_ms: event.atMs,
           send_key: started.key,
-          asked_midway_at_ms: null,
 
           // "Send it again" lets one attempt go, so a later one starts without it.
           owner_retry_at_ms: isOwnerRetry(held) ? held.owner_retry_at_ms : null,
@@ -260,8 +265,10 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           : {}),
       });
     })
-    .with('kernel.send-unknown', (kind) => {
+    .with('kernel.send-unknown', async (kind) => {
       const unknown = parseStored(kind, sendClearSchemas[kind], clear);
+
+      const held = await readRow();
 
       return update({
         state: 'unknown',
@@ -270,15 +277,19 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         may_have_gone: 1,
         failed_looks: 0,
         unknown_reason: unknown.reason,
+        ...pickSpentAnswer(held),
       });
     })
-    .with('kernel.send-working', (kind) =>
-      update({
+    .with('kernel.send-working', async (kind) => {
+      const held = await readRow();
+
+      await update({
         state: 'working',
         next_attempt_at_ms: parseStored(kind, sendClearSchemas[kind], clear).lookAtMs,
         may_have_gone: 1,
-      }),
-    )
+        ...pickSpentAnswer(held),
+      });
+    })
     .with('kernel.send-probed', async (kind) => {
       const found = parseStored(kind, sendClearSchemas[kind], clear).found;
 
@@ -303,4 +314,10 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       });
     })
     .otherwise(async () => {});
+}
+
+// An attempt that may have gone uses up the answer that let it go. One that was refused, or that asked
+// before it changed anything, leaves the answer for the next attempt.
+function pickSpentAnswer(held: SendRow): Partial<SendRow> {
+  return held.state === 'attempting' ? { asked_midway_at_ms: null } : {};
 }
