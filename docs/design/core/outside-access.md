@@ -236,10 +236,10 @@ impact: async (input, tx) => ({
   clear, so the send tries again on its schedule. Today it ends the send at once.
 - A place that isn't on the pass, a private address and a denied range are refusals that can't
   clear.
-- After an earlier request of the attempt left, a refusal by the network makes the attempt unknown.
-  A `SendRefusedError` that the feature throws itself is believed. It throws one without
-  `mayHaveChanged` only when the reply proves that nothing was done. A change that was redirected
-  may have been done.
+- After an earlier request of the attempt left, a refusal by the network or by secrets, such as a
+  renewal that failed, makes the attempt unknown. A `SendRefusedError` that the feature throws
+  itself is believed. It throws one without `mayHaveChanged` only when the reply proves that nothing
+  was done. A change that was redirected may have been done.
 
 ### Judging places
 
