@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -24,7 +24,10 @@ async function setupTest() {
 
   await writeFile(impdTokenPath, `${imp.token}\n`);
 
-  const mountedSecrets = new Set<string>();
+  const mounted = {
+    readText: (path: string) => readFile(path, 'utf8'),
+    secrets: new Set<string>(),
+  };
 
   return {
     countImageAdds: () =>
@@ -34,12 +37,12 @@ async function setupTest() {
     image,
     signal: new AbortController().signal,
     writeToken: (token: string) => writeFile(impdTokenPath, token),
-    mountedSecrets,
+    mounted,
     open: () =>
       openImpdRuntime(
         { impdURL: imp.impd.url, impdTokenPath },
         { model: image, code: null },
-        mountedSecrets,
+        mounted,
       ),
   };
 }
@@ -185,5 +188,5 @@ test('it adds each token it reads to the secrets that the vault scrubs', async (
   await ctx.writeToken('another-garden-token');
   await Promise.allSettled([late.connect(ctx.signal)]);
 
-  expect([...ctx.mountedSecrets]).toStrictEqual([ctx.token, 'another-garden-token']);
+  expect([...ctx.mounted.secrets]).toStrictEqual([ctx.token, 'another-garden-token']);
 });

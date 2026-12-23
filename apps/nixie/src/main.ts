@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { runNixieCommand } from './run-nixie-command.ts';
 import { openImpdRuntime } from './start/open-impd-runtime.ts';
-import { readGuestScript } from './start/read-guest-script.ts';
 import { watchNixieFaults } from './start/watch-nixie-faults.ts';
 
 const stopRequested = new Promise<void>((resolve) => {
@@ -22,8 +23,11 @@ process.exitCode = await runNixieCommand({
   fetch,
   print,
   stopRequested,
+  readText: (path) => readFile(path, 'utf8'),
   openRuntime: openImpdRuntime,
-  readGuestScript,
+
+  // The program that sends the model's requests, which each build of the command writes beside it.
+  readGuestScript: () => readFile(join(import.meta.dir, 'model-guest.js')),
 });
 
 process.exit();

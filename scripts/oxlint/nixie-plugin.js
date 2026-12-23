@@ -9,6 +9,7 @@ const nixiePlugin = {
     'no-v1-names': buildNoV1Names(),
     'no-lib-state': buildNoLibState(),
     'choose-in-start': buildChooseInStart(),
+    'open-in-entry': buildOpenInEntry(),
   },
 };
 
@@ -271,7 +272,7 @@ function buildChooseInStart() {
           }
         },
         MemberExpression: (node) => {
-          if (pickPropertyName(node) === 'randomUUID' && isCrypto(node.object)) {
+          if (pickPropertyName(node) === 'randomUUID' && isGlobal(node.object, 'crypto')) {
             report(node, 'the ID source (`crypto.randomUUID()`)');
           }
         },
@@ -308,16 +309,139 @@ function pickPropertyName(node) {
   return node.computed && node.property.type !== 'Literal' ? null : pickName(node.property);
 }
 
-// crypto, or globalThis.crypto
-function isCrypto(node) {
+// The global under its own name, or as a property of globalThis.
+function isGlobal(node, name) {
   if (node.type === 'Identifier') {
-    return node.name === 'crypto';
+    return node.name === name;
   }
 
   return (
     node.type === 'MemberExpression' &&
     node.object.type === 'Identifier' &&
     node.object.name === 'globalThis' &&
-    pickPropertyName(node) === 'crypto'
+    pickPropertyName(node) === name
   );
+}
+
+// The modules that open a file, a socket, a process or a thread.
+const openingModules = new Set([
+  'bun',
+  'bun:ffi',
+  'bun:sqlite',
+  'child_process',
+  'cluster',
+  'dgram',
+  'dns',
+  'dns/promises',
+  'fs',
+  'fs/promises',
+  'http',
+  'http2',
+  'https',
+  'net',
+  'tls',
+  'worker_threads',
+]);
+
+// What Bun offers that opens nothing. A name that is not here is refused, so a new one is too.
+const pureBunNames = new Set(['JSONC', 'deepEquals', 'escapeHTML', 'hash', 'inspect', 'version']);
+const openingGlobals = new Set(['EventSource', 'WebSocket', 'Worker', 'fetch']);
+
+// An app wires packages and opens nothing itself: each file, socket and process belongs to an
+// adapter, or to the entry point that passes it in. Test code is exempt.
+function buildOpenInEntry() {
+  return {
+    meta: {
+      type: 'problem',
+      messages: {
+        opened:
+          "An app opens no file, socket or process outside its entry point (`{{what}}`). Move the work into the adapter that owns it, or open it in the app's src/main.ts and pass it in as a value.",
+      },
+      schema: [
+        {
+          type: 'object',
+          properties: { allow: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+    },
+    create(context) {
+      const file = pickRepoPath(context);
+
+      if (
+        isTestCode(context) ||
+        (context.options[0]?.allow ?? []).some((place) => holdsPath(place, file))
+      ) {
+        return {};
+      }
+
+      const report = (node, what) => {
+        context.report({ node, messageId: 'opened', data: { what } });
+      };
+
+      const checkSource = (node, source) => {
+        if (typeof source === 'string' && openingModules.has(source.replace(/^node:/u, ''))) {
+          report(node, source);
+        }
+      };
+
+      return {
+        ImportDeclaration: (node) => {
+          const isTypeOnly =
+            node.importKind === 'type' ||
+            (node.specifiers.length > 0 &&
+              node.specifiers.every((specifier) => specifier.importKind === 'type'));
+
+          if (!isTypeOnly) {
+            checkSource(node, node.source.value);
+          }
+        },
+        ExportNamedDeclaration: (node) => {
+          if (node.exportKind !== 'type') {
+            checkSource(node, node.source?.value);
+          }
+        },
+        ExportAllDeclaration: (node) => {
+          if (node.exportKind !== 'type') {
+            checkSource(node, node.source.value);
+          }
+        },
+        ImportExpression: (node) => {
+          if (node.source.type === 'Literal') {
+            checkSource(node, node.source.value);
+          }
+        },
+        MemberExpression: (node) => {
+          const name = pickPropertyName(node);
+
+          if (isGlobal(node.object, 'Bun') && !pureBunNames.has(name)) {
+            report(node, `Bun.${name ?? '[…]'}`);
+          } else if (
+            node.object.type === 'Identifier' &&
+            node.object.name === 'globalThis' &&
+            openingGlobals.has(name)
+          ) {
+            report(node, name);
+          }
+        },
+
+        // Bun taken apart, or kept under another name, hides which part of it is used.
+        VariableDeclarator: (node) => {
+          if (node.init !== null && isGlobal(node.init, 'Bun')) {
+            report(node, 'Bun');
+          }
+        },
+        CallExpression: (node) => {
+          if (node.callee.type === 'Identifier' && node.callee.name === 'fetch') {
+            report(node, 'fetch');
+          }
+        },
+        NewExpression: (node) => {
+          if (node.callee.type === 'Identifier' && openingGlobals.has(node.callee.name)) {
+            report(node, node.callee.name);
+          }
+        },
+      };
+    },
+  };
 }
