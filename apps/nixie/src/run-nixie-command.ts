@@ -7,6 +7,7 @@ import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
+import { runStageBackup } from './backup/run-stage-backup.ts';
 import { readNixieSettings } from './config/read-nixie-settings.ts';
 import { parseExportArgs } from './export/parse-export-args.ts';
 import { runExport } from './export/run-export.ts';
@@ -39,7 +40,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live], with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
 
 const COMMANDS = [
   'install',
@@ -47,6 +48,7 @@ const COMMANDS = [
   'enrol-code',
   'check-encoder',
   'backup',
+  'stage-backup',
   'restore',
   'export',
   'health',
@@ -156,6 +158,22 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     }
 
     return checkNixieEncoder(encoderDir, io.print);
+  }
+
+  if (command === 'stage-backup') {
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return runStageBackup({
+      socketPath: readSocketPath(dataPath),
+      send: io.fetch,
+      print: io.print,
+    });
   }
 
   if (command === 'enrol-code') {

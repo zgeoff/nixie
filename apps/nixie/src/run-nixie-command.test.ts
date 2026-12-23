@@ -325,7 +325,6 @@ function setupTest() {
             ];
           }),
       ),
-    readBackupRecord: (): unknown => JSON.parse(readFileSync(`${dataPath}.last-backup`, 'utf8')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
 
     // each file in a folder of the test's folder, with its text
@@ -750,12 +749,12 @@ test('it names backup, restore, export and health with their flags in the usage 
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
     ),
   ]);
 });
 
-test('it backs up a running nixie through its host, which says how long it held writes', async () => {
+test('it backs up a running nixie through its host, which says how long the copy took', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -769,9 +768,7 @@ test('it backs up a running nixie through its host, which says how long it held 
     code: 0,
     lines: [
       expect.stringMatching(/"event":"nixie\.backed_up","copyID":"[^"]+","copyMs":\d+\}$/u),
-      expect.stringMatching(
-        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
-      ),
+      expect.stringMatching(/^backed up .*nixie\.db into .*saved; the copy took \d+ ms$/u),
       expect.stringMatching(/^the backup holds no root key/u),
     ],
     files: ['keys.db', 'nixie.db'],
@@ -802,13 +799,12 @@ test("it refuses a host backup into a relative folder, so the host's working fol
 
   const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
 
-  expect({ answer, isRecorded: existsSync(`${ctx.dataPath}.last-backup`) }).toStrictEqual({
+  expect({ answer }).toStrictEqual({
     answer: {
       kind: 'refused',
       reason: 'not-absolute',
       detail: 'saved is not an absolute path; name the folder by its absolute path',
     },
-    isRecorded: false,
   });
 });
 
@@ -898,22 +894,13 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
     code,
     lines: ctx.lines,
     files: ctx.readFiles('saved'),
-    record: ctx.readBackupRecord(),
   }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(
-        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
-      ),
+      expect.stringMatching(/^backed up .*nixie\.db into .*saved; the copy took \d+ ms$/u),
       'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
     ],
     files: ['keys.db', 'nixie.db'],
-    record: {
-      version: 1,
-      copyID: expect.any(String),
-      takenAtMs: expect.any(Number),
-      folder: saved,
-    },
   });
 });
 
@@ -990,27 +977,23 @@ test("it copies a running nixie's files folder into the backup its host writes, 
   });
 });
 
-test('it leaves the root key out of the backup a running nixie writes when the root key file sits in the files folder', async () => {
+test('it refuses to start when the root key file sits in the files folder', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-  });
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
 
   renameSync(ctx.rootKeyPath, join(filesDir, 'root.key'));
 
-  await ctx.startRunning({
+  const code = await ctx.run(['start'], {
     NIXIE_FILES_DIR: filesDir,
     NIXIE_ROOT_KEY_PATH: join(filesDir, 'root.key'),
   });
 
-  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
-
-  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
-    code: 0,
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  expect({ code, log: ctx.readLog() }).toMatchObject({
+    code: 1,
+    log: [{ event: 'nixie.start_refused', reason: 'root-key-in-folder' }],
   });
 });
 
@@ -1052,9 +1035,7 @@ test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROO
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1083,9 +1064,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1114,9 +1093,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
-      existsSync(join(ctx.folder, name)),
-    ),
+    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -1140,8 +1117,8 @@ test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exis
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
-      (name) => existsSync(join(ctx.folder, name)),
+    made: ['saved', 'saved.partial', 'saved.partial.partial'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
     ),
   }).toStrictEqual({
     code: 1,
@@ -1168,8 +1145,8 @@ test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backu
   expect({
     code,
     lines: ctx.lines,
-    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
-      (name) => existsSync(join(ctx.folder, name)),
+    made: ['saved', 'saved.partial', 'saved.partial.partial'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
     ),
   }).toStrictEqual({
     code: 1,
@@ -1256,7 +1233,6 @@ test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixi
       code,
       lines: ctx.lines,
       isMade: existsSync(join(ctx.folder, name)),
-      isRecorded: existsSync(`${ctx.dataPath}.last-backup`),
     }).toStrictEqual({
       code: 1,
       lines: [
@@ -1265,7 +1241,6 @@ test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixi
         ),
       ],
       isMade: false,
-      isRecorded: false,
     });
   },
 );
@@ -1508,6 +1483,40 @@ test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR nam
       ),
     ],
     folder: before,
+  });
+});
+
+test('it makes the files folder that the backup job looks for, before any file comes', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  await ctx.startRunning({
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect(ctx.readFiles('kept-files')).toStrictEqual([]);
+});
+
+test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the store free', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(join(ctx.folder, 'kept-files'), 'a note');
+
+  const code = await ctx.run(['start'], {
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  const saved = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, reason: ctx.readLog()[0]?.['reason'], saved }).toStrictEqual({
+    code: 1,
+    reason: 'no-files-folder',
+    saved: 0,
   });
 });
 
@@ -1820,7 +1829,7 @@ test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage li
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
       ),
     ],
   });
@@ -1835,7 +1844,7 @@ test('it answers enrol-code with an empty NIXIE_DATA_PATH with the usage line', 
     code: 2,
     lines: [
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*by keywords alone$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
       ),
     ],
   });
@@ -2087,7 +2096,7 @@ test('it backs up the store itself when the socket never answers, once a short w
   expect({ code, lines: ctx.lines, waits: waits.mock.calls }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(/^backed up .* into .*saved; the copy held writes for \d+ ms$/u),
+      expect.stringMatching(/^backed up .* into .*saved; the copy took \d+ ms$/u),
       expect.stringMatching(/^the backup holds no root key/u),
     ],
     waits: [[expect.toBeWithin(1, 10_000)]],
@@ -2421,6 +2430,7 @@ test('it answers health with each part once a start has checked it', async () =>
       parts: [
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
+        { part: 'backups', isReady: true, note: 'backups are off' },
         { part: 'work', isReady: true },
       ],
     },
@@ -2464,6 +2474,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'store', isReady: true },
       { part: 'disk', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
+      { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'work', isReady: true },
     ],
   });

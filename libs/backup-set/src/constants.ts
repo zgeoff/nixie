@@ -19,4 +19,19 @@ export const SHARED_FILES = {
 
   // Held as a lock on the open file, so the file being there means nothing.
   lock: 'job.lock',
+
+  // nixie's request that the job fetches the newest pair back, and the job's answer to it.
+  fetchRequest: 'restore-check',
+  fetched: 'restore-check-fetch',
+} as const;
+
+// The files of nixie's request and of the job's answer, each in its folder.
+export const FETCH_FILES = {
+  request: 'request.json',
+
+  // Written last, once the pair is whole or the fetch has failed.
+  answer: 'answer.json',
+
+  // The folder of the pair, beside the answer.
+  pair: 'pair',
 } as const;

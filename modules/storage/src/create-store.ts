@@ -5,6 +5,7 @@ import { transactionBrand } from './constants.ts';
 import { readCopyMark } from './copy/read-copy-mark.ts';
 import { removeCopyMark } from './copy/remove-copy-mark.ts';
 import { writeCopy } from './copy/write-copy.ts';
+import { writeFirstLine } from './copy/write-first-line.ts';
 import { readLineID } from './lines/read-line-id.ts';
 import { parseStatementText } from './migrations/parse-statement-text.ts';
 import { pickStatementRefusal } from './migrations/pick-statement-refusal.ts';
@@ -41,6 +42,9 @@ interface Life {
   isClosed: boolean;
   closing: Promise<void> | undefined;
   savepoints: number;
+
+  // The copies under way, which read the store's file beside its own connection.
+  readonly copies: Set<Promise<unknown>>;
 }
 
 // The one writer. Kysely's SQLite adapter reports a single connection, so Kysely holds a lock from
@@ -49,7 +53,7 @@ interface Life {
 export function createStore(engine: StoreEngine): Store {
   const scopes = new AsyncLocalStorage<Scope>();
 
-  const life: Life = { isClosed: false, closing: undefined, savepoints: 0 };
+  const life: Life = { isClosed: false, closing: undefined, savepoints: 0, copies: new Set() };
   const isInTransaction = (): boolean => scopes.getStore()?.isActive === true;
 
   const runInTurn = async <T>(work: (db: Kysely<unknown>) => Promise<T>): Promise<T> => {
@@ -241,7 +245,19 @@ export function createStore(engine: StoreEngine): Store {
       runInTurn((db) => runScoped(() => runMigrations(db, owners, atMs))),
 
     scrub: () => runInTurn((db) => runScrub(db)),
-    writeCopy: (request) => runInTurn((db) => writeCopy(db, request)),
+    writeCopy: async (request) => {
+      await runInTurn((db) => writeFirstLine(db, request.lineID));
+
+      const copying = writeCopy(engine, request);
+
+      life.copies.add(copying);
+
+      try {
+        return await copying;
+      } finally {
+        life.copies.delete(copying);
+      }
+    },
     readCopyMark: () => runInTurn((db) => readCopyMark(db)),
     removeCopyMark: () => runInTurn((db) => removeCopyMark(db)),
     readLineID: () => runInTurn((db) => readLineID(db)),
@@ -394,7 +410,8 @@ async function runScrub(db: Kysely<unknown>): Promise<void> {
   }
 }
 
-// Waits for the turn that holds the store, so no transaction is cut off, then stops the engine.
+// Waits for the turn that holds the store and for each copy, so none is cut off, then stops the
+// engine.
 async function closeStore(db: Kysely<unknown>, life: Life): Promise<void> {
   await db.connection().execute(() => {
     life.isClosed = true;
@@ -402,5 +419,6 @@ async function closeStore(db: Kysely<unknown>, life: Life): Promise<void> {
     return Promise.resolve();
   });
 
+  await Promise.allSettled(life.copies);
   await db.destroy();
 }

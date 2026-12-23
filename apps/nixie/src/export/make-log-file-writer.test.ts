@@ -102,7 +102,7 @@ test.each([
   'nixie.db-shm',
   'nixie.db-lock',
   'nixie.db-lock-journal',
-  'nixie.db.last-backup',
+  'nixie.db.upgrading',
 ])('it refuses %s, a name nixie keeps beside the store', async (name) => {
   const ctx = setupTest({ kind: 'written', remove: () => {} });
   const path = join(ctx.folder, name);

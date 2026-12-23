@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import type { Receipt } from '../types.ts';
 import { parseFile } from './parse-file.ts';
-import type { Receipt } from './types.ts';
 
 const receiptSchema: z.ZodType<Receipt> = z.discriminatedUnion('outcome', [
   z.strictObject({

@@ -1,0 +1,169 @@
+import { expect, test } from 'bun:test';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { runPublish } from '../run-publish.ts';
+import { createTestRepository } from '../test-utils/create-test-repository.ts';
+import { writeStagedSet } from '../test-utils/write-staged-set.ts';
+import { RepositoryError } from '../types.ts';
+import { runFetch } from './run-fetch.ts';
+
+function setupTest() {
+  const folder = createTempDir('nixie-backup-job').path;
+  const backupDir = join(folder, 'backup');
+  const filesDir = join(folder, 'files');
+  const to = join(folder, 'fetched');
+
+  mkdirSync(backupDir);
+  mkdirSync(filesDir);
+  writeFileSync(join(filesDir, 'kettle'), 'sealed kettle');
+
+  const repositories = { data: createTestRepository('data'), keys: createTestRepository('keys') };
+
+  return {
+    ...repositories,
+    to,
+    publish: async (set: number, logSeq: number) => {
+      writeStagedSet(backupDir, { set, logSeq });
+
+      await runPublish(repositories, {
+        backupDir,
+        filesDir,
+        retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+      });
+    },
+    fetch: (dataSnapshotID: string | null = null) => runFetch(repositories, { to, dataSnapshotID }),
+    readFetched: () => ({
+      names: readdirSync(to).toSorted(),
+      data: readFileSync(join(to, 'nixie.db'), 'utf8'),
+      keys: readFileSync(join(to, 'keys.db'), 'utf8'),
+      files: readdirSync(join(to, 'files')),
+    }),
+    readHasPartial: () => existsSync(`${to}.partial`),
+  };
+}
+
+test('it fetches the newest pair with the files into a new folder', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+  await ctx.publish(2, 200);
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, fetched: ctx.readFetched(), hasPartial: ctx.readHasPartial() }).toStrictEqual({
+    ended: { kind: 'fetched', folder: ctx.to, dataSnapshotID: 'data-2' },
+    fetched: {
+      names: ['files', 'keys.db', 'nixie.db'],
+      data: 'data at 200',
+      keys: 'keys at 200',
+      files: ['kettle'],
+    },
+    hasPartial: false,
+  });
+});
+
+test('it picks again when a publish lands during the fetch', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  const landed = { isDone: false };
+
+  ctx.data.setHook(async (call) => {
+    if (call === 'restore' && !landed.isDone) {
+      landed.isDone = true;
+
+      await ctx.publish(2, 200);
+    }
+  });
+
+  await ctx.fetch();
+
+  expect(ctx.readFetched()).toMatchObject({ data: 'data at 200', keys: 'keys at 200' });
+});
+
+test('it gives up when a newer backup lands during each try', async () => {
+  const ctx = setupTest();
+  const sets = { last: 1 };
+
+  await ctx.publish(1, 100);
+
+  ctx.data.setHook(async (call) => {
+    if (call === 'restore') {
+      sets.last += 1;
+
+      await ctx.publish(sets.last, sets.last * 100);
+    }
+  });
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, isThere: existsSync(ctx.to) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'keys-replaced',
+      detail: 'a newer backup replaced the keys during each try; try again',
+    },
+    isThere: false,
+  });
+});
+
+test('it leaves a folder that a failed fetch cut short under its unfinished name, and refuses to go on in it', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  ctx.data.setHook((call) => {
+    if (call === 'restore') {
+      throw new RepositoryError('the line dropped');
+    }
+  });
+
+  await expect(ctx.fetch()).rejects.toThrow('the line dropped');
+
+  const again = await ctx.fetch();
+
+  expect({ again, isThere: existsSync(ctx.to) }).toStrictEqual({
+    again: {
+      kind: 'refused',
+      reason: 'unfinished',
+      detail: `${ctx.to}.partial is there already, from a fetch that is running or was cut short; delete it once none runs, then try again`,
+    },
+    isThere: false,
+  });
+});
+
+test('it lets one of two fetches into a folder at once', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  const ended = await Promise.all([ctx.fetch(), ctx.fetch()]);
+
+  expect(ended.map((end) => end.kind)).toIncludeSameMembers(['fetched', 'refused']);
+});
+
+test('it leaves no folder behind when storage holds no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.data.create();
+  await ctx.keys.create();
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, hasPartial: ctx.readHasPartial() }).toMatchObject({
+    ended: { kind: 'refused', reason: 'no-key-snapshot' },
+    hasPartial: false,
+  });
+});
+
+test('it refuses a folder that is there already', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.to);
+
+  const ended = await ctx.fetch();
+
+  expect(ended).toMatchObject({ kind: 'refused', reason: 'folder-exists' });
+});

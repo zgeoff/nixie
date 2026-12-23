@@ -80,6 +80,13 @@ test.each(['backups/nixie.db', 'backups/000000000041/nixie.db', 'linked/nixie.db
   },
 );
 
+test('it refuses a store in the files folder, whose keys a backup would carry off', () => {
+  const ctx = setupTest();
+  const issue = ctx.readIssue({ dataPath: join(ctx.folder, 'files', 'nixie.db') });
+
+  expect(issue?.reason).toBe('store-in-files-folder');
+});
+
 test.each(['files', 'backups'])('it refuses when the root key file sits in %s', (name) => {
   const ctx = setupTest();
   const rootKeyPath = join(ctx.folder, name, 'root.key');

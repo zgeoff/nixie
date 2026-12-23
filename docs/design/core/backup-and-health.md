@@ -25,37 +25,37 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                                                             | v2          | v1 test to carry across, or the reason for a change                                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stages a set every hour, and has a setting that turns every backup off                                                                   | kept        | `it backs up every hour by default`                                                                                                                                  |
-| Stages a set at once after a forget, even beside a set that waits                                                                        | kept        | `it stages a forget set as soon as a forgotten record commits, beside a set that waits`                                                                              |
-| Defers a scheduled set while one waits, so a job that is down can't fill the disk                                                        | kept        | `it stages a scheduled set at once while no set waits, and reports the pass to onPass`, and its refusals                                                             |
-| Stages a set when you ask, and refuses while one waits, while a restore waits for you, or with backups off                               | changed     | The answer is `asked`, because an action can't copy a store. `it refuses with the sequence while a set is staged`                                                    |
-| Stages under your pause, and never while a restore waits for you                                                                         | kept        | `it stages a scheduled set at start while a %s pause holds`, `it stages no forget set while a restore pause holds, and stages one after the resume`                  |
-| Writes the marker after the copies reach the disk, and drops a set that has none                                                         | kept        | `it removes the copies and abandons the set when the copy fails before its marker, through %s`                                                                       |
-| Takes up a marked set that a crash left without a row                                                                                    | kept        | `it keeps a set that holds its marker, and stages the row of one whose start crashed after the marker`                                                               |
-| Withdraws a set staged before a forget, and tells the job by a floor                                                                     | kept        | `it withdraws a staged set that started before a finished erasure`, `it floors every set that exists when an erasure finishes, and none that stages after it`        |
-| Leaves a withdrawn set's folder alone while the job reads it                                                                             | kept        | `it leaves a stale set staged while a pass of the job holds the staging lock`                                                                                        |
-| Fails a set whose receipt is malformed or names another set, and keeps one whose receipt can't be read                                   | kept        | `it refuses a receipt that names another set, and fails the staged set with the receipt text`, `it keeps the set and its staged row when its receipt cannot be read` |
-| Tells you once when a set fails, or when none is received for an interval                                                                | kept        | `it raises one notice for a failed receipt, however many passes follow it`                                                                                           |
-| Says when a forget has reached the backups: off, pending, failed, complete or unknown                                                    | kept        | `it reads a forget as complete once a set that copied at its record published`, `it reads the failure of the newest set that covers the forget`                      |
-| Fetches the newest pair back every 30 days and opens it, a day after a failure, and counts a day without an answer as one                | kept        | `it asks again 30 days after a passed check`, `it records a failed check when the job answers nothing for a day`                                                     |
-| Doesn't tell you that the 30-day check failed                                                                                            | changed     | A copy that doesn't open counts as a failed backup                                                                                                                   |
-| The job encrypts, holds the credentials, keeps 24 hourly, 7 daily, 4 weekly and 6 monthly snapshots, and refuses one repository for both | kept        | `it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default`, `it refuses one repository for both the data and the keys`    |
-| Makes a repository that is missing, and never when the password is wrong                                                                 | kept        | `it creates a repository that does not exist, and opens one that does`, `it refuses a repository whose password is wrong, rather than creating another`              |
-| The job keeps only the newest keys, prunes the rest and checks that before it reports success                                            | kept        | `it keeps the newest key snapshot alone and prunes the blob of every older one, while the data repo keeps both`                                                      |
-| Removes nothing older until the set can no longer be withdrawn                                                                           | kept        | `it removes only its own snapshots when a finished erasure withdraws the set while its data snapshot writes`                                                         |
-| Numbers each publish from the repositories, and fetches a matching pair                                                                  | kept        | `it counts from the highest publish number of either repo`, `it refuses with duplicate-publish when 2 data snapshots hold the key publish number`                    |
-| Fetches older data that you name, when the newest keys fit it, and otherwise names data that does                                        | kept        | `it names the data snapshot with the highest publish number that the key vouches for when none has the key publish number`                                           |
-| Fetches with read access alone, and picks again when a set lands meanwhile                                                               | kept        | `it lists and restores with no lock for a lock-free reader, and prunes with one`, `it picks again when a publish lands during the fetch`                             |
-| Pairs snapshots that an older job wrote with no number                                                                                   | changed     | v2 starts new repositories, and its job has always numbered                                                                                                          |
-| Backs up by command from a running or a stopped nixie                                                                                    | kept, built | v2's own tests move with the code                                                                                                                                    |
-| Restores only with a confirmation, a whole copy and a stopped nixie                                                                      | kept, built | `it refuses a restore without --yes, and says the data written since the backup is lost`                                                                             |
-| Marks a restore that stopped halfway, and refuses to start                                                                               | changed     | v2 builds the restored store beside the old one and puts it in place with one rename, so no half exists                                                              |
-| Holds all work after a restore, and ends each session and code                                                                           | kept, built | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
-| Tells the assistant when nixie was restored, and that it knows nothing after the copy                                                    | kept        | The [agent](agent.md) words it from the hold, and wakes nobody                                                                                                       |
-| Lists the work to check after a restore, and still gives the list after you resume                                                       | kept        | [Threads](threads-and-triggers.md) stores it. `#recovery.read still gives the list after the resume`                                                                 |
-| Keeps the files inside the backed-up database                                                                                            | changed     | v2 can keep them in a folder. The job reads that folder itself                                                                                                       |
+| What v1 does                                                                                                                             | v2             | v1 test to carry across, or the reason for a change                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stages a set every hour, and has a setting that turns every backup off                                                                   | kept, built    | `it backs up every hour by default`                                                                                                                                  |
+| Stages a set at once after a forget, even beside a set that waits                                                                        | kept, built    | `it stages a forget set as soon as a forgotten record commits, beside a set that waits`                                                                              |
+| Defers a scheduled set while one waits, so a job that is down can't fill the disk                                                        | kept, built    | `it stages a scheduled set at once while no set waits, and reports the pass to onPass`, and its refusals                                                             |
+| Stages a set when you ask, and refuses while one waits, while a restore waits for you, or with backups off                               | changed, built | The answer is `asked`, because an action can't copy a store. `it refuses with the sequence while a set is staged`                                                    |
+| Stages under your pause, and never while a restore waits for you                                                                         | kept, built    | `it stages a scheduled set at start while a %s pause holds`, `it stages no forget set while a restore pause holds, and stages one after the resume`                  |
+| Writes the marker after the copies reach the disk, and drops a set that has none                                                         | kept, built    | `it removes the copies and abandons the set when the copy fails before its marker, through %s`                                                                       |
+| Takes up a marked set that a crash left without a row                                                                                    | kept, built    | `it keeps a set that holds its marker, and stages the row of one whose start crashed after the marker`                                                               |
+| Withdraws a set staged before a forget, and tells the job by a floor                                                                     | kept, built    | `it withdraws a staged set that started before a finished erasure`, `it floors every set that exists when an erasure finishes, and none that stages after it`        |
+| Leaves a withdrawn set's folder alone while the job reads it                                                                             | kept, built    | `it leaves a stale set staged while a pass of the job holds the staging lock`                                                                                        |
+| Fails a set whose receipt is malformed or names another set, and keeps one whose receipt can't be read                                   | kept, built    | `it refuses a receipt that names another set, and fails the staged set with the receipt text`, `it keeps the set and its staged row when its receipt cannot be read` |
+| Tells you once when a set fails, or when none is received for an interval                                                                | kept, built    | `it raises one notice for a failed receipt, however many passes follow it`                                                                                           |
+| Says when a forget has reached the backups: off, pending, failed, complete or unknown                                                    | kept, built    | `it reads a forget as complete once a set that copied at its record published`, `it reads the failure of the newest set that covers the forget`                      |
+| Fetches the newest pair back every 30 days and opens it, a day after a failure, and counts a day without an answer as one                | kept, built    | `it asks again 30 days after a passed check`, `it records a failed check when the job answers nothing for a day`                                                     |
+| Doesn't tell you that the 30-day check failed                                                                                            | changed, built | A copy that doesn't open counts as a failed backup                                                                                                                   |
+| The job encrypts, holds the credentials, keeps 24 hourly, 7 daily, 4 weekly and 6 monthly snapshots, and refuses one repository for both | kept, built    | `it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default`, `it refuses one repository for both the data and the keys`    |
+| Makes a repository that is missing, and never when the password is wrong                                                                 | kept, built    | `it creates a repository that does not exist, and opens one that does`, `it refuses a repository whose password is wrong, rather than creating another`              |
+| The job keeps only the newest keys, prunes the rest and checks that before it reports success                                            | kept, built    | `it keeps the newest key snapshot alone and prunes the blob of every older one, while the data repo keeps both`                                                      |
+| Removes nothing older until the set can no longer be withdrawn                                                                           | kept, built    | `it removes only its own snapshots when a finished erasure withdraws the set while its data snapshot writes`                                                         |
+| Numbers each publish from the repositories, and fetches a matching pair                                                                  | kept, built    | `it counts from the highest publish number of either repo`, `it refuses with duplicate-publish when 2 data snapshots hold the key publish number`                    |
+| Fetches older data that you name, when the newest keys fit it, and otherwise names data that does                                        | kept, built    | `it names the data snapshot with the highest publish number that the key vouches for when none has the key publish number`                                           |
+| Fetches with read access alone, and picks again when a set lands meanwhile                                                               | kept, built    | `it lists and restores with no lock for a lock-free reader, and prunes with one`, `it picks again when a publish lands during the fetch`                             |
+| Pairs snapshots that an older job wrote with no number                                                                                   | changed, built | v2 starts new repositories, and its job has always numbered                                                                                                          |
+| Backs up by command from a running or a stopped nixie                                                                                    | kept, built    | v2's own tests move with the code                                                                                                                                    |
+| Restores only with a confirmation, a whole copy and a stopped nixie                                                                      | kept, built    | `it refuses a restore without --yes, and says the data written since the backup is lost`                                                                             |
+| Marks a restore that stopped halfway, and refuses to start                                                                               | changed        | v2 builds the restored store beside the old one and puts it in place with one rename, so no half exists                                                              |
+| Holds all work after a restore, and ends each session and code                                                                           | kept, built    | [0079](../../decisions/0079-a-restored-store-starts-held.md). [Devices](devices-and-taps.md) owns the sessions                                                       |
+| Tells the assistant when nixie was restored, and that it knows nothing after the copy                                                    | kept           | The [agent](agent.md) words it from the hold, and wakes nobody                                                                                                       |
+| Lists the work to check after a restore, and still gives the list after you resume                                                       | kept           | [Threads](threads-and-triggers.md) stores it. `#recovery.read still gives the list after the resume`                                                                 |
+| Keeps the files inside the backed-up database                                                                                            | changed        | v2 can keep them in a folder. The job reads that folder itself                                                                                                       |
 
 ## Contracts
 
@@ -66,8 +66,11 @@ flowchart LR
 const backups = createBackups({
   everyMs: settings.backupEveryMs,
   staging: createFolderStaging({ folder: settings.backupDir }), // null: backups are off
-  copyStore: (folder) => copyStore(store, { folder, apart: 'keys' }),
-  openCopy: (folder) => checkStoreCopy(folder, { keyRing, sample: 20 }), // for the 30-day check
+  clock,
+  copyStore: (folder) => copyStore(store, { folder, clock, ids }),
+  readLineID: () => store.readLineID(),
+  // for the 30-day check, which joins the pair in storePath and removes it
+  openCopy: (folder) => checkStoreCopy(folder, { storePath, keyRing, sample: 20, ids, log }),
   listKeptFiles: files.listKept, // null when the files live in the store
 });
 // backups.feature, backups.check for health, and backups.waiting for the notifier
@@ -84,21 +87,24 @@ await act('backups.read', {});
 interface BackupsOptions {
   everyMs: number;
   staging: BackupStaging | null; // the one switch
+  clock: Clock; // health counts from the start
+  readLineID: () => Promise<string | null>; // the store's line of history, null before its first copy
   copyStore: (folder: string) => Promise<CopyMark>;
   // takenAtMs: from the mark in the copy itself. listKeptFiles is asked about that moment
   openCopy: (
     folder: string,
   ) => Promise<{ kind: 'opens'; takenAtMs: number } | { kind: 'broken'; reason: string }>;
   listKeptFiles: WiredReadPort<[{ savedBeforeMs: number }], readonly string[]> | null;
-  checkEveryMs?: number; // 30 days
-  checkRetryMs?: number; // 24 hours, and how long an answer may take
 }
 
+// Each event's subject is `backups.set`, by a random ID. An ask makes the subject that the next staged
+// set takes.
 type BackupEvents = {
+  'backups.asked': {};
   'backups.staged': { set: number; logSeq: number; why: Manifest['why'] };
-  'backups.received': { set: number; outcome: 'published' | 'failed'; failure?: string };
+  'backups.received': { set: number; outcome: 'published' | 'failed'; failure: string | null };
   'backups.withdrawn': { set: number };
-  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason?: string };
+  'backups.checked': { outcome: 'opens' | 'broken' | 'no-answer'; reason: string | null };
 };
 
 // For the newest forget. Everything you forgot is out of the backups when the newest is.
@@ -121,8 +127,8 @@ The capabilities table gives `backups.stage` to you, the conversation and the ho
     receipt.json    written by the job
   floor.json        the job publishes no set at or below this number
   job.lock          held by the job for a pass, and by nixie while it removes sets
-  restore-check/    nixie's request for a fetch
-  restore-check-fetch/  the job's answer, and the pair it fetched
+  restore-check/    nixie's request for a fetch, in request.json
+  restore-check-fetch/  the job's answer in answer.json, and the two databases it fetched in pair/
 <files dir>/        the sealed files, which the job mounts read-only
 ```
 
@@ -141,6 +147,7 @@ interface Manifest extends CopyMark {
   set: number;
   why: 'schedule' | 'forget' | 'asked';
   stagedAtMs: number;
+  hasFilesFolder: boolean; // the job then ships that folder too
   copies: readonly { name: 'nixie.db' | 'keys.db'; bytes: number; sha256: string }[];
 }
 
@@ -156,11 +163,16 @@ pickPairIssue(data: CopyMark, keys: CopyMark); // → null | 'keys-older' | 'oth
 // The adapter of the store's folder implements it.
 interface BackupStaging {
   listSets: () => Promise<readonly { set: number; manifest: Manifest | null; receipt: string | null }[]>;
-  writeSet: (set: number, write: (folder: string) => Promise<Manifest>) => Promise<void>; // marker last
+  // write makes the folder and its copies. The adapter measures them, and writes the marker last
+  writeSet: (
+    set: number,
+    write: (folder: string) => Promise<Omit<Manifest, 'copies'>>,
+  ) => Promise<void>;
   removeSet: (set: number) => Promise<'removed' | 'job-running'>;
   readFloor: () => Promise<number>; // 0 when there is none
   writeFloor: (set: number) => Promise<void>;
   askForFetch: (atMs: number) => Promise<void>;
+  readAskedFetch: () => Promise<number | null>; // when the open request was made; a restart keeps it
   readFetched: (atMs: number) => Promise<Fetched | null>;
   clearFetch: () => Promise<void>;
 }
@@ -174,7 +186,7 @@ type Fetched =
 
 ```ts
 // The store's adapter. Moved from the app, with the behaviour and the tests they have now.
-copyStore(store, { folder, apart: 'keys' }); // one consistent copy, by the store's own connection
+copyStore(store, { folder, clock, ids }); // one consistent copy, while the store reads and writes
 // io: the clock, the IDs and the log that the distribution chose
 writeBackup(store, { folder, dataPath, filesDir, rootKeyPath, ...io }); // the files too
 restoreBackup({ from, dataPath, filesDir, backupDir, rootKeyPath, isConfirmed, warn, ...io });
@@ -229,15 +241,20 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - A folder with no marker is removed. One with a marker and no record gets its record, when the last
   line in its manifest is the store's own.
 - A set is removed only after its receipt is recorded.
+- An ask is an event, so it survives a restart. The next set staged, for any reason, answers it.
 - With backups off, nothing is staged, also after a forget.
 - `backups.read` never reads the folder. The worker keeps in memory whether its last look worked.
 - nixie never holds a credential of the storage.
 
 ### The job
 
-- It works in this order: keys, floor, data, floor, thin out the data, remove the older keys, check
-  that they went, receipt. Nothing older goes before the last read of the floor passes, so a
-  withdrawn set removes only its own two snapshots and leaves no receipt.
+- It works in this order: keys, floor, data, floor, thin out the data while removing the older keys
+  and checking that they went, receipt. Nothing older goes before the last read of the floor passes,
+  so a withdrawn set removes only its own two snapshots and leaves no receipt.
+- The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
+  the same as a nixie with no files. nixie makes the folder when it starts.
+- It makes no key repository while the data repository holds backups. Otherwise a mistyped address
+  would get new keys, and the old ones would stay with nobody told.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the
@@ -250,7 +267,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job leaves out names that end in `.partial`. It runs as nixie's user, because a set is
   readable by that user alone.
 - nixie refuses to start when the files folder and the backup folder are one inside the other, or
-  when either holds the root key file, by its real path or as a hard link.
+  when either holds the store, or the root key file by its real path or as a hard link.
 
 ### Restoring
 
@@ -286,6 +303,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
   sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
   list.
+- The job has a day to answer. When nixie restarts in that time, the day counts from the restart.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.
 
@@ -294,7 +312,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - `backups.check` is a `dependency`. It isn't ready after two intervals with no set received,
   counted from the last one received or from the start, whichever is later.
 - `backups.waiting` wakes on `backups.set`. It gives one item, at level `alert`, while a set has
-  failed or none was received for an interval, and its `nextAtMs` is when that interval ends.
+  failed or none was received for an interval, and its `nextAtMs` is when that interval ends. The
+  interval runs from the first set staged since the last one received, so a forget that replaces the
+  waiting set doesn't restart the interval. The interval never starts before nixie did.
 - A copy made with `nixie backup` counts for neither, and the file that recorded it goes.
 
 ### What arrives in the middle
@@ -340,22 +360,27 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   which a page would have to keep.
 - **Putting back a failed upgrade is no restore.** Nothing ran on the new release, so nothing can
   have gone out twice. [0079](../../decisions/0079-a-restored-store-starts-held.md) holds the rule.
-- **Assumes a copy holds the store for a short time.** The builder times one of a 1 GB store. Over 2
-  seconds, the copy runs in three steps, and no contract changes: the store's own connection writes
-  the line of history, a read-only one runs `vacuum into`, and a third moves the keys out of the
-  copy.
-- **Assumes the job's snapshot of a folder that changes passes** when a file goes away under it. The
-  builder checks how the job's tool reports that, and lists the files first when it counts as
-  failed.
+- **A copy runs beside the store, in three steps.** The store's own connection writes the line of
+  history, a read-only one runs `vacuum into`, and a third moves the keys out of the copy. A copy of
+  a 1 GB store took 3 to 5 seconds, too long to hold up every write.
+- **The job's snapshot succeeds** when a file goes away from the files folder while restic reads it.
+  restic leaves the file out.
 
 ## Accepted risks
 
-- **nixie writes nothing while it copies its store.** You may see it pause for that long.
+- **Forgotten bytes stay in the store's write-ahead log until a copy under way ends.** The log can't
+  be cleared while the copy reads it. nixie tries again, and the keys are gone at once.
 - **A forget isn't in the backups until the job runs.** The page says `pending`, and health turns
   `degraded` after two intervals.
 - **A restored nixie refuses to start when its sign-out failed, or its result expired after a year
   under the hold.** Its key gives the same answer at each start. The refusal says to back the store
   up and restore that backup, which loses nothing.
+- **Storage that keeps deleted files keeps forgotten keys.** nixie can't see that, and says
+  `complete`. The runbook says to turn that setting off for the keys.
+- **The 30-day check reads the names of the files, and no bytes.** Only a fetch finds out that
+  storage lost a file's bytes.
+- **The job ships whatever folder `NIXIE_FILES_DIR` names for it.** It can't tell that the folder
+  isn't nixie's own. When files are missing, the 30-day check says so.
 - **A backup folder on the same disk is lost with the disk.** Only the job's repositories survive
   it.
 

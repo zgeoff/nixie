@@ -629,6 +629,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'turn_end_silently',
     ],
     conversation: [
+      'backups_read',
+      'backups_stage',
       'code_run',
       'file_send',
       'kernel_activity',

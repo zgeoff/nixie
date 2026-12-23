@@ -85,6 +85,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
       issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
       ping: implementer.ping.handler(() => ({})),
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),
+      stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
       exportLog: implementer.exportLog.handler(() => ({ kind: 'asked' })),
     }),
   );
@@ -107,7 +108,6 @@ test('it refuses a backup that a running nixie took on and did not finish within
     code,
     lines: ctx.lines,
     hasBackup: ctx.readHasFile('saved'),
-    hasRecord: ctx.readHasFile('nixie.db.last-backup'),
   }).toStrictEqual({
     code: 1,
     lines: [
@@ -116,6 +116,5 @@ test('it refuses a backup that a running nixie took on and did not finish within
       ),
     ],
     hasBackup: false,
-    hasRecord: false,
   });
 });

@@ -137,6 +137,24 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "apps/backup-job": {
+      "name": "@heynixie/backup-job",
+      "version": "0.0.0",
+      "bin": {
+        "nixie-backup": "./src/main.ts",
+      },
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/environment": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "apps/nixie": {
       "name": "@heynixie/nixie",
       "version": "0.0.0",
@@ -145,6 +163,7 @@
       },
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/backups": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
@@ -187,6 +206,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/backup-set": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/web": "workspace:*",
         "@tanstack/react-router": "catalog:",
@@ -532,6 +552,22 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/backups": {
+      "name": "@heynixie/backups",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/backup-set": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/code": {
@@ -1158,7 +1194,11 @@
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
 
+    "@heynixie/backup-job": ["@heynixie/backup-job@workspace:apps/backup-job"],
+
     "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
+
+    "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 

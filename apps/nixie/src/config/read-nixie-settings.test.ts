@@ -81,6 +81,10 @@ test.each([
     'NIXIE_BACKUP_DATA_PASSWORD',
     'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_DATA_PASSWORD: it belongs to the backup job, and nixie must not hold it',
   ],
+  [
+    'NIXIE_BACKUP_KEY_PASSWORD',
+    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_KEY_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+  ],
 ])('it refuses %s without its value', (name, line) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
     kind: 'refused',

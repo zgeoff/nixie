@@ -6,6 +6,11 @@ const NO_PART = 'the part of the story for its owner is not written yet';
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor':
     'only the import of a v1 store writes it, and the story starts from a new install',
+  'backups.asked': NO_PART,
+  'backups.checked': NO_PART,
+  'backups.received': NO_PART,
+  'backups.staged': NO_PART,
+  'backups.withdrawn': NO_PART,
   'code.ran': NO_PART,
   'code.run-imported': NO_PART,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
