@@ -121,9 +121,6 @@
     "turbo": "2.11.14",
     "typescript": "catalog:"
   },
-  "overrides": {
-    "@zgeoff/mcp-auth": "0.5.6"
-  },
   "engines": {
     "node": ">=24"
   },
