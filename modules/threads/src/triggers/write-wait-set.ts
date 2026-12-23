@@ -1,4 +1,5 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
@@ -39,9 +40,7 @@ export async function writeWaitSet(
   const when = draft.when;
   const offer = deps.getKnown().offers.get(when.on);
 
-  if (offer === undefined) {
-    throw new Error(`${when.on} passed the check of a wait, and no installed feature offers it`);
-  }
+  invariant(offer !== undefined, `${when.on} passed the check of a wait, so a feature offers it`);
 
   const standing = await readStandingWait(tx, draft);
 

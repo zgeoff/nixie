@@ -178,6 +178,10 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
           await back.runWorker('threads.waits');
         },
         runWaits: () => restarted.runWorker('threads.waits'),
+        finish: (threadID: string) =>
+          restarted.write(next.chores.feature, (tx) =>
+            next.chores.work.finish(tx.wired, threadID, { leave: 'ended' }),
+          ),
         countWaits: (threadID: string) =>
           restarted.read(next.chores.feature, (tx) =>
             next.chores.work.countWaits(tx.wired, threadID),
@@ -985,7 +989,23 @@ test('it keeps the end that a sender gave the wait for a reply, when the sender 
   expect(unread).toBe(0);
 });
 
-test('it leaves no timer of a forgotten wait, when its source was away as the wait was checked', async () => {
+test('it finds the wait that stands for the same limits, whatever their order', async () => {
+  const ctx = await setupTest();
+
+  const input = { when: { on: 'post.arrived', match: { sender: 'wren' } } };
+
+  await ctx.open('chores/a');
+
+  const first = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['red', 'blue'] }]);
+  const second = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['blue', 'red'] }]);
+
+  expect({ waitID: second.waitID, isNew: second.isNew }).toStrictEqual({
+    waitID: first.waitID,
+    isNew: false,
+  });
+});
+
+test('it leaves no timer of a forgotten wait, when its source was away as the wait was checked and its thread ended', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -996,6 +1016,7 @@ test('it leaves no timer of a forgotten wait, when its source was away as the wa
   const away = await ctx.restartWithoutPost();
 
   await away.runWaits();
+  await away.finish('chores/a');
   await away.restartWithPost();
 
   const after = await ctx.listTimers();

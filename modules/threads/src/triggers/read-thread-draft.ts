@@ -90,11 +90,17 @@ export async function readThreadDraft(
   };
 }
 
+// In one order, so the same limits always give the same key.
 function toPlainLimits(grant: WaitGrant) {
+  const ceiling = grant.ceiling;
+
   return {
-    operations: grant.operations,
-    ceiling: grant.ceiling === null ? null : { ...grant.ceiling },
-    onlyUses: grant.onlyUses.map((limit) => ({ type: limit.type, in: limit.in })),
+    operations: grant.operations === null ? null : grant.operations.toSorted(),
+    ceiling:
+      ceiling === null ? null : { kind: ceiling.kind, withheld: ceiling.withheld.toSorted() },
+    onlyUses: grant.onlyUses
+      .map((limit) => `${limit.type} ${limit.in.toSorted().join(' ')}`)
+      .toSorted(),
   };
 }
 

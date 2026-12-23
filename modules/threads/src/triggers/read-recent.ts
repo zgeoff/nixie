@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { Recent, ThreadsScope } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
@@ -21,9 +22,7 @@ export async function readRecent(
 
   const type = offer.type;
 
-  if (type === null) {
-    throw new Error(`${offer.on} is offered, and its feature declares no message type for it`);
-  }
+  invariant(type !== null, `${offer.on} is offered, so its feature declares its message type`);
 
   const sinceMs = tx.nowMs - deps.waits.recentMs;
   const match: unknown = offer.trigger.match.parse(draft.when.match);

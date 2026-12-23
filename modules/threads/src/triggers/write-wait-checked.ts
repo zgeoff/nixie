@@ -29,10 +29,7 @@ export async function writeWaitChecked(
   const offer = deps.getKnown().offers.get(row.trigger_name);
 
   if (row.is_forgotten === 1) {
-    // Kept while nothing offers its trigger, so its source still hears of it and drops its timers.
-    if (offer !== undefined) {
-      await writeWaitStopped(tx, deps, row);
-    }
+    await writeWaitStopped(tx, deps, row);
 
     return;
   }
