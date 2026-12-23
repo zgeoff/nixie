@@ -1,4 +1,6 @@
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, Log } from '@heynixie/kernel';
+import { toErrorFields } from '@heynixie/logger';
+import type { ErrorFields } from '@heynixie/logger';
 import { match } from 'ts-pattern';
 import type { Search } from '../create-search.ts';
 
@@ -7,6 +9,7 @@ export interface SearchCloseBudget {
 
   // The host's own stop timeout, so stopping search takes no longer than stopping a worker.
   readonly timeoutMs: number;
+  readonly log: Log;
 }
 
 const SEARCH_PENDING =
@@ -28,20 +31,24 @@ export async function closeSearch(
   return match(outcome)
     .with('closed', () => [])
     .with('waited', () => [SEARCH_PENDING])
-    .with({ kind: 'failed' }, (failed) => [`search: the encoder failed to close: ${failed.name}`])
+    .with({ kind: 'failed' }, (failed) => {
+      budget.log('search.close_failed', { ...failed.fields }, 'error');
+
+      return [`search: the encoder failed to close: ${failed.fields.error}`];
+    })
     .exhaustive();
 }
 
 // A close that fails after the wait ends is caught here too, so it never goes unhandled.
 async function waitForClose(
   search: Pick<Search, 'close'>,
-): Promise<'closed' | { kind: 'failed'; name: string }> {
+): Promise<'closed' | { kind: 'failed'; fields: ErrorFields }> {
   try {
     await search.close();
 
     return 'closed';
   } catch (error) {
-    return { kind: 'failed', name: error instanceof Error ? error.name : 'non-error throw' };
+    return { kind: 'failed', fields: toErrorFields(error) };
   }
 }
 

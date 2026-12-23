@@ -8,7 +8,7 @@ import type { OpenedKeyedStore, StoreFiles } from './types.ts';
 // path, because an empty file an interrupted import left looks like a new store.
 export function openNewStore(
   files: StoreFiles,
-  options: Pick<SqliteStoreOptions, 'onCommitHookError'>,
+  options: Pick<SqliteStoreOptions, 'log'>,
 ): Promise<OpenedKeyedStore> {
   const key = openRootKeyRing(files.rootKeyPath);
 

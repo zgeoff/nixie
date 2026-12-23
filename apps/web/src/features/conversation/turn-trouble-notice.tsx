@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
+import { runOperation } from '../../system/act/run-operation.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatRetryWait } from './format-retry-wait.ts';
@@ -73,7 +73,7 @@ const button = css({
 function RetryControl(): ReactNode {
   const nixie = useNixieClient();
   const isCatchingUp = useConversationCatchingUp();
-  const retry = useMutation({ mutationFn: () => runAct(nixie, 'conversation.retry', {}) });
+  const retry = useMutation({ mutationFn: () => runOperation(nixie, 'conversation.retry', {}) });
 
   return (
     <p>

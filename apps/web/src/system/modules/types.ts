@@ -70,6 +70,9 @@ export interface SubjectNamer {
 export interface WebModule {
   readonly name: string;
   readonly nav?: readonly NavEntry[];
+
+  // Left out of the bar and the routes when the session holds none of these operations.
+  readonly needs?: readonly string[];
   readonly routes?: (root: AnyRoute) => readonly AnyRoute[];
   readonly watches?: readonly LiveWatch[];
 

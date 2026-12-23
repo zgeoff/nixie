@@ -24,6 +24,7 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     print: (line) => {
       lines.push(line);
     },
+    log: place.log,
     clock: place.clock,
     ids: systemIDs,
     openLock: openWriterLock,

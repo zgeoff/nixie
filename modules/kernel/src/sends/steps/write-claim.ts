@@ -126,6 +126,7 @@ export async function writeClaim(
       retry: pickRetryRule(parseRetryRule(row), send.retry),
       mayHaveGone: row.may_have_gone === 1,
       isOwnerRetry: isOwnerChoice,
+      isAnswered: row.asked_midway_at_ms !== null,
       isRestored: row.is_restored === 1,
       keyFirstAttemptAtMs: row.key_first_attempt_at_ms,
       nowMs: deps.context.clock.now(),

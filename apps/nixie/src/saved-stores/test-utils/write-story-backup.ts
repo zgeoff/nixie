@@ -1,4 +1,4 @@
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, Log } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { writeStoreCopy } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -11,6 +11,7 @@ export interface BackupPlace {
   // Where the backup goes, which must not exist yet.
   readonly folder: string;
   readonly clock: Clock;
+  readonly log: Log;
 }
 
 // Backs up a running nixie's store as nixie backup does.

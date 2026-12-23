@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActKey, buildActQuery } from '../act/build-act-query.ts';
-import { runAct } from '../act/run-act.ts';
+import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { runOperation } from '../act/run-operation.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { pickPause } from './pick-pause.ts';
 import { ShownTime } from './shown-time.tsx';
@@ -35,19 +35,19 @@ const button = css({
 export function PauseBanner(): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
-  const status = useQuery(buildActQuery(nixie, 'kernel.status', {}));
+  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
 
   const refresh = async (): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: buildActKey('kernel.status') });
+    await queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.status') });
   };
 
   const pause = useMutation({
-    mutationFn: () => runAct(nixie, 'kernel.pause', {}),
+    mutationFn: () => runOperation(nixie, 'kernel.pause', {}),
     onSuccess: refresh,
   });
 
   const resume = useMutation({
-    mutationFn: () => runAct(nixie, 'kernel.resume', {}),
+    mutationFn: () => runOperation(nixie, 'kernel.resume', {}),
     onSuccess: refresh,
   });
 

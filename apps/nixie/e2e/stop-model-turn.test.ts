@@ -44,7 +44,7 @@ test('it takes no request once SIGTERM arrives, keeps the answer the model is gi
 
   held.release();
 
-  await first.waitForLine(/^stopped$/u);
+  await first.waitForLine(/"event":"nixie\.stopped"/u);
 
   const exitCode = await first.stop();
 

@@ -5,6 +5,7 @@ import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/ke
 import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { removeUpgradeKeys } from '../remove-upgrade-keys.ts';
@@ -43,9 +44,7 @@ export async function startBarnHost(plan: BarnPlan) {
   const isNew = !existsSync(plan.path);
 
   const opened = await openSqliteStore(plan.path, {
-    onCommitHookError: (error) => {
-      console.error(error);
-    },
+    log: throwHookFailure,
   });
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);

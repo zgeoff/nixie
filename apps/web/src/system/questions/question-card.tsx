@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { P, isMatching, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildActKey } from '../act/build-act-query.ts';
+import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { ActionContents } from '../activity/action-contents.tsx';
 import { describeCallError } from '../errors/describe-call-error.ts';
@@ -212,7 +212,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       props.onSettled(question, { kind: 'failed' });
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: buildActKey('kernel.questions') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
 

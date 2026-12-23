@@ -1,1 +1,5 @@
-{ "extends": "../tsconfig.base.json", "include": ["src/**/*.ts"] }
+{
+  "extends": "../tsconfig.base.json",
+  // the harness starts the standard distribution, and calls the operations it installs
+  "include": ["src/**/*.ts", "../apps/nixie/web/operations.ts"]
+}
