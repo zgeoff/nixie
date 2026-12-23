@@ -133,6 +133,7 @@ class SecretRefusedError extends Error {
 
 ```ts
 vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
+vault.scrubBytes(fileBytes); // → the bytes without any secret, or the same array when they hold none
 vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
 vault.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
 ```
@@ -247,7 +248,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 | `alsoKnown`                             | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
 | `SecretRefusedError.why`                | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
 | `scrubPayload`                          | secrets                                 | the kernel, on each event it appends                                              |
-| `scrubText` and `scanText`              | secrets                                 | the kernel, the agent, files, the browser and page fetches                        |
+| `scrubText` and `scanText`              | secrets                                 | the kernel, the agent, the browser and page fetches                               |
+| `scrubBytes`                            | secrets                                 | [files](files.md), on each file a feature stages                                  |
 | size limits, plain http, the pass       | [outside access](outside-access.md)     | every request with a secret                                                       |
 | `secrets.reveal` takes a fresh tap      | the distribution's `tapLevels`          | the rules                                                                         |
 

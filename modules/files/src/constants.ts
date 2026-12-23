@@ -1,3 +1,5 @@
+import type { Impact } from '@heynixie/kernel';
+
 export const FILES_SERVICE = 'files';
 export const FILE_SUBJECT_TYPE = 'files.file';
 
@@ -27,3 +29,11 @@ export const STORED_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 
 // How long a staged file waits for the transaction that saves it.
 export const STAGED_MS = 60 * 60 * 1000;
+
+// What an operation that only reads files does.
+export const READS_FILES: Impact = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+};
