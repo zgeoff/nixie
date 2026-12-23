@@ -67,11 +67,15 @@ export interface SecretReplaceRequest {
   readonly ref: string;
   readonly value: string;
   readonly base: number;
+
+  // What becomes of the value replaced. A sign-in that nixie renews by itself drops it, which counts
+  // as no forget.
+  readonly old: 'forgotten' | 'dropped';
 }
 
 // Compare-and-set against the version the caller read, so an earlier refresh can't overwrite a
-// renewed or forgotten secret. The replaced version is forgotten in the same write, so its value
-// leaves the log; its audit line stays.
+// renewed or forgotten secret. The replaced value leaves the log in the same write; its audit line
+// stays.
 export async function writeSecretReplace<
   Owner extends string,
   Type extends string,
@@ -108,7 +112,9 @@ export async function writeSecretReplace<
     },
   );
 
-  await tx.forget({ type: context.subjectType, id: row.subject_id });
+  const replaced = { type: context.subjectType, id: row.subject_id };
+
+  await (request.old === 'dropped' ? tx.dropWords(replaced) : tx.forget(replaced));
 
   return { kind: 'applied', version };
 }

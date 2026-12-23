@@ -6,7 +6,10 @@ import type { DeviceKit, DeviceTables } from './types.ts';
 export function defineDevicesKit(): DeviceKit {
   return defineFeature<DeviceTables>()({
     name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' }, code: { shortIDPrefix: 'sgn' } },
+    subjects: {
+      session: { shortIDPrefix: 'ses', neverForgotten: true },
+      code: { shortIDPrefix: 'sgn', neverForgotten: true },
+    },
     migrations: DEVICE_MIGRATIONS,
   });
 }

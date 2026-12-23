@@ -267,6 +267,9 @@ export interface SendsTables {
 
     // a keyed digest of the service's own ID of what went
     found_digest: string | null;
+
+    // the log's seq of the send's latest event that the row holds
+    last_seq: number;
   };
 }
 

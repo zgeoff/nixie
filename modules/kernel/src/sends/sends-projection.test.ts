@@ -10,6 +10,7 @@ import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import { createProjectionStore } from '../test-utils/create-projection-store.ts';
 import { sendsProjection } from './sends-projection.ts';
 
 interface SendDraft extends Omit<AppendDraft, 'eventID' | 'actorID' | 'subject' | 'payload'> {
@@ -159,6 +160,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
     failed_looks: 0,
     unknown_reason: null,
     found_digest: null,
+    last_seq: queued.seq,
   });
 });
 
@@ -543,4 +545,50 @@ test('it looks at a send first that an older nixie queued on your answer to a qu
     asked_midway_at_ms: 2000,
     may_have_gone: 1,
   });
+});
+
+test('it rebuilds the same send row after a queued send is forgotten', async () => {
+  const kernelOwner = buildOwner<KernelTables>('kernel', KERNEL_MIGRATIONS);
+
+  const store = await createProjectionStore({
+    owner: kernelOwner,
+    projection: sendsProjection,
+    readRows: (db) => db.selectFrom('kernel_sends').selectAll().execute(),
+  });
+
+  const subject = { type: 'kernel.send', id: 's-1' };
+
+  await store.append(
+    {
+      kind: 'kernel.send-queued',
+      subject,
+      clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+      payload: { intent: { bed: 'north' } },
+    },
+    1000,
+  );
+
+  await store.append(
+    { kind: 'kernel.send-attempt-started', subject, clear: { attempt: 1, key: 'k-1' } },
+    2000,
+  );
+
+  await store.append(
+    {
+      kind: 'kernel.send-held',
+      subject,
+      clear: { attempt: 1, isRefusal: true },
+      payload: { sentence: 'Which bed?' },
+    },
+    3000,
+  );
+
+  const before = await store.readLiveAndRebuilt();
+
+  await store.erase({ subject });
+
+  const after = await store.readLiveAndRebuilt();
+
+  expect(after).toStrictEqual({ live: before.live, rebuilt: before.live });
+  expect(after.live).toMatchObject([{ send_id: 's-1', attempts: 1, asked_count: 1 }]);
 });

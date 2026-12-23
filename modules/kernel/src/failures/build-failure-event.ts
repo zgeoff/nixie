@@ -17,6 +17,7 @@ export function buildFailureEvent(
     sinceMs: failure.sinceMs,
     ...(send === undefined ? {} : { actionID: send.actionID, operation: send.operation }),
     ...(failure.untilRestart === true ? { untilRestart: true } : {}),
+    ...(failure.needsRebuild === true ? { needsRebuild: true } : {}),
   };
 
   if (change === 'recovered') {

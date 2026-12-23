@@ -34,7 +34,7 @@ export type ExportFileAnswer =
 // distribution passes these in.
 export interface LogSource {
   readonly store: Pick<Store, 'withReadTransaction'>;
-  readonly log: Pick<EventLog, 'readEnvelopes' | 'readHeadSeq' | 'readErasers' | 'readPayloads'>;
+  readonly log: Pick<EventLog, 'readEnvelopes' | 'readHeadSeq' | 'readPayloads'>;
 }
 
 export interface LogExportPorts {
@@ -61,8 +61,6 @@ export interface LogExportOptions extends ExportRules {
   readonly ports: LogExportPorts | null;
 }
 
-export type ErasedBy = 'forget' | 'expiry';
-
 // The fields of an event's row that a damaged event still has.
 export interface EventOutline {
   readonly seq: number;
@@ -83,9 +81,6 @@ export interface LoggedEvent {
     readonly envelope: EventEnvelope;
     readonly payload: PayloadRead;
   } | null;
-
-  // null for an event that is not erased, and when the log doesn't say what erased it.
-  readonly erasedBy: ErasedBy | null;
 }
 
 export type PayloadStatus = 'present' | 'erased' | 'withheld' | 'damaged';

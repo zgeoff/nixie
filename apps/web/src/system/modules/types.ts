@@ -1,6 +1,7 @@
 import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
+import type { MessageSend } from '../unsent/build-message-send.ts';
 
 export interface SubjectRef {
   readonly type: string;
@@ -87,6 +88,10 @@ export interface WebModule {
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationName[];
+
+  // Each operation that posts what you write on one of this module's pages. The browser keeps an
+  // unsent message with the operation's name, and asks here for its input when it sends it.
+  readonly sends?: readonly MessageSend[];
 
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;

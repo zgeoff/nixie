@@ -53,6 +53,10 @@ export interface OwnerIndex {
   readonly isVectoring: boolean;
   readonly apply: (event: ProjectedEvent) => void;
   readonly forget: (envelope: EventEnvelope) => void;
+
+  // Drops every subject. A keyword index that fails to give up its words can't put them in a hit,
+  // because a hit needs the subject.
+  readonly clear: () => void;
   readonly collectWaiting: (limit: number) => readonly WaitingText[];
   readonly isCurrent: (key: string, eventID: string) => boolean;
   readonly setVectors: (key: string, eventID: string, vectors: readonly Int8Array[]) => boolean;
@@ -139,6 +143,24 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
 
       if (entry !== undefined && envelope.seq >= entry.seq) {
         remove(key);
+      }
+    },
+
+    clear: () => {
+      const keywordKeys = [...entries.values()].flatMap((entry) => entry.keywordKeys);
+
+      for (const key of entries.keys()) {
+        vectorIndex.remove(key);
+      }
+
+      entries.clear();
+
+      for (const keywordKey of keywordKeys) {
+        try {
+          options.keywords.remove(keywordKey);
+        } catch {
+          // the subject is gone, so no hit can come from these words
+        }
       }
     },
 

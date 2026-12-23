@@ -43,6 +43,7 @@ async function setupTest() {
         forget: (event) => {
           memorySeen.push(`forget ${event.eventID}`);
         },
+        clear: () => {},
       },
     ],
   });
@@ -214,10 +215,10 @@ test('it imports an already erased record as erased, with no key, payload or att
       references: [],
       clear: { tool: 'synthetic.send' },
       origin: 'imported',
-      payload: { kind: 'erased', erasedAtMs: null },
+      payload: { kind: 'erased', erasedAtMs: null, why: null },
       attachments: [],
     },
-    payload: { kind: 'erased', erasedAtMs: null },
+    payload: { kind: 'erased', erasedAtMs: null, why: null },
   });
 
   expect(rows).toStrictEqual([0, 0]);

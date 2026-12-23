@@ -123,6 +123,11 @@ export function createCurrentBodies<Body>(
           hideItem(event);
         }
       },
+
+      clear: () => {
+        held.clear();
+        unheld.clear();
+      },
     },
   };
 }
