@@ -43,6 +43,7 @@ export function buildSmall(actors: Actors) {
     // No thread waits for a late result, and no secret is kept.
     outbox: () => Promise.resolve({ kind: 'delivered' }),
     scrubText: (text) => text,
+    scrubPayload: (event) => event.payload,
     ...LIMITS,
   };
 
