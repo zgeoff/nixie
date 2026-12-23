@@ -53,9 +53,6 @@ export async function writeTurnEnded(
     meter: run.limit_meter,
     openQuestions: questions.length,
     waiting: await parts.work.readWaiting(tx.wired, end.threadID),
-
-    // An ongoing task keeps its thread, so what the thread waits for wakes it for its next run.
-    waits: task.is_ongoing === 1 ? 0 : await parts.work.countWaits(tx.wired, end.threadID),
   });
 
   await match(picked)

@@ -12,6 +12,9 @@ export interface PostedLetter {
   readonly sender: string;
   readonly subject: string;
   readonly takenAtMs: number;
+
+  // The earliest it can have been taken in, for a post office that keeps no exact time.
+  readonly takenFromMs?: number;
 }
 
 interface PostTables {
@@ -137,6 +140,7 @@ export function buildPost() {
 
     await kit.uses.triggers.fire(tx.wired, 'arrived', {
       atMs: letter.takenAtMs,
+      ...(letter.takenFromMs === undefined ? {} : { fromMs: letter.takenFromMs }),
       uses: [toBox(letter.box)],
       isMatch: (match) => isLetterMatch(match, letter),
       message: {

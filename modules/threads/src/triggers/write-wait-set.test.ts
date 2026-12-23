@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Actor, SubjectRef, UseLimit, WriteTx } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { TestHostOptions } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { timers } from '@heynixie/timers';
 import { sql } from 'kysely';
@@ -11,7 +12,7 @@ import { buildPost } from '../test-utils/build-post.ts';
 import type { PostScope, PostedLetter } from '../test-utils/build-post.ts';
 import { threads } from '../threads.ts';
 
-async function setupTest() {
+async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const script: { workOn: () => 'over' | 'goes-on' } = { workOn: () => 'over' };
@@ -56,6 +57,7 @@ async function setupTest() {
     features: [chores.feature, post.feature],
     services: built.services,
     actors: [user, assistant],
+    ...options,
   });
 
   const inChores = <T>(work: (tx: WriteTx<ChoresScope>) => Promise<T>) =>
@@ -440,7 +442,7 @@ test('it sets no wait for an asker when you ask, or when the thread has ended', 
   });
 });
 
-test('it keeps the wait for the same match, whatever the order of its fields, and changes its end and window', async () => {
+test('it keeps the wait for the same match, whatever the order of its fields, with its start and last wake, and changes its end and window', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -448,6 +450,8 @@ test('it keeps the wait for the same match, whatever the order of its fields, an
   const first = await ctx.setWait('chores/a', {
     when: { on: 'post.arrived', match: { box: 'red', sender: 'wren' } },
   });
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
 
   ctx.host.clock.advance(60_000);
 
@@ -475,7 +479,7 @@ test('it keeps the wait for the same match, whatever the order of its fields, an
         windowMinutes: 3,
         until: 600_000,
         setAtMs: 0,
-        lastWakeAtMs: null,
+        lastWakeAtMs: 0,
         canFire: true,
         broken: null,
       },
@@ -886,4 +890,48 @@ test('it erases what a wait delivered from a box that is forgotten, and wakes no
   const delivered = await ctx.host.readKindPayloads('threads.delivered');
 
   expect({ unread, delivered }).toMatchObject({ unread: 0, delivered: [{ kind: 'erased' }] });
+});
+
+test.each([
+  ['may have come before the end', 299_999, 1],
+  ['came at the end or after', 300_000, 0],
+])('it counts a letter with no exact time that %s', async (_case, takenFromMs, count) => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} }, until: 300_000 });
+
+  ctx.host.clock.advance(1_200_000);
+
+  await ctx.takeIn({
+    box: 'red',
+    sender: 'wren',
+    subject: 'beans',
+    takenFromMs,
+    takenAtMs: 300_999,
+  });
+
+  const unread = await ctx.readUnread('chores/a');
+
+  expect(unread).toBe(count);
+});
+
+test('it ends a forgotten wait and its timer as the forget lands, in a pause of nixie too', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'red' } } });
+  await ctx.act('kernel.pause', {});
+
+  await waitForQuiet();
+
+  const before = await ctx.listTimers();
+
+  await ctx.forgetBox('red');
+
+  await waitForQuiet();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
 });

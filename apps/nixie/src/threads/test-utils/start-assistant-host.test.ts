@@ -735,7 +735,7 @@ test('it gives a thread none of the three tools while the table has no row of th
   expect(names).toStrictEqual(['time_now', 'turn_end_silently']);
 });
 
-test('it keeps a one-off task open until what it waits for has come', async () => {
+test('it tells the model by the short ID that its wait missed the one thing it waited for', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -743,31 +743,23 @@ test('it keeps a one-off task open until what it waits for has come', async () =
       toolUses: [
         {
           name: 'threads_wait',
-          input: { when: { on: 'time.at', match: { at: '2027-03-02T20:00' } } },
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
         },
       ],
     },
-    { text: 'Not yet.' },
-    { text: 'The bread is out.' },
-    { text: 'Good.' },
+    { text: 'I will look then.' },
+    { text: 'I missed it.' },
   );
 
-  await ctx.act('tasks.create', { name: 'Bread', brief: 'Take the bread out at eight.' });
+  await ctx.post({ text: 'Look at the oven at seven.' });
 
-  const before = await ctx.act('tasks.list', { include: 'all' });
+  ctx.columns.set('conversation', ['threads.wait']);
 
-  await ctx.pass(2 * 3_600_000);
+  await ctx.pass(3_600_000);
 
-  const after = await ctx.act('tasks.list', { include: 'all' });
+  const last = ctx.readLastInput();
 
-  const task = z.object({ state: z.string() });
-  const listed = z.object({ tasks: z.array(task) });
-
-  expect({
-    before: listed.parse(before).tasks,
-    after: listed.parse(after).tasks,
-    requests: ctx.requests.length,
-  }).toStrictEqual({ before: [{ state: 'running' }], after: [{ state: 'done' }], requests: 4 });
+  expect(last).toMatch(/Your wait wai_\w+ for time\.at is in trouble, because the one thing/u);
 });
 
 test('it keeps the waits of an ongoing task on a repeat after its first run ends, and still starts it each day', async () => {
