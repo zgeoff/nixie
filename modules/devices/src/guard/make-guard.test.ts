@@ -99,7 +99,14 @@ async function setupTest() {
     garden,
     net,
     sown,
-    signOutAll: () => testHost.capability().act('devices.sign-out-all', {}),
+    signOutAll: () =>
+      host.capability(helper, ['devices.sign-out-all']).act('devices.sign-out-all', {}),
+    signOutAllFrom: (sessionID: string) =>
+      host
+        .capability(owner, ['devices.sign-out-all'], {
+          cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+        })
+        .act('devices.sign-out-all', {}),
     asOwner: (sessionID: string) => actFor(owner, sessionID),
     asHelper: (sessionID: string) => actFor(helper, sessionID),
     enrol: async (deviceName: string): Promise<string> => {
@@ -157,6 +164,17 @@ test.each(['ask', 'deny'] as const)(
     expect(ended).toMatchObject({ kind: 'done', value: { ended: 1 } });
   },
 );
+
+test('it leaves a full sign-out that a device asks for to the policy', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+
+  ctx.garden.signOutRuling = 'deny';
+
+  const ended = await ctx.signOutAllFrom(laptop);
+
+  expect(ended.kind).toBe('denied');
+});
 
 test('it writes nothing for an action whose session was signed out while it prepared', async () => {
   const ctx = await setupTest();

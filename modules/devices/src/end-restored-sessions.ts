@@ -1,4 +1,5 @@
 import type { ActionResult } from '@heynixie/kernel';
+import { P, match } from 'ts-pattern';
 
 export interface RestoredHost {
   // The ID of the copy the store was restored from, until you resume nixie.
@@ -22,11 +23,30 @@ export async function endRestoredSessions(host: RestoredHost): Promise<EndedSess
 
   const signedOut = await host.signOutAll(`restored/${host.restoredFrom}`);
 
-  return signedOut.kind === 'done'
-    ? { kind: 'ended' }
-    : {
-        kind: 'refused',
-        reason: 'sessions',
-        detail: `the store was restored from a backup, and signing every device out ended ${signedOut.kind}, so a device you signed out since could still get in; start nixie again. If it refuses again, back the store up with nixie backup and restore that backup, which signs every device out afresh`,
-      };
+  return match(signedOut.kind)
+    .with('done', () => ({ kind: 'ended' as const }))
+    .with(
+      P.union(
+        'refused',
+        'denied',
+        'rejected',
+        'asked',
+        'withdrawn',
+        'expired',
+        'sending',
+        'sent',
+        'invalid',
+        'unreachable',
+        'revoked',
+        'failed',
+        'stopped',
+        'diverged',
+      ),
+      (kind) => ({
+        kind: 'refused' as const,
+        reason: 'sessions' as const,
+        detail: `the store was restored from a backup, and signing every device out ended ${kind}, so a device you signed out since could still get in; start nixie again. If it refuses again, back the store up with nixie backup and restore that backup, which signs every device out afresh`,
+      }),
+    )
+    .exhaustive();
 }

@@ -298,8 +298,9 @@ Taps:
 - The write that keeps a held answer makes the same checks, so an answer from a locked or ended
   session, or an ended window, is never held. Once held, it is judged on its passkey alone. If the
   passkey has ended, the card opens again.
-- The guard always allows `devices.sign-out-all`, whatever the rules say. After a restore the start
-  needs it before anyone can answer a card, and a store from an older release has no rule for it.
+- The guard always allows `devices.sign-out-all` from an actor that signs in with no device, such as
+  the host, whatever the rules say. After a restore the start needs it before anyone can answer a
+  card, and a store from an older release has no rule for it.
 - The guard leaves an attempt of an action already approved alone, so revoking a passkey stops no
   send on its way.
 - Nothing of the input of a challenge is stored, logged or put in an error.
