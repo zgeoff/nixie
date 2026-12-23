@@ -27,7 +27,7 @@ export async function writeIssuedCode(tx: WriteTx<DeviceScope>, draft: CodeDraft
       issuedBy: draft.issuedBy,
       actionDigest: draft.actionDigest,
       sessionKind: draft.sessionKind,
-      ...(draft.issuedOn === null ? {} : { issuedOn: draft.issuedOn }),
+      issuedOn: draft.issuedOn,
     },
   });
 

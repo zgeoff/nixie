@@ -112,7 +112,7 @@ export function createDevices(options: DevicesOptions): DevicesService {
         'devices.issue-code': buildIssueCode(kit, kinds),
         'devices.issue-operator-code': buildIssueOperatorCode(kit, kinds),
         'devices.enrol': buildEnrol(kit, kinds),
-        'devices.list': buildListSessions(kit, kinds),
+        'devices.list': buildListSessions(kit),
         'devices.rename': buildRename(kit),
         'devices.revoke': buildRevoke(kit, endParts),
         'devices.sign-out': buildSignOut(kit, endParts),

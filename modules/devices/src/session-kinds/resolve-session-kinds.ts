@@ -11,9 +11,8 @@ export interface SessionKinds {
   // The actor IDs of every kind.
   readonly actorIDs: ReadonlySet<string>;
 
-  // The kind of a stored session or code, where null is the first kind, or null for one that the
-  // distribution no longer has.
-  readonly findKind: (name: string | null) => SessionKind | null;
+  // The kind of a stored session or code, or null for one that the distribution no longer has.
+  readonly findKind: (name: string) => SessionKind | null;
 
   // The kind of a fixed token's digest, or null for a digest that the settings don't hold.
   readonly findFixedKind: (digest: string) => string | null;
@@ -57,7 +56,7 @@ export function resolveSessionKinds(
     first,
     byCode: [first.name, ...others.map((kind) => kind.name).filter((name) => !named.has(name))],
     actorIDs: new Set(options.sessionKinds.map((kind) => kind.actor.id)),
-    findKind: (name) => (name === null ? first : (kinds.get(name) ?? null)),
+    findKind: (name) => kinds.get(name) ?? null,
     findFixedKind: (digest) => fixed.get(digest) ?? null,
   };
 }

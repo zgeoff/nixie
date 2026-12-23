@@ -10,8 +10,8 @@ const storedCodeIssued = z.object({
   expiresAtMs: z.int(),
   issuedBy: text.nullable(),
   actionDigest: text.nullable(),
-  sessionKind: text.exactOptional(),
-  issuedOn: text.exactOptional(),
+  sessionKind: text,
+  issuedOn: text.nullable(),
 });
 
 const storedEnrolled = z.object({
@@ -20,8 +20,8 @@ const storedEnrolled = z.object({
   tokenDigest: text,
   actionDigest: text,
   inputDigest: text,
-  sessionKind: text.exactOptional(),
-  issuedOn: text.exactOptional(),
+  sessionKind: text,
+  issuedOn: text.nullable(),
 });
 
 const storedRenamed = z.object({ deviceName: text });
@@ -32,7 +32,7 @@ const storedEmpty = z.object({});
 const storedRevoked = z.object({
   revokedBy: text,
   actionDigest: text.nullable(),
-  how: z.enum(['signed-out', 'lapsed', 'restored']).exactOptional(),
+  how: z.enum(['signed-out', 'lapsed', 'restored']),
 });
 
 export type DeviceEvent =

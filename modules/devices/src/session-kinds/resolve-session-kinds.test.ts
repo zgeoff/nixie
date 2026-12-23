@@ -13,13 +13,13 @@ test('it lets a code sign in every kind but one that a fixed token names', () =>
 
   expect({
     byCode: kinds.byCode,
-    unnamed: kinds.findKind(null)?.name,
+    known: kinds.findKind('screen')?.name,
     unknown: kinds.findKind('kiosk'),
     fixed: kinds.findFixedKind('a'.repeat(64)),
     otherDigest: kinds.findFixedKind('b'.repeat(64)),
   }).toStrictEqual({
     byCode: ['app', 'screen'],
-    unnamed: 'app',
+    known: 'screen',
     unknown: null,
     fixed: 'reader',
     otherDigest: null,
