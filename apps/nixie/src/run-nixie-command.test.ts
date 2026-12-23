@@ -1983,6 +1983,8 @@ test("it names you, the installation's owner, as the signed-in actor", async () 
 
   expect(current).toStrictEqual({
     sessionID: device.sessionID,
+    sessionKind: 'app',
+    deviceName: expect.any(String),
     actor: { id: expect.any(String), label: 'you' },
   });
 });

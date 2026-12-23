@@ -70,7 +70,6 @@ const web = createHTTPTransport({
   signedIn, // the devices service
   live,
   openCapability: (caller) => openColumn(caller),
-  actor: actors.owner, // for session.current, until each kind of session has its own
   readHeadSeq: host.readHeadSeq, // for a feed's first event
   readCurrentPreviews, // what holds as a feed opens, such as the running turn
   finishSignIn: secrets.finishSignIn,
@@ -162,6 +161,8 @@ isNewAndDone(foundBefore, result); // → boolean, for settle() and for locks.ru
 
 ```ts
 session.current({}); // → { sessionID, sessionKind, deviceName, actor, lock }
+// …with a null deviceName when nixie can't read it
+session.signOut({}); // → { ended: ['laptop', 'kitchen screen'] }, as devices.sign-out answers
 session.askTap({ purpose }); // also { kind: 'unlock', lockNumber } and { kind: 'add-passkey' }
 session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why }
 session.beginPasskey({ by, endsOthers }); // → Begun, from devices
@@ -206,9 +207,10 @@ type WirePreview =
   neither post it nor open it.
 - A session lists and runs only what its kind's column holds.
 - A reader lists and runs only its own reads, and each is recorded as routine. It gets no feed,
-  upload, connection, sign-in, tap or `clientActionID`.
-- `session.enrol` refuses a browser whose cookie holds a live session of any kind but the first. An
-  ended session never stops it.
+  upload, connection, sign-in, tap or `clientActionID`: each answers `FORBIDDEN` with 403.
+- `session.enrol` answers `FORBIDDEN` to a reader, and to a browser whose cookie holds a live
+  session of any kind but the first. An ended session never stops it. The server asks
+  `sessions.checkCode` before it acts, so a code that can sign nobody in adds nothing to the log.
 - A new action whose session ended while it prepared is refused as it commits. Devices' guard does
   it. Signing a device out calls off nothing that it had already asked for.
 - A failed check of a session closes nothing and signs nobody out.

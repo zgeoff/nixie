@@ -30,6 +30,7 @@ import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
+import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
 
 export interface StartSettings extends NixieSettings {
@@ -148,6 +149,14 @@ async function openHost(
 
   const deps = { ...startDeps, mountedSecrets };
 
+  const readers = await readReaderTokens(settings.readerTokensPath, mountedSecrets);
+
+  if (readers.kind === 'refused') {
+    logRefusal(deps.log, readers);
+
+    return null;
+  }
+
   const outage = await readOutage(readAlivePath(settings.dataPath), deps.clock.now());
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
@@ -193,6 +202,7 @@ async function openHost(
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
     deniedRanges: settings.deniedRanges,
+    readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     onUpdate: makePreviewWriter(live),
     checks: [

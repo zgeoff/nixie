@@ -1,4 +1,4 @@
-import { devices } from '@heynixie/devices';
+import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
 import { createKernelPorts, defineCapabilities } from '@heynixie/kernel';
@@ -14,45 +14,54 @@ export interface SmallOptions extends HealthOptions {
 // The small distribution, from top to bottom. An install and a start both call it.
 export function buildSmall(actors: Actors, options: SmallOptions) {
   const ports = createKernelPorts();
-  const signedIn = devices();
+
+  const signedIn = createDevices({
+    sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
+  });
 
   const health = createHealth({
     checks: [...options.checks, createWorkCheck(ports.readStatus)],
     clock: options.clock,
   });
 
-  const features = [signedIn.feature, health.feature] as const;
+  const features = [health.feature] as const;
+  const services = [signedIn] as const;
 
   // One row for every operation installed. A missing or unknown row is a type error.
-  const capabilities = defineCapabilities<OperationsOf<typeof features>>(features)({
-    'devices.issue-code': ['you'],
-    'devices.list': ['you'],
-    'devices.revoke': ['you'],
-    'devices.sign-out': ['you'],
-    'devices.issue-operator-code': ['host'],
-    'devices.enrol': ['sign-in'],
-    'health.read': ['you'],
-    'kernel.activity': ['you'],
-    'kernel.actors': ['you'],
-    'kernel.answer': ['you'],
-    'kernel.forget': ['you'],
-    'kernel.mark-seen': ['you'],
-    'kernel.pause': ['you'],
-    'kernel.questions': ['you'],
-    'kernel.result': ['you'],
-    'kernel.resume': ['you'],
-    'kernel.status': ['you'],
+  const capabilities = defineCapabilities<OperationsOf<typeof features, typeof services>>(features)(
+    {
+      'devices.issue-code': ['you'],
+      'devices.list': ['you'],
+      'devices.rename': ['you'],
+      'devices.revoke': ['you'],
+      'devices.sign-out': ['you'],
+      'devices.issue-operator-code': ['host'],
+      'devices.sign-out-all': ['host'],
+      'devices.enrol': ['sign-in'],
+      'health.read': ['you'],
+      'kernel.activity': ['you'],
+      'kernel.actors': ['you'],
+      'kernel.answer': ['you'],
+      'kernel.forget': ['you'],
+      'kernel.mark-seen': ['you'],
+      'kernel.pause': ['you'],
+      'kernel.questions': ['you'],
+      'kernel.result': ['you'],
+      'kernel.resume': ['you'],
+      'kernel.status': ['you'],
 
-    // Only the asker takes a question back, and nobody here asks one.
-    'kernel.withdraw': [],
-  });
+      // Only the asker takes a question back, and nobody here asks one.
+      'kernel.withdraw': [],
+    },
+  );
 
   const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].id]);
 
-  const plan: HostPlan<typeof features> = {
+  const plan: HostPlan<typeof features, typeof services> = {
     features,
+    services,
     capabilities,
-    policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
+    policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
     whenUnknown: { read: 'fail', change: 'ask' },
 
     // No thread waits for a late result, and no secret is kept.

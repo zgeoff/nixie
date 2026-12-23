@@ -6,6 +6,7 @@ import type { PackageKind } from './types.ts';
 export const reservedKinds: Readonly<Record<string, PackageKind>> = {
   'apps/web': 'client',
   'modules/agent': 'core',
+  'modules/devices': 'core',
   'modules/events': 'core',
   'modules/files': 'core',
   'modules/http-surface': 'core',

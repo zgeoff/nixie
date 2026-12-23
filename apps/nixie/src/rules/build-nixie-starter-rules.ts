@@ -41,6 +41,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-sign-out',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['devices.sign-out-all'],
+      note: "Signing every device out never asks, because only nixie's own machine can ask for it, and nobody may be left to answer.",
+    },
+    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],

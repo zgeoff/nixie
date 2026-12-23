@@ -210,7 +210,12 @@ export interface BorrowedImpact {
   readonly answers: AnsweredAction | null;
 }
 
+export type CheckAgain = (ktx: KernelWriteTx) => Promise<void>;
+
 export interface OutsideAction {
+  // Asks the policy about this action again inside a write of its work, and throws when it no longer
+  // allows it, so that write changes nothing.
+  readonly checkAgain: CheckAgain;
   readonly presence: Presence | null;
   readonly id: ActionID;
   readonly actor: Actor;
@@ -510,7 +515,11 @@ export interface Questions {
     draft: QuestionDraft,
   ) => Promise<{ readonly questionID: QuestionID; readonly shortID: string }>;
   readonly claim: (ktx: KernelWriteTx, request: ClaimRequest) => Promise<Claim>;
-  readonly answer: (answerer: Answerer, answer: Answer) => Promise<AnswerResult>;
+  readonly answer: (
+    answerer: Answerer,
+    answer: Answer,
+    checkAgain: CheckAgain,
+  ) => Promise<AnswerResult>;
   readonly withdraw: (
     ktx: KernelWriteTx,
     by: WithdrawnBy,

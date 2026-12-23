@@ -55,6 +55,9 @@ export interface NixieHostDeps {
   // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
+
+  // The SHA-256 of each token that a dashboard or a probe reads with. Left out, nobody reads so.
+  readonly readerTokenDigests?: readonly string[];
 }
 
 export interface NixiePlanOptions {
@@ -86,9 +89,9 @@ export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures
 
 const POLICY_TIMEOUT_MS = 5000;
 
-// What the standard distribution is for the installation's actors: its features and services,
-// under the policy the rules build. Install, start and the one-time import each start a host from
-// it. Nothing here knows about installing.
+// What the standard distribution is for the installation's actors: its features and services, under
+// the policy the rules build, which a signed-out device never reaches. Install, start and the
+// one-time import each start a host from it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
   return assembleNixie(buildNixieFeatures(actors, toFeatureOptions(parts)));
 }
@@ -108,6 +111,7 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
+    readerTokenDigests: parts.readerTokenDigests ?? [],
     logExport: parts.logExport ?? null,
     log: parts.log,
     checks: parts.checks ?? [],
@@ -124,7 +128,7 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     features,
     services,
     capabilities: built.capabilities,
-    policy: built.ruling.policy,
+    policy: built.signedIn.guard(built.ruling.policy),
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
