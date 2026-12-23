@@ -19,8 +19,8 @@ export interface BackupRequest {
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The root key file that start reads, which the files' copy leaves out. A stopped backup's command
-  // may have none, and then refuses before it copies files.
+  // The root key file that start reads, which the files' copy leaves out. A backup with files refuses
+  // without one.
   readonly rootKeyPath: string | null;
 }
 
@@ -81,6 +81,26 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       kind: 'refused',
       reason: 'no-files-folder',
       detail: `NIXIE_FILES_DIR names ${request.filesDir}, which is not a folder; point NIXIE_FILES_DIR at the folder nixie start keeps its files in, then back up again`,
+    };
+  }
+
+  if (request.filesDir !== null && request.rootKeyPath === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key-path',
+      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
+  }
+
+  if (
+    request.filesDir !== null &&
+    request.rootKeyPath !== null &&
+    statSync(request.rootKeyPath, { throwIfNoEntry: false })?.isFile() !== true
+  ) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key',
+      detail: `NIXIE_ROOT_KEY_PATH names ${request.rootKeyPath}, where no file is, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
     };
   }
 

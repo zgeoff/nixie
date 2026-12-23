@@ -1,40 +1,45 @@
 import { existsSync, realpathSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
-import type { ExportFile, ExportFileAnswer, ExportRefusal } from '@heynixie/log-export';
-import type { readStoreNames, writeExportFile } from '@heynixie/store-sqlite';
+import { basename, dirname, join, resolve } from 'node:path';
 import { match } from 'ts-pattern';
+import { isInside } from '../backup/is-inside.ts';
+import { readStoreNames } from '../backup/read-store-names.ts';
+import { writeExportFile } from './write-export-file.ts';
+import type { ExportFileRequest, ExportFileResult } from './write-export-file.ts';
 
-export interface LogFilePlaces {
+export interface ExportPlaces {
   readonly dataPath: string;
 
   // The configured web folder, even while the listener is off.
   readonly webDir: string | null;
 }
 
-// What the store's adapter gives an export: the writer of its file, and the names of the store.
-export interface ExportAdapter {
-  readonly writeFile: typeof writeExportFile;
-  readonly readStoreNames: typeof readStoreNames;
+export interface ExportFileRefusal {
+  readonly reason: 'not-absolute' | 'path-exists' | 'no-parent' | 'path-reserved' | 'unwritable';
+  readonly detail: string;
 }
 
-// Makes the writer of the log's export for the store at dataPath, on the adapter's writer. It refuses
-// each path the adapter can't judge: a relative one, a name nixie keeps beside the store, and one in
-// the web folder, whose files nixie serves with no sign-in.
-export function makeLogFileWriter(
-  places: LogFilePlaces,
-  adapter: ExportAdapter,
-): (file: ExportFile) => Promise<ExportFileAnswer> {
+export type ExportWritten =
+  | Extract<ExportFileResult, { readonly kind: 'written' }>
+  | { readonly kind: 'refused'; readonly refusal: ExportFileRefusal };
+
+// Makes the writer of an export's file for the store at dataPath. It refuses a relative path, a name
+// nixie keeps beside the store, and one in the web folder, whose files nixie serves with no sign-in.
+// A test passes a stand-in for writeFile to see what reaches it.
+export function makeExportFileWriter(
+  places: ExportPlaces,
+  writeFile: (file: ExportFileRequest) => Promise<ExportFileResult> = writeExportFile,
+): (file: ExportFileRequest) => Promise<ExportWritten> {
   return async (file) => {
-    const refusal = readPathRefusal(file.path, places, adapter);
+    const refusal = readPathRefusal(file.path, places);
 
     if (refusal !== null) {
       return { kind: 'refused', refusal };
     }
 
-    const written = await adapter.writeFile(file);
+    const written = await writeFile(file);
 
     return match(written)
-      .returnType<ExportFileAnswer>()
+      .returnType<ExportWritten>()
       .with({ kind: 'written' }, (whole) => whole)
       .with({ kind: 'path-exists' }, (taken) => ({
         kind: 'refused',
@@ -51,11 +56,7 @@ export function makeLogFileWriter(
   };
 }
 
-function readPathRefusal(
-  path: string,
-  places: LogFilePlaces,
-  adapter: ExportAdapter,
-): ExportRefusal | null {
+function readPathRefusal(path: string, places: ExportPlaces): ExportFileRefusal | null {
   if (resolve(path) !== path) {
     return {
       reason: 'not-absolute',
@@ -82,7 +83,7 @@ function readPathRefusal(
     };
   }
 
-  if (isReservedPath(realPath, adapter.readStoreNames(places.dataPath))) {
+  if (isReservedPath(realPath, readStoreNames(places.dataPath))) {
     return {
       reason: 'path-reserved',
       detail: `${path} is a name nixie keeps for itself; name another file`,
@@ -90,10 +91,6 @@ function readPathRefusal(
   }
 
   return null;
-}
-
-function isInside(path: string, folder: string): boolean {
-  return path.startsWith(join(folder, sep));
 }
 
 // SQLite would read a file at the first three as its own part of the store. The store's writer lock is

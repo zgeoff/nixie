@@ -1,4 +1,3 @@
-import { mkdir } from 'node:fs/promises';
 import { createFolderStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
@@ -9,6 +8,7 @@ import { toErrorFields } from '@heynixie/logger';
 import {
   checkDataFile,
   createDiskCheck,
+  createFilesFolder,
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
@@ -64,18 +64,15 @@ export async function runNixieStart(
     return 1;
   }
 
-  // The backup job refuses a files folder that isn't there, since a missing mount looks the same.
-  if (settings.backup !== null && settings.filesDir !== null) {
-    const made = await toSettledResult(mkdir(settings.filesDir, { recursive: true, mode: 0o700 }));
+  const madeIssue =
+    settings.backup === null || settings.filesDir === null
+      ? null
+      : await createFilesFolder(settings.filesDir);
 
-    if (made.status === 'rejected') {
-      logRefusal(deps.log, {
-        reason: 'no-files-folder',
-        detail: `nixie can't make the folder ${settings.filesDir} that NIXIE_FILES_DIR names; set it to a folder that nixie can write`,
-      });
+  if (madeIssue !== null) {
+    logRefusal(deps.log, madeIssue);
 
-      return 1;
-    }
+    return 1;
   }
 
   const served = await serveStarting({
