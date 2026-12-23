@@ -1,8 +1,8 @@
 # Agent Guidelines
 
 This repo is nixie, a self-hosted personal assistant platform that works for one person.
-`docs/architecture/` describes what is built, `docs/design/` holds the designs for what isn't built
-yet, and `docs/decisions/` records the choices the user agreed.
+`docs/architecture/` describes what is built, and `docs/decisions/` records the choices the user
+agreed.
 
 ## Vision
 
@@ -26,20 +26,19 @@ Aim every design, build and review decision at these goals:
 Load the skill for the work before starting it, because this file repeats few of the rules a task
 needs.
 
-| Skill                    | Load before                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `engineering-principles` | designing, planning, building or reviewing a change                                |
-| `code-style`             | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy |
-| `project-code-style`     | the same, beside `code-style` — library-called names and tool descriptions         |
-| `testing`                | designing, writing, or reviewing tests                                             |
-| `project-testing`        | the same, beside `testing` — nixie's test commands and real-SQLite tests           |
-| `docs-writing`           | writing or editing any committed prose: `docs/`, READMEs, this file, skills        |
-| `project-docs-writing`   | the same, beside `docs-writing` — nixie's own prose rules                          |
-| `ci-design`              | adding or changing a workflow, a job or a step                                     |
-| `project-ci-design`      | the same, beside `ci-design` — nixie's test budget and required checks             |
-| `skill-writing`          | writing or editing a skill                                                         |
-| `cold-read`              | checking a skill you wrote or changed, before its PR                               |
-| `deslop`                 | editing the prose of a skill you wrote or changed, before its PR                   |
+| Skill                  | Load before                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `code-style`           | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy |
+| `project-code-style`   | the same, beside `code-style` — library-called names and tool descriptions         |
+| `testing`              | designing, writing, or reviewing tests                                             |
+| `project-testing`      | the same, beside `testing` — nixie's test commands and real-SQLite tests           |
+| `docs-writing`         | writing or editing any committed prose: `docs/`, READMEs, this file, skills        |
+| `project-docs-writing` | the same, beside `docs-writing` — nixie's own prose rules                          |
+| `ci-design`            | adding or changing a workflow, a job or a step                                     |
+| `project-ci-design`    | the same, beside `ci-design` — nixie's test budget and required checks             |
+| `skill-writing`        | writing or editing a skill                                                         |
+| `cold-read`            | checking a skill you wrote or changed, before its PR                               |
+| `deslop`               | editing the prose of a skill you wrote or changed, before its PR                   |
 
 When you write or edit a skill:
 
@@ -47,22 +46,6 @@ When you write or edit a skill:
    repo keeps no copy of them.
 2. Do every step in the "Check it" section of the `skill-writing` skill, then tick the Deslop and
    Cold read lines in the `## Checks` section of the PR template, each with the commit you checked.
-
-## Building from the designs
-
-Find the order and the status of the core buildout in its GitHub tracking issue, "Finish the v2
-core, then port the features". Before you build a step:
-
-1. Read the [design overview](docs/design/overview.md), then the step in the tracking issue.
-2. Read the design that the step links, and each contract that the design links.
-3. Read the architecture doc and the code of each package that the step changes.
-
-Check each design you write or change against the [vision](#vision) and the `engineering-principles`
-skill, and say in the pull request what the check found.
-
-When a contract in a design turns out wrong, fix the design first, in the same PR. When you have
-built a design, move what a reader still needs into `docs/architecture/`, delete the design, and
-delete the "Not built yet" line of each decision record that it settles.
 
 ## Repo structure
 
@@ -110,18 +93,13 @@ Boundaries:
 ## Working here
 
 - **Choices that need the user.** The user decides architecture, framework, library and technology
-  choices, and anything about how nixie feels to use. Bring each such choice to the user with its
-  options, a recommendation and the trade-off. Write a decision record only for what the user
-  agreed. Run spikes, close questions that evidence or an existing decision settles, and set
+  choices, naming, and anything about how nixie feels to use. Bring each such choice to the user
+  with its options, a recommendation and the trade-off. Write a decision record only for what the
+  user agreed. Run spikes, close questions that evidence or an existing decision settles, and set
   configurable defaults for tuning values without asking.
-- **Names.** Choose names yourself and go on. The user reads every public name once, at the end of
-  the core.
-- **Agent instructions.** The user signs off every change to this file and to a skill before it
-  merges. Write the change, and say in the pull request's first line that it needs their yes.
 - **Repo-sync PRs.** A sync PR that repo-sync opens merges without asking, once CI is green.
-- **Plans.** Keep the order and the status of the core buildout in its tracking issue alone, and
-  what each step builds in its design. Put a plan for any other work in its Linear issue or its PR,
-  never in `docs/`.
+- **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.
+  Keep planned work, open choices and later stages in the nixie project in Linear.
 
 ## Database
 

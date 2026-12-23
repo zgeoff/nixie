@@ -1,9 +1,9 @@
 ---
 name: project-docs-writing
 description:
-  "nixie's departure from docs-writing (where planned work and open questions live) and nixie's own
-  wording rules: what to call the person nixie works for, and 'run' as a noun. Load it beside
-  docs-writing before you write, edit or review prose in nixie."
+  "nixie's departure from docs-writing (a doc links the Linear issue for planned work or an open
+  choice) and nixie's own wording rules: what to call the person nixie works for, and 'run' as a
+  noun. Load it beside docs-writing before you write, edit or review prose in nixie."
 metadata:
   kind: rule-set
 ---
@@ -12,12 +12,10 @@ metadata:
 
 ## Departures
 
-- Write planned work and its open questions in the design in `docs/design/` that covers them. Keep
-  the order and the status of the core buildout in the GitHub tracking issue that
-  [the agent guidelines](../../../AGENTS.md#building-from-the-designs) name. When no design covers
-  planned work, keep its open questions in its Linear issue, and link the issue from the doc. The
-  "Describe the system as it is now" rule of the `docs-writing` skill leaves tracker links out of
-  docs. nixie allows this one, so each open question has one copy.
+- When a doc mentions planned work or an open question, link its Linear issue in the nixie project,
+  and keep the question in the issue. The "Describe the system as it is now" rule of the
+  `docs-writing` skill leaves tracker links out of docs. nixie keeps planned work and open choices
+  in Linear, so a doc links each open question in place of keeping a second copy.
 
 ## The person nixie works for
 

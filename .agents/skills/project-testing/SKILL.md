@@ -15,8 +15,7 @@ metadata:
 
 ## References
 
-- [The e2e lane](./references/e2e-lane.md): a whole journey of a user, or a test that only the real
-  nixie can prove.
+- [The e2e lane](./references/e2e-lane.md): a test that only the real nixie can prove.
 - [Web screens](./references/web-screens.md): a screen test, or a new preload.
 - [Workers that wake on a commit](./references/workers-that-wake.md): read it before you test a
   worker or what wakes it, or change what wakes one.
@@ -45,11 +44,9 @@ metadata:
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
-- Put a whole journey of a user, a test that must kill nixie, or one that only the real nixie can
-  prove, in `apps/nixie/e2e/`. Write any other test that starts a whole nixie in the test's own
-  process as a unit test, unless it needs Docker, Chrome or impd.
-- Write the test even when `bun verify` has checked the same thing. A verify report shows that an
-  agent used the change once, and it never replaces a test.
+- Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
+  Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
+  Docker, Chrome or impd.
 - Before you push, run each e2e, docker and browser file your change reaches, by name. No pull
   request runs them, so yours stays green when you break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
