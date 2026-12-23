@@ -1111,3 +1111,27 @@ test('it tries again when nixie stopped before it began to post, or while it was
     expect(page.readStates()).toStrictEqual([]);
   });
 });
+
+test('it tries again when a post stays open with no answer', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  // nixie answers every request from now on, and only the first stays open
+  ctx.stub.release('conversation.post');
+
+  await waitFor(
+    () => {
+      ctx.timer.advance(60_000);
+
+      expect(page.readStates()).not.toStrictEqual([['Water the ferns.', 'sending']]);
+    },
+    { timeoutMs: 2000 },
+  );
+});
