@@ -13,7 +13,7 @@ export interface MemoryKill {
   readonly kills: number;
 }
 
-export interface WatchedSandbox {
+interface WatchedSandbox {
   readonly id: string;
   readonly kind: string;
   readonly guest: Pick<Guest, 'readMemoryKills'>;
