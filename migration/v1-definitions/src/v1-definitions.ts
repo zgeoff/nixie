@@ -1,8 +1,10 @@
-import type { EventEnvelope, EventLog } from '@heynixie/events';
+import { UnreadableEventError } from '@heynixie/events';
+import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from '@heynixie/skills';
-import { buildSkillVersion } from '@heynixie/skills/import';
+import { buildSkillVersion, parseSkillBody } from '@heynixie/skills/import';
+import type { SkillBody } from '@heynixie/skills/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
   ConversionReport,
@@ -12,7 +14,6 @@ import type {
   StagedStore,
   V1Source,
 } from '@heynixie/v1-import/extension';
-import { isRecord } from '@zgeoff/std';
 import { DEFINITIONS_TABLES, collectDefinitionsPlan } from './collect-definitions-plan.ts';
 import { collectSkillMismatches } from './collect-skill-mismatches.ts';
 import type { StagedSkillRow } from './collect-skill-mismatches.ts';
@@ -245,27 +246,30 @@ async function readStagedSkill(
   const bodyEvent = events.findLast((envelope) => /-(?:written|edited)$/u.test(envelope.kind));
   const flagEvent = events.findLast((envelope) => /-(?:retired|restored)$/u.test(envelope.kind));
   const read = bodyEvent === undefined ? null : await log.readPayload(tx, bodyEvent.eventID);
-  const body = read?.kind === 'present' ? read.payload['body'] : null;
-  const name = isRecord(body) ? body['name'] : null;
-  const files = isRecord(body) ? body['files'] : null;
 
-  const checked =
-    typeof name === 'string' &&
-    isRecord(files) &&
-    Object.values(files).every((text) => typeof text === 'string')
-      ? buildSkillVersion(
-          name,
-          Object.fromEntries(
-            Object.entries(files).flatMap(([path, text]) =>
-              typeof text === 'string' ? [[path, text]] : [],
-            ),
-          ),
-        )
+  const body =
+    bodyEvent !== undefined && read?.kind === 'present'
+      ? pickReadableBody(bodyEvent.kind, read.payload)
       : null;
 
+  const checked = body === null ? null : buildSkillVersion(body.name, body.files);
+
   return {
-    name: typeof name === 'string' ? name : `unreadable ${events[0]?.subject.id ?? ''}`,
+    name: body?.name ?? `unreadable ${events[0]?.subject.id ?? ''}`,
     version: checked?.kind === 'checked' ? checked.version : 'unreadable',
     state: flagEvent?.kind.endsWith('-retired') === true ? 'retired' : 'active',
   };
+}
+
+// Null for a body that skills can't read, which the check then reports as a mismatch.
+function pickReadableBody(eventKind: string, payload: JsonObject): SkillBody | null {
+  try {
+    return parseSkillBody(eventKind, payload);
+  } catch (error) {
+    if (error instanceof UnreadableEventError) {
+      return null;
+    }
+
+    throw error;
+  }
 }

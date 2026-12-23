@@ -28,8 +28,9 @@ function markValue(value: JsonValue): JsonValue {
   return isList(value) ? value.map((item) => markValue(item)) : markObject(value);
 }
 
+// A text that holds the word already stays whole, such as a file whose first line must keep its place.
 function markText(text: string): string {
-  return `${STORY_MARK} ${text} ${STORY_MARK}`;
+  return text.includes(STORY_MARK) ? text : `${STORY_MARK} ${text} ${STORY_MARK}`;
 }
 
 function isList(value: JsonValue): value is readonly JsonValue[] {
