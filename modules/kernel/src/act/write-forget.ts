@@ -30,7 +30,7 @@ export async function writeForget(
 
   const abandonedSends = await deps
     .parts()
-    .sends.abandonForForget(ktx, [...new Set([...forgotten, ...actionIDs, ...readers])]);
+    .sends.abandonForForget(ktx, [...new Set([...forgotten, ...actionIDs])], readers);
 
   let erasedResults = 0;
 

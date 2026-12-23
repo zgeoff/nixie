@@ -1,12 +1,21 @@
 import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
 
-// v1's schedule after a refusal that can clear: 30 s, then 4 times longer, at most 30 min. The 5th
-// refused attempt fails the send when nothing went out, and asks the owner otherwise.
+// The waits after a try that failed: 30 s, then 4 times longer, and 30 min from then on.
 export const retryDelaysMs: readonly number[] = [30_000, 120_000, 480_000, 1_800_000];
 
-// A probe that finds nothing is trusted only once this long has passed since the attempt started,
-// unless the send says how long its service takes.
+// How long after an attempt ended its probe starts, unless the send says how long its service takes.
 export const defaultSettlesWithinMs = 60_000;
+export const defaultTimeLimitMs = 60_000;
+
+// How long an attempt gets to wind up after its signal aborts, before nixie records it as unknown and
+// frees its lane.
+export const abortGraceMs = 5000;
+export const defaultTries = 5;
+export const defaultLaneSize = 4;
+export const tooLateReason = 'the time to send it had passed';
+
+// The soonest a service that is still working is asked again.
+export const soonestLookMs = 1000;
 
 // v1 brings the 3rd unknown outcome in a row to the owner.
 export const unknownStreakLimit = 3;
@@ -28,8 +37,6 @@ export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
   { choice: 'approve', label: 'Approve' },
   { choice: 'reject', label: 'Reject' },
 ];
-
-export const maxRunningSends = 8;
 
 // An operation sends at most once in an action, so every send holds the first place among its
 // action's sends.

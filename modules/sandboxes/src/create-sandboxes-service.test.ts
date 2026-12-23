@@ -489,3 +489,26 @@ test('it cleans up what an earlier nixie left only once the host is back', async
     },
   );
 });
+
+test('it refuses the next call of an attempt whose use of a shared sandbox ended, and serves the others', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+
+  const attempt = new AbortController();
+
+  const ended = await desk.open('desk-1', { signal: attempt.signal });
+  const other = await desk.open('desk-1');
+
+  attempt.abort();
+
+  const [refused] = await Promise.allSettled([ended.exec({ argv: ['pay'] })]);
+  const served = await other.exec({ argv: ['ls'] });
+
+  await other.close();
+
+  expect({
+    refused: refused.status === 'rejected' ? String(refused.reason) : 'served',
+    served: served.code,
+  }).toStrictEqual({ refused: 'Error: the use of this sandbox has ended', served: 0 });
+});

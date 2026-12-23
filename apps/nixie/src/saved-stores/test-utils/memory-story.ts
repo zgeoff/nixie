@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { HOUR_MS } from './constants.ts';
+import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 export const MEMORY_STORY: StoryPart = {
@@ -8,7 +8,7 @@ export const MEMORY_STORY: StoryPart = {
   write: async (nixie) => {
     const well = await writeItem(nixie, { text: 'The well freezes in January', subject: 'owner' });
 
-    const later = (await readCreatedAtMs(nixie, well)) + HOUR_MS;
+    const later = STORY_START_MS + HOUR_MS;
 
     const pump = await writeItem(nixie, {
       text: 'Wrap the pump before the first frost',
@@ -74,15 +74,4 @@ async function writeItem(nixie: StoryNixie, item: JsonObject): Promise<string> {
   const written = await nixie.act('memory.remember', item);
 
   return writtenItem.parse(written).itemID;
-}
-
-const recalledItem = z.object({ createdAtMs: z.number() });
-const recalledItems = z.object({ items: z.tuple([recalledItem]) });
-
-// The part reads the story's clock from the item it just wrote, because another part may have moved
-// the clock.
-async function readCreatedAtMs(nixie: StoryNixie, itemID: string): Promise<number> {
-  const recalled = await nixie.act('memory.recall', { items: [itemID] });
-
-  return recalledItems.parse(recalled).items[0].createdAtMs;
 }

@@ -156,6 +156,35 @@ test.each([
     },
   ],
   [
+    'a send that got no answer and may have gone',
+    {
+      ...buildLateResult('sent'),
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    },
+    {
+      status: 'unknown',
+      failure: { sentence: 'it did not run to completion' },
+      detail: 'it got no answer',
+      showsResult: false,
+      mayHaveGone: true,
+    },
+  ],
+  [
+    'a send whose time had passed',
+    {
+      ...buildLateResult('sent'),
+      outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+    },
+    {
+      status: 'failed',
+      failure: {
+        sentence: 'the time to send it had passed, so it was not sent',
+        reason: 'too_late',
+      },
+      showsResult: false,
+    },
+  ],
+  [
     'a send the owner dropped after it may have gone',
     {
       ...buildLateResult('sent'),
