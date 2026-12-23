@@ -1,11 +1,12 @@
 import { parse } from 'tldts';
 import { z } from 'zod';
 
-// A wss site takes sockets alone, and an https site takes requests and sockets.
+// A wss site takes sockets alone, and an https site takes requests and sockets. A plain one is for a
+// machine at home, and the network says at each request whether a secret may go there.
 const origin = z
   .string()
   .refine(
-    (text) => /^(?:https|wss):\/\//u.test(text) && URL.parse(text)?.origin === text,
+    (text) => /^(?:https?|wss?):\/\//u.test(text) && URL.parse(text)?.origin === text,
     'write a site as https://host or wss://host, with nothing after',
   );
 
@@ -47,4 +48,10 @@ export const bindingSchema = z
   .refine(
     (binding) => binding.origins.length > 0 || (binding.hostSuffixes ?? []).length > 0,
     'name a site the secret may go to',
+  )
+  .refine(
+    (binding) =>
+      binding.placement.kind !== 'typed' ||
+      binding.origins.every((site) => /^(?:https|wss):/u.test(site)),
+    'a secret that is typed goes only to a page at https://host',
   );

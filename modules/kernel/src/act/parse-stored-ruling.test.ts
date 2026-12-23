@@ -8,6 +8,8 @@ test('it reads what a ruling keeps', () => {
   expect(ruling).toStrictEqual(payload);
 });
 
-test('it gives null for a ruling with no reason', () => {
-  expect(parseStoredRuling({ kind: 'present', payload: { contacts: 'any' } })).toBeNull();
+test('it gives null for a ruling that lists no places', () => {
+  expect(
+    parseStoredRuling({ kind: 'present', payload: { text: 'a rule', credits: [] } }),
+  ).toBeNull();
 });

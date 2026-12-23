@@ -1,8 +1,10 @@
-import { DISCARDS_KEY, MESSAGE_PREFIX } from './constants.ts';
+import { isRecord } from '@zgeoff/std';
+import { DISCARDS_KEY, MESSAGE_PREFIX, POSTED_KEY } from './constants.ts';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
-import type { TabStorage, UnsentMessage } from './types.ts';
+import type { TabStorage, UnsentMessage, UnsentPost } from './types.ts';
 
 const keptDiscards = 500;
+const keptPosts = 20;
 
 export interface UnsentStore {
   // every message that waits, in the order you wrote them
@@ -21,6 +23,12 @@ export interface UnsentStore {
   // Removes the message, and tells every tab never to send it.
   readonly discard: (clientActionID: string) => void;
   readonly isStored: (clientActionID: string) => boolean;
+
+  // Removes a message that nixie posted, and tells every tab what it became.
+  readonly settle: (clientActionID: string, post: UnsentPost) => void;
+
+  // what a message became that any tab posted lately, or null
+  readonly readPost: (clientActionID: string) => UnsentPost | null;
 }
 
 // The unsent messages of this browser. Each has a key of its own, so two tabs that write at once
@@ -97,6 +105,21 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
       remove(clientActionID);
     },
     isStored: (clientActionID) => !held.has(clientActionID),
+    settle: (clientActionID, post) => {
+      const posts = [...readPosts(storage), { clientActionID, ...post }].slice(-keptPosts);
+
+      // before the message goes, so no tab finds it gone without word
+      storage.write(POSTED_KEY, JSON.stringify(posts));
+
+      remove(clientActionID);
+    },
+    readPost: (clientActionID) => {
+      const post = readPosts(storage).find((kept) => kept['clientActionID'] === clientActionID);
+
+      return post === undefined
+        ? null
+        : { value: post['value'], isEarlier: post['isEarlier'] === true };
+    },
   };
 }
 
@@ -105,6 +128,16 @@ function readDiscards(storage: TabStorage): readonly string[] {
     const listed: unknown = JSON.parse(storage.read(DISCARDS_KEY) ?? '[]');
 
     return Array.isArray(listed) ? listed.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function readPosts(storage: TabStorage): readonly Record<string, unknown>[] {
+  try {
+    const listed: unknown = JSON.parse(storage.read(POSTED_KEY) ?? '[]');
+
+    return Array.isArray(listed) ? listed.filter((post) => isRecord(post)) : [];
   } catch {
     return [];
   }

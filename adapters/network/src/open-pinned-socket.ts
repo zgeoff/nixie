@@ -1,8 +1,11 @@
 import { isIP } from 'node:net';
-import { AddressRefusedError } from './address-refused-error.ts';
-import type { NetworkSocket, SocketRequest, Trust } from './types.ts';
+import { PlaceRefusedError } from '@heynixie/kernel';
+import type { NetworkSocket } from '@heynixie/kernel';
+import type { Trust } from './types.ts';
 
-export interface PinnedSocket extends SocketRequest {
+export interface PinnedSocket {
+  readonly headers: Headers;
+  readonly signal: AbortSignal;
   readonly target: URL;
   readonly host: string;
 
@@ -15,10 +18,18 @@ export interface PinnedSocket extends SocketRequest {
 // then fails the open, and never leaves it waiting.
 const handshakeLimitMs = 30_000;
 
+// What may wait to be read, in one message or in all, so a service that talks faster than the caller
+// listens can't fill nixie's memory.
+const UNREAD_MOST_BYTES = 16 * 1024 * 1024;
+const UNREAD_MOST_MESSAGES = 10_000;
+
 type Ending = { readonly error: unknown } | 'closed';
+
+type Message = string | Uint8Array;
 
 interface SocketState {
   ending: Ending | null;
+  unreadBytes: number;
   wake: () => void;
 }
 
@@ -39,9 +50,11 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
 
   const socket = new WebSocket(url.href, { headers, tls });
 
+  socket.binaryType = 'arraybuffer';
+
   const opened = Promise.withResolvers<undefined>();
-  const waiting: string[] = [];
-  const state: SocketState = { ending: null, wake: () => {} };
+  const waiting: Message[] = [];
+  const state: SocketState = { ending: null, unreadBytes: 0, wake: () => {} };
 
   const end = (ending: Ending): void => {
     state.ending ??= ending;
@@ -76,12 +89,24 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
   });
 
   socket.addEventListener('message', (event: MessageEvent<unknown>) => {
-    if (typeof event.data === 'string') {
-      waiting.push(event.data);
-      state.wake();
-    } else {
-      end({ error: new Error('the server sent a message that is no text') });
+    // What came after the end is dropped.
+    if (state.ending !== null) {
+      return;
     }
+
+    const message =
+      event.data instanceof ArrayBuffer ? new Uint8Array(event.data) : String(event.data);
+
+    state.unreadBytes += countBytes(message);
+
+    if (state.unreadBytes > UNREAD_MOST_BYTES || waiting.length >= UNREAD_MOST_MESSAGES) {
+      end({ error: new Error(`${pinned.target.host} sent more than nixie could read`) });
+
+      return;
+    }
+
+    waiting.push(message);
+    state.wake();
   });
 
   socket.addEventListener('error', (event) => {
@@ -96,16 +121,27 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
 
   await opened.promise;
 
-  return {
-    send: (text) => {
-      pinned.signal.throwIfAborted();
-      socket.send(text);
-    },
-    close: () => {
-      end('closed');
-    },
-    messages: readMessages(waiting, state),
+  const close = (): void => {
+    end('closed');
   };
+
+  return {
+    send: (data) => {
+      pinned.signal.throwIfAborted();
+      socket.send(data);
+    },
+    close,
+    messages: readMessages(waiting, state),
+    [Symbol.asyncDispose]: () => {
+      close();
+
+      return Promise.resolve();
+    },
+  };
+}
+
+function countBytes(message: Message): number {
+  return typeof message === 'string' ? Buffer.byteLength(message) : message.byteLength;
 }
 
 // Bun's WebSocket has no connect event, so the stage comes from its error message.
@@ -122,11 +158,15 @@ function toSocketError(pinned: PinnedSocket, event: Event): Error {
     return new Error(`the socket to ${pinned.target.host} failed: ${event.message}`);
   }
 
-  return new AddressRefusedError(`the connection to ${pinned.host} failed: ${cause}`);
+  return new PlaceRefusedError(
+    pinned.target.host,
+    `the connection to ${pinned.host} failed: ${cause}`,
+    { canClear: true },
+  );
 }
 
 // What came before the end is still read.
-async function* readMessages(waiting: string[], state: SocketState): AsyncGenerator<string> {
+async function* readMessages(waiting: Message[], state: SocketState): AsyncGenerator<Message> {
   while (true) {
     const next = waiting.shift();
     const ending = state.ending;
@@ -144,6 +184,7 @@ async function* readMessages(waiting: string[], state: SocketState): AsyncGenera
         state.wake = resolve;
       });
     } else {
+      state.unreadBytes -= countBytes(next);
       yield next;
     }
   }

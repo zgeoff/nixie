@@ -21,7 +21,12 @@ import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
-import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
+import {
+  openNodeFolder,
+  openRootKeyRing,
+  openSqliteStore,
+  openWriterLock,
+} from '@heynixie/store-sqlite';
 import {
   openBusyReader,
   readTableRows,
@@ -33,7 +38,6 @@ import { waitFor } from '@zgeoff/testing';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { openNodeFolder } from './files/open-node-folder.ts';
 import { requestHostBackup } from './host/request-host-backup.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
@@ -1507,6 +1511,21 @@ test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR nam
   });
 });
 
+test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  ctx.writeFilesFolder('shared/000000000041', { complete: '' });
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
+  });
+
+  expect({ code, files: ctx.readFiles('shared') }).toStrictEqual({ code: 0, files: ['job.lock'] });
+});
+
 test('it refuses a restore while nixie runs, and leaves the store to the running nixie', async () => {
   const ctx = setupTest();
 
@@ -1716,7 +1735,10 @@ test('it starts while nothing answers at the impd address, and logs that it reac
   const started = ctx.startUntilStopped(ctx.modelEnv);
 
   await waitFor(() => {
-    expect(ctx.readLog()).toContainEqual(expect.objectContaining({ worker: 'sandboxes.host' }));
+    expect(ctx.readLog()).toIncludeAllPartialMembers([
+      { worker: 'sandboxes.host' },
+      { event: 'health.part_unready', part: 'sandboxes' },
+    ]);
   });
 
   const code = await started.stop();
@@ -1729,7 +1751,7 @@ test('it starts while nothing answers at the impd address, and logs that it reac
       .toSorted(),
   }).toStrictEqual({
     code: 0,
-    events: ['kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
+    events: ['health.part_unready', 'kernel.worker_failed', 'nixie.running', 'nixie.stopped'],
   });
 });
 
@@ -1843,6 +1865,12 @@ test.each([
     { NIXIE_EGRESS_DENY: '10.0.0.0/8 Secret-Marker-91' },
     1,
     /^refused bad-setting: NIXIE_EGRESS_DENY must hold addresses or networks, such as 203\.0\.113\.4 or 10\.0\.0\.0\/8, split on commas or spaces$/u,
+  ],
+  [
+    'NIXIE_LOCAL_ORIGINS',
+    { NIXIE_LOCAL_ORIGINS: 'http://localhost:11434 Secret-Marker-91' },
+    1,
+    /^refused bad-setting: NIXIE_LOCAL_ORIGINS must hold origins, such as http:\/\/localhost:11434, split on commas or spaces$/u,
   ],
   [
     'NIXIE_OWNER_TOKEN_PATH',
@@ -2092,18 +2120,24 @@ test.each([
 
     await ctx.run(['install']);
 
-    const code = await ctx.run(['start'], { ...ctx.modelEnv, ...row.env }, model.ports);
-    const held = await model.readHeldImages();
+    // nixie starts before impd holds the images, so the stop waits until it does
+    const stopRequested = waitFor(async () => {
+      const held = await model.readHeldImages();
+
+      expect(held).toStrictEqual([...row.held]);
+    });
+
+    const env = { ...ctx.modelEnv, ...row.env };
+
+    const code = await ctx.run(['start'], env, { ...model.ports, stopRequested });
 
     expect({
       code,
       images: model.readImageAdds().join(' '),
-      held,
       lines: ctx.readLog(),
     }).toStrictEqual({
       code: 0,
       images: row.images,
-      held: [...row.held],
       lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     });
   },
@@ -2390,6 +2424,48 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'work', isReady: true },
       ],
     },
+  });
+});
+
+test('it names the sandboxes in its health when their host is away as nixie starts', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(ctx.modelEnv.NIXIE_MODEL_KEY_PATH, 'garden-model-key');
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'garden-impd-token');
+
+  // nothing listens at the impd address in these settings
+  await ctx.startRunning(ctx.modelEnv);
+
+  const report = await waitFor(async () => {
+    const printed: string[] = [];
+
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    const read: unknown = JSON.parse(printed.at(-1) ?? '');
+
+    expect(read).toHaveProperty('status', 'degraded');
+
+    return read;
+  });
+
+  expect(report).toStrictEqual({
+    status: 'degraded',
+    parts: [
+      { part: 'store', isReady: true },
+      { part: 'disk', isReady: true },
+      { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
+      { part: 'work', isReady: true },
+    ],
   });
 });
 

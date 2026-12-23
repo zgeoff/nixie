@@ -156,7 +156,7 @@ export function buildNixieAssistant(
         return Promise.resolve(null);
       }
 
-      return source.readIsHostReady()
+      return source.readHost().isReady
         ? readRoleModel(source, wired, role)
         : Promise.resolve({ waitsFor: { kind: 'sandbox-host' } });
     },

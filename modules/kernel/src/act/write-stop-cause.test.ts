@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 
 async function setupTest() {
@@ -63,12 +66,43 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
-  const chores = kit.feature({
-    operations: { 'chores.stop': stop, 'chores.water': water, 'chores.mow': mow },
+  // The shop is busy at each attempt, so the order waits for its next one.
+  const order = kit.operation({
+    description: 'Orders mulch.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'mulch-shop' }],
+      widensAccess: false,
+    }),
+    describe: () => ({ sentence: 'Order mulch.', fields: [] }),
+    apply: (tx) => tx.send({}),
+    send: {
+      intent: z.object({}),
+      retry: { kind: 'with-key', windowMs: 60_000 },
+      attempt: () => Promise.reject(new SendRefusedError('the shop is busy', { canClear: true })),
+      record: () => Promise.resolve(),
+    },
   });
+
+  const chores = kit.feature({
+    operations: {
+      'chores.stop': stop,
+      'chores.water': water,
+      'chores.mow': mow,
+      'chores.order': order,
+    },
+  });
+
+  // Once unset, the log keeps each settled action without its result.
+  const stored = { hasResults: true };
 
   const testHost = await startTestHost({
     features: [chores],
+    scrubPayload: (event) =>
+      event.kind === 'kernel.action-settled' && !stored.hasResults ? {} : event.payload,
     policy: (_wired, input) => {
       if (input.operation === 'chores.mow' && input.check.kind === 'new') {
         return Promise.resolve({ kind: 'ask', reason: { text: 'ask before mowing', credits: [] } });
@@ -83,6 +117,7 @@ async function setupTest() {
   return {
     ...testHost,
     prepares,
+    stored,
     release: () => {
       held.resolve(undefined);
     },
@@ -97,6 +132,40 @@ async function setupTest() {
 
         throw new Error('the port failed after the stop');
       }),
+    orderMulch: async (taskID: string) => {
+      const sent = await testHost
+        .capability(undefined, { cause: [{ type: 'chores.task', id: taskID }] })
+        .act('chores.order', {});
+
+      invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
+
+      await waitFor(async () => {
+        const row = await testHost.store.withReadTransaction((tx) =>
+          KERNEL_OWNER.toTables(tx)
+            .selectFrom('kernel_sends')
+            .select(['state', 'attempts'])
+            .where('action_id', '=', sent.actionID)
+            .executeTakeFirstOrThrow(),
+        );
+
+        expect(row).toStrictEqual({ state: 'queued', attempts: 1 });
+      });
+    },
+
+    // Damages the start of each action of the operation.
+    damageStarts: async (operation: string) => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('started_event_id')
+          .where('operation', '=', operation)
+          .execute(),
+      );
+
+      for (const row of rows) {
+        await seedDamagedClear(testHost.store, row.started_event_id);
+      }
+    },
     pause: () => owner.act('kernel.pause', {}),
     resume: () => owner.act('kernel.resume', {}),
     approveEach: async () => {
@@ -169,6 +238,41 @@ test('#stopCause withdraws the questions of the cause and counts its capabilitie
       sources: [],
     },
     open: 0,
+  });
+});
+
+test('#stopCause ends the question and the send of its cause alone when the records of every action are damaged', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inTask('task-1').act('chores.mow', { lawn: 'back' });
+  await ctx.inTask('task-2').act('chores.mow', { lawn: 'front' });
+  await ctx.orderMulch('task-1');
+  await ctx.orderMulch('task-2');
+  await ctx.damageStarts('chores.mow');
+  await ctx.damageStarts('chores.order');
+
+  const stopped = await ctx.stopInWrite('task-1');
+
+  expect(stopped).toStrictEqual({
+    withdrawnQuestions: 1,
+    abandonedSends: 1,
+    revokedCapabilities: 2,
+  });
+});
+
+test('#stopCause ends a send whose action holds a result of a shape nixie never wrote', async () => {
+  const ctx = await setupTest();
+
+  ctx.stored.hasResults = false;
+
+  await ctx.orderMulch('task-1');
+
+  const stopped = await ctx.stopInWrite('task-1');
+
+  expect(stopped).toStrictEqual({
+    withdrawnQuestions: 0,
+    abandonedSends: 1,
+    revokedCapabilities: 1,
   });
 });
 

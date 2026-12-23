@@ -49,7 +49,7 @@ export interface StagedFile {
 
 // Whoever asks: the context of a prepare or an attempt, or an apply's or a check's transaction.
 export interface FileAsker {
-  readonly action: ActionOrigin;
+  readonly action: Pick<ActionOrigin, 'actor' | 'cause'>;
 }
 
 export interface SaveOptions {
@@ -124,7 +124,7 @@ export interface GivenFiles {
 }
 
 export type FileGiver =
-  | { readonly kind: 'action'; readonly action: ActionOrigin }
+  | { readonly kind: 'action'; readonly action: Pick<ActionOrigin, 'actor' | 'cause'> }
   | { readonly kind: 'thread'; readonly threadID: string }
   | { readonly kind: 'feature'; readonly name: string };
 

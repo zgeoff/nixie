@@ -23,6 +23,7 @@ export function inProcessModelProvider(plan: ModelProviderPlan): ModelProvider {
     profile: plan.profile,
     readSecret: plan.readSecret,
     send: plan.send ?? ((url, init) => fetch(url, init)),
+    scrubReply: (reply) => reply,
   });
 
   return {

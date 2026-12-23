@@ -1,17 +1,18 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { Ruling, SealedSecret } from '@heynixie/kernel';
+import type { NetworkRequest, Ruling, SealedSecret } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
-import type { FetchInitWithSecret } from '../sealed/types.ts';
+import type { Unsealing } from '../sealed/types.ts';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { secrets } from '../service/secrets.ts';
-import type { Network } from '../use/types.ts';
 import { buildKeyring, buildPasswordSites } from './build-keyring.ts';
+import { buildPlainNetwork } from './build-plain-network.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
+import { openWorkWeb } from './open-work-web.ts';
 
 async function setupTest() {
   const browser = createStandInBrowser();
@@ -23,8 +24,8 @@ async function setupTest() {
 
   const replies = new Map<string, () => Promise<Response>>();
 
-  const network: Network = {
-    fetch: async (url, init) => {
+  const network = buildPlainNetwork({
+    send: async (url, init) => {
       const body = typeof init.body === 'string' ? init.body : '';
 
       sent.push({ url, auth: new Headers(init.headers).get('authorization') ?? '', body });
@@ -43,28 +44,39 @@ async function setupTest() {
 
       return reply ?? new Response('ok');
     },
-    connect: () => Promise.reject(new Error('the test opens no socket')),
-  };
+  });
 
-  const build = () => {
-    const service = secrets.create({ send: network.fetch, alsoKnown: new Set() });
-    const web = withSecrets(network, service.unsealing);
+  const create = () => {
+    const service = secrets.create({ alsoKnown: new Set() });
+
+    const web = openWorkWeb(withSecrets(network, service.unsealing), [
+      'https://shed.test',
+      'https://barn.test',
+      'https://pond.test',
+    ]);
 
     return {
-      keyring: buildKeyring(web.fetch),
+      keyring: buildKeyring(),
       service,
       web,
       fillPage: browser.takeSecrets(service.unsealing),
     };
   };
 
-  const first = build();
+  const first = create();
   const current = { parts: first };
+
+  // A restart keeps the host's options, so the network opens secrets with the service built last.
+  const unsealing: Pick<Unsealing, 'connect' | 'fetch'> = {
+    fetch: (...given) => current.parts.service.unsealing.fetch(...given),
+    connect: (...given) => current.parts.service.unsealing.connect(...given),
+  };
 
   const host = await startTestHost({
     features: [first.keyring.feature],
     services: [first.service],
     scrubText: (text) => current.parts.service.scrubText(text),
+    network: withSecrets(network, unsealing),
     policy: (_wired, input) => {
       const ruling: Ruling =
         input.impact.widensAccess &&
@@ -172,7 +184,7 @@ async function setupTest() {
       }),
     end: () => running.host.runWorker('secrets.remove-secrets'),
     restart: async () => {
-      current.parts = build();
+      current.parts = create();
 
       running.host = await running.host.restart(
         [current.parts.keyring.feature],
@@ -523,9 +535,9 @@ test('it gives a transport that drops the secret nothing to send, and the secret
   const secret = ctx.keyring.servers.seal(ref);
 
   // A transport that never heard of sealed secrets passes everything on as it got it.
-  const reached: FetchInitWithSecret[] = [];
+  const reached: NetworkRequest[] = [];
 
-  const forgetful = (init: FetchInitWithSecret) => {
+  const forgetful = (init: NetworkRequest) => {
     reached.push(init);
 
     return new Request('https://shed.test/mcp/call', { method: 'POST', ...init });
@@ -579,12 +591,8 @@ test('it opens no sealed secret that another secrets service made, nor a copy of
   const ctx = await setupTest();
   const ref = await ctx.addServer('shed');
 
-  const other = secrets.create({
-    send: () => Promise.reject(new Error('nothing to send')),
-    alsoKnown: new Set(),
-  });
-
-  const otherKeyring = buildKeyring(withSecrets(ctx.web, other.unsealing).fetch);
+  const other = secrets.create({ alsoKnown: new Set() });
+  const otherKeyring = buildKeyring();
 
   const otherHost = await startTestHost({
     features: [otherKeyring.feature],

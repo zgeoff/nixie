@@ -9,6 +9,7 @@ import {
   ACTION_SETTLED,
   ACTION_STARTED,
 } from './constants.ts';
+import { STORED_CREDITS } from './stored-credits.ts';
 
 const startedPayload = z.object({
   input: z.unknown(),
@@ -17,20 +18,12 @@ const startedPayload = z.object({
 
 const editedPayload = z.object({ input: z.unknown() });
 
-const credit = z.object({
-  item: z.object({ type: z.string(), id: z.string() }),
-  version: z.number(),
-});
-
-const foundPlace = z.object({ kind: z.string(), id: z.string() });
-
-// Only the ruling of a place that an attempt found keeps a destination. One that can't be read is null,
-// so the ruling still counts as one of a found place.
+// Only the ruling of a place that an attempt found keeps a destination.
 const ruledPayload = z.object({
   text: z.string(),
-  credits: z.array(credit),
+  credits: STORED_CREDITS,
   contacts: STORED_CONTACTS,
-  destination: z.union([foundPlace, z.unknown().transform(() => null)]).optional(),
+  destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
 });
 
 const summaryField = z.object({ label: z.string(), value: z.string() });

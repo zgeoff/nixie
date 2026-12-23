@@ -28,7 +28,12 @@ test('it returns what the probe found', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -57,7 +62,12 @@ test('it cannot tell for a send with no probe', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
@@ -87,7 +97,12 @@ test('it cannot tell when the probe throws', async () => {
     send,
     { to: 'garden' },
     {
-      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      action: {
+        actor: { id: 'owner', label: 'you' },
+        cause: [],
+        onlyUses: [],
+        holds: () => false,
+      },
       key: 'k-1',
       attempt: 1,
       times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },

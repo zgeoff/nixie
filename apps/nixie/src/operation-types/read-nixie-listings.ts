@@ -37,7 +37,14 @@ export async function readNixieListings(): Promise<readonly WireListing[]> {
 
     invariant(started.kind === 'started', () => `no start: ${JSON.stringify(started)}`);
 
-    const listings = started.nixie.you.list().map((listing) => toWireListing(listing));
+    const nixie = started.nixie;
+
+    // Each operation, one that a tool list would hide included, because a page may ask for it.
+    const listings = nixie.you.reach.flatMap((name) => {
+      const listing = nixie.you.findListing(name);
+
+      return listing === null ? [] : [toWireListing(listing)];
+    });
 
     await started.nixie.stop({ graceMs: 0 });
 

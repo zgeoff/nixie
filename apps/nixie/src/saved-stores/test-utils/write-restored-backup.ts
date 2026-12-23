@@ -1,14 +1,6 @@
-import { renameSync } from 'node:fs';
-import {
-  COPY_FILES,
-  openSqliteStore,
-  openWriterLock,
-  restoreStoreCopy,
-  writeStoreCopy,
-} from '@heynixie/store-sqlite';
+import { restoreBackup } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { runRestore } from '../../backup/run-restore.ts';
-import { writeMissingFiles } from '../../backup/write-missing-files.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import type { BackupPlace } from './write-story-backup.ts';
 
@@ -20,6 +12,8 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     from: place.folder,
     dataPath: place.dataPath,
     filesDir: null,
+    backupDir: null,
+    rootKeyPath: null,
     isConfirmed: true,
     print: (line) => {
       lines.push(line);
@@ -27,13 +21,7 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     log: place.log,
     clock: place.clock,
     ids: systemIDs,
-    openLock: openWriterLock,
-    openStore: openSqliteStore,
-    writeCopy: writeStoreCopy,
-    restoreCopy: restoreStoreCopy,
-    copyFiles: COPY_FILES,
-    writeMissingFiles,
-    moveStore: renameSync,
+    restore: restoreBackup,
   });
 
   invariant(exitCode === 0, () => `not restored: ${lines.join('; ')}`);

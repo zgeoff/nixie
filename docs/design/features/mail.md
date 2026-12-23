@@ -220,6 +220,6 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - [Cards and answers](../core/cards-and-answers.md): the asker reads what you changed on a card.
 - [Rules](../core/rules.md): `placeLists`, which the [places feature](places.md) also fills.
 - [Secrets](../core/secrets.md): the token, bound to one origin.
-- [Built services](../core/built-services.md) and [files](../core/files.md): search, the sandbox for
-  HTML, and attachments.
+- [Search](../../architecture/search.md), [sandboxes](../../architecture/sandboxes.md) and
+  [files](../core/files.md): search, the sandbox for HTML, and attachments.
 - [Events and forgetting](../core/events-and-forgetting.md): what a forgotten mail takes with it.

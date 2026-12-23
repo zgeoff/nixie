@@ -45,6 +45,9 @@ export const field = {
   // Text nixie did not write, such as a program's output; a surface fences it before a model reads it.
   outsideText: () => z.string().meta({ field: 'outside-text' }),
 
+  // Text a model wrote, such as a reminder's note, which a surface tells apart from the user's words.
+  modelText: () => z.string().meta({ field: 'model-text' }),
+
   // A stored file, held by its ID and never by its bytes. isShown marks a picture the model sees at
   // once. The kernel holds no file, so nothing here enforces the types or the size.
   file: (rule: FileRule = {}) =>

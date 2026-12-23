@@ -45,22 +45,24 @@ test('it says impd is down when nothing listens at its address', async () => {
   expect(opened).toStrictEqual({ kind: 'down', reason: expect.stringContaining('ECONNREFUSED') });
 });
 
-test.each([
-  { title: 'the first call', procedure: 'system/info', reason: 'Service Unavailable' },
-  { title: 'the read of its images', procedure: 'images/list', reason: 'Service Unavailable' },
-  {
-    title: 'an image add',
-    procedure: 'images/add',
-    reason: `impd did not add the image nixie-guest from example.test/guest@sha256:${'a'.repeat(64)}: Service Unavailable`,
-  },
-])('it says impd is down when impd answers $title with a 503', async (row) => {
+test('it says impd is down when impd answers with a 503', async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail(row.procedure, { status: 503, body: {} });
+  ctx.impd.fail('system/info', { status: 503, body: {} });
 
   const opened = await openImpRuntime({ port: ctx.port, images: [ctx.image] });
 
-  expect(opened).toStrictEqual({ kind: 'down', reason: row.reason });
+  expect(opened).toStrictEqual({ kind: 'down', reason: 'Service Unavailable' });
+});
+
+test('it opens on an impd that would refuse an image', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('images/add', { code: 'BAD_REQUEST', status: 400, message: 'manifest unknown' });
+
+  const opened = await openImpRuntime({ port: ctx.port, images: [ctx.image] });
+
+  expect(opened.kind).toBe('open');
 });
 
 test.each([
@@ -122,14 +124,17 @@ test('it refuses a token that impd refuses', async () => {
   await expect(openImpRuntime({ port, images: [] })).rejects.toThrow();
 });
 
-test('it refuses an image that impd refuses, naming its reference', async () => {
+test('it refuses an image with no digest, also while impd is down', async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail('images/add', { code: 'BAD_REQUEST', status: 400, message: 'manifest unknown' });
+  ctx.impd.fail('system/info', { status: 503, body: {} });
 
-  await expect(openImpRuntime({ port: ctx.port, images: [ctx.image] })).rejects.toThrow(
-    `impd did not add the image nixie-guest from ${ctx.image.ref}: manifest unknown`,
-  );
+  const opening = openImpRuntime({
+    port: ctx.port,
+    images: [{ name: 'nixie-guest', ref: 'example.test/guest:latest' }],
+  });
+
+  await expect(opening).rejects.toThrow('is not pinned by digest');
 });
 
 test('it refuses an impd that enforces no egress', async () => {

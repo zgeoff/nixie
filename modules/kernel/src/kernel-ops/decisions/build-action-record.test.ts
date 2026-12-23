@@ -102,9 +102,6 @@ test('it gives no sources for a result that named none', () => {
 });
 
 test.each([
-  ['queued', 'pending'],
-  ['waiting-answer', 'pending'],
-  ['attempting', 'pending'],
   ['unknown', 'unknown'],
   ['done', 'done'],
   ['failed', 'failed'],
@@ -119,6 +116,20 @@ test.each([
 
   expect(sends).toStrictEqual([{ sendID: 's-1', outcome, sources: [] }]);
 });
+
+test.each(['queued', 'waiting-answer', 'attempting', 'working'] as const)(
+  'it shows a %s send as pending, and says where it stands',
+  (state) => {
+    const facts = buildMockActionRecordFacts({
+      state: 'sending',
+      sends: [{ sendID: toTagged<SendID>('s-1'), state, mayHaveGone: false, tooLate: false }],
+    });
+
+    const sends: unknown = buildActionRecord(facts).sends;
+
+    expect(sends).toStrictEqual([{ sendID: 's-1', outcome: 'pending', state, sources: [] }]);
+  },
+);
 
 test('it says that an abandoned send may have gone when its outcome says so', () => {
   const facts = buildMockActionRecordFacts({
@@ -135,6 +146,8 @@ test('it says that an abandoned send may have gone when its outcome says so', ()
   ]);
 });
 
-test('it refuses an action that has not settled', () => {
-  expect(() => buildActionRecord(buildMockActionRecordFacts({ state: 'preparing' }))).toThrow();
+test('it shows an action that has not settled as preparing', () => {
+  const facts = buildMockActionRecordFacts({ state: 'preparing' });
+
+  expect(buildActionRecord(facts).result).toBe('preparing');
 });

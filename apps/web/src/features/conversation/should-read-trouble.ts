@@ -32,5 +32,8 @@ export function shouldReadTrouble(event: WireEvent, shown: TurnTrouble): boolean
     return pickField(event.clear, 'reason') === 'fresh';
   }
 
-  return (shown.hasFailedTurn || shown.failedSummaries > 0) && endingKinds.has(event.eventKind);
+  return (
+    (shown.failedTurnEventID !== null || shown.failedSummaries > 0) &&
+    endingKinds.has(event.eventKind)
+  );
 }

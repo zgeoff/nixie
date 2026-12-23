@@ -9,6 +9,7 @@ import type {
   KernelParts,
   OpenQuestions,
 } from '../kernel-parts.ts';
+import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
   ActionID,
@@ -79,11 +80,18 @@ export interface ReadActions {
   readonly drawnOn: readonly SubjectRef[];
 }
 
-export interface ActRequest {
+// Who asked for an action, and what that work may do and use.
+export interface ActionAsker {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
 
+  // The operations the work may ask for, as its capability names them. An entry may stand for what a
+  // feature brings.
+  readonly reach: readonly string[];
+}
+
+export interface ActRequest extends ActionAsker {
   // The stretch of work that asks, one subject of the cause, or null for work with no end.
   readonly run: SubjectRef | null;
   readonly operation: string;
@@ -153,4 +161,35 @@ export interface ActDeps {
   readonly context: KernelContext;
   readonly parts: KernelParts;
   readonly env: ActionsEnv;
+}
+
+// What the action's row holds, for work that a damaged record must not stop.
+export interface ActionFacts {
+  readonly operation: string;
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+  readonly once: string | null;
+}
+
+export interface ActionView {
+  readonly id: ActionID;
+  readonly shortID: string;
+  readonly operation: string;
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+
+  // The key the caller acted under, or null when it gave none.
+  readonly once: string | null;
+
+  // What the work that asked may use, so an approval is judged under the same limits.
+  readonly onlyUses: readonly UseLimit[];
+
+  // What the work that asked may ask for, kept while a card or a send leaves the action unfinished.
+  // Empty for one that kept none.
+  readonly reach: readonly string[];
+  readonly askedAtMs: number;
+  readonly startedSeq: number;
+  readonly input: ActionInput;
+  readonly state: KernelTables['kernel_actions']['state'];
+  readonly value: unknown;
 }

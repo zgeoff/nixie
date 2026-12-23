@@ -1,8 +1,7 @@
 import type { Clock, Log } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { writeStoreCopy } from '@heynixie/store-sqlite';
+import { writeBackup } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
-import { writeBackup } from '../../backup/write-backup.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 
 export interface BackupPlace {
@@ -21,7 +20,6 @@ export async function writeStoryBackup(store: Store, place: BackupPlace): Promis
     ids: systemIDs,
     filesDir: null,
     rootKeyPath: null,
-    writeCopy: writeStoreCopy,
   });
 
   invariant(written.kind === 'written', () => `not backed up: ${JSON.stringify(written)}`);

@@ -1171,7 +1171,9 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
 test('it marks each file a run reads, writes or sends as a file, and its output as outside text', async () => {
   const ctx = await setupTest();
 
-  const listings = ctx.conversation.list().filter((listing) => listing.operation !== 'shed.paint');
+  const listings = ctx.conversation.reach
+    .filter((name) => name !== 'shed.paint')
+    .flatMap((name) => ctx.conversation.findListing(name) ?? []);
 
   expect(
     listings.map((listing) => [listing.operation, listing.input, listing.output]),

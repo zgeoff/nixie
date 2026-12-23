@@ -9,8 +9,8 @@ import type { PlaceRecord } from '../decide/collect-kept-places.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readApprovedContacts } from './read-approved-contacts.ts';
 
-// The places a probe of the send may look at: those its attempts were allowed. An older nixie kept
-// none, so a probe of its send looks at none.
+// The places a probe of the send may look at: those its attempts were allowed. A ruling that
+// can't be read allows none.
 export async function readKeptPlaces(
   ktx: KernelReadTx,
   deps: SendsDeps,

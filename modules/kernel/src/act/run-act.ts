@@ -41,7 +41,10 @@ export async function runAct(
         : await readFoundAction(
             deps,
             flights,
-            { operation: request.operation, once: request.once },
+            {
+              key: { operation: request.operation, once: request.once },
+              askerID: request.actor.id,
+            },
             buildSignal(deps, request),
           );
 
@@ -177,7 +180,7 @@ async function runNew(
       : await deps.context.read((ktx) =>
           runCheck(deps, ktx.tx, {
             installed,
-            origin: { actor: request.actor, cause: request.cause },
+            asker: request,
             value: keyed.value,
           }),
         );
@@ -193,9 +196,7 @@ async function runNew(
   const judged = await deps.context.read((ktx) =>
     judgeAction(deps, ktx, deps.env.wired.wireRead(ktx.tx), {
       installed,
-      actor: request.actor,
-      cause: request.cause,
-      onlyUses: request.onlyUses,
+      asker: request,
       presence: request.presence,
       value: keyed.value,
       inputDigest: keyed.inputDigest,
@@ -239,8 +240,7 @@ async function runNew(
 
   const prepared = await runPrepare(deps, {
     installed,
-    actor: request.actor,
-    cause: request.cause,
+    asker: request,
     value: keyed.value,
     signal,
     isClaimed: false,
@@ -285,10 +285,8 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
     installed: action.installed,
     outside,
     value: action.value,
-    onlyUses: action.request.onlyUses,
+    asker: action.request,
     inputDigest: action.inputDigest,
-    actor: action.request.actor,
-    cause: action.request.cause,
     presence: action.request.presence,
     signal: action.signal,
   });

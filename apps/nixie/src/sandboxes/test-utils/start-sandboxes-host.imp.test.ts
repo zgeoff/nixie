@@ -73,7 +73,7 @@ function setupTest() {
       return ended.signal;
     },
 
-    // Starts again on the new image and opens the desk once the clean-up has run.
+    // Starts again on the new image, and opens the desk once one sandbox on it is left.
     resume: async () => {
       const ended = await runChild(['resume', 'imp', dataPath, nextImage]);
 
@@ -109,7 +109,7 @@ test.each([
 
     expect({ signal, end, images }).toStrictEqual({
       signal: 'SIGKILL',
-      end: { profile: 'signed in', notes: ['studio.desk ready'] },
+      end: { profile: 'signed in', notes: [`studio.desk ready ${ctx.nextImage}`] },
       images: [ctx.nextImage],
     });
   },

@@ -1,4 +1,4 @@
-import { isMatchingNode, pickTarget } from '@heynixie/files';
+import { isMatchingNode, pickTarget } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import type { FieldSlot, SchemaNode, ValuePath } from '../types.ts';
 

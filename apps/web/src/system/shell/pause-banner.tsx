@@ -37,10 +37,11 @@ const button = css({
 // while nixie runs, it offers the button that pauses it.
 export function PauseBanner(): ReactNode {
   const nixie = useNixieClient();
-  const pausePress = usePress('kernel.pause');
-  const resumePress = usePress('kernel.resume');
   const queryClient = useQueryClient();
   const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
+  const holds = status.data?.holds;
+  const pausePress = usePress('kernel.pause', holds);
+  const resumePress = usePress('kernel.resume', holds);
 
   const refresh = async (): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.status') });

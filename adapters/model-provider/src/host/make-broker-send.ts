@@ -8,6 +8,9 @@ export interface BrokerPlan {
   // Reads the credential at each request, so a rotated key file takes effect without a restart.
   readonly readSecret: () => Promise<string>;
   readonly send: SendRequest;
+
+  // Cuts the credential out of what the provider sends back, before the guest reads it.
+  readonly scrubReply: (reply: Response, secret: string, method: string) => Response;
 }
 
 // The host half of the credential: it sends only to the profile's base URL, never follows a
@@ -45,7 +48,9 @@ export function makeBrokerSend(plan: BrokerPlan): SendRequest {
 
     headers.set(header, value);
 
-    return send(url, { ...init, headers, redirect: 'manual' });
+    const reply = await send(url, { ...init, headers, redirect: 'manual' });
+
+    return plan.scrubReply(reply, secret, init.method ?? 'GET');
   };
 }
 

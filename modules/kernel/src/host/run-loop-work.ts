@@ -2,13 +2,17 @@ import { toErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
 import type { LoopSignals, LoopWake, RoundReports, WorkerLoop } from './start-worker-loops.ts';
 
-// Does one round of the loop's work and reports how it ended. Returns null for work that failed, once
-// the failure is reported.
+type RoundEnd =
+  | { readonly kind: 'ended'; readonly wake: LoopWake }
+  | { readonly kind: 'failed'; readonly error: unknown };
+
+// Does one round of the loop's work and reports how it ended. Returns the error of work that failed,
+// once the failure is reported.
 export async function runLoopWork(
   loop: Pick<WorkerLoop, 'name' | 'work'>,
   round: RoundReports & LoopSignals,
   atMs: number,
-): Promise<LoopWake | null> {
+): Promise<RoundEnd> {
   try {
     const ended = await loop.work(atMs, { closing: round.closing, signal: round.signal });
 
@@ -17,7 +21,7 @@ export async function runLoopWork(
       round.onSuccess(loop.name);
     }
 
-    return ended ?? { nextAtMs: null };
+    return { kind: 'ended', wake: ended ?? { nextAtMs: null } };
   } catch (error) {
     await round
       .onFailure({
@@ -27,6 +31,6 @@ export async function runLoopWork(
       })
       .catch(() => {});
 
-    return null;
+    return { kind: 'failed', error };
   }
 }

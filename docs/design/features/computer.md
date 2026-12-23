@@ -207,7 +207,13 @@ kit.worker({
 - **What the scan looks for.** The feature scans an opened address and typed text for known secrets
   and for the public shapes of keys. The browser's driver asks the proxy of its own account to scan
   each request of a page, for known secrets alone. The proxy answers for as long as the desktop is
-  awake, so this needs no open handle.
+  awake, so this needs no open handle. The driver sends it `POST /scan` with the `url`, `headers`
+  and `body` as JSON, and lets the request go only on a `200` whose `rule` is null. It blocks
+  WebSockets and service workers, which it can't scan.
+- **The desktop's proxy ports.** The browser's account uses the port `GUEST_TUNNEL_PORT`, and every
+  other account `GUEST_PROXY_PORT`. In the image, keep the other accounts from the first, as v1 did
+  with a network namespace for the terminal. Test that the terminal's account can't reach
+  `GUEST_TUNNEL_PORT`.
 - **What the assistant reads.** Page text and window titles are `field.outsideText()`.
 - **What the distribution sets.** `neverStanding` lists `computer.click` and `computer.fill`. A
   click or typing on the whole screen has effects of its own, so a card can offer a rule for its
@@ -215,8 +221,8 @@ kit.worker({
 
 ## The core designs it uses
 
-- [A sandbox's network](../core/sandbox-network.md): the public desktop, `open` for an attempt or an
-  action, and the browser's tunnel.
+- [A sandbox's network](../../architecture/sandbox-network.md): the public desktop, `open` for an
+  attempt or an action, and the browser's tunnel.
 - [Sends](../core/sends.md): the desktop's lane, `startBeforeMs` and `runsWhileHeld`.
 - [Outside access](../core/outside-access.md): `contacts` and `checkDestination`.
 - [Connections](../core/web-connections.md): the live view, which ends with your session.

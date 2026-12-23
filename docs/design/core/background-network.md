@@ -74,7 +74,8 @@ threads.runners.use({ slots: 2, reaches: (tx) => [{ origin: SPEECH }], runStep }
 const speech = await step.network.connect(SPEECH_URL, { secret });
 
 // The kernel's event for a place whose ruling is new or has changed. Origin, range and reason sealed.
-'kernel.reach-ruled': { work: string; ruling: 'allow' | 'ask' | 'deny' };
+// `credits` names the items that decided it, by ID and version.
+'kernel.reach-ruled': { work: string; ruling: 'allow' | 'ask' | 'deny'; credits?: Credit[] };
 
 interface Status {
   // …existing fields
@@ -83,6 +84,19 @@ interface Status {
 ```
 
 ```ts
+// What a service returns from its start. openNetwork takes no work that is missing here, unless it
+// names no place. Start refuses work that is the name or an effect of an operation.
+interface RunningService {
+  // …existing fields
+  works?: readonly string[]; // 'calls.step', 'secrets.renew'
+}
+
+// The kernel knows by this whether you did or approved the action in `coveredBy`.
+interface HostPlan {
+  // …existing fields
+  you: string; // your actor ID
+}
+
 // How a service opens the network for a feature that uses it. Worker rounds go through it too.
 interface ServiceContext {
   // …existing fields
@@ -90,6 +104,7 @@ interface ServiceContext {
     feature: string;
     work: string; // 'calls.step', 'secrets.renew'
     reaches: readonly Reach[];
+    runsWhileHeld?: boolean; // the work goes on while a restored store is held
     signal: AbortSignal;
   }) => Promise<{
     network: FeatureNetwork;
@@ -105,17 +120,22 @@ interface ServiceContext {
   refused place stops no other. The rules' `ask` is a refusal, unless `coveredBy` stands in for it.
 - `coveredBy` counts only for an action that you did or approved. The action belongs to the same
   feature, ended as done, named the same place, and hasn't been forgotten. The kernel knows which it
-  was. Where a rule alone allowed the action, the rules judge the place again each time. A renewal
-  passes the action that signed in, of the feature that holds the sign-in.
+  was, and looks again before each request. Where a rule alone allowed the action, the rules judge
+  the place again each time. A renewal passes the action that signed in, of the feature that holds
+  the sign-in.
 - A look adds no event, except when a place's ruling is new or has changed. When the rules can't
-  rule, the place is refused for that round and nothing is recorded.
+  rule, the place is refused for 60 seconds and nothing is recorded.
+- The event keeps a `copies` link to what a worker's `reaches` read, and to the action in
+  `coveredBy`. A forget of either erases the place from the event.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
   is no failure of the worker.
-- A ruling stands for 60 seconds. After that the kernel asks again before a new request, and once a
-  minute while a socket is open. A deny closes the socket.
+- A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
+  before each socket too, and once a minute while the socket is open. A deny closes the socket, and
+  so do rules that can't rule.
 - While a restored store is held, no round of a worker reaches anything. A runner with
   `runsWhileHeld` does, such as the conversation's or a call's, and so does a renewal that one of
-  its requests waits for.
+  its requests waits for. The service that opens their network passes `runsWhileHeld`, and the
+  kernel refuses every place of an opening without it.
 - A request of a round that gets no byte for 60 seconds is cut off.
 - Only a failure doubles `backOffMs`. The wait after a round that left due work is always `first`,
   and a success sets the wait back.
@@ -156,6 +176,10 @@ interface ServiceContext {
 
 ## Accepted risks
 
+- **The record of a ruling keeps a runner's place, sealed, after a forget of what the runner read it
+  from.** You would not notice. Only a worker's `reaches` is linked to what it read. A runner names
+  a fixed service, such as speech. One that reads its place from a record passes `coveredBy`, and a
+  forget of that action erases the place.
 - **A deny takes up to a minute to close an open socket.** Hanging up or stopping the work is at
   once.
 

@@ -1,4 +1,4 @@
-import type { WaysOut } from '@heynixie/network';
+import type { Network } from '@heynixie/network';
 import type { NixieCapabilities } from '../build-nixie-capabilities.ts';
 import {
   assembleNixieFeatures,
@@ -33,7 +33,7 @@ export interface TestNixiePlan {
   readonly add?: AddToNixie;
 
   // The way out in place of the real network.
-  readonly network?: WaysOut;
+  readonly network?: Network;
 }
 
 // Starts the standard distribution as nixie start does, with what the test adds to its plan.
@@ -69,7 +69,10 @@ export function buildTestNixie(
     options,
   );
 
-  return assembleNixie({ ...built, features: [...built.features, ...added.features] });
+  return assembleNixie(
+    { ...built, features: [...built.features, ...added.features] },
+    parts.network,
+  );
 }
 
 // The table with the added rows after its own, whichever way a caller reads it.

@@ -17,15 +17,6 @@ test.each([
   expect(read).toStrictEqual(stored);
 });
 
-test.each([['north'], [null], [[{ within: null }]]])(
-  'it names no place for an approved list of %j',
-  (contacts) => {
-    const read = parseQuestionPayload('kernel.question-answered', { contacts });
-
-    expect(read).toStrictEqual({ contacts: [] });
-  },
-);
-
 test('it drops a field it does not know', () => {
   const payload = parseQuestionPayload('kernel.question-put-off', { note: 'Later.', stale: true });
 
@@ -34,6 +25,8 @@ test('it drops a field it does not know', () => {
 
 test.each([
   ['kernel.question-raised', { descriptionJSON: 1 }, 'descriptionJSON'],
+  ['kernel.question-answered', { contacts: null }, 'contacts'],
+  ['kernel.question-answered', { contacts: [{ within: null }] }, 'contacts'],
   ['kernel.question-put-off', { note: null }, 'note'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
   expect(() => parseQuestionPayload(kind, stored)).toThrowWithMessage(

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { createFakeRuntime } from '../test-utils/index.ts';
-import { createRuntimeGate } from './create-runtime-gate.ts';
+import { createHostState } from './create-host-state.ts';
 import { makeHostWork } from './make-host-work.ts';
 
 function setupTest() {
@@ -10,7 +10,8 @@ function setupTest() {
     connect: (): Promise<SandboxRuntime> => Promise.reject(new Error('the host is down')),
   };
 
-  const gate = createRuntimeGate('the host was down at the start');
+  const late = { reason: 'the host was down at the start', connect: () => host.connect() };
+  const state = createHostState(late);
   const waitedMs: number[] = [];
 
   // Every wait ends at once, and leaves its length.
@@ -25,10 +26,10 @@ function setupTest() {
 
   const planOf = (used: Parameters<typeof makeHostWork>[0]['clock']) =>
     makeHostWork({
-      late: { reason: 'the host was down at the start', connect: () => host.connect() },
-      gate,
+      late,
+      state,
       clock: used,
-      findIssue: () => null,
+      onConnected: () => {},
     });
 
   const work = planOf(clock);
@@ -37,7 +38,7 @@ function setupTest() {
 
   return {
     host,
-    gate,
+    state,
     waitedMs,
     stop,
     workOn: planOf,
@@ -68,7 +69,7 @@ test("it waits 1, 2, 4, 8, 16 and then 30 s between tries, past the worker's own
   });
 });
 
-test('it opens the gate once the host answers, and asks no more', async () => {
+test('it connects once the host answers, and from then only asks whether it still does', async () => {
   const ctx = setupTest();
   const asked: string[] = [];
 
@@ -80,10 +81,10 @@ test('it opens the gate once the host answers, and asks no more', async () => {
 
   const statuses = await ctx.tryTimes(2);
 
-  expect({ statuses, asked, isOpen: ctx.gate.readIsOpen() }).toStrictEqual({
+  expect({ statuses, asked, isReady: ctx.state.readHost().isReady }).toStrictEqual({
     statuses: ['fulfilled', 'fulfilled'],
     asked: ['connect'],
-    isOpen: true,
+    isReady: true,
   });
 });
 
@@ -99,10 +100,13 @@ test('it reports no failure when nixie stops during a try', async () => {
 
   const next = await work({ closing: ctx.stop.signal, signal: ctx.stop.signal });
 
-  expect(next).toStrictEqual({ nextAtMs: null });
+  expect({ next, isReady: ctx.state.readHost().isReady }).toStrictEqual({
+    next: { nextAtMs: null },
+    isReady: false,
+  });
 });
 
-test('it lets a try under way open the gate after nixie begins to stop', async () => {
+test('it lets a try under way connect after nixie begins to stop', async () => {
   const ctx = setupTest();
 
   const closing = new AbortController();
@@ -118,8 +122,8 @@ test('it lets a try under way open the gate after nixie begins to stop', async (
     signal: ctx.stop.signal,
   });
 
-  expect({ next, isOpen: ctx.gate.readIsOpen() }).toStrictEqual({
-    next: { nextAtMs: null },
-    isOpen: true,
+  expect({ next, isReady: ctx.state.readHost().isReady }).toStrictEqual({
+    next: { nextAtMs: 1000 },
+    isReady: true,
   });
 });

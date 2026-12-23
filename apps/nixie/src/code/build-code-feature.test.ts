@@ -17,11 +17,7 @@ interface SetupOptions {
 async function setupTest(options: SetupOptions) {
   const fake = createFakeCodeRuntime(() => ({ stdout: 'the host said sandbox-token-thyme' }));
   const runners = { none: undefined, fake: { runtime: fake.runtime, image: 'code-test' } };
-
-  const vault = secrets.create({
-    send: () => Promise.reject(new Error('the test sends nothing')),
-    alsoKnown: new Set(['sandbox-token-thyme']),
-  });
+  const vault = secrets.create({ alsoKnown: new Set(['sandbox-token-thyme']) });
 
   const feature = buildCodeFeature({
     runner: runners[options.runner],

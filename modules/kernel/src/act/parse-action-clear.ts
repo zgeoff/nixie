@@ -7,6 +7,7 @@ import {
   ACTION_STARTED,
   CAUSE_STOPPED,
 } from './constants.ts';
+import { STORED_CREDITS } from './stored-credits.ts';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
@@ -33,6 +34,9 @@ const ruledClear = z.object({
   phase: z.enum(['before-prepare', 'commit']),
   ruling: z.enum(['allow', 'ask', 'deny']),
   routine: z.literal(true).optional(),
+
+  // The items that decided the ruling, left out when none did.
+  credits: STORED_CREDITS.optional(),
 });
 
 const settledClear = z.object({
@@ -58,6 +62,12 @@ const settledClear = z.object({
 
   // The action was refused in a way that better evidence may lift, so its key acts anew.
   freesKey: z.literal(true).optional(),
+
+  // The kept result holds digests in place of secret fields, so nobody may read it as the result.
+  isDigested: z.literal(true).optional(),
+
+  // What the work that asked could ask for, on an action that a card or a send leaves unfinished.
+  reach: z.array(z.string()).optional(),
 });
 
 // The operation may keep its result from everyone but the actor who asked, so its summary too.

@@ -1,15 +1,23 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { networkInterfaces } from 'node:os';
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import {
+  GUEST_PROXY_PORT,
+  GUEST_TOOL_PORT,
+  GUEST_TUNNEL_PORT,
+  HostSilentError,
+} from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { TEST_IMAGE } from '../test-utils/constants.ts';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
+import { startDockerRuntime } from './start-docker-runtime.ts';
 import type { ServeAnswer } from './start-docker-runtime.ts';
 
 async function setupTest(serve?: ServeAnswer) {
@@ -85,6 +93,22 @@ async function setupTest(serve?: ServeAnswer) {
 
     // whether a live process runs sleep 301, the child that a stop must reach
     findChildScript: String.raw`for p in /proc/[0-9]*; do [ "$(tr "\0" " " < $p/cmdline 2>/dev/null)" = "sleep 301 " ] && [ "$(cut -d" " -f3 $p/stat)" != Z ] && exit 0; done; exit 1`,
+
+    listProcesses: (id: string) =>
+      Bun.spawnSync(['docker', 'top', `nixie-sandboxes-${id}`]).stdout.toString(),
+
+    // The container's own state, or null once Docker holds none.
+    readContainerState: (id: string) => {
+      const asked = Bun.spawnSync([
+        'docker',
+        'inspect',
+        '--format',
+        '{{.State.Status}}',
+        `nixie-sandboxes-${id}`,
+      ]);
+
+      return asked.exitCode === 0 ? asked.stdout.toString().trim() : null;
+    },
     desk: kit.uses.desk,
     run: kit.uses.run,
     answered,
@@ -93,6 +117,15 @@ async function setupTest(serve?: ServeAnswer) {
     readFrom,
     readAnswer: (guest: Guest) =>
       readFrom(guest, `http://127.0.0.1:${String(GUEST_TOOL_PORT)}/turn`),
+
+    // A server on every address of this machine that answers with the text. Returns its port.
+    serveText: (text: string) => {
+      const server = Bun.serve({ hostname: '0.0.0.0', port: 0, fetch: () => new Response(text) });
+
+      onTestFinished(() => server.stop(true));
+
+      return server.port ?? 0;
+    },
 
     // A server on every address of the host, as a test server or a host service would listen.
     serveOnHost: () => {
@@ -321,6 +354,61 @@ test('it stops a spawned process and every child in its group', async () => {
   });
 });
 
+test('it gives a sandbox with public network its forwards and nothing else, by name or by address', async () => {
+  const ctx = await setupTest();
+
+  const proxyPort = ctx.serveText('proxy');
+
+  const guest = await ctx.runtime.create(
+    crypto.randomUUID(),
+    { ...ctx.spec, network: 'public' },
+    null,
+    [
+      { guestPort: GUEST_PROXY_PORT, hostPort: proxyPort },
+      { guestPort: GUEST_TUNNEL_PORT, hostPort: ctx.serveText('tunnel') },
+    ],
+  );
+
+  // each address of this machine too, where the proxy's own server listens for this test
+  const hostURLs = Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === 'IPv4' && !address.internal)
+    .map((address) => `http://${address.address}:${String(proxyPort)}/`);
+
+  const targets = [
+    'https://example.com/',
+    'https://1.1.1.1/',
+    'https://[2606:4700:4700::1111]/',
+    ...hostURLs,
+  ];
+
+  const direct = await ctx.runText(guest, [
+    'bun',
+    '-e',
+    `import { connect } from 'node:net';
+     const tries = await Promise.all(${JSON.stringify(targets)}.map((url) => new Promise((resolve) => {
+       const at = new URL(url);
+       const socket = connect({ host: at.hostname.replace(/[[\\]]/g, ''), port: Number(at.port) || (at.protocol === 'https:' ? 443 : 80) });
+       socket.once('connect', () => resolve('connected'));
+       socket.once('error', () => resolve('failed'));
+       setTimeout(() => resolve('silent'), 3000);
+     })));
+     console.log(tries.join(' '));
+     process.exit(0);`,
+  ]);
+
+  const forwarded = await Promise.all(
+    [GUEST_PROXY_PORT, GUEST_TUNNEL_PORT].map((port) =>
+      ctx.readFrom(guest, `http://127.0.0.1:${String(port)}/`),
+    ),
+  );
+
+  expect({ direct: direct.stdout, forwarded }).toStrictEqual({
+    direct: targets.map(() => 'failed').join(' '),
+    forwarded: ['proxy', 'tunnel'],
+  });
+});
+
 test('it streams a long answer to the guest in order', async () => {
   const ctx = await setupTest();
 
@@ -430,4 +518,134 @@ test('it ends every process when destroyed, and takes a destroy at once or later
   const exit = await stream.exit;
 
   expect(exit.code).not.toBe(0);
+});
+
+test('it destroys a sandbox whose open never settles, and ends that open', async () => {
+  // a relay that runs and never listens keeps the open waiting for good
+  const runtime = startDockerRuntime({
+    dockerPath: 'docker',
+    relayScript: 'setInterval(() => {}, 1000);',
+  });
+
+  const ctx = await setupTest();
+
+  const id = crypto.randomUUID();
+
+  await ctx.runtime.create(id, ctx.spec, null);
+  await ctx.runtime.sleep(id);
+
+  const opening = Promise.allSettled([runtime.open(id, ctx.spec, () => new Promise(() => {}))]);
+
+  // The relay runs, so the open waits for it to listen.
+  await waitFor(() => {
+    expect(ctx.listProcesses(id)).toContain('.nixie-relay.js');
+  });
+
+  await runtime.destroy(id);
+
+  const [opened] = await opening;
+
+  expect({ opened: opened.status, state: ctx.readContainerState(id) }).toStrictEqual({
+    opened: 'rejected',
+    state: null,
+  });
+});
+
+test('it answers a ping, and says the host is silent when no daemon listens', async () => {
+  const ctx = await setupTest();
+
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-docker-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true });
+  });
+
+  // the docker CLI, pointed at a socket where nothing listens
+  const cliPath = join(folder, 'docker');
+
+  writeFileSync(cliPath, `#!/bin/sh\nexec docker --host unix://${folder}/none.sock "$@"\n`, {
+    mode: 0o755,
+  });
+
+  const silent = startDockerRuntime({ dockerPath: cliPath, relayScript: '' });
+
+  const signal = new AbortController().signal;
+
+  const settled = await Promise.allSettled([
+    ctx.runtime.ping(signal),
+    silent.ping(signal),
+    silent.takeImage(TEST_IMAGE, signal),
+    silent.open(crypto.randomUUID(), ctx.spec, null),
+    silent.destroy(crypto.randomUUID()),
+  ]);
+
+  expect(
+    settled.map((call) =>
+      call.status === 'rejected' ? call.reason instanceof HostSilentError : 'answered',
+    ),
+  ).toStrictEqual(['answered', true, true, true, true]);
+});
+
+test('it leaves no container for a create that a destroy cut in on', async () => {
+  const ctx = await setupTest();
+
+  const id = crypto.randomUUID();
+  const creating = Promise.allSettled([ctx.runtime.create(id, ctx.spec, null)]);
+
+  await ctx.runtime.destroy(id);
+
+  const [created] = await creating;
+
+  expect({ created: created.status, state: ctx.readContainerState(id) }).toStrictEqual({
+    created: 'rejected',
+    state: null,
+  });
+});
+
+// A stand-in for the docker CLI, because a real daemon can't be made to lose one reply. It is here
+// for the lane's limit: the destroy gives the running create 5 seconds first.
+test('it leaves no container when Docker makes one after the destroy, and then fails the create', async () => {
+  const ctx = await setupTest();
+
+  const folder = mkdtempSync(join(tmpdir(), 'docker-lost-reply-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const dockerPath = join(folder, 'docker');
+
+  writeFileSync(
+    dockerPath,
+    `#!/bin/sh
+cd '${folder}' || exit 1
+case "$1" in
+create)
+  touch asked
+  while [ ! -e destroyed ]; do sleep 0.05; done
+  touch container
+  exit 1
+  ;;
+rm) rm -f container; touch destroyed ;;
+esac
+`,
+  );
+
+  chmodSync(dockerPath, 0o755);
+
+  const runtime = startDockerRuntime({ dockerPath, relayScript: '' });
+  const creating = Promise.allSettled([runtime.create('box-1', ctx.spec, null)]);
+
+  await waitFor(() => {
+    expect(existsSync(join(folder, 'asked'))).toBeTrue();
+  });
+
+  await runtime.destroy('box-1');
+
+  const [created] = await creating;
+
+  expect({
+    created: created.status,
+    hasContainer: existsSync(join(folder, 'container')),
+  }).toStrictEqual({ created: 'rejected', hasContainer: false });
 });

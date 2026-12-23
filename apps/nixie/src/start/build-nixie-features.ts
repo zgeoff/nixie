@@ -10,7 +10,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
-import type { PersistentKind } from '@heynixie/sandboxes';
+import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
@@ -20,6 +20,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
+import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
@@ -47,8 +48,6 @@ export interface NixieModelDeps {
 
 type ReadTaskGrant = WiredReadPort<[taskID: string], TaskGrant | null>;
 
-type VaultSend = Parameters<typeof secrets.create>[0]['send'];
-
 export interface NixieFeatureOptions extends Omit<
   NixieAssistantOptions,
   'model' | 'prices' | 'readDeviceName'
@@ -63,9 +62,9 @@ export interface NixieFeatureOptions extends Omit<
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
 
-  // What the vault's renewals and revokes leave through: the network's fetch. null for install and
-  // a plan that is only listed, which fetch nothing, so each send there throws.
-  readonly vaultSend: VaultSend | null;
+  // What a sandbox on the public web leaves through. null for install and a plan that is only listed,
+  // which open no sandbox.
+  readonly guestProxies: GuestProxies | null;
 
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
@@ -136,7 +135,7 @@ const NO_MODEL: NixieFeatureOptions = {
   clock: systemClock,
   outage: null,
   fileStorage: null,
-  vaultSend: null,
+  guestProxies: null,
   mountedSecrets: new Set(),
   readerTokenDigests: [],
   logExport: null,
@@ -178,12 +177,6 @@ export function assembleNixieFeatures(
   const capabilities = tables.capabilities;
   const searching = buildNixieSearch(options.encoder, options.ownerName, parts.log);
 
-  const own = buildNixieServices(
-    options.zone(),
-    pickSandboxRuntime(options),
-    parts.sandboxLog.logSandboxFailure,
-  );
-
   const assistantOptions = {
     ...options,
     model:
@@ -194,7 +187,7 @@ export function assembleNixieFeatures(
             send: options.model.send,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
-            readIsHostReady: own.readIsHostReady,
+            readHost: parts.own.readHost,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signedIn.readDeviceName,
@@ -218,6 +211,7 @@ export function assembleNixieFeatures(
   const features: PlanFeatures = [...parts.features, assistant.tasks];
 
   return {
+    you: actors.owner.id,
     ruling: parts.ruling,
     signedIn: parts.signedIn,
     modelChoice: parts.modelChoice,
@@ -232,7 +226,7 @@ export function assembleNixieFeatures(
     search: searching,
     services: [
       parts.signedIn,
-      ...own.services,
+      ...parts.own.services,
       searching,
       parts.files,
       parts.vault,
@@ -282,12 +276,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   });
 
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
-
-  const vault = secrets.create({
-    send: options.vaultSend ?? sendNothing,
-    alsoKnown: options.mountedSecrets,
-  });
-
+  const vault = secrets.create({ alsoKnown: options.mountedSecrets });
   const files = buildNixieFiles(actors, options.fileStorage, vault.scrubBytes);
   const log = scrubLog(options.log, vault.scrubText);
   const sandboxLog = makeSandboxLog(log);
@@ -300,10 +289,17 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
+  const own = buildNixieServices(options.zone(), {
+    runtime: pickSandboxRuntime(options),
+    guestProxies: options.guestProxies,
+    scan: makeGuestScan(vault.scanText),
+    onFailure: sandboxLog.logSandboxFailure,
+  });
+
   const ports = createKernelPorts();
 
   const health = createHealth({
-    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    checks: [...options.checks, ...own.checks, createWorkCheck(ports.readStatus)],
     clock: options.clock,
   });
 
@@ -323,7 +319,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     log,
     ports,
     health,
-    sandboxLog,
+    own,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.
@@ -338,9 +334,4 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
       ...assistant.features,
     ] as const,
   };
-}
-
-// The vault's way out on install and on a plan only listed, where nothing renews or revokes.
-function sendNothing(url: string): Promise<Response> {
-  return Promise.reject(new Error(`this plan has no network, so nothing was sent to ${url}`));
 }

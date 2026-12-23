@@ -1,5 +1,5 @@
-import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { getRefusedStatus } from '../sessions/get-refused-status.ts';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
 import { waitForEnd } from '../sessions/wait-for-end.ts';
 import { writeCheckFailure } from '../sessions/write-check-failure.ts';
@@ -63,14 +63,6 @@ export function answerFile(
   }
 
   return Promise.resolve(new Response('not found', { status: 404 }));
-}
-
-function getRefusedStatus(kind: Exclude<SignIn['kind'], 'signed-in'>): number {
-  return match(kind)
-    .with('signed-out', () => 401)
-    .with('reader', () => 403)
-    .with('stopped', 'failed', () => 503)
-    .exhaustive();
 }
 
 const uploaded = z.object({ file: z.string() });

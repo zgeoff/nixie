@@ -1920,7 +1920,9 @@ test('it lists no operation whose result nixie keeps no copy of to a step', asyn
   const listed: string[][] = [];
 
   ctx.script.bench = async (step) => {
-    listed.push(step.capability.list().map((listing) => listing.operation));
+    const offered = await step.commit((tx) => step.capability.listOffered(tx.wired));
+
+    listed.push(offered.map((listing) => listing.operation));
 
     const unread = await step.unread();
 

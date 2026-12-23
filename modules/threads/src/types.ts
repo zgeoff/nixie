@@ -2,7 +2,9 @@ import type {
   ActionOrigin,
   ActionResult,
   AnyScope,
+  FeatureNetwork,
   JsonValue,
+  Reach,
   ReadTx,
   Scope,
   SubjectRef,
@@ -110,7 +112,7 @@ export type Sender =
   | { readonly kind: 'thread'; readonly threadID: string }
   | { readonly kind: 'feature'; readonly name: string };
 
-export interface SendingAction extends ActionOrigin {
+export interface SendingAction extends Pick<ActionOrigin, 'actor' | 'cause'> {
   readonly id: string;
 }
 
@@ -188,7 +190,10 @@ export interface Step<S extends Scope = AnyScope> {
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing. It leaves out each operation whose result nixie keeps no copy of, since a
   // repeat could not give it back.
-  readonly capability: Pick<UntypedCapability, 'actor' | 'list' | 'onlyUses' | 'cause'>;
+  readonly capability: Pick<
+    UntypedCapability,
+    'actor' | 'listOffered' | 'findListing' | 'onlyUses' | 'cause'
+  >;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;
@@ -212,6 +217,10 @@ export interface Step<S extends Scope = AnyScope> {
   // The commit's own transaction again, from inside a port that the commit's work called. A runner
   // that keeps records of its own, such as a model's transcript, comes back to the feature this way.
   readonly within: <T>(wired: WiredTx, work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
+
+  // Reaches the places that the runner's reaches name and the rules allow, for work with no action,
+  // such as a socket. It closes with the step. A change outside is an action.
+  readonly network: FeatureNetwork;
 
   // The step returned, the thread finished, or the host stopped, so nothing this step does will be
   // kept.
@@ -248,6 +257,11 @@ export interface RunnerOptions<S extends Scope> {
   // finished. A feature whose work is counted by run begins one here. The step that tidies up after
   // a stop runs without it, unless another message woke the thread too.
   readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
+
+  // The places a step's network goes to, read before each step. The rules judge each alone, by the
+  // name <feature>.step, and one they ask about is refused unless its coveredBy stands in for the
+  // user. Left out, the network reaches nothing.
+  readonly reaches?: (tx: ReadTx<S>) => Promise<readonly Reach[]> | readonly Reach[];
 
   // Steps the feature's threads through a pause of all of nixie, such as a conversation that the
   // user goes on talking to. A hold on any subject of a thread's cause still keeps it from its next
@@ -467,7 +481,11 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   // Whether whoever acts may stop a wait for one of this feature's triggers, as its waiter says. An
   // operation that changes what a wait hears, such as one that skips a time, asks this first. false
   // for a wait that nixie doesn't know, or one for another feature's trigger.
-  readonly mayStop: (wired: WiredRead, waitID: string, by: ActionOrigin) => Promise<boolean>;
+  readonly mayStop: (
+    wired: WiredRead,
+    waitID: string,
+    by: Pick<ActionOrigin, 'actor' | 'cause'>,
+  ) => Promise<boolean>;
 }
 
 // The waiter's own key, as it set the wait, with what the trigger is worth while its run works.
@@ -505,7 +523,7 @@ export interface WaitUseOptions<S extends Scope> {
   readonly mayStop?: (
     tx: ReadTx<S>,
     wait: Pick<Fired, 'key' | 'waitID'>,
-    by: ActionOrigin,
+    by: Pick<ActionOrigin, 'actor' | 'cause'>,
   ) => Promise<boolean>;
 }
 

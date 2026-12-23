@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseLogLines } from '@heynixie/logger';
+import { HostSilentError } from '@heynixie/sandbox';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { isRecord } from '@zgeoff/std';
@@ -36,6 +37,37 @@ async function setupTest() {
 
   return {
     writeModel,
+
+    // A model whose sandbox host answers until the test silences it.
+    writeModelOnSilentHost: async (turns: readonly JourneyTurn[]) => {
+      const scripted = await writeModel(turns);
+
+      const host = { isSilent: false };
+
+      const callHost = <T>(call: () => Promise<T>): Promise<T> =>
+        host.isSilent ? Promise.reject(new HostSilentError('connection refused')) : call();
+
+      const model: JourneyModel = {
+        ...scripted,
+        ports: {
+          ...scripted.ports,
+          openRuntime: async (settings, images, mountedSecrets) => {
+            const runtime = await scripted.ports.openRuntime(settings, images, mountedSecrets);
+
+            invariant(!('connect' in runtime), 'the scripted runtime waits for no host');
+
+            return {
+              ...runtime,
+              create: (id, spec, answer) => callHost(() => runtime.create(id, spec, answer)),
+              open: (id, spec, answer) => callHost(() => runtime.open(id, spec, answer)),
+              ping: (signal) => callHost(() => runtime.ping(signal)),
+            };
+          },
+        },
+      };
+
+      return { model, host };
+    },
 
     // A model whose sandbox host is down until the test brings it back.
     writeModelOnDownHost: async (turns: readonly JourneyTurn[]) => {
@@ -658,6 +690,94 @@ test('it starts while the sandbox host is down, shows what keeps failing without
         code: 'SERVICE_UNAVAILABLE',
       },
       { event: 'kernel.worker_recovered', worker: 'sandboxes.host' },
+    ],
+  });
+});
+
+test('it notices that the sandbox host went away with nobody using it, and answers the message that waited once the host is back', async () => {
+  const ctx = await setupTest();
+
+  const hosted = await ctx.writeModelOnSilentHost([
+    () => ({ blocks: [{ type: 'text', text: 'The leeks went in.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'The peas went in.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(0, { model: hosted.model });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const readTexts = async () => {
+    const read = await you.act('conversation.read', {});
+
+    return read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : [];
+  };
+
+  await you.act('conversation.post', { text: 'Which bed did I plant?' });
+
+  await waitFor(async () => {
+    const texts = await readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  hosted.host.isSilent = true;
+
+  // The next ping comes within a minute, and nothing else asks the host.
+  ctx.clock.advance(60_000);
+
+  await waitFor(async () => {
+    const status = await you.act('kernel.status', {});
+
+    expect(JSON.stringify(status)).toInclude('sandboxes.host');
+  });
+
+  await you.act('conversation.post', { text: 'And after that?' });
+
+  const controller = new AbortController();
+
+  const stream = await you.follow({ previews: true }, { signal: controller.signal });
+
+  for await (const event of stream) {
+    if (event.kind === 'preview' && event.preview.kind === 'model-wait') {
+      break;
+    }
+  }
+
+  controller.abort();
+
+  const whileSilent = await readTexts();
+
+  hosted.host.isSilent = false;
+
+  // The longest wait before the next ping, and then the longest before the turn looks again.
+  ctx.clock.advance(30_000);
+
+  await waitFor(async () => {
+    const status = await you.act('kernel.status', {});
+
+    expect(JSON.stringify(status)).not.toInclude('sandboxes.host');
+  });
+
+  ctx.clock.advance(60_000);
+
+  const answered = await waitFor(async () => {
+    const texts = await readTexts();
+
+    expect(texts).toHaveLength(4);
+
+    return texts;
+  });
+
+  expect({ whileSilent, answered }).toStrictEqual({
+    whileSilent: ['Which bed did I plant?', 'The leeks went in.', 'And after that?'],
+    answered: [
+      'Which bed did I plant?',
+      'The leeks went in.',
+      'And after that?',
+      'The peas went in.',
     ],
   });
 });

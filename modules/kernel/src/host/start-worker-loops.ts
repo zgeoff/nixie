@@ -3,7 +3,9 @@ import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import type { Commit, CommitWakes } from '../wake/types.ts';
 import { runLoopWork } from './run-loop-work.ts';
+import { pickFailureWaitMs } from './workers/pick-failure-wait-ms.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
+import type { BackOff } from './workers/types.ts';
 
 // isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
 export interface LoopWake extends NextWake {
@@ -23,7 +25,7 @@ export interface WorkerLoop {
   readonly everyMs: number;
 
   // everyMs by default.
-  readonly backOffMs?: number;
+  readonly backOffMs?: Worker<AnyScope>['backOffMs'];
   readonly wakesOn?: Worker<AnyScope>['wakesOn'];
   readonly batchesWakes?: boolean;
   readonly work: (atMs: number, signals: LoopSignals) => Promise<LoopWake | void>;
@@ -120,7 +122,8 @@ interface LoopDeps extends WorkerLoopsDeps, LoopSignals {
 
 async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const waker = createWaker();
-  const backOffMs = loop.backOffMs ?? loop.everyMs;
+  const backOff = toBackOff(loop);
+  let failures = 0;
   const round = { hasAppended: false, hasSeenCommit: false, isWaiting: false };
 
   const endListening = deps.wakes.listen((commit) => {
@@ -148,7 +151,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 
     const ended = await runLoopWork(loop, deps, atMs);
 
-    round.isWaiting = ended?.isWaiting === true;
+    round.isWaiting = ended.kind === 'ended' && ended.wake.isWaiting === true;
 
     // The hold may have been lifted while this round read it.
     if (round.isWaiting && round.hasSeenCommit) {
@@ -158,18 +161,25 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     release?.();
     deps.running.delete(loop.name);
 
-    if (ended === null) {
-      await deps.clock.sleep(backOffMs, deps.closing);
+    if (ended.kind === 'failed') {
+      failures += 1;
+
+      await deps.clock.sleep(pickFailureWaitMs(backOff, failures, ended.error), deps.closing);
 
       continue;
     }
 
+    const wake = ended.wake;
+
+    // A round that a hold kept from running says nothing of the service.
+    failures = wake.isWaiting === true ? failures : 0;
+
     const sleepMs = pickSleepMs({
       everyMs: loop.everyMs,
-      backOffMs,
+      backOffMs: backOff.first,
       atMs,
       nowMs: deps.clock.now(),
-      nextAtMs: ended.nextAtMs,
+      nextAtMs: wake.nextAtMs,
       hasAppended: round.hasAppended,
     });
 
@@ -179,6 +189,12 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   }
 
   endListening();
+}
+
+function toBackOff(loop: WorkerLoop): BackOff {
+  const backOffMs = loop.backOffMs ?? loop.everyMs;
+
+  return typeof backOffMs === 'number' ? { first: backOffMs, longest: backOffMs } : backOffMs;
 }
 
 function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {

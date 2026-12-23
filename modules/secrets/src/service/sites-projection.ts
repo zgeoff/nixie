@@ -1,7 +1,9 @@
-import type { Migration, Projection } from '@heynixie/kernel';
+import type { ActionID, Migration, Projection } from '@heynixie/kernel';
 import type { SecretsTables } from '../stored/types.ts';
 import { parseChangedClear } from './parse-changed-clear.ts';
 import { parseRemovedClear } from './parse-removed-clear.ts';
+import { parseSignedInClear } from './parse-signed-in-clear.ts';
+import type { SignedInClear } from './parse-signed-in-clear.ts';
 
 // What the provider made of the last request, in v1's words. not-attempted: it has no provider to
 // tell.
@@ -11,6 +13,9 @@ interface SitesTables {
   // the event that seals where a secret may go, for one that doesn't use its feature's default
   readonly secrets_sites: { ref: string; event_id: string; subject_id: string; seq: number };
   readonly secrets_removals: { ref: string; outcome: RemovalOutcome; at_ms: number };
+
+  // the last action that signed in or changed the sign-in, which its renewals name to the rules
+  readonly secrets_sign_ins: { ref: string; action_id: ActionID };
 }
 
 export type ServiceTables = SecretsTables<'secrets', 'secret'> & SitesTables;
@@ -18,6 +23,7 @@ export type ServiceTables = SecretsTables<'secrets', 'secret'> & SitesTables;
 export const SITES_KINDS = {
   changed: 'secrets.sites-changed',
   removed: 'secrets.removed',
+  signedIn: 'secrets.signed-in',
 } as const;
 
 export const SITES_MIGRATION: Migration = {
@@ -51,6 +57,7 @@ export const SITES_PROJECTION: Projection<ServiceTables> = {
   reset: async (db) => {
     await db.deleteFrom('secrets_sites').execute();
     await db.deleteFrom('secrets_removals').execute();
+    await db.deleteFrom('secrets_sign_ins').execute();
   },
   apply: async (db, event) => {
     if (event.kind === SITES_KINDS.changed) {
@@ -59,9 +66,16 @@ export const SITES_PROJECTION: Projection<ServiceTables> = {
       return;
     }
 
+    if (event.kind === SITES_KINDS.signedIn) {
+      await writeSignedIn(db, parseSignedInClear(event.kind, event.clear));
+
+      return;
+    }
+
     const removal = parseRemovedClear(event.kind, event.clear);
 
     await db.deleteFrom('secrets_sites').where('ref', '=', removal.ref).execute();
+    await db.deleteFrom('secrets_sign_ins').where('ref', '=', removal.ref).execute();
 
     await db
       .insertInto('secrets_removals')
@@ -102,5 +116,21 @@ async function writeChanged(
     .onConflict((conflict) =>
       conflict.column('ref').doUpdateSet(row).where('secrets_sites.seq', '<', row.seq),
     )
+    .execute();
+}
+
+async function writeSignedIn(db: Writer, signIn: SignedInClear): Promise<void> {
+  const actionID = signIn.actionID;
+
+  if (actionID === null) {
+    await db.deleteFrom('secrets_sign_ins').where('ref', '=', signIn.ref).execute();
+
+    return;
+  }
+
+  await db
+    .insertInto('secrets_sign_ins')
+    .values({ ref: signIn.ref, action_id: actionID })
+    .onConflict((conflict) => conflict.column('ref').doUpdateSet({ action_id: actionID }))
     .execute();
 }

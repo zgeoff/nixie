@@ -3,8 +3,8 @@ import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, JudgedImpact } from '../types.ts';
 import { parseStoredRuling } from './parse-stored-ruling.ts';
 
-// The contacts of the action's latest ruling, leaving out a place that an attempt found. Null for a
-// ruling an older nixie wrote, which kept none, for one that can't be read, and once a forget erased it.
+// The contacts of the action's latest ruling, leaving out a place that an attempt found. Null when
+// it can't be read, and once a forget erased it.
 export async function readRuledContacts(
   ktx: KernelReadTx | KernelWriteTx,
   log: EventLog,

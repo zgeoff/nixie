@@ -18,12 +18,13 @@ const RELAY_FRAME_LIMIT_BYTES = 16 * 1024 * 1024;
 export async function startRelay(
   guest: Pick<Guest, 'copyIn' | 'spawn'>,
   relayScript: string,
+  guestPort: number,
   target: RelayTarget,
 ): Promise<StartedRelay> {
   await guest.copyIn([{ path: RELAY_PATH, content: new TextEncoder().encode(relayScript) }]);
 
   const stream = await guest.spawn({
-    argv: ['bun', '--no-env-file', '--config=/dev/null', RELAY_PATH],
+    argv: ['bun', '--no-env-file', '--config=/dev/null', RELAY_PATH, String(guestPort)],
     maxMessageBytes: RELAY_FRAME_LIMIT_BYTES,
   });
 

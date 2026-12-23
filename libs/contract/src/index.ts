@@ -7,6 +7,7 @@ export {
 export type { OpenedFile } from './client/open-file.ts';
 export { buildRPCLink, type NixieLinkOptions } from './link/build-rpc-link.ts';
 export { clientHeaderName } from './contract/client-header-name.ts';
+export { connectionCloseCodes } from './contract/connection-close-codes.ts';
 export { contract } from './contract/contract.ts';
 export { ERROR_STATUS_MAP } from './errors/error-status-map.ts';
 export { HANDLER_ERROR_STATUS_MAP } from './errors/handler-error-status-map.ts';

@@ -8,6 +8,7 @@ import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { runNixieCommand } from '../../run-nixie-command.ts';
 import { readGuestScript } from '../../start/read-guest-script.ts';
+import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { startProcessSandboxes } from '../start-process-sandboxes.ts';
@@ -48,13 +49,13 @@ const stopRequested = new Promise<void>((resolve) => {
   });
 });
 
+watchNixieFaults({ process, print });
+
 process.exitCode = await runNixieCommand({
   argv: process.argv.slice(2),
   env,
   fetch,
-  print: (line) => {
-    console.log(line);
-  },
+  print,
   stopRequested,
   clock,
   openRuntime: async (_settings, images) => {
@@ -108,4 +109,8 @@ function printCommands(id: string, guest: Guest): Guest {
       return guest.exec(command, signal);
     },
   };
+}
+
+function print(line: string): void {
+  console.log(line);
 }

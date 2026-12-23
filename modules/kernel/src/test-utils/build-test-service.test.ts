@@ -629,6 +629,7 @@ test('it finds an installed operation for a service as a model has it', async ()
 
   expect(held.context?.findOperation('market.open')).toStrictEqual({
     operation: 'market.open',
+    group: { name: 'market', about: null },
     toolName: 'market_open',
     description: 'Opens a stall.',
     input: expect.any(Object),
@@ -636,6 +637,7 @@ test('it finds an installed operation for a service as a model has it', async ()
     refusal: null,
     effects: expect.any(Array),
     content: null,
+    pins: {},
     keepsResult: true,
   });
 });
