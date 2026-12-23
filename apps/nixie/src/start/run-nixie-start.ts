@@ -53,6 +53,7 @@ export async function runNixieStart(
     readFoldersIssue({
       filesDir: settings.filesDir,
       backupDir: settings.backup?.folder ?? null,
+      dataPath: settings.dataPath,
       rootKeyPath: settings.rootKeyPath,
       sources: [],
     });
