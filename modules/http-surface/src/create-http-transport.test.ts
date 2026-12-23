@@ -6,6 +6,7 @@ import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createHTTPTransport } from './create-http-transport.ts';
+import { createLiveFeeds } from './live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from './test-utils/create-session-stand-in.ts';
 
@@ -24,7 +25,26 @@ function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
   const sessions = createSessionStandIn();
   const printed: string[] = [];
+  const uuids = { made: 0 };
+
+  const live = createLiveFeeds({
+    clock,
+    ids: {
+      uuid: () => {
+        uuids.made += 1;
+
+        return `feed-${String(uuids.made)}`;
+      },
+    },
+    printFailure: (line) => {
+      printed.push(line);
+    },
+  });
+
   const actedOn: string[] = [];
+
+  // The session of each capability that the transport opened.
+  const opened: string[] = [];
 
   const you = createCapabilityStandIn({
     'example.write': {
@@ -87,14 +107,21 @@ function setupTest() {
   });
 
   const transport = createHTTPTransport({
-    you,
-    youOn: (sessionID) => {
-      actedOn.push(sessionID);
+    openCapability: (caller) => {
+      opened.push(caller.sessionID);
 
-      return you;
+      return {
+        ...you,
+        actByName: (name, input, options) => {
+          actedOn.push(caller.sessionID);
+
+          return you.actByName(name, input, options);
+        },
+      };
     },
+    live,
     actor: { id: 'actor-you', label: 'you' },
-    sessions,
+    signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: (_request, check) => {
@@ -174,7 +201,9 @@ function setupTest() {
     sessions,
     printed,
     actedOn,
+    opened,
     you,
+    live,
     transport,
     send,
     buildClient,
@@ -358,7 +387,7 @@ test('#session.enrol refuses a used code with ENROLMENT_CODE_INVALID and 400', a
   });
 });
 
-test('#operations.act answers a done action as a value, through your capability', async () => {
+test('#operations.act answers a done action as a value, through the capability of its session', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -407,7 +436,7 @@ test('#operations.act answers a feature refusal as a value with its sentence, ne
   });
 });
 
-test('#operations.list lists the operations your capability reaches, without the model tool names', async () => {
+test("#operations.list lists the operations the session's capability reaches, without the model tool names", async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -428,7 +457,7 @@ test('#operations.act ends the open streams of a session the action revoked, and
   const live = await ctx.follow(phone.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
   await laptop.client.operations.act({
@@ -487,7 +516,7 @@ test('#session.signOut ends the session and its streams, and refuses its later c
   const live = await ctx.follow(signedIn.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
   const signedOut = await signedIn.client.session.signOut({});
@@ -511,7 +540,7 @@ test('#live.follow ends a stream whose session a revoke elsewhere ended, at its 
   const live = await ctx.follow(signedIn.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
   ctx.sessions.revoke(signedIn.sessionID);
@@ -536,7 +565,7 @@ test('#live.follow sends each event after the head with its clear part, and runs
   const live = await ctx.follow(signedIn.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 1 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 1, feedID: 'feed-1' }]);
   });
 
   ctx.you.append({
@@ -547,7 +576,7 @@ test('#live.follow sends each event after the head with its clear part, and runs
 
   await waitFor(() => {
     expect(live.events).toStrictEqual([
-      { kind: 'opened', headSeq: 1 },
+      { kind: 'opened', headSeq: 1, feedID: 'feed-1' },
       {
         kind: 'event',
         event: {
@@ -582,7 +611,7 @@ test('#live.follow resumes after the last event ID with exactly the events it mi
 
   await waitFor(() => {
     expect(live.events).toStrictEqual([
-      { kind: 'opened', headSeq: 3 },
+      { kind: 'opened', headSeq: 3, feedID: 'feed-1' },
       {
         kind: 'event',
         event: expect.objectContaining({ seq: 2, subject: { type: 'example.note', id: 'note-2' } }),
@@ -615,14 +644,14 @@ test('#live.follow sends previews only to a stream that asked, in the order they
 
   await waitFor(() => {
     expect([asked.events, quiet.events]).toStrictEqual([
-      [{ kind: 'opened', headSeq: 0 }],
-      [{ kind: 'opened', headSeq: 0 }],
+      [{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }],
+      [{ kind: 'opened', headSeq: 0, feedID: 'feed-2' }],
     ]);
   });
 
-  ctx.transport.writePreview({ kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' });
+  ctx.live.writeTurnPreview({ kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' });
 
-  ctx.transport.writePreview({
+  ctx.live.writeTurnPreview({
     kind: 'text-delta',
     threadID: 'thread-1',
     turnID: 'turn-1',
@@ -631,7 +660,7 @@ test('#live.follow sends previews only to a stream that asked, in the order they
 
   await waitFor(() => {
     expect(asked.events).toStrictEqual([
-      { kind: 'opened', headSeq: 0 },
+      { kind: 'opened', headSeq: 0, feedID: 'feed-1' },
       {
         kind: 'preview',
         preview: { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' },
@@ -643,7 +672,7 @@ test('#live.follow sends previews only to a stream that asked, in the order they
     ]);
   });
 
-  expect(quiet.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  expect(quiet.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-2' }]);
 });
 
 test.each([
@@ -758,7 +787,7 @@ test('#session.signOut drops the cookie of a browser that signs out', async () =
   );
 });
 
-test('#operations.digest answers the digest your capability gives the input, and runs nothing', async () => {
+test('#operations.digest answers the digest the capability gives the input, and runs nothing', async () => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
@@ -835,7 +864,7 @@ test('#live.follow ends a stream with STOPPED when the host stops, at its next c
   const live = await ctx.follow(signedIn.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
   ctx.sessions.stop();
@@ -853,7 +882,7 @@ test('#live.follow keeps a stream open when its session check fails, and prints 
   const live = await ctx.follow(signedIn.client, {});
 
   await waitFor(() => {
-    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0, feedID: 'feed-1' }]);
   });
 
   ctx.sessions.fail('reading the session failed: disk I/O error');
@@ -865,4 +894,109 @@ test('#live.follow keeps a stream open when its session check fails, and prints 
       error: null,
     });
   });
+});
+
+test('#live.follow ends with UNAUTHORIZED when the session is revoked right after its check passes, and sends no event', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.revokeAfterNextCheck(signedIn.sessionID);
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  expect(live.events).toStrictEqual([]);
+});
+
+test('it ends each open feed with STOPPED once the transport stops, and each one opened later', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const open = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(open.events).toHaveLength(1);
+  });
+
+  ctx.transport.stop();
+
+  const late = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect([open.state.error, late.state.error]).toMatchObject([
+      { code: 'STOPPED' },
+      { code: 'STOPPED' },
+    ]);
+  });
+
+  expect(late.events).toStrictEqual([]);
+});
+
+test('#live.show holds you present, and a feed alone does not', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const feed = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  const whileOnlyOpen = ctx.live.readLastShownAtMs();
+
+  ctx.clock.advance(500);
+
+  await signedIn.client.live.show({ feedID: 'feed-1', threadID: null });
+
+  expect({ whileOnlyOpen, onceShown: ctx.live.readLastShownAtMs() }).toStrictEqual({
+    whileOnlyOpen: null,
+    onceShown: 1500,
+  });
+});
+
+test.each([
+  { title: 'a feed of another session', feedID: 'feed-1' },
+  { title: 'a feed that is not open', feedID: 'feed-9' },
+])('#live.show refuses $title with NOT_FOUND, and counts nobody', async (row) => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const laptop = await ctx.signIn('code-2');
+  const feed = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(feed.events).toHaveLength(1);
+  });
+
+  const failure = await laptop.client.live
+    .show({ feedID: row.feedID, threadID: 'thread-1' })
+    .catch((error: unknown) => error);
+
+  expect({
+    failure,
+    watching: ctx.live.watchers.read('thread-1'),
+    lastShownAtMs: ctx.live.readLastShownAtMs(),
+  }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'NOT_FOUND' }),
+    watching: 0,
+    lastShownAtMs: null,
+  });
+});
+
+test('#operations.list and #operations.digest read the capability of the session that asks', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const laptop = await ctx.signIn('code-2');
+
+  ctx.opened.length = 0;
+
+  await phone.client.operations.list({});
+  await laptop.client.operations.digest({ operation: 'example.write', input: {} });
+
+  expect(ctx.opened).toStrictEqual([phone.sessionID, laptop.sessionID]);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { devices } from '@heynixie/devices';
+import { SESSION_SUBJECT_TYPE, devices } from '@heynixie/devices';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildSessionPort } from './build-session-port.ts';
 
@@ -24,7 +24,10 @@ async function setupTest() {
         ['devices.enrol'],
         { transport: 'http' },
       ),
-      you: testHost.host.capability(owner, ['devices.sign-out']),
+      openSignOut: (sessionID) =>
+        testHost.host.capability(owner, ['devices.sign-out'], {
+          cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+        }),
       readTokenSession: (token) =>
         testHost.host.readPorts((wired) => device.readTokenSession(wired, token)),
       recordUse,

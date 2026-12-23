@@ -7,6 +7,9 @@ export interface SessionStandIn extends SessionPort {
   // Ends a session the way a revoke made anywhere would.
   readonly revoke: (sessionID: string) => void;
 
+  // Ends the session once its next check has answered live, as a revoke that lands in between does.
+  readonly revokeAfterNextCheck: (sessionID: string) => void;
+
   // Makes every later call answer stopped, as a host that is stopping does.
   readonly stop: () => void;
 
@@ -19,6 +22,9 @@ export function createSessionStandIn(): SessionStandIn {
   const codes = new Set<string>();
   const clientActionIDs = new Set<string>();
   const sessions = new Map<string, { sessionID: string; live: boolean }>();
+
+  // The sessions that a check still finds live, and the next one doesn't.
+  const leaving = new Set<string>();
 
   let stopped = false;
   let failure: string | null = null;
@@ -33,6 +39,9 @@ export function createSessionStandIn(): SessionStandIn {
           session.live = false;
         }
       }
+    },
+    revokeAfterNextCheck: (sessionID) => {
+      leaving.add(sessionID);
     },
     stop: () => {
       stopped = true;
@@ -55,6 +64,10 @@ export function createSessionStandIn(): SessionStandIn {
         session?.live === true
           ? { kind: 'live', sessionID: session.sessionID }
           : { kind: 'refused' };
+
+      if (session !== undefined && leaving.delete(session.sessionID)) {
+        session.live = false;
+      }
 
       return Promise.resolve(checked);
     },

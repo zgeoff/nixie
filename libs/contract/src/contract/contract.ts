@@ -83,5 +83,11 @@ export const contract = {
         }),
       )
       .output(eventIterator(wireLiveEvent)),
+
+    // A page on screen says so on each change of its thread, and every minute. It adds no event.
+    show: signedIn
+      .errors({ NOT_FOUND: { message: 'This session has no open feed with this ID' } })
+      .input(z.strictObject({ feedID: z.string(), threadID: z.string().nullable() }))
+      .output(z.object({})),
   },
 };

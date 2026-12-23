@@ -15,7 +15,7 @@ export async function readSignIn(request: Request, sessions: SessionPort): Promi
   if (checked.kind === 'live') {
     return {
       kind: 'signed-in',
-      caller: {
+      session: {
         sessionID: checked.sessionID,
         tokenSource: presented.source,
         token: presented.token,

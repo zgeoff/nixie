@@ -4,7 +4,7 @@ import { renderOperationTypes } from './render-operation-types.ts';
 
 const generatedPath = join(
   import.meta.dir,
-  '../../../../../libs/contract/src/generated/operations.ts',
+  '../../../../libs/contract/src/generated/operations.ts',
 );
 
 // Writes the operation types the web client imports, which operation-types.test.ts compares with

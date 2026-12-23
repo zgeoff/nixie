@@ -20,7 +20,8 @@ export const wireEvent = z.object({
 });
 
 export const wireLiveEvent = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('opened'), headSeq: z.int().nonnegative() }),
+  // The feed's own ID, which live.show names.
+  z.object({ kind: z.literal('opened'), headSeq: z.int().nonnegative(), feedID: z.string() }),
   z.object({ kind: z.literal('event'), event: wireEvent }),
   z.object({ kind: z.literal('preview'), preview: wirePreview }),
 ]);

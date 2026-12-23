@@ -3,11 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { createLiveFeeds } from '@heynixie/http-surface';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
-import { makePreviewRelay } from '../loop/make-preview-relay.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -22,11 +22,8 @@ function setupTest() {
   });
 
   const clock = createFakeClock({ startMs: Date.UTC(2031, 2, 3) });
-
-  const opened = openStartingServer(
-    { port: 0 },
-    { clock, print: () => {}, previews: makePreviewRelay() },
-  );
+  const live = createLiveFeeds({ clock, ids: systemIDs, printFailure: () => {} });
+  const opened = openStartingServer({ port: 0 }, { clock, print: () => {}, live });
 
   invariant(opened.kind === 'open', 'the server did not open');
   onTestFinished(() => opened.server.stop());

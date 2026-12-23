@@ -1,15 +1,14 @@
-import type { FilesWeb } from '@heynixie/files';
 import { z } from 'zod';
-import type { OperationCapability, SignIn } from '../types.ts';
+import type { FilesPort, OpenCapability, OperationCapability, SignIn } from '../types.ts';
 import { pickServedType } from './pick-served-type.ts';
 
 export const FILES_PATH = '/rpc/files/';
 
-// Files in and out, each decided by an ordinary operation of your capability, so the rules and the
-// record hold here too. Only the bytes go round the action.
+// Files in and out, each decided by an ordinary operation of the session's own capability, so the
+// rules and the record hold here too. Only the bytes go round the action.
 export function answerFile(
-  web: FilesWeb | null,
-  you: OperationCapability,
+  web: FilesPort | null,
+  openCapability: OpenCapability,
   signIn: SignIn,
   request: Request,
 ): Promise<Response> {
@@ -23,12 +22,14 @@ export function answerFile(
     return Promise.resolve(new Response(null, { status }));
   }
 
+  const capability = openCapability({ kind: 'session', sessionID: signIn.session.sessionID });
+
   if (web !== null && request.method === 'POST' && fileID === '') {
-    return answerUpload(web, you, request, url);
+    return answerUpload(web, capability, request, url);
   }
 
   if (web !== null && request.method === 'GET' && fileID !== '') {
-    return answerDownload(web, you, fileID);
+    return answerDownload(web, capability, fileID);
   }
 
   return Promise.resolve(new Response('not found', { status: 404 }));
@@ -37,8 +38,8 @@ export function answerFile(
 const uploaded = z.object({ file: z.string() });
 
 async function answerUpload(
-  web: FilesWeb,
-  you: OperationCapability,
+  web: FilesPort,
+  capability: OperationCapability,
   request: Request,
   url: URL,
 ): Promise<Response> {
@@ -49,7 +50,7 @@ async function answerUpload(
   }
 
   // Refused on its type and length before a byte of it is read.
-  const result = await you.actByName('files.upload', {
+  const result = await capability.actByName('files.upload', {
     name: url.searchParams.get('name') ?? '',
     mediaType: request.headers.get('content-type') ?? '',
     bytes: length,
@@ -72,11 +73,11 @@ async function answerUpload(
 const opened = z.object({ name: z.string(), mediaType: z.string() });
 
 async function answerDownload(
-  web: FilesWeb,
-  you: OperationCapability,
+  web: FilesPort,
+  capability: OperationCapability,
   fileID: string,
 ): Promise<Response> {
-  const result = await you.actByName('files.open', { file: fileID });
+  const result = await capability.actByName('files.open', { file: fileID });
 
   if (result.kind !== 'done') {
     return Response.json(result, { status: 403 });

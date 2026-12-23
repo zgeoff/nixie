@@ -1,14 +1,16 @@
 import { isPossibleToken } from '@heynixie/devices';
 import type { DeviceOperations, TokenSession } from '@heynixie/devices';
+import type { CheckedSession, SessionPort } from '@heynixie/http-surface';
 import type { Capability } from '@heynixie/kernel';
-import type { CheckedSession, SessionPort } from '../types.ts';
 
 export interface SessionDeps {
   // Bound to the http transport, for the caller before sign-in: it reaches enrol alone.
   readonly signIn: Capability<Pick<DeviceOperations, 'devices.enrol'>>;
 
-  // Yours, so only you sign a session out.
-  readonly you: Capability<Pick<DeviceOperations, 'devices.sign-out'>>;
+  // Yours on the session that signs out, so its own action ends it.
+  readonly openSignOut: (
+    sessionID: string,
+  ) => Capability<Pick<DeviceOperations, 'devices.sign-out'>>;
 
   // Reads a token's session and records a live session's use, each outside any action, so a check
   // leaves no noise in activity. Either throws once the host has stopped.
@@ -77,7 +79,7 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
       return result.value;
     },
     signOut: async (sessionID) => {
-      const result = await deps.you.act('devices.sign-out', { sessionID });
+      const result = await deps.openSignOut(sessionID).act('devices.sign-out', { sessionID });
 
       if (result.kind === 'stopped') {
         return { kind: 'stopped' };

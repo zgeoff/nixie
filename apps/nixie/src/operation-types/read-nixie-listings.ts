@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WireListing } from '@heynixie/contract';
+import { toWireListing } from '@heynixie/http-surface';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { startNixieHost } from '../../start/start-nixie-host.ts';
-import { systemIDs } from '../../start/system-ids.ts';
-import { toWireListing } from '../to-wire-listing.ts';
+import { installNixieHost } from '../start/install-nixie-host.ts';
+import { startNixieHost } from '../start/start-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
 
 // The operations your capability reaches, read from a fresh install in a temporary folder, so the
 // generated types follow the distribution's features as they are wired.

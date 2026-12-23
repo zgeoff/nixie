@@ -35,6 +35,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/agent`             | core         | the agent: the model loop that runs each thread, and the context, model tool and harness contracts that a distribution implements                | `./import`, `./test-utils`     |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
 | `modules/files`             | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                 | `./import`, `./test-utils`     |
+| `modules/http-surface`      | core         | the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live                        |                                |
 | `modules/kernel`            | core         | runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit                                            | `./import`, `./test-utils`     |
 | `modules/sandboxes`         | core         | the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds                             | `./test-utils`                 |
 | `modules/search`            | core         | the search service: keyword and vector search over the event kinds that features declare, held in memory and fed by the event log                | `./test-utils`                 |
@@ -94,22 +95,22 @@ tests included.
 
 <!-- generated:edges -->
 
-| Edge            | Files in                                                            | May import                                    |
-| --------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| `lib`           | `libs/`                                                             | lib                                           |
-| `client`        | `apps/web`                                                          | lib                                           |
-| `module`        | `modules/`                                                          | core, lib                                     |
-| `storage`       | `modules/storage`                                                   | lib                                           |
-| `events`        | `modules/events`                                                    | storage, lib                                  |
-| `kernel`        | `modules/kernel`                                                    | events, storage, lib                          |
-| `core-service`  | `modules/{files,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
-| `threads`       | `modules/threads`                                                   | kernel, events, storage, search, lib          |
-| `threads-tests` | `modules/threads`                                                   | kernel, events, storage, search, timers, lib  |
-| `agent`         | `modules/agent`                                                     | kernel, events, storage, threads, lib         |
-| `adapter`       | `adapters/`                                                         | core, lib                                     |
-| `distribution`  | `apps/nixie`                                                        | module, lib, adapter                          |
-| `migration`     | `migration/`                                                        | module, lib, adapter, distribution, migration |
-| `verify`        | `verify`                                                            | core, lib, adapter, verify                    |
+| Edge            | Files in                                                                         | May import                                    |
+| --------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| `lib`           | `libs/`                                                                          | lib                                           |
+| `client`        | `apps/web`                                                                       | lib                                           |
+| `module`        | `modules/`                                                                       | core, lib                                     |
+| `storage`       | `modules/storage`                                                                | lib                                           |
+| `events`        | `modules/events`                                                                 | storage, lib                                  |
+| `kernel`        | `modules/kernel`                                                                 | events, storage, lib                          |
+| `core-service`  | `modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
+| `threads`       | `modules/threads`                                                                | kernel, events, storage, search, lib          |
+| `threads-tests` | `modules/threads`                                                                | kernel, events, storage, search, timers, lib  |
+| `agent`         | `modules/agent`                                                                  | kernel, events, storage, threads, lib         |
+| `adapter`       | `adapters/`                                                                      | core, lib                                     |
+| `distribution`  | `apps/nixie`                                                                     | module, lib, adapter                          |
+| `migration`     | `migration/`                                                                     | module, lib, adapter, distribution, migration |
+| `verify`        | `verify`                                                                         | core, lib, adapter, verify                    |
 
 <!-- end generated:edges -->
 

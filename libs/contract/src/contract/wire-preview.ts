@@ -6,8 +6,8 @@ const turnID = z.string();
 // What a turn needs before it can reach its model.
 const modelWait = z.object({ kind: z.enum(['sandbox-host']) });
 
-// The model loop's live view of a turn. A stream gets these only when it asks, and a reconnect
-// replays none of them: the durable record is the event log.
+// What is happening now, such as the model loop's live view of a turn. A stream gets these only when
+// it asks, and a reconnect replays none of them: the durable record is the event log.
 export const wirePreview = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('turn-started'), threadID, turnID }),
   z.object({ kind: z.literal('text-delta'), threadID, turnID, text: z.string() }),
@@ -79,4 +79,7 @@ export const wirePreview = z.discriminatedUnion('kind', [
 
   // Ends either wait.
   z.object({ kind: z.literal('retry-wait-ended'), threadID }),
+
+  // A feature's own, under its name. Its value is JSON that only that feature's page reads.
+  z.object({ kind: z.literal('feature'), name: z.string(), threadID, value: z.unknown() }),
 ]);

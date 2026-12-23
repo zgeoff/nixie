@@ -1,20 +1,20 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { renderSessionCookie } from '@heynixie/contract';
 import { match } from 'ts-pattern';
-import type { LiveHub } from '../live/create-live-hub.ts';
+import type { LiveHub } from '../live/hub-key.ts';
 import { transportImplementer } from '../transport-implementer.ts';
-import type { TransportPorts } from '../types.ts';
-import { requireCaller } from './require-caller.ts';
+import type { HTTPTransportOptions } from '../types.ts';
+import { requireSession } from './require-session.ts';
 
 // Sign-in and sign-out, the transport's own part of a session. Signing out runs only here, on your
 // own session, so no other caller can end it through an action.
-export function createSessionProcedures(ports: TransportPorts, hub: LiveHub) {
+export function createSessionProcedures(ports: HTTPTransportOptions, hub: LiveHub) {
   return {
     enrol: transportImplementer.session.enrol.handler(async (options) => {
       const errors = options.errors;
       const input = options.input;
 
-      const enrolled = await ports.sessions.enrol({
+      const enrolled = await ports.signedIn.enrol({
         clientActionID: input.clientActionID,
         code: input.code,
         deviceName: input.deviceName,
@@ -43,19 +43,19 @@ export function createSessionProcedures(ports: TransportPorts, hub: LiveHub) {
     }),
 
     current: transportImplementer.session.current.handler((options) => {
-      const caller = requireCaller(options.context.signIn, options.errors);
+      const session = requireSession(options.context.signIn, options.errors);
 
       return {
-        sessionID: caller.sessionID,
+        sessionID: session.sessionID,
         actor: { id: ports.actor.id, label: ports.actor.label },
       };
     }),
 
     signOut: transportImplementer.session.signOut.handler(async (options) => {
       const errors = options.errors;
-      const caller = requireCaller(options.context.signIn, errors);
+      const session = requireSession(options.context.signIn, errors);
 
-      const signedOut = await ports.sessions.signOut(caller.sessionID);
+      const signedOut = await ports.signedIn.signOut(session.sessionID);
 
       return match(signedOut)
         .with({ kind: 'not-found' }, () => {
@@ -65,9 +65,9 @@ export function createSessionProcedures(ports: TransportPorts, hub: LiveHub) {
           throw errors.STOPPED();
         })
         .with({ kind: 'signed-out' }, (ended) => {
-          hub.endSession(caller.sessionID);
+          hub.endSession(session.sessionID);
 
-          if (caller.tokenSource === 'cookie') {
+          if (session.tokenSource === 'cookie') {
             options.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
           }
 

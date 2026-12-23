@@ -1,43 +1,55 @@
+// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { HANDLER_ERROR_STATUS_MAP, clientHeaderName, liveStreamTiming } from '@heynixie/contract';
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
-import { createOperationProcedures } from './create-operation-procedures.ts';
 import { FILES_PATH, answerFile } from './files/answer-file.ts';
-import { createLiveHub } from './live/create-live-hub.ts';
+import { hubKey } from './live/hub-key.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
+import { createOperationProcedures } from './operations/create-operation-procedures.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
-import { requireCaller } from './sessions/require-caller.ts';
+import { requireSession } from './sessions/require-session.ts';
 import { transportImplementer } from './transport-implementer.ts';
-import type { HTTPTransport, RequestContext, TransportPorts } from './types.ts';
+import type { HTTPTransport, HTTPTransportOptions, RequestContext } from './types.ts';
 
 const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 
-// The HTTP transport over your capability: the generic wire of act, list and follow, and the
-// session's sign-in and sign-out. It keeps no words and no table of its own.
-export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
-  const hub = createLiveHub();
+// The HTTP transport over each caller's own capability: the generic wire of act, list and follow, and
+// the session's sign-in and sign-out. It keeps no words and no table of its own.
+export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport {
+  const hub = ports.live[hubKey];
 
   const router = transportImplementer.router({
     session: createSessionProcedures(ports, hub),
     operations: createOperationProcedures(ports, hub),
     live: {
       follow: transportImplementer.live.follow.handler(async function* followLive(options) {
-        const caller = requireCaller(options.context.signIn, options.errors);
+        const session = requireSession(options.context.signIn, options.errors);
         const afterSeq = pickAfterSeq(options.lastEventId, options.input.afterSeq);
 
         yield* readLiveEvents(
           ports,
           hub,
           {
-            caller,
+            session,
             afterSeq,
             previews: options.input.previews === true,
             signal: options.signal ?? new AbortController().signal,
           },
           options.errors,
         );
+      }),
+
+      show: transportImplementer.live.show.handler((options) => {
+        const session = requireSession(options.context.signIn, options.errors);
+        const isShown = hub.show({ ...options.input, sessionID: session.sessionID });
+
+        if (!isShown) {
+          throw options.errors.NOT_FOUND();
+        }
+
+        return {};
       }),
     },
   });
@@ -64,14 +76,14 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
         return new Response('the client header is missing', { status: 403 });
       }
 
-      const signIn = await readSignIn(request, ports.sessions);
+      const signIn = await readSignIn(request, ports.signedIn);
 
       if (signIn.kind === 'failed') {
         ports.printFailure(`a session check failed: ${signIn.reason}`);
       }
 
       if (new URL(request.url).pathname.startsWith(FILES_PATH)) {
-        return answerFile(ports.files, ports.you, signIn, request);
+        return answerFile(ports.files, ports.openCapability, signIn, request);
       }
 
       const result = await handler.handle(request, {
@@ -81,8 +93,8 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
 
       return result.matched ? result.response : new Response('not found', { status: 404 });
     },
-    writePreview(preview) {
-      hub.sendPreview(preview);
+    stop() {
+      hub.stop();
     },
   };
 }

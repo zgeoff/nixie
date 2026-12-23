@@ -3,10 +3,11 @@ import type { WirePreview } from '@heynixie/contract';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createCapabilityStandIn } from '../test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
-import { createLiveHub } from './create-live-hub.ts';
+import { createLiveFeeds } from './create-live-feeds.ts';
+import { hubKey } from './hub-key.ts';
 import { readLiveEvents } from './read-live-events.ts';
 
-function setupTest() {
+async function setupTest() {
   const you = createCapabilityStandIn({});
 
   const controller = new AbortController();
@@ -20,19 +21,28 @@ function setupTest() {
     await Promise.all(streams.map((stream) => stream.return(undefined)));
   });
 
+  const clock = createFakeClock({ startMs: 1000 });
+  const sessions = createSessionStandIn();
+
+  sessions.issueCode('code-1');
+
+  const live = createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, printFailure: () => {} });
+
   const ports = {
-    you,
-    youOn: () => you,
+    openCapability: () => you,
+    live,
     actor: { id: 'actor-you', label: 'you' },
-    sessions: createSessionStandIn(),
+    signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve(current.previews),
     verifyPresence: null,
-    clock: createFakeClock({ startMs: 1000 }),
+    clock,
     sessionRecheckMs: 60_000,
     files: null,
     printFailure: () => {},
   };
+
+  await sessions.enrol({ clientActionID: 'enrol-1', code: 'code-1', deviceName: 'Laptop' });
 
   const errors = {
     UNAUTHORIZED: () => new Error('unauthorized'),
@@ -43,9 +53,9 @@ function setupTest() {
   const follow = (afterSeq: number, previews = false) => {
     const stream = readLiveEvents(
       ports,
-      createLiveHub(),
+      live[hubKey],
       {
-        caller: { sessionID: 'session-1', tokenSource: 'bearer', token: 'token-1' },
+        session: { sessionID: 'session-1', tokenSource: 'bearer', token: 'token-1' },
         afterSeq,
         previews,
         signal: controller.signal,
@@ -62,7 +72,7 @@ function setupTest() {
 }
 
 test('it reads the log no further than the event a slow client takes next', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   for (const id of ['note-1', 'note-2', 'note-3', 'note-4', 'note-5']) {
     ctx.you.append({ kind: 'example.written', subject: { type: 'example.note', id }, clear: {} });
@@ -83,7 +93,8 @@ test('it reads the log no further than the event a slow client takes next', asyn
 });
 
 test('it tells a stream that opens in the middle of a turn of the turn, then of its wait', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const turn = { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' } as const;
 
   const wait = {
@@ -102,7 +113,7 @@ test('it tells a stream that opens in the middle of a turn of the turn, then of 
   const second = await stream.next();
 
   expect([opened.value, first.value, second.value]).toStrictEqual([
-    { kind: 'opened', headSeq: 0 },
+    { kind: 'opened', headSeq: 0, feedID: 'feed-1' },
     { kind: 'preview', preview: turn },
     { kind: 'preview', preview: wait },
   ]);

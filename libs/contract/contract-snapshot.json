@@ -34,9 +34,12 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "feedID": {
+                  "type": "string"
                 }
               },
-              "required": ["kind", "headSeq"],
+              "required": ["kind", "headSeq", "feedID"],
               "additionalProperties": false
             },
             {
@@ -346,6 +349,24 @@
                       },
                       "required": ["kind", "threadID"],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "feature"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "threadID": {
+                          "type": "string"
+                        },
+                        "value": {}
+                      },
+                      "required": ["kind", "name", "threadID", "value"],
+                      "additionalProperties": false
                     }
                   ]
                 }
@@ -357,6 +378,46 @@
         }
       ]
     },
+    "errors": {
+      "NOT_FOUND": {
+        "status": null,
+        "data": null
+      },
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "live.show": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "feedID": {
+            "type": "string"
+          },
+          "threadID": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["feedID", "threadID"],
+        "additionalProperties": false
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    ],
     "errors": {
       "NOT_FOUND": {
         "status": null,

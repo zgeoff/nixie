@@ -60,13 +60,13 @@
           "module": ["modules/**"],
           // the packages that scripts/boundaries/reserved-kinds.ts names as core
           "core": [
-            "modules/{agent,events,files,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+            "modules/{agent,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
           ],
           "storage": ["modules/storage{,/**}"],
           "events": ["modules/events{,/**}"],
           "kernel": ["modules/kernel{,/**}"],
           "core-service": [
-            "modules/{files,sandboxes,search,secrets,settings,timers,versions}{,/**}"
+            "modules/{files,http-surface,sandboxes,search,secrets,settings,timers,versions}{,/**}"
           ],
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
@@ -336,7 +336,7 @@
                 "movedBy": "the end of the core",
                 "files": [
                   "apps/nixie/src/release/write-release-bundle.ts",
-                  "apps/nixie/src/transport/operation-types/read-nixie-listings.ts"
+                  "apps/nixie/src/operation-types/read-nixie-listings.ts"
                 ]
               }
             ]

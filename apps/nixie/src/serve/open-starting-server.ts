@@ -1,9 +1,8 @@
+import { createHTTPTransport } from '@heynixie/http-surface';
+import type { HTTPTransport, LiveFeeds } from '@heynixie/http-surface';
 import type { Clock } from '@zgeoff/std';
-import type { PreviewRelay } from '../loop/make-preview-relay.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import type { NixieServeSettings } from '../start/pick-nixie-settings.ts';
-import { createHTTPTransport } from '../transport/create-http-transport.ts';
-import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
 import type { NixieServer } from './serve-nixie.ts';
 
@@ -14,8 +13,8 @@ export interface ServerIO {
   readonly clock: Clock;
   readonly print: (line: string) => void;
 
-  // Where the loop's updates arrive; the served live stream carries the conversation's.
-  readonly previews: PreviewRelay;
+  // The feeds that the pages open, which the features were made with.
+  readonly live: LiveFeeds;
 }
 
 interface StartingServer {
@@ -52,10 +51,10 @@ export function openStartingServer(serve: NixieServeSettings, io: ServerIO): Ope
 
     const attach = (nixie: NixieHost) => {
       const api = createHTTPTransport({
-        you: nixie.you,
-        youOn: nixie.youOn,
+        openCapability: (caller) => nixie.youOn(caller.sessionID),
+        live: io.live,
         actor: nixie.actors.owner,
-        sessions: nixie.sessions,
+        signedIn: nixie.sessions,
         readHeadSeq: () => nixie.host.readHeadSeq(),
         readCurrentPreviews: nixie.readCurrentPreviews,
         verifyPresence: null,
@@ -66,8 +65,6 @@ export function openStartingServer(serve: NixieServeSettings, io: ServerIO): Ope
           io.print(`warning: ${line}`);
         },
       });
-
-      io.previews.connect(api.writePreview);
 
       held.nixie = nixie;
       held.api = api;

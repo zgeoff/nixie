@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { clientHeaderName } from '@heynixie/contract';
-import type { FileRead, FilesWeb } from '@heynixie/files';
 import { isRecord } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createHTTPTransport } from '../create-http-transport.ts';
+import { createLiveFeeds } from '../live/create-live-feeds.ts';
 import { createCapabilityStandIn } from '../test-utils/create-capability-stand-in.ts';
 import { createSessionStandIn } from '../test-utils/create-session-stand-in.ts';
+import type { FilesPort } from '../types.ts';
 
 interface UploadHeaders {
   readonly type: string;
@@ -20,7 +21,7 @@ async function setupTest() {
   const stored = new Map<string, Uint8Array<ArrayBuffer>>();
   const expected = new Map<string, number>();
 
-  const web: FilesWeb = {
+  const web: FilesPort = {
     writeUpload: (fileID, bytes) => {
       const isWhole = expected.get(fileID) === bytes.length;
 
@@ -35,18 +36,9 @@ async function setupTest() {
     readOpened: (fileID) => {
       const bytes = stored.get(fileID);
 
-      const file = {
-        id: fileID,
-        name: 'bed.png',
-        mediaType: 'image/png',
-        bytes: 4,
-        durationMs: null,
-      };
-
-      const read: FileRead =
-        bytes === undefined ? { kind: 'missing' } : { kind: 'read', file, bytes };
-
-      return Promise.resolve(read);
+      return bytes === undefined
+        ? Promise.resolve({ kind: 'missing' })
+        : Promise.resolve({ kind: 'read', bytes });
     },
   };
 
@@ -92,15 +84,25 @@ async function setupTest() {
     },
   });
 
+  const clock = createFakeClock({ startMs: 1000 });
+  const actedOn: string[] = [];
+
   const transport = createHTTPTransport({
-    you,
-    youOn: () => you,
+    openCapability: (caller) => ({
+      ...you,
+      actByName: (name, input) => {
+        actedOn.push(caller.sessionID);
+
+        return you.actByName(name, input);
+      },
+    }),
+    live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, printFailure: () => {} }),
     actor: { id: 'actor-you', label: 'you' },
-    sessions,
+    signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: null,
-    clock: createFakeClock({ startMs: 1000 }),
+    clock,
     sessionRecheckMs: 60_000,
     files: web,
     printFailure: () => {},
@@ -120,6 +122,8 @@ async function setupTest() {
 
   return {
     acts: you.acts,
+    actedOn,
+    sessionID: enrolled.sessionID,
     upload: (bytes: Uint8Array, init: UploadHeaders) =>
       transport.answerRequest(
         new Request('http://nixie.test/rpc/files/?name=bed.png', {
@@ -223,4 +227,13 @@ test('it refuses a file that files.open refuses with 403', async () => {
   const response = await ctx.download('file-9');
 
   expect(response.status).toBe(403);
+});
+
+test('it takes an upload and opens a file on the capability of the session that asks', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upload(Uint8Array.from([1, 2, 3, 4]), { type: 'image/png' });
+  await ctx.download('file-1');
+
+  expect(ctx.actedOn).toStrictEqual([ctx.sessionID, ctx.sessionID]);
 });

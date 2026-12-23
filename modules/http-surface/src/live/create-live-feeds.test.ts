@@ -1,0 +1,153 @@
+import { expect, test } from 'bun:test';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import { createLiveFeeds } from './create-live-feeds.ts';
+import { hubKey } from './hub-key.ts';
+
+function setupTest() {
+  const clock = createFakeClock({ startMs: 1000 });
+  const printed: string[] = [];
+  const uuids = { made: 0 };
+
+  const live = createLiveFeeds({
+    clock,
+    ids: {
+      uuid: () => {
+        uuids.made += 1;
+
+        return `feed-${String(uuids.made)}`;
+      },
+    },
+    printFailure: (line) => {
+      printed.push(line);
+    },
+  });
+
+  const changes = { heard: 0 };
+
+  live.watchers.subscribe(() => {
+    changes.heard += 1;
+  });
+
+  const hub = live[hubKey];
+
+  return {
+    clock,
+    printed,
+    live,
+    changes,
+    open: (sessionID: string) => hub.subscribe(true, { sessionID, token: `token-${sessionID}` }),
+    show: (feedID: string, threadID: string | null) =>
+      hub.show({ feedID, sessionID: 'phone', threadID }),
+  };
+}
+
+test('it counts the feeds that show a thread, and leaves out one that shows none or never said', () => {
+  const ctx = setupTest();
+
+  ctx.open('phone');
+  ctx.open('phone');
+  ctx.open('phone');
+  ctx.open('phone');
+  ctx.show('feed-1', 'thread-1');
+  ctx.show('feed-2', 'thread-1');
+  ctx.show('feed-3', null);
+
+  expect(ctx.live.watchers.read('thread-1')).toBe(2);
+});
+
+test('it counts a feed for 90 seconds after its page last said what it shows, and tells the watchers', async () => {
+  const ctx = setupTest();
+
+  ctx.open('phone');
+  ctx.show('feed-1', 'thread-1');
+  ctx.clock.advance(60_000);
+  ctx.show('feed-1', 'thread-1');
+  ctx.clock.advance(89_999);
+
+  const before = { count: ctx.live.watchers.read('thread-1'), heard: ctx.changes.heard };
+
+  ctx.clock.advance(1);
+
+  await Promise.resolve();
+
+  expect([
+    before,
+    { count: ctx.live.watchers.read('thread-1'), heard: ctx.changes.heard },
+  ]).toStrictEqual([
+    { count: 1, heard: 1 },
+    { count: 0, heard: 2 },
+  ]);
+});
+
+test('it stops counting a feed at once when it closes or shows another thread', () => {
+  const ctx = setupTest();
+  const first = ctx.open('phone');
+
+  ctx.open('phone');
+  ctx.show('feed-1', 'thread-1');
+  ctx.show('feed-2', 'thread-1');
+  first.leave();
+
+  const afterClose = ctx.live.watchers.read('thread-1');
+
+  ctx.show('feed-2', 'thread-2');
+
+  expect({
+    afterClose,
+    afterMove: ctx.live.watchers.read('thread-1'),
+    moved: ctx.live.watchers.read('thread-2'),
+    waiting: ctx.clock.countPending(),
+  }).toStrictEqual({ afterClose: 1, afterMove: 0, moved: 1, waiting: 1 });
+});
+
+test('it tells nobody of a change once they unsubscribe', () => {
+  const ctx = setupTest();
+  const heard: string[] = [];
+
+  const unsubscribe = ctx.live.watchers.subscribe(() => {
+    heard.push('change');
+  });
+
+  ctx.open('phone');
+  ctx.show('feed-1', 'thread-1');
+
+  unsubscribe();
+
+  ctx.show('feed-1', 'thread-2');
+
+  expect(heard).toStrictEqual(['change']);
+});
+
+test("it sends a feature's preview under the feature's name", () => {
+  const ctx = setupTest();
+  const feed = ctx.open('phone');
+
+  ctx.live.previewsFor('watering')({ threadID: 'thread-1', value: { bed: 'peas' } });
+
+  expect(feed.take()).toStrictEqual([
+    {
+      kind: 'preview',
+      preview: {
+        kind: 'feature',
+        name: 'watering',
+        threadID: 'thread-1',
+        value: { bed: 'peas' },
+      },
+    },
+  ]);
+});
+
+test('it takes a preview of 4 KB, and drops one a byte larger with a warning that holds none of it', () => {
+  const ctx = setupTest();
+  const feed = ctx.open('phone');
+  const writePreview = ctx.live.previewsFor('watering');
+
+  // The two quotes of a JSON string count too.
+  writePreview({ threadID: 'thread-1', value: 'p'.repeat(4094) });
+  writePreview({ threadID: 'thread-1', value: 'p'.repeat(4095) });
+
+  expect({ sent: feed.take().length, printed: ctx.printed }).toStrictEqual({
+    sent: 1,
+    printed: ['a preview of watering was dropped: it holds 4097 bytes, past the 4096 it may'],
+  });
+});
