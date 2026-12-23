@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PlaceRefusedError } from '@heynixie/kernel';
+import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import type { ModelEvent, ModelProvider } from '../../types.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 
@@ -90,19 +90,26 @@ test('it closes the network and opens no provider when the rules refuse the plac
   });
 });
 
-test("it ends a request that the network refuses with the network's reason", async () => {
-  const refusal = new PlaceRefusedError(
-    'https://models.orchard.test',
-    'its address is in a denied range',
-  );
-
-  const ctx = setupTest(() => Promise.reject(refusal));
+test.each([
+  {
+    what: 'the place',
+    refusal: new PlaceRefusedError(
+      'https://models.orchard.test',
+      'its address is in a denied range',
+    ),
+  },
+  {
+    what: 'the key',
+    refusal: new SendRefusedError('the key goes to another place only'),
+  },
+])('it ends a request with the reason when nixie refuses $what', async (row) => {
+  const ctx = setupTest(() => Promise.reject(row.refusal));
 
   const opened = await ctx.open();
 
   const events = opened.kind === 'open' ? await ctx.readEvents(opened.provider) : null;
 
-  expect(events).toStrictEqual([{ kind: 'failed', error: 'unknown', detail: refusal.message }]);
+  expect(events).toStrictEqual([{ kind: 'failed', error: 'unknown', detail: row.refusal.message }]);
 });
 
 test("it leaves a failure of the provider's own as it is", async () => {

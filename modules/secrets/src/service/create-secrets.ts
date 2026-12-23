@@ -1,27 +1,18 @@
 import { defineFeature } from '@heynixie/kernel';
-import type {
-  EventEnvelope,
-  ReadTx,
-  ScrubPayload,
-  SealedSecret,
-  Service,
-  ServiceContext,
-  WorkerContext,
-} from '@heynixie/kernel';
+import type { ReadTx, SealedSecret, ServiceContext, WorkerContext } from '@heynixie/kernel';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
-import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
-import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { CardPart, SecretScrub } from '../types.ts';
+import type { CardPart } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
 import type { KeptSecret, PutSecret, PutTx, SecretHandle, SecretOptions } from './attach-use.ts';
+import { buildMountedUse } from './build-mounted-use.ts';
 import { RETRY_FIRST_MS, buildRetry } from './build-retry.ts';
 import { canHoldSecret } from './can-hold-secret.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
@@ -40,32 +31,9 @@ import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projecti
 import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
 import { toSecretUse } from './to-secret-use.ts';
 import type { SealedFor } from './to-secret-use.ts';
+import type { SecretsOptions, SecretsService } from './types.ts';
 import { waitForTellTimeout } from './wait-for-tell-timeout.ts';
 import { writeSignInAction } from './write-sign-in-action.ts';
-
-export interface SecretsOptions {
-  // Each secret that the distribution read from a mounted file, such as its root key as text. It may
-  // add one while nixie runs, such as a token that was replaced, and never takes one out. Nothing
-  // stores them.
-  readonly alsoKnown: ReadonlySet<string>;
-}
-
-// The plan's scrubText and the files service's scrubBytes cut out every secret nixie knows.
-export interface SecretsService
-  extends Service<typeof SECRETS_SERVICE>, Pick<SecretScrub, 'scrubText' | 'scrubBytes'> {
-  // For the network and the browser, which take a sealed secret. No feature gets it.
-  readonly unsealing: Unsealing;
-
-  // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
-  readonly scrubPayload: ScrubPayload;
-
-  // What secret a text holds, or null. Each value nixie knows counts, and with shapes the public
-  // shapes of keys too. It names the rule, and never the text that matched.
-  readonly scanText: (text: string, options: ScanOptions) => SecretMatch | null;
-
-  // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.
-  readonly canHoldSecret: (event: Pick<EventEnvelope, 'clear' | 'kind'>) => boolean;
-}
 
 type ServiceScope = SecretsScope<typeof SECRETS_SERVICE, 'secret', ServiceTables>;
 
@@ -93,7 +61,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const scrub = createSecretScrub(options.alsoKnown);
   const stored = secretsFor<ServiceTables>()({ owner: SECRETS_SERVICE, type: 'secret', scrub });
 
-  const sealed = new WeakMap<SealedSecret, SealedFor>();
+  const sealed = new WeakMap<SealedSecret, HeldUse>();
 
   // By the start of each ref, which names the feature and the type.
   const holders = new Map<string, SecretOptions>();
@@ -259,6 +227,14 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     });
   };
 
+  const seal = (held: HeldUse): SealedSecret => {
+    const secret = createSealedSecret();
+
+    sealed.set(secret, held);
+
+    return secret;
+  };
+
   const unseal = (secret: SealedSecret): HeldUse => {
     const found = sealed.get(secret);
 
@@ -266,7 +242,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       throw new SecretRefusedError('nixie did not seal this secret');
     }
 
-    return { ref: found.ref, readUse: () => readUse(found) };
+    return found;
   };
 
   const buildHandle = (prefix: string, own: SecretOptions): SecretHandle => {
@@ -388,11 +364,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         };
       },
       seal: (ref) => {
-        const secret = createSealedSecret();
+        const target = { ref: parseOwnRef(ref), options: own };
 
-        sealed.set(secret, { ref: parseOwnRef(ref), options: own });
-
-        return secret;
+        return seal({ ref: target.ref, readUse: () => readUse(target) });
       },
     };
   };
@@ -566,6 +540,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrubBytes: scrub.scrubBytes,
     scanText: makeTextScanner(scrub),
     canHoldSecret,
+    sealMounted: (mounted) => seal(buildMountedUse(mounted)),
     unsealing: {
       fetch: (secret, url, init, out) => getRunning().door.fetch(unseal(secret), url, init, out),
       connect: (secret, url, request, out) =>

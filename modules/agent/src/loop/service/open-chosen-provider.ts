@@ -1,4 +1,4 @@
-import { PlaceRefusedError } from '@heynixie/kernel';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ServiceContext } from '@heynixie/kernel';
 import type { Harness, ModelEvent, OpenGuest, SendOut } from '../../types.ts';
 import type { LoopModel } from '../types.ts';
@@ -24,13 +24,13 @@ export async function openChosenProvider<Profile>(
     return { kind: 'refused' };
   }
 
-  const held: { refusal: PlaceRefusedError | null } = { refusal: null };
+  const held: { refusal: SendRefusedError | null } = { refusal: null };
 
   const send: SendOut = async (url, init) => {
     try {
       return await chosen.send(opened.network, url, init);
     } catch (error) {
-      held.refusal = error instanceof PlaceRefusedError ? error : held.refusal;
+      held.refusal = error instanceof SendRefusedError ? error : held.refusal;
       throw error;
     }
   };
@@ -53,10 +53,10 @@ export async function openChosenProvider<Profile>(
 }
 
 // A harness sees a refused send as an error of the provider, which never heard of it. The request
-// ends with the network's own reason in its place.
+// ends with the reason nixie gave instead.
 async function* nameRefusal(
   events: AsyncIterable<ModelEvent>,
-  readRefusal: () => PlaceRefusedError | null,
+  readRefusal: () => SendRefusedError | null,
 ): AsyncGenerator<ModelEvent> {
   for await (const event of events) {
     const refusal = readRefusal();

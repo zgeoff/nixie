@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
@@ -14,7 +15,7 @@ type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
 
 // One answer of the scripted model, made from the body of the request it answers, so a later turn
 // can use an ID that an earlier tool call returned. A turn that returns a promise holds its answer
-// until the promise settles.
+// until the promise settles, and one that rejects is a model out of service.
 export type JourneyTurn = (body: string) => JourneyAnswer | Promise<JourneyAnswer>;
 
 export interface JourneyModelOptions {
@@ -67,7 +68,13 @@ export async function writeJourneyModel(
 
     requests.push(body);
 
-    const scriptedAnswer = turn === undefined ? null : await turn(body);
+    const run = turn === undefined ? null : await toSettledResult(Promise.resolve(turn(body)));
+
+    if (run?.status === 'rejected') {
+      return Response.json({ type: 'error', error: { type: 'api_error' } }, { status: 503 });
+    }
+
+    const scriptedAnswer = run === null ? null : run.value;
     const answers = scriptedAnswer === null ? [] : [buildMessagesStream(scriptedAnswer)];
     const scripted = buildScriptedFetch(answers);
 
@@ -83,11 +90,14 @@ export async function writeJourneyModel(
 
   onTestFinished(() => server.stop(true));
 
+  const origin = `http://127.0.0.1:${String(server.port)}`;
+
   return {
     env: {
       NIXIE_MODEL_API: 'anthropic-messages',
       NIXIE_MODEL: 'claude-haiku-5-5',
-      NIXIE_MODEL_BASE_URL: `http://127.0.0.1:${String(server.port)}`,
+      NIXIE_MODEL_BASE_URL: origin,
+      NIXIE_LOCAL_ORIGINS: origin,
       NIXIE_MODEL_EFFORT: 'medium',
       NIXIE_MODEL_KEY_PATH: keyPath,
       NIXIE_MODEL_CONTEXT_WINDOW: '200000',

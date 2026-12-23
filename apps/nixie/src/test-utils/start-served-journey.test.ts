@@ -838,3 +838,84 @@ test('it holds a task that you make while the sandbox host is down, and runs it 
     afterwards: { state: 'done', report: 'The copper kettle is quietest.', problem: null },
   });
 });
+
+test.each([
+  {
+    why: 'NIXIE_EGRESS_DENY covers it',
+    env: { NIXIE_EGRESS_DENY: '127.0.0.0/8' },
+    reason: 'nixie did not contact http://127.0.0.1:',
+  },
+  {
+    why: 'NIXIE_LOCAL_ORIGINS leaves it out',
+    env: { NIXIE_LOCAL_ORIGINS: 'http://localhost:9' },
+    reason: '{"detail":"a secret goes over plain http only to this machine',
+  },
+])('it sends a model on this machine nothing when $why, and keeps the reason', async (row) => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Hello.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(0, { model: { ...model, env: { ...model.env, ...row.env } } });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'Hi.' });
+
+  const ended = await waitFor(async () => {
+    const read = await you.act('agent.transcript', { threadID: 'conversation' });
+
+    const records = read.kind === 'done' ? read.value : [];
+    const found = records.find((record) => record.kind === 'request-ended');
+
+    invariant(found !== undefined, 'no request has ended yet');
+
+    return found;
+  });
+
+  expect({ text: ended.text, requests: model.requests }).toStrictEqual({
+    text: expect.stringContaining(row.reason),
+    requests: [],
+  });
+});
+
+test('it begins no model request while one of your rules denies models.step, and shows the place as refused', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Hello.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(0, { model });
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const written = await you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no model', ruling: 'deny', effects: ['models.step'] },
+  });
+
+  await you.act('conversation.post', { text: 'Hi.' });
+
+  const refused = await waitFor(async () => {
+    const read = await you.act('kernel.status', {});
+
+    const places = read.kind === 'done' ? read.value.refusedPlaces : [];
+
+    expect(places).not.toBeEmpty();
+
+    return places.map((place) => ({ work: place.work, origin: place.origin }));
+  });
+
+  const requests = await ctx.readTurnRequests(you);
+
+  expect({ written: written.kind, refused, requests, sent: model.requests }).toStrictEqual({
+    written: 'done',
+    refused: [{ work: 'models.step', origin: String(model.env['NIXIE_MODEL_BASE_URL']) }],
+    requests: [],
+    sent: [],
+  });
+});

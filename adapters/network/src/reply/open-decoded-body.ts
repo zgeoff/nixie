@@ -1,18 +1,15 @@
-import type { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream';
-import {
-  createBrotliDecompress,
-  createGunzip,
-  createInflate,
-  createZstdDecompress,
-} from 'node:zlib';
+import { Duplex, pipeline } from 'node:stream';
+import type { Readable } from 'node:stream';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
-const DECODERS: ReadonlyMap<string, () => Transform> = new Map<string, () => Transform>([
+const DECODERS: ReadonlyMap<string, () => Duplex> = new Map<string, () => Duplex>([
   ['gzip', createGunzip],
   ['x-gzip', createGunzip],
   ['deflate', createInflate],
   ['br', createBrotliDecompress],
-  ['zstd', createZstdDecompress],
+
+  // Bun's createZstdDecompress ends a body that is cut short as if it were whole.
+  ['zstd', () => Duplex.fromWeb(new DecompressionStream('zstd'))],
 ]);
 
 // The body as the service wrote it. Throws for a way of packing it that nixie can't open, because the

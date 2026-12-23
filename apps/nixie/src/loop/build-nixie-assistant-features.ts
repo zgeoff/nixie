@@ -1,5 +1,6 @@
 import type {
   AgentSurface,
+  ChosenModel,
   Harness,
   Outage,
   SurfaceHost,
@@ -13,7 +14,7 @@ import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type { Clock, Log, Reach, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
-import type { BrokerSend, ProviderProfile } from '@heynixie/model-provider';
+import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { createReminders } from '@heynixie/reminders';
 import type { PersistentKind, SandboxHost } from '@heynixie/sandboxes';
@@ -38,7 +39,7 @@ import { SESSION_PARTS } from './session-parts.ts';
 // how a request on that profile goes out.
 interface NixieModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
-  readonly send: BrokerSend;
+  readonly send: ChosenModel<ProviderProfile>['send'];
   readonly pickReach: (profile: ProviderProfile) => Reach;
   readonly harness: Harness<ProviderProfile>;
 

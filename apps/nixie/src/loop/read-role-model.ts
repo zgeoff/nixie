@@ -1,13 +1,13 @@
 import type { ChosenModel } from '@heynixie/agent';
 import type { Reach, WiredRead } from '@heynixie/kernel';
-import type { BrokerSend, ProviderProfile } from '@heynixie/model-provider';
+import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 
 interface RoleModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
 
   // Sends to the deployment's one provider, whose address every profile shares.
-  readonly send: BrokerSend;
+  readonly send: ChosenModel<ProviderProfile>['send'];
 
   // Where the requests of a profile go.
   readonly pickReach: (profile: ProviderProfile) => Reach;

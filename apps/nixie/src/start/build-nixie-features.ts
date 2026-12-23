@@ -9,11 +9,12 @@ import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { pickModelReach } from '@heynixie/model-provider';
-import type { BrokerSend, ProviderProfile } from '@heynixie/model-provider';
+import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import type { MountedSecret } from '@heynixie/secrets';
 import type { TaskGrant } from '@heynixie/tasks';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -31,6 +32,7 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { makeModelSend } from './make-model-send.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
 
@@ -39,8 +41,9 @@ import type { Actors, UntypedFeature } from './types.ts';
 export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
 
-  // Adds the deployment's key to a request on its way out.
-  readonly send: BrokerSend;
+  // The deployment's key, which each request carries on its way out. Left out for a harness that
+  // sends none.
+  readonly key?: MountedSecret;
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
@@ -185,7 +188,7 @@ export function assembleNixieFeatures(
         ? null
         : {
             readRole: parts.modelChoice.readRole,
-            send: options.model.send,
+            send: makeModelSend(parts.vault, options.model.key),
             pickReach: pickModelReach,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,

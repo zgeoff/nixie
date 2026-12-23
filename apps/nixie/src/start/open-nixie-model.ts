@@ -1,4 +1,4 @@
-import { createSandboxHarness, makeBrokerSend } from '@heynixie/model-provider';
+import { createSandboxHarness, pickKeySites } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
@@ -55,10 +55,10 @@ export async function openNixieModel(
   return {
     model: {
       bootstrap: { profile: settings.profile, contextWindow: settings.contextWindow },
-      send: makeBrokerSend({
-        profile: settings.profile,
-        readSecret: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
-      }),
+      key: {
+        sites: pickKeySites(settings.profile),
+        readValue: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
+      },
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },
     },

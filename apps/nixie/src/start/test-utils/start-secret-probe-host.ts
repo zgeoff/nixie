@@ -65,7 +65,6 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
           },
           contextWindow: 200_000,
         },
-        send: () => Promise.reject(new Error('the scripted model sends nothing')),
         harness: () => scripted.provider,
       },
     },

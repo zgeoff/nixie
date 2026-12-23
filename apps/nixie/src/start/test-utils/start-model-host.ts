@@ -13,6 +13,7 @@ import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
+import { pickNetworkSettings } from '../pick-network-settings.ts';
 import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
@@ -82,6 +83,9 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, zone: 'UTC' },
     {
       ...opened,
+      networkSettings: pickNetworkSettings({
+        NIXIE_LOCAL_ORIGINS: [new URL(plan.baseURL).origin],
+      }),
       mountedSecrets,
       clock,
       ids: systemIDs,

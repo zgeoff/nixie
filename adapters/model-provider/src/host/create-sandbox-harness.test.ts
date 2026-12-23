@@ -10,7 +10,6 @@ import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import type { ModelEvent, ModelRequest, ProviderProfile } from '../types.ts';
 import { createSandboxHarness } from './create-sandbox-harness.ts';
-import { makeBrokerSend } from './make-broker-send.ts';
 
 interface WayOut {
   readonly profile: ProviderProfile;
@@ -115,16 +114,15 @@ function setupTest() {
       const api = buildScriptedFetch(answers);
       const own: ProviderProfile = { ...profile, baseURL: `https://${name}.example.test/api` };
 
-      const send = makeBrokerSend({
-        profile: own,
-        readSecret: () => Promise.resolve(`${name}-secret`),
-      });
-
-      const network = { fetch: (url: string, init?: RequestInit) => api.send(url, init ?? {}) };
-
       return {
         profile: own,
-        send: (url: string, init: RequestInit) => send(network, url, init),
+        send: (url: string, init: RequestInit) => {
+          const headers = new Headers(init.headers);
+
+          headers.set('x-api-key', `${name}-secret`);
+
+          return api.send(url, { ...init, headers });
+        },
         requests: api.requests,
       };
     },
