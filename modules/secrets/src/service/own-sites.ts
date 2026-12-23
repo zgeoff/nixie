@@ -1,10 +1,10 @@
-import type { JsonObject, PayloadOpened, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { JsonObject, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { parseBinding } from '../binding/parse-binding.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
 import type { SignIn, Sites } from './attach-use.ts';
 import { SITES_KINDS } from './sites-projection.ts';
 import type { ServiceTables } from './sites-projection.ts';
+import { toSitesRead } from './to-sites-read.ts';
 
 type ServiceScope = SecretsScope<'secrets', 'secret', ServiceTables>;
 
@@ -20,34 +20,6 @@ export type SitesRead =
   | { readonly kind: 'lost' }
   | ({ readonly kind: 'own' } & OwnSites);
 
-const httpsURL = z
-  .string()
-  .refine((text) => URL.parse(text)?.protocol === 'https:', 'a sign-in goes only over https');
-
-const httpsOrigin = httpsURL.refine(
-  (text) => URL.parse(text)?.origin === text,
-  'write a sign-in site as https://host, with nothing after',
-);
-
-const signInSchema = z.strictObject({
-  tokenURL: httpsURL,
-  revokeURL: httpsURL.exactOptional(),
-  origins: z.array(httpsOrigin).min(1),
-  clientID: z.string().min(1),
-  clientSecret: z.string().min(1).exactOptional(),
-  format: z.enum(['form', 'json']).exactOptional(),
-});
-
-const sealedSchema = z.object({
-  sites: z.unknown().optional(),
-  signIn: z.unknown().optional(),
-});
-
-// Throws for a sign-in that would renew anywhere but over https at the sites it names.
-export function parseSignIn(value: unknown): SignIn {
-  return signInSchema.parse(value);
-}
-
 export async function readOwnSites(tx: ReadTx<ServiceScope>, ref: SecretRef): Promise<SitesRead> {
   const row = await tx.db
     .selectFrom('secrets_sites')
@@ -61,7 +33,7 @@ export async function readOwnSites(tx: ReadTx<ServiceScope>, ref: SecretRef): Pr
 
   const opened = await tx.readPayload(row.event_id);
 
-  return parseOwnSites(opened);
+  return toSitesRead(opened);
 }
 
 // Every secret's own sites at once, by ref, in a few statements whatever their number.
@@ -75,32 +47,9 @@ export async function readAllOwnSites(
     rows.map((row) => {
       const opened = payloads.get(row.event_id);
 
-      return [row.ref, opened === undefined ? { kind: 'lost' } : parseOwnSites(opened)];
+      return [row.ref, opened === undefined ? { kind: 'lost' } : toSitesRead(opened)];
     }),
   );
-}
-
-// What a sealed payload says of the sites, or lost when nixie can't open or read it.
-function parseOwnSites(opened: PayloadOpened): SitesRead {
-  if (opened.kind !== 'present') {
-    return { kind: 'lost' };
-  }
-
-  const own = sealedSchema.safeParse(opened.payload);
-
-  if (!own.success) {
-    return { kind: 'lost' };
-  }
-
-  try {
-    return {
-      kind: 'own',
-      ...(own.data.sites === undefined ? {} : { sites: parseBinding(own.data.sites) }),
-      ...(own.data.signIn === undefined ? {} : { signIn: parseSignIn(own.data.signIn) }),
-    };
-  } catch {
-    return { kind: 'lost' };
-  }
 }
 
 // Seals them beside the secret. The ones before are forgotten in the same write.
