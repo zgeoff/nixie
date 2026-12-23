@@ -46,7 +46,7 @@ export async function readWholeMessage(
 
   const payloads = await tx.readPayloads([row.event_id]);
 
-  const value = parseTextValue(payloads.get(row.event_id));
+  const value = parseTextValue(row, payloads.get(row.event_id));
   const text = value?.text ?? '';
   const start = read.start;
 

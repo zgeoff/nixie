@@ -18,6 +18,9 @@ export interface InstalledOperationsPlan {
   // The names no brought feature may take: every feature's, the kernel's and each reserved one.
   readonly taken: ReadonlySet<string>;
 
+  // The features, services and the kernel, which are there from the start.
+  readonly installed: ReadonlySet<string>;
+
   // Each feature's owner by name. A brought feature gets an owner with no tables here, and keeps it
   // after it goes, so an action already under way still finds its scope.
   readonly owners: Map<string, FeatureTxScope['owner']>;
@@ -51,6 +54,7 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
     listLeftOut: () => collectNow().leftOut,
     findBringer: (name) =>
       plan.bringers.find((bringer) => toBroughtReach(bringer.name) === name)?.name ?? null,
+    hasFeature: (name) => plan.installed.has(name),
   };
 }
 

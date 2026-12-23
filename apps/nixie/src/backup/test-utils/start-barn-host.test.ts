@@ -94,7 +94,7 @@ function setupTest() {
   };
 }
 
-test('it starts a restored store held, and asks about a letter that may have gone', async () => {
+test('it starts a restored store held, and asks about a letter that may have gone once resumed', async () => {
   const ctx = setupTest();
 
   await ctx.copyWithQueued();
@@ -102,17 +102,23 @@ test('it starts a restored store held, and asks about a letter that may have gon
 
   const restored = await ctx.start('restored.db', 86_400_000);
   const holds = await restored.readHolds();
-  const questions = await restored.readQuestions();
+  const heldQuestions = await restored.readQuestions();
 
   await restored.capability.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const questions = await restored.readQuestions();
+
+    expect(questions).toStrictEqual(['unknown-send']);
+  });
 
   const sends = await restored.readSends();
   const resumedHolds = await restored.readHolds();
 
-  expect({ holds, resumedHolds, questions, sends, posted: ctx.posted.length }).toStrictEqual({
+  expect({ holds, heldQuestions, resumedHolds, sends, posted: ctx.posted.length }).toStrictEqual({
     holds: ['kernel.paused', 'kernel.restored'],
+    heldQuestions: [],
     resumedHolds: [],
-    questions: ['unknown-send'],
     sends: ['unknown'],
     posted: 1,
   });
@@ -187,13 +193,18 @@ test('it settles a letter that the service says has landed, once resumed', async
 
   const asked: string[] = [];
 
-  const restored = await ctx.start('restored.db', 86_400_000, {
-    probe: (key) => {
-      asked.push(key);
+  const probe = (key: string) => {
+    asked.push(key);
 
-      return { kind: 'landed', sent: 'posted' };
-    },
-  });
+    return { kind: 'landed', sent: 'posted' } as const;
+  };
+
+  const held = await ctx.start('restored.db', 86_400_000, { probe });
+
+  await held.stop();
+
+  // The probe waits as long as the service may take to show what the original sent last.
+  const restored = await ctx.start('restored.db', 86_460_000, { probe });
 
   const askedWhileHeld = [...asked];
 
@@ -261,40 +272,27 @@ test('it fails a letter the service refused on every try, asks nothing, and a co
   });
 });
 
-test.each([
-  {
-    name: 'inside its window, under the same key',
-    windowMs: 172_800_000,
-    outcome: 'done',
-    posts: 2,
-  },
-  { name: 'never once its window has passed', windowMs: 1000, outcome: 'unknown', posts: 1 },
-])('it posts a keyed letter again $name', async (row) => {
+test('it never posts a keyed letter again after a restore, inside its window too, and asks', async () => {
   const ctx = setupTest();
 
-  ctx.plan.retry = { kind: 'with-key', windowMs: row.windowMs };
+  ctx.plan.retry = { kind: 'with-key', windowMs: 172_800_000 };
 
   await ctx.copyWithQueued();
   await ctx.restore('copy', 'copy');
 
-  const held = await ctx.start('restored.db', 86_400_000);
+  const restored = await ctx.start('restored.db', 86_400_000);
 
-  await held.capability.act('kernel.resume', {});
-  await held.stop();
-
-  // A retry waits a minute, so the next start comes past it.
-  const restored = await ctx.start('restored.db', 86_460_000);
+  await restored.capability.act('kernel.resume', {});
 
   await waitFor(async () => {
-    const sends = await restored.readSends();
+    const questions = await restored.readQuestions();
 
-    expect(sends).toStrictEqual([row.outcome]);
+    expect(questions).toStrictEqual(['unknown-send']);
   });
 
-  expect({ posts: ctx.posted.length, keys: new Set(ctx.posted).size }).toStrictEqual({
-    posts: row.posts,
-    keys: 1,
-  });
+  const sends = await restored.readSends();
+
+  expect({ sends, posted: ctx.posted.length }).toStrictEqual({ sends: ['unknown'], posted: 1 });
 });
 
 test('it keeps what you forget after an upgrade out of the copy made before it, and nothing else', async () => {
@@ -438,7 +436,12 @@ test('it asks once when the first start was cut before it finished', async () =>
   await expect(cut).toReject();
 
   const restored = await ctx.start('restored.db', 86_400_000);
-  const questions = await restored.readQuestions();
 
-  expect(questions).toStrictEqual(['unknown-send']);
+  await restored.capability.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const questions = await restored.readQuestions();
+
+    expect(questions).toStrictEqual(['unknown-send']);
+  });
 });

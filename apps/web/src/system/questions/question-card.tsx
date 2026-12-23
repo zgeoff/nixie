@@ -22,12 +22,14 @@ import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
+import { formatReleased } from './format-released.ts';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { RuleSentence } from './rule-sentence.tsx';
+import { SendChecks } from './send-checks.tsx';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
@@ -283,6 +285,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             </>
           )}
         </p>
+        <SendChecks reason={question.reason} />
         {description === null ? (
           <p className={meta}>nixie could not describe this action.</p>
         ) : (
@@ -504,9 +507,9 @@ function renderOutcome(outcome: CardOutcome): ReactNode {
         </Link>
       </p>
     ))
-    .with({ kind: 'released' }, () => (
+    .with({ kind: 'released' }, (released) => (
       <p role="status">
-        Approved. nixie no longer holds this.{' '}
+        {formatReleased(released.choice)}{' '}
         <Link className={link} to="/activity">
           See Activity for how it ended.
         </Link>

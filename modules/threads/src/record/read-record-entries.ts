@@ -25,7 +25,7 @@ export async function readRecordEntries(
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
   const entries = rows.map((row) => {
-    const value = parseTextValue(payloads.get(row.event_id));
+    const value = parseTextValue(row, payloads.get(row.event_id));
 
     const measureBytes = (end: number) =>
       end > RECORD_CUT_AT

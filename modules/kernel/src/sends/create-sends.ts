@@ -2,19 +2,20 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import { readHoldFacts } from '../holds/read-holds.ts';
+import { readSendHolds } from '../holds/read-send-holds.ts';
 import { writeRestored } from '../holds/write-restored.ts';
-import type { KernelContext, KernelParts, KernelWriteTx, Sends } from '../kernel-parts.ts';
-import type { ActionID, Outcome, SendID, WithdrawnBy } from '../types.ts';
+import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import { readGivenAtMs } from '../questions/read-given-at-ms.ts';
+import type { ActionID, Hold, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
-import { hasOnlyRefusals } from './has-only-refusals.ts';
+import { resolveStartBefore } from './resolve-start-before.ts';
+import { readSendIntent } from './steps/read-send-intent.ts';
 import { readSendRow } from './steps/read-send-row.ts';
+import { writeSendLost } from './steps/write-send-lost.ts';
 import { writeOwnerConfirmedOutcome, writeSendOutcome } from './steps/write-send-outcome.ts';
-import {
-  writeSendUnknown,
-  writeUnknownForOwner,
-  writeUnknownQuestion,
-} from './steps/write-send-unknown.ts';
-import type { AbandonedBy, QueuedSend, SendRow, SendsDeps } from './types.ts';
+import { writeUnknownQuestion } from './steps/write-unknown-question.ts';
+import type { AbandonedBy, QueuedSend, SendRow, SendState, Sends, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
 import { createSendWorker } from './worker/create-send-worker.ts';
 import { readSettledOutcome } from './worker/read-settled-outcome.ts';
@@ -38,6 +39,9 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
   const waker = createWaker();
   const deps: SendsDeps = { context, parts, waiters, wake: waker.wake };
   const worker = createSendWorker(deps, waker);
+
+  // Each wait for an outcome looks again when a hold may have begun.
+  const looks = new Set<() => void>();
 
   const writeAbandoned = async (
     ktx: KernelWriteTx,
@@ -72,18 +76,27 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       settled.resolve(null);
     };
 
+    // A send that something holds may wait for days, so its caller hears of it at once.
     const readOnce = async (): Promise<void> => {
       try {
-        const outcome = await context.read((ktx) => readSettledOutcome(ktx, deps, sendID));
+        const read = await context.read(async (ktx) => ({
+          outcome: await readSettledOutcome(ktx, deps, sendID),
+          heldBy: await readHeldBy(ktx, context, sendID),
+        }));
 
-        if (outcome !== null) {
-          settled.resolve(outcome);
+        if (read.outcome !== null || read.heldBy.length > 0) {
+          settled.resolve(read.outcome);
         }
       } catch {
         finish();
       }
     };
 
+    const look = (): void => {
+      void readOnce();
+    };
+
+    looks.add(look);
     signal?.addEventListener('abort', finish, { once: true });
 
     if (signal?.aborted === true) {
@@ -91,13 +104,14 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     }
 
     void sleepOut();
-    void readOnce();
+    look();
 
     try {
       return await settled.promise;
     } finally {
       remove();
 
+      looks.delete(look);
       timer.abort();
       signal?.removeEventListener('abort', finish);
     }
@@ -144,7 +158,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       return sendID;
     },
 
-    flush: async (ktx, actionID, uses) => {
+    flush: async (ktx, actionID, impact) => {
       const queued = getDrafts(ktx);
       const draft = queued.get(actionID);
 
@@ -156,13 +170,21 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
       const approval = await ktx.db
         .selectFrom('kernel_questions')
-        .select(['raised_at_ms', 'closed_at_ms'])
+        .select(['question_id', 'raised_at_ms'])
         .where('action_id', '=', actionID)
         .where('reason', '=', 'ruling')
         .where('state', '=', 'answered')
         .where('choice', '=', 'approve')
         .orderBy('raised_at_ms', 'desc')
         .executeTakeFirst();
+
+      const uses = impact.uses ?? [];
+      const installed = context.operations.get(draft.operation);
+      const broughtBy = installed?.broughtBy ?? null;
+
+      const whenUnknown =
+        installed?.operation.send?.whenUnknown ??
+        context.whenUnknown[impact.changesData ? 'change' : 'read'];
 
       await ktx.append({
         kind: 'kernel.send-queued',
@@ -172,11 +194,14 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           actionID,
           operation: draft.operation,
           askedAtMs: approval?.raised_at_ms ?? null,
-          approvedAtMs: approval?.closed_at_ms ?? null,
+          approvedAtMs:
+            approval === undefined ? null : await readGivenAtMs(ktx, context, approval.question_id),
           ...(uses.length === 0
             ? {}
             : { uses: uses.map((used) => ({ type: used.type, id: used.id })) }),
           retry: { ...draft.retry },
+          whenUnknown,
+          ...(broughtBy === null ? {} : { broughtBy }),
         },
         payload: { intent: draft.intent },
       });
@@ -191,11 +216,48 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     },
 
     waitForOutcome,
-    wake: waker.wake,
+    wake: () => {
+      waker.wake();
+
+      for (const look of looks) {
+        look();
+      }
+    },
+    readHeldBy: (ktx, sendID) => readHeldBy(ktx, context, sendID),
+    readAnswerHolds: async (ktx, sendID) => {
+      const row = await readSendRow(ktx, sendID);
+
+      return row === undefined ? [] : readRowHolds(ktx, context, row);
+    },
+    readCanRetry: async (ktx, sendID) => {
+      const row = await readSendRow(ktx, sendID);
+
+      const send = context.operations.get(row?.operation ?? '')?.operation.send;
+
+      if (row === undefined || send?.startBeforeMs === undefined) {
+        return true;
+      }
+
+      const intent = await readSendIntent(ktx.tx, context.log, row, send);
+
+      if (intent.kind !== 'present') {
+        return true;
+      }
+
+      try {
+        const startBeforeMs = resolveStartBefore(send, intent.value, row);
+
+        return startBeforeMs === null || context.clock.now() <= startBeforeMs;
+      } catch {
+        // The attempt waits for the send's own code, as it does for the rules.
+        return true;
+      }
+    },
     writeRestored: (ktx, copy) => writeRestored(ktx, deps, copy),
 
     abandonForCause: async (ktx, cause) => {
-      const rows = await readQueued(ktx);
+      // A probe goes on, and so does an open question about whether the send happened.
+      const rows = await readSends(ktx, ['queued', 'working']);
 
       const stopped: SendRow[] = [];
 
@@ -210,21 +272,27 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       return writeAbandoned(ktx, stopped, 'stop');
     },
 
-    abandonForForget: async (ktx, actionIDs) => {
-      const forgotten = new Set<string>(actionIDs);
+    abandonForForget: async (ktx, forgotten, readers) => {
+      const named = new Set<string>(forgotten);
+      const reading = new Set<string>(readers);
 
       // Why a send waits can quote its action, so the list drops it even for a send that goes on.
       ktx.afterCommit(() => {
-        for (const actionID of actionIDs) {
-          context.failures.clearSend(actionID);
+        for (const actionID of [...named, ...reading]) {
+          context.failures.clearSend(toTagged<ActionID>(actionID));
         }
       });
 
-      const rows = await readQueued(ktx);
+      const rows = await readSends(ktx, ['queued', 'waiting-answer', 'unknown', 'working']);
 
+      // An action that only read what is forgotten keeps its record, so what may have gone is still
+      // settled.
       return writeAbandoned(
         ktx,
-        rows.filter((row) => forgotten.has(row.action_id)),
+        rows.filter(
+          (row) =>
+            named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
+        ),
         'forget',
       );
     },
@@ -241,7 +309,11 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           await ktx.append({
             kind: 'kernel.send-answered',
             subject: { type: 'kernel.send', id: sendID },
-            clear: { choice: 'retry', hasGiven: false },
+            clear: {
+              choice: 'retry',
+              hasGiven: false,
+              ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
+            },
           });
 
           ktx.afterCommit(deps.wake);
@@ -268,7 +340,11 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
-        clear: { choice: 'approve', hasGiven: answer.given !== null },
+        clear: {
+          choice: 'approve',
+          hasGiven: answer.given !== null,
+          ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
+        },
         ...(answer.given === null
           ? {}
           : {
@@ -288,7 +364,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       const row = await readSendRow(ktx, sendID);
 
       if (row?.state === 'unknown' && row.next_attempt_at_ms === null && state === 'withdrawn') {
-        await writeUnknownQuestion(ktx, deps, row);
+        await writeUnknownQuestion(ktx, deps, row, row.unknown_reason ?? 'probe-unknown');
 
         return;
       }
@@ -297,12 +373,10 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      await (hasOnlyRefusals(row)
-        ? writeSendOutcome(ktx, deps, row, {
-            kind: 'abandoned',
-            by: pickAbandonedBy(state, by),
-          })
-        : writeUnknownForOwner(ktx, deps, row, 'attempt-closed'));
+      await writeSendOutcome(ktx, deps, row, {
+        kind: 'abandoned',
+        by: pickAbandonedBy(state, by),
+      });
     },
 
     sweep: () =>
@@ -314,7 +388,18 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           .execute();
 
         for (const row of cut) {
-          await writeSendUnknown(ktx, deps, row);
+          const isForgotten = await context.log.readIsErased(ktx.tx, {
+            type: 'kernel.action',
+            id: row.action_id,
+          });
+
+          await (isForgotten
+            ? writeSendOutcome(ktx, deps, row, {
+                kind: 'abandoned',
+                by: 'forget',
+                mayHaveGone: true,
+              })
+            : writeSendLost(ktx, deps, row));
         }
       }),
 
@@ -324,15 +409,34 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
   };
 }
 
-// A stop or a forget ends only a queued send with no effect yet; one whose attempt may have happened
-// goes on, as the contract says.
-function readQueued(ktx: KernelWriteTx): Promise<SendRow[]> {
-  return ktx.db
-    .selectFrom('kernel_sends')
-    .selectAll()
-    .where('state', '=', 'queued')
-    .whereRef('refused_count', '=', 'attempts')
-    .execute();
+// What keeps the send's next attempt or probe waiting. An attempt that is out waits for nothing, and
+// one that waits for the user's answer isn't held.
+async function readHeldBy(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  sendID: string,
+): Promise<readonly Hold[]> {
+  const row = await readSendRow(ktx, sendID);
+
+  return row === undefined || row.next_attempt_at_ms === null
+    ? []
+    : readRowHolds(ktx, context, row);
+}
+
+async function readRowHolds(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  row: SendRow,
+): Promise<readonly Hold[]> {
+  const send = context.operations.get(row.operation)?.operation.send;
+
+  const facts = await readHoldFacts(ktx);
+
+  return readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+}
+
+function readSends(ktx: KernelWriteTx, states: readonly SendState[]): Promise<SendRow[]> {
+  return ktx.db.selectFrom('kernel_sends').selectAll().where('state', 'in', states).execute();
 }
 
 function isSameSubject(left: SubjectRef, right: SubjectRef): boolean {

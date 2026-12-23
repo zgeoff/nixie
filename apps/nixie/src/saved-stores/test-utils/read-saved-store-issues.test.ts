@@ -1,11 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseStored } from '@heynixie/kernel';
 import type { Feature, JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { listSavedStores } from './list-saved-stores.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { writeSavedStore } from './write-saved-store.ts';
@@ -16,14 +17,12 @@ async function setupTest() {
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
-  const story = await writeStory(join(folder, 'story'), [REMINDERS_STORY]);
+  const story = await writeStory(join(folder, 'story'), REMINDERS_STORY, new Map());
 
-  const saved = join(folder, '0001');
-
-  await writeSavedStore(saved, story);
+  await writeSavedStore(join(folder, '0001'), [story]);
 
   return {
-    saved,
+    saved: join(folder, '0001', 'reminders'),
 
     // A later release's reminders, whose projection reads the payload of reminders.set through this.
     changeReader:
@@ -48,21 +47,14 @@ async function setupTest() {
   };
 }
 
-test('it finds nothing wrong with any saved store of the repo', async () => {
-  const names = await readdir(SAVED_STORES_FOLDER);
+test.each(listSavedStores(SAVED_STORES_FOLDER))(
+  'it finds nothing wrong with the saved store %s of the repo',
+  async (name) => {
+    const issues = await readSavedStoreIssues(join(SAVED_STORES_FOLDER, name));
 
-  const stores = names.filter((name) => /^\d{4}$/u.test(name)).toSorted();
-
-  const issues = await Promise.all(
-    stores.map(async (name) => {
-      const found = await readSavedStoreIssues(join(SAVED_STORES_FOLDER, name));
-
-      return found.map((issue) => `${name}: ${issue}`);
-    }),
-  );
-
-  expect(issues.flat()).toStrictEqual([]);
-});
+    expect(issues).toStrictEqual([]);
+  },
+);
 
 test('it finds nothing wrong with a store that the same code saved', async () => {
   const ctx = await setupTest();

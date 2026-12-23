@@ -1,0 +1,79 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+
+const backupAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('written'), copyID: z.string(), copyMs: z.number() }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum([
+      'not-absolute',
+      'folder-exists',
+      'no-parent',
+      'folder-reserved',
+      'no-files-folder',
+    ]),
+    detail: z.string(),
+  }),
+]);
+
+export type BackupAnswer = z.output<typeof backupAnswer>;
+
+const exportAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('written'), events: z.int(), gaps: z.int(), withheld: z.int() }),
+
+  // The user's rules ask first, so nixie writes the file only once the user approves.
+  z.object({ kind: z.literal('asked') }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum([
+      'not-absolute',
+      'path-exists',
+      'no-parent',
+      'path-reserved',
+      'unwritable',
+      'denied',
+      'failed',
+    ]),
+    detail: z.string(),
+  }),
+]);
+
+export type ExportAnswer = z.output<typeof exportAnswer>;
+
+const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
+
+export type OperatorCode = z.output<typeof operatorCode>;
+
+// Every call but health answers STARTING until the host runs, and once it begins to stop.
+const hostCall = oc.errors({
+  STARTING: { message: 'nixie is starting or stopping; run the command again once it serves' },
+});
+
+// A distribution may have no such command.
+const optionalCall = hostCall.errors({
+  UNSUPPORTED: { message: 'this nixie has no such command' },
+});
+
+// What the operator may ask the running host for over its socket. None of it is served on the
+// network.
+export const hostContract = {
+  // The status word, from the moment nixie opens the socket, which is before it opens the store.
+  health: oc
+    .input(z.object({}))
+    .output(z.object({ status: z.enum(['ready', 'degraded', 'unready']) })),
+
+  // A code that enrols one device, whether or not another device is signed in.
+  issueCode: hostCall.input(z.object({})).output(operatorCode),
+
+  // An empty answer, so a caller can tell a host that answers from a socket that never does before
+  // it asks for work with a long deadline.
+  ping: hostCall.input(z.object({})).output(z.object({})),
+
+  // A copy of the store the host holds, into a new folder named by its absolute path. A backup is
+  // machine work, like the copy before an upgrade, so it runs no operation and meets no rule.
+  backup: optionalCall.input(z.object({ folder: z.string() })).output(backupAnswer),
+
+  // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
+  // any other action.
+  exportLog: optionalCall.input(z.object({ path: z.string() })).output(exportAnswer),
+};

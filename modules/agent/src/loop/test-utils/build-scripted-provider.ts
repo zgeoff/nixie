@@ -43,6 +43,9 @@ export interface ScriptedProvider {
   // Every request the loop sent, in order.
   readonly requests: ModelRequest[];
   readonly push: (...replies: readonly ScriptedReply[]) => void;
+
+  // How many replies no request has taken yet.
+  readonly countLeft: () => number;
 }
 
 interface Script {
@@ -63,6 +66,7 @@ export function buildScriptedProvider(replies: readonly ScriptedReply[] = []): S
     push: (...more) => {
       script.queue.push(...more);
     },
+    countLeft: () => script.queue.length,
   };
 }
 

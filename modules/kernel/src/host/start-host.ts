@@ -275,6 +275,7 @@ async function runStart<
     ids: plan.ids,
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
+    whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
     scrubPayload: plan.scrubPayload,
@@ -289,6 +290,10 @@ async function runStart<
     // A conversion reaches nothing outside, so it takes no brought feature, which could send.
     bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),
     taken: new Set([...plan.features.map((feature) => feature.name), ...RESERVED_NAMES]),
+    installed: new Set([
+      ...plan.features.map((feature) => feature.name),
+      ...start.services.map((service) => service.key),
+    ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
     wired,

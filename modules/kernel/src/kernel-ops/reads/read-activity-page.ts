@@ -369,12 +369,16 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
     reads: reads.map((read) => ({ type: read.subject_type, id: read.subject_id })),
     sources: settled.sources ?? null,
     earlierShortID: settled.earlierShortID ?? null,
-    sends: sends.map((send) => ({
-      sendID: toTagged<SendID>(send.send_id),
-      state: send.state,
-      mayHaveGone:
-        send.outcome_event_id !== null && isMaybeGone(parts.outcomes.get(send.outcome_event_id)),
-    })),
+    sends: sends.map((send) => {
+      const marks = parseOutcomeMarks(parts.outcomes.get(send.outcome_event_id ?? ''));
+
+      return {
+        sendID: toTagged<SendID>(send.send_id),
+        state: send.state,
+        mayHaveGone: marks.mayHaveGone,
+        tooLate: marks.tooLate,
+      };
+    }),
   };
 }
 
@@ -406,10 +410,18 @@ function parseRulingReason(read: PayloadRead | undefined): StoredReason {
     .otherwise(() => ({ kind: 'unreadable' as const }));
 }
 
-function isMaybeGone(outcome: EventEnvelope | undefined): boolean {
-  return (
-    outcome !== undefined &&
-    parseStored('kernel.send-outcome', sendClearSchemas['kernel.send-outcome'], outcome.clear)
-      .mayHaveGone === true
+function parseOutcomeMarks(
+  outcome: EventEnvelope | undefined,
+): Pick<ActionRecordFacts['sends'][number], 'mayHaveGone' | 'tooLate'> {
+  if (outcome === undefined) {
+    return { mayHaveGone: false, tooLate: false };
+  }
+
+  const clear = parseStored(
+    'kernel.send-outcome',
+    sendClearSchemas['kernel.send-outcome'],
+    outcome.clear,
   );
+
+  return { mayHaveGone: clear.mayHaveGone === true, tooLate: clear.tooLate === true };
 }

@@ -3,8 +3,13 @@ import type { JsonValue } from '@heynixie/kernel';
 const PLAIN_KEY = /^[\w-]+$/u;
 
 // The shape of a JSON value in one line. Keys are sorted, an array holds its distinct shapes, and
-// the keys of an object at one of the dataKeys paths are written as one *.
+// the keys of an object at one of the dataKeys paths are written as one *. A path that ends in .** is
+// data all the way down, so the whole value is written as *.
 export function formatShape(value: JsonValue, path: string, dataKeys: readonly string[]): string {
+  if (dataKeys.includes(`${path}.**`)) {
+    return '*';
+  }
+
   if (value === null) {
     return 'null';
   }

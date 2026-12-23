@@ -69,7 +69,8 @@ export function collectImageFailures(seen: ImageObservations): string[] {
 function collectServedFailures(seen: ImageObservations): string[] {
   const served = seen.served;
   const failures: string[] = [];
-  const expected = `${RUNNING_PREFIX}${DATA_PATH}\nserving ${served.url}\n`;
+  const serving = JSON.stringify({ event: 'nixie.serving', url: served.url });
+  const expected = `${RUNNING_PREFIX}${DATA_PATH}\n${serving}\n`;
 
   if (served.run.exitCode !== 0 || !served.run.output.startsWith(expected)) {
     failures.push(

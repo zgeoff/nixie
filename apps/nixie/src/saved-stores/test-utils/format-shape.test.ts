@@ -23,3 +23,16 @@ test('it writes keys that are data as one key, with each distinct shape under th
     '{byBed:{*:null|{seeds:number}},count:number}',
   );
 });
+
+test('it writes a value that is data all the way down as one star, in each item of a list', () => {
+  const value = {
+    tools: [
+      { name: 'dig', input: { depthCm: 4 } },
+      { name: 'rest', input: null },
+    ],
+  };
+
+  expect(formatShape(value, 'payload', ['payload.tools.input.**'])).toStrictEqual(
+    '{tools:[{input:*,name:string}]}',
+  );
+});
