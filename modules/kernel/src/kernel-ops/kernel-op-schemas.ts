@@ -247,6 +247,7 @@ const question = z.object({
   choices: z.array(choice),
   description: questionDescription,
   raisedAtMs: z.number(),
+  askedAtMs: z.number(),
   expiry,
   laterUntilMs: z.number().nullable(),
   state: questionState,

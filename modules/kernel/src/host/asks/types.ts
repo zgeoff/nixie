@@ -78,6 +78,10 @@ export interface Question<Choice extends string = string> {
     | { readonly kind: 'drawn'; readonly value: Description; readonly version: string }
     | { readonly kind: 'failed' };
   readonly raisedAtMs: number;
+
+  // When its time to answer last began: as it was raised, as it came back from being put off, or as
+  // nixie dropped an answer it held.
+  readonly askedAtMs: number;
   readonly expiry: { readonly atMs: number; readonly source: 'operation' | 'policy' } | null;
 
   // When the user put it off until, or null. It can be answered before then.

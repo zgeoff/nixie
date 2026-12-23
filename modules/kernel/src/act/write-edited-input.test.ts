@@ -46,13 +46,14 @@ test('it queues the card as shown when the edit equals it', async () => {
   const result = await ctx.readResult(actionID);
   const edited = await ctx.testHost.readKindPayloads('kernel.action-edited');
 
-  expect({
-    applied: ctx.outside.applied,
-    isEdited: 'edits' in (result ?? {}),
-    edited,
-  }).toStrictEqual({
+  expect({ applied: ctx.outside.applied, result, edited }).toStrictEqual({
     applied: [{ text: 'Water the beans', edits: [] }],
-    isEdited: false,
+    result: {
+      kind: 'done',
+      actionID,
+      value: { card: expect.any(String) },
+      sources: [{ type: 'board.card', id: expect.any(String) }],
+    },
     edited: [],
   });
 });
@@ -250,11 +251,14 @@ test('it keeps the words of a private line out of why its action failed', async 
   await ctx.testHost.runWorker('kernel.due');
 
   const result = await ctx.readResult(actionID);
+  const found = await ctx.you.act('kernel.activity', { query: 'peas' });
 
   expect({
+    found: found.kind === 'done' ? found.value.records : null,
     result,
     answered: answered.kind === 'done' && 'result' in answered.value ? answered.value.result : null,
   }).toStrictEqual({
+    found: [],
     result: {
       kind: 'failed',
       actionID,
@@ -290,4 +294,39 @@ test('it treats a line that turned private while its card waited as private', as
   invariant(activity.kind === 'done', activity.kind);
 
   expect(activity.value.records).toStrictEqual([]);
+});
+
+test('it keeps a line that turned private out of every reply once its action was approved and failed', async () => {
+  const ctx = await startTestBoard();
+  const actionID = await ctx.pin('beans');
+
+  ctx.outside.hidesText = true;
+  ctx.outside.prepare = () => Promise.reject(new Error('no room for beans'));
+
+  const answered = await ctx.approve();
+
+  await ctx.testHost.runWorker('kernel.due');
+
+  const ended = await ctx.you.act('kernel.result', { actionID });
+  const activity = await ctx.you.act('kernel.activity', {});
+
+  invariant(ended.kind === 'done', ended.kind);
+
+  expect(ended.value.input).toStrictEqual({ kind: 'private' });
+  expect(JSON.stringify({ answered, activity })).not.toInclude('beans');
+});
+
+test('it keeps a line that turned private closed once its action was rejected', async () => {
+  const ctx = await startTestBoard();
+  const actionID = await ctx.pin('beans');
+
+  ctx.outside.hidesText = true;
+
+  await ctx.reject('not today');
+
+  const ended = await ctx.you.act('kernel.result', { actionID });
+
+  invariant(ended.kind === 'done', ended.kind);
+
+  expect(ended.value.input).toStrictEqual({ kind: 'private' });
 });

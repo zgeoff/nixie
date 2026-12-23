@@ -85,7 +85,7 @@ function isApprovalOutdated(
     entry?.answer.kind === 'answered' &&
     entry.answer.answer.kind === 'held' &&
     (pickVersion(entry.question) !== pickVersion(drawn) ||
-      entry.question.expiry?.atMs !== drawn.expiry?.atMs)
+      entry.question.askedAtMs !== drawn.askedAtMs)
   );
 }
 

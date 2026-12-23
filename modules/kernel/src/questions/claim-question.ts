@@ -56,7 +56,7 @@ export async function claimQuestion(
     .with({ kind: 'later' }, async (later) => {
       await writeLater(ktx, parts, row, { untilMs: later.untilMs, note: claim.answer.note });
 
-      return { kind: 'claimed', step: later, row, reads: [] };
+      return { kind: 'claimed', step: later, row, card: reading.card, reads: [] };
     })
     .with(
       { kind: 'approve-action' },
@@ -99,7 +99,13 @@ export async function claimQuestion(
           await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
         }
 
-        return { kind: 'claimed', step: route, row, reads: approved?.reads ?? [] };
+        return {
+          kind: 'claimed',
+          step: route,
+          row,
+          card: reading.card,
+          reads: approved?.reads ?? [],
+        };
       },
     )
     .exhaustive();

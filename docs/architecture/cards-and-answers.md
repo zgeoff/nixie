@@ -107,7 +107,8 @@ since the backup. nixie asks again.
 ## Cards that wait
 
 A feature asks which cards wait by the work they came from, or by one of its own subjects that the
-waiting actions would use. It can't ask about another feature's subjects.
+waiting actions would use. The one subject of another feature it can ask by is one in the cause of
+the action it is running.
 
 The kernel gives the distribution every open question, with the time a put-off card returns. No
 event marks that return, so whatever tells the user of cards looks again at the earliest of those

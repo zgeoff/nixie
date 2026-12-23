@@ -1142,6 +1142,7 @@ test('#forget erases a held action and the words it keeps, and withdraws its car
         id: expect.any(String),
         operation: 'garden.label',
         raisedAtMs: 0,
+        askedAtMs: 0,
         reason: {
           kind: 'ruling',
           reason: { credits: [], text: 'The reason was erased with the action.' },

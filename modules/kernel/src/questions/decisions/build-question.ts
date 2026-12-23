@@ -23,6 +23,7 @@ export function buildQuestion(
     choices: QUESTION_SCHEMAS.choices.parse(JSON.parse(row.choices_json)),
     description,
     raisedAtMs: row.raised_at_ms,
+    askedAtMs: row.asked_at_ms,
     expiry:
       row.expires_at_ms === null || row.expiry_source === null
         ? null

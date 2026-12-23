@@ -161,9 +161,9 @@ interface GivenAction {
   readonly input: ActionInput;
 }
 
-// Whether a line of the action's card is private. A card that waits is drawn again, because a line can
-// turn private meanwhile, and so is one that kept no words or was edited. A card that can't be drawn
-// may hold a private line.
+// Whether a line of the action's card is private. The card is drawn again, because a line can turn
+// private after the action asked. One that can't be drawn may hold a private line, unless the action
+// ended with its words kept.
 async function readHasPrivateLine(
   kit: KernelOpsKit,
   ktx: KernelWriteTx,
@@ -173,16 +173,15 @@ async function readHasPrivateLine(
     return true;
   }
 
-  if ((given.keptWords && !given.isWaiting) || given.input.kind !== 'present') {
+  if (given.input.kind !== 'present') {
     return false;
   }
 
   const drawn = await kit.parts().actions.redraw(ktx, given.actionID, given.input.value);
 
-  return (
-    drawn.description.kind === 'failed' ||
-    drawn.description.value.fields.some((line) => line.isPrivate === true)
-  );
+  return drawn.description.kind === 'failed'
+    ? given.isWaiting || !given.keptWords
+    : drawn.description.value.fields.some((line) => line.isPrivate === true);
 }
 
 // A field name can be a word the user chose, so the names in a value are scrubbed too.

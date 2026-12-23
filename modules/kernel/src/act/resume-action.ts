@@ -31,6 +31,7 @@ import { writeEditedInput } from './write-edited-input.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
+import { writeTurnedPrivate } from './write-turned-private.ts';
 
 // Runs an approved action: the approval is judged, claimed, prepared outside the writer, then judged
 // again and applied. The claim comes before a prepare, so nothing
@@ -307,6 +308,13 @@ async function writeClaim(
   if (claimed.kind !== 'claimed') {
     return claimed;
   }
+
+  await writeTurnedPrivate(ktx, {
+    actionID: request.actionID,
+    installed: approved.installed,
+    card: claimed.card,
+    uses: approved.facts.impact.uses ?? [],
+  });
 
   const isEdited = await writeEditedInput(deps, ktx, {
     actionID: request.actionID,

@@ -1829,6 +1829,7 @@ declare module '@heynixie/contract' {
               readonly kind: 'failed';
             };
         readonly raisedAtMs: number;
+        readonly askedAtMs: number;
         readonly expiry: {
           readonly atMs: number;
           readonly source: 'operation' | 'policy';

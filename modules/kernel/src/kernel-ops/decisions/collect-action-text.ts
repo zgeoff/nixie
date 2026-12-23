@@ -1,5 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import { match } from 'ts-pattern';
+import { isMatching, match } from 'ts-pattern';
 import { ACTION_SETTLED } from '../../act/constants.ts';
 import { parseActionPayload } from '../../act/parse-action-payload.ts';
 import { parseOrNull } from '../../act/parse-or-null.ts';
@@ -61,7 +61,12 @@ function collectResultText(facts: ActionTextFacts): string[] {
   const result = stored.result;
   const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
 
-  if (isPrivate && !facts.isAsker) {
+  const isPrivateFailure =
+    isMatching({ kind: 'failed', isPrivate: true }, result) ||
+    isMatching({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, result);
+
+  // Why a private action failed can quote a private line, which no search finds.
+  if (isPrivateFailure || (isPrivate && !facts.isAsker)) {
     return [];
   }
 
