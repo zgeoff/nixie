@@ -1,4 +1,3 @@
-import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import type { JsonValue } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -11,6 +10,7 @@ export const KERNEL_STORY: StoryPart = {
   feature: 'kernel',
   write: async (nixie) => {
     await writeRule(nixie);
+    await writeQuestions(nixie);
     await writeEdited(nixie);
     await writeClosed(nixie);
     await writeHeldAnswers(nixie);
@@ -37,10 +37,50 @@ async function writeRule(nixie: StoryNixie): Promise<void> {
   });
 }
 
+// Hours until each reminder is due, which is also how long its question waits.
+const REMINDERS = [
+  { text: 'Turn the compost', hours: 30 },
+  { text: 'Prune the roses', hours: 60 },
+  { text: 'Shut the greenhouse', hours: 2 },
+  { text: 'Order more twine', hours: 70 },
+  { text: 'Stake the beans', hours: 80 },
+  { text: 'Hide the birthday trowel', hours: 90 },
+  { text: 'Lift the dahlias', hours: 100 },
+];
+
+const CONVERSATION = 'threads.conversation-1';
+
+// The conversation asks for everything in one turn, because a turn takes most of the time that a part
+// has. What it asks to remember has no time to answer it by.
+async function writeQuestions(nixie: StoryNixie): Promise<void> {
+  await nixie.act('conversation.post', { text: 'Do all that is on my list.' });
+
+  nixie.queueAnswers(
+    {
+      toolUses: [
+        ...REMINDERS.map((reminder) => ({
+          name: 'reminders_set',
+          input: {
+            text: reminder.text,
+            dueAtMs: new Date(STORY_START_MS + reminder.hours * HOUR_MS).toISOString(),
+          },
+        })),
+        {
+          name: 'memory_remember',
+          input: { subject: 'owner', text: 'The compost heap is behind the shed.' },
+        },
+      ],
+    },
+    { text: 'I asked you.' },
+  );
+
+  await nixie.runWorker(CONVERSATION);
+}
+
 const DUE = 'kernel.due';
 
 async function writeEdited(nixie: StoryNixie): Promise<void> {
-  const question = await writeAsked(nixie, 'Turn the compost', 30);
+  const question = await readQuestion(nixie, 'Turn the compost');
 
   await nixie.act('kernel.mark-seen', { questionID: question.id });
 
@@ -56,35 +96,21 @@ const openQuestion = z.object({
   id: z.string(),
   actionID: z.string(),
   shortID: z.string(),
-  description: z.object({ version: z.string() }),
+  description: z.object({ version: z.string(), value: z.json() }),
 });
 
 type OpenQuestion = z.infer<typeof openQuestion>;
 
-// The conversation asks to set the reminder, due in the hours given, and its question waits.
-function writeAsked(nixie: StoryNixie, text: string, hours: number): Promise<OpenQuestion> {
-  const dueAtMs = new Date(STORY_START_MS + hours * HOUR_MS).toISOString();
-
-  return writeAskedUse(nixie, { name: 'reminders_set', input: { text, dueAtMs } });
-}
-
-const CONVERSATION = 'threads.conversation-1';
-
-async function writeAskedUse(nixie: StoryNixie, toolUse: ScriptedToolUse): Promise<OpenQuestion> {
-  // Questions asked at one moment list in no fixed order, and the newest is the one read below.
-  nixie.advance(1);
-
-  await nixie.act('conversation.post', { text: 'Do the next thing on my list.' });
-
-  nixie.queueAnswers({ toolUses: [toolUse] }, { text: 'I asked you.' });
-
-  await nixie.runWorker(CONVERSATION);
-
+// The open question whose words hold the text.
+async function readQuestion(nixie: StoryNixie, text: string): Promise<OpenQuestion> {
   const listed = await nixie.act('kernel.questions', { state: 'open' });
 
-  const question = z.array(openQuestion).parse(listed).at(-1);
+  const question = z
+    .array(openQuestion)
+    .parse(listed)
+    .find((open) => JSON.stringify(open.description.value).includes(text));
 
-  invariant(question, 'the conversation asked first');
+  invariant(question, () => `no open question says: ${text}`);
 
   return question;
 }
@@ -104,7 +130,7 @@ function writeAnswer(
 // One question that the user puts off and then rejects, one that nobody answers in time, and one that
 // the conversation takes back.
 async function writeClosed(nixie: StoryNixie): Promise<void> {
-  const putOff = await writeAsked(nixie, 'Prune the roses', 60);
+  const putOff = await readQuestion(nixie, 'Prune the roses');
 
   await writeAnswer(nixie, putOff, {
     choice: 'later',
@@ -115,13 +141,12 @@ async function writeClosed(nixie: StoryNixie): Promise<void> {
   await nixie.runWorker(DUE);
 
   await writeAnswer(nixie, putOff, { choice: 'reject', note: 'It is too cold.' });
-  await writeAsked(nixie, 'Shut the greenhouse', 2);
 
   nixie.advance(3 * HOUR_MS);
 
   await nixie.runWorker(DUE);
 
-  const takenBack = await writeAsked(nixie, 'Order more twine', 70);
+  const takenBack = await readQuestion(nixie, 'Order more twine');
 
   await nixie.act('conversation.post', { text: 'I have enough twine.' });
 
@@ -135,7 +160,7 @@ async function writeClosed(nixie: StoryNixie): Promise<void> {
 
 // An approval given while nixie is paused, which runs once it is resumed.
 async function writeHeldAnswers(nixie: StoryNixie): Promise<void> {
-  const question = await writeAsked(nixie, 'Stake the beans', 80);
+  const question = await readQuestion(nixie, 'Stake the beans');
 
   await nixie.act('kernel.pause', {});
 
@@ -157,13 +182,7 @@ async function writeSubjectHolds(nixie: StoryNixie): Promise<void> {
 }
 
 async function writeForgotten(nixie: StoryNixie): Promise<void> {
-  // Remembering sets no deadline of its own, as a reminder does.
-  await writeAskedUse(nixie, {
-    name: 'memory_remember',
-    input: { subject: 'owner', text: 'The compost heap is behind the shed.' },
-  });
-
-  const question = await writeAsked(nixie, 'Hide the birthday trowel', 90);
+  const question = await readQuestion(nixie, 'Hide the birthday trowel');
 
   await nixie.act('kernel.forget', {
     subject: { type: 'kernel.action', id: question.actionID },
@@ -181,7 +200,7 @@ async function writeFailures(nixie: StoryNixie): Promise<void> {
 // The restore drops an approval that nixie still held, so its question waits for the user again. Then
 // the user leaves the conversation paused.
 async function writeRestored(nixie: StoryNixie): Promise<void> {
-  const question = await writeAsked(nixie, 'Lift the dahlias', 100);
+  const question = await readQuestion(nixie, 'Lift the dahlias');
 
   await nixie.act('kernel.pause', {});
 
