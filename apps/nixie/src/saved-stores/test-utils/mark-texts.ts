@@ -15,11 +15,10 @@ export function markTexts(nixie: StoryNixie): StoryNixie {
   };
 }
 
-// An ID, a zone or a time holds no space, and stays whole. So does a text that holds the word already,
-// such as a file whose first line must keep its place.
+// An ID, a zone or a time holds no space, and stays whole.
 function markValue(value: JsonValue): JsonValue {
   if (typeof value === 'string') {
-    return /\s/u.test(value) && !value.includes(STORY_MARK) ? markText(value) : value;
+    return /\s/u.test(value) ? markText(value) : value;
   }
 
   if (value === null || typeof value !== 'object') {
@@ -29,8 +28,9 @@ function markValue(value: JsonValue): JsonValue {
   return isList(value) ? value.map((item) => markValue(item)) : markObject(value);
 }
 
+// A text that holds the word already stays whole, such as a file whose first line must keep its place.
 function markText(text: string): string {
-  return `${STORY_MARK} ${text} ${STORY_MARK}`;
+  return text.includes(STORY_MARK) ? text : `${STORY_MARK} ${text} ${STORY_MARK}`;
 }
 
 function isList(value: JsonValue): value is readonly JsonValue[] {
