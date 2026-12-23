@@ -5,21 +5,20 @@ export interface Scrubber {
   // Scrubs now; when a reader blocks it, the scrub stays pending for retryPending. Never throws.
   readonly scrub: () => Promise<void>;
 
-  // Throws the reason the first time the pending scrub fails again, so the failure shows once as
-  // the loop's, however long a reader holds the log.
+  // Throws what blocked the pending scrub each time it fails again, so the loop counts as failing for
+  // as long as a reader holds the log.
   readonly retryPending: () => Promise<void>;
 }
 
 export function createScrubber(store: Store): Scrubber {
-  const state = { pending: false, reported: false };
+  const state = { isPending: false };
 
   const scrubOnce = async () => {
-    const failure = await runScrub(store);
+    const blocked = await runScrub(store);
 
-    state.pending = failure !== null;
-    state.reported &&= state.pending;
+    state.isPending = blocked !== null;
 
-    return failure;
+    return blocked;
   };
 
   return {
@@ -27,15 +26,10 @@ export function createScrubber(store: Store): Scrubber {
       await scrubOnce();
     },
     retryPending: async () => {
-      if (!state.pending) {
-        return;
-      }
+      const blocked = state.isPending ? await scrubOnce() : null;
 
-      const failure = await scrubOnce();
-
-      if (failure !== null && !state.reported) {
-        state.reported = true;
-        throw new Error(failure);
+      if (blocked !== null) {
+        throw blocked.error;
       }
     },
   };

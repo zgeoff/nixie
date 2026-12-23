@@ -1,28 +1,16 @@
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
-import type { InstalledOperation } from '../kernel-parts.ts';
-import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
-import { buildKernelReadTx } from '../transactions/build-kernel-write-tx.ts';
-import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type {
-  Actor,
-  AnsweredAction,
-  Check,
-  Destination,
-  Impact,
-  Presence,
-  Ruling,
-  WiredRead,
-} from '../types.ts';
-import { describeError } from './describe-error.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import type { FoundPlace } from '../places/parse-found-place.ts';
+import type { Actor, Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
+import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
-import type { ActDeps, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
 
 export interface JudgeRequest {
   readonly installed: InstalledOperation;
@@ -35,15 +23,15 @@ export interface JudgeRequest {
   readonly check: Check;
   readonly signal: AbortSignal;
 
-  // Judged in place of the destinations the impact names, for a place an attempt found.
-  readonly destination?: Destination;
+  // Judged in place of the places the impact names, for one that an attempt found or a probe goes to.
+  readonly found?: FoundPlace;
 
   // Null for a judgement in a read, which the store does not watch.
   readonly marks: WaitMarks | null;
 }
 
 // A policy that waited outside the database at the commit check is a fault, like one that is late.
-const POLICY_WAITED =
+export const POLICY_WAITED =
   'the policy waited on something outside the database, so it could not rule at the commit check';
 
 export type Judgement =
@@ -54,7 +42,13 @@ export type Judgement =
       // The policy broke and nobody ruled, so the ruling is a deny that stands in for one.
       readonly isFault: boolean;
       readonly atMs: number;
-      readonly impact: Impact;
+      readonly impact: JudgedImpact;
+
+      // Nothing says where a send of the action would go.
+      readonly namesNoPlace: boolean;
+
+      // What the card says of where the requests go.
+      readonly cardContacts: CardContacts;
     }
   | {
       readonly kind: 'failed';
@@ -62,6 +56,9 @@ export type Judgement =
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];
+
+      // The impact names a place that no request can go to, which no wait mends.
+      readonly hasBadPlace?: true;
     }
   | typeof POLICY_STOPPED;
 
@@ -69,12 +66,12 @@ export type Judgement =
 // policy. The impact and the ruling are read again at commit, so a change in between counts.
 export async function judgeAction(
   deps: ActDeps,
-  tx: ReadTransaction,
+  ktx: KernelReadTx | KernelWriteTx,
   wired: WiredRead,
   request: JudgeRequest,
 ): Promise<Judgement> {
   const installed = request.installed;
-  const atMs = deps.context.clock.now();
+  const atMs = ktx.nowMs;
   const marks = request.marks;
 
   if (marks?.waited === 'impact') {
@@ -85,97 +82,62 @@ export async function judgeAction(
     };
   }
 
-  const reads: SubjectRef[] = [];
-
-  const ftx = buildFeatureReadTx(
-    tx,
-    buildTxScope(
-      { env: deps.env, log: deps.context.log, ids: deps.context.ids },
-      {
-        feature: installed.feature,
-        actorID: request.actor.id,
-        nowMs: atMs,
-        reads,
-        writes: null,
-      },
-    ),
-  );
-
-  let impact: Impact;
-  let answers: AnsweredAction | null = null;
-
   markWaitStage(marks, 'impact');
 
-  try {
-    if (installed.kernelImpact === null) {
-      impact = await installed.operation.impact(request.value, {
-        ...ftx,
-        action: { actor: request.actor, cause: request.cause },
-      });
-    } else {
-      const borrowed = await installed.kernelImpact(
-        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
-        request.value,
-      );
+  const read = await readImpact(deps, ktx, {
+    installed,
+    origin: { actor: request.actor, cause: request.cause },
+    value: request.value,
+  });
 
-      impact = borrowed.impact;
-      answers = borrowed.answers;
-    }
-  } catch (error) {
-    return {
-      kind: 'failed',
-      reason: `the impact of ${installed.name} failed: ${describeError(error)}`,
-      reads,
-    };
-  } finally {
-    markWaitStage(marks, null);
+  markWaitStage(marks, null);
+
+  if (read.kind === 'failed') {
+    return read;
   }
 
-  // An operation that borrows another action's impact sends nothing itself; that action keeps its
-  // own send and is judged with the same destinations at its answer check.
+  const answers = read.answers;
   const borrowsImpact = installed.kernelImpact !== null;
-
-  if (!borrowsImpact && impact.destinations.length > 0 && installed.operation.send === undefined) {
-    return {
-      kind: 'failed',
-      reason: `${installed.name} reaches a destination but declares no send`,
-      reads,
-    };
-  }
+  let impact = read.impact;
 
   // A borrowed impact says what the other action does, not what this one does.
   const effects = borrowsImpact ? installed.effects : pickEffects(installed, impact);
   const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
 
   if (effectIssue !== null) {
-    return { kind: 'failed', reason: effectIssue, reads };
+    return { kind: 'failed', reason: effectIssue, reads: read.reads };
   }
+
+  const ruled = {
+    kind: 'ruled',
+    isFault: false,
+    atMs,
+    impact,
+    namesNoPlace: read.namesNoPlace,
+    cardContacts: read.cardContacts,
+  } as const;
 
   // The work's own limits decide these, so no rule is asked.
   const broughtBy = installed.broughtBy;
 
   if (broughtBy !== null && !isBroughtAllowed(request.onlyUses, { ...installed, broughtBy })) {
-    return { kind: 'ruled', ruling: buildDenial(installed.name), isFault: false, atMs, impact };
+    return { ...ruled, ruling: buildDenial(installed.name) };
   }
 
   const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
 
   if (refused !== undefined) {
-    return {
-      kind: 'ruled',
-      ruling: buildDenial(`that ${refused.type}`),
-      isFault: false,
-      atMs,
-      impact,
-    };
+    return { ...ruled, ruling: buildDenial(`that ${refused.type}`) };
   }
 
   if (marks?.waited === 'policy') {
-    return { kind: 'ruled', ruling: buildFaultDenial(POLICY_WAITED), isFault: true, atMs, impact };
+    return { ...ruled, ruling: buildFaultDenial(POLICY_WAITED), isFault: true };
   }
 
-  if (request.destination !== undefined) {
-    impact = { ...impact, destinations: [request.destination] };
+  if (request.found !== undefined) {
+    const found = request.found;
+
+    impact = { ...impact, destinations: [found.destination], contacts: found.contacts };
   }
 
   markWaitStage(marks, 'policy');
@@ -209,10 +171,10 @@ export async function judgeAction(
   }
 
   if (ruling.kind === 'fault') {
-    return { kind: 'ruled', ruling: buildFaultDenial(ruling.reason), isFault: true, atMs, impact };
+    return { ...ruled, ruling: buildFaultDenial(ruling.reason), isFault: true, impact };
   }
 
-  return { kind: 'ruled', ruling, isFault: false, atMs, impact };
+  return { ...ruled, ruling, impact };
 }
 
 function buildDenial(what: string): Ruling {

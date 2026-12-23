@@ -1,8 +1,8 @@
 import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
-// the closing brace shows that the whole address has arrived
-const servingLine = /^\{"event":"nixie\.serving","url":"(?<url>[^"]+)"\}/mu;
+// the closing quote shows that the whole address has arrived
+const servingLine = /"event":"nixie\.serving","url":"(?<url>[^"]+)"/u;
 
 // Reads the child's output until nixie prints where it serves, then keeps draining it, so a full
 // pipe never blocks nixie.

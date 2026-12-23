@@ -14,3 +14,6 @@ slow-tests:
   test-e2e: always
   test-browser: always
   images: always
+  # the imp tests on a real impd, which boots a VM per sandbox: on the schedule, or when a dispatch
+  # names it
+  test-imp: daily

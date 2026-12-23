@@ -1,4 +1,5 @@
 import type { MemoryProjection } from '@heynixie/events';
+import { toErrorFields } from '@heynixie/logger';
 import {
   ENCODE_BATCH_SUBJECTS,
   ENCODE_EVERY_MS,
@@ -203,6 +204,9 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     forget: (envelope) => {
       parts.index.forget(envelope);
     },
+    clear: () => {
+      parts.index.clear();
+    },
   };
 
   // Set only once the stored vectors load, so a failed read loads them again on the next round.
@@ -301,7 +305,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
 }
 
 function toErrorName(error: unknown): string {
-  return error instanceof Error ? error.name : 'non-error throw';
+  return toErrorFields(error).error;
 }
 
 // Loads the vectors stored for each current source whose encoder matches, without opening the

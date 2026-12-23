@@ -2,9 +2,12 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -18,7 +21,7 @@ export function TasksPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
   const include = isAll ? 'all' : 'open';
-  const listed = useQuery(buildActQuery(nixie, 'tasks.list', { include }));
+  const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include }));
   const tasks = listed.data?.tasks ?? [];
 
   return (
@@ -70,20 +73,20 @@ interface TaskRowProps {
 function TaskRow(props: TaskRowProps): ReactNode {
   const task = props.task;
   const name = task.name ?? 'A forgotten task';
-  const nixie = useNixieClient();
+  const press = usePress('tasks.stop');
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('tasks.list');
   const [isOpen, setOpen] = useState(false);
 
   const stop = useMutation({
-    mutationFn: () => runAct(nixie, 'tasks.stop', { taskID: task.taskID }),
+    mutationFn: () => runOperation(press, { taskID: task.taskID }),
     onSuccess: () => {
       setOpen(false);
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildActKey('tasks.list') }),
-        queryClient.invalidateQueries({ queryKey: buildActKey('kernel.questions') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('tasks.list') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') }),
       ]),
   });
 
@@ -140,8 +143,9 @@ function TaskRow(props: TaskRowProps): ReactNode {
           </button>
         </div>
       ) : null}
+      <PressWait state={press.state} />
       {stop.isError ? (
-        <p role="alert">The task did not stop. {describeCallError(stop.error)}</p>
+        <p role="alert">{describePressError('The task did not stop.', stop.error)}</p>
       ) : null}
     </li>
   );

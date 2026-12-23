@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
@@ -7,6 +8,7 @@ import { buildTestCourier } from '../../sends/test-utils/build-test-courier.ts';
 import { buildMarket } from '../../test-utils/build-market.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
+import { buildTestOrchard } from '../test-utils/build-test-orchard.ts';
 
 async function setupTest() {
   // The recipients whose mail the policy can't rule on now, and whether the store takes writes.
@@ -45,6 +47,7 @@ async function setupTest() {
           throw new Error('the index is full of turnip-7');
         },
         forget: () => {},
+        clear: () => {},
       },
     ],
   });
@@ -179,6 +182,151 @@ test('it lists an index that stops as nixie starts, while it reads the log again
   });
 });
 
+test('it finishes a forget when a projection throws, and starts with a damaged record beside it', async () => {
+  const orchard = buildTestOrchard({ isForgetBroken: true });
+
+  const host = await startTestHost({ features: [orchard], onCommitHookError: () => {} });
+
+  const running = { host };
+
+  const readFailing = async () => {
+    const status = await running.host.capability().act('kernel.status', {});
+
+    invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+    return status.value.failing;
+  };
+
+  const [pear, plum] = await host.write(orchard, async (tx) => [
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+  ]);
+
+  invariant(pear !== undefined && plum !== undefined, 'both trees were planted');
+
+  const forgotten = await host
+    .capability()
+    .act('kernel.forget', { subject: { type: 'orchard.tree', id: pear.subject.id } });
+
+  const failing = await readFailing();
+
+  await seedDamagedPayload(host.store, plum.eventID);
+
+  running.host = await host.restart([buildTestOrchard({ isForgetBroken: true })]);
+
+  const broken = await readFailing();
+
+  running.host = await running.host.restart([buildTestOrchard({ isForgetBroken: false })]);
+
+  const fixedBesideDamage = await readFailing();
+
+  const entry = {
+    worker: 'orchard.trees',
+    times: 1,
+    sinceMs: 0,
+    reason: expect.any(String),
+    needsRebuild: true as const,
+  };
+
+  const damagedIndex = {
+    ...entry,
+    worker: 'orchard.index',
+    reason: expect.stringContaining(plum.eventID),
+  };
+
+  expect({ forgotten: forgotten.kind, failing, broken, fixedBesideDamage }).toStrictEqual({
+    forgotten: 'done',
+    failing: [{ ...entry, reason: expect.stringContaining('no such tree') }],
+    broken: [entry, damagedIndex],
+    fixedBesideDamage: [{ ...entry, reason: expect.stringContaining(plum.eventID) }, damagedIndex],
+  });
+});
+
+test('it finishes a forget with the feature left out, and lists its projection until the feature is back', async () => {
+  const orchard = buildTestOrchard({ isForgetBroken: false });
+
+  const host = await startTestHost({ features: [orchard] });
+
+  const pear = await host.write(orchard, (tx) =>
+    tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+  );
+
+  const without = await host.restart([]);
+
+  const forgotten = await without
+    .capability()
+    .act('kernel.forget', { subject: { type: 'orchard.tree', id: pear.subject.id } });
+
+  const status = await without.capability().act('kernel.status', {});
+  const back = await without.restart([buildTestOrchard({ isForgetBroken: false })]);
+  const later = await back.capability().act('kernel.status', {});
+
+  const read = { kind: 'done' as const, actionID: expect.any(String), sources: [] };
+
+  const waiting = {
+    worker: 'orchard.trees',
+    times: 1,
+    sinceMs: 0,
+    reason: expect.any(String),
+    needsRebuild: true as const,
+  };
+
+  expect({ forgotten: forgotten.kind, status, later }).toStrictEqual({
+    forgotten: 'done',
+    status: { ...read, value: { holds: [], failing: [waiting], leftOut: [] } },
+    later: { ...read, value: { holds: [], failing: [], leftOut: [] } },
+  });
+});
+
+test('it starts after a forget with the feature left out and a damaged record beside it', async () => {
+  const orchard = buildTestOrchard({ isForgetBroken: false });
+
+  const host = await startTestHost({ features: [orchard], onCommitHookError: () => {} });
+
+  const [pear, plum] = await host.write(orchard, async (tx) => [
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+  ]);
+
+  invariant(pear !== undefined && plum !== undefined, 'both trees were planted');
+
+  await seedDamagedPayload(host.store, plum.eventID);
+
+  const without = await host.restart([]);
+
+  const forgotten = await without
+    .capability()
+    .act('kernel.forget', { subject: { type: 'orchard.tree', id: pear.subject.id } });
+
+  const still = await without.restart([]);
+  const back = await still.restart([buildTestOrchard({ isForgetBroken: false })]);
+  const status = await back.capability().act('kernel.status', {});
+
+  const damaged = {
+    times: 1,
+    sinceMs: 0,
+    reason: expect.stringContaining(plum.eventID),
+    needsRebuild: true as const,
+  };
+
+  expect({ forgotten: forgotten.kind, status }).toStrictEqual({
+    forgotten: 'done',
+    status: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        holds: [],
+        failing: [
+          { worker: 'orchard.trees', ...damaged },
+          { worker: 'orchard.index', ...damaged },
+        ],
+        leftOut: [],
+      },
+      sources: [],
+    },
+  });
+});
+
 test('it keeps a send out of the list after one check of the rules that failed', async () => {
   const ctx = await setupTest();
 
@@ -246,7 +394,10 @@ test('it takes a send off the list once its action is forgotten, and erases the 
   expect({
     failing: await ctx.readFailing(),
     logged: await ctx.readKindPayloads('kernel.worker-failing'),
-  }).toStrictEqual({ failing: [], logged: [{ kind: 'erased', erasedAtMs: 30_000 }] });
+  }).toStrictEqual({
+    failing: [],
+    logged: [{ kind: 'erased', erasedAtMs: 30_000, why: 'forget' }],
+  });
 });
 
 test('it lists the send worker while the store takes no write, and drops it once one goes through', async () => {

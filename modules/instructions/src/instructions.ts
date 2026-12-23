@@ -8,11 +8,11 @@ import { collectOverrideIssues } from './prompt/collect-override-issues.ts';
 import { renderPrompt } from './prompt/render-prompt.ts';
 import { changeInputSchema, changeRefusalSchema, readOutputSchema } from './schema/constants.ts';
 import type { ChangeInput, ReadOutput } from './schema/constants.ts';
-import { promptBodySchema } from './schema/prompt-body-schema.ts';
 import type { PromptBody } from './schema/prompt-body-schema.ts';
 import { createCurrentBodies } from './state/create-current-bodies.ts';
 import { createPromptVersions } from './state/create-prompt-versions.ts';
 import type { InstructionsTables } from './state/create-prompt-versions.ts';
+import { parsePromptBody } from './state/parse-prompt-body.ts';
 import type {
   InstructionsOptions,
   PromptContexts,
@@ -55,7 +55,7 @@ export function instructions(options: InstructionsOptions = {}) {
     migrations: [...prompts.migrations],
   });
 
-  const current = createCurrentBodies('instructions.prompt', promptBodySchema);
+  const current = createCurrentBodies('instructions.prompt', parsePromptBody);
 
   const readStored = async (tx: ReadTx<InstructionsScope>): Promise<readonly StoredPrompt[]> => {
     const heads = await prompts.list(tx, { state: 'any' });

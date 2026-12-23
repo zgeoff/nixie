@@ -1,16 +1,22 @@
 import type { WriteTransaction } from '@heynixie/storage';
-import { readSealedRecords } from '../log/read-envelope.ts';
+import { ERASED_KIND } from '../constants.ts';
+import { isDamagedRecord } from '../log/damaged-record-error.ts';
+import type { SealedRecord } from '../log/read-envelope.ts';
+import { readEnvelope, readSealedRecords } from '../log/read-envelope.ts';
 import type {
   EventEnvelope,
   KeyRing,
+  MarkedProjection,
   MemoryProjection,
   MemoryReplay,
+  PayloadRead,
   ProjectedEvent,
   StoppedProjection,
 } from '../types.ts';
 import { openReplayPayload } from './open-replay-payload.ts';
+import { readReplayPage } from './read-replay-page.ts';
+import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
-import { readReplayPage } from './sync-all-projections.ts';
 
 export interface MemoryFeed {
   readonly kinds: ReadonlySet<string>;
@@ -26,6 +32,9 @@ type FeedState =
 
 interface FeedStep {
   readonly eventID: string;
+
+  // skippable is a step of the replay with no words in it, so a fault there costs only its event.
+  readonly kind: 'apply' | 'forget' | 'skippable';
   readonly run: () => void;
 }
 
@@ -37,6 +46,15 @@ interface ProjectionSteps {
 interface FeedStops {
   readonly isStopped: (name: string) => boolean;
   readonly markStopped: (stopped: StoppedProjection) => void;
+
+  // The projection goes on without the event.
+  readonly markSkipped: (skipped: MarkedProjection) => void;
+}
+
+// Each runs in a commit hook, so it only changes memory and never throws.
+interface FeedPoints {
+  readonly onStopped?: (stopped: StoppedProjection) => void;
+  readonly onSkipped?: (skipped: MarkedProjection) => void;
 }
 
 // Feeds memory projections through commit hooks, which run in commit order and never after a
@@ -45,7 +63,7 @@ interface FeedStops {
 export function createMemoryFeed(
   projections: readonly MemoryProjection[],
   keyRing: KeyRing,
-  onStopped: (stopped: StoppedProjection) => void = () => {},
+  points: FeedPoints = {},
 ): MemoryFeed {
   let state: FeedState = { kind: 'waiting' };
 
@@ -53,15 +71,21 @@ export function createMemoryFeed(
 
   const markStopped = (projection: StoppedProjection): void => {
     stopped.add(projection.name);
-
-    onStopped(projection);
+    points.onStopped?.(projection);
   };
 
-  const stops: FeedStops = { isStopped: (name) => stopped.has(name), markStopped };
+  const stops: FeedStops = {
+    isStopped: (name) => stopped.has(name),
+    markStopped,
+    markSkipped: (skipped) => {
+      points.onSkipped?.(skipped);
+    },
+  };
 
   const queueFor = (
     tx: WriteTransaction,
     envelope: EventEnvelope,
+    kind: FeedStep['kind'],
     feed: (projection: MemoryProjection) => void,
   ) => {
     const listening = projections.filter((projection) => projection.kinds.includes(envelope.kind));
@@ -82,6 +106,7 @@ export function createMemoryFeed(
           steps: [
             {
               eventID: envelope.eventID,
+              kind,
               run: () => {
                 feed(projection);
               },
@@ -95,12 +120,15 @@ export function createMemoryFeed(
   return {
     kinds: new Set(projections.flatMap((projection) => projection.kinds)),
     queueApply: (tx, event) => {
-      queueFor(tx, event, (projection) => {
+      // A projection may drop words by the log's record of an erasure too, in place of a forget.
+      const kind = event.kind === ERASED_KIND ? 'forget' : 'apply';
+
+      queueFor(tx, event, kind, (projection) => {
         projection.apply(event);
       });
     },
     queueForget: (tx, envelope) => {
-      queueFor(tx, envelope, (projection) => {
+      queueFor(tx, envelope, 'forget', (projection) => {
         projection.forget(envelope);
       });
     },
@@ -112,20 +140,7 @@ export function createMemoryFeed(
       const batches: ProjectionSteps[] = [];
 
       for (const projection of projections) {
-        try {
-          batches.push({ projection, steps: await readReplaySteps(tx, keyRing, projection) });
-        } catch (error) {
-          if (error instanceof ReplayError) {
-            return {
-              kind: 'failed',
-              name: projection.name,
-              eventID: error.eventID,
-              detail: error.message,
-            };
-          }
-
-          throw error;
-        }
+        batches.push({ projection, steps: await readReplaySteps(tx, keyRing, projection) });
       }
 
       const replay = {};
@@ -142,31 +157,35 @@ export function createMemoryFeed(
         runProjectionSteps(stops, batches);
       });
 
-      return {
-        kind: 'replayed',
-        events: batches.reduce((total, batch) => total + batch.steps.length, 0),
-      };
+      return { events: batches.reduce((total, batch) => total + batch.steps.length, 0) };
     },
   };
 }
 
 // A projection that throws has state the log can no longer vouch for, so it gets no later event
-// until a restart replays it. The others keep going, and the hook throws one error naming each
-// stopped projection, which the store hands to the host.
+// until a restart replays it. The others keep going, and the hook throws one error naming each fault,
+// which the store hands to the host.
 function runProjectionSteps(stops: FeedStops, batches: readonly ProjectionSteps[]): void {
-  const failures = batches
-    .map((batch) => runSteps(stops, batch))
-    .filter((failure) => failure !== undefined);
+  const failures = batches.flatMap((batch) => runSteps(stops, batch));
 
   if (failures.length > 0) {
     throw new Error(failures.join('; '));
   }
 }
 
-function runSteps(stops: FeedStops, batch: ProjectionSteps): string | undefined {
+// A projection that can't forget is cleared, so it never shows forgotten words. A replay never gave
+// it the words of an erased or a damaged event, so there it only skips the event.
+function runSteps(stops: FeedStops, batch: ProjectionSteps): readonly string[] {
+  const name = batch.projection.name;
+  const failures: string[] = [];
+
   for (const step of batch.steps) {
-    if (stops.isStopped(batch.projection.name)) {
-      return undefined;
+    if (stops.isStopped(name)) {
+      if (step.kind === 'forget') {
+        batch.projection.clear();
+      }
+
+      continue;
     }
 
     try {
@@ -174,13 +193,22 @@ function runSteps(stops: FeedStops, batch: ProjectionSteps): string | undefined 
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
 
-      stops.markStopped({ name: batch.projection.name, reason: detail });
+      if (step.kind === 'skippable') {
+        stops.markSkipped({ name, reason: `it skipped event ${step.eventID}: ${detail}` });
+        failures.push(`in-memory projection ${name} skipped event ${step.eventID}: ${detail}`);
+        continue;
+      }
 
-      return `in-memory projection ${batch.projection.name} stopped at event ${step.eventID}: ${detail}`;
+      if (step.kind === 'forget') {
+        batch.projection.clear();
+      }
+
+      stops.markStopped({ name, reason: detail });
+      failures.push(`in-memory projection ${name} stopped at event ${step.eventID}: ${detail}`);
     }
   }
 
-  return undefined;
+  return failures;
 }
 
 async function readReplaySteps(
@@ -191,40 +219,135 @@ async function readReplaySteps(
   const steps: FeedStep[] = [];
   let afterSeq = 0;
 
-  let page = await readReplayPage(tx, projection.kinds, afterSeq);
+  for (;;) {
+    const page = await readStepPage(tx, keyRing, projection, afterSeq);
 
-  while (page.length > 0) {
-    const eventIDs = page.map((envelope) => envelope.eventID);
-
-    const records = await readSealedRecords(tx, eventIDs);
-
-    for (const envelope of page) {
-      const eventID = envelope.eventID;
-      const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
-
-      if (payload.kind === 'present') {
-        const event: ProjectedEvent = { ...envelope, data: payload.payload };
-
-        steps.push({
-          eventID: envelope.eventID,
-          run: () => {
-            projection.apply(event);
-          },
-        });
-      } else {
-        steps.push({
-          eventID: envelope.eventID,
-          run: () => {
-            projection.forget(envelope);
-          },
-        });
-      }
-
-      afterSeq = envelope.seq;
+    if (page === null) {
+      return steps;
     }
 
-    page = await readReplayPage(tx, projection.kinds, afterSeq);
+    steps.push(...page.steps);
+
+    afterSeq = page.lastSeq;
+  }
+}
+
+interface StepPage {
+  readonly steps: readonly FeedStep[];
+  readonly lastSeq: number;
+}
+
+// The steps for the next events of the projection's kinds, or null when none is left. A damaged
+// record fails the read of its page, so that page is read again one event at a time.
+async function readStepPage(
+  tx: WriteTransaction,
+  keyRing: KeyRing,
+  projection: MemoryProjection,
+  afterSeq: number,
+): Promise<StepPage | null> {
+  try {
+    const page = await readReplayPage(tx, projection.kinds, afterSeq);
+
+    const last = page.at(-1);
+
+    return last === undefined
+      ? null
+      : { steps: await readSteps(tx, keyRing, projection, page), lastSeq: last.seq };
+  } catch (error) {
+    if (!isDamagedRecord(error)) {
+      throw error;
+    }
   }
 
-  return steps;
+  const steps: FeedStep[] = [];
+  let lastSeq = afterSeq;
+
+  for (const row of await readRowPage(tx, projection.kinds, afterSeq)) {
+    try {
+      const envelope = await readEnvelope(tx, row.event_id);
+
+      const found = envelope === null ? [] : [envelope];
+
+      const read = await readSteps(tx, keyRing, projection, found);
+
+      steps.push(...read);
+    } catch (error) {
+      if (!isDamagedRecord(error)) {
+        throw error;
+      }
+
+      steps.push(buildDamagedStep(row.event_id, error));
+    }
+
+    lastSeq = row.seq;
+  }
+
+  return { steps, lastSeq };
+}
+
+async function readSteps(
+  tx: WriteTransaction,
+  keyRing: KeyRing,
+  projection: MemoryProjection,
+  envelopes: readonly EventEnvelope[],
+): Promise<readonly FeedStep[]> {
+  const records = await readSealedRecords(
+    tx,
+    envelopes.map((envelope) => envelope.eventID),
+  );
+
+  return envelopes.map((envelope) =>
+    readReplayStep(keyRing, projection, envelope, records.get(envelope.eventID)),
+  );
+}
+
+function readReplayStep(
+  keyRing: KeyRing,
+  projection: MemoryProjection,
+  envelope: EventEnvelope,
+  record: SealedRecord | undefined,
+): FeedStep {
+  const eventID = envelope.eventID;
+  let payload: PayloadRead;
+
+  try {
+    payload = openReplayPayload(keyRing, eventID, record);
+  } catch (error) {
+    if (error instanceof ReplayError) {
+      return buildDamagedStep(eventID, error);
+    }
+
+    throw error;
+  }
+
+  if (payload.kind !== 'present') {
+    return {
+      eventID,
+      kind: 'skippable',
+      run: () => {
+        projection.forget(envelope);
+      },
+    };
+  }
+
+  const event: ProjectedEvent = { ...envelope, data: payload.payload };
+
+  return {
+    eventID,
+    kind: 'apply',
+    run: () => {
+      projection.apply(event);
+    },
+  };
+}
+
+// Fails in its place in the replay, so the event is reported like any other that is skipped.
+function buildDamagedStep(eventID: string, damage: Error): FeedStep {
+  return {
+    eventID,
+    kind: 'skippable',
+    run: () => {
+      throw damage;
+    },
+  };
 }

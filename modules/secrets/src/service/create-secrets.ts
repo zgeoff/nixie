@@ -3,6 +3,7 @@ import type {
   EventEnvelope,
   ReadTx,
   ScrubPayload,
+  SealedSecret,
   Service,
   ServiceContext,
   WorkerContext,
@@ -12,7 +13,6 @@ import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import type { ScanOptions, SecretMatch } from '../scan/types.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
-import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
 import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
@@ -28,8 +28,9 @@ import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { findCardPart } from './find-card-part.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
-import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
+import { readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
+import { parseSignIn } from './parse-sign-in.ts';
 import { pickSites } from './pick-sites.ts';
 import { readRepeatedType } from './read-repeated-type.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';

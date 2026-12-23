@@ -9,7 +9,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
+import { conversationModule } from './conversation-module.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -33,11 +35,13 @@ test('it shows a message that nixie gave up on, but may have sent, as maybe sent
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
-    { nixie: stub.nixie },
+    { modules: [conversationModule], nixie: stub.nixie },
   );
 
   const box = await rendered.findByLabelText('Message');
@@ -70,11 +74,13 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
-    { nixie: stub.nixie },
+    { modules: [conversationModule], nixie: stub.nixie },
   );
 
   const box = await rendered.findByLabelText('Message');
@@ -112,11 +118,13 @@ test('it shows the line of a fresh start below the old message once you press th
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
-    { nixie: stub.nixie },
+    { modules: [conversationModule], nixie: stub.nixie },
   );
 
   await rendered.findByText('The beans are in the shed.');
@@ -169,11 +177,13 @@ test('it reads the transcript again after your fresh start while its first read 
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
-    { nixie: stub.nixie },
+    { modules: [conversationModule], nixie: stub.nixie },
   );
 
   await rendered.findByText('The beans are in the shed.');
@@ -198,11 +208,14 @@ test('it reads the transcript again after a fresh start on another device while 
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -251,11 +264,14 @@ test('it stops showing nixie working on a message once nixie took it, when the s
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -311,11 +327,14 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -371,11 +390,14 @@ test('it stops showing nixie working on a message whose turn ended with no reply
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -429,17 +451,20 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <ConversationProvider onSignedOut={() => {}}>
-        <Suspense
-          fallback={
-            <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
-          }
-        >
-          <Page />
-        </Suspense>
-      </ConversationProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <ConversationProvider>
+          <Suspense
+            fallback={
+              <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
+            }
+          >
+            <Page />
+          </Suspense>
+        </ConversationProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -480,11 +505,14 @@ test('it keeps its buttons off from a hide until it has read the new and the for
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -572,11 +600,14 @@ test('it reads no more once the page hides during the read it began because a me
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -634,11 +665,14 @@ test('it reads no more forgotten messages once the page hides during that read',
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -700,11 +734,14 @@ test('it reads the newest page no more when a read fails after the page hides', 
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -759,11 +796,14 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -831,11 +871,14 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -924,11 +967,14 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <OutboxProvider onSignedOut={() => {}}>
-        <Conversation />
-      </OutboxProvider>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
     </LiveProvider>,
     {
+      modules: [conversationModule],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -963,4 +1009,54 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
   });
 
   expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+});
+
+test('it sends a message again under the client action ID it went out with first', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'message-1' },
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const answer = stub.hold('conversation.post');
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [conversationModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Water the ferns.');
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  answer.reject(new TypeError('Failed to fetch'));
+
+  const retry = await rendered.findByRole('button', { name: 'Retry' });
+
+  stub.release('conversation.post');
+
+  await user.click(retry);
+  await rendered.findByText('Sent');
+
+  const names = stub.calls
+    .filter((call) => call.operation === 'conversation.post')
+    .map((call) => call.clientActionID);
+
+  expect({ names, isOne: new Set(names).size === 1 }).toStrictEqual({
+    names: [expect.toBeString(), expect.toBeString()],
+    isOne: true,
+  });
 });

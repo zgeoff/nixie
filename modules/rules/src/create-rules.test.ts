@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import {
   buildMarket,
   buildSubjectsService,
@@ -150,6 +151,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.activity',
     'kernel.answer',
+    'kernel.forget',
     'kernel.questions',
     'rules.change',
     'rules.list',
@@ -290,14 +292,14 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       return listed.value.map((rule) => rule.item);
     },
 
-    // Gives a new rule a second version whose body no rule schema accepts.
-    damageRule: (item: string) =>
+    // Gives a new rule a second version with this body, as another release may have stored it.
+    writeStoredBody: (item: string, body: JsonObject) =>
       testHost.write(ruling.feature, (tx) =>
         tx.append({
           kind: 'rules.rule-edited',
           subject: { type: 'rules.rule', id: item },
           clear: { versions: { change: 'edit', version: 2 } },
-          payload: { body: { name: 7 } },
+          payload: { body },
         }),
       ),
 
@@ -383,6 +385,70 @@ test('it lists each rule with the item ID a ruling credits it by', async () => {
   });
 });
 
+test('it asks under a stored allow rule with a field it does not know, which may have narrowed the rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  invariant(asked.kind === 'asked', `the action ended ${asked.kind}`);
+
+  expect(asked.reason).toStrictEqual({
+    text: expect.stringMatching(
+      /^the rule rul_\w+ can't be read, so it may decide notebook\.write$/u,
+    ),
+    credits: [{ item: { type: 'rules.rule', id: item }, version: 2 }],
+    detail: { answerTakes: 'none' },
+  });
+});
+
+test('it stops asking about every action once you forget a rule it could not read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'links', ruling: 'allow', effects: ['notebook.tag'] },
+  });
+
+  const [item = ''] = await ctx.readRuleItems();
+
+  await ctx.writeStoredBody(item, {
+    name: 'links',
+    ruling: 'allow',
+    effects: ['notebook.tag'],
+    onlyFrom: ['the greenhouse'],
+  });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  await ctx.owner.act('kernel.forget', { subject: { type: 'rules.rule', id: item } });
+
+  const written = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  expect(written).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { ok: true },
+  });
+});
+
 test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
   const ctx = await setupTest();
 
@@ -414,7 +480,7 @@ test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', 
 
   ctx.clock.advance(1000);
 
-  await ctx.damageRule(items[2] ?? '');
+  await ctx.writeStoredBody(items[2] ?? '', { name: 7 });
 
   const fourListed = await ctx.countReads(() => ctx.owner.act('rules.list', {}));
   const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
@@ -1175,6 +1241,42 @@ test('it tests a draft allow against an action without running it or writing a r
   expect(listed).toMatchObject({ kind: 'done', value: [] });
 });
 
+test('it tests an action whose destination calls itself an origin and is none', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: {
+      body: { name: 'the dock', ruling: 'deny', impact: { destinations: [{ kind: 'origin' }] } },
+    },
+    action: {
+      operation: 'notebook.write',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: true,
+        undoable: true,
+        widensAccess: false,
+        destinations: [{ kind: 'origin', id: 'dock' }],
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      current: { kind: 'ask', text: 'no rule allows notebook.write', credits: [] },
+      draft: {
+        kind: 'deny',
+        text: 'the rule the dock refuses notebook.write',
+        credits: [{ rule: 'draft', version: 1, isDraft: true }],
+      },
+      issues: [],
+    },
+    sources: [],
+  });
+});
+
 test('it tells you the rules never decide your own action when you test one', async () => {
   const ctx = await setupTest();
 
@@ -1595,6 +1697,7 @@ test('it records which place the ruling on a redirect covered', async () => {
     payload: {
       text: 'the rule no trackers refuses web.open',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      contacts: [{ origin: 'https://tracker.test', within: null }],
       destination: { kind: 'host', id: 'tracker.test' },
     },
   });
@@ -1992,5 +2095,67 @@ test('it tests a payment with no known rate as asking, under a draft that allows
     kind: 'ask',
     text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
+  });
+});
+
+test('it judges where a tested action goes by its contacts, and a contact left out as none', async () => {
+  const ctx = await setupTest();
+
+  const testWith = async (contacts?: readonly string[]) => {
+    const tested = await ctx.owner.act('rules.test', {
+      draft: {
+        body: {
+          name: 'no trackers',
+          ruling: 'deny',
+          impact: { destinations: [{ kind: 'host', in: ['tracker.example'] }] },
+        },
+      },
+      action: {
+        operation: 'web.open',
+        actorID: 'assistant',
+        input: {},
+        impact: {
+          changesData: false,
+          undoable: true,
+          widensAccess: false,
+          destinations: [{ kind: 'address', id: 'robin@post.example' }],
+          ...(contacts === undefined ? {} : { contacts: [...contacts] }),
+        },
+      },
+    });
+
+    invariant(tested.kind === 'done', `the test ended ${tested.kind}`);
+
+    return tested.value.draft.kind;
+  };
+
+  expect([await testWith(['https://cdn.tracker.example:8443']), await testWith()]).toStrictEqual([
+    'deny',
+    'ask',
+  ]);
+});
+
+test('it refuses to test an action whose contact has a path', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: { body: { name: 'anything', ruling: 'allow' } },
+    action: {
+      operation: 'web.open',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        contacts: ['https://garden.example/peas'],
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['action', 'impact', 'contacts'], message: expect.any(String) }],
   });
 });

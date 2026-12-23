@@ -21,11 +21,13 @@
     "@heynixie/environment": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
+    "@heynixie/health": "workspace:*",
     "@heynixie/http-surface": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/local-server": "workspace:*",
     "@heynixie/log-export": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",
@@ -54,7 +56,11 @@
   },
   "devDependencies": {
     "@heynixie/sandbox-docker": "workspace:*",
+    "@heynixie/web": "workspace:*",
+    "@tanstack/react-router": "catalog:",
+    "@types/react": "catalog:",
     "@zgeoff/rig": "catalog:",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "react": "catalog:"
   }
 }

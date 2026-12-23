@@ -12,7 +12,7 @@ test('it reads the words of an event that is still here', () => {
 });
 
 test.each([
-  ['an erased event', { kind: 'erased' } as const],
+  ['an erased event', { kind: 'erased', why: null } as const],
   ['a damaged event', { kind: 'damaged', detail: 'the seal is broken' } as const],
   ['an event that does not fit its kind', { kind: 'present', payload: { text: 4 } } as const],
   ['no event', undefined],

@@ -10,8 +10,8 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-reads',
       ruling: 'allow',
-      impact: { changesData: false, destinations: 'none' },
-      note: 'Reading inside nixie never asks.',
+      impact: { changesData: false },
+      note: 'Reading never asks, inside nixie or outside it.',
     },
     {
       name: 'allow-undoable-changes',
@@ -39,6 +39,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors.host.id],
       effects: [...HOST_CODE_OPERATIONS],
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
+    },
+    {
+      name: 'allow-host-sign-out',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['devices.sign-out-all'],
+      note: "Signing every device out never asks, because only nixie's own machine can ask for it, and nobody may be left to answer.",
     },
     {
       name: 'allow-log-export',

@@ -368,7 +368,7 @@ async function writeImportedRecord(
     ? applyToProjections(tx, internals.projections, envelope, stored.content.payload)
     : forgetInProjections(tx, internals.projections, envelope));
 
-  await writeAbsentProjectionsStale(tx, internals.projections, envelope.kind);
+  await writeAbsentProjectionsStale(tx, internals.projections, [envelope.kind]);
 
   match(stored.content)
     .with({ kind: 'present' }, (content) => {

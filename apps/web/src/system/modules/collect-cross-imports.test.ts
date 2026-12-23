@@ -14,10 +14,10 @@ test.each([
     '../shed/tool.ts',
     ['features/garden/bed.tsx imports features/shed/tool.ts'],
   ],
-  ['features/garden/bed.tsx', '../../system/act/run-act.ts', []],
+  ['features/garden/bed.tsx', '../../system/act/run-operation.ts', []],
   ['features/garden/bed.tsx', './plot.ts', []],
   ['system/shell/app-shell.tsx', '../../styled-system/css', []],
-  ['main.tsx', './features/garden/garden-module.ts', []],
+  ['index.ts', './features/garden/garden-module.ts', []],
 ])('it reads %s importing %s as %o', (path, specifier, expected) => {
   expect(collectCrossImports([{ path, imports: [specifier] }])).toStrictEqual(expected);
 });

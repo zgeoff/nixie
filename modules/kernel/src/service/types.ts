@@ -10,6 +10,7 @@ import type {
   InvalidInput,
   KitBinding,
   Listing,
+  Log,
   ReadTx,
   Scope,
   ShortIDs,
@@ -82,6 +83,9 @@ export interface ServiceContext {
   readonly read: <T>(work: (tx: ReadTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly write: <T>(work: (tx: WriteTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
+
+  // Writes a line for the person who runs nixie, as a worker's log does.
+  readonly log: Log;
 
   // Throws until every service has started, so call it from a worker's round and never in start.
   readonly capability: GrantCapability;

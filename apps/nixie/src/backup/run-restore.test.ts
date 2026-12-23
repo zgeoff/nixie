@@ -110,7 +110,7 @@ function setupTest() {
       ids: systemIDs,
       writeCopy: writeStoreCopy,
       checkFile: checkDataFile,
-      openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+      openStore: (path) => openSqliteStore(path, { log: () => {} }),
     });
 
   const buildRestore = (from: string, filesDir: string | null): RestoreCommand => ({
@@ -119,6 +119,7 @@ function setupTest() {
     filesDir,
     isConfirmed: true,
     print,
+    log: () => {},
     clock,
     ids: systemIDs,
     openLock: openWriterLock,
@@ -276,7 +277,7 @@ function setupTest() {
     // The newest line of history a backup's store was on, from the backup's own mark.
     readNewestLine: async (name: string) => {
       const opened = await openSqliteStore(join(folder, name, COPY_FILES.data), {
-        onCommitHookError: () => {},
+        log: () => {},
       });
 
       invariant(opened.kind === 'opened', `the backup did not open: ${opened.kind}`);
@@ -491,6 +492,105 @@ test('it asks nothing about a waiting send after a failed upgrade is put back, a
     questions: await restored.readQuestions(),
     posted: posted.length,
   }).toStrictEqual({ holds: ['kernel.paused'], questions: [], posted: 1 });
+});
+
+test('it asks nothing after a restore about a mail that a forget dropped', async () => {
+  const ctx = setupTest();
+  const posted: string[] = [];
+
+  const post = (key: string) => {
+    posted.push(key);
+
+    return Promise.resolve('posted');
+  };
+
+  const original = await ctx.start(1000, { post });
+
+  await original.capability.act('kernel.pause', {});
+
+  const mail = await original.capability.act('barn.post', { letter: 'north' });
+
+  invariant('actionID' in mail, 'the mail has an action');
+
+  const copiedAtSeq = await original.readHeadSeq();
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  const live = await ctx.start(2000, { post });
+
+  await live.capability.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: mail.actionID },
+  });
+
+  await live.stop();
+  await ctx.restore('saved');
+
+  const restored = await ctx.start(3000, { post });
+  const questions = await restored.readQuestions();
+  const lastForgetSeq = await restored.readLastForgetSeq();
+
+  await restored.capability.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const sends = await restored.readSends();
+
+    expect(sends).toStrictEqual(['abandoned']);
+  });
+
+  expect({
+    questions,
+    asked: await restored.readQuestions(),
+    posted,
+    isPastCopy: lastForgetSeq > copiedAtSeq,
+  }).toStrictEqual({ questions: [], asked: [], posted: [], isPastCopy: true });
+});
+
+test('it says after a restore that a forget withdrew the question about a mail', async () => {
+  const ctx = setupTest();
+  const posted: string[] = [];
+
+  const post = (key: string) => {
+    posted.push(key);
+
+    return Promise.reject(new Error('the post office is shut'));
+  };
+
+  const original = await ctx.start(1000, { post });
+  const mail = await original.capability.act('barn.post', { letter: 'north' });
+
+  invariant('actionID' in mail, 'the mail has an action');
+
+  await waitFor(async () => {
+    const asked = await original.readQuestions();
+
+    expect(asked).toHaveLength(1);
+  });
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  const live = await ctx.start(2000, { post });
+
+  await live.capability.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: mail.actionID },
+  });
+
+  await live.stop();
+  await ctx.restore('saved');
+
+  const restored = await ctx.start(3000, { post });
+
+  const questions = {
+    open: await restored.readQuestions('open'),
+    expired: await restored.readQuestions('expired'),
+    withdrawn: await restored.readQuestions('withdrawn'),
+  };
+
+  expect({ questions, posted: posted.length }).toStrictEqual({
+    questions: { open: [], expired: [], withdrawn: [expect.any(String)] },
+    posted: 1,
+  });
 });
 
 test('it starts held when another restore came after the copy', async () => {

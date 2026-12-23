@@ -1,3 +1,4 @@
+import type { ErrorFields } from '@heynixie/logger';
 import type { ActionID } from '../types.ts';
 
 // A send that waits because the rules can't be checked. An action sends at most once, so the action
@@ -11,5 +12,8 @@ interface WaitingSend {
 export interface WorkFailure {
   readonly worker: string;
   readonly reason: string;
+
+  // What a line of the log may say of it.
+  readonly error: ErrorFields;
   readonly send?: WaitingSend;
 }

@@ -10,6 +10,7 @@ import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
+import { createProjectionStore } from '../test-utils/create-projection-store.ts';
 import { sendsProjection } from './sends-projection.ts';
 
 interface SendDraft extends Omit<AppendDraft, 'eventID' | 'actorID' | 'subject' | 'payload'> {
@@ -147,6 +148,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
     committed_event_id: queued.eventID,
     outcome_event_id: null,
     given_event_id: null,
+    asked_midway_at_ms: null,
     uses: null,
     retry: '{"kind":"with-key","windowMs":60000}',
     may_have_gone: 0,
@@ -158,6 +160,7 @@ test('it queues a send that an older nixie committed, due then, which asks when 
     failed_looks: 0,
     unknown_reason: null,
     found_digest: null,
+    last_seq: queued.seq,
   });
 });
 
@@ -504,4 +507,88 @@ test('it keeps each send of a store from before the kernel kept what becomes of 
     { send_id: 's-2', state: 'attempting', attempts: 1, may_have_gone: 0, ...kept },
     { send_id: 's-3', state: 'unknown', attempts: 1, may_have_gone: 1, ...kept },
   ]);
+});
+
+test('it looks at a send first that an older nixie queued on your answer to a question asked midway', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true, mayHaveChanged: true },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: false },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'unknown',
+    next_attempt_at_ms: 62_000,
+    asked_midway_at_ms: 2000,
+    may_have_gone: 1,
+  });
+});
+
+test('it rebuilds the same send row after a queued send is forgotten', async () => {
+  const kernelOwner = buildOwner<KernelTables>('kernel', KERNEL_MIGRATIONS);
+
+  const store = await createProjectionStore({
+    owner: kernelOwner,
+    projection: sendsProjection,
+    readRows: (db) => db.selectFrom('kernel_sends').selectAll().execute(),
+  });
+
+  const subject = { type: 'kernel.send', id: 's-1' };
+
+  await store.append(
+    {
+      kind: 'kernel.send-queued',
+      subject,
+      clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+      payload: { intent: { bed: 'north' } },
+    },
+    1000,
+  );
+
+  await store.append(
+    { kind: 'kernel.send-attempt-started', subject, clear: { attempt: 1, key: 'k-1' } },
+    2000,
+  );
+
+  await store.append(
+    {
+      kind: 'kernel.send-held',
+      subject,
+      clear: { attempt: 1, isRefusal: true },
+      payload: { sentence: 'Which bed?' },
+    },
+    3000,
+  );
+
+  const before = await store.readLiveAndRebuilt();
+
+  await store.erase({ subject });
+
+  const after = await store.readLiveAndRebuilt();
+
+  expect(after).toStrictEqual({ live: before.live, rebuilt: before.live });
+  expect(after.live).toMatchObject([{ send_id: 's-1', attempts: 1, asked_count: 1 }]);
 });

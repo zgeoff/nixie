@@ -30,7 +30,7 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
     const stories: WrittenStory[] = [];
 
     for (const part of request.parts) {
-      const story = await writeStory(join(scratch, part.feature), part, dataKeys);
+      const story = await writeStory(join(scratch, String(stories.length)), part, dataKeys);
 
       stories.push(story);
     }
@@ -53,7 +53,7 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
     if (step.kind === 'save') {
       await writeSavedStore(
         join(request.folder, step.store),
-        stories.filter((story) => step.features.includes(story.feature)),
+        stories.filter((story) => step.parts.includes(story.name)),
       );
     }
 

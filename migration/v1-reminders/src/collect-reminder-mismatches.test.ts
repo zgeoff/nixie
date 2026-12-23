@@ -84,6 +84,47 @@ test.each([
   expect(ctx.collect(ctx.staged)).toStrictEqual([]);
 });
 
+test.each(['timers.unknown', 'reminders.set'])(
+  'it reports %s in place of a timer event that the import writes',
+  (kind) => {
+    const ctx = setupTest({ kind: 'pending', isOverdue: true });
+    const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+
+    invariant(event, 'a pending reminder has its timer');
+
+    const timerEvents = new Map([['reminders/o-1', [{ ...event, kind }]]]);
+
+    expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
+      {
+        what: 'reminder 00000000-0000-4000-8000-000000000001',
+        detail: 'its timers.set differs from v1 in kind',
+      },
+    ]);
+  },
+);
+
+test('it reports a timer event that the timers feature can not read', () => {
+  const ctx = setupTest({ kind: 'pending', isOverdue: true });
+  const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+
+  invariant(event, 'a pending reminder has its timer');
+
+  const payload = { ...event.payload, topic: 7 };
+
+  const timerEvents = new Map([['reminders/o-1', [{ ...event, payload }]]]);
+
+  expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
+      detail: 'its timers.set differs from v1 in payload',
+    },
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
+      detail: "the timers feature can't read it: timers.set has no usable topic",
+    },
+  ]);
+});
+
 test.each([
   {
     fault: 'a delivery at another time',

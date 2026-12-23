@@ -2,14 +2,16 @@ import type { EventEnvelope, FeatureKit, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopScope } from '../types.ts';
+import { parseLoopClear } from './parse-loop-clear.ts';
 import type { LoopTables } from './types.ts';
 
 // Copies each event's envelope, whose clear part holds no words, so a rebuild gives the same rows.
-// An erasure flags the row, so the next request knows the transcript lost words.
+// An erasure flags the row, so the next request knows the transcript lost words. An event that the
+// loop can't read is refused here, so a start fails in place of a later turn.
 export function buildRecordsProjection(kit: FeatureKit<LoopScope>): Projection<LoopTables> {
   return kit.projection({
     name: 'records',
-    version: 5,
+    version: 6,
     kinds: Object.values(LOOP_KINDS),
     reset: async (db) => {
       await db.deleteFrom('agent_records').execute();
@@ -29,6 +31,8 @@ async function writeRecord(
   erased: boolean,
 ): Promise<void> {
   const erasedFlag = erased ? 1 : 0;
+
+  parseLoopClear(event);
 
   await db
     .insertInto('agent_records')

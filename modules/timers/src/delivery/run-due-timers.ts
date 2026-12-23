@@ -4,6 +4,7 @@ import { readRepeatOfTimer } from '../repeats/read-repeat.ts';
 import type { RepeatRow } from '../repeats/read-repeat.ts';
 import { runRepeatDue } from '../repeats/run-repeat-due.ts';
 import type { ReadZone } from '../repeats/write-repeat-armed.ts';
+import { parseTimerSetPayload } from '../timers/parse-timer-set-payload.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
   DeliverDue,
@@ -126,15 +127,7 @@ async function readTimerPayload(tx: WriteTx<TimersScope>, timer: TimerRow): Prom
   const opened = await tx.readPayload(timer.setEventID);
 
   return match(opened)
-    .with({ kind: 'present' }, (present) => {
-      const payload = present.payload['payload'];
-
-      if (!isJsonObject(payload)) {
-        throw new Error(`the set event of timer ${timer.key} has no payload object`);
-      }
-
-      return payload;
-    })
+    .with({ kind: 'present' }, (present) => parseTimerSetPayload(present.payload).payload)
     .with({ kind: 'erased' }, () => {
       throw new Error(`the set event of timer ${timer.key} is erased, but its row remains`);
     })
@@ -142,11 +135,6 @@ async function readTimerPayload(tx: WriteTx<TimersScope>, timer: TimerRow): Prom
       throw new Error(`the set event of timer ${timer.key} could not be opened: ${damaged.detail}`);
     })
     .exhaustive();
-}
-
-// The payload came from JSON, so an object here holds only JSON values.
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // Both the check and the handler are ports: a throw has already rolled back their writes.

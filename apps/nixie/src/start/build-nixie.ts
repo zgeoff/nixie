@@ -1,6 +1,6 @@
 import type { Outage, WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
-import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
+import type { Clock, HealthCheck, HostPlan, IDSource, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
@@ -13,14 +13,16 @@ import type { Actors } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
-export interface NixieWorkerFailure {
-  readonly worker: string;
-  readonly reason: string;
-}
-
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
+
+  // Where each line goes. The plan's own log cuts every secret the vault knows first.
+  readonly log: Log;
+
+  // The health of what the start opened, such as the store and its disk. Left out, health tells of
+  // failing work alone.
+  readonly checks?: readonly HealthCheck[];
 
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
@@ -42,10 +44,6 @@ export interface NixieHostDeps {
   // carries. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
 
-  // Gets each worker's failed work, and each service still not ready 10 s into the start. Left
-  // out, nobody hears of either.
-  readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
-
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
@@ -57,6 +55,9 @@ export interface NixieHostDeps {
   // Each secret the start read from a mounted file, for the vault to scrub. Left out, the vault knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
+
+  // The SHA-256 of each token that a dashboard or a probe reads with. Left out, nobody reads so.
+  readonly readerTokenDigests?: readonly string[];
 }
 
 export interface NixiePlanOptions {
@@ -88,9 +89,9 @@ export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures
 
 const POLICY_TIMEOUT_MS = 5000;
 
-// What the standard distribution is for the installation's actors: its features and services,
-// under the policy the rules build. Install, start and the one-time import each start a host from
-// it. Nothing here knows about installing.
+// What the standard distribution is for the installation's actors: its features and services, under
+// the policy the rules build, which a signed-out device never reaches. Install, start and the
+// one-time import each start a host from it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
   return assembleNixie(buildNixieFeatures(actors, toFeatureOptions(parts)));
 }
@@ -110,7 +111,10 @@ export function toFeatureOptions(parts: NixieParts): NixieFeatureOptions {
     fileStorage: parts.fileStorage ?? null,
     vaultSend: parts.network?.fetch ?? null,
     mountedSecrets: parts.mountedSecrets ?? new Set(),
+    readerTokenDigests: parts.readerTokenDigests ?? [],
     logExport: parts.logExport ?? null,
+    log: parts.log,
+    checks: parts.checks ?? [],
   };
 }
 
@@ -124,7 +128,7 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     features,
     services,
     capabilities: built.capabilities,
-    policy: built.ruling.policy,
+    policy: built.signedIn.guard(built.ruling.policy),
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
@@ -132,5 +136,7 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     scrubText: built.vault.scrubText,
     scrubPayload: built.vault.scrubPayload,
     outbox: built.assistant.outbox,
+    log: built.log,
+    ports: built.ports,
   };
 }

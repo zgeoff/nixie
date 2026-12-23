@@ -1,15 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
   DAMAGED_MAY_LEAVE_QUOTES_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface RunForgetOfferProps {
   readonly run: string;
@@ -28,11 +29,11 @@ const offer = css({
 // After the owner forgets a message a code run sent, the offer to forget the run as well: its
 // output, its files and every other message that sent one.
 export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
-  const nixie = useNixieClient();
+  const press = usePress('code.forget');
   const isCatchingUp = useCatchingUp('conversation.read');
 
   const forget = useMutation({
-    mutationFn: () => runAct(nixie, 'code.forget', { run: props.run }),
+    mutationFn: () => runOperation(press, { run: props.run }),
   });
 
   if (forget.isSuccess) {
@@ -65,8 +66,9 @@ export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep the run
       </button>
+      <PressWait state={press.state} />
       {forget.isError ? (
-        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+        <p role="alert">{describePressError('The forget did not finish.', forget.error)}</p>
       ) : null}
     </div>
   );

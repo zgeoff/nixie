@@ -4,8 +4,8 @@ export class ReplayError extends Error {
 
   readonly eventID: string;
 
-  constructor(eventID: string, message: string) {
-    super(message);
+  constructor(eventID: string, message: string, options?: ErrorOptions) {
+    super(message, options);
 
     this.eventID = eventID;
   }

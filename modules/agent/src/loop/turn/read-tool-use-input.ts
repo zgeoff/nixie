@@ -1,7 +1,8 @@
 import type { JsonObject, ReadTx } from '@heynixie/kernel';
+import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
-import { isJsonObject } from './to-json-object.ts';
+import { pickWords } from './pick-words.ts';
 
 // The input of the newest tool use under the ID, or null when it would not open.
 export async function readToolUseInput(
@@ -19,7 +20,5 @@ export async function readToolUseInput(
 
   const opened = await tx.readPayload(record.eventID);
 
-  const input = opened.kind === 'present' ? opened.payload['input'] : undefined;
-
-  return isJsonObject(input) ? input : null;
+  return pickWords(LOOP_KINDS.toolUseInput, opened)?.input ?? null;
 }

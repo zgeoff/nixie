@@ -2,15 +2,15 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
-import type { WorkerFailure } from '../host/start-worker-loops.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
 import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { Feature, ImportedActor, TableFacts } from '../types.ts';
+import type { Feature, ImportedActor, LogFields, TableFacts } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
@@ -56,11 +56,11 @@ async function setupTest() {
       }),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
-    // each round it begins. Each failure the host reports goes to failures.
+    // each round it begins. Each line of the host's log goes to lines.
     startWithWorker: async (
       installation: OpenedInstallation,
       steps: string[],
-      failures: WorkerFailure[],
+      lines: LogFields[],
     ) => {
       const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
 
@@ -79,11 +79,14 @@ async function setupTest() {
         ],
       });
 
-      const started = await startHost(installation, buildTestPlan({ features: [orchard, shed] }), {
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
+      const plan = buildTestPlan({
+        features: [orchard, shed],
+        log: (event, fields) => {
+          lines.push({ event, ...fields });
         },
       });
+
+      const started = await startHost(installation, plan);
 
       if (started.kind === 'started') {
         onTestFinished(() => started.host.stop({ graceMs: 0 }));
@@ -170,19 +173,22 @@ test('#openInstallation keeps the IDs of the actors the installation imported', 
   });
 });
 
-test('#openInstallation refuses a role the installation has no actor for, and mints none', async () => {
+test('#openInstallation makes an actor for a role that is new to the installation, and the next start keeps it', async () => {
   const ctx = await setupTest();
 
   await ctx.create([], { you: 'you' });
 
-  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+  const first = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+  const second = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
-  expect(installation).toStrictEqual({
-    kind: 'refused',
-    reason: 'actors',
-    detail:
-      'the installation has no actor for the role assistant; create a new installation, or import one that holds the role',
+  invariant(first.kind === 'opened' && second.kind === 'opened', 'the store did not open');
+
+  expect(first.actors.assistant).toStrictEqual({
+    id: expect.any(String),
+    label: ctx.roles.assistant,
   });
+
+  expect(second.actors).toStrictEqual(first.actors);
 });
 
 test('#openInstallation refuses a store with no installation, and one that another key made', async () => {
@@ -465,7 +471,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   const ctx = await setupTest();
 
   const steps: string[] = [];
-  const failures: WorkerFailure[] = [];
+  const lines: LogFields[] = [];
 
   await createInstallation(ctx.store, {
     ...ctx.platform,
@@ -484,20 +490,15 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
     throw new Error(installation.detail);
   }
 
-  const started = await ctx.startWithWorker(installation, steps, failures);
+  const started = await ctx.startWithWorker(installation, steps, lines);
 
   await waitFor(() => {
     expect(steps).toContain('worker');
   });
 
-  expect({ started: started.kind, failures }).toStrictEqual({
+  expect({ started: started.kind, lines }).toStrictEqual({
     started: 'started',
-    failures: [
-      {
-        worker: 'kernel.upgrade',
-        reason: 'the upgrade did not end: the copy folder is read-only',
-      },
-    ],
+    lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error' }],
   });
 });
 

@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "@zgeoff/std": "catalog:",

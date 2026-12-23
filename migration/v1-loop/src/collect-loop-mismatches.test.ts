@@ -81,6 +81,35 @@ test.each([
   ).toStrictEqual([{ what: 'loop event 1 of 1', detail: row.detail }]);
 });
 
+test('it reports an event that the agent can not read, though it holds what the import wrote', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectLoopMismatches(
+      [ctx.expected('agent.cursor', { message: 'm-3' }, {})],
+      [ctx.found('agent.cursor', { message: 'm-3' }, {})],
+    ),
+  ).toStrictEqual([
+    {
+      what: 'loop event 1 of 1',
+      detail: "the agent can't read it: agent.cursor has no usable messageID",
+    },
+  ]);
+});
+
+test('it reports an event of a kind that the agent does not know', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectLoopMismatches(
+      [ctx.expected('agent.cursor', { messageID: 'm-3' }, {})],
+      [ctx.found('agent.other', { messageID: 'm-3' }, {})],
+    ),
+  ).toStrictEqual([
+    { what: 'loop event 1 of 1', detail: "agent.cursor has another kind than v1's records give" },
+  ]);
+});
+
 test('it reports an event the import should not hold', () => {
   const ctx = setupTest();
 
