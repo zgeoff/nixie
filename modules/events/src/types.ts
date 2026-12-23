@@ -14,11 +14,12 @@ export interface SubjectRef {
   readonly id: string;
 }
 
+// A subject whose words its feature dropped, every one, is still present.
 export type SubjectState = 'present' | 'erased' | 'unknown';
 
 // An explicit link from one event to something else, kept as its own row. Its target need not
-// exist in the log. Erasure of a subject follows the 'copies' role, and expiry follows 'quotes': a
-// subject whose words the event repeats, such as an action whose result it shows.
+// exist in the log. A forget follows 'copies' and 'quotes': a subject whose words the event repeats,
+// such as an action whose result it shows. An expiry follows only 'quotes'.
 export interface Reference {
   readonly role: string;
   readonly target: SubjectRef;
@@ -79,9 +80,19 @@ export interface EventEnvelope {
   readonly attachments: readonly AttachmentInfo[];
 }
 
-export type PayloadState =
-  | { readonly kind: 'present' }
-  | { readonly kind: 'erased'; readonly erasedAtMs: number | null };
+export type PayloadState = { readonly kind: 'present' } | ErasedPayload;
+
+// forget: you forgot it, or something it copies. expiry: an old result went, with what quotes it.
+// dropped: its feature removed the words for room.
+export type WhyErased = 'forget' | 'expiry' | 'dropped';
+
+export interface ErasedPayload {
+  readonly kind: 'erased';
+  readonly erasedAtMs: number | null;
+
+  // null for an event imported as already erased, which reads as forgotten.
+  readonly why: WhyErased | null;
+}
 
 export interface EventQuery {
   // Events with a greater seq, in seq order. Defaults to 0, the start of the log.
@@ -94,7 +105,7 @@ export interface EventQuery {
 
 export type PayloadRead =
   | { readonly kind: 'present'; readonly payload: JsonObject }
-  | { readonly kind: 'erased'; readonly erasedAtMs: number | null }
+  | ErasedPayload
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -139,6 +150,9 @@ export interface BoundProjection {
   readonly name: string;
   readonly version: number;
   readonly kinds: readonly string[];
+
+  // The way of later forgets lies through its rows, so a fault in its forget fails the erase.
+  readonly mustForget: boolean;
   readonly reset: (tx: WriteTransaction) => Promise<void>;
   readonly apply: (tx: WriteTransaction, event: ProjectedEvent) => Promise<void>;
   readonly forget: (tx: WriteTransaction, event: EventEnvelope) => Promise<void>;
@@ -146,6 +160,13 @@ export interface BoundProjection {
 
 // A memory projection that threw, which gets no later event until a restart replays it.
 export interface StoppedProjection {
+  readonly name: string;
+  readonly reason: string;
+}
+
+// A projection that skipped an event, until a start rebuilds it whole. A table projection's name
+// starts with its owner's.
+export interface MarkedProjection {
   readonly name: string;
   readonly reason: string;
 }
@@ -159,6 +180,9 @@ export interface MemoryProjection {
 
   // After an erasure commits, and for each erased event during the replay.
   readonly forget: (event: EventEnvelope) => void;
+
+  // Drops everything it holds, once it can no longer forget. Must not throw.
+  readonly clear: () => void;
 }
 
 // Wraps each event's data key under a root key the host holds. Every call is synchronous, so
@@ -174,11 +198,32 @@ export interface KeyRing {
   fingerprint: (purpose: string, value: Uint8Array) => Uint8Array;
 }
 
-export type EraseTarget = { readonly eventID: string } | { readonly subject: SubjectRef };
+// subject alone names its events and those that copy it. With eventIDs, it names only those events,
+// erased on account of the subject.
+export type EraseTarget =
+  | { readonly eventID: string }
+  | { readonly subject: SubjectRef; readonly eventIDs?: readonly string[] };
 
 export interface Eraser {
   readonly actorID: string;
   readonly atMs: number;
+
+  // 'forget' when left out. A forget also covers events whose words were dropped or expired.
+  readonly why?: WhyErased;
+}
+
+export interface TracedEvent {
+  readonly eventID: string;
+  readonly subject: SubjectRef;
+}
+
+// What a forget of some subjects reaches by recorded links.
+export interface CopyTrace {
+  // In seq order, those whose words are already gone among them.
+  readonly events: readonly TracedEvent[];
+
+  // The subjects given, and each whose every event is reached or already erased.
+  readonly subjects: readonly SubjectRef[];
 }
 
 export interface EraseResult {
@@ -259,14 +304,28 @@ export interface EventLog {
   // commits. Throws on a malformed draft or a kind no projection lists, writing nothing.
   append: (tx: WriteTransaction, draft: AppendDraft) => Promise<EventEnvelope>;
 
-  // Destroys the payload, attachments, derived attachments and key of each matching event, and of
-  // each event with a 'copies' reference to a matching subject, damaged ones too. Keeps the
-  // envelopes, and appends one events.erased. Call the store's scrub after tx commits.
+  // Destroys the content and key of each matching event, and of each that copies a matching subject,
+  // damaged ones too, and appends one events.erased when it erased any. Only an erase for expiry
+  // throws when a projection's forget does. Call the store's scrub after tx commits.
   erase: (tx: WriteTransaction, target: EraseTarget, by: Eraser) => Promise<EraseResult>;
 
-  // Marks as erased each event whose key is gone, as in an old copy joined with newer keys, and drops
-  // each key no event uses. Returns how many it erased.
-  eraseKeyless: (tx: WriteTransaction, by: Eraser) => Promise<number>;
+  // Erases the words of the subject's own events, and leaves a damaged one and every copy.
+  dropWords: (
+    tx: WriteTransaction,
+    subject: SubjectRef,
+    by: Omit<Eraser, 'why'>,
+  ) => Promise<EraseResult>;
+
+  // Follows copies, quotes and the events that copies came from, outwards from the subjects. It goes
+  // on from a subject only once every event of it is reached or erased.
+  traceCopies: (tx: ReadTransaction, subjects: readonly SubjectRef[]) => Promise<CopyTrace>;
+
+  // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
+  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
+
+  // Marks as forgotten each event whose key is gone, as in an old copy joined with newer keys, and
+  // drops each key no event uses. Returns how many it erased.
+  eraseKeyless: (tx: WriteTransaction, by: Omit<Eraser, 'why'>) => Promise<number>;
   read: (tx: ReadTransaction, query: EventQuery) => Promise<readonly EventEnvelope[]>;
   readEnvelope: (tx: ReadTransaction, eventID: string) => Promise<EventEnvelope | null>;
 
@@ -285,16 +344,9 @@ export interface EventLog {
   ) => Promise<ReadonlyMap<string, PayloadRead>>;
   readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
-  // True when the subject has events and every one of them is erased. Opens no payload. With afterSeq,
+  // True when the subject has events, every one is erased, and not all were dropped. With afterSeq,
   // true only when one of them was erased after that seq, so it still had words then.
   readIsErased: (tx: ReadTransaction, subject: SubjectRef, afterSeq?: number) => Promise<boolean>;
-
-  // Who erased each event, by its event ID, from the log's own record of the erasure. An event
-  // imported as erased has none.
-  readErasers: (
-    tx: ReadTransaction,
-    eventIDs: readonly string[],
-  ) => Promise<ReadonlyMap<string, string>>;
 
   // The seq of the newest event, erased events and the log's own records included, or 0 when the
   // log is empty.
@@ -336,7 +388,8 @@ export interface EventLog {
   readProjectionVersions: (tx: ReadTransaction) => Promise<ProjectionVersions>;
 
   // Resets and replays, in one savepoint each, every table projection whose recorded version is
-  // missing or differs, and records its version.
+  // missing or differs, and records its version. One that is only marked also skips each event it
+  // can't open, read or forget, and stays marked while it skips any.
   syncProjections: (tx: WriteTransaction) => Promise<ProjectionSync>;
 
   // Loads every memory projection from the log, once, after tx commits. Run it at start in a
@@ -391,6 +444,7 @@ export interface EventsTables {
     payload: Uint8Array | null;
     erased: number;
     erased_at_ms: number | null;
+    erased_why: WhyErased | null;
     attachment_count: number;
   };
   events_keys: { key_id: string; wrapped: Uint8Array };
@@ -411,6 +465,7 @@ export interface EventsTables {
   };
   events_derived: { event_id: string; name: string; producer: string; content: Uint8Array };
   events_short_ids: { short_id: string; subject_type: string; subject_id: string };
+  events_last_forget: { id: number; seq: number };
   events_projections: {
     owner: string;
     name: string;

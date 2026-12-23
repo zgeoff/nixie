@@ -17,6 +17,7 @@ import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
+import type { ForgetWatch } from './create-forget-watch.ts';
 import { isCauseHeld } from './is-cause-held.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Saying } from './write-said.ts';
@@ -52,6 +53,7 @@ export interface StepDeps {
 
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], void>;
+  readonly forgets: ForgetWatch;
   readonly say: WiredPort<[saying: Saying], string>;
 }
 
@@ -131,11 +133,23 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
+  // Set once a commit has kept that the step took a message that wakes.
+  let hasTaken = false;
+  const watches: (() => void)[] = [];
+
   const enterStep: Step['within'] = (wired, work) =>
     deps.binding.runPort(wired, (ftx) =>
       work({
         ...ftx,
-        take: (messages) => deps.take(ftx.wired, { threadID, messages }),
+        take: async (messages) => {
+          await deps.take(ftx.wired, { threadID, messages });
+
+          if (messages.some((message) => message.wakesAtMs !== null)) {
+            ftx.afterCommit(() => {
+              hasTaken = true;
+            });
+          }
+        },
         say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
       }),
     );
@@ -211,6 +225,13 @@ export async function runStep(
 
       return kept;
     },
+    forgotten: (sinceSeq) => {
+      const watch = deps.forgets.add(sinceSeq, () => ctx.read((tx) => tx.readLastForgetSeq()));
+
+      watches.push(watch.release);
+
+      return watch.signal;
+    },
     stopped,
     interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
   };
@@ -237,6 +258,10 @@ export async function runStep(
     throw error;
   } finally {
     roundOver.abort();
+
+    for (const release of watches) {
+      release();
+    }
   }
 
   // What an interrupted step leaves wakes the next step, which hears an interrupt of its own.
@@ -248,8 +273,11 @@ export async function runStep(
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
-  // It would step again at once, for good, whatever time it asked to look again.
-  if (left.length > 0) {
+  // What a step leaves beside a message it took wakes the next step at once. A step that got rid of
+  // none would step again for good, whatever time it asked to look again.
+  const isStuck = left.length > 0 && left.length === unreadBefore.length && !hasTaken;
+
+  if (isStuck) {
     throw new Error(
       `the step of ${threadID} left ${String(left.length)} waking messages unread; take them`,
     );

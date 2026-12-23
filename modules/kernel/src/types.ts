@@ -30,6 +30,7 @@ import type {
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { Contact, Destination } from './places/types.ts';
+import type { ForgetResult } from './kernel-ops/forget/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type { WiredRead, WiredTx } from './transactions/types.ts';
@@ -40,6 +41,7 @@ export type * from './host/types.ts';
 export type * from './host/workers/types.ts';
 export type * from './network/types.ts';
 export type * from './places/types.ts';
+export type * from './kernel-ops/forget/types.ts';
 export type * from './service/types.ts';
 export type * from './transactions/types.ts';
 
@@ -194,16 +196,6 @@ export type SendID = string & { readonly __send: true };
 
 export type QuestionID = string & { readonly __question: true };
 
-export interface ForgetResult {
-  readonly erasedEvents: number;
-  readonly erasedResults: number;
-  readonly withdrawnQuestions: number;
-  readonly abandonedSends: number;
-
-  // A damaged record hid what it links to, so something that quotes the subject may stay.
-  readonly mayLeaveQuotes?: true;
-}
-
 export interface NoIntent {
   readonly kind: 'no-intent';
 }
@@ -258,6 +250,10 @@ export interface ReadTx<S extends Scope> {
 
   // The seq of the log's newest event, which a caller takes before a read to ask what was erased since.
   readonly readHeadSeq: () => Promise<number>;
+
+  // The seq of the last forget of anything, or 0 when nothing was ever forgotten. An expiry or a drop
+  // doesn't move it.
+  readonly readLastForgetSeq: () => Promise<number>;
 
   // Those of this feature's own events whose words went because a result they quote grew too old, and
   // not because someone forgot it.
@@ -331,9 +327,14 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly wired: WiredTx;
   readonly derived: DerivedAttachments;
 
-  // Erases the subject's events, each event that copies it and each event a copy came from, and
-  // the records of actions whose results came from any of them. It counts no action as undone.
+  // Erases the subject's events, each event that copies or quotes it and each event a copy came from,
+  // then the same for each action whose result came from any of them. It counts no action as undone.
   readonly forget: (subject: OwnSubject<S>) => Promise<ForgetResult>;
+
+  // Erases the words of the subject's own events to save room, and returns how many events lost
+  // theirs. No forget: results, copies and quotes stay, no work is cut off, the subject still reads
+  // as present, and a later forget still finds what read it.
+  readonly dropWords: (subject: OwnSubject<S>) => Promise<number>;
 
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
@@ -504,6 +505,10 @@ interface OwnSubject<S extends Scope> {
 
 interface SubjectDecl {
   readonly shortIDPrefix: string;
+
+  // The subject must be ended, and only its own feature can: a session, a code, a passkey. The
+  // user's forget refuses it and names the feature.
+  readonly neverForgotten?: true;
 }
 
 export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;

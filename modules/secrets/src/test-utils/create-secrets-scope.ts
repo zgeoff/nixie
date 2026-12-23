@@ -92,6 +92,15 @@ export async function createSecretsScope<
         abandonedSends: 0,
       };
     },
+    dropWords: async (subject) => {
+      const dropped = await log.dropWords(
+        tx,
+        { type: subject.type, id: subject.id },
+        { actorID: 'owner', atMs: 0 },
+      );
+
+      return dropped.erasedEventIDs.length;
+    },
     newSubject: (type) => ({ type, id: toSubjectID(type, crypto.randomUUID()) }),
     append: async (event) => {
       const named = await log.readShortID(tx, event.subject);
@@ -208,7 +217,7 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   }
 
   if (read.kind === 'erased') {
-    return { kind: 'erased' };
+    return { kind: 'erased', why: read.why };
   }
 
   return { kind: 'damaged', detail: `the payload of ${eventID} is missing` };

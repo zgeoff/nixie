@@ -186,6 +186,11 @@ async function setupTest() {
         .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
     forgetBoard: (boardID: string) =>
       testHost.write(post, (tx) => tx.forget({ type: 'post.board', id: boardID })),
+    readIntentKinds: async () => {
+      const payloads = await testHost.readKindPayloads('kernel.send-queued');
+
+      return payloads.map((payload) => payload.kind);
+    },
     readOutcomePayloads: () => testHost.readKindPayloads('kernel.send-outcome'),
     readTextsInFile: (texts: readonly string[]) => {
       const bytes = new TextDecoder('latin1').decode(testHost.store.readBytes());
@@ -297,7 +302,9 @@ test('it erases the outcome of a send with the action a forget erases', async ()
 
   const outcomes = await ctx.readOutcomePayloads();
 
-  expect(outcomes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+  expect(outcomes).toStrictEqual([
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+  ]);
 });
 
 test('it records a send that fails after a forget erased its action, with none of its words', async () => {
@@ -379,4 +386,57 @@ test('it forgets an action whose send waits even when its feature cannot record 
   const forgotten = await ctx.forgetAction(actionID);
 
   expect(forgotten).toMatchObject({ kind: 'done', value: { abandonedSends: 1 } });
+});
+
+test('it erases what an ended send was to say when its action is forgotten', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  await ctx.refuse('west', 'the service says marker-said-8802', board.eventID);
+
+  const before = await ctx.readIntentKinds();
+
+  await ctx.forgetBoard(board.subject.id);
+
+  expect({
+    before,
+    after: await ctx.readIntentKinds(),
+    texts: ctx.readTextsInFile(['marker-said-8802']),
+  }).toStrictEqual({ before: ['present'], after: ['erased'], texts: [] });
+});
+
+test('it keeps what a send is to say while its attempt is out, and erases it as the send ends', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  await ctx.forgetBoard(board.subject.id);
+
+  const whileOut = await ctx.readIntentKinds();
+
+  ctx.answerAttempt(() => Promise.resolve(null));
+
+  await ctx.settlesAgain(actionID);
+
+  expect({ whileOut, ended: await ctx.readIntentKinds() }).toStrictEqual({
+    whileOut: ['present'],
+    ended: ['erased'],
+  });
+});
+
+test('it erases what a send that a forget calls off was to say', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  ctx.answerAttempt(() =>
+    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+  );
+
+  await ctx.waitForRetry();
+  await ctx.forgetAction(actionID);
+
+  const kinds = await ctx.readIntentKinds();
+
+  expect(kinds).toStrictEqual(['erased']);
 });

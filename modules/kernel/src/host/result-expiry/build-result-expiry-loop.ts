@@ -126,7 +126,7 @@ async function eraseResult(
   atMs: number,
 ): Promise<readonly string[]> {
   const log = context.log;
-  const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs };
+  const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs, why: 'expiry' } as const;
 
   const ownIDs = await log.readPresent(ktx.tx, action);
   const copyIDs = await log.readCopies(ktx.tx, action);

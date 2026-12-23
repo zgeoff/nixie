@@ -1,4 +1,4 @@
-import type { EventEnvelope, JsonObject, JsonValue } from '@heynixie/events';
+import type { EventEnvelope, JsonObject, JsonValue, WhyErased } from '@heynixie/events';
 import { scrubJSON } from '@heynixie/kernel';
 import type { EXPORT_COLUMNS } from './constants.ts';
 import type { ExportRules, ExportValue, LoggedEvent, PayloadStatus } from './types.ts';
@@ -32,7 +32,7 @@ export function toExportRow(event: LoggedEvent, rules: ExportRules): ExportRow {
     payload: content.payload === null ? null : formatJSON(content.payload),
     payload_status: content.status,
     erased_at: content.erasedAtMs === null ? null : formatTime(content.erasedAtMs),
-    erased_by: content.status === 'erased' ? event.erasedBy : null,
+    erased_by: content.erasedBy,
   };
 }
 
@@ -40,27 +40,36 @@ interface Content {
   readonly status: PayloadStatus;
   readonly payload: JsonObject | null;
   readonly erasedAtMs: number | null;
+
+  // null for an event that is not erased, and for one imported as already erased.
+  readonly erasedBy: WhyErased | null;
 }
 
 function pickContent(event: LoggedEvent, rules: ExportRules): Content {
   const opened = event.opened;
 
   if (opened === null || opened.payload.kind === 'damaged' || opened.payload.kind === 'missing') {
-    return { status: 'damaged', payload: null, erasedAtMs: null };
+    return { status: 'damaged', payload: null, erasedAtMs: null, erasedBy: null };
   }
 
   if (opened.payload.kind === 'erased') {
-    return { status: 'erased', payload: null, erasedAtMs: opened.payload.erasedAtMs };
+    return {
+      status: 'erased',
+      payload: null,
+      erasedAtMs: opened.payload.erasedAtMs,
+      erasedBy: opened.payload.why,
+    };
   }
 
   if (rules.canHoldSecret(opened.envelope)) {
-    return { status: 'withheld', payload: null, erasedAtMs: null };
+    return { status: 'withheld', payload: null, erasedAtMs: null, erasedBy: null };
   }
 
   return {
     status: 'present',
     payload: rules.toKeylessPayload(opened.envelope, opened.payload.payload),
     erasedAtMs: null,
+    erasedBy: null,
   };
 }
 

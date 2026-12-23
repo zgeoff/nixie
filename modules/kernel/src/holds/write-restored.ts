@@ -69,6 +69,8 @@ export async function writeRestored(
       await closeQuestion(ktx, deps.parts, question, { kind: 'expired', source: 'policy' });
     }
   }
+
+  await withdrawForgottenQuestions(ktx, deps);
 }
 
 async function writeRestoredSend(
@@ -98,5 +100,30 @@ async function writeRestoredSend(
     await writeSendWorking(ktx, deps, row, ktx.nowMs);
   } else {
     await writeSendLost(ktx, deps, row);
+  }
+}
+
+// What was forgotten since the copy was taken is gone from it too, so a question about it would
+// show a card with no words.
+async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
+  const open = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .where('state', '=', 'open')
+    .orderBy('raised_at_ms')
+    .orderBy('question_id')
+    .execute();
+
+  for (const question of open) {
+    const subject = { type: 'kernel.action', id: question.action_id };
+
+    const isForgotten = await deps.context.log.readIsErased(ktx.tx, subject);
+
+    if (isForgotten) {
+      await closeQuestion(ktx, deps.parts, question, {
+        kind: 'withdrawn',
+        by: { kind: 'forget', subject },
+      });
+    }
   }
 }

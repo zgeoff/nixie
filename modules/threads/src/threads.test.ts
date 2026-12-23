@@ -1654,6 +1654,112 @@ test('it fails a step that leaves a waking message unread, even when it asks to 
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it steps a thread again at once for the message that a step left beside the one it took', async () => {
+  const ctx = await setupTest();
+
+  const taken: string[][] = [];
+
+  ctx.script.bench = async (step) => {
+    const [oldest] = await step.unread();
+
+    const messages = oldest === undefined ? [] : [oldest];
+
+    await step.commit((tx) => tx.take(messages));
+
+    taken.push(messages.map((message) => JSON.stringify(message.value)));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.tell('job', 'and sow the peas');
+  await ctx.runBench();
+
+  expect(taken).toStrictEqual([['{"text":"hello"}'], ['{"text":"and sow the peas"}']]);
+});
+
+test('it fails a step that took only a message that wakes nobody, and left the one that woke it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread.filter((message) => message.wakesAtMs === null)));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'by the way', { wake: false });
+  await ctx.tell('job', 'hello');
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+});
+
+test('it fails a step whose take of the message that woke it rolled back', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    const outcome = await step
+      .commit(async (tx) => {
+        await tx.take(unread);
+
+        throw new Error('the bench tipped over');
+      })
+      .catch(() => 'rolled back');
+
+    expect(outcome).toBe('rolled back');
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+});
+
+test('it aborts the forgotten signal of a running step at a forget, and at once for a place before it', async () => {
+  const ctx = await setupTest('running');
+
+  const heard: boolean[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    const forgotten = step.forgotten(0);
+
+    heard.push(forgotten.aborted);
+
+    await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: unread[0]?.id } });
+
+    await waitFor(() => {
+      expect(forgotten.aborted).toBe(true);
+    });
+
+    heard.push(forgotten.aborted);
+
+    // The place is older than the forget, so the signal needs no other one.
+    const late = step.forgotten(0);
+
+    await waitFor(() => {
+      expect(late.aborted).toBe(true);
+    });
+
+    heard.push(late.aborted);
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+
+  await waitFor(() => {
+    expect(heard).toStrictEqual([false, true, true]);
+  });
+});
+
 test('it steps another ready thread in one slot before stepping again a thread whose step failed', async () => {
   const ctx = await setupTest();
 

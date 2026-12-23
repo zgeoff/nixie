@@ -86,14 +86,19 @@ async function writeOutcome(
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const recording = { kept, isForgotten, began: ending.began };
 
-  // A send given up on has no answer to keep, so once its action is forgotten a record that fails
-  // stops neither the forget nor the user's answer.
-  const standsWithoutRecord =
-    ending.standsWithoutRecord || (isForgotten && outcome.kind === 'abandoned');
+  // A send given up on has no answer to keep, so a record that fails stops neither a forget nor the
+  // user's answer about a forgotten action.
+  const isDropped = outcome.kind === 'abandoned' && (isForgotten || outcome.by === 'forget');
+  const standsWithoutRecord = ending.standsWithoutRecord || isDropped;
 
   const ended = standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
+
+  // Before the outcome, which holds no forgotten word and stays.
+  if (isForgotten || isDropped) {
+    await eraseEndedSend(ktx, deps, row, isForgotten);
+  }
 
   const foundDigest =
     outcome.kind === 'done'
@@ -216,6 +221,31 @@ async function runRecord(
     touched: recording.isForgotten ? NOTHING_RECORDED.touched : touched,
     answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
   };
+}
+
+// No attempt needs what the send was to say any more, so it goes with what was forgotten. So does
+// what record just wrote about a forgotten action, which can repeat the send's words.
+async function eraseEndedSend(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  isActionForgotten: boolean,
+): Promise<void> {
+  const send = { type: 'kernel.send', id: row.send_id };
+  const action = { type: 'kernel.action', id: row.action_id };
+  const forgotten = isActionForgotten ? [send, action] : [send];
+
+  const traced = await deps.context.log.traceCopies(ktx.tx, forgotten);
+
+  await deps.context.log.erase(
+    ktx.tx,
+    { subject: send, eventIDs: traced.events.map((event) => event.eventID) },
+    { actorID: 'kernel', atMs: ktx.nowMs },
+  );
+
+  ktx.afterCommit(() => {
+    void deps.context.store.scrub();
+  });
 }
 
 // Tells the action's caller how its send stands when no record ran, such as an unknown outcome.
