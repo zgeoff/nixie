@@ -158,7 +158,7 @@ test('it returns each file a typescript program writes under out/', async () => 
   }
 
   expect(opened).toStrictEqual([
-    { name: 'notes/a.txt', mediaType: 'text/plain', bytes: 2 },
+    { name: 'a.txt', mediaType: 'text/plain', bytes: 2 },
     { name: 'totals.csv', mediaType: 'text/csv', bytes: 8 },
   ]);
 });
