@@ -120,7 +120,7 @@ function toWatchedGuest(guest: Guest, state: HostState): Guest {
   return {
     exec: (command, signal) => watch(guest.exec(command, signal)),
     spawn: (command) => watch(guest.spawn(command)),
-    copyIn: (files) => watch(guest.copyIn(files)),
+    copyIn: (entries) => watch(guest.copyIn(entries)),
     copyOut: (paths) => watch(guest.copyOut(paths)),
     readFilePaths: (directory, options) => watch(guest.readFilePaths(directory, options)),
     readMemoryKills: guest.readMemoryKills,

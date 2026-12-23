@@ -1,9 +1,10 @@
 import type { Clock } from '@heynixie/kernel';
-import type { Guest, MemoryKillRead } from '@heynixie/sandbox';
-import { MEMORY_READ_LIMIT_MS } from '../constants.ts';
+import type { Guest } from '@heynixie/sandbox';
+import { KILL_READ_LIMIT_MS } from '../constants.ts';
 import { waitWithin } from './wait-within.ts';
 
-export interface MemoryKill {
+// The processes of one sandbox that ran out of memory.
+export interface GuestKills {
   readonly sandboxID: string;
 
   // <owner>.<name>, such as press.run.
@@ -20,7 +21,7 @@ interface WatchedSandbox {
   readonly isNew: boolean;
 }
 
-export interface MemoryWatch {
+export interface KillWatch {
   // Counts from now on. A new sandbox starts at none, and an older one at what its guest says.
   readonly watch: (sandbox: WatchedSandbox) => void;
 
@@ -43,7 +44,7 @@ interface Watched {
   last: Promise<number | null>;
 }
 
-export function createMemoryWatch(clock: Clock, onKill: (kill: MemoryKill) => void): MemoryWatch {
+export function createKillWatch(clock: Clock, onKill: (kills: GuestKills) => void): KillWatch {
   const watched = new Map<string, Watched>();
 
   return {
@@ -96,9 +97,9 @@ async function readKills(
   const ended = new AbortController();
 
   try {
-    const read: MemoryKillRead = await waitWithin(guest.readMemoryKills(ended.signal), {
+    const read = await waitWithin(guest.readMemoryKills(ended.signal), {
       clock,
-      limitMs: MEMORY_READ_LIMIT_MS,
+      limitMs: KILL_READ_LIMIT_MS,
     });
 
     return read.kind === 'count' ? read.kills : null;

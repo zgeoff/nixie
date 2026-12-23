@@ -1,4 +1,4 @@
-import type { Service } from '@heynixie/kernel';
+import type { HealthCheck, Service } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost, SandboxesOptions } from '@heynixie/sandboxes';
 import { timers } from '@heynixie/timers';
@@ -9,6 +9,9 @@ interface NixieServices {
 
   // How the sandbox host is. Always ready for a plan with no runtime, which opens no sandbox.
   readonly readHost: () => SandboxHost;
+
+  // What each of these services says of itself for the health of the whole.
+  readonly checks: readonly HealthCheck[];
 }
 
 const NO_HOST: SandboxHost = { isReady: true, lastAnswerAtMs: null, reason: null };
@@ -23,10 +26,14 @@ export function buildNixieServices(
   const timing = timers.create({ readZone: () => Promise.resolve(zone) });
 
   if (runtime === null) {
-    return { services: [timing], readHost: () => NO_HOST };
+    return { services: [timing], readHost: () => NO_HOST, checks: [] };
   }
 
   const boxes = sandboxes.create({ runtime, onFailure: onSandboxFailure });
 
-  return { services: [timing, boxes], readHost: boxes.readHost };
+  return {
+    services: [timing, boxes],
+    readHost: boxes.readHost,
+    checks: [boxes.healthCheck],
+  };
 }

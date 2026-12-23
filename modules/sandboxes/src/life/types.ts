@@ -3,7 +3,7 @@ import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import type { NewSandbox } from '../state/write-notes.ts';
 import type { SandboxFailure, SandboxRow } from '../types.ts';
 import type { ImageTakes } from './create-image-takes.ts';
-import type { MemoryWatch } from './create-memory-watch.ts';
+import type { KillWatch } from './create-kill-watch.ts';
 import type { OpenHealth } from './create-open-health.ts';
 
 // The service's notes, each in a short transaction of its own.
@@ -24,7 +24,7 @@ export type LifeRuntime = Omit<SandboxRuntime, 'networks'>;
 
 export interface SandboxLife {
   readonly runtime: LifeRuntime;
-  readonly memory: MemoryWatch;
+  readonly memory: KillWatch;
   readonly images: Pick<ImageTakes, 'hasTaken'>;
   readonly health: OpenHealth;
 

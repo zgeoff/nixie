@@ -2092,18 +2092,24 @@ test.each([
 
     await ctx.run(['install']);
 
-    const code = await ctx.run(['start'], { ...ctx.modelEnv, ...row.env }, model.ports);
-    const held = await model.readHeldImages();
+    // nixie starts before impd holds the images, so the stop waits until it does
+    const stopRequested = waitFor(async () => {
+      const held = await model.readHeldImages();
+
+      expect(held).toStrictEqual([...row.held]);
+    });
+
+    const env = { ...ctx.modelEnv, ...row.env };
+
+    const code = await ctx.run(['start'], env, { ...model.ports, stopRequested });
 
     expect({
       code,
       images: model.readImageAdds().join(' '),
-      held,
       lines: ctx.readLog(),
     }).toStrictEqual({
       code: 0,
       images: row.images,
-      held: [...row.held],
       lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
     });
   },
@@ -2390,6 +2396,48 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'work', isReady: true },
       ],
     },
+  });
+});
+
+test('it names the sandboxes in its health when their host is away as nixie starts', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(ctx.modelEnv.NIXIE_MODEL_KEY_PATH, 'garden-model-key');
+  writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'garden-impd-token');
+
+  // nothing listens at the impd address in these settings
+  await ctx.startRunning(ctx.modelEnv);
+
+  const report = await waitFor(async () => {
+    const printed: string[] = [];
+
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    const read: unknown = JSON.parse(printed.at(-1) ?? '');
+
+    expect(read).toHaveProperty('status', 'degraded');
+
+    return read;
+  });
+
+  expect(report).toStrictEqual({
+    status: 'degraded',
+    parts: [
+      { part: 'store', isReady: true },
+      { part: 'disk', isReady: true },
+      { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
+      { part: 'work', isReady: true },
+    ],
   });
 });
 

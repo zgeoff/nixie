@@ -41,4 +41,4 @@ export const IMAGE_RETRY_MS = 60_000;
 export const IMAGE_LIMIT_MS = 60 * 60 * 1000;
 
 // The longest the service waits for a guest's count of memory kills before the sandbox sleeps or goes.
-export const MEMORY_READ_LIMIT_MS = 2000;
+export const KILL_READ_LIMIT_MS = 2000;

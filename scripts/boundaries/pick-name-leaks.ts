@@ -9,6 +9,7 @@ const plainWords = ['code', 'health', 'memory', 'time'];
 const ignoredIdentifiers = [
   'codePointAt',
   'HealthCheck',
+  'healthCheck',
   'HealthPort',
   'MemoryFeed',
   'MemoryProjection',

@@ -54,7 +54,7 @@ export function toLimitedGuest(guest: Guest, limits: GuestLimits): Guest {
         throw error;
       }
     },
-    copyIn: (files) => run(() => guest.copyIn(files)),
+    copyIn: (entries) => run(() => guest.copyIn(entries)),
     copyOut: (paths) => run(() => guest.copyOut(paths)),
     readFilePaths: (directory, options) => run(() => guest.readFilePaths(directory, options)),
     readMemoryKills: (signal) => {

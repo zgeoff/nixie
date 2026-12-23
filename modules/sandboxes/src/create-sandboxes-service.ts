@@ -17,7 +17,7 @@ import { findKindIssue } from './find-kind-issue.ts';
 import { createHostState } from './life/create-host-state.ts';
 import { createImageTakes } from './life/create-image-takes.ts';
 import type { ImageTakes } from './life/create-image-takes.ts';
-import { createMemoryWatch } from './life/create-memory-watch.ts';
+import { createKillWatch } from './life/create-kill-watch.ts';
 import { createOpenHealth } from './life/create-open-health.ts';
 import { makeHostWork } from './life/make-host-work.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
@@ -147,8 +147,8 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
 
       const life: SandboxLife = {
         runtime,
-        memory: createMemoryWatch(clock, (kill) => {
-          context.log('sandboxes.memory_kill', { ...kill }, 'warn');
+        memory: createKillWatch(clock, (kills) => {
+          context.log('sandboxes.memory_kill', { ...kills }, 'warn');
         }),
         images,
         health,
