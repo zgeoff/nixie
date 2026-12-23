@@ -59,7 +59,33 @@ function setupTest() {
         }),
       }),
 
+    // The same upgrade in a process of its own, killed at that point. Gives the signal that ended it.
+    killUpgrade: async (sheds: number) => {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, '../test-utils/run-upgrade-child.ts'),
+          JSON.stringify({ path: join(folder, 'nixie.db'), sheds }),
+        ],
+        { stdout: 'inherit', stderr: 'inherit' },
+      );
+
+      await child.exited;
+
+      return child.signalCode;
+    },
+
     readCopiesWithKeys,
+
+    // The files of each upgrade copy beside the store, whole or cut short, in name order.
+    readCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .toSorted()
+        .map((name) => ({
+          isWhole: !name.endsWith('.partial'),
+          files: readdirSync(join(folder, name)).toSorted(),
+        })),
 
     // What each kept note says in an upgrade copy that holds its keys, opened with the root key. None
     // when no copy does.
@@ -146,4 +172,31 @@ test('it leaves no words of a note you forget after a good start in an upgrade c
   const notes = await ctx.readCopiedNotes();
 
   expect(notes).toStrictEqual([]);
+});
+
+test('it removes the copy of a killed upgrade at the next good start, and keeps the whole copy beside it', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+
+  await original.stop();
+
+  const upgraded = await ctx.start('nixie.db', 2000, { sheds: 1 });
+
+  await upgraded.stop();
+
+  const exit = await ctx.killUpgrade(2);
+
+  const left = ctx.readCopies();
+
+  await ctx.start('nixie.db', 3000, { sheds: 1 });
+
+  expect({ exit, left, after: ctx.readCopies() }).toStrictEqual({
+    exit: 'SIGKILL',
+    left: [
+      { isWhole: true, files: ['nixie.db'] },
+      { isWhole: false, files: ['keys.db', 'nixie.db'] },
+    ],
+    after: [{ isWhole: true, files: ['nixie.db'] }],
+  });
 });
