@@ -358,6 +358,10 @@ test('it brings a pinned memory into the model request after a restart, and leav
 
   await first.you.act('conversation.post', { text: 'Remember where my bees are.' });
 
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
+
   await waitFor(async () => {
     const last = await ctx.readLast(first);
 
@@ -369,6 +373,10 @@ test('it brings a pinned memory into the model request after a restart, and leav
   const you = second.you;
 
   await you.act('conversation.post', { text: 'Where are my bees?' });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(3);
+  });
 
   await waitFor(async () => {
     const last = await ctx.readLast(second);
@@ -384,6 +392,10 @@ test('it brings a pinned memory into the model request after a restart, and leav
 
   await you.act('memory.forget', { item: item.itemID, version: item.version });
   await you.act('conversation.post', { text: 'And now, where are my bees?' });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(4);
+  });
 
   await waitFor(async () => {
     const last = await ctx.readLast(second);
