@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
+import { usePress } from '../act/use-press.ts';
+import { describePressError } from '../errors/describe-press-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { pickPause } from './pick-pause.ts';
 import { ShownTime } from './shown-time.tsx';
@@ -34,6 +37,8 @@ const button = css({
 // while nixie runs, it offers the button that pauses it.
 export function PauseBanner(): ReactNode {
   const nixie = useNixieClient();
+  const pausePress = usePress('kernel.pause');
+  const resumePress = usePress('kernel.resume');
   const queryClient = useQueryClient();
   const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
 
@@ -42,12 +47,12 @@ export function PauseBanner(): ReactNode {
   };
 
   const pause = useMutation({
-    mutationFn: () => runOperation(nixie, 'kernel.pause', {}),
+    mutationFn: () => runOperation(pausePress, {}),
     onSuccess: refresh,
   });
 
   const resume = useMutation({
-    mutationFn: () => runOperation(nixie, 'kernel.resume', {}),
+    mutationFn: () => runOperation(resumePress, {}),
     onSuccess: refresh,
   });
 
@@ -72,7 +77,10 @@ export function PauseBanner(): ReactNode {
             Pause nixie
           </button>
         </div>
-        {pause.isError ? <p role="alert">The pause did not finish. Try again.</p> : null}
+        <PressWait state={pausePress.state} />
+        {pause.isError ? (
+          <p role="alert">{describePressError('The pause did not finish.', pause.error)}</p>
+        ) : null}
       </div>
     );
   }
@@ -98,7 +106,10 @@ export function PauseBanner(): ReactNode {
           Resume nixie
         </button>
       </div>
-      {resume.isError ? <p role="alert">The resume did not finish. Try again.</p> : null}
+      <PressWait state={resumePress.state} />
+      {resume.isError ? (
+        <p role="alert">{describePressError('The resume did not finish.', resume.error)}</p>
+      ) : null}
     </section>
   );
 }

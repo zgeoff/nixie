@@ -5,10 +5,11 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
 import { pickNoticeStatus } from './pick-notice-status.ts';
@@ -93,16 +94,17 @@ interface EntryChangesProps {
 }
 
 function EntryChanges(props: EntryChangesProps): ReactNode {
-  const nixie = useNixieClient();
+  const undo = usePress('memory.undo');
+  const retire = usePress('memory.retire');
   const queryClient = useQueryClient();
   const notice = props.notice;
 
   const change = useMutation({
     mutationFn: (picked: EntryChange) =>
       match(picked)
-        .with('undo', () => runOperation(nixie, 'memory.undo', { notice: notice.noticeID }))
+        .with('undo', () => runOperation(undo, { notice: notice.noticeID }))
         .with('retire', () =>
-          runOperation(nixie, 'memory.retire', { item: notice.itemID, version: notice.version }),
+          runOperation(retire, { item: notice.itemID, version: notice.version }),
         )
         .exhaustive(),
     onSettled: () =>
@@ -132,6 +134,8 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
           </button>
         ))}
       </div>
+      <PressWait state={undo.state} />
+      <PressWait state={retire.state} />
       {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
     </>
   );
@@ -149,5 +153,5 @@ function describeRefusal(error: unknown): string {
   const code = readRefusalCode(error);
   const refusal = code === null ? undefined : refusals[code];
 
-  return refusal ?? `The change did not finish. ${describeCallError(error)}`;
+  return refusal ?? describePressError('The change did not finish.', error);
 }

@@ -27,10 +27,20 @@ import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
+interface StartedOn {
+  readonly served: InstalledStore;
+  readonly model: JourneyModel;
+  readonly webDir: string;
+}
+
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
 
   const running: ServedJourney[] = [];
+
+  // what each nixie was started on, for its restart
+  const starts = new Map<ServedJourney, StartedOn>();
+
   const counters: StreamCounter[] = [];
 
   // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
@@ -127,6 +137,27 @@ async function setupTest() {
       });
 
       running.push(started);
+      starts.set(started, { served, model, webDir });
+
+      return started;
+    },
+
+    // Stops nixie, and starts it again on the same store, model and port.
+    restart: async (stopped: ServedJourney) => {
+      const startedOn = starts.get(stopped);
+
+      invariant(startedOn !== undefined, 'the test started this nixie');
+
+      await stopped.stop();
+
+      const started = await startServedJourney(startedOn.served, stopped.port, {
+        clock,
+        model: startedOn.model,
+        webDir: startedOn.webDir,
+      });
+
+      running.push(started);
+      starts.set(started, startedOn);
 
       return started;
     },
@@ -216,36 +247,41 @@ test.each([
     name: 'pause',
     before: [],
     button: 'Pause nixie',
-    alert: 'The pause did not finish. Try again.',
+    after: 'Resume nixie',
   },
   {
     name: 'resume',
     before: ['kernel.pause'] as const,
     button: 'Resume nixie',
-    alert: 'The resume did not finish. Try again.',
+    after: 'Pause nixie',
   },
-])('it says the $name did not finish when nixie has stopped', async (row) => {
-  const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const enrolled = await served.enrol('Laptop');
+])(
+  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
+  async (row) => {
+    const ctx = await setupTest();
+    const model = await ctx.writeModel([]);
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
 
-  const laptop = served.client(enrolled.token);
+    const laptop = served.client(enrolled.token);
 
-  for (const operation of row.before) {
-    await laptop.act(operation, {});
-  }
+    for (const operation of row.before) {
+      await laptop.act(operation, {});
+    }
 
-  await page.signIn();
-  await page.waitForText(row.button);
-  await served.stop();
-  await page.clickButton(row.button);
+    await page.signIn();
+    await page.waitForText(row.button);
+    await served.stop();
+    await page.clickButton(row.button);
+    await page.waitForText('nixie has not answered. Trying again…');
+    await ctx.restart(served);
 
-  const shown = await page.waitForText(row.alert);
+    const shown = await page.waitForText(row.after);
 
-  expect(shown).toInclude(row.button);
-});
+    expect(shown).not.toInclude('nixie has not answered.');
+  },
+);
 
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();

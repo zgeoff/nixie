@@ -20,7 +20,13 @@ function setupTest() {
         {
           ...input,
           actor: { id: actorID, label: actorID },
-          impact: { changesData, undoable: true, destinations: [], widensAccess: false },
+          impact: {
+            changesData,
+            undoable: true,
+            destinations: [],
+            contacts: [],
+            widensAccess: false,
+          },
         },
         new Set(['you']),
       ),
