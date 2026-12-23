@@ -238,6 +238,7 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       });
 
       return {
+        works: [MODEL_WORK],
         stop: () => {
           for (const release of releases) {
             release();

@@ -1,4 +1,4 @@
-import type { AskedNetwork } from '@heynixie/kernel';
+import type { ServiceContext } from '@heynixie/kernel';
 import type { Harness, OpenGuest } from '../../types.ts';
 import type { LoopModel } from '../types.ts';
 import type { ChosenModel } from './types.ts';
@@ -6,7 +6,7 @@ import type { ChosenModel } from './types.ts';
 interface ProviderParts<Profile> {
   readonly harness: Harness<Profile>;
   readonly openGuest: OpenGuest;
-  readonly openNetwork: () => Promise<AskedNetwork>;
+  readonly openNetwork: () => ReturnType<ServiceContext['openNetwork']>;
 }
 
 // Opens a network for one request and builds the provider that sends on it. A network that lacks any
