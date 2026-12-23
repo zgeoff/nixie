@@ -145,7 +145,7 @@ function rethrowError(error: unknown): never {
 // the header hold the journal mode: 2 is a write-ahead log, and 1 a rollback journal.
 // https://www.sqlite.org/fileformat2.html#file_format_version_numbers
 function buildRollbackJournalCopy(bytes: Uint8Array): Uint8Array {
-  const copy = Uint8Array.from(bytes);
+  const copy = new Uint8Array(bytes);
 
   copy.fill(1, 18, 20);
 
