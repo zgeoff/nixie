@@ -1,8 +1,8 @@
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
-import type { InstalledOperation } from '../kernel-parts.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { FoundPlace } from '../places/parse-found-place.ts';
 import type { Actor, Check, JudgedImpact, Presence, Ruling, WiredRead } from '../types.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
@@ -66,12 +66,12 @@ export type Judgement =
 // policy. The impact and the ruling are read again at commit, so a change in between counts.
 export async function judgeAction(
   deps: ActDeps,
-  tx: ReadTransaction,
+  ktx: KernelReadTx | KernelWriteTx,
   wired: WiredRead,
   request: JudgeRequest,
 ): Promise<Judgement> {
   const installed = request.installed;
-  const atMs = deps.context.clock.now();
+  const atMs = ktx.nowMs;
   const marks = request.marks;
 
   if (marks?.waited === 'impact') {
@@ -84,7 +84,7 @@ export async function judgeAction(
 
   markWaitStage(marks, 'impact');
 
-  const read = await readImpact(deps, tx, {
+  const read = await readImpact(deps, ktx, {
     installed,
     origin: { actor: request.actor, cause: request.cause },
     value: request.value,

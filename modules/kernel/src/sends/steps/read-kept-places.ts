@@ -7,6 +7,7 @@ import type { ContactPlace } from '../../types.ts';
 import { collectKeptPlaces } from '../decide/collect-kept-places.ts';
 import type { PlaceRecord } from '../decide/collect-kept-places.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
+import { readApprovedContacts } from './read-approved-contacts.ts';
 
 // The places a probe of the send may look at: those its attempts were allowed. An older nixie kept
 // none, so a probe of its send looks at none.
@@ -27,6 +28,7 @@ async function readPlaceRecords(
 ): Promise<readonly PlaceRecord[]> {
   const log = deps.context.log;
 
+  const approved = await readApprovedContacts(ktx, deps, row);
   const acted = await readSubjectEvents(log, ktx.tx, { type: 'kernel.action', id: row.action_id });
   const sent = await readSubjectEvents(log, ktx.tx, { type: 'kernel.send', id: row.send_id });
 
@@ -42,9 +44,9 @@ async function readPlaceRecords(
       records.push({ kind: 'held' });
     }
 
-    // Anything the user answers lets the send go on.
+    // Only the last answer matters, so each stands for the card that was approved last.
     if (event.kind === 'kernel.send-answered') {
-      records.push({ kind: 'approved' });
+      records.push({ kind: 'approved', contacts: approved });
     }
 
     if (event.kind === ACTION_RULED) {

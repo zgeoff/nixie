@@ -15,22 +15,19 @@ export type PlaceRecord =
     }
   | { readonly kind: 'started' }
 
-  // The send waited for the user's answer, and got their approval.
+  // The send waited for the user, who then approved these places.
   | { readonly kind: 'held' }
-  | { readonly kind: 'approved' };
+  | { readonly kind: 'approved'; readonly contacts: JudgedImpact['contacts'] | null };
 
 // The places each attempt was allowed, which is as far as a probe goes. A restored send may have gone
-// after its copy was made, so its latest ruling counts too, unless it still waited for the user.
+// after its copy was made, so its latest ruling counts too, or what the user approved since.
 export function collectKeptPlaces(
   records: readonly PlaceRecord[],
   isRestored: boolean,
 ): readonly ContactPlace[] {
   const kept = new Map<string, ContactPlace>();
 
-  const last: { contacts: JudgedImpact['contacts'] | null; isHeld: boolean } = {
-    contacts: null,
-    isHeld: false,
-  };
+  const last: { contacts: JudgedImpact['contacts'] | null } = { contacts: null };
 
   const keep = (contacts: JudgedImpact['contacts'] | null): void => {
     for (const place of contacts === 'any' || contacts === null ? [] : contacts) {
@@ -52,15 +49,15 @@ export function collectKeptPlaces(
         }
       })
       .with({ kind: 'held' }, () => {
-        last.isHeld = true;
+        last.contacts = null;
       })
-      .with({ kind: 'approved' }, () => {
-        last.isHeld = false;
+      .with({ kind: 'approved' }, (approved) => {
+        last.contacts = approved.contacts;
       })
       .exhaustive();
   }
 
-  if (isRestored && !last.isHeld) {
+  if (isRestored) {
     keep(last.contacts);
   }
 

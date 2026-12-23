@@ -1,5 +1,5 @@
-import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
-import type { InstalledOperation } from '../kernel-parts.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { InstalledOperation, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import { buildContactFields } from '../places/build-contact-fields.ts';
 import { parseImpactPlaces } from '../places/parse-impact-places.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -41,15 +41,16 @@ export type ReadImpact =
       readonly hasBadPlace?: true;
     };
 
-// Works out what the action does from the store as it stands in this transaction, with its places
-// parsed.
+// Works out what the action does from the store as it stands in this transaction, and at its time, so
+// two reads in one transaction name the same places. The places come parsed.
 export async function readImpact(
   deps: ActDeps,
-  tx: ReadTransaction,
+  ktx: KernelReadTx | KernelWriteTx,
   request: ImpactRequest,
 ): Promise<ReadImpact> {
   const installed = request.installed;
-  const nowMs = deps.context.clock.now();
+  const nowMs = ktx.nowMs;
+  const tx = ktx.tx;
   const reads: SubjectRef[] = [];
   let impact: Impact;
   let answers: AnsweredAction | null = null;

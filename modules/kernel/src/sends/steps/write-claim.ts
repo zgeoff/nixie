@@ -1,5 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
@@ -177,10 +178,12 @@ export async function writeClaim(
   const approved = await readApprovedContacts(ktx, deps, row);
   const covered = await runCheck(row.answered_at_ms);
 
-  const newPlaces =
-    covered.kind === 'ruled' && approved !== null
-      ? collectNewPlaces(covered.contacts, approved)
-      : [];
+  const newPlaces = match(covered)
+    .with({ kind: 'ruled' }, (ruled) =>
+      approved === null ? [] : collectNewPlaces(ruled.contacts, approved),
+    )
+    .with({ kind: 'unusable-input' }, { kind: 'bad-place' }, () => [])
+    .exhaustive();
 
   // The approval says nothing of a new place, so a rule that already denied it still does.
   const checked = newPlaces.length === 0 ? covered : await runCheck(null);

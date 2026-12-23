@@ -97,13 +97,17 @@ test('it keeps no place that a restored send still waited for the user to approv
   expect(kept).toStrictEqual([ctx.contact('https://north.example')]);
 });
 
-test('it keeps a place the user approved for a restored send, which may have gone there since', () => {
+test('it keeps the place the user approved for a restored send, and not the one it asked about before', () => {
   const ctx = setupTest();
 
   const kept = collectKeptPlaces(
-    [ctx.rule(['https://north.example']), { kind: 'held' }, { kind: 'approved' }],
+    [
+      ctx.rule(['https://north.example']),
+      { kind: 'held' },
+      { kind: 'approved', contacts: [ctx.contact('https://south.example')] },
+    ],
     true,
   );
 
-  expect(kept).toStrictEqual([ctx.contact('https://north.example')]);
+  expect(kept).toStrictEqual([ctx.contact('https://south.example')]);
 });

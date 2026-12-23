@@ -53,7 +53,13 @@ function waitForAbort(signal: AbortSignal): Promise<void> {
       resolve();
     }
 
-    signal.addEventListener('abort', () => resolve(), { once: true });
+    signal.addEventListener(
+      'abort',
+      () => {
+        resolve();
+      },
+      { once: true },
+    );
   });
 }
 

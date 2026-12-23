@@ -86,7 +86,7 @@ export function createActions(deps: ActDeps): KernelActions {
       }
 
       // Worked out anew, so a card about places that have changed since is stale.
-      const read = await readImpact(deps, ktx.tx, {
+      const read = await readImpact(deps, ktx, {
         installed,
         origin: { actor: view.actor, cause: view.cause },
         value: parsed.value,
@@ -345,7 +345,7 @@ async function readJudgement(
     return { kind: 'unusable-input', reason: 'the stored input no longer parses' };
   }
 
-  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+  const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed,
     actor: view.actor,
     cause: view.cause,

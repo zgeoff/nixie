@@ -390,7 +390,8 @@ Build [sends](sends.md) first. Then:
 - A request to a place not named fails before a name is looked up.
 - A caller's `Host` header is refused.
 - A contact that changes its origin, port or range asks again, and an open card about it goes stale.
-- A deny added after a lost answer stops the probe at that place.
+- A deny added after a lost answer stops the probe at that place, unless you did the action
+  yourself, because the [rules](rules.md) never judge your own actions.
 - A send whose name doesn't resolve for a minute still goes. One to a private address fails at once.
 - An attempt that lost its first reply and is then refused a place ends as unknown.
 - A probe after a restart reaches the kept places and no other.
