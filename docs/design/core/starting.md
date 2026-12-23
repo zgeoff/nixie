@@ -81,13 +81,14 @@ const read = readSettings({
     NIXIE_BACKUP_DATA_PASSWORD: 'it belongs to the backup job, and nixie must not hold it',
   },
 });
-// → { kind: 'read', settings } or { kind: 'refused', lines }
+// → { kind: 'read', settings } or { kind: 'refused', lines, settings }
+// A refused read takes each refused setting as left out, for a command that goes on.
 ```
 
 ```text
 refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?
 refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubernetes adds it: set enableServiceLinks: false on the pod
-refused bad-setting: NIXIE_PORT must be a port from 1 to 65535
+refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port
 ```
 
 These settings join the ones built. A deployment changes nothing else from outside.
@@ -108,6 +109,10 @@ These settings join the ones built. A deployment changes nothing else from outsi
 
 - A command refuses before it opens the store when any non-empty `NIXIE_*` name is unknown. It
   prints every such name, sorted, and never a value.
+- A value nixie can't read refuses the same way, after the unknown names. The schema gives the words
+  for each setting, and none of them repeats the value.
+- The schema requires no setting, so a command can go on with what was read. Each command checks for
+  the settings it needs.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
   `health` and `check-encoder` print the same lines and go on, because you may need them to get back
   in.
@@ -162,7 +167,7 @@ On SIGTERM, in this order:
 | `openInstallation`, `Host.restoredFrom`, `host.stop` | the [kernel](kernel-actions.md)                                    | the start and the stop                                   |
 | `createUpgradeCopy`, `readOutage`, `startHeartbeat`  | the store's adapter, in [backup and restore](backup-and-health.md) | the start                                                |
 | `devices.sign-out-all`                               | [devices and taps](devices-and-taps.md)                            | the start, after a restore                               |
-| `readSettings`                                       | `libs/settings`                                                    | both distributions, and the backup job for its own names |
+| `readSettings`                                       | `libs/environment`                                                 | both distributions, and the backup job for its own names |
 
 ## Designer's calls and assumptions
 
@@ -192,7 +197,7 @@ On SIGTERM, in this order:
 
 ## Build order
 
-1. Add `libs/settings` and move the settings built today onto it, under the names they have.
+1. Add `libs/environment` and move the settings built today onto it, under the names they have.
 2. Add `adapters/local-server`, with `serveStarting` and the host socket.
 3. Build the kernel's `stop({ graceMs })`, then the order of the stop.
 4. Join the start as above, all but `endRestoredSessions`, which
