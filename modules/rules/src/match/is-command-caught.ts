@@ -1,5 +1,6 @@
-// Whether any command in the text starts with the words given. An ask or a deny reads the text loosely,
-// because a line that a strict read refuses must still meet the rule that stops it.
+// Whether a text holds the words given in a row, in any of its commands. An ask or a deny reads the text
+// loosely, because a line that a strict read refuses must still meet the rule that stops it. So it
+// also catches the words after another command, such as sudo.
 export function isCommandCaught(first: string, command: string): boolean {
   const wanted = first.normalize('NFC').split(' ');
 
@@ -7,18 +8,19 @@ export function isCommandCaught(first: string, command: string): boolean {
     .normalize('NFC')
     .replaceAll(/\\\r?\n/gu, '')
     .split(/[;&|()`{}\n\r]+/u)
-    .map((piece) => collectLooseWords(piece))
-    .some((words) => wanted.every((word, index) => words[index] === word));
+    .flatMap((piece) => [
+      collectLooseWords(piece.replaceAll(/[<>]+/gu, ' ')),
+      collectLooseWords(piece.replaceAll(/\d*[<>]+\s*[^\s<>]*/gu, ' ')),
+    ])
+    .some((words) =>
+      words.some((_word, start) => wanted.every((word, index) => words[start + index] === word)),
+    );
 }
 
-// The words without their quotes, their escapes or the settings before the command.
+// The words without their quotes and escapes.
 function collectLooseWords(piece: string): readonly string[] {
-  const words = piece
+  return piece
     .replaceAll(/['"\\]/gu, '')
     .split(/\s+/u)
     .filter((word) => word !== '');
-
-  const start = words.findIndex((word) => !/^[A-Za-z_]\w*\+?=/u.test(word));
-
-  return start === -1 ? [] : words.slice(start);
 }

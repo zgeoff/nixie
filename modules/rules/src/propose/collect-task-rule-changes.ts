@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
 import { matchRule } from '../match/match-rule.ts';
+import { isNamed } from '../policy/is-named.ts';
+import type { ConsentOptions } from '../policy/types.ts';
 import type { MatchFields, RuleBody, RuledAction, StoredRule } from '../types.ts';
 
 interface TaskOperation {
@@ -9,6 +11,7 @@ interface TaskOperation {
 }
 
 export interface TaskRuleInput {
+  readonly consent: Pick<ConsentOptions, 'alwaysAsk' | 'neverStanding'>;
   readonly rules: readonly StoredRule[];
 
   // the task's own subject, the subject type of one of its runs, and the actor its runs act as
@@ -28,7 +31,8 @@ export interface TaskRuleChange {
 export interface TaskRuleChanges {
   readonly changes: readonly TaskRuleChange[];
 
-  // operations a rule left as it is may still ask about, by its arguments, places or condition
+  // Operations that may still ask: a rule left as it is reads their arguments, places or condition,
+  // they always ask, or no standing rule may cover them.
   readonly mayStillAsk: readonly string[];
 
   // operations a deny refuses in every run, which a yes to the task leaves refused
@@ -48,17 +52,26 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
     (rule): rule is StoredRule & { readonly body: RuleBody } => rule.body !== null,
   );
 
+  const grantable = probes.flatMap((probe) => {
+    const operation = pickGrantable(input.consent.neverStanding, probe.operation);
+
+    return operation === null ? [] : [{ operation, action: buildProbe(input, operation) }];
+  });
+
   // an exception covers only what the added allow could: the task's own operations, inside nixie
-  const taskFields: MatchFields = buildTaskFields(input, input.operations);
+  const taskFields: MatchFields = buildTaskFields(
+    input,
+    grantable.map((probe) => probe.operation),
+  );
 
   const excepted = live.filter(
     (rule) =>
       rule.body.ruling === 'ask' &&
       isFixedRule(rule.body) &&
-      probes.some((probe) => isMatch(rule.body, probe.action)),
+      grantable.some((probe) => isMatch(rule.body, probe.action)),
   );
 
-  const uncovered = probes.filter(
+  const uncovered = grantable.filter(
     (probe) =>
       !live.some(
         (rule) =>
@@ -86,13 +99,15 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
           ]),
     ],
     mayStillAsk: probes
-      .filter((probe) =>
-        live.some(
-          (rule) =>
-            rule.body.ruling !== 'allow' &&
-            !isFixedRule(rule.body) &&
-            isMatch(toFixedFields(rule.body), probe.action),
-        ),
+      .filter(
+        (probe) =>
+          isNamed([...input.consent.alwaysAsk, ...input.consent.neverStanding], probe.operation) ||
+          live.some(
+            (rule) =>
+              rule.body.ruling !== 'allow' &&
+              !isFixedRule(rule.body) &&
+              isMatch(toFixedFields(rule.body), probe.action),
+          ),
       )
       .map((probe) => probe.operation.operation),
     refused: probes
@@ -128,6 +143,20 @@ function buildProbe(input: TaskRuleInput, operation: TaskOperation): RuledAction
     atMs: input.atMs,
     zone: 'UTC',
   };
+}
+
+// The operation with the effects that a standing rule may cover, or null when none may.
+function pickGrantable(
+  neverStanding: readonly string[],
+  operation: TaskOperation,
+): TaskOperation | null {
+  if (neverStanding.includes(operation.operation)) {
+    return null;
+  }
+
+  const effects = operation.effects.filter((effect) => !neverStanding.includes(effect));
+
+  return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
 function buildTaskFields(input: TaskRuleInput, operations: readonly TaskOperation[]): MatchFields {

@@ -4,8 +4,8 @@ import { isPlacesMatch } from '../match/is-places-match.ts';
 import type { RuledAction, StoredRule } from '../types.ts';
 
 // The rules with a later word on the action than the given time: each that changed since, a restore
-// included, and each that catches a place through a list the place joined since. Every rule when the
-// time is null.
+// included, and each that catches a place through a list the place joined since, or through one that
+// couldn't be read. Every rule when the time is null.
 export function collectRulesSince<Rule extends StoredRule>(
   stored: readonly Rule[],
   action: RuledAction,
@@ -15,7 +15,7 @@ export function collectRulesSince<Rule extends StoredRule>(
     return stored;
   }
 
-  const joined = filterHeldLists(action, (list) => list.sinceMs !== null && list.sinceMs > afterMs);
+  const joined = filterHeldLists(action, (list) => list.sinceMs === null || list.sinceMs > afterMs);
 
   return stored.filter((rule) => rule.changedAtMs > afterMs || isCaughtByList(rule, joined));
 }

@@ -50,6 +50,11 @@ test.each<JoinedRow>([
     count: 0,
   },
   {
+    title: "counts a rule whose list couldn't be read",
+    place: { kind: 'host', id: 'shop.example', lists: [{ name: '@blocked', sinceMs: null }] },
+    count: 1,
+  },
+  {
     title: 'leaves out a rule when the place joined another list',
     place: { kind: 'host', id: 'shop.example', lists: [{ name: '@known', sinceMs: 30 }] },
     count: 0,

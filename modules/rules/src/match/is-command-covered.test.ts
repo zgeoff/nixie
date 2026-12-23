@@ -7,7 +7,7 @@ test.each([
   ['  git   status\t-s ', 'the words with other space between', true],
   ["git status 'a b'", 'a word in single quotes', true],
   ['git status "a;b > (c)"', 'marks that quotes make plain', true],
-  ['git "status"', 'one of the words in quotes', true],
+  ['git "status"', 'one of the words in quotes', false],
   ['git status src/ä.ts', 'a letter outside ASCII', true],
   ['git statusx', 'a longer word', false],
   ['git', 'too few words', false],
@@ -35,4 +35,10 @@ test.each([
   ['(git status)', 'a subshell', false],
 ])('it reads %j, %s, as covered by git status: %p', (command, _title, expected) => {
   expect(isCommandCovered('git status', command)).toBe(expected);
+});
+
+test('it covers no name in another spelling that looks the same', () => {
+  const composed = './café';
+
+  expect(isCommandCovered(composed, `'${composed.normalize('NFD')}'`)).toBe(false);
 });

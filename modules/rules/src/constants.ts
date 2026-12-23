@@ -5,3 +5,11 @@ export const LAPSE_EVERY_MS = 60_000;
 
 // How a rule names a list of places, such as @known. No address or host starts with @ and has no dot.
 export const PLACE_LIST_NAME = /^@[a-z][a-z-]*$/u;
+
+// What reading the rules does: nothing.
+export const READ_IMPACT = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;

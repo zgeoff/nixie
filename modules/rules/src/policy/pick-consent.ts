@@ -19,9 +19,10 @@ export interface ConsentFacts {
   readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling;
 
   // what an offered rule pins: the things the action uses, by short ID, how the operation has each
-  // argument pinned, and whether a feature that another feature brought declares it
+  // argument pinned, every argument it takes, and whether a feature that another feature brought declares it
   readonly uses: readonly RuledUse[];
   readonly pins: Listing['pins'];
+  readonly argumentNames: readonly string[];
   readonly isBrought: boolean;
 }
 
@@ -120,15 +121,17 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
 }
 
 // An answer stands against every rule but a deny: with the latest word winning, only a deny changed
-// after the answer stops a later attempt; otherwise any matching deny does.
+// after the answer stops a later attempt; otherwise any matching deny does. Such a deny that can't be
+// checked stops it too: the send may never be taken back, and you can ask for it again.
 function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Ruling {
   const ruled = facts.ruleRuling(deniedAfterMs);
+  const isUnsure = ruled.conditionErrors?.some((failed) => failed.ruling === 'deny') === true;
 
-  if (ruled.kind !== 'deny') {
-    return buildAllow('you approved it, and no rule written since refuses it');
+  if (ruled.kind === 'deny' || isUnsure) {
+    return buildRuledDeny(ruled);
   }
 
-  return buildRuledDeny(ruled);
+  return buildAllow('you approved it, and no rule written since refuses it');
 }
 
 function buildRuledDeny(ruled: RulesRuling): Ruling {
@@ -235,6 +238,7 @@ function buildOffer(facts: ConsentFacts) {
     input: input.input,
     contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
     pins: facts.pins,
+    argumentNames: facts.argumentNames,
     isBrought: facts.isBrought,
     destinations: input.impact.destinations,
     contacts:

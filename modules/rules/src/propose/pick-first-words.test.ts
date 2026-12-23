@@ -11,6 +11,8 @@ test.each([
   ['cat a > b', null],
   ['echo "a b"', null],
   ['echo ""', null],
+  ['git "status"', null],
+  ['./café', null],
   ['', null],
 ])('it holds a rule for the command %j to %j', (command, expected) => {
   expect(pickFirstWords(command)).toBe(expected);

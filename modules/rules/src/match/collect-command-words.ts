@@ -2,8 +2,8 @@
 // that a shell gives a meaning.
 const WORD_PART = /[\p{L}\p{N}_\-.,/:=@%+~]+|'[^'\p{Cc}]*'|"[^"$`\\!\p{Cc}]*"/uy;
 
-// The words of a command line that runs one plain command, with their quotes taken off, or null for
-// any other: a second command, a redirect, a variable, a pattern, or anything this can't read.
+// The words of a command line that runs one plain command, each as it is written, or null for any
+// other: a second command, a redirect, a variable, a pattern, or anything this can't read.
 export function collectCommandWords(command: string): readonly string[] | null {
   const words: string[] = [];
   const text = command.replaceAll(/^[ \t]+|[ \t]+$/gu, '');
@@ -27,7 +27,7 @@ export function collectCommandWords(command: string): readonly string[] | null {
       return null;
     }
 
-    word = `${word ?? ''}${/^['"]/u.test(part) ? part.slice(1, -1) : part}`;
+    word = `${word ?? ''}${part}`;
     at += part.length;
   }
 

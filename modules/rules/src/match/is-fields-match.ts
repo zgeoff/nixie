@@ -94,6 +94,11 @@ function isUsesMatch(
 
 function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {
   const value = findArgument(input, check.arg);
+
+  if (check.op === 'left-out') {
+    return value === undefined;
+  }
+
   const values: readonly unknown[] = Array.isArray(value) ? value : [value];
 
   if (value === undefined || values.length === 0) {
@@ -105,7 +110,9 @@ function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): bool
     : values.some((item) => isCheckPassed(check, item, isCovering));
 }
 
-function isCheckPassed(check: RuleCheck, value: unknown, isCovering: boolean): boolean {
+type ValueCheck = Exclude<RuleCheck, { readonly op: 'left-out' }>;
+
+function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): boolean {
   return match(check)
     .with({ op: 'eq' }, (eq) => isSameScalar(eq.value, value))
     .with({ op: 'in' }, (within) => within.value.some((listed) => isSameScalar(listed, value)))

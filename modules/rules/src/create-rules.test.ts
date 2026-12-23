@@ -2331,7 +2331,7 @@ test('it allows the command of an offered rule with other words after it, and as
     results: [same.kind, chained.kind, other.kind],
   }).toStrictEqual({
     words:
-      '**Allow** `desk.run` when the actor is `the assistant` and `command` starts with `git status`. The command can contact any site.',
+      '**Allow** `desk.run` when the actor is `the assistant` and `command` starts with `git status`. The command can contact any site and reach anyone.',
     results: ['done', 'asked', 'asked'],
   });
 });
@@ -2550,4 +2550,26 @@ test('it says that a move to an account a rule allows widens access, and that th
     );
 
   expect([await isWider(held, open), await isWider(open, held)]).toStrictEqual([true, false]);
+});
+
+test('it tests an action by what that action does, past an effect of its operation that always asks', async () => {
+  const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.tidy'] } });
+
+  const tested = await desk.you.act('rules.test', {
+    draft: { body: { name: 'reads', ruling: 'allow', effects: ['desk.look'] } },
+    action: {
+      operation: 'desk.sort',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: false,
+        undoable: true,
+        widensAccess: false,
+        destinations: [],
+        effects: ['desk.look'],
+      },
+    },
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'allow' } } });
 });

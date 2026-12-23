@@ -1,6 +1,7 @@
 import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
+import { READ_IMPACT } from '../constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { StoredRule } from '../types.ts';
 import {
@@ -21,13 +22,6 @@ export interface ListStandingDeps {
 }
 
 type ListStandingOutput = z.output<typeof listStandingOutputSchema>;
-
-const READ_IMPACT = {
-  changesData: false,
-  undoable: true,
-  destinations: [],
-  widensAccess: false,
-} as const;
 
 // What the caller may already do without asking: its own newest mandates, and the standing allow
 // and ask rules that apply to it. A mandate's rules show under the mandate while it is in force.

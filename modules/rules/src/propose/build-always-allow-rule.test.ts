@@ -10,6 +10,7 @@ test('it pins each argument the operation does not mark as free text, and the pl
       actorID: 'assistant',
       input: { to: 'sam@school.example', urgent: false, body: 'See you at 3.' },
       contentArgs: new Set(['body']),
+      argumentNames: [],
       pins: {},
       isBrought: false,
       contacts: [],
@@ -40,6 +41,7 @@ test('it leaves a free-text argument unpinned even when it holds a list', () => 
       actorID: 'assistant',
       input: { title: 'groceries', lines: ['eggs', 'milk'] },
       contentArgs: new Set(['lines']),
+      argumentNames: [],
       pins: {},
       isBrought: false,
       contacts: [],
@@ -67,6 +69,7 @@ test('it proposes no rule for an operation that marks no free text, rather than 
       actorID: 'assistant',
       input: { title: 'groceries' },
       contentArgs: 'unmarked',
+      argumentNames: [],
       pins: {},
       isBrought: false,
       contacts: [],
@@ -88,6 +91,7 @@ test('it proposes a rule that names only the effect of an operation a connected 
       actorID: 'assistant',
       input: { bed: 'north', depth: 3 },
       contentArgs: 'unmarked',
+      argumentNames: [],
       pins: {},
       isBrought: true,
       contacts: [],
@@ -114,6 +118,7 @@ test('it pins each thing the action used by its type and short ID, and the price
       actorID: 'assistant',
       input: { page: 'wpg3' },
       contentArgs: new Set(),
+      argumentNames: [],
       pins: {},
       isBrought: false,
       contacts: [],
@@ -164,6 +169,7 @@ test.each([
         actorID: 'assistant',
         input: {},
         contentArgs: new Set(),
+        argumentNames: [],
         pins: {},
         isBrought: false,
         contacts: [],
@@ -204,6 +210,7 @@ test.each([
         actorID: 'assistant',
         input,
         contentArgs: new Set(),
+        argumentNames: [],
         pins: {},
         isBrought: false,
         contacts: [],
@@ -254,6 +261,7 @@ test.each<OfferedPlaces>([
       actorID: 'assistant',
       input: {},
       contentArgs: new Set(),
+      argumentNames: [],
       pins: {},
       isBrought: false,
       destinations: row.destinations,
@@ -271,6 +279,7 @@ test('it offers no rule for an action that can contact any site', () => {
       actorID: 'assistant',
       input: {},
       contentArgs: new Set(),
+      argumentNames: [],
       pins: {},
       isBrought: false,
       destinations: [],
@@ -314,6 +323,7 @@ test.each<CommandRow>([
       actorID: 'assistant',
       input: row.input,
       contentArgs: new Set(),
+      argumentNames: [],
       pins: { command: 'first-words', folder: 'any' },
       isBrought: false,
       destinations: row.destinations,
@@ -360,6 +370,7 @@ test.each([
       actorID: 'assistant',
       input: row.input,
       contentArgs: new Set(),
+      argumentNames: [],
       pins: { command: 'first-words', folder: 'any' },
       isBrought: false,
       destinations: row.destinations,
@@ -377,6 +388,7 @@ test('it offers a screen act a rule that names the host alone, with no check', (
       actorID: 'assistant',
       input: { x: 412, y: 233 },
       contentArgs: new Set(),
+      argumentNames: [],
       pins: { x: 'any', y: 'any' },
       isBrought: false,
       destinations: [{ kind: 'host', id: 'shop.example' }],
@@ -403,6 +415,7 @@ test('it offers a screen act with no host no rule', () => {
       actorID: 'assistant',
       input: { x: 412, y: 233 },
       contentArgs: new Set(),
+      argumentNames: [],
       pins: { x: 'any', y: 'any' },
       isBrought: false,
       destinations: [],
@@ -414,3 +427,53 @@ test('it offers a screen act with no host no rule', () => {
     reason: 'it names no place or command, so a rule would hold it to nothing',
   });
 });
+
+test('it holds the rule to the arguments that the action left out, but for text and one pinned to any', () => {
+  const proposed = buildAlwaysAllowRule({
+    operation: 'desk.run',
+    effects: ['desk.run'],
+    actorID: 'assistant',
+    input: { command: 'git status' },
+    contentArgs: new Set(['note']),
+    argumentNames: ['command', 'environment', 'folder', 'note'],
+    pins: { command: 'first-words', folder: 'any' },
+    isBrought: false,
+    destinations: [],
+    contacts: 'any',
+    uses: [],
+  });
+
+  expect(proposed).toMatchObject({
+    kind: 'rule',
+    body: {
+      checks: [
+        { arg: 'command', op: 'first-words', value: 'git status' },
+        { arg: 'environment', op: 'left-out' },
+      ],
+    },
+  });
+});
+
+test.each(['@known', '*@post.example', 'the shed'])(
+  'it offers no rule for a place that is called %s',
+  (id) => {
+    const proposed = buildAlwaysAllowRule({
+      operation: 'desk.mail',
+      effects: ['desk.mail'],
+      actorID: 'assistant',
+      input: {},
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
+      isBrought: false,
+      destinations: [{ kind: 'channel', id }],
+      contacts: [],
+      uses: [],
+    });
+
+    expect(proposed).toStrictEqual({
+      kind: 'none',
+      reason: `the place ${id} can't be named exactly`,
+    });
+  },
+);

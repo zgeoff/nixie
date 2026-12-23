@@ -52,6 +52,9 @@ const checkSchema = z
           'The words a command starts with, such as git status. In an allow rule it fits no text that runs a second command.',
         ),
     }),
+    z
+      .strictObject({ arg: argumentPathSchema, op: z.literal('left-out') })
+      .describe('Passes only when the action leaves the argument out.'),
     z.strictObject({ arg: argumentPathSchema, op: z.literal('lt'), value: z.number() }),
     z.strictObject({ arg: argumentPathSchema, op: z.literal('gt'), value: z.number() }),
   ])

@@ -42,13 +42,18 @@ flowchart LR
 
 ```ts
 // A check beside eq and matches. In an allow it fits one plain command that starts with these words,
-// and never a text that starts a second command. In an ask or a deny it fits a text where any command
-// starts with them.
+// and never a text that starts a second command. In an ask or a deny it fits a text that holds them in a
+// row in any command, after another command such as sudo too.
 { arg: 'command', op: 'first-words', value: 'git status' }
+
+// It fits an action that doesn't give the argument.
+{ arg: 'environment', op: 'left-out' }
 ```
 
 An operation's `pins` say which check each plain argument gets: the exact value when it says
-nothing, the first words of a command, or none, because the place is limit enough.
+nothing, the first words of a command, or none, because the place is limit enough. An argument that
+the action left out gets `left-out`, unless its pin is none, so the rule covers no later action that
+gives it.
 
 ### Answers, and the rules they suggest
 
@@ -117,7 +122,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   one through another provider asks.
 - An action with `contacts: 'any'` gets no offer, unless `pins` holds one of its arguments to a
   command's first words and it reaches no site by name. That rule names the operation, the first
-  words and each person the action reaches. Its words say that the command can contact any site.
+  words and each person the action reaches. Its words say that the command can contact any site, and
+  that it can reach anyone when the rule names no person.
 
 ### Keeping an answer
 
@@ -200,6 +206,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Accepted risks
 
+- **A rule for a command's first words covers whatever that command can start.** A rule for `bash`
+  covers every script. The card shows the words before you approve them.
 - **A suggestion can come a little late.** A round that failed runs again the next day, and your
   approvals go on asking until then.
 

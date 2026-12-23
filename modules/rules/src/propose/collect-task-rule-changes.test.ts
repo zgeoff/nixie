@@ -14,6 +14,7 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
 
   expect(
     collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
       rules: [ask, allow],
       task: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
@@ -54,6 +55,7 @@ test('it proposes one allow for the task that lists each operation no standing a
 
   expect(
     collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
       rules: [allow],
       task: { type: 'tasks.task', id: 'tidy-notes' },
       runType: 'tasks.run',
@@ -99,6 +101,7 @@ test.each<[string, Partial<RuleBody>]>([
   });
 
   const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
     rules: [allow],
     task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
@@ -128,6 +131,7 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
 
   expect(
     collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
       rules: [undo, deny, allow],
       task: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
@@ -149,6 +153,7 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
 
   expect(
     collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
       rules: [ask, allow],
       task: { type: 'tasks.task', id: 'weekly-seeds' },
       runType: 'tasks.run',
@@ -163,6 +168,7 @@ test('it leaves a rule that cannot be read out of the changes', () => {
   const damaged = { ...buildMockStoredRule({ name: 'damaged', ruling: 'ask' }), body: null };
 
   const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
     rules: [damaged],
     task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
@@ -185,6 +191,7 @@ test('it excepts the task from a fixed ask rule that names the actor its runs ac
   const allow = buildMockStoredRule({ name: 'allow-notes', ruling: 'allow' });
 
   const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
     rules: [ask, allow],
     task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
@@ -201,6 +208,7 @@ test('it lists an operation a fixed deny refuses in every run', () => {
 
   expect(
     collectTaskRuleChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
       rules: [deny],
       task: { type: 'tasks.task', id: 'weekly-mail' },
       runType: 'tasks.run',
@@ -238,6 +246,7 @@ test('it proposes an allow only for what the allow that stands for the task does
   });
 
   const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
     rules: [standing],
     task: { type: 'tasks.task', id: 'tidy-notes' },
     runType: 'tasks.run',
@@ -250,4 +259,41 @@ test('it proposes an allow only for what the allow that stands for the task does
   });
 
   expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
+});
+
+test('it grants no effect that gets no standing rule, and lists what may still ask', () => {
+  const ask = buildMockStoredRule({ name: 'ask-clicks', ruling: 'ask', effects: ['page.click'] });
+
+  const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: ['vault.add-site'], neverStanding: ['page.click', 'page.fill'] },
+    rules: [ask],
+    task: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [
+      { operation: 'page.click', effects: [] },
+      { operation: 'page.use', effects: ['page.read', 'page.fill'] },
+      { operation: 'vault.add-site', effects: [] },
+      { operation: 'notebook.write', effects: [] },
+    ],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({
+    changes: [
+      {
+        rule: null,
+        body: {
+          name: 'tools of the task tidy-notes',
+          ruling: 'allow',
+          effects: ['page.read', 'vault.add-site', 'notebook.write'],
+          cause: ['tasks.run'],
+          subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+          impact: { destinations: 'none' },
+        },
+      },
+    ],
+    mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
+    refused: [],
+  });
 });

@@ -13,6 +13,9 @@ export interface AlwaysAllowFacts {
   // the operation marks none, so every argument may be free text
   readonly contentArgs: ReadonlySet<string> | 'unmarked';
 
+  // every top-level argument the operation takes, given here or not
+  readonly argumentNames: readonly string[];
+
   // how the operation has each argument pinned; exact for one it leaves out
   readonly pins: Readonly<Partial<Record<string, Pin>>>;
 
@@ -29,7 +32,8 @@ export type AlwaysAllowProposal =
   | { readonly kind: 'rule'; readonly body: RuleBody }
   | { readonly kind: 'none'; readonly reason: string };
 
-const UNPINNABLE_PLACE = /[\s*]/u;
+// A rule reads * as any text, and a name that starts with @ as a list of places.
+const UNPINNABLE_PLACE = /[\s*]|^@/u;
 
 // The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
 // places reached or contacted, the things used, and the price as the most it may cost. A part that
@@ -114,7 +118,9 @@ type PickedChecks =
   | { readonly kind: 'none'; readonly reason: string };
 
 function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
-  if (facts.contentArgs === 'unmarked') {
+  const contentArgs = facts.contentArgs;
+
+  if (contentArgs === 'unmarked') {
     return facts.isBrought
       ? { kind: 'checks', checks: [], hasCommand: false, hasLooseArgument: false }
       : {
@@ -126,13 +132,20 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   const entries =
     typeof facts.input === 'object' && facts.input !== null ? Object.entries(facts.input) : [];
 
-  const checks: RuleCheck[] = [];
+  const given = new Set(entries.map(([name]) => name));
+
+  // An argument that this action left out would change a later one that gives it.
+  const leftOut = facts.argumentNames.filter(
+    (name) => !given.has(name) && !contentArgs.has(name) && facts.pins[name] !== 'any',
+  );
+
+  const checks: RuleCheck[] = leftOut.map((name) => ({ arg: name, op: 'left-out' }));
   let hasLooseArgument = false;
 
   for (const [name, value] of entries) {
     const pin = (Object.hasOwn(facts.pins, name) ? facts.pins[name] : undefined) ?? 'exact';
 
-    if (facts.contentArgs.has(name)) {
+    if (contentArgs.has(name)) {
       continue;
     }
 
@@ -167,10 +180,14 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
 
   return {
     kind: 'checks',
-    checks,
+    checks: checks.toSorted((left, right) => Number(isLeftOut(left)) - Number(isLeftOut(right))),
     hasCommand: checks.some((check) => check.op === 'first-words'),
     hasLooseArgument,
   };
+}
+
+function isLeftOut(check: RuleCheck): boolean {
+  return check.op === 'left-out';
 }
 
 // The places a rule must name to cover this action and no more, or null for one no list can cover.
