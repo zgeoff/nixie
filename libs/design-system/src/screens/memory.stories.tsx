@@ -232,8 +232,15 @@ const phone = {
 const titleStyles = css({ _phone: { textStyle: 'pageTitlePhone' }, textStyle: 'pageTitle' });
 
 const leadStyles = css({
-  // two lines high, as the resting line is, so a shorter search result moves nothing below it
-  _phone: { marginTop: '6', minHeight: '[2lh]', textStyle: 'leadPhone', width: '[350px]' },
+  // two lines high, as the resting line is, so no search result moves what is below it
+  _phone: {
+    height: '[2lh]',
+    marginTop: '6',
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+    textStyle: 'leadPhone',
+    width: '[350px]',
+  },
   textStyle: 'lead',
 });
 
@@ -312,7 +319,9 @@ function MemoryPage(props: MemoryPageProps) {
 
   // each card answers for its own memory, so one still closing never acts on the one opened after it
   const buildAnswers = (id: string) => ({
-    onForget: () => removeMemory(id),
+    onForget: () => {
+      removeMemory(id);
+    },
     onPin: () => {
       setMemories((current) =>
         current.map((memory) =>
@@ -419,12 +428,18 @@ function MemoryPage(props: MemoryPageProps) {
   );
 }
 
+const LONGEST_QUOTE = 24;
+
+// the words of a long search are cut, so the line keeps its room and never wraps past it
 function formatFound(count: number, words: string): string {
+  const quoted =
+    words.length > LONGEST_QUOTE ? `${words.slice(0, LONGEST_QUOTE).trimEnd()}…` : words;
+
   if (count === 0) {
-    return `Nothing I remember mentions “${words}”`;
+    return `Nothing I remember mentions “${quoted}”`;
   }
 
-  return count === 1 ? `1 memory mentions “${words}”` : `${count} memories mention “${words}”`;
+  return count === 1 ? `1 memory mentions “${quoted}”` : `${count} memories mention “${quoted}”`;
 }
 
 interface OpenedBelowProps {

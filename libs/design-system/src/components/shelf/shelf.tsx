@@ -40,7 +40,14 @@ const foundStyles = css({
 });
 
 const stubStyles = css({ height: '[12px]', width: '22' });
-const nameStyles = css({ paddingLeft: '8', paddingTop: '12', textStyle: 'shelfName' });
+
+// with the ground above it, a whole number of pixels, so every ground is drawn as thick as the next
+const nameStyles = css({
+  minHeight: '[32.5px]',
+  paddingLeft: '8',
+  paddingTop: '12',
+  textStyle: 'shelfName',
+});
 
 export interface ShelfProps extends Omit<ComponentProps<'section'>, 'className' | 'style'> {
   readonly matchingIDs: readonly string[] | null;
