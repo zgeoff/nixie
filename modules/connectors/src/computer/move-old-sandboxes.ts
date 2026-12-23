@@ -9,7 +9,11 @@ import { writeDiskUsedMarker } from './write-disk-used-marker';
 interface MoveContext {
   readonly options: ComputerOptions;
   readonly clock: Clock;
-  readonly state: { isMoved: boolean };
+  readonly state: {
+    isMoved: boolean;
+    readonly moves: { count: number };
+    readonly stopped: AbortController;
+  };
 }
 
 // Copies the profile and the files of the earlier release's browser and shell sandboxes into the
@@ -28,22 +32,51 @@ export async function moveOldSandboxes(context: MoveContext, sandbox: Sandbox): 
     return true;
   }
 
+  context.state.moves.count += 1;
+
+  try {
+    return await moveSandboxes(context, sandbox, old);
+  } finally {
+    context.state.moves.count -= 1;
+  }
+}
+
+interface OldSandbox {
+  readonly sandbox: Sandbox;
+  readonly folder: ComputerFolder;
+}
+
+async function moveSandboxes(
+  context: MoveContext,
+  sandbox: Sandbox,
+  old: readonly OldSandbox[],
+): Promise<boolean> {
+  const signal = context.state.stopped.signal;
   const startedAtMs = context.clock.now();
+  const copied = { files: 0, bytes: 0 };
+
+  context.options.logger('computer.move_started', { sandboxes: old.length });
 
   try {
     for (const entry of old) {
       await wakeOld(entry.sandbox);
 
-      await copyComputerFolder({
+      const result = await copyComputerFolder({
         from: entry.sandbox,
         fromEnv: context.options.legacyHomeEnv ?? {},
         to: sandbox,
         toEnv: context.options.homeEnv ?? {},
         folder: entry.folder,
+        signal,
       });
+
+      copied.files += result.files;
+      copied.bytes += result.bytes;
     }
 
     await writeDiskUsedMarker(sandbox, context.options.homeEnv ?? {});
+
+    signal.throwIfAborted();
   } catch (error) {
     context.options.logger(
       'computer.move_failed',
@@ -55,6 +88,11 @@ export async function moveOldSandboxes(context: MoveContext, sandbox: Sandbox): 
   }
 
   for (const entry of old) {
+    // a stop during one destroy keeps the rest
+    if (signal.aborted) {
+      return false;
+    }
+
     try {
       await entry.sandbox.destroy();
     } catch (error) {
@@ -66,8 +104,8 @@ export async function moveOldSandboxes(context: MoveContext, sandbox: Sandbox): 
 
   context.state.isMoved = true;
 
-  context.options.logger('computer.moved', {
-    sandboxes: old.length,
+  context.options.logger('computer.move_finished', {
+    ...copied,
     durationMs: context.clock.now() - startedAtMs,
   });
 
@@ -80,9 +118,9 @@ const legacySources = [
   { owner: legacyComputerOwners.shell, folder: 'files' },
 ] as const satisfies readonly { readonly owner: string; readonly folder: ComputerFolder }[];
 
-async function readOldSandboxes(
-  context: MoveContext,
-): Promise<readonly { readonly sandbox: Sandbox; readonly folder: ComputerFolder }[]> {
+export async function readOldSandboxes(
+  context: Pick<MoveContext, 'options'>,
+): Promise<readonly OldSandbox[]> {
   const listed = await Promise.all(
     legacySources.map(async (source) => {
       const sandboxes = await context.options.adapter.list(source.owner);

@@ -3,14 +3,23 @@ import { chmod, mkdtemp, readFile, readlink, rm, stat, symlink } from 'node:fs/p
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSandboxSpec } from '@heynixie/sandbox';
+import { $ } from 'bun';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
-import { getFolderDisk, makeFolderExec, writeDiskFiles } from '../test-utils/make-folder-exec';
+import {
+  getFolderDisk,
+  makeFolderExec,
+  readDiskFiles,
+  writeDiskFiles,
+} from '../test-utils/make-folder-exec';
 import { copyComputerFolder, findMismatch, parseFolderEntries } from './copy-computer-folder';
 
 async function setupTest() {
   const root = await mkdtemp(join(tmpdir(), 'copy-folder-'));
 
   onTestFinished(async () => {
+    // a test may leave a folder that forbids writing, which rm cannot empty
+    await $`chmod -R u+w ${root}`.quiet();
+
     await rm(root, { recursive: true, force: true });
   });
 
@@ -33,6 +42,7 @@ async function setupTest() {
   return {
     lost,
     root,
+    execs: stub.execs,
     createEnds: async () => {
       const from = await createSandbox('old');
       const to = await createSandbox('new');
@@ -108,6 +118,172 @@ test('it copies a file larger than the 64 MiB that one read of the old disk allo
 
   expect(copied.byteLength).toBe(big.byteLength);
   expect(Buffer.compare(copied, big)).toBe(0);
+});
+
+test('it copies names with spaces, newlines, a leading dash, a backslash and more than 100 bytes', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  const names = [
+    'two words',
+    'two\nlines',
+    '-rf',
+    '--checkpoint=1',
+    String.raw`back\nslash`,
+    `long-${'n'.repeat(150)}`,
+  ];
+
+  await writeDiskFiles(
+    ctx.root,
+    ends.from.id,
+    Object.fromEntries(names.map((name) => [`/home/old/profile/${name}`, name])),
+  );
+
+  await copyComputerFolder(ends);
+
+  const copied = await Promise.all(
+    names.map((name) => readFile(join(ends.toFolder, name), 'utf8')),
+  );
+
+  expect(copied).toStrictEqual(names);
+});
+
+test('it copies names whose bytes are no text, in archives and in pieces', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  // two names that decode to the same text, and a large file, which moves in pieces
+  const script = [
+    String.raw`printf raw > "$(printf 'a\377')"`,
+    String.raw`printf rep > "$(printf 'a\357\277\275')"`,
+    String.raw`head -c 2097152 /dev/zero > "$(printf 'big\376')"`,
+  ].join(' && ');
+
+  await writeDiskFiles(ctx.root, ends.from.id, { '/home/old/profile/plain': '' });
+
+  await $`sh -c ${script}`.cwd(ends.fromFolder).quiet();
+
+  await copyComputerFolder(ends);
+
+  const listed = await $`find . -type f -printf '%P %s\n'`.cwd(ends.toFolder).quiet();
+
+  expect(listed.stdout.toString('latin1').split('\n').toSorted()).toStrictEqual([
+    '',
+    'a\u{EF}\u{BF}\u{BD} 3',
+    'a\u{FF} 3',
+    'big\u{FE} 2097152',
+    'plain 0',
+  ]);
+});
+
+test('it copies what a folder that forbids writing holds, and keeps its mode', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  await writeDiskFiles(ctx.root, ends.from.id, { '/home/old/profile/locked/inner/file': 'kept' });
+  await chmod(join(ends.fromFolder, 'locked/inner'), 0o500);
+  await chmod(join(ends.fromFolder, 'locked'), 0o500);
+  await copyComputerFolder(ends);
+
+  const file = await readFile(join(ends.toFolder, 'locked/inner/file'), 'utf8');
+  const stats = await stat(join(ends.toFolder, 'locked/inner'));
+
+  expect([file, (stats.mode & 0o7777).toString(8)]).toStrictEqual(['kept', '500']);
+});
+
+test('it copies files that pass the size of one archive in several of them', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  const sizes = Array.from({ length: 5 }, (_, index) => 400_000 + index);
+
+  await writeDiskFiles(
+    ctx.root,
+    ends.from.id,
+    Object.fromEntries(
+      sizes.map((size, index) => [`/home/old/profile/f${String(index)}`, 'x'.repeat(size)]),
+    ),
+  );
+
+  const copied = await copyComputerFolder(ends);
+
+  const archives = ctx.execs.filter((exec) => exec.command.argv.includes('--create'));
+
+  expect({ copied, archives: archives.length }).toStrictEqual({
+    copied: { files: 5, bytes: sizes.reduce((sum, size) => sum + size, 0) },
+    archives: 3,
+  });
+});
+
+test('it copies many small files and folders in few execs', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  await writeDiskFiles(
+    ctx.root,
+    ends.from.id,
+    Object.fromEntries(
+      Array.from({ length: 600 }, (_, index) => [
+        `/home/old/profile/d${String(index % 50)}/f${String(index)}`,
+        'small',
+      ]),
+    ),
+  );
+
+  await copyComputerFolder(ends);
+
+  // 4 pages of listing on each disk, and one exec each to clear, to make folders, to set their
+  // modes, to archive and to extract
+  expect(ctx.execs.length).toBeLessThanOrEqual(13);
+});
+
+test('it leaves the caches of the profile behind, and copies what else the browser keeps', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  await writeDiskFiles(ctx.root, ends.from.id, {
+    '/home/old/profile/Default/Cache/a': 'cache',
+    '/home/old/profile/Default/Code Cache/js/b': 'cache',
+    '/home/old/profile/Default/GPUCache/c': 'cache',
+    '/home/old/profile/Default/DawnWebGPUCache/d': 'cache',
+    '/home/old/profile/Default/DawnGraphiteCache/e': 'cache',
+    '/home/old/profile/Default/Service Worker/sw': 'kept',
+    '/home/old/profile/Profile 1/Cache/f': 'kept',
+  });
+
+  await copyComputerFolder(ends);
+
+  const disk = await readDiskFiles(ctx.root, ends.to.id);
+
+  expect(disk).toIncludeSameMembers([
+    ['/home/new/profile/Default/Service Worker/sw', 'kept'],
+    ['/home/new/profile/Profile 1/Cache/f', 'kept'],
+  ]);
+});
+
+test('it copies a folder of the files that shares the name of a cache', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  await writeDiskFiles(ctx.root, ends.from.id, { '/home/old/files/Default/Cache/a': 'mine' });
+  await copyComputerFolder({ ...ends, folder: 'files' });
+
+  const disk = await readDiskFiles(ctx.root, ends.to.id);
+
+  expect(disk).toStrictEqual([['/home/new/files/Default/Cache/a', 'mine']]);
+});
+
+test('it stops between its steps once its signal aborts', async () => {
+  const ctx = await setupTest();
+  const ends = await ctx.createEnds();
+
+  await writeDiskFiles(ctx.root, ends.from.id, { '/home/old/profile/Cookies': 'cookie-bytes' });
+
+  const copy = copyComputerFolder({ ...ends, signal: AbortSignal.abort() });
+
+  await expect(copy).rejects.toThrow();
+
+  expect(ctx.execs).toStrictEqual([]);
 });
 
 test('it copies a folder of more files than one listing holds', async () => {

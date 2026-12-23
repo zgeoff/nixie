@@ -30,6 +30,8 @@ page shows the desktop live, and the user can take it over and hand it back.
   details only in the record's erasable fields.
 - handover: the model can ask the user to take over, for a reason, such as a page that asks for a
   CAPTCHA.
+- moving: while the computer's disk moves to a new image, `/computer` says that the computer is
+  moving to a new version and connects once the move ends.
 
 ## How a user reaches it
 
@@ -97,6 +99,10 @@ Run `use-computer` with `browser-two-tabs`, `browser-navigate`, `fetch-and-open`
 
 ## Gotchas
 
+- `local` can't move the computer to a new image, because every run starts with no earlier disk. To
+  check a move, run `bun run test:heavy` with the paths of the
+  [move tests](../../../../modules/connectors/src/computer/ready-sandbox.heavy.test.ts) and the
+  [computer page tests](../../../../apps/web/src/components/computer-view.heavy.test.tsx).
 - Only the first computer call after `up` finds the disk new. Run `up --restart` to drive a new
   disk.
 - A click lands on the tab that an earlier `--kind browser` left open. With no tab, the card names

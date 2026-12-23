@@ -1,4 +1,4 @@
-import type { Sandbox } from '@heynixie/sandbox';
+import type { Sandbox, SandboxSpec } from '@heynixie/sandbox';
 import { buildSandboxSpec, findKeptSandbox, sandboxSizes } from '@heynixie/sandbox';
 import { computerOwner } from './computer-owner';
 import { computerFolders, copyComputerFolder } from './copy-computer-folder';
@@ -39,12 +39,12 @@ export async function readySandbox(context: ComputerContext): Promise<Sandbox | 
     }
   }
 
-  const created = await context.options.adapter.create(spec);
-  const isReplaced = await replaceOld(context, existing, created);
+  const created =
+    existing.length === 0
+      ? await context.options.adapter.create(spec)
+      : await moveToNewSandbox(context, existing, spec);
 
-  if (!isReplaced) {
-    await removeCreated(context, created);
-
+  if (created === null) {
     return null;
   }
 
@@ -64,7 +64,13 @@ async function wakeSandbox(state: DesktopState, sandbox: Sandbox): Promise<void>
   state.isAsleep = false;
 }
 
-function buildComputerSpec(context: ComputerContext) {
+export async function probeCopyDone(context: ComputerContext, sandbox: Sandbox): Promise<boolean> {
+  await wakeOld(sandbox);
+
+  return !(await probeCopyIncomplete(sandbox, context.options.homeEnv ?? {}));
+}
+
+export function buildComputerSpec(context: ComputerContext): SandboxSpec {
   return buildSandboxSpec({
     kind: 'computer',
     image: context.options.image,
@@ -73,27 +79,80 @@ function buildComputerSpec(context: ComputerContext) {
   });
 }
 
-async function probeCopyDone(context: ComputerContext, sandbox: Sandbox): Promise<boolean> {
-  await wakeOld(sandbox);
+// The new sandbox with what the old ones held, or null when the move did not finish. The move
+// counts as running from before its sandbox exists, so a waiting caller can tell why it waits.
+async function moveToNewSandbox(
+  context: ComputerContext,
+  old: readonly Sandbox[],
+  spec: SandboxSpec,
+): Promise<Sandbox | null> {
+  const state = context.state;
+  const marked = Promise.withResolvers<void>();
+  const copyState = { isWritten: false };
 
-  return !(await probeCopyIncomplete(sandbox, context.options.homeEnv ?? {}));
+  state.moves.count += 1;
+  state.marking = marked.promise;
+
+  try {
+    state.stopped.signal.throwIfAborted();
+
+    // logged with its clock started before the new disk, so a preparation that stalls shows
+    const startedAtMs = context.clock.now();
+
+    context.options.logger('computer.move_started', { sandboxes: old.length });
+
+    const created = await context.options.adapter.create(spec);
+
+    const replacement = { old, created, startedAtMs };
+
+    const isReplaced = await replaceOld(context, replacement, () => {
+      copyState.isWritten = true;
+
+      marked.resolve();
+    });
+
+    if (isReplaced) {
+      return created;
+    }
+
+    // a stop leaves the half-copied disk, whose copy state keeps it from being a source; a disk with
+    // no copy state would pass for a complete one, so it goes
+    if (!state.stopped.signal.aborted || !copyState.isWritten) {
+      await removeCreated(context, created);
+    }
+
+    return null;
+  } finally {
+    state.moves.count -= 1;
+
+    marked.resolve();
+  }
+}
+
+interface Replacement {
+  readonly old: readonly Sandbox[];
+  readonly created: Sandbox;
+  readonly startedAtMs: number;
 }
 
 // The new disk counts as started from its first step, so a failure that leaves it behind never
 // makes it a source.
 async function replaceOld(
   context: ComputerContext,
-  old: readonly Sandbox[],
-  created: Sandbox,
+  replacement: Replacement,
+  onMarked: () => void,
 ): Promise<boolean> {
+  const signal = context.state.stopped.signal;
   const homeEnv = context.options.homeEnv ?? {};
   const sources: Sandbox[] = [];
   const unverified: Sandbox[] = [];
 
   try {
-    await writeCopyState(created, homeEnv, 'started');
+    await writeCopyState(replacement.created, homeEnv, 'started');
 
-    for (const sandbox of old) {
+    onMarked();
+
+    for (const sandbox of replacement.old) {
       await wakeOld(sandbox);
 
       const isIncomplete = await probeCopyIncomplete(sandbox, homeEnv);
@@ -101,23 +160,36 @@ async function replaceOld(
       (isIncomplete ? unverified : sources).push(sandbox);
     }
 
+    const copied = { files: 0, bytes: 0 };
+
     for (const sandbox of sources) {
       for (const folder of computerFolders) {
-        await copyComputerFolder({
+        const result = await copyComputerFolder({
           from: sandbox,
           fromEnv: homeEnv,
-          to: created,
+          to: replacement.created,
           toEnv: homeEnv,
           folder,
+          signal,
         });
+
+        copied.files += result.files;
+        copied.bytes += result.bytes;
       }
     }
 
     if (sources.length > 0) {
-      await writeDiskUsedMarker(created, homeEnv);
+      await writeDiskUsedMarker(replacement.created, homeEnv);
     }
 
-    await writeCopyState(created, homeEnv, 'finished');
+    signal.throwIfAborted();
+
+    await writeCopyState(replacement.created, homeEnv, 'finished');
+
+    context.options.logger('computer.move_finished', {
+      ...copied,
+      durationMs: context.clock.now() - replacement.startedAtMs,
+    });
   } catch (error) {
     context.options.logger('computer.copy_failed', { reason: String(error) }, 'warn');
 
@@ -125,6 +197,11 @@ async function replaceOld(
   }
 
   for (const sandbox of [...sources, ...unverified]) {
+    // a stop that came during the last step keeps the old disks, which the next move reads again
+    if (signal.aborted) {
+      return false;
+    }
+
     await sandbox.destroy();
   }
 

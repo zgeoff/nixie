@@ -311,3 +311,26 @@ test('it offers a button for copied text that the browser refuses to write', asy
 
   expect(text).toInclude('Your browser would not copy the text that the computer copied.');
 });
+
+test('it says the computer is moving, then shows the desktop once the move ends', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  ctx.desktop.computer.isMoving = true;
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  await ctx.view.navigate(`${ctx.appURL}/computer`);
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Your computer is moving to a new version.')",
+  );
+
+  ctx.desktop.computer.isMoving = false;
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('reach the computer until you take over.')",
+  );
+});

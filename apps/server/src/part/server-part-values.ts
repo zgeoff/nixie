@@ -93,6 +93,7 @@ export interface ServerPartValues {
   readonly push_notices: void;
   readonly heartbeat: void;
   readonly takeover_restart: void;
+  readonly computer_move: void;
   readonly conversation_task: void;
   readonly reminder_moves: void;
   readonly trigger_sources: void;

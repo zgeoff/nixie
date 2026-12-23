@@ -26,6 +26,12 @@ export interface ComputerTools {
   // opens a watch of the desktop for a socket of a device session
   readonly watch: Computer['watch'];
 
+  // starts a needed move of the disk in the background
+  readonly startMove: Computer['startMove'];
+
+  // stops a background move and waits for it to end
+  readonly endMove: Computer['endMove'];
+
   // the hold that a device session takes on the desktop and gives back
   readonly takeover: Computer['takeover'];
 
@@ -49,6 +55,8 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
 
   return {
     watch: options.computer.watch,
+    startMove: options.computer.startMove,
+    endMove: options.computer.endMove,
     takeover: options.computer.takeover,
     isActing: options.computer.isActing,
     handover: options.computer.handover,

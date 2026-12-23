@@ -2,8 +2,9 @@
 export interface WatchSocket {
   readonly send: (bytes: Uint8Array) => void;
 
-  // closes the socket; the watch calls it when the stream ends or the viewer breaks the protocol
-  readonly close: () => void;
+  // Closes the socket; the watch calls it when the stream ends or the viewer breaks the protocol.
+  // It names moving when the computer's disk moves, so the viewer knows to try again.
+  readonly close: (reason?: 'moving') => void;
 }
 
 // The watch as the socket's owner drives it.

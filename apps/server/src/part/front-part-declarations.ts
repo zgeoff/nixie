@@ -315,7 +315,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'reset',
     needs: ['inputs', 'context', 'tools', 'api_gate', 'turn_inputs'],
-    uses: ['ready', 'erasure'],
+    uses: ['ready', 'erasure', 'computer'],
     start: (parts) => {
       const inputs = parts.get('inputs');
 
@@ -324,6 +324,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           context: parts.get('context').apiContext,
           adapter: parts.get('tools').adapter,
           work: inputs.work,
+          endComputerMove: async () => {
+            await parts.find('computer')?.endMove();
+          },
           runTurnInputsReset: parts.get('turn_inputs').runReset,
           readConversationForget: () => {
             const erasure = parts.find('erasure');

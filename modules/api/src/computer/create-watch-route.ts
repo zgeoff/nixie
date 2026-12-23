@@ -1,4 +1,5 @@
 import type { WatchConnection } from '@heynixie/connectors/computer';
+import { watchMovingCloseCode } from '@heynixie/contract';
 import { ignoreRejection } from '@zgeoff/std';
 import { watchClientLock } from '../client-lock/watch-client-lock';
 import { findSessionToken } from '../session/find-session-token';
@@ -250,7 +251,13 @@ async function openWatch(
       send: (bytes) => {
         socket.sendBinary(bytes);
       },
-      close: () => {
+      close: (reason) => {
+        if (reason === 'moving') {
+          socket.close(watchMovingCloseCode, 'the computer is moving');
+
+          return;
+        }
+
         socket.close(1000, 'the desktop stream ended');
       },
     },

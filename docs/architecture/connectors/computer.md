@@ -46,6 +46,16 @@ Exclude any disk marked as an unfinished replacement when choosing a source or w
 even if cleanup failed. Preserve the desktop and legacy browser and shell disks during the server
 sweep so the connector can move their data before Chromium starts writing to the profile.
 
+A new desktop image means nixie has to replace the computer's sandbox, so the server starts the move
+once it has added the image, without waiting for the first use. The move waits for its turn as a
+tool call does, creates no sandbox where none exists and starts no guest. A full reset waits for the
+move to end before it destroys the sandboxes, so the move cannot create a sandbox after the reset
+has destroyed them.
+
+The copy leaves out the caches that Chromium rebuilds, so the first visit to a site after a move
+loads more slowly. Small files travel together in archives that one sandbox writes and the other
+reads, so neither disk holds a temporary copy, which a nearly full old disk has no room for.
+
 ## The browser and terminal
 
 The desktop image runs Chromium, the terminal and the display under separate accounts. The terminal
@@ -119,6 +129,9 @@ upgrade, spend a valid ticket before checking that the cookie belongs to the sam
 the guest only after the session check passes. Keep the ticket out of the stored action result so
 the API issues a fresh ticket when the client retries the same request. The API tracks the session
 from the start of the watch and closes the socket when the session is revoked or expires.
+
+A watch never waits for a disk to move. The server closes its socket with the close code for a
+moving computer, and the web client says so and asks for a new ticket until the desktop shows.
 
 The web client uses noVNC to view the stream relayed from the guest's private Unix socket. Keep both
 directions of the stream filtered on the server. The relay passes key and pointer input for the
