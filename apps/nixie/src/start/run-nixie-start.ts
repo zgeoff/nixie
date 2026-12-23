@@ -80,10 +80,6 @@ export async function runNixieStart(
     return 1;
   }
 
-  for (const error of report.errors) {
-    deps.log('nixie.stop_failed', { step: readStep(error) }, 'error');
-  }
-
   for (const work of report.abandoned) {
     deps.log('nixie.stop_abandoned', { work }, 'error');
   }
@@ -287,7 +283,7 @@ async function runUntilStopped(
     });
 
     if (written.kind === 'written') {
-      nixie.log('nixie.backed_up', { folder, copyMs: written.copyMs });
+      nixie.log('nixie.backed_up', { copyID: written.copyID, copyMs: written.copyMs });
     }
 
     return written;
@@ -325,10 +321,4 @@ async function runUntilStopped(
   }
 
   return nixie.stop({ graceMs: NIXIE_STOP_GRACE_MS });
-}
-
-// The step that a line of the stop's report names, without what the step said, which can quote an
-// error.
-function readStep(error: string): string {
-  return /^[\w.-]+/u.exec(error)?.[0] ?? 'unknown';
 }

@@ -14,12 +14,20 @@ export function toErrorFields(error: unknown): ErrorFields {
   const code: unknown = 'code' in error ? error.code : undefined;
 
   return {
-    error: isName(error.name) ? error.name : 'Error',
+    error: pickClass(error),
     ...(isName(code) ? { code: String(code) } : {}),
   };
 }
 
-const NAME = /^[\w.-]{1,64}$/u;
+// A subclass that sets no name still answers Error to it.
+function pickClass(error: Error): string {
+  return (
+    [error.name, error.constructor.name].find((name) => name !== 'Error' && isName(name)) ?? 'Error'
+  );
+}
+
+// Such as TypeError, ECONNRESET or 404.
+const NAME = /^(?:[A-Z]\w{0,63}|\d{1,6})$/u;
 
 function isName(value: unknown): boolean {
   return (typeof value === 'string' || typeof value === 'number') && NAME.test(String(value));

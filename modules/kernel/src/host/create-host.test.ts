@@ -962,7 +962,7 @@ test('#stop closes the store once an abandoned worker lets go, and refuses the w
       'the host stopped, so a write that starts after its stop timeout cannot commit',
     ),
     steps: ['scrubbed', 'scrubbed', 'store closed'],
-    lines: [],
+    lines: [{ event: 'kernel.stop_failed', step: 'close' }],
   });
 });
 
@@ -1116,7 +1116,10 @@ test('#stop keeps its report when a send attempt it gave up on returns later', a
 
   const second = await started.host.stop({ graceMs: 0 });
 
-  expect({ second, lines: ctx.lines }).toStrictEqual({ second: first, lines: [] });
+  expect({ second, lines: ctx.lines }).toStrictEqual({
+    second: first,
+    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
+  });
 });
 
 test('#stop returns within twice the stop timeout while an impact holds the store, and closes it after', async () => {
@@ -1231,7 +1234,7 @@ test('#start queues a retry of a send the last stop gave up on, and the late ret
     report: { abandoned: [], errors: ['sends: a send attempt outlived the stop timeout'] },
     afterRestart: { state: 'queued', attempts: 1 },
     afterLateReturn: { state: 'queued', attempts: 1 },
-    lines: [],
+    lines: [{ event: 'kernel.stop_failed', step: 'sends', timeoutMs: 20 }],
   });
 });
 

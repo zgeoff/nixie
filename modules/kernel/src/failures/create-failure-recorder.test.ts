@@ -306,7 +306,7 @@ test('it writes a line that names the action of a send that waits, and none of i
 
   expect(ctx.lines).toStrictEqual([
     { event: 'kernel.worker_failed', worker: 'kernel.sends', ...send, error: 'TypeError' },
-    { event: 'kernel.worker_recovered', worker: 'kernel.sends', ...send },
+    { event: 'kernel.send_wait_ended', worker: 'kernel.sends', ...send },
   ]);
 });
 

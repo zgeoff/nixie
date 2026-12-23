@@ -1,6 +1,6 @@
 import { renameSync } from 'node:fs';
 import { readSocketPath, requestOperatorCode } from '@heynixie/local-server';
-import { createLog } from '@heynixie/logger';
+import { createLog, toErrorFields } from '@heynixie/logger';
 import {
   COPY_FILES,
   checkDataFile,
@@ -181,13 +181,16 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   const webDir = settings.NIXIE_WEB_DIR ?? null;
 
-  const exitCode = await runNixieStart(
-    io,
-    { ...picked.settings, webDir },
-    { clock, ids: systemIDs, log },
-  );
+  try {
+    const deps = { clock, ids: systemIDs, log };
 
-  return exitCode;
+    return await runNixieStart(io, { ...picked.settings, webDir }, deps);
+  } catch (error) {
+    // Left to the runtime, it would print the error's message.
+    log('nixie.failed', { ...toErrorFields(error) }, 'error');
+
+    return 1;
+  }
 }
 
 interface CopyPaths {

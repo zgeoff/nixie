@@ -66,9 +66,11 @@ export function collectImageFailures(seen: ImageObservations): string[] {
   return failures;
 }
 
-// Whether the lines are the only ones that the run wrote to its log.
+// Whether the run printed these lines of the log and nothing else.
 function isWhole(output: string, lines: readonly LogLine[]): boolean {
-  return Bun.deepEquals(parseLogLines(output), lines);
+  const printed = output.trim().split('\n');
+
+  return printed.length === lines.length && Bun.deepEquals(parseLogLines(output), lines);
 }
 
 function collectServedFailures(seen: ImageObservations): string[] {

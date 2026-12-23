@@ -580,9 +580,9 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
   }).toStrictEqual({
     code: 1,
     lines: [
+      { event: 'kernel.stop_failed', level: 'error', step: 'scrub', error: 'Error' },
       warning,
       { event: 'nixie.running', dataPath: ctx.dataPath },
-      { event: 'nixie.stop_failed', level: 'error', step: 'scrub' },
       { event: 'nixie.stopped' },
     ],
   });
@@ -741,7 +741,7 @@ test('it backs up a running nixie through its host, which says how long it held 
   expect({ code, lines: ctx.lines.slice(1), files: ctx.readFiles('saved') }).toStrictEqual({
     code: 0,
     lines: [
-      expect.stringMatching(/"event":"nixie\.backed_up","folder":"[^"]*saved","copyMs":\d+\}$/u),
+      expect.stringMatching(/"event":"nixie\.backed_up","copyID":"[^"]+","copyMs":\d+\}$/u),
       expect.stringMatching(
         /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
       ),
@@ -956,7 +956,7 @@ test("it copies a running nixie's files folder into the backup its host writes, 
     code: 0,
     line: {
       event: 'nixie.backed_up',
-      folder: join(ctx.folder, 'saved'),
+      copyID: expect.any(String),
       copyMs: expect.any(Number),
     },
     copied: { 'b7e3c1a0-file': 'a picture of the beans' },
@@ -2272,13 +2272,13 @@ test('it leaves no port, socket, lock or loop after a start that throws once the
   );
 
   expect({
-    ended: ended.status,
+    ended,
     waits: waits.count,
     port: await ctx.connect(port),
     socket: existsSync(ctx.socketPath),
     store: await ctx.reopenStore(),
   }).toStrictEqual({
-    ended: 'rejected',
+    ended: { status: 'fulfilled', value: 1 },
     waits: 0,
     port: 'ECONNREFUSED',
     socket: false,

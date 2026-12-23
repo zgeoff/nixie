@@ -29,7 +29,7 @@ function markValue(value: JsonValue): JsonValue {
 }
 
 function markText(text: string): string {
-  return text.includes(' ') ? `${STORY_MARK} ${text} ${STORY_MARK}` : text;
+  return /\s/u.test(text) ? `${STORY_MARK} ${text} ${STORY_MARK}` : text;
 }
 
 function isList(value: JsonValue): value is readonly JsonValue[] {

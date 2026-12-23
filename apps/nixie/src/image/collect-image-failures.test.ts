@@ -96,10 +96,21 @@ test.each<[string, Partial<ImageObservations>, string]>([
       start: {
         exitCode: 1,
         output:
-          '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
+          '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"kernel.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
       },
     },
-    'start exited 1, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"nixie.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
+    'start exited 1, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"1","event":"kernel.stop_failed","step":"x"}\n{"time":"1","event":"nixie.stopped"}\n',
+  ],
+  [
+    'prints a line that is no log line',
+    {
+      start: {
+        exitCode: 0,
+        output:
+          '{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\nthe kettle is on\n{"time":"1","event":"nixie.stopped"}\n',
+      },
+    },
+    'start exited 0, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\nthe kettle is on\n{"time":"1","event":"nixie.stopped"}\n',
   ],
   [
     'restarts on another store',

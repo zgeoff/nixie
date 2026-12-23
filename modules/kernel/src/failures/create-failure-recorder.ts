@@ -120,12 +120,12 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
     options.log('kernel.worker_failed', { ...work, ...failure.error }, 'warn');
   };
 
-  const writeRecoveryLine = (key: string): void => {
+  const writeEndLine = (key: string, event: string): void => {
     const line = lines.get(key);
 
     if (line !== undefined) {
       lines.delete(key);
-      options.log('kernel.worker_recovered', line.work);
+      options.log(event, line.work);
     }
   };
 
@@ -223,13 +223,15 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
       const key = buildWorkerKey(worker);
 
       clear(key);
-      writeRecoveryLine(key);
+      writeEndLine(key, 'kernel.worker_recovered');
     },
     clearSend: (actionID) => {
       const key = buildSendKey(actionID);
 
       clear(key);
-      writeRecoveryLine(key);
+
+      // A send stopped or forgotten waits no longer either, and nothing recovered.
+      writeEndLine(key, 'kernel.send_wait_ended');
     },
     list: () =>
       [...failures.values()]

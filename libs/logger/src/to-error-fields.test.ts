@@ -20,6 +20,20 @@ test('it leaves out a class and a code that read as a sentence', () => {
   expect(toErrorFields(error)).toStrictEqual({ error: 'Error' });
 });
 
+test('it names the class of an error that sets no name of its own', () => {
+  const error = Object.assign(new Error('the pump ran dry'), {
+    constructor: { name: 'PumpError' },
+  });
+
+  expect(toErrorFields(error)).toStrictEqual({ error: 'PumpError' });
+});
+
+test('it leaves out a code that is a word in lower case, which another machine may have written', () => {
+  const error = Object.assign(new Error('x'), { code: 'marmalade' });
+
+  expect(toErrorFields(error)).toStrictEqual({ error: 'Error' });
+});
+
 test('it gives only the type of a thrown value that is no error', () => {
   expect(toErrorFields('a thrown sentence')).toStrictEqual({ error: 'string' });
 });

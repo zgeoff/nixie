@@ -355,7 +355,7 @@ async function runStart<
 
   // A throw from a later start, or before the host exists, still stops each service already started.
   cleanup.stop = async () => {
-    await stopServices(running, stopTimeoutMs);
+    await stopServices(running, stopTimeoutMs, plan.log);
     await releaseAndClose();
   };
 
