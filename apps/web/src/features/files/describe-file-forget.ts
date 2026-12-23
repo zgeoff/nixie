@@ -35,15 +35,16 @@ async function describeOneFile(
   madeWith: SubjectRef | null,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
-  if (madeWith === null) {
-    return null;
-  }
-
-  if (madeWith.type !== CODE_RUN_SUBJECT_TYPE) {
+  if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
     const source =
-      madeWith.type === MESSAGE_SUBJECT_TYPE ? 'The message that brought it' : 'What it came from';
+      madeWith?.type === MESSAGE_SUBJECT_TYPE ? 'The message that brought it' : 'What it came from';
 
-    return { lines: [{ sentence: `${source} stays.`, items: [] }] };
+    const sentences = [
+      'Each message in which nixie sent it goes too.',
+      ...(madeWith === null ? [] : [`${source} stays.`]),
+    ];
+
+    return { lines: sentences.map((sentence) => ({ sentence, items: [] })) };
   }
 
   // The run is known, so a list that fails still leaves the right forget, and says so.
@@ -90,7 +91,10 @@ async function describeMessageFiles(
   const kept = others.filter((file) => file.madeWith?.type !== CODE_RUN_SUBJECT_TYPE);
 
   const lines = [
-    buildLine('The files it brought go too:', brought),
+    buildLine(
+      'The files it brought go too, with each message in which nixie sent one of them:',
+      brought,
+    ),
     buildLine(
       'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
       written,

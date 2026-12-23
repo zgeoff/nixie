@@ -34,9 +34,9 @@ are there. An approval that leaves them closed is still refused when they change
 
 The first answer to commit counts, and any later one hears what became of the action. The page
 answers several routine cards with one `kernel.answer` for each, so a stale card holds back no
-other. The kernel doesn't know which cards are routine. The rules put the tap that an answer takes
-in the ruling's `detail`, and the page reads it there, because another distribution may judge that
-differently.
+other. The kernel doesn't know which cards are routine, because another distribution may judge that
+differently. The rules put the tap that an answer takes in the ruling's `detail`, and the page reads
+it there.
 
 An approval, and an answer that sends something again, carry the impact of the action they let run,
 so the rules ask the same tap for them as for the action. Every other answer lets nothing run and
@@ -51,13 +51,13 @@ takes back its claim. The card stays open, and no edits are kept.
 
 The edits live in the event that holds the edited input, and the kernel adds them to a result as
 somebody reads it. No result keeps a copy, so a forget of the input takes the edits everywhere. The
-exception is a result that quotes another one, such as the answer's own or a late notice. It copies
-the action, and so does the input of the answer, so both go with it. A forget during `prepare` cuts
-the action off.
+exception is a result that quotes another one, such as the answer's own or a late notice. That
+result and the answer's input are both recorded as copies of the action, so a forget of the action
+takes them too. A forget during `prepare` cuts the action off.
 
 `apply` reads every edit with its words, and a result names a private edit by its label alone. An
-operation can mark its whole result private, and a denial or a failure can't say whether this one
-was, so the edits beside such an end are given by label too.
+operation can mark its whole result private. A denial or a failure of such an operation can't say
+whether this result was private, so it names every edit by its label alone.
 
 ## Private words
 
@@ -72,12 +72,12 @@ with a private line can quote the line, so the reason it gives is private too.
 The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
 them. Each opening is one event, so a feature can tell the assistant when the user last read
 something the assistant kept private. A forgotten action has no words to open, so nothing is noted.
-Only the user's own client may open them. Private words are a courtesy to the assistant, and guard
-nothing from someone at the user's unlocked browser.
+Only the user's own client may open private words. Marking a line private doesn't guard it from
+someone at the user's unlocked browser.
 
-The rules never judge private words. When an operation names the arguments that hold content, an
-edit of a private line has to start at one of them, or the card fails to draw. An operation that
-names none already keeps its whole input from the rules.
+The rules never judge private words. When an operation names the arguments that hold content, each
+editable private line has to take its edit inside one of them, or the card fails to draw. An
+operation that names none keeps its whole input from the rules.
 
 An answer that edits a private line holds the new words in its own input, so `kernel.answer` marks
 that input private.
@@ -106,8 +106,8 @@ since the backup. nixie asks again.
 
 ## Cards that wait
 
-A feature asks which cards wait by the work they came from, or by a subject of its own that they
-would use. It can't ask about another feature's subjects.
+A feature asks which cards wait by the work they came from, or by one of its own subjects that the
+waiting actions would use. It can't ask about another feature's subjects.
 
 The kernel gives the distribution every open question, with the time a put-off card returns. No
 event marks that return, so whatever tells the user of cards looks again at the earliest of those

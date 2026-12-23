@@ -62,7 +62,7 @@ interface WebModule {
   // Each operation that posts what you write on one of this module's pages.
   sends?: readonly MessageSend[];
 
-  // This module's own forget of a subject whose type its subjects.types names. Left out, the page
+  // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
   forgets?: (subject: SubjectRef) => ForgetCall;
 
@@ -202,12 +202,11 @@ type UnsentState =
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the owner's
   `forgets`, or else `kernel.forget`.
-- What else a forget takes is a line of the confirmation before it. The page offers nothing more
-  after it.
-- The files module owns a file, so it answers for one that a code run wrote. It names the run's
-  other files, and gives `code.forget` as the action.
+- The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
+- The files module owns every file, so it answers for a file that a code run wrote. It names the
+  code run's other files, and gives `code.forget` as the action.
 - A message that sent a file of a code run is forgotten alone. The confirmation says that the file
-  stays, and where to forget it with its run.
+  stays, and where to forget it with its code run.
 
 ### A press
 

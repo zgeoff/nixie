@@ -157,7 +157,7 @@ describeForget: async (subject, read) => ({ // null when no note links to it
   lines: [{ sentence: '2 notes link to it, and stay:', items: ['Seed order', 'a private note'] }],
 }),
 // Forgetting a note runs the notebook's own operation, so the conversation hears of it.
-forgets: { operation: 'notebook.forget', toInput: (note) => ({ noteID: note.id }) },
+forgets: (note) => ({ operation: 'notebook.forget', input: { noteID: note.id } }),
 ```
 
 ## Prompt words

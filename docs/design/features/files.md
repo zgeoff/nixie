@@ -53,9 +53,9 @@ nowhere.
 
 ## Forgetting from the page
 
-Forgetting a code run takes its files, and forgetting a file alone leaves the run. So the page asks
-each module what the forget takes, and says it first. The files module owns a file, so it alone can
-name another action:
+Forgetting a code run takes its files, and forgetting a file alone leaves the run. Before a forget,
+the page asks each module what the forget takes, and shows the answers. The files module owns every
+file, so only that module can name another action to run in place of a forget of the file alone:
 
 ```ts
 // The files feature's web module, asked about the file.
@@ -66,8 +66,10 @@ await describeForget({ type: 'files.file', id: 'fle_8d1c' }, read);
 //     forget: { operation: 'code.forget', input: { run: 'run_22af' } } }
 ```
 
-- An upload is forgotten alone, and its message stays.
-- When something else made the file, the page forgets the file alone and says that the rest stays.
+- An upload is forgotten with each message in which nixie sent it, and the message that brought it
+  stays.
+- When the file came from anything but an upload or a code run, the page forgets the file alone and
+  says that what it came from stays.
 - A file that a message or a note still names shows there as forgotten.
 - When a file is forgotten while the page opens it, the page says "The file is gone."
 - When nixie restarts before it answers, the page sends the same press again, and the code run is

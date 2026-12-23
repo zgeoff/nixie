@@ -86,11 +86,30 @@ test.each([
 
   const described = await ctx.describe('files.file', 'file-0');
 
-  expect(described).toStrictEqual({ lines: [{ sentence, items: [] }] });
+  expect(described).toStrictEqual({
+    lines: [
+      { sentence: 'Each message in which nixie sent it goes too.', items: [] },
+      { sentence, items: [] },
+    ],
+  });
+});
+
+test('it says that the messages which sent a file go with it, when nothing says where it came from', async () => {
+  const ctx = setupTest([{ name: 'fence.png', madeWith: null }], null);
+
+  const described = await ctx.describe('files.file', 'file-0');
+
+  expect(described).toStrictEqual({
+    lines: [{ sentence: 'Each message in which nixie sent it goes too.', items: [] }],
+  });
 });
 
 test.each([
-  ['threads.message', 'msg-1', 'The files it brought go too:'],
+  [
+    'threads.message',
+    'msg-1',
+    'The files it brought go too, with each message in which nixie sent one of them:',
+  ],
   [
     'code.run',
     'run-1',

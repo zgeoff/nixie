@@ -106,8 +106,8 @@ output: z.object({
 The model sees at most 4 of the pictures, and reads the ID of every file. Inside a script the same
 result is data, and `nixie.scripts.show` puts a picture in front of the model.
 
-The [files page](files.md#forgetting-from-the-page) says that a code run wrote a file, and forgets
-the whole of what the program made with it.
+The [files page](files.md#forgetting-from-the-page) says when a code run wrote a file. When you
+forget the file there, everything else the program made goes with it.
 
 ## A program over a note, interrupted
 

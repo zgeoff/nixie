@@ -10,7 +10,7 @@ import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { ActionResult } from '../types.ts';
+import type { ActionResult, Edit } from '../types.ts';
 import { runTestThread } from './test-utils/run-test-thread.ts';
 import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
@@ -55,7 +55,10 @@ async function setupTest() {
 
       const name = read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
 
-      return { sentence: `Label ${name} as ${input.label}.`, fields: [] };
+      return {
+        sentence: `Label ${name} as ${input.label}.`,
+        fields: [{ label: 'Label', value: input.label, edit: { path: ['label'], kind: 'text' } }],
+      };
     },
     apply: (_tx, input) => Promise.resolve(done({ label: input.label })),
   });
@@ -311,6 +314,7 @@ async function setupTest() {
 
   // Once set, the rules deny a prune's later checks, such as the commit of its approval.
   const pruning = { isDenied: false };
+  const labelling = { isDenied: false, looks: 0 };
 
   const testHost = await startTestHost({
     features: [garden],
@@ -322,6 +326,14 @@ async function setupTest() {
           kind: 'ask',
           reason: { text: 'ask before planting', credits: [] },
         });
+      }
+
+      if (labelling.isDenied && input.operation === 'garden.label') {
+        labelling.looks += 1;
+
+        if (labelling.looks > 1) {
+          return Promise.resolve({ kind: 'deny', reason: { text: 'no labels', credits: [] } });
+        }
       }
 
       if (pruning.isDenied && input.operation === 'garden.prune') {
@@ -470,7 +482,7 @@ async function setupTest() {
         seenDescriptionVersion: question.description.version,
       });
     },
-    approveLabel: async () => {
+    approveLabel: async (edits: readonly Edit[] = []) => {
       const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
 
       invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
@@ -483,6 +495,7 @@ async function setupTest() {
         questionID: question.id,
         choice: 'approve',
         seenDescriptionVersion: question.description.version,
+        edits,
       });
     },
     readSummaries: async (operation: string) => {
@@ -496,6 +509,23 @@ async function setupTest() {
     },
     openGate: () => {
       tending.gate.resolve(undefined);
+    },
+
+    // Denies a label at the commit of its approval, once the rules let the approval through.
+    denyLabelAtCommit: () => {
+      labelling.isDenied = true;
+    },
+    readWords: async () => {
+      const kinds = [
+        'kernel.action-started',
+        'kernel.action-edited',
+        'kernel.action-described',
+        'kernel.action-settled',
+      ];
+
+      const kept = await Promise.all(kinds.map((kind) => testHost.readKindPayloads(kind)));
+
+      return JSON.stringify(kept);
     },
     denyPruning: () => {
       pruning.isDenied = true;
@@ -1102,7 +1132,7 @@ test('#forget erases a held action and the words it keeps, and withdraws its car
         actorID: 'owner',
         cause: [],
         choices: [
-          { choice: 'approve', label: 'Approve' },
+          { choice: 'approve', label: 'Approve', takesEdits: true },
           { choice: 'reject', label: 'Reject' },
           { choice: 'later', label: 'Ask me later' },
         ],
@@ -1583,6 +1613,28 @@ test('#forget erases the copy of an erased result that the answer which approved
   const settled = await ctx.readSettledPayload(answered);
 
   expect(settled).toStrictEqual({ kind: 'erased', erasedAtMs: 0, why: 'forget' });
+});
+
+test('#forget erases what the user changed on a card drawn from the subject, though its action was denied', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.askToLabel(planted.eventID);
+
+  ctx.denyLabelAtCommit();
+
+  await ctx.approveLabel([{ path: ['label'], value: 'larkspur' }]);
+
+  const before = await ctx.readWords();
+
+  await ctx.forget(planted.subject.id);
+
+  const after = await ctx.readWords();
+
+  expect({
+    before: before.includes('larkspur'),
+    after: after.includes('larkspur'),
+  }).toStrictEqual({ before: true, after: false });
 });
 
 test('#forget keeps the result of an action that an erased one caused and that never read it', async () => {
