@@ -10,7 +10,7 @@ import type {
   KernelWriteTx,
   StoredInput,
 } from '../kernel-parts.ts';
-import type { Answer, AnswerResult, Issue } from '../types.ts';
+import type { Answer, AnswerResult, Hold, Issue } from '../types.ts';
 import {
   buildAnswerSnapshot,
   claimQuestion,
@@ -42,7 +42,16 @@ export async function answerQuestion(
 
     return row === undefined
       ? undefined
-      : { row, reading: await readAnswerFacts(ktx, area.parts, row, heldAtMs) };
+      : {
+          row,
+          reading: await readAnswerFacts(ktx, area.parts, row, heldAtMs),
+          heldBy:
+            row.send_id === null
+              ? []
+              : await area
+                  .parts()
+                  .sends.readAnswerHolds(ktx, QUESTION_SCHEMAS.sendID.parse(row.send_id)),
+        };
   });
 
   if (before === undefined) {
@@ -65,6 +74,11 @@ export async function answerQuestion(
     return { kind: 'invalid-edit', issues: given.issues };
   }
 
+  // Whether a send happened changes nothing until its work goes on. The question stays open.
+  if (step.kind === 'unknown-send' && before.heldBy.length > 0) {
+    return writeHeld(area, answerer, answer, { by: before.heldBy, heldAtMs });
+  }
+
   if (step.kind !== 'approve-action') {
     const value = given?.value ?? null;
 
@@ -76,7 +90,12 @@ export async function answerQuestion(
         heldAtMs,
       });
 
-      return runClaim(ktx, area.parts, claimed, { answerer, given: value, note: answer.note });
+      return runClaim(ktx, area.parts, claimed, {
+        answerer,
+        given: value,
+        note: answer.note,
+        heldAtMs,
+      });
     });
   }
 
@@ -117,10 +136,7 @@ export async function answerQuestion(
   });
 
   if (resumed.kind === 'held') {
-    // Given again for a held answer, it stays as it was first given.
-    return heldAtMs === null
-      ? area.context.write((ktx) => writeHeldAnswer(ktx, answerer, answer, resumed.by))
-      : { kind: 'held', by: resumed.by };
+    return writeHeld(area, answerer, answer, { by: resumed.by, heldAtMs });
   }
 
   if (resumed.kind === 'closed') {
@@ -156,10 +172,28 @@ function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | nu
   return { kind: 'given', value };
 }
 
+interface Held {
+  readonly by: readonly Hold[];
+  readonly heldAtMs: number | null;
+}
+
+// Given again for a held answer, it stays as it was first given.
+function writeHeld(
+  area: AnswerArea,
+  answerer: Answerer,
+  answer: Answer,
+  held: Held,
+): Promise<AnswerResult> {
+  return held.heldAtMs === null
+    ? area.context.write((ktx) => writeHeldAnswer(ktx, answerer, answer, held.by))
+    : Promise.resolve({ kind: 'held', by: held.by });
+}
+
 interface GivenAnswer {
   readonly answerer: Answerer;
   readonly given: JsonObject | null;
   readonly note: string | undefined;
+  readonly heldAtMs: number | null;
 }
 
 async function runClaim(
@@ -206,14 +240,14 @@ async function runClaim(
       await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: attempt.choice,
         given: answered.given,
-        atMs: ktx.nowMs,
+        atMs: answered.heldAtMs ?? ktx.nowMs,
       });
     })
     .with({ kind: 'unknown-send' }, async (unknown) => {
       await parts().sends.onUnknownAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: unknown.choice,
         by: answered.answerer.actor,
-        atMs: ktx.nowMs,
+        atMs: answered.heldAtMs ?? ktx.nowMs,
       });
     })
     .with({ kind: 'approve-action' }, () => {

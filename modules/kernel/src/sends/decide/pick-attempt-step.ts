@@ -1,28 +1,33 @@
 import { match } from 'ts-pattern';
 import type { DescriptionField } from '../../types.ts';
-import { retryDelaysMs } from '../constants.ts';
 import type { AttemptResult, UnknownReason } from '../types.ts';
+import { pickLookAt } from './pick-look-at.ts';
+import { pickNextTryAt } from './pick-next-try-at.ts';
 
 export type AttemptStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent }
-  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'failed'; readonly reason: string; readonly mayHaveGone: boolean }
   | { readonly kind: 'retry'; readonly atMs: number }
   | {
       readonly kind: 'ask';
       readonly sentence: string;
       readonly fields: readonly DescriptionField[];
+      readonly mayHaveChanged: boolean;
     }
-  | { readonly kind: 'unknown'; readonly reason: string }
+  | { readonly kind: 'working'; readonly lookAtMs: number }
+  | { readonly kind: 'unknown' }
 
-  // The tries ran out, and an earlier attempt may have gone out.
-  | { readonly kind: 'ask-unknown'; readonly reason: UnknownReason };
+  // A refusal ended the send, and an earlier attempt may have gone.
+  | { readonly kind: 'give-up'; readonly reason: UnknownReason; readonly words: string };
 
 export interface AttemptFacts {
-  // the attempts that count toward the retry schedule, this one included
-  readonly attempt: number;
+  // the attempts that count toward the tries, this one included
+  readonly attempts: number;
+  readonly tries: number;
+  readonly hasProbe: boolean;
 
-  // every earlier attempt was refused or asked the user, so none of them went out
-  readonly hasOnlyEarlierRefusals: boolean;
+  // an earlier attempt was neither refused nor proven missing
+  readonly mayHaveGone: boolean;
   readonly nowMs: number;
 }
 
@@ -36,34 +41,42 @@ export function pickAttemptStep<Sent>(
       kind: 'ask',
       sentence: held.sentence,
       fields: held.fields,
+      mayHaveChanged: held.mayHaveChanged,
     }))
-    .with({ kind: 'unknown' }, (unknown) => ({ kind: 'unknown', reason: unknown.reason }))
-    .with({ kind: 'refused', canClear: false }, (refused) => ({
+    .with({ kind: 'unknown' }, () => ({ kind: 'unknown' }))
+    .with({ kind: 'working' }, (working) =>
+      facts.hasProbe
+        ? { kind: 'working', lookAtMs: pickLookAt(working.lookAtMs, facts.nowMs) }
+        : { kind: 'unknown' },
+    )
+    .with({ kind: 'refused', mayHaveChanged: true }, (refused) => ({
       kind: 'failed',
       reason: refused.reason,
+      mayHaveGone: true,
     }))
+    .with({ kind: 'refused', canClear: false }, (refused) =>
+      facts.mayHaveGone
+        ? { kind: 'give-up', reason: 'refused', words: refused.reason }
+        : { kind: 'failed', reason: refused.reason, mayHaveGone: false },
+    )
     .with({ kind: 'refused', canClear: true }, (refused) => {
-      const delayMs = retryDelaysMs[facts.attempt - 1];
+      if (facts.attempts >= facts.tries) {
+        const words = `it kept failing and ran out of retries: ${refused.reason}`;
 
-      // When every try was turned down, nothing went out, so the send fails as v1's did.
-      if (delayMs === undefined) {
-        return facts.hasOnlyEarlierRefusals
-          ? { kind: 'failed', reason: `it kept failing and ran out of retries: ${refused.reason}` }
-          : { kind: 'ask-unknown', reason: 'retries-exhausted' };
+        return facts.mayHaveGone
+          ? { kind: 'give-up', reason: 'retries-exhausted', words }
+          : { kind: 'failed', reason: words, mayHaveGone: false };
       }
 
-      // A service's hint can be NaN or Infinity, such as an HTTP-date Retry-After read as a number.
-      const hintMs =
-        refused.retryAfterMs !== null && Number.isFinite(refused.retryAfterMs)
-          ? refused.retryAfterMs
-          : 0;
+      const nextAtMs = pickNextTryAt(facts.nowMs, facts.attempts);
 
-      const hintedAtMs = Math.ceil(facts.nowMs + Math.max(delayMs, hintMs));
+      // A service's hint can be NaN or Infinity, such as an HTTP-date Retry-After read as a number,
+      // and one so large that the time is no safe integer would fail the event's schema.
+      const hintedAtMs = Math.ceil(facts.nowMs + (refused.retryAfterMs ?? 0));
 
-      // A hint so large the time is no longer a safe integer would fail the event's schema.
       return {
         kind: 'retry',
-        atMs: Number.isSafeInteger(hintedAtMs) ? hintedAtMs : facts.nowMs + delayMs,
+        atMs: Number.isSafeInteger(hintedAtMs) ? Math.max(nextAtMs, hintedAtMs) : nextAtMs,
       };
     })
     .exhaustive();

@@ -80,7 +80,7 @@
     "comparison": "rig unit migration/v1-comparison/src/test-utils/run-v2-conversation.test.ts",
     "comparison:record-v1": "bun migration/v1-comparison/src/recording/run-v1-recording.ts",
     "contract:operations": "bun apps/nixie/src/operation-types/run-operation-types.ts && oxfmt libs/contract/src/generated/operations.ts",
-    "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && bun apps/nixie/src/host/test-utils/run-host-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json apps/nixie/src/host/host-contract-snapshot.json",
+    "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && bun libs/contract/src/test-utils/run-host-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json libs/contract/src/host/host-contract-snapshot.json",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",

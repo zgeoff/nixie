@@ -154,7 +154,7 @@ async function runUntilStopped(
 // runner's network, so the runner reaches the container's loopback; it keeps every other hardening.
 async function runServedCheck(image: string, args: readonly string[]): Promise<ServedObservations> {
   const port = readFreePort();
-  const url = `http://127.0.0.1:${String(port)}`;
+  const url = `http://localhost:${String(port)}`;
   const connection: CheckConnection = { url, clientName: 'image-check', fetch };
 
   const onHostNetwork = [

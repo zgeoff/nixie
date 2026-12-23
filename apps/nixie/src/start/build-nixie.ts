@@ -126,6 +126,7 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     capabilities: built.capabilities,
     policy: built.ruling.policy,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
+    whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
     scrubText: built.vault.scrubText,

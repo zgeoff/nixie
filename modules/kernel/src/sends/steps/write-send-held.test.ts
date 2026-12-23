@@ -257,7 +257,12 @@ test.each(['restart', 'crash'] as const)(
 
     const restarted = await ctx[end]([ctx.buildCourier()]);
 
+    // The probe finds the cut attempt missing, and the next one waits as after a refusal.
     restarted.clock.advance(300_000);
+
+    await waitForQuiet();
+
+    restarted.clock.advance(30_000);
 
     await waitForQuiet();
 
@@ -418,69 +423,40 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
   });
 });
 
-test('it keeps the mail unknown, and asks again whether it went out, when a forget withdrew the question', async () => {
+test('it closes the question whether the mail went out, and says that it may have, when you forget the mail', async () => {
   const ctx = await setupTest();
 
-  ctx.mailbox.deliver = (request) =>
-    request.attempt === 1 ? Promise.reject(new Error('socket hang up')) : ctx.refuseBusy();
+  ctx.mailbox.deliver = () => Promise.reject(new Error('socket hang up'));
+  ctx.mailbox.look = () => Promise.resolve({ kind: 'unknown' });
 
   const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
 
   invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
 
-  await waitFor(async () => {
-    ctx.clock.advance(1_800_000);
+  await waitForQuiet();
 
-    await ctx.runWorker('kernel.due');
+  ctx.clock.advance(300_000);
 
-    const asked = await ctx.readOpenQuestions();
+  await waitForQuiet();
 
-    expect(asked.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
-  });
+  const asked = await ctx.readOpenQuestions();
 
   await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: mailed.actionID } });
 
-  const reasked = await ctx.readOpenQuestions();
-
-  await ctx.you.act('kernel.forget', { subject: { type: 'courier.note', id: 'run-9' } });
-
   const questions = await ctx.readOpenQuestions();
-  const send = await ctx.readSend();
+  const outcome = await ctx.owner.act('kernel.activity', {});
 
-  expect(questions.map((question) => question.id)).toStrictEqual(
-    reasked.map((question) => question.id),
-  );
+  invariant(outcome.kind === 'done', `the activity read ended ${outcome.kind}`);
 
   expect({
-    state: send.state,
-    questions: questions.map((question) => [question.reason.kind, question.description.kind]),
-  }).toStrictEqual({ state: 'unknown', questions: [['unknown-send', 'failed']] });
-});
-
-test('it asks whether the mail went out, and never says nothing went out, when an earlier attempt may have gone out before five refusals', async () => {
-  const ctx = await setupTest();
-
-  ctx.mailbox.deliver = (request) =>
-    request.attempt === 1 ? Promise.reject(new Error('socket hang up')) : ctx.refuseBusy();
-
-  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-
-  await waitFor(async () => {
-    ctx.clock.advance(1_800_000);
-
-    await ctx.runWorker('kernel.due');
-
-    const waiting = await ctx.readSend();
-
-    expect({ requests: ctx.mailbox.requests.length, state: waiting.state }).toStrictEqual({
-      requests: 5,
-      state: 'unknown',
-    });
+    asked: asked.map((question) => question.reason.kind),
+    questions,
+    sends: outcome.value.records.flatMap((record) => record.sends),
+  }).toStrictEqual({
+    asked: ['unknown-send'],
+    questions: [],
+    sends: [{ sendID: mailed.sendID, outcome: 'abandoned', mayHaveGone: true, sources: [] }],
   });
-
-  const questions = await ctx.readOpenQuestions();
-
-  expect(questions.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
 });
 
 test('it fails the mail after five refusals, never counting a question the service asked you as a try', async () => {
