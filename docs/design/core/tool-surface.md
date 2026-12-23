@@ -375,7 +375,7 @@ compaction later opens with the new form.
 - **The distribution says what starts loaded.** Turned down: a flag on the operation, because one
   feature can't see the others.
 - **A feature's operation declares its tool's name, and the distribution words the kernel's.** The
-  kernel knows no proposal, conversation or task, so its words can't name one.
+  kernel knows no conversation or task, so its words can't name one.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
   [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
   that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
