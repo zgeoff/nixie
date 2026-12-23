@@ -9,7 +9,7 @@ interface LoopWake extends NextWake {
   readonly isWaiting?: boolean;
 }
 
-export interface LoopSignals {
+interface LoopSignals {
   // Aborts when the host begins to stop. The round goes on, and takes no more work.
   readonly closing: AbortSignal;
 
