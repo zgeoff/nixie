@@ -64,7 +64,13 @@ test.each([
 
   const input = buildMockPolicyInput({
     actor: { id: 'owner', label: 'you' },
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
     presence: evidence === null ? null : { transport: 'push', evidence },
   });
 
@@ -76,7 +82,13 @@ test('it refuses your own untapped widening in a way that a tap may lift, naming
 
   const input = buildMockPolicyInput({
     actor: { id: 'owner', label: 'you' },
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   expect(ctx.pick({ input })).toStrictEqual({
@@ -113,7 +125,13 @@ test.each(['reject', 'later', 'happened', 'drop'])(
       operation: 'kernel.answer',
       effects: ['kernel.answer'],
       input: { choice },
-      impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+      impact: {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        contacts: [],
+        widensAccess: true,
+      },
     });
 
     expect(ctx.pick({ input }, { tapLevels: { 'kernel.answer': 'fresh' } })).toStrictEqual({
@@ -129,7 +147,13 @@ test('it asks no tap of a later attempt of your own action, which carries none',
   const input = buildMockPolicyInput({
     actor: { id: 'owner', label: 'you' },
     check: buildMockAttemptCheck(null),
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   expect(ctx.pick({ input }).kind).toBe('allow');
@@ -140,7 +164,13 @@ test('it asks about an action of the assistant that widens access, whatever the 
   const allow = buildMockStoredRule({ name: 'all', ruling: 'allow' });
 
   const input = buildMockPolicyInput({
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   expect(
@@ -164,7 +194,13 @@ test('it leaves a widening of the assistant to the rules when the config says so
   const allow = buildMockStoredRule({ name: 'all', ruling: 'allow' });
 
   const input = buildMockPolicyInput({
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   const ruling = ctx.pick(
@@ -341,7 +377,13 @@ test('it carries a failed condition when a widening asks whatever the rules say'
 
   const ruling = ctx.pick({
     input: buildMockPolicyInput({
-      impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+      impact: {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        contacts: [],
+        widensAccess: true,
+      },
     }),
     ruleRuling: () => ({
       kind: 'ask',
@@ -383,7 +425,13 @@ test.each([
       ...buildMockAnswerCheck({ id: answererID, label: answererID }),
       presence: evidence === null ? null : { transport: 'push', evidence },
     },
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   expect(ctx.pick({ input }).kind).toBe(kind);
@@ -430,7 +478,13 @@ test('it refuses a widening of the assistant that a deny rule matches, before as
   const deny = buildMockStoredRule({ name: 'no sharing', ruling: 'deny' }, { version: 2 });
 
   const input = buildMockPolicyInput({
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   expect(
@@ -511,7 +565,13 @@ test.each([
   const input = buildMockPolicyInput({
     actor: { id: row.actorID, label: row.actorID },
     operation: row.operation,
-    impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [],
+      contacts: [],
+      widensAccess: true,
+    },
   });
 
   const ruling = ctx.pick(

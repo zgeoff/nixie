@@ -16,10 +16,10 @@ import { collectStarts } from '../decide/collect-starts.ts';
 import type { LaneUse } from '../decide/collect-starts.ts';
 import { pickNextTryAt } from '../decide/pick-next-try-at.ts';
 import { isSendAway } from '../is-send-away.ts';
-import { resolveLane } from '../resolve-lane.ts';
 import { resolveStartBefore } from '../resolve-start-before.ts';
 import { SendFaultError } from '../send-fault-error.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
+import { readSendLane } from '../steps/read-send-lane.ts';
 import { readSendRow } from '../steps/read-send-row.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
@@ -78,7 +78,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const backoffUntilMs = new Map<string, number>();
 
   // The lane of each open send, and the time after which it may not start. Its intent never changes,
-  // so each is worked out once, and again after an attempt or an answer for a time.
+  // so each is worked out once: a lane again after a check of the rules, and a time after an answer.
   const lanes = new Map<string, LaneUse>();
   const startLimits = new Map<string, StartLimit>();
 
@@ -152,7 +152,8 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    // The rules were checked, so the send no longer waits for them, however long its attempt takes.
+    // The check may have found another service, and the send waits for the rules no longer.
+    lanes.delete(sendID);
     deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
 
     if (claim === null) {
@@ -363,8 +364,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     running.set(row.send_id, { lane, done: runOne(row, step) });
   };
 
-  // What the worker needs of each send that goes on: whether something holds it, its lane once it may
-  // go, and the time after which it may not start.
+  // What the worker needs of each send that goes on.
   const readOpenSends = (): Promise<readonly OpenSend[]> =>
     deps.context.read(async (ktx) => {
       const rows = await readOpenRows(ktx);
@@ -403,12 +403,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return known;
     }
 
-    const intent =
-      send?.lane === undefined ? null : await readSendIntent(ktx.tx, deps.context.log, row, send);
-
-    const feature = row.operation.slice(0, row.operation.indexOf('.'));
-    const readable = intent?.kind === 'present' ? intent : null;
-    const lane = resolveLane(send, feature, readable);
+    const lane = await readSendLane(ktx, deps, row, send);
 
     // An operation that is away may name a lane once it is back.
     if (send !== undefined) {

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { RuledPlace } from '../types.ts';
 import { buildAlwaysAllowRule } from './build-always-allow-rule.ts';
 
 test('it pins each argument the operation does not mark as free text, and the places reached', () => {
@@ -10,6 +11,7 @@ test('it pins each argument the operation does not mark as free text, and the pl
       input: { to: 'sam@school.example', urgent: false, body: 'See you at 3.' },
       contentArgs: new Set(['body']),
       isBrought: false,
+      contacts: [],
       destinations: [{ kind: 'email', id: 'sam@school.example' }],
       uses: [],
     }),
@@ -38,6 +40,7 @@ test('it leaves a free-text argument unpinned even when it holds a list', () => 
       input: { title: 'groceries', lines: ['eggs', 'milk'] },
       contentArgs: new Set(['lines']),
       isBrought: false,
+      contacts: [],
       destinations: [],
       uses: [],
     }),
@@ -63,6 +66,7 @@ test('it proposes no rule for an operation that marks no free text, rather than 
       input: { title: 'groceries' },
       contentArgs: 'unmarked',
       isBrought: false,
+      contacts: [],
       destinations: [],
       uses: [],
     }),
@@ -82,6 +86,7 @@ test('it proposes a rule that names only the effect of an operation a connected 
       input: { bed: 'north', depth: 3 },
       contentArgs: 'unmarked',
       isBrought: true,
+      contacts: [],
       destinations: [],
       uses: [],
     }),
@@ -106,6 +111,7 @@ test('it pins each thing the action used by its type and short ID, and the price
       input: { page: 'wpg3' },
       contentArgs: new Set(),
       isBrought: false,
+      contacts: [],
       destinations: [{ kind: 'host', id: 'seeds.example' }],
       uses: [
         { type: 'vault.card', id: 'crd2' },
@@ -154,6 +160,7 @@ test.each([
         input: {},
         contentArgs: new Set(),
         isBrought: false,
+        contacts: [],
         destinations: [],
         uses,
         ...(price === undefined ? {} : { price }),
@@ -192,9 +199,74 @@ test.each([
         input,
         contentArgs: new Set(),
         isBrought: false,
+        contacts: [],
         destinations,
         uses: [],
       }),
     ).toStrictEqual({ kind: 'none', reason });
   },
 );
+
+interface OfferedPlaces {
+  readonly title: string;
+  readonly destinations: readonly RuledPlace[];
+  readonly contacts: readonly RuledPlace[] | 'any';
+  readonly offered: unknown;
+}
+
+test.each<OfferedPlaces>([
+  {
+    title: 'the people alone, whatever it contacts',
+    destinations: [{ kind: 'address', id: 'robin@post.example' }],
+    contacts: [{ kind: 'host', id: 'api.post.example' }],
+    offered: [{ kind: 'address', in: ['robin@post.example'] }],
+  },
+  {
+    title: 'a site and the other site it contacts',
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+    contacts: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'host', id: 'pay.example' },
+    ],
+    offered: [{ kind: 'host', in: ['shop.example', 'pay.example'] }],
+  },
+  {
+    title: 'only the way it reaches a machine at home',
+    destinations: [{ kind: 'host', id: '192.168.1.20' }],
+    contacts: [{ kind: 'origin', id: 'http://192.168.1.20:11434', within: '192.168.1.20/32' }],
+    offered: [{ kind: 'origin', in: ['http://192.168.1.20:11434'], within: '192.168.1.20/32' }],
+  },
+])('it offers a rule that names $title', (row) => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'mail.send',
+      effects: ['mail.send'],
+      actorID: 'assistant',
+      input: {},
+      contentArgs: new Set(),
+      isBrought: false,
+      destinations: row.destinations,
+      contacts: row.contacts,
+      uses: [],
+    }),
+  ).toMatchObject({ kind: 'rule', body: { impact: { destinations: row.offered } } });
+});
+
+test('it offers no rule for an action that can contact any site', () => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'web.browse',
+      effects: ['web.browse'],
+      actorID: 'assistant',
+      input: {},
+      contentArgs: new Set(),
+      isBrought: false,
+      destinations: [],
+      contacts: 'any',
+      uses: [],
+    }),
+  ).toStrictEqual({
+    kind: 'none',
+    reason: 'it can contact any site, so a rule has no place to hold it to',
+  });
+});

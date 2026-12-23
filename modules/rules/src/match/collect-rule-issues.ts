@@ -1,3 +1,4 @@
+import { parseContact } from '@heynixie/kernel';
 import { checkCondition } from '../condition/check-condition.ts';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
@@ -46,6 +47,41 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
     ),
   );
 
+  const hosts = blocks.flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.filter((entry) => entry.kind === 'host').flatMap((entry) => entry.in ?? []);
+  });
+
+  // An IPv6 host is in brackets, which hold its colons.
+  issues.push(
+    ...[...new Set(hosts)]
+      .filter((host) => /[:/]/u.test(host.replace(/^\[.*\]$/u, '')))
+      .map(
+        (host) =>
+          `it names the host ${host}, and a host has no scheme, port or path, so that name matches no place`,
+      ),
+  );
+
+  const origins = blocks.flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.filter((entry) => entry.kind === 'origin').flatMap((entry) => entry.in ?? []);
+  });
+
+  issues.push(
+    ...[...new Set(origins)]
+      .filter((origin) => !isOriginName(origin))
+      .map(
+        (origin) =>
+          `it names the origin ${origin}, and an origin is a scheme, a host and a port, such as http://192.168.1.20:11434, so that name matches no site that nixie can contact`,
+      ),
+  );
+
   if (body.condition !== undefined) {
     const checked = checkCondition({ cel: body.condition, note: body.note });
 
@@ -68,4 +104,11 @@ function collectUnknownCauses(
   ]);
 
   return [...new Set(named)].filter((type) => !causeTypes.has(type));
+}
+
+function isOriginName(name: string): boolean {
+  return (
+    PLACE_LIST_NAME.test(name) ||
+    (name.includes('*') ? /^https?:\/\/[^/\s]+$/u.test(name) : parseContact(name).kind === 'parsed')
+  );
 }

@@ -222,7 +222,7 @@ async function runNew(
   if (judged.ruling.kind !== 'allow') {
     return writeActionOrStop(deps, {
       ...action,
-      before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared: null },
+      before: { ...judged, prepared: null },
     });
   }
 
@@ -253,7 +253,7 @@ async function runNew(
   const result = await writeActionOrStop(deps, {
     ...action,
     claimed,
-    before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
+    before: { ...judged, prepared },
   });
 
   return readOutcomeOnce(deps, result, pickWaitMs(request, installed), signal);
