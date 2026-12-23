@@ -43,7 +43,7 @@ await act('computer.open', { url: 'https://shop.example/basket' });
 // → { view: 'vue_3k9a', url, title, text: '…', controls: [{ id: 'E12', role: 'button', name: 'Pay' }] }
 
 await act('computer.click', { view: 'vue_3k9a', control: 'E12' });
-// → { view: 'vue_3m2c', … }  or refused: { kind: 'view-changed' | 'tab-gone' | 'holds-a-card' | 'no-answer' | 'moving' }
+// → { view: 'vue_3m2c', … }  or refused: { kind: 'view-changed' | 'tab-gone' | 'holds-a-card' | 'no-answer' }
 
 await act('computer.hand-over', { reason: 'the shop asks for a check by your bank' });
 ```
@@ -104,7 +104,9 @@ const click = kit.operation({
         whenMoving: 'refuse',
       });
 
-      if (desktop === null) return { kind: 'moving' }; // nothing ran
+      // Nothing ran, so the same act goes again after 30 seconds, then on the schedule of sends.
+      if (desktop === null)
+        throw new SendRefusedError('the computer is moving', { canClear: true });
 
       // Throws SendRefusedError when nothing ran. A guest that goes silent ends as { kind: 'no-answer' }.
       const after = await runClick(desktop, intent, context.signal);
@@ -180,9 +182,11 @@ kit.worker({
 });
 ```
 
-- **During a move,** each act and read opens with `whenMoving: 'refuse'` and answers `moving`, so
-  the assistant reads that nothing happened and to try again in a few minutes. An act that waited
-  would pass its time limit, and nixie would ask you whether it happened.
+- **During a move,** each act and read opens with `whenMoving: 'refuse'`, and on `null` throws a
+  `SendRefusedError` that can clear. An approved act then goes by itself after the move. One that
+  waited in `open` would pass its time limit, and nixie would ask you whether it happened.
+- **The page that saw `moving`** opens the connection again every 2 seconds, also after a try that
+  failed. It stops when the desktop shows, or when nixie answers that it has no computer.
 - **A hand-back** is a send too. It reads the open pages and windows, and its `record` releases the
   hold and delivers `handedBack`, however the send ended. Open questions stay, and each act checks
   itself.

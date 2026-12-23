@@ -210,18 +210,19 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   it settles, the service carries over each key that has a sandbox on an older image, when its kind
   has a `carryOver`, with nobody waiting. A key with no sandbox gets none.
 - A carry-over starts only while the old sandbox sleeps, or a late write and the open pages would be
-  lost. Until it starts, each open shares the old sandbox and waits for nothing.
+  lost. Until it starts, each open shares the old sandbox and never waits for the move.
 - The new sandbox takes over only after the whole copy, and sleeps when nobody has it open.
 - Each command that a carry-over runs in either sandbox ends within 120 seconds. The whole copy has
   no limit, because a large disk takes minutes.
 - An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
-  once, decided in the key's own turn.
+  once. So the key's turn covers only the start of a carry-over and the switch to the new sandbox,
+  never the copy.
 - A carry-over that fails leaves the old sandbox in use. The service tries again once somebody has
   used the old sandbox and it sleeps again, and at the next start. An open never starts a copy, so a
   page that keeps asking doesn't either.
-- Once a `remove` commits, no carry-over starts for its key. The worker stops one under way by
-  refusing its next command, waits for it to settle, then destroys both sandboxes. It never waits
-  inside the transaction.
+- Once a `remove` commits, no carry-over starts for its key. The worker ends the running command of
+  one under way and refuses the next. It waits at most 120 seconds for the copy to settle, then
+  destroys both sandboxes, and the new one never takes over. It never waits inside the transaction.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
 - `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
@@ -308,6 +309,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   A retry works.
 - **A host that fails shows as ready for up to a minute.** Whoever opens a sandbox in that minute
   sees the failure first.
+- **After a failed carry-over, a live view left open keeps the old sandbox awake, so no copy is
+  tried until it closes.** The computer works on its old image meanwhile, and the log names the
+  failure.
 
 ## Builder decides
 
