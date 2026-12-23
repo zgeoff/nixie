@@ -414,6 +414,10 @@
       ]
     },
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "NOT_FOUND": {
         "status": null,
         "data": null
@@ -454,6 +458,10 @@
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "NOT_FOUND": {
         "status": null,
         "data": null
@@ -1038,6 +1046,10 @@
         "status": null,
         "data": null
       },
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -1118,6 +1130,10 @@
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -1153,6 +1169,10 @@
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "NOT_A_FILE": {
         "status": null,
         "data": null
@@ -2190,6 +2210,10 @@
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2271,6 +2295,10 @@
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2297,6 +2325,12 @@
           "sessionID": {
             "type": "string"
           },
+          "sessionKind": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": ["string", "null"]
+          },
           "actor": {
             "type": "object",
             "properties": {
@@ -2311,11 +2345,15 @@
             "additionalProperties": false
           }
         },
-        "required": ["sessionID", "actor"],
+        "required": ["sessionID", "sessionKind", "deviceName", "actor"],
         "additionalProperties": false
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2380,6 +2418,10 @@
         "status": null,
         "data": null
       },
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -2399,17 +2441,22 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "signedOutAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"]
+            }
           }
         },
-        "required": ["signedOutAtMs"],
+        "required": ["ended"],
         "additionalProperties": false
       }
     ],
     "errors": {
+      "FORBIDDEN": {
+        "status": null,
+        "data": null
+      },
       "STOPPED": {
         "status": null,
         "data": null

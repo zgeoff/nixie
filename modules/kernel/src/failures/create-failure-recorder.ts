@@ -1,4 +1,4 @@
-import type { StoppedProjection } from '../core-tier/types.ts';
+import type { MarkedProjection, StoppedProjection } from '../core-tier/types.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import type { ActionID, Clock, FailingWorker, Log, LogFields } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
@@ -15,6 +15,9 @@ export interface FailureRecorder {
 
   // Only changes memory, so a commit hook may call it. The index stays listed until a restart.
   readonly recordStopped: (stopped: StoppedProjection) => void;
+
+  // Only changes memory too. A start that rebuilds the projection whole lists it no more.
+  readonly recordMarked: (marked: MarkedProjection) => void;
 
   // The worker's work succeeded, or the send no longer waits. Each only changes memory too.
   readonly clearWorker: (worker: string) => void;
@@ -48,8 +51,8 @@ const RETRY_WRITE_MS = 30_000;
 const IDLE_MS = 60_000;
 
 // Holds what keeps failing in the background: the workers' rounds, the sends the rules can't be
-// checked for, and the indexes in memory that stopped. Only this process runs them, so memory is
-// enough, and a restart forgets it.
+// checked for, and the projections that stopped or need a rebuild. Only this process runs them, so
+// memory is enough, and a restart forgets it.
 export function createFailureRecorder(options: FailureRecorderOptions): FailureRecorder {
   const failures = new Map<string, FailingWorker>();
 
@@ -217,6 +220,17 @@ export function createFailureRecorder(options: FailureRecorderOptions): FailureR
         sinceMs: options.clock.now(),
         reason: stopped.reason,
         untilRestart: true,
+      });
+    },
+    recordMarked: (marked) => {
+      options.log('kernel.projection_marked', { projection: marked.name }, 'warn');
+
+      update(`projection ${marked.name}`, {
+        worker: marked.name,
+        times: 1,
+        sinceMs: options.clock.now(),
+        reason: marked.reason,
+        needsRebuild: true,
       });
     },
     clearWorker: (worker) => {

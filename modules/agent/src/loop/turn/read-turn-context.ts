@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
 import type { ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
+import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildFailedBlocks } from './build-failed-blocks.ts';
@@ -9,6 +10,7 @@ import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findFreshStart } from './find-fresh-start.ts';
 import { pickMarkIssue } from './pick-mark-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { pickWords } from './pick-words.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import type { ReadBlock, StepRun, TurnContext } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
@@ -57,12 +59,9 @@ async function readInputText(
 ): Promise<string> {
   const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
-  const texts = inputs.map((record) => {
-    const payload = opened.get(record.eventID);
-    const text = payload?.kind === 'present' ? payload.payload['text'] : undefined;
-
-    return typeof text === 'string' ? text : '';
-  });
+  const texts = inputs.map(
+    (record) => pickWords(LOOP_KINDS.input, opened.get(record.eventID))?.text ?? '',
+  );
 
   return texts.join('\n\n');
 }

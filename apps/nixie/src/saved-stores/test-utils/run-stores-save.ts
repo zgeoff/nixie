@@ -14,7 +14,7 @@ const report = match(step)
   .with({ kind: 'rewrite' }, () => 'wrote shapes.txt; no store is kept yet, so none was saved')
   .with(
     { kind: 'save' },
-    (saved) => `wrote shapes.txt and saved store ${saved.store}: ${saved.features.join(', ')}`,
+    (saved) => `wrote shapes.txt and saved store ${saved.store}: ${saved.parts.join(', ')}`,
   )
   .with({ kind: 'nothing' }, () => 'shapes.txt already holds every shape the story writes')
   .exhaustive();

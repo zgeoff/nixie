@@ -15,6 +15,7 @@ import { installNixieHost } from './install-nixie-host.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
+import { signInDevice } from './test-utils/sign-in-device.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { AddToNixie } from './test-utils/start-test-nixie.ts';
 
@@ -244,63 +245,59 @@ test('it signs a browser in with the code the host command issued', async () => 
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
-  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+  const tablet = await signInDevice(nixie, 'kitchen tablet');
+  const listed = await nixie.you.act('devices.list', {});
 
-  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
-
-  const result = await nixie.sessions.enrol({
-    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
-    code: issued.value.code,
-    deviceName: 'kitchen tablet',
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [{ sessionID: tablet.sessionID, sessionKind: 'app', deviceName: 'kitchen tablet' }],
   });
-
-  expect(result).toMatchObject({ kind: 'enrolled', token: expect.any(String) });
 });
 
 test('it checks a signed-in session as live, and an unknown token as refused, with nothing added to the log', async () => {
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
-  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+  const tablet = await signInDevice(nixie, 'kitchen tablet');
 
-  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
-
-  const enrolled = await nixie.sessions.enrol({
-    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
-    code: issued.value.code,
-    deviceName: 'kitchen tablet',
-  });
-
-  invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+  const sessions = nixie.signedIn.sessions;
 
   const headSeq = await nixie.host.readHeadSeq();
-  const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
-  const unknown = await nixie.sessions.check('unknown-token', { for: 'call' });
+  const checked = await sessions.check(tablet.token, { for: 'call' });
+  const unknown = await sessions.check('unknown-token', { for: 'call' });
   const headSeqAfter = await nixie.host.readHeadSeq();
 
   expect({ checked, unknown, headSeqAfter }).toStrictEqual({
-    checked: { kind: 'live', sessionID: enrolled.sessionID },
-    unknown: { kind: 'refused' },
+    checked: { kind: 'live', sessionID: tablet.sessionID, sessionKind: 'app' },
+    unknown: { kind: 'refused', sessionID: null },
     headSeqAfter: headSeq,
   });
 });
 
-test('it answers stopped to a check from the moment nixie begins to stop, and once it has stopped', async () => {
+test('it answers stopped to a check once nixie has stopped, so a browser keeps its session', async () => {
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
+  const tablet = await signInDevice(nixie, 'kitchen tablet');
 
-  const stopping = nixie.stop({ graceMs: 0 });
+  await nixie.stop({ graceMs: 0 });
 
-  const during = await nixie.sessions.check('any-token', { for: 'call' });
+  const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
 
-  await stopping;
+  expect(checked).toStrictEqual({ kind: 'stopped' });
+});
 
-  const after = await nixie.sessions.check('any-token', { for: 'call' });
+test('it signs every device out from the host, and asks nobody', async () => {
+  const ctx = setupTest();
 
-  expect({ during, after }).toStrictEqual({
-    during: { kind: 'stopped' },
-    after: { kind: 'stopped' },
+  const nixie = await ctx.startInstalled();
+  const tablet = await signInDevice(nixie, 'kitchen tablet');
+  const ended = await nixie.hostCommands.act('devices.sign-out-all', {});
+  const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
+
+  expect({ ended, checked }).toMatchObject({
+    ended: { kind: 'done', value: { ended: 1 } },
+    checked: { kind: 'refused', sessionID: tablet.sessionID },
   });
 });
 
@@ -368,24 +365,14 @@ test.each(['allow', 'ask', 'deny'] as const)(
     const ctx = setupTest();
 
     const nixie = await ctx.startInstalled();
-    const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
-
-    invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
-
-    const enrolled = await nixie.sessions.enrol({
-      clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
-      code: issued.value.code,
-      deviceName: 'kitchen tablet',
-    });
-
-    invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+    const tablet = await signInDevice(nixie, 'kitchen tablet');
 
     await nixie.you.act('rules.change', {
       kind: 'write',
       body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
     });
 
-    const checked = await nixie.sessions.check(enrolled.token, { for: 'call' });
+    const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
     const again = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     expect({ checked: checked.kind, again: again.kind }).toStrictEqual({

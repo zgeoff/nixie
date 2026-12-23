@@ -1,6 +1,7 @@
 import type { Migration, Projection } from '@heynixie/kernel';
-import { z } from 'zod';
 import type { SecretsTables } from '../stored/types.ts';
+import { parseChangedClear } from './parse-changed-clear.ts';
+import { parseRemovedClear } from './parse-removed-clear.ts';
 
 // What the provider made of the last request, in v1's words. not-attempted: it has no provider to
 // tell.
@@ -39,19 +40,13 @@ export const SITES_MIGRATION: Migration = {
   },
 };
 
-const named = z.object({ ref: z.string() });
-
-const removed = named.extend({
-  outcome: z.enum(['confirmed', 'refused', 'unknown', 'not-attempted']),
-});
-
 type Event = Parameters<Projection<ServiceTables>['apply']>[1];
 
 type Writer = Parameters<Projection<ServiceTables>['apply']>[0];
 
 export const SITES_PROJECTION: Projection<ServiceTables> = {
   name: 'sites',
-  version: 1,
+  version: 2,
   kinds: Object.values(SITES_KINDS),
   reset: async (db) => {
     await db.deleteFrom('secrets_sites').execute();
@@ -64,7 +59,7 @@ export const SITES_PROJECTION: Projection<ServiceTables> = {
       return;
     }
 
-    const removal = removed.parse(event.clear);
+    const removal = parseRemovedClear(event.kind, event.clear);
 
     await db.deleteFrom('secrets_sites').where('ref', '=', removal.ref).execute();
 
@@ -86,10 +81,10 @@ export const SITES_PROJECTION: Projection<ServiceTables> = {
 // Only a newer event moves the row, since a change forgets the one before it after writing its own.
 async function writeChanged(
   db: Writer,
-  event: Pick<Event, 'clear' | 'eventID' | 'subject' | 'seq'>,
+  event: Pick<Event, 'clear' | 'eventID' | 'kind' | 'subject' | 'seq'>,
 ): Promise<void> {
   const row = { event_id: event.eventID, subject_id: event.subject.id, seq: event.seq };
-  const ref = named.parse(event.clear).ref;
+  const ref = parseChangedClear(event.kind, event.clear).ref;
 
   const isRemoved = await db
     .selectFrom('secrets_removals')

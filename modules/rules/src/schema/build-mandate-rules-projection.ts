@@ -1,13 +1,13 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
-import { z } from 'zod';
 import { MANDATE_RULE_WRITTEN_KIND } from '../mandate/constants.ts';
+import { parseMandateRuleClear } from './parse-mandate-rule-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 
 // Reads only the envelope, so a forget leaves the mandate's state and end in place.
 export function buildMandateRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-mandate-rules',
-    version: 1,
+    version: 2,
     kinds: [MANDATE_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_mandate_rules').execute();
@@ -17,16 +17,10 @@ export function buildMandateRulesProjection(): Projection<RulesTables> {
   };
 }
 
-const writtenClear = z.object({
-  actionID: z.string(),
-  version: z.int().positive(),
-  expiresAtMs: z.int(),
-});
-
 type ProjectionDB = Parameters<Projection<RulesTables>['forget']>[0];
 
 async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> {
-  const clear = writtenClear.parse(event.clear);
+  const clear = parseMandateRuleClear(event.clear);
 
   await db
     .insertInto('rules_mandate_rules')

@@ -11,6 +11,9 @@ export interface GardenView {
   label: string;
   basis?: string;
 
+  // Declares that a bed must be ended, so nobody can forget one.
+  readonly isBedEnded?: true;
+
   // The actor each impact of a plant was given, in order.
   impactActors?: string[];
 }
@@ -20,7 +23,12 @@ export interface GardenView {
 export function buildTestGarden(view: GardenView) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: {
+      bed: {
+        shortIDPrefix: 'bed',
+        ...(view.isBedEnded === true ? { neverForgotten: true } : {}),
+      },
+    },
     migrations: [
       {
         name: 'create-beds',

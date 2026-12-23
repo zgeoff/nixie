@@ -1,6 +1,6 @@
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { ACTION_SETTLED, RESULT_EXPIRY_ACTOR } from './constants.ts';
+import { ACTION_SETTLED } from './constants.ts';
 import { parseActionPayload } from './parse-action-payload.ts';
 import type { ActDeps } from './types.ts';
 
@@ -45,12 +45,9 @@ export async function readActionResult(
   }
 
   if (read.kind === 'erased') {
-    // The log keeps who erased each event, and the result expiry erases as an actor of its own.
-    const erasers = await deps.context.log.readErasers(ktx.tx, [row.settled_event_id]);
+    const reason = read.why === 'expiry' ? EXPIRED_REASON : FORGOTTEN_REASON;
 
-    const isExpired = erasers.get(row.settled_event_id) === RESULT_EXPIRY_ACTOR.id;
-
-    return { kind: 'failed', actionID, reason: isExpired ? EXPIRED_REASON : FORGOTTEN_REASON };
+    return { kind: 'failed', actionID, reason };
   }
 
   return { kind: 'failed', actionID, reason: `the record of this action is ${read.kind}` };

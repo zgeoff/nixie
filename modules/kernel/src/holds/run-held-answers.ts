@@ -56,7 +56,7 @@ async function runHeldAnswer(
       { context, parts },
       { actor: given.actor, presence: given.presence, cause: given.cause ?? [] },
       { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
-      row.at_ms,
+      { kind: 'held', atMs: row.at_ms },
     );
 
     // The host is going down, or the work was held again meanwhile.

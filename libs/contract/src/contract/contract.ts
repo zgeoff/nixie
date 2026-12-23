@@ -1,6 +1,6 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
-import { open, signedIn } from './signed-in.ts';
+import { forbidden, open, signedIn } from './signed-in.ts';
 import { digestResult, wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
@@ -17,7 +17,18 @@ const clientActionIDReused = {
 const operationSchema = z.string().min(1).max(200);
 const presenceSchema = z.object({ evidence: z.json() });
 const sessionActorSchema = z.object({ id: z.string(), label: z.string() });
-const currentSessionSchema = z.object({ sessionID: z.string(), actor: sessionActorSchema });
+
+const currentSessionSchema = z.object({
+  sessionID: z.string(),
+  sessionKind: z.string(),
+
+  // null when the name can't be read.
+  deviceName: z.string().nullable(),
+  actor: sessionActorSchema,
+});
+
+// The devices that were signed out, by name, this one among them.
+const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
 const listedSchema = z.object({ operations: z.array(wireListing).readonly() });
 
 // The whole hand-written contract. Every feature is reached through operations.act, so adding an
@@ -31,6 +42,7 @@ export const contract = {
       .errors({
         ENROLMENT_CODE_INVALID: { message: 'The enrolment code is unknown, used or lapsed' },
         CLIENT_ACTION_ID_REUSED: clientActionIDReused,
+        FORBIDDEN: forbidden,
       })
       .input(
         z.object({
@@ -42,10 +54,12 @@ export const contract = {
       )
       .output(z.object({ sessionID: z.string(), token: z.string().optional() })),
 
-    // The actor is you, as your own actions and messages name you.
+    // The actor is the one this session acts as, so a client can tell its own actions and messages
+    // apart.
     current: signedIn.input(z.object({})).output(currentSessionSchema),
 
-    signOut: signedIn.input(z.object({})).output(z.object({ signedOutAtMs: z.int() })),
+    // It also signs out every device whose code this one made.
+    signOut: signedIn.input(z.object({})).output(signedOutSchema),
   },
   operations: {
     list: signedIn.input(z.object({})).output(listedSchema),

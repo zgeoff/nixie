@@ -7,6 +7,7 @@ import { collectNews } from './collect-news.ts';
 import type { ToldNews } from './collect-news.ts';
 import { collectRetriedTurns } from './collect-retried-turns.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { pickWords } from './pick-words.ts';
 import { toNewsWords } from './to-news-words.ts';
 import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 
@@ -90,15 +91,11 @@ async function readToldNews(
 
   const opened = await tx.readPayload(last.eventID);
 
-  const tools = opened.kind === 'present' ? opened.payload['tools'] : undefined;
-
   return {
     version: last.version,
     persona: last.persona,
     outageToMs: last.outageToMs,
-    tools: Array.isArray(tools)
-      ? tools.filter((tool: unknown): tool is string => typeof tool === 'string')
-      : [],
+    tools: pickWords(LOOP_KINDS.news, opened)?.tools ?? [],
   };
 }
 
@@ -111,12 +108,10 @@ async function readRetried(tx: WriteTx<LoopScope>, records: readonly LoopRecord[
     retried.flatMap((end) => (isSandboxFailure(end.error) ? [end.eventID] : [])),
   );
 
-  return retried.map((end) => {
-    const payload = opened.get(end.eventID);
-    const detail = payload?.kind === 'present' ? payload.payload['detail'] : undefined;
-
-    return { atMs: end.atMs, detail: typeof detail === 'string' ? detail : null };
-  });
+  return retried.map((end) => ({
+    atMs: end.atMs,
+    detail: pickWords(LOOP_KINDS.requestEnded, opened.get(end.eventID))?.detail ?? null,
+  }));
 }
 
 // When each message that wakes the thread was due, and when the turn took each it already holds.

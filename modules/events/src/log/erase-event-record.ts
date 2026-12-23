@@ -1,15 +1,21 @@
 import type { WriteTransaction } from '@heynixie/storage';
+import type { WhyErased } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 import { hasContentLeft } from './has-content-left.ts';
 import { LOST_CLEAR, isClearIntact } from './read-envelope.ts';
 
+interface RecordErasure {
+  readonly atMs: number;
+  readonly why: WhyErased;
+}
+
 // Deletes the key, the sealed payload, the attachments and the derived attachments of one event,
 // and keeps its envelope. Clear fields that no longer open give way to a mark that they are lost, so
-// the envelope opens.
+// the envelope opens. A forget of an event already erased only takes over the reason.
 export async function eraseEventRecord(
   tx: WriteTransaction,
   eventID: string,
-  erasedAtMs: number,
+  erasure: RecordErasure,
 ): Promise<void> {
   const db = EVENTS_OWNER.toTables(tx);
 
@@ -21,6 +27,15 @@ export async function eraseEventRecord(
     .executeTakeFirst();
 
   if (row === undefined) {
+    if (erasure.why === 'forget') {
+      await db
+        .updateTable('events_log')
+        .set({ erased_why: 'forget' })
+        .where('event_id', '=', eventID)
+        .where('erased_why', 'is not', null)
+        .execute();
+    }
+
     return;
   }
 
@@ -37,7 +52,8 @@ export async function eraseEventRecord(
       key_id: null,
       payload: null,
       erased: 1,
-      erased_at_ms: erasedAtMs,
+      erased_at_ms: erasure.atMs,
+      erased_why: erasure.why,
       attachment_count: 0,
       ...(isClearIntact(row) ? {} : { clear: LOST_CLEAR }),
     })

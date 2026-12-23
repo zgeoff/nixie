@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
 import { buildStrictInput } from './build-strict-input.ts';
 import { buildTextField } from './build-text-field.ts';
 
@@ -6,29 +8,26 @@ const clientActionID = buildTextField(
   'set clientActionID to a new ID for each action, and the same ID on a retry',
 );
 
-const enrolInput = buildStrictInput({
-  clientActionID,
-  code: buildTextField(100, 'set code to the enrolment code, as typed'),
-  deviceName: buildTextField(100, 'set deviceName to a name of 1 to 100 characters'),
-});
-
-const issueCodeInput = buildStrictInput({ clientActionID });
-
-const revokeInput = buildStrictInput({
-  clientActionID,
-  sessionID: buildTextField(200, 'set sessionID to a session that devices.list returned'),
-});
-
-const signOutInput = buildStrictInput({
-  sessionID: buildTextField(200, 'set sessionID to the session that signs out'),
-});
-
-const noInput = buildStrictInput({});
+const sessionID = buildTextField(200, 'set sessionID to a session that devices.list returned');
+const deviceName = buildTextField(100, 'set deviceName to a name of 1 to 100 characters');
 
 export const deviceInputs = {
-  enrol: enrolInput,
-  issueCode: issueCodeInput,
-  revoke: revokeInput,
-  signOut: signOutInput,
-  none: noInput,
+  enrol: buildStrictInput({
+    clientActionID,
+    code: buildTextField(100, 'set code to the enrolment code, as typed'),
+    deviceName,
+  }),
+  issueCode: (kinds: Pick<SessionKinds, 'byCode'>) =>
+    buildStrictInput({ clientActionID, sessionKind: buildKindField(kinds) }),
+  issueOperatorCode: (kinds: Pick<SessionKinds, 'byCode'>) =>
+    buildStrictInput({ sessionKind: buildKindField(kinds) }),
+  rename: buildStrictInput({ sessionID, deviceName }),
+  revoke: buildStrictInput({ sessionID }),
+  none: buildStrictInput({}),
 };
+
+function buildKindField(kinds: Pick<SessionKinds, 'byCode'>) {
+  return z
+    .enum(kinds.byCode, { error: `set sessionKind to one of ${kinds.byCode.join(', ')}` })
+    .exactOptional();
+}

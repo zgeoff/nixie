@@ -44,6 +44,20 @@ const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
 export type OperatorCode = z.output<typeof operatorCode>;
 
+const healthPart = z.discriminatedUnion('isReady', [
+  z.object({ part: z.string(), isReady: z.literal(true), note: z.string().optional() }),
+  z.object({ part: z.string(), isReady: z.literal(false), reason: z.string() }),
+]);
+
+const healthAnswer = z.object({
+  status: z.enum(['ready', 'degraded', 'unready']),
+
+  // Empty while nixie starts and once it begins to stop.
+  parts: z.array(healthPart),
+});
+
+export type HealthAnswer = z.output<typeof healthAnswer>;
+
 // Every call but health answers STARTING until the host runs, and once it begins to stop.
 const hostCall = oc.errors({
   STARTING: { message: 'nixie is starting or stopping; run the command again once it serves' },
@@ -57,10 +71,8 @@ const optionalCall = hostCall.errors({
 // What the operator may ask the running host for over its socket. None of it is served on the
 // network.
 export const hostContract = {
-  // The status word, from the moment nixie opens the socket, which is before it opens the store.
-  health: oc
-    .input(z.object({}))
-    .output(z.object({ status: z.enum(['ready', 'degraded', 'unready']) })),
+  // How nixie is, from the moment it opens the socket, which is before it opens the store.
+  health: oc.input(z.object({})).output(healthAnswer),
 
   // A code that enrols one device, whether or not another device is signed in.
   issueCode: hostCall.input(z.object({})).output(operatorCode),

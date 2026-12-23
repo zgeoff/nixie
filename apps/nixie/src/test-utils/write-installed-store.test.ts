@@ -63,6 +63,20 @@ test('it writes only the data file and the root key, each readable by its owner 
   }).toStrictEqual({ names: ['nixie.db', 'root.key'], modes: [0o600, 0o600] });
 });
 
+test('it writes the root key its caller gives, on a store that starts with it', async () => {
+  const ctx = await setupTest();
+
+  const rootKey = new Uint8Array(32).fill(7);
+
+  const store = await writeInstalledStore(ctx.folder, Date.UTC(2026, 2, 4, 9), rootKey);
+
+  await ctx.start(store);
+
+  const written = await Bun.file(store.rootKeyPath).bytes();
+
+  expect(written).toStrictEqual(rootKey);
+});
+
 test('it keeps what one store writes out of the next store it writes for the same time', async () => {
   const ctx = await setupTest();
   const first = await writeInstalledStore(ctx.folder, Date.UTC(2026, 2, 4, 9));

@@ -29,7 +29,7 @@ function setupTest() {
 
       const handler = new RPCHandler(
         implementer.router({
-          health: implementer.health.handler(() => ({ status: 'ready' })),
+          health: implementer.health.handler(() => ({ status: 'ready', parts: [] })),
           issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
           ping: implementer.ping.handler(() => ({})),
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),

@@ -184,6 +184,7 @@ async function writeLogRow(
     payload: parts.sealedPayload,
     erased: isErased ? 1 : 0,
     erased_at_ms: parts.erasedAtMs,
+    erased_why: null,
     attachment_count: attachmentCount,
   };
 
