@@ -151,13 +151,10 @@ function renderFailure(
 
   const name = call.actionID === null ? '' : ` (\`${call.actionID}\`)`;
 
-  if (settled.mayHaveGone === true) {
-    return [
-      `The call \`${call.tool}\`${name} will not be tried again: ${settled.failure.sentence}. ${UNKNOWN_SEND_TEXT}`,
-    ];
-  }
-
-  const line = `The call \`${call.tool}\`${name} failed: ${settled.failure.sentence}.`;
+  const line =
+    settled.mayHaveGone === true
+      ? `The call \`${call.tool}\`${name} will not be tried again: ${settled.failure.sentence}. ${UNKNOWN_SEND_TEXT}`
+      : `The call \`${call.tool}\`${name} failed: ${settled.failure.sentence}.`;
 
   if (settled.detail === undefined) {
     return [line];

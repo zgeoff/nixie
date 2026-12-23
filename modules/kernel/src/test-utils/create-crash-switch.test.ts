@@ -156,7 +156,7 @@ test('it keeps nothing of a send outcome it cut, and the next host asks about th
   }).toStrictEqual({ asked: ['unknown-send'], mailed: [], attempts: 1 });
 });
 
-test('it aborts no attempt it cut, and keeps nothing the attempt does later', async () => {
+test('it aborts no attempt it cut before the attempt answers, and keeps nothing the attempt does later', async () => {
   const ctx = setupTest();
 
   const first = await startTestHost({ features: [ctx.buildPost('first')] });
@@ -189,7 +189,7 @@ test('it aborts no attempt it cut, and keeps nothing the attempt does later', as
   expect({
     seen: ctx.outside.seen,
     mailed: await second.readKindPayloads('post.mailed'),
-  }).toStrictEqual({ seen: ['answer'], mailed: [] });
+  }).toStrictEqual({ seen: ['answer', 'abort'], mailed: [] });
 });
 
 test("it keeps none of a write that the feature's own code crashed in, and runs none of its hooks", async () => {

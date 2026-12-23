@@ -62,6 +62,15 @@ export function describeUnfinished(result: UnfinishedResult): string {
     .with({ kind: 'failed' }, (failed) => `It failed when it ran: ${readText(failed.reason)}.`)
     .with({ kind: 'stopped' }, () => stoppedPartway)
     .with(
+      { kind: 'sent', outcome: { kind: 'failed', mayHaveGone: true } },
+      (sent) =>
+        `It may have gone through, and nixie will not try to send it again: ${readText(sent.outcome.reason)}. Check before you try it again.`,
+    )
+    .with(
+      { kind: 'sent', outcome: { kind: 'failed', tooLate: true } },
+      () => 'The time to send it had passed, so it did not go through.',
+    )
+    .with(
       { kind: 'sent', outcome: { kind: 'failed' } },
       (sent) => `Sending it failed: ${readText(sent.outcome.reason)}.`,
     )

@@ -1,4 +1,4 @@
-import type { BackupAnswer } from './host-contract.ts';
+import type { BackupAnswer } from '@heynixie/contract/host';
 import { runLongHostCall } from './run-long-host-call.ts';
 
 export type RequestedBackup =

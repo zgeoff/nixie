@@ -15,7 +15,7 @@ export function formatAnswer(answer: AnswerResult, choice: string): string {
         ? formatResult(notRun.result)
         : `${formatResult(notRun.result)} It still waits for your answer.`,
     )
-    .with({ kind: 'held' }, () => 'Approved. nixie runs it once the pause or the limit is lifted.')
+    .with({ kind: 'held' }, () => formatHeld(choice))
     .with(
       { kind: 'later' },
       (later) => `Put off. nixie asks you again at ${formatLaterTime(later.untilMs)}.`,
@@ -76,10 +76,19 @@ function formatResult(result: AnsweredResult): string {
     )
     .with({ kind: 'done' }, () => 'Approved. nixie ran it.')
     .with({ kind: 'rejected' }, () => 'Rejected. nixie did not run it.')
+    .with(
+      { kind: 'sending', heldBy: P.array() },
+      () => 'Approved. nixie sends it once the hold ends.',
+    )
     .with({ kind: 'sending' }, () => 'Approved. nixie is sending it.')
     .with({ kind: 'sent' }, (sent) =>
       match(sent.outcome)
         .with({ kind: 'done' }, () => 'Approved. nixie sent it.')
+        .with(
+          { kind: 'failed', mayHaveGone: true },
+          { kind: 'failed', tooLate: true },
+          (outcome) => `Approved. ${describeUnfinished({ ...sent, outcome })}`,
+        )
         .with({ kind: 'failed' }, (failed) => `Approved, but sending it failed: ${failed.reason}.`)
         .with(
           { kind: 'unknown' },
@@ -116,6 +125,13 @@ function formatResult(result: AnsweredResult): string {
       () => 'nixie did not run it, because the script that asked for it asked for something else.',
     )
     .otherwise((unfinished) => describeUnfinished(unfinished));
+}
+
+function formatHeld(choice: string): string {
+  return match(choice)
+    .with('retry', () => 'nixie tries it again once the pause or the limit is lifted.')
+    .with('drop', 'happened', () => 'nixie settles it once the pause or the limit is lifted.')
+    .otherwise(() => 'Approved. nixie runs it once the pause or the limit is lifted.');
 }
 
 function formatLaterTime(atMs: number): string {

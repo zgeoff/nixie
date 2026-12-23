@@ -1,8 +1,8 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { BackupAnswer } from '@heynixie/contract/host';
 import type { OpenStore, checkDataFile } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
-import type { BackupAnswer } from '../host/host-contract.ts';
 import { requestHostBackup } from '../host/request-host-backup.ts';
 import { writeBackup } from './write-backup.ts';
 import type { BackupRequest } from './write-backup.ts';

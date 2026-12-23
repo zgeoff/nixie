@@ -25,7 +25,7 @@ test('it writes shapes.txt and saves no store until the first is asked for', asy
   expect({ kind: step.kind, names }).toStrictEqual({ kind: 'rewrite', names: ['shapes.txt'] });
 });
 
-test('it saves the next store when the story writes a new shape, and nothing when it writes none', async () => {
+test('it saves the next store when the story writes a new shape', async () => {
   const ctx = await setupTest();
 
   const parts = [REMINDERS_STORY];
@@ -33,21 +33,34 @@ test('it saves the next store when the story writes a new shape, and nothing whe
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
   const saved = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
-  const again = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
   const names = await readdir(ctx.folder, { recursive: true });
 
-  expect({ steps: [saved.kind, again.kind], names: names.toSorted() }).toStrictEqual({
-    steps: ['save', 'nothing'],
+  expect({ kind: saved.kind, names: names.toSorted() }).toStrictEqual({
+    kind: 'save',
     names: [
       '0001',
-      '0001/reads.json',
-      '0001/store.db.gz',
+      '0001/reminders',
+      '0001/reminders/reads.json',
+      '0001/reminders/store.db.gz',
       '0002',
-      '0002/reads.json',
-      '0002/store.db.gz',
+      '0002/reminders',
+      '0002/reminders/reads.json',
+      '0002/reminders/store.db.gz',
       'shapes.txt',
     ],
   });
+});
+
+test('it does nothing when the story writes no new shape', async () => {
+  const ctx = await setupTest();
+
+  const parts = [ctx.empty];
+
+  await writeNextStore({ folder: ctx.folder, parts, isFirst: true });
+
+  const step = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+
+  expect(step).toStrictEqual({ kind: 'nothing' });
 });
 
 test('it saves the store on the next try when a save failed', async () => {
@@ -68,5 +81,10 @@ test('it saves the store on the next try when a save failed', async () => {
 
   const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
 
-  expect(retried).toStrictEqual({ kind: 'save', store: '0002', lines: expect.any(Array) });
+  expect(retried).toStrictEqual({
+    kind: 'save',
+    store: '0002',
+    features: ['reminders'],
+    lines: expect.any(Array),
+  });
 });

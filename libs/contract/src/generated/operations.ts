@@ -604,6 +604,7 @@ export interface Operations {
           readonly sendID: string;
           readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
           readonly mayHaveGone?: true;
+          readonly tooLate?: true;
           readonly sources: readonly {
             readonly type: string;
             readonly id: string;
@@ -748,6 +749,16 @@ export interface Operations {
                   readonly id: string;
                 }[];
                 readonly isPrivate?: true;
+                readonly heldBy?: readonly {
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly reason: string;
+
+                  // field: time
+                  readonly sinceMs: number;
+                }[];
               }
             | {
                 readonly kind: 'sent';
@@ -761,6 +772,8 @@ export interface Operations {
                   | {
                       readonly kind: 'failed';
                       readonly reason: string;
+                      readonly tooLate?: true;
+                      readonly mayHaveGone?: true;
                     }
                   | {
                       readonly kind: 'unknown';
@@ -915,6 +928,16 @@ export interface Operations {
                   readonly id: string;
                 }[];
                 readonly isPrivate?: true;
+                readonly heldBy?: readonly {
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly reason: string;
+
+                  // field: time
+                  readonly sinceMs: number;
+                }[];
               }
             | {
                 readonly kind: 'sent';
@@ -928,6 +951,8 @@ export interface Operations {
                   | {
                       readonly kind: 'failed';
                       readonly reason: string;
+                      readonly tooLate?: true;
+                      readonly mayHaveGone?: true;
                     }
                   | {
                       readonly kind: 'unknown';
@@ -1204,6 +1229,16 @@ export interface Operations {
                   readonly id: string;
                 }[];
                 readonly isPrivate?: true;
+                readonly heldBy?: readonly {
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly reason: string;
+
+                  // field: time
+                  readonly sinceMs: number;
+                }[];
               }
             | {
                 readonly kind: 'sent';
@@ -1217,6 +1252,8 @@ export interface Operations {
                   | {
                       readonly kind: 'failed';
                       readonly reason: string;
+                      readonly tooLate?: true;
+                      readonly mayHaveGone?: true;
                     }
                   | {
                       readonly kind: 'unknown';
@@ -1372,6 +1409,21 @@ export interface Operations {
             readonly kind: 'unknown-send';
             readonly sendID: string;
             readonly attempts: number;
+            readonly why:
+              | 'unknown-streak'
+              | 'no-retry'
+              | 'key-expired'
+              | 'probe-unknown'
+              | 'retries-exhausted'
+              | 'intent-missing'
+              | 'attempt-closed'
+              | 'operation-gone'
+              | 'refused'
+              | 'restored';
+            readonly probes: readonly {
+              readonly found: 'landed' | 'missing' | 'working' | 'unknown';
+              readonly atMs: number;
+            }[];
           };
       readonly choices: readonly {
         readonly choice: string;
@@ -1609,6 +1661,16 @@ export interface Operations {
               readonly id: string;
             }[];
             readonly isPrivate?: true;
+            readonly heldBy?: readonly {
+              readonly subject: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly reason: string;
+
+              // field: time
+              readonly sinceMs: number;
+            }[];
           }
         | {
             readonly kind: 'sent';
@@ -1622,6 +1684,8 @@ export interface Operations {
               | {
                   readonly kind: 'failed';
                   readonly reason: string;
+                  readonly tooLate?: true;
+                  readonly mayHaveGone?: true;
                 }
               | {
                   readonly kind: 'unknown';

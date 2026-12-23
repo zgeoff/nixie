@@ -68,7 +68,7 @@ export const INSTRUCTIONS_STORY: StoryPart = {
     });
   },
   reads: [{ operation: 'instructions.read', input: {} }],
-  dataKeys: ['payload.body.parts', 'payload.input.parts'],
+  dataKeys: ['payload.body.parts', 'input.parts'],
 };
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
