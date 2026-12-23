@@ -198,7 +198,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
               state: 'queued',
               next_attempt_at_ms: event.atMs,
               unknown_streak: 0,
-              owner_retry_at_ms: event.atMs,
+              owner_retry_at_ms: answered.givenAtMs ?? event.atMs,
             };
 
       return update(values);

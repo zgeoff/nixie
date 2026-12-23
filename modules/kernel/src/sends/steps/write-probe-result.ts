@@ -105,7 +105,7 @@ export async function writeProbeResult(
       writeNextTry(ktx, deps, row, { atMs: retry.atMs, isRefusal: false }),
     )
     .with({ kind: 'never-went' }, () =>
-      writeNeverWent(ktx, deps, row, resolveStartBefore(send, intent.value, row)),
+      writeNeverWent(ktx, deps, row, () => resolveStartBefore(send, intent.value, row)),
     )
     .with({ kind: 'look-again' }, async (look) => {
       const standing = await readStanding(ktx, deps, row);

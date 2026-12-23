@@ -10,7 +10,7 @@ export async function writeNeverWent(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   row: SendRow,
-  startBeforeMs: number | null,
+  resolveStartBeforeMs: () => number | null,
 ): Promise<void> {
   const standing = await readStanding(ktx, deps, row);
 
@@ -23,6 +23,8 @@ export async function writeNeverWent(
     return;
   }
 
+  // Only now, because it can throw, and a stop needs no time to end the send.
+  const startBeforeMs = resolveStartBeforeMs();
   const isTooLate = startBeforeMs !== null && deps.context.clock.now() > startBeforeMs;
 
   await (isTooLate

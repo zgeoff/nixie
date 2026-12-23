@@ -1308,7 +1308,15 @@ test('it ends a wire too late when its last attempt never arrived and its time h
 
 test('it gives up a wire of stopped work when its last attempt never arrived', async () => {
   const ctx = setupTest();
-  const line = ctx.buildLine({ tries: () => 1 });
+
+  const line = ctx.buildLine({
+    tries: () => 1,
+    startBeforeMs: (_wire, times) => {
+      invariant(times.startedAtMs === null, 'the time is known only before the first attempt');
+
+      return null;
+    },
+  });
 
   const begun = await ctx.seed['a probe'](line);
 
@@ -1405,9 +1413,10 @@ test('it sends a wire again on your word only once a pause ends', async () => {
 
   await begun.host.pause();
   await begun.host.answer('retry');
+  await begun.host.restart();
   await begun.host.pass(60_000);
 
-  const held = line.attempts.length;
+  const held = await ctx.readEnd(begun.host, line);
 
   await begun.host.resume();
 
@@ -1416,8 +1425,35 @@ test('it sends a wire again on your word only once a pause ends', async () => {
     resumed: await begun.host.readSends(),
     attempts: line.attempts.length,
   }).toStrictEqual({
-    held: 1,
+    held: {
+      sends: [{ outcome: 'unknown' }],
+      questions: ['unknown-send'],
+      attempts: 1,
+      looks: 1,
+    },
     resumed: [{ outcome: 'done' }],
     attempts: 2,
+  });
+});
+
+test('it sends a wire no more when its work is stopped after the word that a pause holds', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed['your answer whether it went'](line);
+
+  await begun.host.pause();
+  await begun.host.answer('retry');
+  await begun.host.pass(1000);
+  await ctx.events.stop(begun.host);
+  await begun.host.resume();
+
+  const settled = await ctx.readEnd(begun.host, line);
+
+  expect(settled).toStrictEqual({
+    sends: [{ outcome: 'abandoned', mayHaveGone: true }],
+    questions: [],
+    attempts: 1,
+    looks: 1,
   });
 });

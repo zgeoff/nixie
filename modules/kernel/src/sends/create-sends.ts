@@ -224,6 +224,11 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       }
     },
     readHeldBy: (ktx, sendID) => readHeldBy(ktx, context, sendID),
+    readAnswerHolds: async (ktx, sendID) => {
+      const row = await readSendRow(ktx, sendID);
+
+      return row === undefined ? [] : readRowHolds(ktx, context, row);
+    },
     readCanRetry: async (ktx, sendID) => {
       const row = await readSendRow(ktx, sendID);
 
@@ -304,7 +309,11 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           await ktx.append({
             kind: 'kernel.send-answered',
             subject: { type: 'kernel.send', id: sendID },
-            clear: { choice: 'retry', hasGiven: false },
+            clear: {
+              choice: 'retry',
+              hasGiven: false,
+              ...(answer.atMs === ktx.nowMs ? {} : { givenAtMs: answer.atMs }),
+            },
           });
 
           ktx.afterCommit(deps.wake);
@@ -409,10 +418,16 @@ async function readHeldBy(
 ): Promise<readonly Hold[]> {
   const row = await readSendRow(ktx, sendID);
 
-  if (row === undefined || row.next_attempt_at_ms === null) {
-    return [];
-  }
+  return row === undefined || row.next_attempt_at_ms === null
+    ? []
+    : readRowHolds(ktx, context, row);
+}
 
+async function readRowHolds(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  row: SendRow,
+): Promise<readonly Hold[]> {
   const send = context.operations.get(row.operation)?.operation.send;
 
   const facts = await readHoldFacts(ktx);

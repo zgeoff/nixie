@@ -141,8 +141,8 @@ export async function writeClaim(
 
   const standing = await readStanding(ktx, deps, row);
 
-  // "Send it again" is newer than the stop, so that one attempt goes.
-  if (standing.isStopped && !isOwnerChoice) {
+  // "Send it again" lets one attempt go past a stop that came before it.
+  if (isOwnerChoice ? standing.isStoppedSinceRetry : standing.isStopped) {
     await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'stop' });
 
     return null;
@@ -190,6 +190,13 @@ export async function writeClaim(
     return null;
   }
 
+  const action = await deps.parts().actions.readAction(ktx, actionID);
+
+  invariant(action !== null, 'a send belongs to a recorded action');
+
+  const given = await readGiven(ktx, deps, row.given_event_id);
+
+  // Judged last, by the clock, so nothing is read between these looks and the start.
   if (isTooLate()) {
     await writeEndedLate();
 
@@ -203,10 +210,6 @@ export async function writeClaim(
 
     return null;
   }
-
-  const action = await deps.parts().actions.readAction(ktx, actionID);
-
-  invariant(action !== null, 'a send belongs to a recorded action');
 
   const key = buildSendKey(row);
 
@@ -232,7 +235,7 @@ export async function writeClaim(
       approvedAtMs: row.answered_at_ms,
       startedAtMs: ktx.nowMs,
     },
-    given: await readGiven(ktx, deps, row.given_event_id),
+    given,
   };
 }
 

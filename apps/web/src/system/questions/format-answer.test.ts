@@ -222,6 +222,12 @@ test.each<[string, AnswerResult, string]>([
     },
     'Dropped. nixie will not try to send it again.',
   ],
+  [
+    'retry',
+    { kind: 'held', by: [] },
+    'nixie tries it again once the pause or the limit is lifted.',
+  ],
+  ['happened', { kind: 'held', by: [] }, 'nixie settles it once the pause or the limit is lifted.'],
 ])('it never calls a %p of a send an approval: %o', (choice, answer, expected) => {
   expect(formatAnswer(answer, choice)).toBe(expected);
 });

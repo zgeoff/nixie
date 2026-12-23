@@ -438,6 +438,9 @@ export interface Sends {
   // What keeps the send waiting now, or none.
   readonly readHeldBy: (ktx: KernelReadTx, sendID: SendID) => Promise<readonly Hold[]>;
 
+  // What keeps the user's answer whether the send happened waiting.
+  readonly readAnswerHolds: (ktx: KernelReadTx, sendID: SendID) => Promise<readonly Hold[]>;
+
   // False once it is too late to send it again.
   readonly readCanRetry: (ktx: KernelReadTx, sendID: SendID) => Promise<boolean>;
 

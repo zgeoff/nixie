@@ -3,7 +3,7 @@ import type { Answerer, KernelWriteTx } from '../kernel-parts.ts';
 import type { Answer, AnswerResult, Hold } from '../types.ts';
 import { ANSWER_HELD, ANSWER_HELD_PAYLOAD } from './constants.ts';
 
-// Holds an approval for when its work goes on. The question stays open, so the user can still
+// Holds an answer for when its work goes on. The question stays open, so the user can still
 // change their mind, and a later answer takes the place of this one.
 export async function writeHeldAnswer(
   ktx: KernelWriteTx,
