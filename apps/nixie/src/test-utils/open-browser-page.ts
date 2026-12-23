@@ -90,6 +90,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         transport: 'internal',
         hasResidentKey: true,
         hasUserVerification: true,
+        hasPrf: true,
         isUserVerified: true,
         automaticPresenceSimulation: true,
       },
