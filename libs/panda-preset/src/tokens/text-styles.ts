@@ -128,7 +128,7 @@ export const textStyles = {
       fontFamily: '{fonts.words}',
       fontSize: '18px',
       fontWeight: '400',
-      lineHeight: '28px',
+      lineHeight: '1.56',
     },
   },
   replyPhone: {
@@ -137,7 +137,7 @@ export const textStyles = {
       fontFamily: '{fonts.words}',
       fontSize: '17px',
       fontWeight: '400',
-      lineHeight: '27px',
+      lineHeight: '1.56',
     },
   },
   message: {
@@ -146,7 +146,7 @@ export const textStyles = {
       fontFamily: '{fonts.words}',
       fontSize: '17px',
       fontWeight: '400',
-      lineHeight: '25px',
+      lineHeight: '1.45',
     },
   },
   messagePhone: {
@@ -155,7 +155,7 @@ export const textStyles = {
       fontFamily: '{fonts.words}',
       fontSize: '16.5px',
       fontWeight: '400',
-      lineHeight: '24px',
+      lineHeight: '1.45',
     },
   },
   lead: {
