@@ -72,18 +72,19 @@ export const INSTRUCTIONS_STORY: StoryPart = {
 };
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
-const readRecord = z.object({ sources: z.tuple([subjectRef]) });
-const activityPage = z.object({ records: z.tuple([readRecord]) });
+const changeRecord = z.object({ sources: z.tuple([subjectRef]) });
+const forgotten = z.object({ erasedEvents: z.int().positive() });
+const activityPage = z.object({ records: z.tuple([changeRecord]) });
 
-// No instructions operation answers with a prompt's ID, so the forget takes it from the record of a
-// read.
+// No instructions operation answers with a prompt's ID, so the forget takes it from the record of
+// the change that wrote it. The list of records leaves out a routine read.
 async function forgetOnlyPrompt(nixie: StoryNixie): Promise<void> {
-  await nixie.act('instructions.read', {});
-
   const page = await nixie.act('kernel.activity', { newestFirst: true, limit: 1 });
 
   const [record] = activityPage.parse(page).records;
   const [subject] = record.sources;
 
-  await nixie.act('kernel.forget', { subject });
+  const forget = await nixie.act('kernel.forget', { subject });
+
+  forgotten.parse(forget);
 }
