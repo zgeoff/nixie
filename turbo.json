@@ -2,15 +2,6 @@
   "$schema": "./node_modules/turbo/schema.json",
   // turbo otherwise writes a guidance block into the generated AGENTS.md
   "agentGuidance": false,
-  // every package's tsconfig extends the base tsconfig, so a change to it reruns every package's
-  // cached typecheck
-  "globalDependencies": ["tsconfig.base.json"],
-  "tasks": {
-    "typecheck": {
-      // a package typechecks against its dependencies' source, which its own hash leaves out
-      "cache": false
-    }
-  },
   // With no tags, turbo refuses an import of a package that the importer doesn't list, and a relative
   // import that leaves its package. The edges in .oxlintrc.json say which package may import which.
   "boundaries": {}

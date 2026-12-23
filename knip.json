@@ -8,6 +8,8 @@
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
+  // it names the types of the web app's own packages by path
+  "ignoreIssues": { "tsconfig.web.json": ["unlisted"] },
   "workspaces": {
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
