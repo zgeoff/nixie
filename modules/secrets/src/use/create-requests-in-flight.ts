@@ -1,27 +1,33 @@
 import { SecretRefusedError } from '../secret-refused-error.ts';
+import type { Binding } from '../types.ts';
 
 export interface RequestInFlight {
   readonly signal: AbortSignal;
   readonly end: () => void;
 }
 
+// Whether the request may go on once the secret's sites are these.
+type MayGoOn = (sites: Binding) => boolean;
+
 export interface RequestsInFlight {
-  readonly start: (ref: string, signal?: AbortSignal | null) => RequestInFlight;
-  readonly cut: (ref: string) => void;
+  readonly start: (ref: string, signal?: AbortSignal | null, mayGoOn?: MayGoOn) => RequestInFlight;
+
+  // Ends every use of the secret, or with its new sites, each use that those leave out.
+  readonly cut: (ref: string, sites?: Binding | null) => void;
 }
 
 // Every use of a secret, from before its value is read until its answer is in. Removing the secret
 // cuts them all. A later use finds no value to read, so nothing has to remember the cut.
 export function createRequestsInFlight(): RequestsInFlight {
-  const running = new Map<string, Set<AbortController>>();
+  const running = new Map<string, Map<AbortController, MayGoOn>>();
 
   return {
-    start: (ref, signal) => {
+    start: (ref, signal, mayGoOn = () => false) => {
       const controller = new AbortController();
 
-      const started = running.get(ref) ?? new Set();
+      const started = running.get(ref) ?? new Map<AbortController, MayGoOn>();
 
-      started.add(controller);
+      started.set(controller, mayGoOn);
       running.set(ref, started);
 
       return {
@@ -34,12 +40,15 @@ export function createRequestsInFlight(): RequestsInFlight {
         },
       };
     },
-    cut: (ref) => {
-      for (const controller of running.get(ref) ?? []) {
-        controller.abort(new SecretRefusedError('nixie may no longer use this secret'));
-      }
+    cut: (ref, sites = null) => {
+      const started = running.get(ref) ?? new Map<AbortController, MayGoOn>();
 
-      running.delete(ref);
+      for (const [controller, mayGoOn] of started) {
+        if (sites === null || !mayGoOn(sites)) {
+          started.delete(controller);
+          controller.abort(new SecretRefusedError('nixie may no longer use this secret'));
+        }
+      }
     },
   };
 }

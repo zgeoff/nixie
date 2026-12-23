@@ -10,5 +10,10 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
   }
 }

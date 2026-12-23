@@ -28,13 +28,13 @@ flowchart LR
 | What v1 does                                                                 | v2          | v1 test to carry across, or the reason for a change                                                                                                    |
 | ---------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sends a secret only to its bound sites, and drops it on a redirect elsewhere | kept, built | `it refuses a request to an origin the caller did not pass, and sends nothing`. The network follows no redirect                                        |
-| Never sends a sign-in's token to the provider's own sign-in addresses        | kept        | v2 checks the binding alone today                                                                                                                      |
+| Never sends a sign-in's token to the provider's own sign-in addresses        | kept, built | `it sends a sign-in's token nowhere at its own token address`                                                                                          |
 | Scrubs a sent secret from replies, headers, errors and streams               | kept        | `it removes a value that the service sends split across stream chunks`, `it removes a mixed-case value from the name of a response header`             |
 | Holds one stream event, up to a cap, before it passes it on                  | changed     | Only a possible start of the secret is held, so an event has no cap and no wait for its end                                                            |
 | Names the entry whose secret it scrubbed                                     | kept        | `it cuts the secret out of a text with a marker that names the entry`                                                                                  |
 | Scrubs the deployment's own secrets from results                             | kept        | v2 knows only the secrets it keeps itself                                                                                                              |
 | Finds the public shapes of keys, in linear time                              | kept        | `it scans a 16 KB hostile URL in linear time`                                                                                                          |
-| Sends a refused request again, once, after a renewal                         | kept        | `it refreshes once and retries once on a rejected request`. v2 hands the `401` back today                                                              |
+| Sends a refused request again, once, after a renewal                         | kept, built | `it refreshes once and retries once on a rejected request`                                                                                             |
 | Makes a password within the site's rules                                     | kept        | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
 | Shows you one value after a fresh tap                                        | kept        | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
 | Leaves the bytes of a picture alone when it scrubs a card's code             | kept        | `it shows a drawn image whose bytes hold a card code`. The sent secret is scrubbed even there                                                          |
@@ -156,10 +156,17 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 - A secret goes over plain http only where [outside access](outside-access.md) allows it. A binding
   holds no range of its own.
 - A sign-in's token never goes to a path under `/oauth2/`, nor to its provider's authorize, token or
-  revoke address. Only the service calls those.
+  revoke address. Only the service calls those. A feature names the authorize address as
+  `authorizeURL`, when its provider has one.
+- The action that signs in lists its provider's sites in `contacts`. Secrets keeps which action
+  signed in, and passes it as `coveredBy` when it renews the sign-in or ends it at the provider.
+  When secrets has no action, as for a sign-in kept by an older release, only a rule can allow those
+  two requests.
+- A provider is at a public address, or at a local origin.
 - A change to a secret's sites needs an action that widens access. Removing a site doesn't, and it
-  cuts off requests and sockets that use the secret there.
-- A new value cuts off requests that still carry the old one.
+  cuts off requests and sockets that use the secret there. Those to a site that stays go on.
+- A new value, or a new provider for the sign-in, cuts off requests that still carry the old one,
+  and a renewal under way.
 - A key pair is only signed with. It has no sites, and its private half never leaves nixie. `sign`
   reads the key in one transaction, so it signs or refuses with `missing`.
 - A feature can seal, lock, sign with and remove only its own secrets.
@@ -280,8 +287,9 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
 1. The streamed scrub, starting with the test of every form at every split.
 2. `SecretRefusedError.why`, the second try after a `401`, and trouble with its reason.
 3. `alsoKnown`, the named mark and `scanText`.
-4. The pass in front of secrets, after [outside access](outside-access.md) has it. The path where
-   the model guest's broker reads a key itself goes in the same change.
+4. The pass in front of secrets, after [outside access](outside-access.md) has it. The model guest's
+   broker still reads a key itself, and scrubs it from the provider's reply. That path goes when
+   model requests take a pass, as the last step of outside access.
 5. Made values, key pairs, lists of bindings and `secrets.reveal`.
 6. [Browser sign-ins](browser-sign-ins.md), then [locked secrets](locked-secrets.md).
 7. `importKept`, before the import from v1 needs it.

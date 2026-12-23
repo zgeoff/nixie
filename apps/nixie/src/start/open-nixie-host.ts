@@ -17,7 +17,7 @@ import type {
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openNetwork, resolveHostAddresses } from '@heynixie/network';
-import type { WaysOut } from '@heynixie/network';
+import type { Network } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -25,7 +25,7 @@ import { match } from 'ts-pattern';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixieParts, NixiePlanOptions } from './build-nixie.ts';
-import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
+import { buildStoppableNetwork } from './build-stoppable-network.ts';
 import {
   APP_KIND,
   LONG_QUESTION_OPERATIONS,
@@ -33,6 +33,8 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
 } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
+import { pickNetworkSettings } from './pick-network-settings.ts';
+import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieRole } from './types.ts';
 
@@ -120,7 +122,7 @@ type ResolvedPlan =
 // How a start opens the installation, makes the one way out of nixie, and builds the plan it runs.
 export interface NixieWiring {
   readonly opening: NixieOpening;
-  readonly openNetwork: (deniedRanges: readonly string[]) => WaysOut;
+  readonly openNetwork: (settings: NetworkSettings) => Network;
   readonly buildNixie: (actors: Actors, parts: NixieParts) => Nixie;
 }
 
@@ -139,9 +141,9 @@ export function openNixieHost(
   );
 }
 
-// The network that reaches every public address outside the denied ranges.
-export function openPublicNetwork(deniedRanges: readonly string[]): WaysOut {
-  return openNetwork({ resolveHost: resolveHostAddresses, deniedRanges });
+// The network that finds each address as the machine does.
+export function openPublicNetwork(settings: NetworkSettings): Network {
+  return openNetwork({ ...settings, resolveHost: resolveHostAddresses });
 }
 
 // Starts the host that the wiring describes. A refusal or a throw closes the store, which frees its
@@ -194,13 +196,15 @@ async function resolveNixiePlan(
     return installation;
   }
 
-  const network = buildStoppableWaysOut(wiring.openNetwork(deps.deniedRanges ?? []));
+  const network = buildStoppableNetwork(
+    wiring.openNetwork(deps.networkSettings ?? pickNetworkSettings({})),
+  );
 
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
-    network: network.waysOut,
+    network: network.network,
     ...(logExport === undefined ? {} : { logExport }),
   });
 

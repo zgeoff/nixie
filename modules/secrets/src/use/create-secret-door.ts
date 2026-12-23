@@ -1,49 +1,57 @@
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, NetworkSocket, NetworkSocketRequest } from '@heynixie/kernel';
+import { findBindingRefusal } from '../fetch/find-binding-refusal.ts';
+import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
 import { makeBoundFetch } from '../fetch/make-bound-fetch.ts';
-import type { HttpSend, SecretScrub, SecretSource } from '../types.ts';
+import type { Binding, SecretScrub, SecretSource } from '../types.ts';
 import { createRequestsInFlight } from './create-requests-in-flight.ts';
-import { createTokenRenewals, sendGrant } from './create-token-renewals.ts';
+import { createTokenRenewals } from './create-token-renewals.ts';
 import { createTypedValues } from './create-typed-values.ts';
 import { endWithBody } from './end-with-body.ts';
+import { findUseRefusal } from './find-use-refusal.ts';
 import { openSecretSocket } from './open-secret-socket.ts';
 import { runPageFill } from './run-page-fill.ts';
+import { sendGrant } from './send-grant.ts';
+import { toWebBinding } from './to-web-binding.ts';
 import type {
   Browser,
+  HeldFill,
+  HeldUse,
   LastSource,
-  Network,
   PageChecks,
-  PageFill,
-  SecretSocket,
+  RequestOut,
   SecretUse,
   SignInTrouble,
-  SocketRequest,
+  SocketOut,
 } from './types.ts';
+import { waitOrStop } from './wait-or-stop.ts';
 
 export interface SecretDoorPlan {
-  // what a renewal and the last word to a provider leave through
-  readonly network: Pick<Network, 'fetch'>;
   readonly clock: Clock;
   readonly scrub: SecretScrub;
 }
 
 export interface SecretDoor {
   readonly fetch: (
-    use: SecretUse,
+    held: HeldUse,
     url: string,
     init: RequestInit,
-    send: HttpSend,
+    out: RequestOut,
   ) => Promise<Response>;
   readonly connect: (
-    use: SecretUse,
+    held: HeldUse,
     url: string,
-    request: SocketRequest,
-    connect: Network['connect'],
-  ) => Promise<SecretSocket>;
-  readonly fillPage: (fill: PageFill, browser: Browser) => Promise<string>;
+    request: NetworkSocketRequest,
+    out: SocketOut,
+  ) => Promise<NetworkSocket>;
+  readonly fillPage: (fill: HeldFill, browser: Browser) => Promise<string>;
   readonly pageChecks: PageChecks;
 
-  // Ends every use of a secret that was removed or given a new value.
+  // Ends every use of a secret that was removed, or given a new value or a new sign-in.
   readonly cut: (ref: string) => void;
+
+  // Ends each request and socket that the secret's new sites leave out, and each page fill. A renewal
+  // goes on, because the provider may have replaced the token already.
+  readonly cutRequests: (ref: string, sites: Binding | null) => void;
 
   // Why a sign-in's renewals fail, or null.
   readonly getTrouble: (ref: string) => SignInTrouble | null;
@@ -63,7 +71,8 @@ export interface SecretDoor {
 // is here. A transport is handed what it may send and gives back the reply, so it can't skip one.
 export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   const requests = createRequestsInFlight();
-  const renewals = createTokenRenewals({ ...plan, requests });
+  const renewing = createRequestsInFlight();
+  const renewals = createTokenRenewals({ ...plan, requests: renewing });
   const typed = createTypedValues(plan.scrub);
 
   const toSource = (use: SecretUse): SecretSource => {
@@ -72,27 +81,37 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     return grant === undefined
       ? use.source
       : {
-          read: (signal) => waitOrStop(renewals.read(use.ref, grant), signal),
+          read: (signal) => waitOrStop(() => renewals.read(use.ref, grant), signal),
           readAfterRefusal: (refused, signal) =>
-            waitOrStop(renewals.readAfterRefusal(use.ref, grant, refused), signal),
+            waitOrStop(() => renewals.readAfterRefusal(use.ref, grant, refused), signal),
         };
   };
 
   return {
     pageChecks: typed.checks,
-    fetch: async (use, url, init, send) => {
-      const request = requests.start(use.ref, init.signal);
+    fetch: async (held, url, init, out) => {
+      const named = toOutgoing(url, init);
 
-      const boundFetch = makeBoundFetch({
-        binding: use.binding,
-        source: toSource(use),
-        send,
-        scrub: plan.scrub,
-      });
+      // It can be cut off from here, before anything of the secret is read.
+      const request = requests.start(
+        held.ref,
+        joinSignals(init.signal, out.signal),
+        (sites) => named !== null && findBindingRefusal(sites, named) === null,
+      );
 
       let reply: Response;
 
       try {
+        const use = await held.readUse();
+
+        const boundFetch = makeBoundFetch({
+          binding: use.binding,
+          findRefusal: (outgoing) => findUseRefusal(use, out, outgoing),
+          source: toSource(use),
+          send: out.send,
+          scrub: plan.scrub,
+        });
+
         reply = await boundFetch(url, { ...init, signal: request.signal });
       } catch (error) {
         request.end();
@@ -102,25 +121,54 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       return endWithBody(reply, request);
     },
 
-    connect: (use, url, request, connect) =>
-      openSecretSocket(
+    connect: async (held, url, given, out) => {
+      const outgoing = toOutgoing(toWebAddress(url), given);
+
+      const request = requests.start(
+        held.ref,
+        joinSignals(given.signal, out.signal),
+        (sites) => outgoing !== null && findBindingRefusal(toWebBinding(sites), outgoing) === null,
+      );
+
+      let use: SecretUse;
+
+      try {
+        use = await held.readUse();
+      } catch (error) {
+        request.end();
+        throw error;
+      }
+
+      return openSecretSocket(
         {
-          network: { connect },
+          out,
+          use,
           scrub: plan.scrub,
-          binding: use.binding,
           source: toSource(use),
-          headers: request.headers,
-          request: requests.start(use.ref, request.signal),
+          headers: given.headers ?? new Headers(),
+          request,
         },
         url,
-      ),
+      );
+    },
 
     fillPage: async (fill, browser) => {
-      const started = fill.fields.map((field) => requests.start(field.use.ref, fill.signal));
+      const started = fill.fields.map((field) => requests.start(field.held.ref, fill.signal));
       const signal = AbortSignal.any(started.map((request) => request.signal));
 
       try {
-        return await runPageFill({ browser, typed, scrub: plan.scrub }, fill, signal);
+        const fields = await Promise.all(
+          fill.fields.map(async (field) => ({
+            control: field.control,
+            use: await field.held.readUse(),
+          })),
+        );
+
+        return await runPageFill(
+          { browser, typed, scrub: plan.scrub },
+          { ...fill, fields },
+          signal,
+        );
       } finally {
         for (const request of started) {
           request.end();
@@ -130,7 +178,12 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
 
     cut: (ref) => {
       requests.cut(ref);
-      renewals.drop(ref);
+      renewing.cut(ref);
+      renewals.leave(ref);
+    },
+
+    cutRequests: (ref, sites) => {
+      requests.cut(ref, sites);
     },
 
     getTrouble: renewals.getTrouble,
@@ -159,7 +212,9 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       plan.scrub.add(read.value);
 
       const reply = await sendGrant(plan, grant, {
+        work: 'secrets.revoke',
         url: revokeURL,
+        runsWhileHeld: false,
         token: { token: read.value },
         signal,
       }).catch(() => null);
@@ -174,20 +229,22 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   };
 }
 
-// Gives up the wait when the caller stops. The renewal goes on for whoever else waits for it.
-async function waitOrStop<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  const stopped = Promise.withResolvers<never>();
+// What the binding is asked about a request, or null for an address that is none.
+function toOutgoing(
+  address: string,
+  init: Pick<RequestInit, 'headers' | 'method'>,
+): OutgoingRequest | null {
+  const url = URL.parse(address);
+  const method = (init.method ?? 'GET').toUpperCase();
 
-  const stop = (): void => {
-    stopped.reject(signal.reason);
-  };
+  return url === null ? null : { url, method, headers: new Headers(init.headers) };
+}
 
-  signal.throwIfAborted();
-  signal.addEventListener('abort', stop, { once: true });
+function joinSignals(given: AbortSignal | null | undefined, work: AbortSignal): AbortSignal {
+  return given === null || given === undefined ? work : AbortSignal.any([given, work]);
+}
 
-  try {
-    return await Promise.race([work, stopped.promise]);
-  } finally {
-    signal.removeEventListener('abort', stop);
-  }
+// The web address of a socket's host, which the binding is asked about.
+function toWebAddress(address: string): string {
+  return URL.parse(address)?.href.replace(/^ws/u, 'http') ?? address;
 }

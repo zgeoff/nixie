@@ -1,16 +1,18 @@
 import { expect, test } from 'bun:test';
-import { makeAddressCheck } from './make-address-check.ts';
+import { createAddressRules } from './create-address-rules.ts';
 import { pickConnectAddress } from './pick-connect-address.ts';
 
 function setupTest() {
-  return { check: makeAddressCheck([]), refusal: 'which is not a public address' };
+  const makeRule = createAddressRules({ hostAddresses: [], deniedRanges: [] });
+
+  return makeRule({ within: [null], isLocal: false, isSecure: true });
 }
 
 test.each([
   {
     label: 'no address',
     addresses: [],
-    expected: { kind: 'refused', reason: 'maps.test resolves to no address' },
+    expected: { kind: 'refused', reason: 'maps.test resolves to no address', canClear: true },
   },
   {
     label: 'a non-public address',
@@ -18,6 +20,7 @@ test.each([
     expected: {
       kind: 'refused',
       reason: 'maps.test resolves to 10.0.0.7, which is not a public address',
+      canClear: false,
     },
   },
   {
@@ -26,6 +29,7 @@ test.each([
     expected: {
       kind: 'refused',
       reason: 'maps.test resolves to 10.0.0.7, which is not a public address',
+      canClear: false,
     },
   },
   {
@@ -34,6 +38,7 @@ test.each([
     expected: {
       kind: 'refused',
       reason: 'maps.test resolves to ::1, which is not a public address',
+      canClear: false,
     },
   },
   {

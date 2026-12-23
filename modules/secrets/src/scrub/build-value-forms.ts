@@ -42,11 +42,14 @@ export function buildValueForms(
     ];
   }
 
+  // a header loses the spaces around its value, and the rest is found with them or without
+  const sent = value.trim();
+
   return [
-    toForm(buildBareParts(value), mark),
-    ...buildEscapedForms(value, mark),
-    ...buildBase64Forms(value, mark),
-    ...buildHeaderForms(value, mark),
+    toForm(buildBareParts(sent), mark),
+    ...buildEscapedForms(sent, mark),
+    ...buildBase64Forms(sent, mark),
+    ...buildHeaderForms(sent, mark),
   ];
 }
 

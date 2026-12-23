@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import type { NetworkSocket } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef } from '../stored/secrets-for.ts';
 import type { HttpSend } from '../types.ts';
 import { createSecretDoor } from './create-secret-door.ts';
-import type { SecretSocket, SecretUse } from './types.ts';
+import type { HeldUse, SecretUse } from './types.ts';
 
 function setupTest() {
   // every request that left, by the door's own send or by a caller's
@@ -22,8 +23,9 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub: createSecretScrub(),
-    network: { fetch: record },
   });
+
+  const work = { mayGoPlain: false, signal: new AbortController().signal };
 
   const use: SecretUse = {
     ref: parseSecretRef('garden/token/1'),
@@ -35,21 +37,32 @@ function setupTest() {
     },
   };
 
-  const connectTo = (url: string, socket: SecretSocket | Error) =>
-    door.connect(use, url, { headers: new Headers(), signal: new AbortController().signal }, () =>
-      socket instanceof Error ? Promise.reject(socket) : Promise.resolve(socket),
+  const held: HeldUse = { ref: use.ref, readUse: () => Promise.resolve(use) };
+
+  const connectTo = (url: string, socket: NetworkSocket | Error) =>
+    door.connect(
+      held,
+      url,
+      {},
+      {
+        ...work,
+        connect: () => (socket instanceof Error ? Promise.reject(socket) : Promise.resolve(socket)),
+      },
     );
 
   return {
     sent,
-    fetch: (send: HttpSend) => door.fetch(use, 'https://model.test/v1', {}, send),
+    fetch: (send: HttpSend) => door.fetch(held, 'https://model.test/v1', {}, { ...work, send }),
     readReply: (url: string, init: RequestInit = {}, answer = new Response('')) =>
-      door.fetch(use, url, init, async (target, given) => {
-        await record(target, given);
+      door.fetch(held, url, init, {
+        ...work,
+        send: async (target, given) => {
+          await record(target, given);
 
-        return answer;
+          return answer;
+        },
       }),
-    connect: (socket: SecretSocket) => connectTo('wss://model.test/live', socket),
+    connect: (socket: NetworkSocket) => connectTo('wss://model.test/live', socket),
     connectTo,
     revoke: () =>
       door.revoke(
@@ -63,6 +76,15 @@ function setupTest() {
             clientSecret: {
               read: () => Promise.resolve({ kind: 'present', value: 'client-secret-marrow' }),
             },
+            openNetwork: () =>
+              Promise.resolve({
+                network: {
+                  fetch: (url, init = {}) => record(url, init),
+                  connect: () => Promise.reject(new Error('a provider has no socket')),
+                },
+                refused: [],
+                close: () => {},
+              }),
             slot: {
               read: () => Promise.resolve({ kind: 'missing' }),
               write: () => Promise.resolve('saved'),
@@ -155,6 +177,7 @@ test.each([
             next: () => Promise.resolve({ done: false, value: 'heard garden-secret-value' }),
           }),
         },
+        [Symbol.asyncDispose]: () => Promise.resolve(),
       });
 
       const message = await socket.messages[Symbol.asyncIterator]().next();
@@ -193,7 +216,6 @@ test.each([
     sends: 0,
   },
   {
-    // v2 writes every site as https or wss, so no secret ever goes over plain http.
     v1: 'create-credential-store: it refuses http for a service that is not the deployment own',
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('http://model.test/v1'),
     expected: new SecretRefusedError(

@@ -2,15 +2,15 @@ import { onTestFinished } from 'bun:test';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { WaysOut } from '@heynixie/network';
-import { secrets, withSecrets } from '@heynixie/secrets';
-import type { FetchWithSecret } from '@heynixie/secrets';
+import type { Network } from '@heynixie/network';
+import { secrets } from '@heynixie/secrets';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
+import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startTestNixie } from './start-test-nixie.ts';
 
@@ -21,13 +21,10 @@ export interface SecretProbePlan {
   // /token and answers a read at /shed.
   readonly origin: string;
 
-  // The network the host starts with in place of the real one, which the probe's read also leaves
-  // through.
-  readonly network: WaysOut;
-
-  // Set, the host opens the real network with these ranges denied, as nixie start does, and only
-  // the probe's read leaves through the test network.
-  readonly deniedRanges?: readonly string[];
+  // The network the host starts with in place of the real one. Left out, the host opens the real
+  // network with these settings, as nixie start does.
+  readonly network?: Network;
+  readonly networkSettings?: NetworkSettings;
 
   // Each secret the start reads from a mounted file. The start adds the root key.
   readonly mountedSecrets?: Set<string>;
@@ -44,9 +41,9 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
 
   const started = await startTestNixie({
     config: { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, zone: 'UTC' },
-    ...(plan.deniedRanges === undefined ? { network: plan.network } : {}),
-    add: (vault) => {
-      probe = buildProbeFeature(plan.origin, withSecrets(plan.network, vault.unsealing).fetch);
+    ...(plan.network === undefined ? {} : { network: plan.network }),
+    add: () => {
+      probe = buildProbeFeature(plan.origin);
 
       return { features: [probe.feature], rows: { 'probe.read': ['conversation'] } };
     },
@@ -54,7 +51,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       clock: systemClock,
       ids: systemIDs,
       log: throwHookFailure,
-      ...(plan.deniedRanges === undefined ? {} : { deniedRanges: plan.deniedRanges }),
+      ...(plan.networkSettings === undefined ? {} : { networkSettings: plan.networkSettings }),
       ...(plan.mountedSecrets === undefined ? {} : { mountedSecrets: plan.mountedSecrets }),
       model: {
         bootstrap: {
@@ -124,7 +121,9 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   };
 }
 
-function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
+const REF = z.object({ ref: z.string() });
+
+function buildProbeFeature(origin: string) {
   const kit = defineFeature<object>()({
     name: 'probe',
     subjects: {},
@@ -138,7 +137,7 @@ function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
           placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
         },
 
-        // The vault renews the grant through the network the app gave it, before the read uses it.
+        // The vault renews the grant before the read uses it.
         signIn: { tokenURL: `${origin}/token`, origins: [origin], clientID: 'nixie-shed' },
       }),
     },
@@ -148,19 +147,35 @@ function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
 
   const read = kit.operation({
     description: 'Reads the test site with one of the probe secrets.',
-    input: z.object({ ref: z.string() }),
+    input: REF,
     output: z.object({ text: z.string() }),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      contacts: [origin],
+      widensAccess: false,
+    }),
     describe: () => ({ sentence: 'Read the shed.', fields: [] }),
-    prepare: async (input, context) => {
-      const reply = await fetch(`${origin}/shed`, {
-        secret: tokens.seal(input.ref),
-        signal: context.signal,
-      });
+    apply: (tx, input) => tx.send(input),
+    send: {
+      intent: REF,
+      retry: { kind: 'repeatable' },
+      waitMs: 4000,
+      attempt: async (intent, context) => {
+        const reply = await context.network.fetch(`${origin}/shed`, {
+          secret: tokens.seal(intent.ref),
+        });
 
-      return reply.text();
+        return reply.text();
+      },
+      record: (_tx, _intent, outcome) => {
+        const text = outcome.kind === 'done' ? outcome.sent : null;
+        const answer = text === null ? undefined : done({ text });
+
+        return Promise.resolve(answer);
+      },
     },
-    apply: (_tx, _input, prepared) => Promise.resolve(done({ text: prepared })),
   });
 
   return { tokens, feature: kit.feature({ operations: { 'probe.read': read } }) };
