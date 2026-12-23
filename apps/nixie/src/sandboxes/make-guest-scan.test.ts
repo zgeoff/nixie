@@ -1,4 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { openGuestProxies } from '@heynixie/network';
+import { askProxy } from '@heynixie/network/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { makeGuestScan } from './make-guest-scan.ts';
 
@@ -20,6 +22,49 @@ test.each([
   });
 
   expect(found).toStrictEqual({ rule: 'kept' });
+});
+
+test.each([
+  { written: 'as it is kept', host: 'marrowfat-kept-7.pages.test' },
+  { written: 'in capitals', host: 'MARROWFAT-KEPT-7.pages.test' },
+  { written: 'with a wide letter', host: '%EF%BD%8Darrowfat-kept-7.pages.test' },
+])('it looks up no tunnel host that holds a kept value written $written', async (row) => {
+  const vault = secrets.create({
+    alsoKnown: new Set(['marrowfat-kept-7']),
+  });
+
+  const lookedUp: string[] = [];
+
+  const end = new AbortController();
+
+  onTestFinished(() => {
+    end.abort();
+  });
+
+  const proxies = openGuestProxies({
+    resolveHost: (host) => {
+      lookedUp.push(host);
+
+      return Promise.resolve(['127.0.0.1']);
+    },
+    hostAddresses: [],
+    deniedRanges: [],
+  });
+
+  const proxy = await proxies.start({
+    scan: makeGuestScan(vault.scanText),
+    canTunnel: true,
+    signal: end.signal,
+  });
+
+  onTestFinished(proxy.close);
+
+  const reply = await askProxy(proxy.port, `CONNECT ${row.host}:443 HTTP/1.1\r\n\r\n`);
+
+  expect({ reply, lookedUp }).toStrictEqual({
+    reply: expect.toEndWith('the request holds a secret'),
+    lookedUp: [],
+  });
 });
 
 test('it looks for the public shapes of keys in all but the traffic of a page', () => {
