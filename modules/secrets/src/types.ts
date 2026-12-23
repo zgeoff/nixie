@@ -72,7 +72,10 @@ export interface SecretScrub {
   readonly hold: (value: string, cardPart?: CardPart) => () => void;
   readonly scrubText: (text: string) => string;
 
-  // The same for bytes of any kind, which come back as they were when they hold no secret.
+  // Whether a host name holds a value, in any letter case.
+  readonly isInHost: (host: string) => boolean;
+
+  // The same as scrubText for bytes of any kind, which come back as they were when they hold no secret.
   readonly scrubBytes: (bytes: Uint8Array) => Uint8Array;
 
   // Compiles the patterns of every value added so far, which a first scrub would do otherwise.

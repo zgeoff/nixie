@@ -10,7 +10,7 @@ export function makeGuestScan(scanText: ScanText): GuestScan {
     const options = { shapes: !request.isPage };
 
     return (
-      scanText(request.url, options) ??
+      scanText(request.url, { ...options, isAddress: true }) ??
       scanText(request.headers, options) ??
       scanText(request.body, options)
     );

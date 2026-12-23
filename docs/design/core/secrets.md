@@ -146,7 +146,8 @@ class SecretRefusedError extends Error {
 ```ts
 vault.scrubText('the code is s3cret-pass'); // → 'the code is [password removed: acc_7k2d]'
 vault.scrubBytes(fileBytes); // → the bytes without any secret, or the same array when they hold none
-vault.scanText(address, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
+vault.scanText(text, { shapes: true }); // → { rule: 'kept' } | { rule: 'github-pat' } | null
+vault.scanText(url, { shapes: true, isAddress: true }); // the same, and its host in any letter case
 vault.scrubPayload({ kind, clear, payload }); // → the payload without the secrets in alsoKnown
 ```
 
@@ -226,6 +227,8 @@ await act('secrets.reveal', { ref }); // → { value }, on your page alone
   `[secret removed]`.
 - What the assistant opens or types, and what a terminal sends, is also scanned for the public
   shapes of keys. Page traffic is scanned for kept values only.
+- A host name leaves in lower case, with wide letters made plain and letters outside ASCII encoded.
+  So in the host of an address, a kept value is found in any letter case and in that encoding.
 - The shapes are a fixed list, with a check for text that only looks like a key. `re2js` runs each
   in linear time, behind `scanText`, so the engine can change.
 - A match names its rule and never the text.

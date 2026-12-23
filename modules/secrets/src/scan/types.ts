@@ -56,4 +56,8 @@ export interface SecretMatch {
 export interface ScanOptions {
   // Whether to look for the public shapes of keys, and not for kept values alone.
   readonly shapes: boolean;
+
+  // Whether the text is an address. Its host leaves in lower case, so a kept value counts there in
+  // any letter case.
+  readonly isAddress?: boolean;
 }

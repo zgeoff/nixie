@@ -60,6 +60,7 @@ function setupTest() {
   return {
     arrived,
     scanned,
+    scan,
     end,
     site: `pages.test:${String(site.port)}`,
     startProxy: (canTunnel: boolean) => startOn(openTestGuestProxies(), canTunnel),
@@ -129,7 +130,9 @@ test('it tunnels a CONNECT and scans its host', async () => {
 
   expect({ reply, scanned: ctx.scanned }).toStrictEqual({
     reply: expect.stringMatching(/^HTTP\/1\.1 200 Connection Established\r\n\r\n.*"path":"\/x"/su),
-    scanned: [{ url: `https://${ctx.site}/`, headers: '', body: '', isPage: true }],
+    scanned: [
+      { url: `https://${ctx.site}/`, headers: `CONNECT ${ctx.site}`, body: '', isPage: true },
+    ],
   });
 });
 
@@ -160,6 +163,37 @@ test('it refuses a tunnel whose host holds a secret', async () => {
   const reply = await askProxy(port, 'CONNECT marrowfat.pages.test:443 HTTP/1.1\r\n\r\n');
 
   expect(reply).toMatch(/^HTTP\/1\.1 403 Forbidden.*the request holds a secret$/su);
+});
+
+test('it scans the host of a tunnel as it is looked up, and as the guest wrote it', async () => {
+  const ctx = setupTest();
+  const lookedUp: string[] = [];
+
+  const proxy = await openGuestProxies({
+    resolveHost: (host) => {
+      lookedUp.push(host);
+
+      return Promise.resolve(['127.0.0.1']);
+    },
+    hostAddresses: [],
+    deniedRanges: [],
+  }).start({ scan: ctx.scan, canTunnel: true, signal: ctx.end.signal });
+
+  onTestFinished(proxy.close);
+
+  await askProxy(proxy.port, 'CONNECT %EF%BD%82EANS.test:443 HTTP/1.1\r\n\r\n');
+
+  expect({ scanned: ctx.scanned, lookedUp }).toStrictEqual({
+    scanned: [
+      {
+        url: 'https://beans.test/',
+        headers: 'CONNECT %EF%BD%82EANS.test:443',
+        body: '',
+        isPage: true,
+      },
+    ],
+    lookedUp: ['beans.test'],
+  });
 });
 
 test.each([

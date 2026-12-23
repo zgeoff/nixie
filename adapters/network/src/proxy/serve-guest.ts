@@ -159,7 +159,9 @@ async function serveTunnel(client: GuestCall, asked: AskedSite, proxy: ServedPro
 
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
-    headers: '',
+
+    // As the guest wrote it, because the site's name can hide a value that was written out here.
+    headers: `CONNECT ${asked.head.target}`,
     body: '',
     isPage: true,
   });

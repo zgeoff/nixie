@@ -25,12 +25,27 @@ test.each([
 });
 
 test.each([
-  { written: 'as it is kept', host: 'marrowfat-kept-7.pages.test' },
-  { written: 'in capitals', host: 'MARROWFAT-KEPT-7.pages.test' },
-  { written: 'with a wide letter', host: '%EF%BD%8Darrowfat-kept-7.pages.test' },
+  { written: 'as it is kept', kept: 'marrowfat-kept-7', host: 'marrowfat-kept-7.pages.test' },
+  { written: 'in capitals', kept: 'marrowfat-kept-7', host: 'MARROWFAT-KEPT-7.pages.test' },
+  {
+    written: 'with a wide letter',
+    kept: 'marrowfat-kept-7',
+    host: '%EF%BD%8Darrowfat-kept-7.pages.test',
+  },
+  {
+    written: 'without its capitals',
+    kept: 'Marrowfat-Kept-7',
+    host: 'marrowfat-kept-7.pages.test',
+  },
+  {
+    written: 'in letters outside ASCII',
+    kept: 'crème-brûlée-7',
+    host: 'xn--crme-brle-7-z9at4w.pages.test',
+  },
+  { written: 'as a number', kept: '1572395042', host: '1572395042' },
 ])('it looks up no tunnel host that holds a kept value written $written', async (row) => {
   const vault = secrets.create({
-    alsoKnown: new Set(['marrowfat-kept-7']),
+    alsoKnown: new Set([row.kept]),
   });
 
   const lookedUp: string[] = [];
@@ -65,6 +80,34 @@ test.each([
     reply: expect.toEndWith('the request holds a secret'),
     lookedUp: [],
   });
+});
+
+test.each([
+  { url: 'http://marrowfat-kept-7.pages.test/' },
+  { url: 'https://MARROWFAT-KEPT-7.pages.test/' },
+])('it refuses the address $url, whose host leaves without the capitals of a kept value', (row) => {
+  const vault = secrets.create({
+    alsoKnown: new Set(['Marrowfat-Kept-7']),
+  });
+
+  const request = { url: row.url, headers: '', body: '', isPage: true };
+
+  expect(makeGuestScan(vault.scanText)(request)).toStrictEqual({ rule: 'kept' });
+});
+
+test('it passes a page whose path holds the letters of a kept value in another case', () => {
+  const vault = secrets.create({
+    alsoKnown: new Set(['Marrowfat-Kept-7']),
+  });
+
+  const request = {
+    url: 'https://pages.test/marrowfat-kept-7',
+    headers: '',
+    body: '',
+    isPage: true,
+  };
+
+  expect(makeGuestScan(vault.scanText)(request)).toBeNull();
 });
 
 test('it looks for the public shapes of keys in all but the traffic of a page', () => {

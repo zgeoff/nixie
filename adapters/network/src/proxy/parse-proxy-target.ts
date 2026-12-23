@@ -8,7 +8,8 @@ export interface ProxyTarget {
   readonly authority: string;
   readonly path: string;
 
-  // What the scan reads.
+  // What the scan reads. A tunnel's names the host that is looked up, as reading it can change how it
+  // is written. A plain request's is as the guest wrote it, because its head is scanned as sent.
   readonly url: string;
 }
 
@@ -31,7 +32,7 @@ function parseTunnel(target: string): ProxyTarget | null {
     port: url.port === '' ? 443 : Number(url.port),
     authority: '',
     path: '',
-    url: `https://${target.replace(/:443$/u, '')}/`,
+    url: `https://${url.host}/`,
   };
 }
 
