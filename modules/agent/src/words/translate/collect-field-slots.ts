@@ -16,13 +16,25 @@ export function collectFieldSlots(
   shownItem: string,
   union: UnionRule = 'every-branch',
 ): readonly FieldSlot[] {
-  return collectSlots(schema, value, [], { shownItem, union, root: schema });
+  return collectSlots(schema, value, [], {
+    shownItem,
+    union,
+    match: {
+      root: schema,
+      textMarks: TEXT_MARKS,
+      known: { pooled: new Map(), alone: new Map() },
+    },
+    collected: new Map(),
+  });
 }
 
 interface Walk {
   readonly shownItem: string;
   readonly union: UnionRule;
-  readonly root: unknown;
+  readonly match: Parameters<typeof isMatchingNode>[2];
+
+  // What each node gave at each path, because a schema may reach one node by many ways.
+  readonly collected: Map<SchemaNode, Map<string, readonly FieldSlot[]>>;
 }
 
 function collectSlots(
@@ -35,9 +47,37 @@ function collectSlots(
     return [];
   }
 
-  return listSchemaNodes(schema, walk.root).flatMap((node) =>
-    isRecord(node) ? collectNodeSlots(node, value, path, walk) : [],
+  const found = listSchemaNodes(schema, walk.match.root).flatMap((node) =>
+    isRecord(node) ? collectOnce(node, value, path, walk) : [],
   );
+
+  return collectDistinctSlots(found);
+}
+
+function collectOnce(
+  node: SchemaNode,
+  value: unknown,
+  path: ValuePath,
+  walk: Walk,
+): readonly FieldSlot[] {
+  const byPath = walk.collected.get(node) ?? new Map<string, readonly FieldSlot[]>();
+  const key = JSON.stringify(path);
+  const known = byPath.get(key);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  walk.collected.set(node, byPath);
+
+  // A node that reaches itself at the same path adds nothing.
+  byPath.set(key, []);
+
+  const found = collectNodeSlots(node, value, path, walk);
+
+  byPath.set(key, found);
+
+  return found;
 }
 
 function collectNodeSlots(
@@ -81,13 +121,13 @@ function collectUnionSlots(
   walk: Walk,
 ): readonly FieldSlot[] {
   const matching = [...pickBranches(node, 'anyOf'), ...pickBranches(node, 'oneOf')].filter(
-    (branch) => isMatchingNode(branch, value, { root: walk.root, textMarks: TEXT_MARKS }),
+    (branch) => isMatchingNode(branch, value, walk.match),
   );
 
   const found = matching.map((branch) => collectSlots(branch, value, path, walk));
 
   if (walk.union === 'any-branch') {
-    return collectDistinctSlots(found.flat());
+    return found.flat();
   }
 
   const [first, ...rest] = found;
@@ -120,7 +160,9 @@ function pickBranches(node: SchemaNode, keyword: string): readonly unknown[] {
 }
 
 function collectDistinctSlots(slots: readonly FieldSlot[]): readonly FieldSlot[] {
-  const byPath = new Map(slots.map((slot) => [JSON.stringify(slot.path), slot]));
+  const byPath = new Map(
+    slots.map((slot) => [JSON.stringify([slot.path, slot.subjectTypes]), slot]),
+  );
 
   return [...byPath.values()];
 }

@@ -8,6 +8,7 @@ const PART_KEYWORDS = [
   'additionalProperties',
   'unevaluatedProperties',
   'propertyNames',
+  'not',
   'if',
   'then',
   'else',

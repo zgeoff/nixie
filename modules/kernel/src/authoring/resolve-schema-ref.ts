@@ -25,7 +25,8 @@ function resolvePointer(pointer: string, root: unknown): unknown {
       return undefined;
     }
 
-    node = new Map<string, unknown>(Object.entries(node)).get(name);
+    // An own property, looked up without a copy of what may be a long list of parts.
+    node = Object.getOwnPropertyDescriptor(node, name)?.value;
   }
 
   return node;

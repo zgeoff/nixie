@@ -80,7 +80,6 @@ export function buildReplacedPath(
   replacements: readonly Replacement[],
 ): ValuePath {
   const byPath = buildReplacements(replacements);
-
   let node = value;
 
   return path.map((step, index) => {

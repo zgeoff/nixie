@@ -214,3 +214,20 @@ test('it finds a marked value under a key that every object has', () => {
 
   expect(slots.map((slot) => slot.path)).toStrictEqual([['constructor']]);
 });
+
+test('it walks a schema that reaches one part by many ways once', () => {
+  const parts = Array.from({ length: 40 }, (_, index) => {
+    const next = { $ref: `#/$defs/part${String(index + 1)}` };
+
+    return [`part${String(index)}`, { anyOf: [next, next], allOf: [next, next] }] as const;
+  });
+
+  const schema = {
+    $ref: '#/$defs/part0',
+    $defs: { ...Object.fromEntries(parts), part40: { type: 'string', field: 'outside-text' } },
+  };
+
+  expect(collectFieldSlots(schema, 'fern', 'outside-text', 'any-branch')).toStrictEqual([
+    { path: [], value: 'fern', subjectTypes: [] },
+  ]);
+});

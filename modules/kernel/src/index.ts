@@ -33,7 +33,9 @@ export {
 } from './authoring/collect-marked-values.ts';
 
 export { field, type SubjectID } from './authoring/field.ts';
-export { collectParsedFiles, type ParsedFile } from './authoring/collect-parsed-files.ts';
+export { collectParsedFiles } from './authoring/collect-parsed-files.ts';
+export type { ParsedFile } from './authoring/file-notes.ts';
+export { isFileNeeded } from './authoring/is-file-needed.ts';
 export { buildFieldSchema } from './authoring/build-field-schema.ts';
 export { collectValueParts, type ValuePart } from './authoring/collect-value-parts.ts';
 export { isMatchingNode } from './authoring/is-matching-node.ts';

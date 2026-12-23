@@ -228,6 +228,10 @@ collectMarkedValues(schema, value, { textMarks, isEveryBranch });
 // can't show, such as a file in a set.
 collectParsedFiles(type, sent); // → [{ value: 'fil_9k2', mediaTypes: ['image/*'], maxBytes: null }]
 
+// Whether the type takes the input only because its file fields take the values that the last
+// argument picks. False for a text that another branch takes too.
+isFileNeeded(type, sent, (file) => file.value === 'fil_9k2');
+
 // A zod type as a JSON Schema that also notes a refine, a transform and whatever else JSON Schema
 // can't say. A walk over the schema of a listing reads these notes too, and the listing never shows
 // them.
@@ -287,7 +291,11 @@ buildFieldSchema(type, 'input');
 - The walk never runs a pattern from a schema, because a schema from outside may hold a pattern that
   never finishes. So a file under a pattern of keys isn't sure.
 - `collectParsedFiles` gives each value that a `field.file()` took as the type parsed, also in a
-  branch that then failed. So hold one that the walk didn't find as you hold a mark that isn't sure.
+  branch that then failed. `isFileNeeded` tells whether the parser took the input by that field.
+- An input type gives the same value each time it parses an input. The kernel parses a held action's
+  input again when you answer, and the file check parses it again to find each file.
+- A template literal never holds a file, because no field in it takes a value of its own. The kernel
+  refuses to read the schema of one that does.
 - A schema that reaches itself, or one part by many ways, is walked once for each value.
 - A service's `checkInput` gets the input as it was sent and as the parser gave it. The input as
   sent decides the branch, and still has a file that a transform changes. The parsed input has each

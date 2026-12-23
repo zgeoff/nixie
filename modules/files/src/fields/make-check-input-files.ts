@@ -1,11 +1,12 @@
-import type { InvalidInput, Service, WiredReadPort } from '@heynixie/kernel';
+import { isFileNeeded } from '@heynixie/kernel';
+import type { InvalidInput, ParsedFile, Service, WiredReadPort } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { HeldFiles } from '../life/create-held-files.ts';
 import { isOwnUpload } from '../life/is-own-upload.ts';
 import type { DamagedRecord, SavedFile } from '../state/read-saved-file.ts';
 import type { FileAsker } from '../types.ts';
 import { buildInputSchemas, collectInputFiles } from './collect-input-files.ts';
-import type { InputSchemas } from './collect-input-files.ts';
+import type { InputFile, InputSchemas } from './collect-input-files.ts';
 import { findFileIssue } from './find-file-issue.ts';
 import { pickInfo } from './pick-info.ts';
 
@@ -47,23 +48,47 @@ export function makeCheckInputFiles(reads: InputFilesReads): NonNullable<Service
       const saved = await reads.readForAsker(tx.wired, found.fileID, tx);
 
       const info = held !== undefined && isOwnUpload(held, tx.action) ? held : pickInfo(saved);
-
-      // A field that takes a file or a text holds a text, unless it names a file.
-      if (info === null && !found.isSure && held === undefined) {
-        const named = await reads.readSaved(tx.wired, found.fileID);
-
-        if (named === null) {
-          continue;
-        }
-      }
-
       const message = findFileIssue(found, info);
 
-      if (message !== null) {
+      if (message === null) {
+        continue;
+      }
+
+      const isNamed = found.isSure || held !== undefined || info !== null;
+
+      // A text that names no file is only a text, unless nothing but a file field takes it. One issue
+      // refuses the input, so nothing parses it again to look for more.
+      const isText =
+        !isNamed &&
+        (await reads.readSaved(tx.wired, found.fileID)) === null &&
+        (issues.length > 0 || !isNeeded(input, (file) => file.value === found.fileID));
+
+      const isLeft =
+        found.isRuleOpen === true &&
+        (info === null || issues.length > 0 || !isNeeded(input, (file) => isSameRule(file, found)));
+
+      if (!isText && !isLeft) {
         issues.push({ kind: 'invalid', path: found.path, message });
       }
     }
 
     return issues;
   };
+}
+
+interface SentInput {
+  readonly schema: z.ZodType;
+  readonly sent: unknown;
+}
+
+function isNeeded(input: SentInput, isAsked: (file: ParsedFile) => boolean): boolean {
+  return isFileNeeded(input.schema, input.sent, isAsked);
+}
+
+function isSameRule(file: ParsedFile, field: InputFile): boolean {
+  return (
+    file.value === field.fileID &&
+    file.maxBytes === field.maxBytes &&
+    JSON.stringify(file.mediaTypes) === JSON.stringify(field.mediaTypes)
+  );
 }

@@ -55,6 +55,24 @@ test('it is unsure of a file in a text that the parser may read as a number', ()
   expect(ctx.collect(type, '5')).toStrictEqual([': 5 maybe']);
 });
 
+test('it holds a default to the rule of every branch that may have given it', () => {
+  const cover = z.union([field.file(), field.file({ maxBytes: 4 }).default('a')]);
+  const type = z.object({ cover });
+  const schemas = buildInputSchemas(type);
+
+  expect(collectInputFiles({ type, schemas, sent: {}, parsed: type.parse({}) })).toStrictEqual([
+    {
+      path: ['cover'],
+      fileID: 'a',
+      mediaTypes: null,
+      maxBytes: 4,
+      isShown: false,
+      isSure: true,
+      isName: false,
+    },
+  ]);
+});
+
 test.each([
   [
     'a default of the file, after a text',

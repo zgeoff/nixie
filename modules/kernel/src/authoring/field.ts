@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SUBJECT_TYPE_NAME } from '../constants.ts';
-import { buildFileNoteCheck } from './collect-parsed-files.ts';
+import { buildFileNoteCheck } from './build-file-note-check.ts';
 
 export type SubjectType = `${string}.${string}`;
 

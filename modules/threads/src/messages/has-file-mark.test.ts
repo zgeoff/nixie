@@ -14,6 +14,7 @@ test.each([
     { type: 'array', contains: { type: 'string', field: 'file' } },
     true,
   ],
+  ['a part that another refuses', { type: 'array', not: { type: 'string', field: 'file' } }, true],
   ['a record', { type: 'object', additionalProperties: { type: 'string', field: 'file' } }, true],
   [
     'one branch of a choice',

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { resolveSchemaRef } from './resolve-schema-ref.ts';
 
 test.each([
-  ['the root', '#', 'the root'],
   ['a named part', '#/$defs/name', 'a name'],
   ['an older named part with a slash in its name', '#/definitions/a~1b', 'an older name'],
   ['a name with a percent sign that starts no escape', '#/$defs/50%', 'a half'],
@@ -11,7 +10,6 @@ test.each([
   ['a name that holds an escape itself', '#/$defs/a%20b', 'a spaced name'],
 ])('it gives what a reference names: %s', (_name, ref, title) => {
   const root = {
-    title: 'the root',
     $defs: {
       name: { title: 'a name' },
       '50%': { title: 'a half' },
@@ -21,7 +19,13 @@ test.each([
     anyOf: [{ title: 'the first' }, { title: 'the second' }],
   };
 
-  expect(resolveSchemaRef(ref, root)).toMatchObject({ title });
+  expect(resolveSchemaRef(ref, root)).toStrictEqual({ title });
+});
+
+test('it gives the root for a bare sign', () => {
+  const root = { title: 'the root' };
+
+  expect(resolveSchemaRef('#', root)).toStrictEqual(root);
 });
 
 test.each([

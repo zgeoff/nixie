@@ -12,6 +12,7 @@ async function setupTest() {
   const shed = createShed();
   const kit = defineFeature<object>()({ name: 'frame', subjects: {}, migrations: [] });
   const file = field.file({ types: ['image/*'], maxBytes: 64 });
+  const tiny = field.file({ maxBytes: 1 });
   const link = z.url();
   const name = z.string();
   const linkOrFile = z.union([link, file]);
@@ -26,6 +27,13 @@ async function setupTest() {
     closed: z.union([z.strictObject({ cover: z.string() }), z.object({ cover: file })]),
     changed: z.object({ cover: file.transform((id) => ({ id })) }),
     keys: z.object({ cover: z.record(file, z.string()) }),
+    set: z.object({ cover: z.preprocess((id) => new Set([id]), z.set(file)) }),
+    loose: z.looseRecord(z.enum(['cover']), file),
+    tight: z.object({ cover: file.pipe(tiny).pipe(file) }),
+    kinds: z.union([
+      z.object({ kind: z.literal('icon'), cover: tiny }),
+      z.object({ kind: z.literal('photo'), cover: file }),
+    ]),
   };
 
   const build = (input: z.ZodType) =>
@@ -56,6 +64,10 @@ async function setupTest() {
           'frame.closed': build(inputs.closed),
           'frame.changed': build(inputs.changed),
           'frame.keys': build(inputs.keys),
+          'frame.set': build(inputs.set),
+          'frame.loose': build(inputs.loose),
+          'frame.tight': build(inputs.tight),
+          'frame.kinds': build(inputs.kinds),
         },
       }),
     ],
@@ -86,6 +98,10 @@ async function setupTest() {
           'frame.closed',
           'frame.changed',
           'frame.keys',
+          'frame.set',
+          'frame.loose',
+          'frame.tight',
+          'frame.kinds',
         ],
         { cause: [{ type: 'desk.thread', id }] },
       )
@@ -119,6 +135,9 @@ test.each([
     (id: string) => ({ cover: id, more: true }),
   ],
   ['a field that a transform changes', 'frame.changed', (id: string) => ({ cover: id })],
+  ['a set', 'frame.set', (id: string) => ({ cover: id })],
+  ['a key of a loose record', 'frame.loose', (id: string) => ({ cover: id, note: 'front' })],
+  ['one kind of several', 'frame.kinds', (id: string) => ({ kind: 'photo', cover: id })],
   ['the name of a key', 'frame.keys', (id: string) => ({ cover: { [id]: 'front' } })],
 ] as const)(
   'it refuses in %s a file that only another thread may open',
@@ -143,9 +162,23 @@ test.each([
   expect(framed.kind).toBe('done');
 });
 
-test('it refuses a text that names no file in a field that takes only a file', async () => {
+test.each([
+  ['a field that takes only a file', 'frame.file'],
+  ['a choice of a link or a file', 'frame.link'],
+  ['a field that a transform changes', 'frame.changed'],
+  ['a set', 'frame.set'],
+  ['a key of a loose record', 'frame.loose'],
+] as const)('it refuses a text that names no file in %s', async (_name, operation) => {
   const ctx = await setupTest();
-  const framed = await ctx.inThread('home', 'frame.file', { cover: 'the old gate' });
+  const framed = await ctx.inThread('home', operation, { cover: 'the old gate' });
+
+  expect(framed.kind).toBe('invalid');
+});
+
+test('it holds a file to the tighter of two fields that take it in turn', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint('home');
+  const framed = await ctx.inThread('home', 'frame.tight', { cover: picture });
 
   expect(framed.kind).toBe('invalid');
 });

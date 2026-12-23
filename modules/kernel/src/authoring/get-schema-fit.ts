@@ -8,7 +8,7 @@ import type { SchemaNode } from './types.ts';
 // maybe for the rest, such as a pattern or a format.
 export type SchemaFit = 'no' | 'maybe' | 'yes';
 
-export type KnownFits = Map<unknown, Map<unknown, SchemaFit>>;
+type KnownFits = Map<unknown, Map<unknown, SchemaFit>>;
 
 export interface SchemaMatch {
   // the whole schema, which each reference names a part of

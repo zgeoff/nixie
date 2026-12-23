@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { FILE_NOTE_CHECK, UNSEEN_KEYWORD } from '../constants.ts';
 
@@ -12,6 +13,8 @@ export function buildFieldSchema(
     io,
     unrepresentable: () => ({ [UNSEEN_KEYWORD]: 'anything' }),
     override: (ctx) => {
+      checkTemplate(ctx.zodSchema);
+
       const unseen = findUnseen(ctx.zodSchema, io);
 
       if (unseen !== null && ctx.jsonSchema[UNSEEN_KEYWORD] !== 'anything') {
@@ -19,6 +22,29 @@ export function buildFieldSchema(
       }
     },
   });
+}
+
+// A template literal reads its parts as one pattern, so no field in it ever takes a value of its own.
+function checkTemplate(type: z.core.$ZodTypes): void {
+  const def = getDef(type);
+  const parts = def.type === 'template_literal' ? def.parts : [];
+
+  const isHoldingFile = parts.some(
+    (part) =>
+      part instanceof z.core.$ZodType &&
+      JSON.stringify(z.toJSONSchema(part, { unrepresentable: 'any' })).includes('"field":"file"'),
+  );
+
+  invariant(!isHoldingFile, 'take a file in a field of its own, never inside a template literal');
+}
+
+interface ZodPart {
+  readonly _zod: { readonly def: unknown };
+}
+
+function getDef<Part extends ZodPart>(part: Part): Part['_zod']['def'] {
+  // oxlint-disable-next-line no-underscore-dangle -- zod keeps a part's definition under this name
+  return part._zod.def;
 }
 
 // The checks that JSON Schema can say, each with a keyword, and the one that refuses nothing.
@@ -53,13 +79,4 @@ function findUnseen(type: z.core.$ZodTypes, io: 'input' | 'output'): 'narrows' |
   }
 
   return def.type === 'pipe' || checks.some((check) => !SEEN_CHECKS.has(check)) ? 'narrows' : null;
-}
-
-interface ZodPart {
-  readonly _zod: { readonly def: unknown };
-}
-
-function getDef<Part extends ZodPart>(part: Part): Part['_zod']['def'] {
-  // oxlint-disable-next-line no-underscore-dangle -- zod keeps a part's definition under this name
-  return part._zod.def;
 }
