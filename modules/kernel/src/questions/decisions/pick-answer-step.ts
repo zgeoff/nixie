@@ -27,6 +27,9 @@ export interface AnswerFacts {
   readonly nowMs: number;
   readonly input: 'present' | 'erased' | { readonly unreadable: string };
   readonly current: Question['description'] | null;
+
+  // False once it is too late to send again a send that may have gone.
+  readonly canRetry: boolean;
 }
 
 export type AnswerStep =
@@ -68,6 +71,10 @@ export function pickAnswerStep(
       ['choice'],
       `choose one of: ${question.choices.map((spec) => spec.choice).join(', ')}`,
     );
+  }
+
+  if (answer.choice === 'retry' && !facts.canRetry) {
+    return invalid(['choice'], 'the time to send it again has passed');
   }
 
   if ((answer.edits ?? []).length > 0 && offered.takesEdits !== true) {

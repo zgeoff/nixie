@@ -3,7 +3,7 @@ import { collectImageFailures } from './collect-image-failures.ts';
 import type { ImageObservations, ServedObservations } from './types.ts';
 
 function setupTest() {
-  const servedURL = 'http://127.0.0.1:41873';
+  const servedURL = 'http://localhost:41873';
 
   const passing: ImageObservations = {
     user: '10001',
@@ -31,7 +31,7 @@ function setupTest() {
     served: {
       run: {
         exitCode: 0,
-        output: `running /data/nixie.db\nserving ${servedURL}\nstopped\n`,
+        output: `running /data/nixie.db\n{"event":"nixie.serving","url":"${servedURL}"}\nstopped\n`,
       },
       url: servedURL,
       page: '<!doctype html><html><body><div id="root"></div></body></html>',
@@ -116,7 +116,7 @@ test.each<[string, Partial<ServedObservations>, string]>([
   [
     'serves no web client',
     { page: 'not found' },
-    "http://127.0.0.1:41873 did not serve the web client's page: not found",
+    "http://localhost:41873 did not serve the web client's page: not found",
   ],
   [
     'lists no rules to a signed-in device',
@@ -127,7 +127,7 @@ test.each<[string, Partial<ServedObservations>, string]>([
   [
     'never says it serves',
     { run: { exitCode: 0, output: 'running /data/nixie.db\nstopped\n' } },
-    'the served start exited 0, not 0 serving http://127.0.0.1:41873: running /data/nixie.db\nstopped\n',
+    'the served start exited 0, not 0 serving http://localhost:41873: running /data/nixie.db\nstopped\n',
   ],
 ])('it names a served run that %s', (_name, change, failure) => {
   const ctx = setupTest();

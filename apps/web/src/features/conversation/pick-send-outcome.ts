@@ -52,6 +52,6 @@ function isMaybePosted(error: unknown): boolean {
   return match(error.result)
     .with({ kind: 'stopped' }, () => true)
     .with({ kind: 'sent', outcome: { kind: 'unknown' } }, () => true)
-    .with({ kind: 'sent', outcome: { kind: 'abandoned', mayHaveGone: true } }, () => true)
+    .with({ kind: 'sent', outcome: { mayHaveGone: true } }, () => true)
     .otherwise(() => false);
 }

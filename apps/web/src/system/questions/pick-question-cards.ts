@@ -15,8 +15,8 @@ export type CardOutcome =
   | { readonly kind: 'answered'; readonly answer: AnswerResult; readonly choice: string }
   | { readonly kind: 'unknown' }
 
-  // nixie held this page's approval, and no longer does
-  | { readonly kind: 'released' }
+  // nixie held this page's answer, and no longer does
+  | { readonly kind: 'released'; readonly choice: string }
 
   // it left the list with no answer from this page
   | { readonly kind: 'gone' };
@@ -55,9 +55,9 @@ export function pickQuestionCards(
     }
 
     if (entry !== undefined && answer?.kind === 'answered' && !isRetryable(answer.answer)) {
-      // A held approval leaves its question open until nixie acts on it.
+      // A held answer leaves its question open until nixie acts on it.
       return answer.answer.kind === 'held' && drawn === undefined
-        ? { question: entry.question, outcome: { kind: 'released' } }
+        ? { question: entry.question, outcome: { kind: 'released', choice: answer.choice } }
         : { question: entry.question, outcome: answer };
     }
 

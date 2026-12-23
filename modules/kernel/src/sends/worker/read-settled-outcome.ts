@@ -1,4 +1,5 @@
 import { parseStored } from '@heynixie/events';
+import { pick } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
@@ -45,7 +46,11 @@ export async function readSettledOutcome(
       sent: payload.kind === 'present' ? (payload.payload['sent'] ?? null) : null,
       confirmedBy: done.confirmedBy,
     }))
-    .with({ kind: 'failed' }, () => ({ kind: 'failed', reason: pickFailedReason(payload) }))
+    .with({ kind: 'failed' }, (failed) => ({
+      kind: 'failed',
+      reason: pickFailedReason(payload),
+      ...pick(failed, ['tooLate', 'mayHaveGone']),
+    }))
     .with({ kind: 'abandoned' }, (abandoned) => ({
       kind: 'abandoned',
       by: abandoned.by ?? 'owner',

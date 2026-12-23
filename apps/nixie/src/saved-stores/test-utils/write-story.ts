@@ -11,6 +11,8 @@ import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 
 export interface WrittenStory {
+  // The part's feature, which names its folder in a saved store.
+  readonly feature: string;
   readonly dataPath: string;
   readonly saved: SavedReads;
 
@@ -18,11 +20,13 @@ export interface WrittenStory {
   readonly lines: readonly string[];
 }
 
-// Installs nixie in a new folder and writes every part's events there, in the order given. Then
-// acts each part's reads, and stops nixie, so the data file holds the whole store.
+// Installs nixie in a new folder and writes the part's events there. Then acts the part's reads, and
+// stops nixie, so the data file holds the whole store. dataKeys holds each feature's paths, because
+// a part also writes events of the features that its own works with.
 export async function writeStory(
   folder: string,
-  parts: readonly StoryPart[],
+  part: StoryPart,
+  dataKeys: ReadonlyMap<string, readonly string[]>,
 ): Promise<WrittenStory> {
   const dataPath = join(folder, 'nixie.db');
   const rootKeyPath = join(folder, 'root.key');
@@ -52,27 +56,29 @@ export async function writeStory(
   let lines: readonly string[] = [];
 
   try {
-    for (const part of parts) {
-      await part.write({
-        act: nixie.act,
-        runWorker: nixie.runWorker,
-        advance: clock.advance,
-        addRead: (operation, input) => {
-          added.push({ operation, input });
-        },
-      });
+    await part.write({
+      act: nixie.act,
+      runWorker: nixie.runWorker,
+      addRead: (read) => {
+        added.push(read);
+      },
+      advance: clock.advance,
+      queueAnswers: nixie.queueAnswers,
+    });
+
+    const issue = nixie.findAnswersIssue();
+
+    if (issue !== null) {
+      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
     }
 
-    for (const read of [...parts.flatMap((part) => part.reads), ...added]) {
+    for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);
 
       reads.push({ ...read, output });
     }
 
-    lines = await readEventShapes(
-      nixie.source,
-      new Map(parts.map((part) => [part.feature, part.dataKeys ?? []])),
-    );
+    lines = await readEventShapes(nixie.source, dataKeys);
   } finally {
     await nixie.stop();
   }
@@ -80,7 +86,7 @@ export async function writeStory(
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
-  return { dataPath, saved: { atMs: clock.now(), reads }, lines };
+  return { feature: part.feature, dataPath, saved: { atMs: clock.now(), reads }, lines };
 }
 
 function throwHookError(error: unknown): never {

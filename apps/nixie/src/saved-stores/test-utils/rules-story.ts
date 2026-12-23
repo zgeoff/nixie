@@ -59,7 +59,7 @@ export const RULES_STORY: StoryPart = {
       body: { ...FULL_RULE, name: 'greenhouse orders' },
     });
 
-    nixie.addRead('rules.history', { rule: widened.rule });
+    nixie.addRead({ operation: 'rules.history', input: { rule: widened.rule } });
 
     const retired = await writeRule(nixie, { ...SMALL_RULE, name: 'old pots' });
     const restored = await writeRule(nixie, { ...SMALL_RULE, name: 'new pots' });

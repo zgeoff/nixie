@@ -71,70 +71,25 @@ async function setupTest() {
   };
 }
 
-test('it offers only the answers that settle a send with an unknown result once its action is forgotten', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.loseMail();
-
-  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
-
-  const questions = await ctx.readQuestions();
-
-  expect(questions.map((question) => question.choices.map((choice) => choice.label))).toStrictEqual(
-    [['It happened', 'Drop it']],
-  );
-});
-
 test.each([
-  ['happened', 'done'],
-  ['drop', 'abandoned'],
-] as const)(
-  'it settles a send with an unknown result, whose action is forgotten, on the answer %s',
-  async (choice, state) => {
+  ['records it', () => Promise.resolve()],
+  ['cannot record it', () => Promise.reject(new Error('the mail archive is full'))],
+])(
+  'it ends a send with an unknown result, and closes its question, when you forget its action and its feature %s',
+  async (_name, strike) => {
     const ctx = await setupTest();
     const actionID = await ctx.loseMail();
 
+    ctx.mailbox.strike = strike;
+
     await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
-
-    const [question] = await ctx.readQuestions();
-
-    invariant(question !== undefined, 'a question is open');
-
-    await ctx.you.act('kernel.answer', {
-      questionID: question.id,
-      choice,
-      seenDescriptionVersion: null,
-    });
 
     expect({
       state: await ctx.readSendState(),
       open: await ctx.readQuestions(),
-    }).toStrictEqual({ state, open: [] });
+    }).toStrictEqual({ state: 'abandoned', open: [] });
   },
 );
-
-test('it drops a send with an unknown result, whose action is forgotten, even when its feature cannot record the drop', async () => {
-  const ctx = await setupTest();
-  const actionID = await ctx.loseMail();
-
-  ctx.mailbox.strike = () => Promise.reject(new Error('the mail archive is full'));
-
-  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
-
-  const [question] = await ctx.readQuestions();
-
-  invariant(question !== undefined, 'a question is open');
-
-  await ctx.you.act('kernel.answer', {
-    questionID: question.id,
-    choice: 'drop',
-    seenDescriptionVersion: null,
-  });
-
-  expect({
-    state: await ctx.readSendState(),
-    open: await ctx.readQuestions(),
-  }).toStrictEqual({ state: 'abandoned', open: [] });
-});
 
 test.each([
   ['happened', 'done'],

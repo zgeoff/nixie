@@ -76,7 +76,13 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
           : shown;
 
       if (result === null || isAsker || !isPrivateResult(result, row.is_summary_private === 1)) {
-        const shownResult = result === null ? null : scrubResultValue(result, ktx.scrubText);
+        const heldBy =
+          result?.kind === 'sending' ? await kit.parts().sends.readHeldBy(ktx, result.sendID) : [];
+
+        const standing =
+          result?.kind === 'sending' && heldBy.length > 0 ? { ...result, heldBy } : result;
+
+        const shownResult = standing === null ? null : scrubResultValue(standing, ktx.scrubText);
 
         return { kind: 'done', value: { result: shownResult, input } };
       }

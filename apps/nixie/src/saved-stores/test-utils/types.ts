@@ -1,3 +1,4 @@
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { Feature, JsonValue } from '@heynixie/kernel';
 
 // What one feature adds to the story that every saved store holds.
@@ -8,7 +9,8 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'.
+  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. End a path in
+  // .** when the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
 
@@ -18,10 +20,15 @@ export interface StoryNixie {
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
+
+  // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
+  readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
 
-  // Adds a read to the part's own, for an input that holds an ID the story made.
-  readonly addRead: (operation: string, input: JsonValue) => void;
+  // Gives the model its next answers, tool uses included, in the order it asks. A worker of the
+  // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
+  // no answer, and when a part ends with an answer that nothing asked for.
+  readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
 }
 
 export interface StoryRead {
