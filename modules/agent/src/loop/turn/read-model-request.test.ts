@@ -27,7 +27,7 @@ async function setupTest() {
 
     await append(
       LOOP_KINDS.input,
-      { turnID, messageID, source, sentAtMs: 1 },
+      { turnID, messageID, source, sentAtMs: 1, zone: 'UTC' },
       { text, from: 'owner' },
       [{ role: 'copies', target: source }],
     );
@@ -90,11 +90,15 @@ async function setupTest() {
 
       await append(
         LOOP_KINDS.context,
-        { turnID, sources: [], shownItems: [] },
+        { turnID, sources: [], shownItems: [], zone: 'UTC' },
         { blocks: [{ title: 'Shelves', text: `The shelf of ${turnID} is oak.` }] },
       );
 
-      await append(LOOP_KINDS.headsUp, { turnID, tokensLeft: 10 }, { text: 'Space runs low.' });
+      await append(
+        LOOP_KINDS.headsUp,
+        { turnID, tokensLeft: 10, zone: 'UTC' },
+        { text: 'Space runs low.' },
+      );
     },
 
     // An answer that stopped for one tool use, with its input and result.
@@ -117,7 +121,7 @@ async function setupTest() {
     renewal: () =>
       append(
         LOOP_KINDS.renewed,
-        { reason: 'forget', afterMessageID: null, sources: [] },
+        { reason: 'forget', afterMessageID: null, sources: [], zone: 'UTC' },
         { messages: [{ from: 'owner', atMs: 1, text: 'Is the jam ripe?' }] },
       ),
 

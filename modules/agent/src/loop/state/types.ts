@@ -36,8 +36,8 @@ export interface RecordBase {
   readonly atMs: number;
   readonly erased: boolean;
 
-  // The zone that each request words the record's times in. Left out by a version that didn't record
-  // it, and by a kind whose time no request words.
+  // The zone that each request words the record's times in. Left out by a summary that an import wrote,
+  // and by a record whose time no request words.
   readonly zone?: string;
 }
 

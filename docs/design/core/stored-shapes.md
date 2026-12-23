@@ -127,6 +127,7 @@ interface StoryNixie {
   actOn: (sessionID: string, operation: string, input: JsonValue) => Promise<JsonValue>; // as the user on a device
   checkToken: (token: string) => Promise<void>; // as each request of a device does
   upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
+  signedIn: () => Pick<DevicesService, 'passkeys' | 'taps'>; // the sign-in page's work with passkeys
   runWorker: (name: string) => Promise<void>;
   failWorker: (name: string, reason: string) => Promise<void>; // a round that failed, as nixie logs it
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
