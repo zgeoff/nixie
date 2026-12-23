@@ -34,10 +34,11 @@ export async function createSandbox(
   const limitEndsAtMs = life.clock.now() + RUNTIME_WAIT_MS;
 
   // The caller may give up while the note is written, and then the runtime makes nothing.
-  const creating =
-    request.signal?.aborted === true
-      ? Promise.reject<Guest>(request.signal.reason)
-      : life.runtime.create(id, sandbox.spec, answer);
+  const creating = Promise.try(() => {
+    request.signal?.throwIfAborted();
+
+    return life.runtime.create(id, sandbox.spec, answer);
+  });
 
   const outcome: CreateOutcome = { isPending: true };
 
