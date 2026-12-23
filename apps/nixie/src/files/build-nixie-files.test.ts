@@ -17,6 +17,7 @@ import {
 import { createHTTPTransport, createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -40,9 +41,7 @@ async function setupTest() {
     {
       clock: systemClock,
       ids: systemIDs,
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
       code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
       mountedSecrets: new Set(['trowel-pass-1']),
     },
@@ -92,7 +91,7 @@ async function setupTest() {
 
   const transport = createHTTPTransport({
     openCapability: (caller) => nixie.youOn(caller.sessionID),
-    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, printFailure: () => {} }),
+    live: createLiveFeeds({ clock: systemClock, ids: systemIDs, log: () => {} }),
     actor: nixie.actors.owner,
     signedIn: nixie.sessions,
     readHeadSeq: () => nixie.host.readHeadSeq(),
@@ -101,7 +100,7 @@ async function setupTest() {
     clock: systemClock,
     sessionRecheckMs: 30_000,
     files: nixie.files,
-    printFailure: () => {},
+    log: () => {},
   });
 
   // The web route, for a signed-in phone.

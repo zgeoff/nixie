@@ -25,7 +25,7 @@ test('it keeps a refused creation and joins the error of a search close that thr
   expect(refusal).toStrictEqual({
     kind: 'refused',
     reason: 'staged',
-    detail: 'the store is staged; search failed to close: the keyword index would not close',
+    detail: 'the store is staged; search failed to close: Error',
   });
 });
 

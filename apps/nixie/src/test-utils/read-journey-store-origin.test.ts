@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createInstallation } from '@heynixie/kernel';
 import type { ImportSummary } from '@heynixie/kernel/test-utils';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildNixie } from '../start/build-nixie.ts';
@@ -32,9 +33,7 @@ async function setupTest() {
     invariant(key.kind === 'opened', 'the root key did not open');
 
     const opened = await openSqliteStore(dataPath, {
-      onCommitHookError: (error: unknown) => {
-        throw error;
-      },
+      log: throwHookFailure,
     });
 
     invariant(opened.kind === 'opened', 'the store did not open');
@@ -45,7 +44,12 @@ async function setupTest() {
       ids: systemIDs,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        const built = buildNixie(actors, { zone: 'UTC', clock: systemClock, ids: systemIDs });
+        const built = buildNixie(actors, {
+          zone: 'UTC',
+          clock: systemClock,
+          ids: systemIDs,
+          log: () => {},
+        });
 
         onTestFinished(() => built.built.search.close());
 

@@ -20,6 +20,7 @@ function setupTest() {
         zone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
+        log: () => {},
         ...(code === undefined ? {} : { code }),
       }),
 
@@ -88,7 +89,7 @@ function setupTest() {
 
       const nixie = buildTestNixie(
         actors,
-        { zone: 'UTC', clock: manualClock(0), ids: systemIDs },
+        { zone: 'UTC', clock: manualClock(0), ids: systemIDs, log: () => {} },
         () => ({
           features: [shed],
           rows: { 'shed.add-key': ['you'], 'shed.unlock': ['conversation'] },

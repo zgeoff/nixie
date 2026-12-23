@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readErrorStatus } from '@heynixie/contract';
+import { parseLogLines } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { buildCheckClient } from './build-check-client.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
-import { RUNNING_PREFIX } from './constants.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
 import type { CheckConnection, RunResult, ServedObservations } from './types.ts';
@@ -130,7 +130,7 @@ async function runUntilStopped(
       const logs = runDocker(['logs', container]).output;
       const state = runDocker(['inspect', '-f', '{{.State.Running}}', container]).output.trim();
 
-      if (logs.startsWith(RUNNING_PREFIX) || state !== 'true') {
+      if (parseLogLines(logs).some((line) => line.event === 'nixie.running') || state !== 'true') {
         break;
       }
 

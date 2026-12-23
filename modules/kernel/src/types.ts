@@ -33,6 +33,7 @@ import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type { WiredRead, WiredTx } from './transactions/types.ts';
 
+export type { Log, LogFields } from '@heynixie/logger';
 export type * from './host/health/types.ts';
 export type * from './host/types.ts';
 export type * from './host/workers/types.ts';

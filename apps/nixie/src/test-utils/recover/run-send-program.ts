@@ -6,6 +6,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
 import { manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -26,9 +27,7 @@ const [dataPath = '', serviceURL = ''] = process.argv.slice(2);
 const isNew = !existsSync(dataPath);
 
 const opened = await openSqliteStore(dataPath, {
-  onCommitHookError: (error) => {
-    console.error(error);
-  },
+  log: throwHookFailure,
 });
 
 invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);

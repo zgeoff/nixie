@@ -316,6 +316,22 @@
       "rules": { "nixie/no-lib-state": "error" }
     },
     {
+      // A package writes each line to the log it is given, which holds no words and no secret.
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+      "rules": { "no-console": "error" }
+    },
+    {
+      // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
+      "files": [
+        "apps/{nixie,small}/src/main.ts",
+        "apps/nixie/src/image/run-{image,preview}-check.ts",
+        "migration/v1-comparison/src/recording/run-v1-recording.ts",
+        "**/*.test.ts",
+        "**/test-utils/**"
+      ],
+      "rules": { "no-console": "off" }
+    },
+    {
       // The distribution's start chooses each adapter, the clock and the ID source. A process
       // entry file is its own composition root. The web client is left out, because a browser
       // makes its own clientActionID.

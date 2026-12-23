@@ -133,6 +133,7 @@ async function setupTest() {
     {
       store,
       log,
+      writeLine: () => {},
       clock,
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
@@ -157,7 +158,7 @@ async function setupTest() {
       restored: { copyID: null },
       acts: createActsInFlight(),
       prepares: createPreparesInFlight(),
-      failures: createFailureRecorder({ clock, scrubText: (text) => text, onFailure: () => {} }),
+      failures: createFailureRecorder({ clock, scrubText: (text) => text, log: () => {} }),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>

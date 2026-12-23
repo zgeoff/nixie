@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { LISTED_ACTORS, buildNixieFeatures, startNixieHost, systemIDs } from '@heynixie/nixie';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -58,9 +59,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         clock,
         ids: systemIDs,
         model,
-        onCommitHookError: (error) => {
-          throw error;
-        },
+        log: throwHookFailure,
       },
     );
 
