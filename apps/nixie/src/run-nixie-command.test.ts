@@ -2474,6 +2474,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'store', isReady: true },
       { part: 'disk', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
+      { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'work', isReady: true },
     ],
   });
