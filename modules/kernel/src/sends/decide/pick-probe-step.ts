@@ -27,11 +27,15 @@ export interface ProbeFacts extends Omit<RepeatFacts, 'hasProbe'> {
 export function pickProbeStep<Sent>(probe: ProbeResult<Sent>, facts: ProbeFacts): ProbeStep<Sent> {
   return match<ProbeResult<Sent>, ProbeStep<Sent>>(probe)
     .with({ kind: 'landed' }, (landed) => ({ kind: 'done', sent: landed.sent }))
-    .with({ kind: 'missing' }, () =>
-      facts.attempts < facts.tries
+    .with({ kind: 'missing' }, () => {
+      if (facts.isAnswered) {
+        return { kind: 'retry', atMs: facts.nowMs };
+      }
+
+      return facts.attempts < facts.tries
         ? { kind: 'retry', atMs: pickNextTryAt(facts.nowMs, facts.attempts) }
-        : { kind: 'never-went' },
-    )
+        : { kind: 'never-went' };
+    })
     .with({ kind: 'working' }, (working) => ({
       kind: 'look-again',
       atMs: pickLookAt(working.lookAtMs, facts.nowMs),

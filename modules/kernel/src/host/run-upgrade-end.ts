@@ -1,17 +1,16 @@
+import { toErrorFields } from '@heynixie/logger';
 import type { HeldInstallation } from '../installation/installation-key.ts';
-import type { WorkerFailure } from './start-worker-loops.ts';
+import type { Log } from '../types.ts';
 
-// The host is whole by now, so a throw here is reported, and the host still starts.
+// The host is whole by now, so a throw here gets a line, and the host still starts.
 export async function runUpgradeEnd(
   upgrade: Pick<HeldInstallation, 'endUpgrade'> | undefined,
-  onWorkerFailure: (failure: WorkerFailure) => void,
+  log: Log,
 ): Promise<void> {
   try {
     await upgrade?.endUpgrade();
   } catch (error) {
-    onWorkerFailure({
-      worker: 'kernel.upgrade',
-      reason: `the upgrade did not end: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    // A copy that keeps its keys can still be read after a forget.
+    log('kernel.upgrade_end_failed', { ...toErrorFields(error) }, 'error');
   }
 }

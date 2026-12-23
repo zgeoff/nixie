@@ -17,7 +17,7 @@ async function setupTest() {
 
     // Reads the sealed payload of the message's event from the store of a nixie that has stopped.
     readSealedMessage: async (messageID: string) => {
-      const opened = await openSqliteStore(dataPath, { onCommitHookError: () => {} });
+      const opened = await openSqliteStore(dataPath, { log: () => {} });
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 

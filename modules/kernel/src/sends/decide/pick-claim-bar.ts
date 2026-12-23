@@ -9,6 +9,9 @@ export interface ClaimBarFacts {
 
   // the user chose "Send it again" since the latest attempt
   readonly isOwnerRetry: boolean;
+
+  // the user answered what the latest attempt asked midway
+  readonly isAnswered: boolean;
   readonly isRestored: boolean;
   readonly keyFirstAttemptAtMs: number | null;
   readonly nowMs: number;
@@ -18,7 +21,12 @@ export interface ClaimBarFacts {
 // repeat that a question, downtime or the schedule pushed past its key's window, or whose operation
 // has a narrower rule now, never goes.
 export function pickClaimBar(facts: ClaimBarFacts): UnknownReason | null {
-  if (!facts.mayHaveGone || facts.isOwnerRetry || facts.retry.kind === 'repeatable') {
+  if (
+    !facts.mayHaveGone ||
+    facts.isOwnerRetry ||
+    facts.isAnswered ||
+    facts.retry.kind === 'repeatable'
+  ) {
     return null;
   }
 

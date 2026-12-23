@@ -10,6 +10,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -77,9 +78,7 @@ async function setupTest() {
     // Copies the installed store and restores the copy beside it, with the same root key.
     restore: async (): Promise<InstalledStore> => {
       const opened = await openSqliteStore(store.dataPath, {
-        onCommitHookError: (error) => {
-          console.error(error);
-        },
+        log: throwHookFailure,
       });
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);

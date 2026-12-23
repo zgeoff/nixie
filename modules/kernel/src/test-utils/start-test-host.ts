@@ -77,6 +77,9 @@ export interface TestHostOptions<
   // Cuts known secrets from each result, outcome and failure reason; nothing by default.
   readonly scrubText?: (text: string) => string;
 
+  // Gets each line; nothing by default.
+  readonly log?: HostPlan<readonly Feature[]>['log'];
+
   // Cuts the host's own secrets from each payload the log keeps; nothing by default.
   readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
@@ -254,6 +257,7 @@ async function startOnStore<
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,
+    log: options.log ?? (() => {}),
     scrubPayload: options.scrubPayload ?? ((event) => event.payload),
     outbox: (wired, notice) => {
       shared.notices.push(notice);

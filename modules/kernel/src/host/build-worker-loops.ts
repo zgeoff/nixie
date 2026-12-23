@@ -1,3 +1,4 @@
+import { nameLog } from '@heynixie/logger';
 import { runApart } from '../act/run-apart.ts';
 import { systemActor } from '../authoring/system-actor.ts';
 import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
@@ -159,6 +160,7 @@ function buildFeatureLoops(
           atMs,
           closing: signals.closing,
           signal,
+          log: nameLog(parts.opened.context.writeLine, feature.name),
           act: (operation, input) =>
             runOwnAction(feature.name, parts, { operation, input, signal }),
           write: (work) =>

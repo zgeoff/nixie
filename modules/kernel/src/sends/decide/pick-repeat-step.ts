@@ -11,6 +11,9 @@ export type RepeatStep =
 export interface RepeatFacts {
   readonly retry: RetryRule;
 
+  // the user answered what the latest attempt asked midway, so the next one goes on with its work
+  readonly isAnswered: boolean;
+
   // whether a probe looked first and could not tell, which a held key says nothing about
   readonly hasProbe: boolean;
 
@@ -26,8 +29,12 @@ export interface RepeatFacts {
 }
 
 // Whether a send that may have gone goes again with no proof that it is missing, because a repeat
-// does no harm.
+// does no harm or because the service waits for the user's answer.
 export function pickRepeatStep(facts: RepeatFacts): RepeatStep {
+  if (facts.isAnswered) {
+    return { kind: 'retry', atMs: facts.nowMs };
+  }
+
   const atMs = pickNextTryAt(facts.nowMs, facts.attempts);
 
   const step = match<RetryRule, RepeatStep>(facts.retry)

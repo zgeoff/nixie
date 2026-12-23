@@ -6,6 +6,7 @@ import { pickProbeStep } from './pick-probe-step.ts';
 function setupTest() {
   const lost: ProbeFacts = {
     retry: { kind: 'never' },
+    isAnswered: false,
     isRestored: false,
     streak: 1,
     attempts: 1,
@@ -49,6 +50,30 @@ test.each([
     probe: { kind: 'unknown' },
     facts: { retry: { kind: 'repeatable' } },
     step: { kind: 'retry', atMs: 31_000 },
+  },
+  {
+    name: 'goes on at once with your answer when nobody can tell',
+    probe: { kind: 'unknown' },
+    facts: { isAnswered: true },
+    step: { kind: 'retry', atMs: 1000 },
+  },
+  {
+    name: 'goes on at once with your answer when it is missing, with no try left too',
+    probe: { kind: 'missing' },
+    facts: { isAnswered: true, attempts: 5 },
+    step: { kind: 'retry', atMs: 1000 },
+  },
+  {
+    name: 'ends one that arrived, whatever you answered',
+    probe: { kind: 'landed', sent: 'm-1' },
+    facts: { isAnswered: true },
+    step: { kind: 'done', sent: 'm-1' },
+  },
+  {
+    name: 'never goes on with your answer while the service may still work on it',
+    probe: { kind: 'unknown' },
+    facts: { isAnswered: true, isWorking: true },
+    step: { kind: 'look-again', atMs: 31_000 },
   },
   {
     name: 'looks at the time the service gave',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STORY_MARK } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryStep } from './write-story-step.ts';
 
@@ -76,8 +77,11 @@ export const SKILLS_STORY: StoryPart = {
   dataKeys: ['payload.body.files'],
 };
 
+// Holds the story's mark itself, because a skill's file must start with its front matter.
 function buildSkillText(name: string, description: string): string {
-  return `---\nname: ${name}\ndescription: ${description}\n---\nGo slowly.\n`;
+  const marked = `${STORY_MARK} ${description} ${STORY_MARK}`;
+
+  return `---\nname: ${name}\ndescription: ${marked}\n---\n${STORY_MARK} Go slowly. ${STORY_MARK}\n`;
 }
 
 async function writeSkill(nixie: StoryNixie, name: string, description: string): Promise<void> {

@@ -30,7 +30,7 @@ export async function startInstalledNixie() {
       {
         clock: systemClock,
         ids: systemIDs,
-        onCommitHookError: () => {},
+        log: () => {},
         ...(replies === null
           ? {}
           : {
