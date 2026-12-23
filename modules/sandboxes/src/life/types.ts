@@ -1,4 +1,4 @@
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, Log } from '@heynixie/kernel';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import type { NewSandbox } from '../state/write-notes.ts';
 import type { SandboxFailure, SandboxRow } from '../types.ts';
@@ -32,6 +32,7 @@ export interface SandboxLife {
   readonly findKindIssue: (kind: string) => string | null;
   readonly notes: SandboxNotes;
   readonly clock: Clock;
+  readonly log: Log;
   readonly onFailure: (failure: SandboxFailure) => void;
 
   // Aborts when the service stops, which ends every retry it still waits on.

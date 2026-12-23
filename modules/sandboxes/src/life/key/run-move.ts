@@ -36,6 +36,8 @@ export async function runMove(
   request: MoveRequest,
 ): Promise<void> {
   const old = request.old;
+  const about = { sandboxID: old.id, kind: request.fresh.kind };
+  const startedAtMs = life.clock.now();
 
   const held: { from: Guest | null; created: CreatedSandbox | null } = {
     from: null,
@@ -43,6 +45,7 @@ export async function runMove(
   };
 
   life.live.add(old.id);
+  life.log('sandboxes.carry_over_started', about);
 
   try {
     held.from = await wakeSandbox(life, old, request);
@@ -63,6 +66,12 @@ export async function runMove(
 
     await runCopy(life, request, held.from, held.created.guest);
     await switchInTurn(life, hold, held.created.id, old.id);
+
+    life.log('sandboxes.carry_over_finished', {
+      ...about,
+      durationMs: life.clock.now() - startedAtMs,
+    });
+
     await removeSandbox(life, old.id);
   } catch (error) {
     hold.hasFailedMove = true;
@@ -73,9 +82,7 @@ export async function runMove(
     }
 
     if (!request.givenUp.aborted) {
-      const kind = request.fresh.kind;
-
-      writeFailure(life, { sandboxID: old.id, doing: 'carry-over', kind, error });
+      writeFailure(life, { ...about, doing: 'carry-over', error });
     }
 
     if (held.created !== null) {

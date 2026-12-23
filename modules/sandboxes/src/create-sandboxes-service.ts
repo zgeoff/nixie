@@ -153,6 +153,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
         health,
         findKindIssue: (name) => kindIssues.get(name) ?? null,
         clock,
+        log: context.log,
         onFailure: options.onFailure,
         stopping: stopping.signal,
         live,

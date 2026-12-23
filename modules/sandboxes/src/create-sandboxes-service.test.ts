@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
-import type { Service } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { LogFields } from '@heynixie/kernel';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, SandboxRuntime } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { SANDBOX_KINDS } from './constants.ts';
+import type { SandboxesService } from './create-sandboxes-service.ts';
 import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
 import { createFakeRuntime } from './test-utils/index.ts';
@@ -21,7 +22,14 @@ interface KindRow {
 // Each kind of sandbox that v1 made, on the stand-in runtime, as one feature's only kind.
 function setupTest() {
   const fake = createFakeRuntime();
-  const settings = { image: 'kind:1' };
+
+  const settings: { image: string; workers: 'running' | 'manual' } = {
+    image: 'kind:1',
+    workers: 'manual',
+  };
+
+  // Each line the service wrote for the person who runs nixie.
+  const lines: LogFields[] = [];
   const failures: SandboxFailure[] = [];
 
   // Whether nixie starts before the sandbox host answers, and what the host says when asked again.
@@ -90,7 +98,7 @@ function setupTest() {
 
   const running: {
     host: Awaited<ReturnType<typeof startTestHost>> | null;
-    service: Service | null;
+    service: SandboxesService | null;
     feature: KindsFeature | null;
   } = { host: null, service: null, feature: null };
 
@@ -109,7 +117,14 @@ function setupTest() {
 
     running.host =
       running.host === null
-        ? await startTestHost({ features: [feature], services: [service] })
+        ? await startTestHost({
+            features: [feature],
+            services: [service],
+            workers: settings.workers,
+            log: (event, fields) => {
+              lines.push({ event, ...fields });
+            },
+          })
         : await running.host.restart([feature], [service]);
   };
 
@@ -119,9 +134,48 @@ function setupTest() {
     return running.host;
   };
 
+  const getService = () => {
+    invariant(running.service !== null, 'the test started a host');
+
+    return running.service;
+  };
+
   return {
     fake,
     settings,
+    lines,
+    readHost: () => getService().readHost(),
+    readHealth: () => getService().healthCheck.check(new AbortController().signal),
+    getClock: () => getHost().clock,
+
+    // Moves the clock a second at a time, so each wait that a round starts ends too.
+    passTime: async (durationMs: number) => {
+      for (let passedMs = 0; passedMs < durationMs; passedMs += 1000) {
+        getHost().clock.advance(1000);
+
+        await waitForQuiet();
+      }
+    },
+    startTwo: async (images: readonly [string, string]) => {
+      const spec = {
+        limits: { vcpus: 1, memoryMiB: 256, diskMiB: 2048 },
+        network: 'none' as const,
+      };
+
+      const first = sandboxes.disposable({ name: 'first', image: images[0], ...spec });
+      const second = sandboxes.disposable({ name: 'second', image: images[1], ...spec });
+
+      const kit = defineFeature<object>()({
+        name: 'kinds',
+        subjects: {},
+        migrations: [],
+        uses: { first, second },
+      });
+
+      await startOn(kit.feature({ operations: {} }));
+
+      return { first, second };
+    },
     carriedWhile,
     late,
     failures,
@@ -515,4 +569,343 @@ test('it refuses the next call of an attempt whose use of a shared sandbox ended
     refused: refused.status === 'rejected' ? String(refused.reason) : 'served',
     served: served.code,
   }).toStrictEqual({ refused: 'Error: the use of this sandbox has ended', served: 0 });
+});
+
+test('it notices within a minute that a host went away, and within 30 s that it is back, with nobody opening a sandbox', async () => {
+  const ctx = setupTest();
+
+  ctx.settings.workers = 'running';
+
+  await ctx.startDisposable({ network: 'none' });
+
+  await waitForQuiet();
+
+  const atStart = ctx.readHost();
+
+  // Just after a ping, which is the longest the host can be gone unseen.
+  ctx.fake.silence = 'connection refused';
+
+  await ctx.passTime(60_000);
+
+  const gone = ctx.readHost();
+
+  await ctx.passTime(10 * 60_000);
+
+  ctx.fake.silence = null;
+
+  const backAtMs = ctx.getClock().now();
+
+  await ctx.passTime(30_000);
+
+  const back = ctx.readHost();
+
+  expect({ atStart, gone, back }).toStrictEqual({
+    atStart: { isReady: true, lastAnswerAtMs: expect.any(Number), reason: null },
+    gone: { isReady: false, lastAnswerAtMs: atStart.lastAnswerAtMs, reason: 'connection refused' },
+    back: { isReady: true, lastAnswerAtMs: expect.any(Number), reason: null },
+  });
+
+  expect(back.lastAnswerAtMs).toBeWithin(backAtMs, backAtMs + 30_001);
+});
+
+test('it asks a host again a second after an open finds it silent', async () => {
+  const ctx = setupTest();
+
+  ctx.settings.workers = 'running';
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+
+  await waitForQuiet();
+
+  await ctx.passTime(5000);
+
+  ctx.fake.silence = 'connection refused';
+
+  const [opened] = await Promise.allSettled([runs.open()]);
+
+  const afterOpen = ctx.readHost().isReady;
+
+  ctx.fake.silence = null;
+
+  await waitForQuiet();
+
+  await ctx.passTime(1000);
+
+  expect({ opened: opened.status, afterOpen, later: ctx.readHost().isReady }).toStrictEqual({
+    opened: 'rejected',
+    afterOpen: false,
+    later: true,
+  });
+});
+
+test.each([
+  { answers: 'answers its ping', silence: null, isReady: true },
+  { answers: 'answers no ping', silence: 'connection refused', isReady: false },
+])('it reads a host whose create takes 120 s and that $answers as ready: $isReady', async (row) => {
+  const ctx = setupTest();
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const opening = Promise.allSettled([runs.open()]);
+
+  await asked.promise;
+
+  ctx.fake.silence = row.silence;
+
+  ctx.getClock().advance(120_000);
+
+  const [opened] = await opening;
+
+  await waitForQuiet();
+
+  expect({ opened: opened.status, isReady: ctx.readHost().isReady }).toStrictEqual({
+    opened: 'rejected',
+    isReady: row.isReady,
+  });
+});
+
+test('it still reads the host as ready after a create that the host refused', async () => {
+  const ctx = setupTest();
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+
+  ctx.fake.at = (moment) =>
+    moment === 'create' ? Promise.reject(new Error('no memory is left')) : Promise.resolve();
+
+  await Promise.allSettled([runs.open()]);
+
+  expect(ctx.readHost().isReady).toBeTrue();
+});
+
+test('it counts a ping with no answer in 5 s as a silent host', async () => {
+  const ctx = setupTest();
+
+  await ctx.startDisposable({ network: 'none' });
+
+  ctx.fake.hangsOnPing = true;
+
+  const asking = Promise.allSettled([ctx.askHost()]);
+
+  await waitForQuiet();
+
+  ctx.getClock().advance(5000);
+
+  const [asked] = await asking;
+
+  expect({ asked: asked.status, host: ctx.readHost() }).toMatchObject({
+    asked: 'rejected',
+    host: { isReady: false, reason: 'the sandbox host did not answer within 5 seconds' },
+  });
+});
+
+test('it starts with one image refused, opens a sandbox of another, and is well again once the host takes the first', async () => {
+  const ctx = setupTest();
+
+  ctx.fake.refusedImages.add('kind:refused');
+
+  const kinds = await ctx.startTwo(['kind:refused', 'kind:held']);
+
+  await waitForQuiet();
+
+  const refused = await ctx.readHealth();
+  const [opened] = await Promise.allSettled([kinds.second.open()]);
+
+  // The host says the same again, which is told once.
+  ctx.getClock().advance(60_000);
+
+  await waitForQuiet();
+
+  ctx.fake.refusedImages.clear();
+  ctx.getClock().advance(60_000);
+
+  await waitForQuiet();
+
+  const taken = await ctx.readHealth();
+
+  expect({
+    refused,
+    opened: opened.status,
+    taken,
+    isReady: ctx.readHost().isReady,
+    failures: ctx.failures,
+  }).toStrictEqual({
+    refused: { isReady: false, reason: 'The sandbox host refused the image kind:refused.' },
+    opened: 'fulfilled',
+    taken: { isReady: true },
+    isReady: true,
+    failures: [
+      {
+        doing: 'take-image',
+        image: 'kind:refused',
+        error: new Error('the host refused kind:refused'),
+      },
+    ],
+  });
+});
+
+test('it is not well while the host is silent, and names no error', async () => {
+  const ctx = setupTest();
+
+  await ctx.startDisposable({ network: 'none' });
+
+  ctx.fake.silence = 'connection refused at 10.1.2.3';
+
+  await Promise.allSettled([ctx.askHost()]);
+
+  const report = await ctx.readHealth();
+
+  expect(report).toStrictEqual({ isReady: false, reason: 'The sandbox host does not answer.' });
+});
+
+test('it is not well from a persistent sandbox that would not open until one opens', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+
+  ctx.fake.at = (moment) =>
+    moment === 'create' ? Promise.reject(new Error('no memory is left')) : Promise.resolve();
+
+  await Promise.allSettled([desk.open('k')]);
+
+  const failed = await ctx.readHealth();
+
+  ctx.fake.at = () => Promise.resolve();
+
+  await desk.open('k');
+
+  const opened = await ctx.readHealth();
+
+  expect({ failed, opened }).toStrictEqual({
+    failed: { isReady: false, reason: 'The last open of the sandbox kinds.box failed.' },
+    opened: { isReady: true },
+  });
+});
+
+test('it stays well when the caller of an open gave up', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+
+  const caller = new AbortController();
+
+  ctx.fake.at = (moment) => (moment === 'create' ? new Promise(() => {}) : Promise.resolve());
+
+  const opening = Promise.allSettled([desk.open('k', { signal: caller.signal })]);
+
+  await waitForQuiet();
+
+  caller.abort();
+
+  await opening;
+
+  const report = await ctx.readHealth();
+
+  expect(report).toStrictEqual({ isReady: true });
+});
+
+test('it writes one line for memory kills in a sandbox since it was last read, and none when the count is the same', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+
+  ctx.fake.memoryKills = 0;
+
+  const first = await desk.open('k');
+
+  ctx.fake.memoryKills = 2;
+
+  await first.close();
+
+  const second = await desk.open('k');
+
+  await second.close();
+
+  expect(ctx.lines).toStrictEqual([
+    {
+      event: 'sandboxes.memory_kill',
+      feature: 'sandboxes',
+      sandboxID: first.sandboxID,
+      kind: 'kinds.box',
+      kills: 2,
+    },
+  ]);
+});
+
+test('it writes the memory kills of a disposable sandbox before it goes', async () => {
+  const ctx = setupTest();
+
+  const runs = await ctx.startDisposable({ network: 'none' });
+  const box = await runs.open();
+
+  ctx.fake.memoryKills = 1;
+
+  await box.close();
+
+  expect(ctx.lines).toStrictEqual([
+    {
+      event: 'sandboxes.memory_kill',
+      feature: 'sandboxes',
+      sandboxID: box.sandboxID,
+      kind: 'kinds.box',
+      kills: 1,
+    },
+  ]);
+});
+
+test('it writes no memory kill of an earlier nixie, whose count it never knew', async () => {
+  const ctx = setupTest();
+
+  ctx.fake.memoryKills = 3;
+
+  const first = await ctx.startPersistent({ network: 'none', hasAnswer: true });
+  const box = await first.open('k');
+
+  await box.close();
+
+  ctx.lines.length = 0;
+
+  const desk = await ctx.startPersistent({ network: 'none', hasAnswer: true });
+  const again = await desk.open('k');
+
+  await waitForQuiet();
+
+  await again.close();
+
+  expect(ctx.lines).toStrictEqual([]);
+});
+
+test('it puts a sandbox to sleep after 2 s when its guest never gives the count of memory kills', async () => {
+  const ctx = setupTest();
+
+  const desk = await ctx.startPersistent({ network: 'none' });
+  const box = await desk.open('k');
+
+  ctx.fake.hangsOnMemoryRead = true;
+
+  const closing = box.close();
+
+  await waitForQuiet();
+
+  const before = ctx.listHeld();
+
+  ctx.getClock().advance(2000);
+
+  await closing;
+
+  expect({ before, after: ctx.listHeld() }).toStrictEqual({
+    before: ['kind:1 awake'],
+    after: ['kind:1 asleep'],
+  });
 });

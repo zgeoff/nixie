@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Guest, NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
-import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { GUEST_TOOL_PORT, HostSilentError } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createImpClient } from '@impz/client';
 import type { TestExecHandler } from '@impz/testing';
@@ -451,7 +451,7 @@ test('it opens the forward again once a process starts after impd ended it on th
   expect(answer).toBe('woken');
 });
 
-test('it adds each image under its name at the start, at the digest of its reference', async () => {
+test('it adds each image it is asked to take under its name, at the digest of its reference, and none before', async () => {
   const ctx = await setupTest();
 
   ctx.stubImages(
@@ -459,14 +459,20 @@ test('it adds each image under its name at the start, at the digest of its refer
     `example.test/code@sha256:${'c'.repeat(64)}`,
   );
 
-  await ctx.startRuntime(
+  const runtime = await ctx.startRuntime(
     { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
     { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
   );
 
+  const askedAtStart = ctx.readInputs('images/add');
+
+  await runtime.takeImage('nixie-guest', new AbortController().signal);
+  await runtime.takeImage('nixie-code', new AbortController().signal);
+
   const held = await ctx.readHeldImages();
 
-  expect({ asked: ctx.readInputs('images/add'), held }).toStrictEqual({
+  expect({ askedAtStart, asked: ctx.readInputs('images/add'), held }).toStrictEqual({
+    askedAtStart: [],
     asked: [
       { name: 'nixie-guest', ref: `example.test/guest@sha256:${'a'.repeat(64)}` },
       { name: 'nixie-code', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
@@ -486,7 +492,7 @@ test('it adds each image under its name at the start, at the digest of its refer
   });
 });
 
-test('it adds the image of a sandbox again before the create when impd dropped it since the start', async () => {
+test('it adds the image of a sandbox again before the create when impd dropped it since it took it', async () => {
   const ctx = await setupTest();
 
   ctx.stubImages(
@@ -499,6 +505,8 @@ test('it adds the image of a sandbox again before the create when impd dropped i
     { name: 'nixie-code-cccccccccccc', ref: `example.test/code@sha256:${'c'.repeat(64)}` },
   );
 
+  await runtime.takeImage('nixie-model-guest-aaaaaaaaaaaa', new AbortController().signal);
+  await runtime.takeImage('nixie-code-cccccccccccc', new AbortController().signal);
   await ctx.imp.impd.client.images.delete({ name: 'nixie-model-guest-aaaaaaaaaaaa' });
   await ctx.imp.impd.client.images.delete({ name: 'nixie-code-cccccccccccc' });
 
@@ -542,6 +550,7 @@ test('it names the image and its reference when impd refuses to add it again at 
 
   const runtime = await ctx.startRuntime({ name: 'nixie-code', ref });
 
+  await runtime.takeImage('nixie-code', new AbortController().signal);
   await ctx.imp.impd.client.images.delete({ name: 'nixie-code' });
 
   ctx.imp.impd.fail('images/add', {
@@ -582,10 +591,12 @@ test.each([
       message: 'this token may not add images',
     });
 
-    await ctx.startRuntime({
+    const runtime = await ctx.startRuntime({
       name: 'nixie-guest',
       ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
     });
+
+    await runtime.takeImage('nixie-guest', new AbortController().signal);
 
     const held = await ctx.readHeldImages();
 
@@ -603,18 +614,19 @@ test.each([
   },
 );
 
-test.each([
-  {
-    title: 'an image whose reference has no digest',
-    ref: 'example.test/guest:latest',
-    message: 'the image nixie-guest is not pinned by digest: example.test/guest:latest',
-  },
-  {
-    title: 'an image name that impd holds at another digest',
-    ref: `example.test/guest@sha256:${'b'.repeat(64)}`,
-    message: `not sha256:${'b'.repeat(64)}`,
-  },
-])('it refuses to start with $title', async (row) => {
+test('it refuses to start with an image whose reference has no digest, before it asks impd anything', async () => {
+  const ctx = await setupTest();
+
+  ctx.imp.impd.fail('system/info', { status: 503, body: {} });
+
+  const starting = ctx.startRuntime({ name: 'nixie-guest', ref: 'example.test/guest:latest' });
+
+  await expect(starting).rejects.toThrow(
+    'the image nixie-guest is not pinned by digest: example.test/guest:latest',
+  );
+});
+
+test('it takes no image whose name impd holds at another digest', async () => {
   const ctx = await setupTest();
 
   await ctx.addHeldImage(
@@ -623,9 +635,35 @@ test.each([
     `sha256:${'a'.repeat(64)}`,
   );
 
-  await expect(ctx.startRuntime({ name: 'nixie-guest', ref: row.ref })).rejects.toThrow(
-    row.message,
+  const runtime = await ctx.startRuntime({
+    name: 'nixie-guest',
+    ref: `example.test/guest@sha256:${'b'.repeat(64)}`,
+  });
+
+  const taking = runtime.takeImage('nixie-guest', new AbortController().signal);
+
+  await expect(taking).rejects.toThrow(`not sha256:${'b'.repeat(64)}`);
+});
+
+test('it takes an image with no reference only while impd holds it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addHeldImage(
+    'nixie-guest',
+    `example.test/guest@sha256:${'a'.repeat(64)}`,
+    `sha256:${'a'.repeat(64)}`,
   );
+
+  const runtime = await ctx.startRuntime();
+
+  const signal = new AbortController().signal;
+
+  const settled = await Promise.allSettled([
+    runtime.takeImage('nixie-guest', signal),
+    runtime.takeImage('nixie-code', signal),
+  ]);
+
+  expect(settled.map((taken) => taken.status)).toStrictEqual(['fulfilled', 'rejected']);
 });
 
 test('it names the image and its reference when impd refuses to add it', async () => {
@@ -637,14 +675,75 @@ test('it names the image and its reference when impd refuses to add it', async (
     message: 'this token may not add images',
   });
 
-  const starting = ctx.startRuntime({
+  const runtime = await ctx.startRuntime({
     name: 'nixie-guest',
     ref: `example.test/guest@sha256:${'a'.repeat(64)}`,
   });
 
-  await expect(starting).rejects.toThrow(
+  const taking = runtime.takeImage('nixie-guest', new AbortController().signal);
+
+  await expect(taking).rejects.toThrow(
     `impd did not add the image nixie-guest from example.test/guest@sha256:${'a'.repeat(64)}: this token may not add images`,
   );
+});
+
+test('it answers a ping while impd serves, and touches no sandbox', async () => {
+  const ctx = await setupTest();
+  const runtime = await ctx.startRuntime();
+
+  const before = ctx.imp.impd.calls.length;
+
+  await runtime.ping(new AbortController().signal);
+
+  const asked = ctx.imp.impd.calls.slice(before).map((call) => call.procedure);
+
+  expect(asked).toStrictEqual(['system/info']);
+});
+
+test('it says the host is silent, on every call, once impd has gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.imp.impd.seedImage('nixie-desk');
+
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.create('thread-1', ctx.specOf('none'), null);
+
+  await ctx.imp.impd.stop();
+
+  const signal = new AbortController().signal;
+
+  const settled = await Promise.allSettled([
+    runtime.ping(signal),
+    runtime.takeImage('nixie-guest', signal),
+    runtime.create('thread-2', ctx.specOf('none'), null),
+    runtime.open('thread-1', ctx.specOf('none'), null),
+    runtime.sleep('thread-1'),
+    runtime.destroy('thread-1'),
+    guest.exec({ argv: ['true'] }),
+  ]);
+
+  expect(
+    settled.map((call) =>
+      call.status === 'rejected' ? call.reason instanceof HostSilentError : null,
+    ),
+  ).toStrictEqual([true, true, true, true, true, true, true]);
+});
+
+test('it never says the host is silent for a create that impd refuses', async () => {
+  const ctx = await setupTest();
+  const runtime = await ctx.startRuntime();
+
+  ctx.imp.impd.fail('imps/create', {
+    code: 'EXHAUSTED',
+    status: 503,
+    message: 'no memory is left',
+  });
+
+  const [refused] = await Promise.allSettled([
+    runtime.create('thread-1', ctx.specOf('none'), null),
+  ]);
+
+  expect(refused).toMatchObject({ status: 'rejected', reason: { name: 'Error' } });
 });
 
 test('it refuses to start on an impd that does not enforce egress, naming the feature', async () => {

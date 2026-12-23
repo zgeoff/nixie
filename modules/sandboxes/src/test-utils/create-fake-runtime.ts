@@ -50,6 +50,10 @@ export interface FakeRuntime {
   // Set, nothing answers at the host, and every call fails with this message.
   silence: string | null;
 
+  // Whether a ping, or a read of a guest's memory kills, never answers.
+  hangsOnPing: boolean;
+  hangsOnMemoryRead: boolean;
+
   // The images the host refuses to take.
   readonly refusedImages: Set<string>;
 
@@ -79,6 +83,8 @@ export function createFakeRuntime(
   const fake: FakeRuntime = {
     held,
     silence: null,
+    hangsOnPing: false,
+    hangsOnMemoryRead: false,
     refusedImages: new Set(),
     memoryKills: null,
     at: () => Promise.resolve(),
@@ -135,7 +141,7 @@ export function createFakeRuntime(
 
         await fake.at('destroyed', id);
       },
-      ping: () => Promise.try(throwIfSilent),
+      ping: () => (fake.hangsOnPing ? new Promise(() => {}) : Promise.try(throwIfSilent)),
       takeImage: (image) =>
         Promise.try(() => {
           throwIfSilent();
@@ -188,7 +194,7 @@ function buildGuest(fake: FakeRuntime, id: string): Guest {
           ? { kind: 'unsupported' }
           : { kind: 'count', kills: fake.memoryKills };
 
-      return Promise.resolve(read);
+      return fake.hangsOnMemoryRead ? new Promise(() => {}) : Promise.resolve(read);
     },
   };
 }

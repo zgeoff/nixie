@@ -123,7 +123,7 @@ test('it lets a try under way connect after nixie begins to stop', async () => {
   });
 
   expect({ next, isReady: ctx.state.readHost().isReady }).toStrictEqual({
-    next: { nextAtMs: null },
+    next: { nextAtMs: 1000 },
     isReady: true,
   });
 });
