@@ -2,7 +2,9 @@
   "extends": "./tsconfig.base.json",
   // a wildcard skips a dot-named folder
   "include": ["**/*", ".claude/hooks/**/*.ts"],
-  // git ignores build output; tsconfig.web.json checks the web app, which is browser code; the v1
-  // recorder imports v1's packages, and runs only inside a v1 checkout
-  "exclude": ["**/dist", "apps/web", "migration/v1-comparison/recorder"]
+  // the operation types fill the contract's open interface, for every client in the build
+  "files": ["apps/nixie/web/operations.ts"],
+  // git ignores build output; tsconfig.web.json checks the web client and the web entries, which are
+  // browser code; the v1 recorder imports v1's packages, and runs only inside a v1 checkout
+  "exclude": ["**/dist", "apps/web", "apps/nixie/web", "migration/v1-comparison/recorder"]
 }

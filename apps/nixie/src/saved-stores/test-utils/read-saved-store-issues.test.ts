@@ -120,7 +120,8 @@ test('it reports an answer that changed', async () => {
 
   await writeFile(reads, text.replaceAll('Order the seed potatoes', 'Order the onion sets'));
 
-  const change = 'is "Order the seed potatoes", and was "Order the onion sets"';
+  const change =
+    'is "marrowfat-9417 Order the seed potatoes marrowfat-9417", and was "marrowfat-9417 Order the onion sets marrowfat-9417"';
 
   const issues = await readSavedStoreIssues(ctx.saved);
 
@@ -154,7 +155,7 @@ test('it reports an index in memory that stopped on the store', async () => {
   );
 
   expect(issues).toStrictEqual([
-    expect.stringMatching(/^a commit hook threw: .*the index is full/u),
+    'a commit hook threw: {"error":"Error"}',
     expect.stringMatching(/^words is failing: .*the index is full/u),
   ]);
 });

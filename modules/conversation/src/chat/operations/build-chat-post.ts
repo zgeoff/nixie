@@ -1,17 +1,15 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import { FILES_ISSUE, postInput, postOutput, postRefusal } from '../schema/post-input.ts';
 import type { PostOutput } from '../schema/post-input.ts';
-import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
+import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
-// Each file is checked as the message is delivered and not as a field, so a repeat of a post whose file
-// has gone still answers the first message.
+// Each file is checked as the message is delivered and not as a field, so a file that can't be given is
+// a refusal that names it.
 const input = postInput.extend({
   files: z
     .array(z.string())
@@ -19,9 +17,8 @@ const input = postInput.extend({
     .optional(),
 });
 
-// With a key, a repeat from the same actor posts nothing and answers the first message, even after a
-// restart or a forget. A message posts with all its files given to the conversation's thread, or not at
-// all.
+// One action posts one message, so a repeat under the action's own key answers the first message. A
+// message posts with all its files given to the conversation's thread, or not at all.
 export function buildChatPost(
   kit: ChatKit,
   chat: ChatThread,
@@ -56,7 +53,7 @@ export function buildChatPost(
       await chat.open(tx.wired);
 
       const delivered = await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'posted', {
-        key: `${tx.action.actor.id}/${asked.key ?? tx.newID()}`,
+        key: tx.action.id,
         value: {
           text: asked.text,
           ...(fileIDs.length === 0 ? {} : { fileIDs }),
@@ -75,39 +72,7 @@ export function buildChatPost(
 
       invariant(delivered.kind === 'accepted', 'the conversation never ends');
 
-      const messageID = delivered.messageID;
-
-      return delivered.isRepeat === true
-        ? done<PostOutput>({
-            messageID,
-            repeat: await readRepeat(tx, chat, messageID, { text: asked.text, fileIDs }),
-          })
-        : done<PostOutput>({ messageID });
+      return done<PostOutput>({ messageID: delivered.messageID });
     },
   });
-}
-
-interface Posting {
-  readonly text: string;
-  readonly fileIDs: readonly string[];
-}
-
-// A forgotten first message can't be compared, so its repeat counts as the same text. Other files with
-// the same words make another message, so they count as other text. Another zone or written time makes
-// no other message.
-async function readRepeat(
-  tx: ReadTx<ChatScope>,
-  chat: ChatThread,
-  messageID: string,
-  posting: Posting,
-): Promise<'same-text' | 'other-text'> {
-  const [first] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
-
-  if (first === undefined || !CHAT_MESSAGE_TYPES.posted.is(first) || first.value === null) {
-    return 'same-text';
-  }
-
-  const isSameFiles = JSON.stringify(first.value.fileIDs ?? []) === JSON.stringify(posting.fileIDs);
-
-  return first.value.text === posting.text && isSameFiles ? 'same-text' : 'other-text';
 }

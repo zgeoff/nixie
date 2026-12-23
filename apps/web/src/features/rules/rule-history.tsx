@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildActQuery } from '../../system/act/build-act-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -19,7 +19,7 @@ const body = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' })
 export function RuleHistory(props: RuleHistoryProps): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
-  const history = useQuery(buildActQuery(nixie, 'rules.history', { rule: props.rule }));
+  const history = useQuery(buildOperationQuery(nixie, 'rules.history', { rule: props.rule }));
 
   return (
     <section aria-label="History">

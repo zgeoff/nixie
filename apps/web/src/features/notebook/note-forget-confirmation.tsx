@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { buildActKey } from '../../system/act/build-act-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import {
@@ -31,13 +31,13 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
     mutationFn: (version: number) =>
       runRead(nixie, 'notebook.forget', { noteID: props.noteID, version }),
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.list') });
-      void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.find') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.list') });
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.find') });
 
       match(result)
         .with({ kind: 'stale' }, () => {
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.read') });
-          void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.versions') });
+          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.read') });
+          void queryClient.invalidateQueries({ queryKey: buildOperationKey('notebook.versions') });
         })
         .otherwise((gone) => {
           props.onForgotten(gone.kind === 'forgotten' && gone.mayLeaveQuotes === true);

@@ -9,6 +9,7 @@ import { useMemoryNotices } from './use-memory-notices.tsx';
 export const memoryModule: WebModule = {
   name: 'memory',
   nav: [{ label: 'Memory', to: '/memory' }],
+  needs: ['memory.recall'],
   routes: (root: AnyRoute) => [
     createRoute({
       getParentRoute: () => root,

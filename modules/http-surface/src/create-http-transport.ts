@@ -10,6 +10,7 @@ import { createOperationProcedures } from './operations/create-operation-procedu
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
 import { requireSession } from './sessions/require-session.ts';
+import { writeCheckFailure } from './sessions/write-check-failure.ts';
 import { transportImplementer } from './transport-implementer.ts';
 import type { HTTPTransport, HTTPTransportOptions, RequestContext } from './types.ts';
 
@@ -79,7 +80,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
       const signIn = await readSignIn(request, ports.signedIn);
 
       if (signIn.kind === 'failed') {
-        ports.printFailure(`a session check failed: ${signIn.reason}`);
+        writeCheckFailure(ports.log, signIn);
       }
 
       if (new URL(request.url).pathname.startsWith(FILES_PATH)) {

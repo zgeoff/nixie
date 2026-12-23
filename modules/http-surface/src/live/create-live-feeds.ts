@@ -1,5 +1,6 @@
 import type { WireLiveEvent, WirePreview } from '@heynixie/contract';
-import type { Clock, IDSource } from '@heynixie/kernel';
+import type { Clock, IDSource, Log } from '@heynixie/kernel';
+import { toErrorFields } from '@heynixie/logger';
 import { z } from 'zod';
 import type { LiveFeeds } from '../types.ts';
 import { hubKey } from './hub-key.ts';
@@ -11,8 +12,7 @@ export interface LiveFeedsOptions {
   // Names each feed.
   readonly ids: Pick<IDSource, 'uuid'>;
 
-  // Prints what went wrong with a preview. A line never holds what the preview says.
-  readonly printFailure: (line: string) => void;
+  readonly log: Log;
 }
 
 // How long one live.show counts. A page on screen sends one every 60 seconds.
@@ -65,7 +65,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
       try {
         onChange();
       } catch (error) {
-        options.printFailure(`a watcher of the open pages failed: ${String(error)}`);
+        options.log('web.watcher_failed', { ...toErrorFields(error) }, 'warn');
       }
     }
   };
@@ -136,8 +136,10 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
       const bytes = new TextEncoder().encode(JSON.stringify(preview)).length;
 
       if (bytes > MAX_FEATURE_PREVIEW_BYTES) {
-        options.printFailure(
-          `a preview of ${name} was dropped: it holds ${String(bytes)} bytes, past the ${String(MAX_FEATURE_PREVIEW_BYTES)} it may`,
+        options.log(
+          'web.preview_dropped',
+          { preview: name, bytes, mostBytes: MAX_FEATURE_PREVIEW_BYTES },
+          'warn',
         );
 
         return;

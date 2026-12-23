@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -129,9 +130,7 @@ async function setupTest() {
       }
 
       const opened = await openSqliteStore(copyPath, {
-        onCommitHookError: (error: unknown) => {
-          throw error;
-        },
+        log: throwHookFailure,
       });
 
       invariant(opened.kind === 'opened', `the copy did not open: ${opened.kind}`);
