@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.182.1](https://github.com/zgeoff/nixie/compare/v0.182.0...v0.182.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **computer:** copy a file with a raw byte name on any dd ([#2357](https://github.com/zgeoff/nixie/issues/2357)) ([cfb2dce](https://github.com/zgeoff/nixie/commit/cfb2dce4886cc37ff424fdd0037f9efd05864ca3))
+* **computer:** copy a large file whose name is not utf-8 on any dd ([cfb2dce](https://github.com/zgeoff/nixie/commit/cfb2dce4886cc37ff424fdd0037f9efd05864ca3))
+
 ## [0.182.0](https://github.com/zgeoff/nixie/compare/v0.181.0...v0.182.0) (2026-12-23)
 
 
