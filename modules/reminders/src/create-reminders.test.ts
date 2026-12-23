@@ -984,12 +984,12 @@ test.each([
   ['all', 'List every reminder'],
   ['upcoming', 'List upcoming reminders'],
 ] as const)(
-  'it describes a list of %s reminders as changing nothing',
+  'it describes a list of %s reminders as one you can approve',
   async (include, sentence) => {
     const ctx = await setupTest();
     const description = await ctx.describeList(include);
 
-    expect(description).toStrictEqual({ sentence, fields: [], approvingChangesNothing: true });
+    expect(description).toStrictEqual({ sentence, fields: [] });
   },
 );
 

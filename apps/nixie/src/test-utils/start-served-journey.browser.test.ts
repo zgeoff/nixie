@@ -467,6 +467,59 @@ test('it brings why an approval was refused into view, on a card taller than a p
   expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
 });
 
+test('it runs a read that a rule asks about once you approve its card', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_set',
+          name: 'reminders_set',
+          input: { text: 'Water the ferns', dueAtMs: '2026-12-17T12:00:00.000Z' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'tool_use', id: 'toolu_list', name: 'reminders_list', input: {} }],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The list waits.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You water the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['reminders.list'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
+  await page.signIn();
+  await page.view.navigate(`${served.url}/approvals`);
+  await page.waitForText('List upcoming reminders');
+  await page.waitForSelector('button[name=approve]:enabled');
+  await page.view.click('button[name=approve]');
+  await page.waitForText('Approved. nixie ran it.');
+
+  const told = await waitFor(() => {
+    const request = model.requests.at(3);
+
+    invariant(request !== undefined, 'the model has not heard of the approval');
+
+    return ctx.readTexts(request).join('');
+  });
+
+  expect(told).toInclude('Water the ferns');
+});
+
 test.each([
   {
     name: 'ends with a reason taller than its buttons',

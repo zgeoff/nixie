@@ -40,7 +40,7 @@ export function buildListFiles(): ListOperation {
     input: listInput,
     output: listOutput,
     impact: () => READS_FILES,
-    describe: () => ({ sentence: 'List files', fields: [], approvingChangesNothing: true }),
+    describe: () => ({ sentence: 'List files', fields: [] }),
     apply: async (tx, input) => {
       const page = await readFilePage(tx, input);
 

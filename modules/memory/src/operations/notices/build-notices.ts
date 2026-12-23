@@ -50,7 +50,6 @@ export function buildNotices(
     describe: () => ({
       sentence: 'List the memory notices',
       fields: [],
-      approvingChangesNothing: true,
     }),
     sources: (output) =>
       output.notices.map((notice) => ({ type: MEMORY_ITEM_TYPE, id: notice.itemID })),
