@@ -14,7 +14,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { startManualHost } from '@heynixie/kernel/test-utils';
+import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -23,6 +23,7 @@ import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
@@ -37,6 +38,9 @@ interface StoredNixiePlan {
   readonly purpose: 'write' | 'check';
   readonly changeFeatures?: ChangeFeatures;
 
+  // Holds the sandboxes, which outlive a restart.
+  readonly runtime: NixieRuntime;
+
   // Gets each line, such as one for a commit hook that threw in an index in memory.
   readonly log: Log;
 }
@@ -50,10 +54,14 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly runWorker: StoryNixie['runWorker'];
+      readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
+
+      // Resolves once the log holds each change in what fails, which nixie writes on its own.
+      readonly finishWrites: () => Promise<void>;
 
       // A second log on the same store, which opens every event.
       readonly source: { readonly store: Store; readonly log: EventLog };
@@ -104,7 +112,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ids: systemIDs,
       log: plan.log,
       fileStorage: createStoreStorage(store),
-      model: buildStoryModel(scripted.provider),
+      model: buildStoryModel(scripted.provider, plan.runtime),
+      code: { runtime: plan.runtime, image: 'orchard-code' },
       wakeAfterMs: IDLE_WAKE_MS,
       network: {
         localOrigins: new Set(),
@@ -202,6 +211,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         rounds.delete(round);
       }
     },
+    failWorker: started.failWorker,
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 
@@ -211,6 +221,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null
         : `the model was asked ${scripted.requests.length} times and had ${queued.count} answers, of which ${scripted.countLeft()} are left`,
+    finishWrites: async () => {
+      await waitForQuiet();
+
+      // The store writes in order, so this one lands after those that nixie began.
+      await host.writePorts(() => Promise.resolve());
+    },
     source: {
       store,
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),

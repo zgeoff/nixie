@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
@@ -11,6 +13,8 @@ import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
+import { writeRestoredBackup } from './write-restored-backup.ts';
+import { writeStoryBackup } from './write-story-backup.ts';
 
 export interface WrittenStory {
   // The part's name, which names its folder in a saved store.
@@ -56,12 +60,14 @@ export async function writeStory(
   };
 
   const dataPath = store.dataPath;
+  const boxes = createFakeCodeRuntime(runFakeLines);
 
   const start = async () => {
     const started = await startStoredNixie({
       dataPath,
       clock,
       purpose: 'write',
+      runtime: boxes.runtime,
       log,
     });
 
@@ -70,13 +76,19 @@ export async function writeStory(
     return started;
   };
 
-  const throwAnswersIssue = () => {
+  // Throws unless the model gave every answer queued, and waits for the writes that nixie makes on its
+  // own.
+  const finishRunning = async () => {
     const issue = nixie.findAnswersIssue();
 
     if (issue !== null) {
       throw new Error(`the ${partName} part went wrong: ${issue}`);
     }
+
+    await nixie.finishWrites();
   };
+
+  const place = { dataPath, folder: join(folder, 'backup'), clock, log };
 
   let nixie = await start();
 
@@ -93,6 +105,7 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         runWorker: (name) => nixie.runWorker(name),
+        failWorker: (name, reason) => nixie.failWorker(name, reason),
         addRead: (read) => {
           added.push(read);
         },
@@ -101,16 +114,30 @@ export async function writeStory(
           nixie.queueAnswers(...answers);
         },
         restart: async () => {
-          throwAnswersIssue();
+          await finishRunning();
 
           await nixie.stop();
+
+          nixie = await start();
+        },
+        loseSandboxes: () => {
+          boxes.held.clear();
+        },
+        restoreBackup: async () => {
+          await finishRunning();
+          await writeStoryBackup(nixie.source.store, place);
+
+          await nixie.stop();
+
+          await writeRestoredBackup(place);
+          await rm(place.folder, { recursive: true });
 
           nixie = await start();
         },
       }),
     );
 
-    throwAnswersIssue();
+    await finishRunning();
 
     for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);

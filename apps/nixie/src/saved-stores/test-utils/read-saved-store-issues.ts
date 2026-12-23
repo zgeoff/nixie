@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
 import { z } from 'zod';
@@ -53,6 +54,7 @@ export async function readSavedStoreIssues(
       dataPath,
       clock,
       purpose: 'check',
+      runtime: createFakeCodeRuntime(runFakeLines).runtime,
       log: (event, fields, level) => {
         writeLine(event, fields, level);
 

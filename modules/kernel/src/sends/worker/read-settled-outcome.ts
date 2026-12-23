@@ -1,10 +1,12 @@
-import { parseStored } from '@heynixie/events';
 import { pick } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { parseOrNull } from '../../act/parse-or-null.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { Outcome } from '../../types.ts';
-import { sendClearSchemas } from '../sends-projection.ts';
+import { parseSendClear } from '../parse-send-clear.ts';
+import { parseSendPayload } from '../parse-send-payload.ts';
+import type { SendPayloads } from '../parse-send-payload.ts';
 import { readSendRow } from '../steps/read-send-row.ts';
 import type { SendsDeps } from '../types.ts';
 
@@ -32,23 +34,20 @@ export async function readSettledOutcome(
   const eventID = row.outcome_event_id;
 
   const envelope = await deps.context.log.readEnvelope(ktx.tx, eventID);
-  const payload = await deps.context.log.readPayload(ktx.tx, eventID);
+  const read = await deps.context.log.readPayload(ktx.tx, eventID);
 
-  const clear = parseStored(
-    'kernel.send-outcome',
-    sendClearSchemas['kernel.send-outcome'],
-    envelope?.clear,
-  );
+  const payload = parseOutcomePayload(read);
+  const clear = parseSendClear('kernel.send-outcome', envelope?.clear);
 
   return match<typeof clear, Outcome<unknown>>(clear)
     .with({ kind: 'done' }, (done) => ({
       kind: 'done',
-      sent: payload.kind === 'present' ? (payload.payload['sent'] ?? null) : null,
+      sent: payload?.sent ?? null,
       confirmedBy: done.confirmedBy,
     }))
     .with({ kind: 'failed' }, (failed) => ({
       kind: 'failed',
-      reason: pickFailedReason(payload),
+      reason: payload?.reason ?? 'failed',
       ...pick(failed, ['tooLate', 'mayHaveGone']),
     }))
     .with({ kind: 'abandoned' }, (abandoned) => ({
@@ -59,9 +58,10 @@ export async function readSettledOutcome(
     .exhaustive();
 }
 
-// The reason is sealed in the outcome's payload; once a forget erases it, only "failed" is left.
-function pickFailedReason(payload: PayloadRead): string {
-  const reason = payload.kind === 'present' ? payload.payload['reason'] : undefined;
-
-  return typeof reason === 'string' ? reason : 'failed';
+// What was sent and why it failed are sealed. Once a forget erases them, or when they are damaged, only
+// how the send ended is left.
+function parseOutcomePayload(read: PayloadRead): SendPayloads['kernel.send-outcome'] | null {
+  return read.kind === 'present'
+    ? parseOrNull(() => parseSendPayload('kernel.send-outcome', read.payload))
+    : null;
 }

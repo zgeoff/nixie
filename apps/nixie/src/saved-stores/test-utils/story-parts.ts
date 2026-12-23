@@ -1,14 +1,18 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
+import { CODE_STORY } from './code-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
+import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
+import { KERNEL_STORY } from './kernel-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
+import { SANDBOXES_STORY } from './sandboxes-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
@@ -38,4 +42,8 @@ export const STORY_PARTS: readonly StoryPart[] = [
   CONVERSATION_STORY,
   TASKS_STORY,
   TASK_TIMES_STORY,
+  CODE_STORY,
+  SANDBOXES_STORY,
+  KERNEL_STORY,
+  KERNEL_HOST_STORY,
 ];

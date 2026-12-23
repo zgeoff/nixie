@@ -2,12 +2,12 @@ import type { Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { SANDBOX_KINDS } from '../constants.ts';
 import type { SandboxesTables } from '../types.ts';
-import { SANDBOX_SCHEMAS } from './sandbox-schemas.ts';
+import { parseSandboxClear } from './parse-sandbox-clear.ts';
 
 // Every row comes from an event's clear fields, so a forget changes none.
 export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
   name: 'sandboxes',
-  version: 1,
+  version: 2,
   kinds: Object.values(SANDBOX_KINDS),
   reset: async (db) => {
     await db.deleteFrom('sandboxes_sandboxes').execute();
@@ -15,9 +15,9 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
   apply: async (db, event) => {
     const id = event.subject.id;
 
-    await match(event.kind)
-      .with(SANDBOX_KINDS.began, async () => {
-        const clear = SANDBOX_SCHEMAS.began.parse(event.clear);
+    await match(parseSandboxClear(event.kind, event.clear))
+      .with({ kind: SANDBOX_KINDS.began }, async (began) => {
+        const clear = began.clear;
 
         await db
           .insertInto('sandboxes_sandboxes')
@@ -33,8 +33,8 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
           })
           .execute();
       })
-      .with(SANDBOX_KINDS.ready, async () => {
-        const clear = SANDBOX_SCHEMAS.ready.parse(event.clear);
+      .with({ kind: SANDBOX_KINDS.ready }, async (ready) => {
+        const clear = ready.clear;
 
         if (clear.replaces !== null) {
           await setRow(db, clear.replaces, { state: 'leaving' });
@@ -42,13 +42,15 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
 
         await setRow(db, id, { state: 'ready' });
       })
-      .with(SANDBOX_KINDS.slept, () => setRow(db, id, { is_awake: 0, slept_at_ms: event.atMs }))
-      .with(SANDBOX_KINDS.woken, () => setRow(db, id, { is_awake: 1, slept_at_ms: null }))
-      .with(SANDBOX_KINDS.leaving, () => setRow(db, id, { state: 'leaving' }))
-      .with(SANDBOX_KINDS.gone, async () => {
+      .with({ kind: SANDBOX_KINDS.slept }, () =>
+        setRow(db, id, { is_awake: 0, slept_at_ms: event.atMs }),
+      )
+      .with({ kind: SANDBOX_KINDS.woken }, () => setRow(db, id, { is_awake: 1, slept_at_ms: null }))
+      .with({ kind: SANDBOX_KINDS.leaving }, () => setRow(db, id, { state: 'leaving' }))
+      .with({ kind: SANDBOX_KINDS.gone }, async () => {
         await db.deleteFrom('sandboxes_sandboxes').where('sandbox_id', '=', id).execute();
       })
-      .otherwise(() => Promise.resolve());
+      .exhaustive();
   },
   forget: async () => {},
 };

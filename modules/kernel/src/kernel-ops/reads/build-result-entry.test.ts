@@ -58,6 +58,8 @@ async function setupTest() {
     apply: (_tx, input) => done({ copies: input.copies }),
   });
 
+  const settling = { isDamaged: false };
+
   const testHost = await startTestHost({
     features: [
       kit.feature({
@@ -71,6 +73,8 @@ async function setupTest() {
     ],
     resultsKeptMs: 31_536_000_000,
     scrubText: (text) => text.replaceAll('violet-key', '[cut]'),
+    scrubPayload: (event) =>
+      settling.isDamaged && event.kind === 'kernel.action-settled' ? { result: 42 } : event.payload,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'helper', label: 'the helper' },
@@ -95,6 +99,7 @@ async function setupTest() {
     ]);
 
   return {
+    settling,
     count: async (id: string, shelf: string) => {
       const counted = await as(id).act('shelf.count', { shelf });
 
@@ -167,6 +172,29 @@ test('it reads what a past action was given and returned', async () => {
     actionID: expect.any(String),
     sources: [],
     value: { result: counted, input: { kind: 'present', value: { shelf: 'attic' } } },
+  });
+});
+
+test('it reads a result that does not fit as failed', async () => {
+  const ctx = await setupTest();
+
+  ctx.settling.isDamaged = true;
+
+  const counted = await ctx.count('helper', 'attic');
+
+  ctx.settling.isDamaged = false;
+
+  const read = await ctx.readResult('owner', counted.actionID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      result: {
+        kind: 'failed',
+        actionID: counted.actionID,
+        reason: 'the record of this action is unreadable',
+      },
+    },
   });
 });
 

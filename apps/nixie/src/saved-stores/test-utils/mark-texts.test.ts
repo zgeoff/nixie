@@ -8,6 +8,7 @@ function setupTest() {
   const uploads: string[] = [];
   const acted: JsonValue[] = [];
   const answers: ScriptedReply[] = [];
+  const failures: string[] = [];
 
   const recordInput = (input: JsonValue) => {
     acted.push(input);
@@ -26,15 +27,22 @@ function setupTest() {
       return Promise.resolve('file-1');
     },
     runWorker: () => Promise.resolve(),
+    failWorker: (_name, reason) => {
+      failures.push(reason);
+
+      return Promise.resolve();
+    },
     addRead: () => {},
     restart: () => Promise.resolve(),
+    loseSandboxes: () => {},
+    restoreBackup: () => Promise.resolve(),
     advance: () => {},
     queueAnswers: (...queued) => {
       answers.push(...queued);
     },
   });
 
-  return { nixie, acted, answers, uploads };
+  return { nixie, acted, answers, uploads, failures };
 }
 
 test('it marks both ends of each text of an input, however deep, and leaves a value with no space in it', async () => {
@@ -53,6 +61,14 @@ test('it marks both ends of each text of an input, however deep, and leaves a va
       when: { at: 5, notes: [`${STORY_MARK} by the wall ${STORY_MARK}`, null, true] },
     },
   ]);
+});
+
+test('it marks the reason that a worker failed for', async () => {
+  const ctx = setupTest();
+
+  await ctx.nixie.failWorker('timers.due-timers', 'the potting shed is locked');
+
+  expect(ctx.failures).toStrictEqual([`${STORY_MARK} the potting shed is locked ${STORY_MARK}`]);
 });
 
 test('it marks a text that the sign-in page writes', async () => {

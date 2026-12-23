@@ -128,10 +128,13 @@ interface StoryNixie {
   checkToken: (token: string) => Promise<void>; // as each request of a device does
   upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   runWorker: (name: string) => Promise<void>;
+  failWorker: (name: string, reason: string) => Promise<void>; // a round that failed, as nixie logs it
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
   restart: () => Promise<void>; // stops nixie, which cuts an open model request, and starts it again
+  loseSandboxes: () => void; // as after the sandbox host's disk is lost
+  restoreBackup: () => Promise<void>; // backs nixie up, restores that backup and starts on it, held
 }
 
 // reads.json
