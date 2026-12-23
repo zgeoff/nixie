@@ -9,8 +9,9 @@ export interface FeatureWork {
 }
 
 export interface RefusedPlaces {
-  // The work's places as it names them now, so one that it names no longer leaves the list.
-  readonly keepNamed: (by: FeatureWork, places: readonly ContactPlace[]) => void;
+  // The places of one opening of the work. One that this opening doesn't name leaves the list, unless
+  // another opening that is still going names it. Call what it returns once the opening is over.
+  readonly keepNamed: (by: FeatureWork, places: readonly ContactPlace[]) => () => void;
   readonly add: (by: FeatureWork, place: ContactPlace, reason: string) => void;
   readonly clear: (by: FeatureWork, place: ContactPlace) => void;
 
@@ -26,17 +27,26 @@ export interface RefusedPlacesOptions {
 // The places that the rules keep background work from now. Only this process runs that work, so
 // memory is enough: the next round after a restart fills it again.
 export function createRefusedPlaces(options: RefusedPlacesOptions): RefusedPlaces {
+  const going = new Set<ReadonlySet<string>>();
   const refused = new Map<string, { readonly by: FeatureWork; readonly shown: RefusedPlace }>();
 
   return {
     keepNamed: (by, places) => {
       const named = new Set(places.map((place) => buildKey(by, place)));
 
+      going.add(named);
+
+      const isNamed = (key: string): boolean => [...going].some((keys) => keys.has(key));
+
       for (const [key, entry] of refused) {
-        if (entry.by.feature === by.feature && entry.by.work === by.work && !named.has(key)) {
+        if (entry.by.feature === by.feature && entry.by.work === by.work && !isNamed(key)) {
           refused.delete(key);
         }
       }
+
+      return () => {
+        going.delete(named);
+      };
     },
     add: (by, place, reason) => {
       const key = buildKey(by, place);

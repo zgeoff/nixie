@@ -351,12 +351,14 @@ async function runStart<
     clock: plan.clock,
     log: nameLog(plan.log, owner),
     openNetwork: (asked) => {
-      const isListed =
-        asked.reaches.length === 0 || collectWorks(plan.features, running).has(asked.work);
+      const works = running.find((service) => service.name === owner)?.running.works ?? [];
+
+      // A network with no place reaches nothing, so it needs no name that a rule could use.
+      const isListed = asked.reaches.length === 0 || works.includes(asked.work);
 
       invariant(isListed, () => `the ${owner} service lists ${asked.work} in its works`);
 
-      return openWorkNetwork({ ...opened, write: opened.context.write }, asked);
+      return openWorkNetwork({ ...opened, write: opened.context.write, sources: [] }, asked);
     },
     shortIDs,
     findOperation: (name) => {
@@ -380,6 +382,11 @@ async function runStart<
     await releaseAndClose();
   };
 
+  // Before any service runs, because one that is getting ready may already ask for the network.
+  const keptCopyID = await opened.context.read(readRestoredCopyID);
+
+  opened.context.restored.copyID = refusal.copy?.copyID ?? keptCopyID;
+
   // Each service starts once, after every use is bound and before any worker runs.
   for (const service of start.services) {
     running.push({
@@ -393,11 +400,7 @@ async function runStart<
     findWakeTypeIssue(
       running.map((service) => ({ name: service.name, workers: service.running.workers ?? [] })),
       subjectTypes,
-    ) ??
-    findWorkIssue(
-      collectWorks([], running),
-      (name) => opened.context.operations.get(name) !== undefined,
-    );
+    ) ?? findWorkIssue(collectWorks(plan.features, running), opened.context.operations.values());
 
   if (startedIssue !== null) {
     await cleanup.stop();
@@ -440,7 +443,6 @@ async function runStart<
   }
 
   opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
-  opened.context.restored.copyID = await opened.context.read(readRestoredCopyID);
 
   // The start sweep probes sends, which a conversion never reaches out for.
   if (!conversion) {

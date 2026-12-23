@@ -5,7 +5,7 @@ import { addPastHolds, addRestoredFrom, createHoldTables } from '../holds/create
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
-import { createReachTables } from '../reach/reach-rulings-projection.ts';
+import { createReachTables } from '../reach/create-reach-tables.ts';
 import { createSendTables } from '../sends/create-send-tables.ts';
 
 export const KERNEL_MIGRATIONS: readonly Migration[] = [

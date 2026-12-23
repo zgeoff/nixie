@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature } from '@heynixie/kernel';
+import { PlaceRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, waitForAbort } from '../test-utils/index.ts';
@@ -108,7 +108,7 @@ test("it opens a step's network to the places that its runner names and the rule
   await ctx.call();
 
   expect({ asked: ctx.seen, open: ctx.net.sockets.map((socket) => socket.url) }).toStrictEqual({
-    asked: ['bench.step'],
+    asked: ['bench.step', 'bench.step'],
     open: ['wss://speech.example/live'],
   });
 });
@@ -137,7 +137,7 @@ test("it closes a step's socket within a minute of a deny", async () => {
 
   await waitForQuiet();
 
-  expect(ctx.net.sockets[0]?.over.reason).toMatchObject({ name: 'PlaceRefusedError' });
+  expect(ctx.net.sockets[0]?.over.reason).toBeInstanceOf(PlaceRefusedError);
 });
 
 test("it closes a step's socket when the user stops its work", async () => {

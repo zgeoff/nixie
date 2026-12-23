@@ -21,9 +21,6 @@ export async function watchSocket(clock: Clock, plan: WatchedSocket): Promise<Ne
   const over = new AbortController();
 
   const callers = plan.signal === null ? [] : [plan.signal];
-
-  const socket = await plan.open(AbortSignal.any([cut.signal, ...callers]));
-
   const ended = AbortSignal.any([over.signal, plan.ended, ...callers]);
 
   const watch = async (): Promise<void> => {
@@ -34,7 +31,7 @@ export async function watchSocket(clock: Clock, plan: WatchedSocket): Promise<Ne
         return;
       }
 
-      const refusal = await readOptionalRefusal(plan);
+      const refusal = await readRefusal(plan);
 
       if (refusal !== null) {
         cut.abort(refusal);
@@ -44,7 +41,10 @@ export async function watchSocket(clock: Clock, plan: WatchedSocket): Promise<Ne
     }
   };
 
+  // From before it opens, so a slow handshake takes nothing off the minute.
   void watch();
+
+  const socket = await openOrEnd(plan, AbortSignal.any([cut.signal, ...callers]), over);
 
   return {
     send: (data) => {
@@ -63,19 +63,37 @@ export async function watchSocket(clock: Clock, plan: WatchedSocket): Promise<Ne
   };
 }
 
-// A look that fails says nothing of the rules, so the socket stays until the next one.
-async function readOptionalRefusal(plan: WatchedSocket): Promise<Error | null> {
+// A look that fails leaves nobody to say that the socket may stay, so it closes.
+async function readRefusal(plan: WatchedSocket): Promise<Error | null> {
   try {
     return await plan.readRefusal();
-  } catch {
-    return null;
+  } catch (error) {
+    return new Error('nixie could not check that the socket may stay open', { cause: error });
   }
 }
 
+async function openOrEnd(
+  plan: WatchedSocket,
+  signal: AbortSignal,
+  over: AbortController,
+): Promise<NetworkSocket> {
+  try {
+    return await plan.open(signal);
+  } catch (error) {
+    over.abort();
+    throw error;
+  }
+}
+
+// Ends the watch once the socket has said its last. A reader that stops early may still send, so the
+// watch goes on then.
 async function* endWith<T>(messages: AsyncIterable<T>, over: AbortController): AsyncIterable<T> {
   try {
     yield* messages;
-  } finally {
+  } catch (error) {
     over.abort();
+    throw error;
   }
+
+  over.abort();
 }

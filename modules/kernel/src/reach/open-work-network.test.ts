@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestPassNetwork } from '../test-utils/create-test-pass-network.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { Reach, Ruling, ServiceContext } from '../types.ts';
+import type { NetworkAsked, Reach, Ruling, ServiceContext } from '../types.ts';
 
 async function setupTest() {
   const harbour: Harbour = {
@@ -79,14 +80,18 @@ async function setupTest() {
     asked,
     you,
     over,
-    open: (reaches: readonly Reach[], feature = 'ferry') => {
+    open: (
+      reaches: readonly Reach[],
+      changes: Partial<Pick<NetworkAsked, 'feature' | 'work' | 'runsWhileHeld'>> = {},
+    ) => {
       invariant(held.context !== null, 'the service has started');
 
       return held.context.openNetwork({
-        feature,
-        work: feature === 'ferry' ? 'ferry.listen' : 'trips.listen',
+        feature: 'ferry',
+        work: 'ferry.listen',
         reaches,
         signal: over.signal,
+        ...changes,
       });
     },
     readRefused: async () => {
@@ -174,7 +179,7 @@ test('it refuses a place the work never named, and one it could not read', async
 
   const sent = opened.network.fetch('https://south.example/feed');
 
-  await expect(sent).rejects.toMatchObject({ name: 'PlaceRefusedError' });
+  await expect(sent).rejects.toBeInstanceOf(PlaceRefusedError);
 
   expect({ refused: opened.refused, requests: ctx.net.requests }).toStrictEqual({
     refused: [{ origin: 'a malformed address', reason: expect.any(String) }],
@@ -194,7 +199,7 @@ test('it reaches the other places of the work when the rules deny one', async ()
 
   const refused = opened.network.fetch('https://north.example/feed');
 
-  await expect(refused).rejects.toMatchObject({ name: 'PlaceRefusedError' });
+  await expect(refused).rejects.toBeInstanceOf(PlaceRefusedError);
 
   await opened.network.fetch('https://south.example/feed');
 
@@ -286,10 +291,10 @@ test('it takes no cover from the action of another feature', async () => {
 
   ctx.rules.places.set('https://north.example', 'ask');
 
-  const opened = await ctx.open(
-    [{ origin: 'https://north.example', coveredBy: actionID }],
-    'trips',
-  );
+  const opened = await ctx.open([{ origin: 'https://north.example', coveredBy: actionID }], {
+    feature: 'trips',
+    work: 'trips.listen',
+  });
 
   expect(opened.refused).toBeArrayOfSize(1);
 });
@@ -393,7 +398,10 @@ test('it drops a refused place from the health once the work names it no longer'
 
   ctx.rules.places.set('https://north.example', 'deny');
 
-  await ctx.open([{ origin: 'https://north.example' }]);
+  const first = await ctx.open([{ origin: 'https://north.example' }]);
+
+  first.close();
+
   await ctx.open([{ origin: 'https://south.example' }]);
 
   const refused = await ctx.readRefused();
@@ -414,7 +422,7 @@ test('it asks the rules again before a request once a ruling is a minute old', a
 
   const refused = opened.network.fetch('https://north.example/feed');
 
-  await expect(refused).rejects.toMatchObject({ name: 'PlaceRefusedError' });
+  await expect(refused).rejects.toBeInstanceOf(PlaceRefusedError);
 
   expect(ctx.net.requests).toStrictEqual(['https://north.example/feed']);
 });
@@ -429,7 +437,7 @@ test('it closes an open socket within a minute of a deny', async () => {
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.net.sockets[0]?.over.reason).toMatchObject({ name: 'PlaceRefusedError' });
+    expect(ctx.net.sockets[0]?.over.reason).toBeInstanceOf(PlaceRefusedError);
   });
 });
 
@@ -455,21 +463,62 @@ test('it closes a socket within a minute of a deny, though another request asked
   expect(ctx.net.sockets.map((socket) => socket.over.aborted)).toStrictEqual([true]);
 });
 
-test.each([
-  ['the rules still allow it', 'allow'],
-  ['the rules can not say', 'fault'],
-] as const)('it leaves an open socket alone while %s', async (_name, kind) => {
+test('it leaves an open socket alone while the rules still allow it', async () => {
   const ctx = await setupTest();
   const opened = await ctx.open([{ origin: 'https://north.example' }]);
 
   await opened.network.connect('wss://north.example/live');
 
-  ctx.rules.places.set('https://north.example', kind);
   ctx.clock.advance(60_000);
 
   await waitForQuiet();
 
-  expect(ctx.net.sockets[0]?.over.aborted).toBeFalse();
+  expect({ asked: ctx.asked.length, over: ctx.net.sockets[0]?.over.aborted }).toStrictEqual({
+    asked: 3,
+    over: false,
+  });
+});
+
+test('it closes an open socket when the rules can no longer say', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  await opened.network.connect('wss://north.example/live');
+
+  ctx.rules.places.set('https://north.example', 'fault');
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.net.sockets[0]?.over.reason).toBeInstanceOf(PlaceRefusedError);
+});
+
+test('it closes a socket within a minute of a deny once its messages are read no more', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+  const socket = await opened.network.connect('wss://north.example/live');
+
+  await socket.messages[Symbol.asyncIterator]().return?.();
+
+  ctx.rules.places.set('https://north.example', 'deny');
+  ctx.clock.advance(60_000);
+
+  await waitForQuiet();
+
+  expect(ctx.net.sockets[0]?.over.aborted).toBeTrue();
+});
+
+test('it asks the rules before each socket, however fresh the ruling', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.rules.places.set('https://north.example', 'deny');
+
+  const opening = opened.network.connect('wss://north.example/live');
+
+  await expect(opening).rejects.toBeInstanceOf(PlaceRefusedError);
+
+  expect(ctx.net.sockets).toBeEmpty();
 });
 
 test('it leaves an open socket alone when the user forgets something else', async () => {
@@ -498,14 +547,134 @@ test('it cuts off a socket once the work ends', async () => {
   expect(ctx.net.sockets[0]?.over.aborted).toBeTrue();
 });
 
-test('it goes out while a restored store waits for the user', async () => {
+test('it goes out while a restored store waits for the user, for work that goes on then', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 500 });
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }], { runsWhileHeld: true });
+
+  await opened.network.fetch('https://north.example/feed');
+
+  expect(ctx.net.requests).toStrictEqual(['https://north.example/feed']);
+});
+
+test('it reaches nothing while a restored store waits for the user, for any other work', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 500 });
 
   const opened = await ctx.open([{ origin: 'https://north.example' }]);
 
+  const sent = opened.network.fetch('https://north.example/feed');
+
+  await expect(sent).rejects.toThrow('nixie runs on a restored copy');
+
+  expect({ requests: ctx.net.requests, refused: opened.refused }).toStrictEqual({
+    requests: [],
+    refused: [
+      {
+        origin: 'https://north.example',
+        reason: 'nixie runs on a restored copy, and waits until you resume it',
+      },
+    ],
+  });
+});
+
+test('it leaves a place refused for a minute after the rules could not say', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.places.set('https://north.example', 'fault');
+
+  const opened = await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.rules.places.set('https://north.example', 'allow');
+
+  const refused = opened.network.fetch('https://north.example/feed');
+
+  await expect(refused).rejects.toMatchObject({ canClear: true });
+
+  ctx.clock.advance(60_000);
+
   await opened.network.fetch('https://north.example/feed');
 
   expect(ctx.net.requests).toStrictEqual(['https://north.example/feed']);
+});
+
+test('it stops at the next request once the user forgets the action that covers the place', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.watch();
+
+  ctx.rules.places.set('https://north.example', 'ask');
+
+  const opened = await ctx.open([{ origin: 'https://north.example', coveredBy: actionID }]);
+
+  await opened.network.fetch('https://north.example/feed');
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const refused = opened.network.fetch('https://north.example/feed');
+
+  await expect(refused).rejects.toBeInstanceOf(PlaceRefusedError);
+
+  expect(ctx.net.requests).toBeArrayOfSize(1);
+});
+
+test('it erases the place from the record of a ruling with the action that covered it', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.watch();
+
+  await ctx.open([{ origin: 'https://north.example', coveredBy: actionID }]);
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  expect(payloads).toMatchObject([{ kind: 'erased' }]);
+});
+
+test('it records one ruling for a place that the work names twice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open([{ origin: 'https://north.example' }, { origin: 'https://north.example:443' }]);
+
+  const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  expect(payloads).toBeArrayOfSize(1);
+});
+
+test('it shows a place it could not read in the health', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open([{ origin: 'north.example/feed' }]);
+
+  const refused = await ctx.readRefused();
+
+  expect(refused).toMatchObject([{ work: 'ferry.listen', origin: 'a malformed address' }]);
+});
+
+test('it keeps a refused place in the health while an opening that names it is still going', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.places.set('https://north.example', 'deny');
+
+  const first = await ctx.open([{ origin: 'https://north.example' }]);
+
+  await ctx.open([{ origin: 'https://south.example' }]);
+
+  const during = await ctx.readRefused();
+
+  first.close();
+
+  await ctx.open([{ origin: 'https://south.example' }]);
+
+  const after = await ctx.readRefused();
+
+  expect({ during: during.length, after }).toStrictEqual({ during: 1, after: [] });
+});
+
+test('it refuses work that the service did not list', async () => {
+  const ctx = await setupTest();
+
+  expect(() => ctx.open([{ origin: 'https://north.example' }], { work: 'ferry.sail' })).toThrow(
+    'the radio service lists ferry.sail in its works',
+  );
 });

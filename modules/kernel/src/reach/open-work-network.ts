@@ -1,35 +1,35 @@
 import { match } from 'ts-pattern';
 import type { ActDeps } from '../act/types.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { buildFeatureNetwork } from '../network/build-feature-network.ts';
 import { createNetworkPass } from '../network/create-network-pass.ts';
-import { PlaceRefusedError } from '../network/place-refused-error.ts';
 import { toRequestOrigin } from '../network/to-request-origin.ts';
 import type { AskedNetwork, FeatureNetwork, NetworkAsked, Reach } from '../network/types.ts';
 import { parseContact } from '../places/parse-contact.ts';
 import type { ContactPlace } from '../places/types.ts';
 import { RULING_STANDS_MS } from './constants.ts';
-import type { FeatureWork } from './create-refused-places.ts';
+import type { FeatureWork, RefusedPlaces } from './create-refused-places.ts';
 import { judgePlace } from './judge-place.ts';
 import type { JudgedPlace, NamedPlace } from './judge-place.ts';
+import { RuledOutError } from './ruled-out-error.ts';
 import { watchSocket } from './watch-socket.ts';
 import { writeReachRulings } from './write-reach-rulings.ts';
+import type { ReachRuling } from './write-reach-rulings.ts';
 
 export interface WorkNetworkDeps extends Pick<ActDeps, 'context' | 'env'> {
   // How a ruling is written, for a worker whose commits stop with it.
   readonly write: KernelContext['write'];
+
+  // What the work read its places from, for the record of a ruling to follow into a forget.
+  readonly sources: readonly SubjectRef[];
 }
 
 interface Standing extends NamedPlace {
   judged: JudgedPlace;
+
+  // When the rules were asked.
   atMs: number;
-}
-
-interface EnteredSite {
-  readonly origin: string;
-
-  // The places that let the request in.
-  readonly open: readonly Standing[];
 }
 
 const NOT_JUDGED: JudgedPlace = {
@@ -37,6 +37,10 @@ const NOT_JUDGED: JudgedPlace = {
   reason: 'the rules gave no answer',
   ruling: null,
 };
+
+// What stands for a place that no request can use, whose words may hold more than a place.
+const MALFORMED = 'a malformed address';
+const MALFORMED_PLACE: ContactPlace = { origin: MALFORMED, within: null };
 
 // Opens a network for work with no action, held to the places that the rules allow it. The rules
 // judge each place alone, so one that is refused stops no other. A ruling stands for a minute, and
@@ -46,101 +50,127 @@ export async function openWorkNetwork(
   asked: NetworkAsked,
 ): Promise<AskedNetwork> {
   const context = deps.context;
+
+  // What the work would do may have been done since the copy was taken.
+  if (context.restored.copyID !== null && asked.runsWhileHeld !== true) {
+    return buildRestoredNetwork(asked);
+  }
+
   const by = { feature: asked.feature, work: asked.work };
   const parsed = asked.reaches.map((reach) => parseReach(reach));
   const named = parsed.flatMap((reach) => (reach.kind === 'named' ? [reach.named] : []));
-
-  const malformed = parsed.flatMap((reach) =>
-    reach.kind === 'malformed' ? [{ origin: 'a malformed address', reason: reach.reason }] : [],
-  );
-
-  context.refusedPlaces.keepNamed(
-    by,
-    named.map((entry) => entry.place),
-  );
-
-  const judged = await judgeAll(deps, by, named);
-
-  const standings: Standing[] = named.map((entry, index) => ({
-    place: entry.place,
-    coveredBy: entry.coveredBy,
-    judged: judged[index] ?? NOT_JUDGED,
-    atMs: context.clock.now(),
-  }));
+  const malformed = parsed.flatMap((reach) => (reach.kind === 'malformed' ? [reach.reason] : []));
 
   const end = new AbortController();
 
   const ended = AbortSignal.any([asked.signal, context.signal, end.signal]);
-  const pass = createNetworkPass(listAllowed(standings), ended);
+
+  const release = context.refusedPlaces.keepNamed(by, [
+    ...named.map((entry) => entry.place),
+    ...malformed.map(() => MALFORMED_PLACE),
+  ]);
+
+  ended.addEventListener('abort', release, { once: true });
+
+  for (const reason of malformed) {
+    context.refusedPlaces.add(by, MALFORMED_PLACE, reason);
+  }
+
+  const standings: Standing[] = named.map((entry) => ({
+    place: entry.place,
+    coveredBy: entry.coveredBy,
+    judged: NOT_JUDGED,
+    atMs: context.clock.now(),
+  }));
+
+  const pass = createNetworkPass([], ended);
   const work = buildFeatureNetwork(context.network, pass);
 
-  // Asks again about each of the site's places whose ruling has stood this long.
-  const refresh = async (origin: string, standsMs: number): Promise<readonly Standing[]> => {
-    const atSite = standings.filter((entry) => entry.place.origin === origin);
+  // Has the rules judge these places, and holds the work to the answers before it records them. So a
+  // store that can't take the record never keeps a refused place open.
+  const judge = async (entries: readonly Standing[]): Promise<void> => {
+    const atMs = context.clock.now();
 
-    const old = atSite.filter(
-      (entry) => context.clock.now() - entry.atMs >= standsMs || entry.judged.ruling === null,
-    );
+    const judged = await readJudged(deps, by, entries);
 
-    const again = await judgeAll(deps, by, old);
+    const pairs = entries.map((entry, index) => ({ entry, found: judged[index] ?? NOT_JUDGED }));
 
-    for (const [index, entry] of old.entries()) {
-      entry.judged = again[index] ?? NOT_JUDGED;
-      entry.atMs = context.clock.now();
+    // An answer that came late never takes the place of a newer one.
+    const current = pairs.filter((pair) => pair.entry.atMs <= atMs);
+
+    for (const pair of current) {
+      pair.entry.judged = pair.found;
+      pair.entry.atMs = atMs;
     }
 
     pass.replace(listAllowed(standings));
 
-    return atSite;
+    writeRefusals(context.refusedPlaces, by, pairs);
+
+    try {
+      await writeReachRulings(context, deps.write, by, collectRulings(pairs, deps.sources));
+    } catch (error) {
+      for (const pair of current) {
+        pair.entry.judged = NOT_JUDGED;
+      }
+
+      pass.replace(listAllowed(standings));
+      throw error;
+    }
   };
 
-  // A URL that no request can use goes on to the pass, which refuses it in words of its own.
-  const enter = async (url: string): Promise<EnteredSite> => {
+  try {
+    await judge(standings);
+  } catch (error) {
+    end.abort(error);
+    throw error;
+  }
+
+  // The places of the site that may be reached now, once the rules were asked again where they must
+  // be. Throws when they allow none. A URL that no request can use goes on to the pass, which refuses
+  // it in words of its own.
+  const enter = async (url: string, isAskedAfresh: boolean): Promise<readonly Standing[]> => {
     const origin = toRequestOrigin(url);
+    const atSite = standings.filter((entry) => entry.place.origin === origin);
 
-    if (origin === null) {
-      return { origin: 'a malformed address', open: [] };
-    }
+    await judge(atSite.filter((entry) => isDue(entry, context.clock.now(), isAskedAfresh)));
 
-    const atSite = await refresh(origin, RULING_STANDS_MS);
-
+    const open = atSite.filter((entry) => entry.judged.isAllowed);
     const [refused] = atSite;
 
-    if (refused !== undefined && !atSite.some((entry) => entry.judged.isAllowed)) {
-      throw new PlaceRefusedError(origin, refused.judged.reason, {
-        canClear: refused.judged.ruling === null,
-      });
+    if (refused !== undefined && open.length === 0) {
+      throw buildRefusal(refused);
     }
 
-    return { origin, open: atSite.filter((entry) => entry.judged.isAllowed) };
+    return open;
   };
 
   const send: FeatureNetwork['fetch'] = async (url, init) => {
-    await enter(url);
+    await enter(url, false);
 
     return work.network.fetch(url, init);
   };
 
   const connect: FeatureNetwork['connect'] = async (url, init) => {
-    const site = await enter(url);
+    const open = await enter(url, true);
+
+    // A pass of its own, so the socket can take no range that the look below doesn't ask about.
+    const own = createNetworkPass(listAllowed(open), ended);
 
     return watchSocket(context.clock, {
-      open: (signal) => work.network.connect(url, { ...init, signal }),
+      open: (signal) =>
+        buildFeatureNetwork(context.network, own).network.connect(url, { ...init, signal }),
       signal: init?.signal ?? null,
       ended,
 
       // Which range the socket went to is not known here, so a refusal of any it could have taken
-      // closes it. Rules that can't say leave it alone until they can.
+      // closes it.
       readRefusal: async () => {
-        await refresh(site.origin, 0);
+        await judge(open);
 
-        const refused = site.open.find(
-          (entry) => !entry.judged.isAllowed && entry.judged.ruling !== null,
-        );
+        const refused = open.find((entry) => !entry.judged.isAllowed);
 
-        return refused === undefined
-          ? null
-          : new PlaceRefusedError(site.origin, refused.judged.reason);
+        return refused === undefined ? null : buildRefusal(refused);
       },
     });
   };
@@ -148,7 +178,7 @@ export async function openWorkNetwork(
   return {
     network: { fetch: send, connect },
     refused: [
-      ...malformed,
+      ...malformed.map((reason) => ({ origin: MALFORMED, reason })),
       ...standings
         .filter((entry) => !entry.judged.isAllowed)
         .map((entry) => ({ origin: entry.place.origin, reason: entry.judged.reason })),
@@ -157,6 +187,22 @@ export async function openWorkNetwork(
       end.abort(new Error('the work has ended'));
     },
   };
+}
+
+const RESTORED_REASON = 'nixie runs on a restored copy, and waits until you resume it';
+
+function buildRestoredNetwork(asked: NetworkAsked): AskedNetwork {
+  return {
+    network: { fetch: refuseRestored, connect: refuseRestored },
+    refused: asked.reaches.map((reach) => ({ origin: reach.origin, reason: RESTORED_REASON })),
+    close: () => {},
+  };
+}
+
+function refuseRestored(url: string): Promise<never> {
+  return Promise.reject(
+    new RuledOutError(toRequestOrigin(url) ?? MALFORMED, RESTORED_REASON, { canClear: true }),
+  );
 }
 
 type ParsedReach =
@@ -177,19 +223,17 @@ function parseReach(reach: Reach): ParsedReach {
     .exhaustive();
 }
 
-// Judges each place in one read, records what is new, and lists the refused ones for the user.
-async function judgeAll(
+// Judges each place in one read.
+function readJudged(
   deps: WorkNetworkDeps,
   by: FeatureWork,
   named: readonly NamedPlace[],
 ): Promise<readonly JudgedPlace[]> {
   if (named.length === 0) {
-    return [];
+    return Promise.resolve([]);
   }
 
-  const context = deps.context;
-
-  const judged = await context.read(async (ktx) => {
+  return deps.context.read(async (ktx) => {
     const places: JudgedPlace[] = [];
 
     for (const entry of named) {
@@ -200,30 +244,68 @@ async function judgeAll(
 
     return places;
   });
-
-  const rulings = named.flatMap((entry, index) => {
-    const found = judged[index] ?? NOT_JUDGED;
-
-    return found.ruling === null
-      ? []
-      : [{ place: entry.place, ruling: found.ruling, reason: found.reason }];
-  });
-
-  await writeReachRulings(context, deps.write, by, rulings);
-
-  for (const [index, entry] of named.entries()) {
-    const found = judged[index] ?? NOT_JUDGED;
-
-    if (found.isAllowed) {
-      context.refusedPlaces.clear(by, entry.place);
-    } else {
-      context.refusedPlaces.add(by, entry.place, found.reason);
-    }
-  }
-
-  return judged;
 }
 
 function listAllowed(standings: readonly Standing[]): readonly ContactPlace[] {
   return standings.filter((entry) => entry.judged.isAllowed).map((entry) => entry.place);
+}
+
+interface FoundPlace {
+  readonly entry: NamedPlace;
+  readonly found: JudgedPlace;
+}
+
+// Lists the refused places for the user, and takes off each that is allowed.
+function writeRefusals(
+  refusedPlaces: RefusedPlaces,
+  by: FeatureWork,
+  pairs: readonly FoundPlace[],
+): void {
+  for (const pair of pairs) {
+    if (pair.found.isAllowed) {
+      refusedPlaces.clear(by, pair.entry.place);
+    } else {
+      refusedPlaces.add(by, pair.entry.place, pair.found.reason);
+    }
+  }
+}
+
+function collectRulings(
+  pairs: readonly FoundPlace[],
+  sources: readonly SubjectRef[],
+): readonly ReachRuling[] {
+  return pairs.flatMap((pair) => {
+    const entry = pair.entry;
+    const found = pair.found;
+    const covers = entry.coveredBy === null ? [] : [{ type: 'kernel.action', id: entry.coveredBy }];
+
+    return found.ruling === null
+      ? []
+      : [
+          {
+            place: entry.place,
+            ruling: found.ruling,
+            reason: found.reason,
+            copies: [...sources, ...covers],
+          },
+        ];
+  });
+}
+
+// Whether the rules must be asked again before a request. What an action covers holds only while the
+// action stands, so that is looked up each time. Rules that could not say are left for a minute.
+function isDue(entry: Standing, nowMs: number, isAskedAfresh: boolean): boolean {
+  if (nowMs - entry.atMs >= RULING_STANDS_MS) {
+    return true;
+  }
+
+  const isCovered = entry.judged.isAllowed && entry.judged.ruling === 'ask';
+
+  return entry.judged.ruling !== null && (isAskedAfresh || isCovered);
+}
+
+function buildRefusal(entry: Standing): RuledOutError {
+  return new RuledOutError(entry.place.origin, entry.judged.reason, {
+    canClear: entry.judged.ruling === null,
+  });
 }

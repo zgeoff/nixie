@@ -8,6 +8,13 @@ test.each([
     'calls.dial',
     'calls.dial names work that goes outside and an operation; rename one of them',
   ],
+  [
+    'refuses a work that an operation has as an effect',
+    'calls.ring',
+    'calls.ring names work that goes outside and an operation; rename one of them',
+  ],
 ])('it %s', (_name, work, issue) => {
-  expect(findWorkIssue(new Set([work]), (name) => name === 'calls.dial')).toBe(issue);
+  const found = findWorkIssue(new Set([work]), [{ name: 'calls.dial', effects: ['calls.ring'] }]);
+
+  expect(found).toBe(issue);
 });

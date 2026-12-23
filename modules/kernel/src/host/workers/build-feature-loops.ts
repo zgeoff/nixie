@@ -1,7 +1,9 @@
 import { nameLog } from '@heynixie/logger';
 import { systemActor } from '../../authoring/system-actor.ts';
+import type { SubjectRef } from '../../core-tier/types.ts';
 import { cutSilentRequests } from '../../network/cut-silent-requests.ts';
 import { openWorkNetwork } from '../../reach/open-work-network.ts';
+import { RuledOutError } from '../../reach/ruled-out-error.ts';
 import { buildFeatureReadTx } from '../../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../../transactions/build-feature-write-tx.ts';
 import type {
@@ -55,12 +57,15 @@ export function buildFeatureLoops(
           return { nextAtMs: null, isWaiting: true };
         }
 
-        const reaches = await readReaches(feature.name, worker, parts);
+        const sources: SubjectRef[] = [];
+
+        const reaches = await readReaches(feature.name, worker, parts, sources);
 
         const opened = await openWorkNetwork(
           {
             ...parts.opened,
             write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
+            sources,
           },
           { feature: feature.name, work: name, reaches, signal },
         );
@@ -91,6 +96,13 @@ export function buildFeatureLoops(
 
         try {
           return await worker.work(context);
+        } catch (error) {
+          // Health shows the place that the rules kept the round from, and the worker did not fail.
+          if (error instanceof RuledOutError) {
+            return { nextAtMs: null };
+          }
+
+          throw error;
         } finally {
           opened.close();
         }
@@ -99,22 +111,24 @@ export function buildFeatureLoops(
   });
 }
 
-// A round reads its places afresh. While a restored store waits for the user, no round goes outside,
-// because what it would do may have been done since the copy.
+// A round reads its places afresh, and notes in sources what it read them from.
 function readReaches(
   feature: string,
   worker: Worker<AnyScope>,
   parts: FeatureLoopParts,
+  sources: SubjectRef[],
 ): Promise<readonly Reach[]> {
   const reaches = worker.reaches;
 
-  if (reaches === undefined || parts.opened.context.restored.copyID !== null) {
+  if (reaches === undefined) {
     return Promise.resolve([]);
   }
 
   return holdFenced(parts.fence, () =>
     parts.opened.context.store.withReadTransaction(async (tx) => {
-      const named = await reaches(buildFeatureReadTx(tx, buildPortScope(feature, parts.deps)));
+      const scope = { ...buildPortScope(feature, parts.deps), reads: sources };
+
+      const named = await reaches(buildFeatureReadTx(tx, scope));
 
       return named;
     }),
@@ -174,8 +188,15 @@ function runOwnAction(
     presence: null,
 
     // The log keeps no page of a live view, so a repeat of one runs again.
-    once: once === undefined || !installed.storesResult ? null : `system/${feature}/${once}`,
+    once: once === undefined || !installed.storesResult ? null : buildOnceKey(feature, parts, once),
     waitForOutcomeMs: null,
     signal: own.signal,
   });
+}
+
+// The store keeps the key in the clear, and a worker may build one from an address or a letter's ID.
+function buildOnceKey(feature: string, parts: FeatureLoopParts, once: string): string {
+  const bytes = new TextEncoder().encode(JSON.stringify([feature, once]));
+
+  return `system/${feature}/${parts.opened.context.fingerprint('kernel.once', bytes).toHex()}`;
 }

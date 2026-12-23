@@ -1,3 +1,5 @@
+import { collectTouched } from '../act/collect-sources.ts';
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelWriteTx } from '../kernel-parts.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { Ruling } from '../types.ts';
@@ -8,60 +10,59 @@ export interface ReachRuling {
   readonly place: ContactPlace;
   readonly ruling: Ruling['kind'];
   readonly reason: string;
+
+  // What the work read the place from, so a forget of it erases the place here too.
+  readonly copies: readonly SubjectRef[];
 }
 
 // Records each ruling that is new for its place or has changed, so a look that finds things as they
 // were adds nothing to the log.
 export async function writeReachRulings(
-  context: Pick<KernelContext, 'fingerprint' | 'read'>,
+  context: Pick<KernelContext, 'fingerprint' | 'log' | 'read'>,
   write: KernelContext['write'],
   by: FeatureWork,
   rulings: readonly ReachRuling[],
 ): Promise<void> {
-  const keyed = rulings.map((entry) => ({
-    ...entry,
-    key: buildPlaceKey(context, by, entry.place),
-  }));
+  // Work can name one place twice, which is still one place.
+  const byKey = new Map(
+    rulings.map((entry) => {
+      const key = buildPlaceKey(context, by, entry.place);
 
-  const readChanged = async (ktx: Pick<KernelWriteTx, 'db'>) => {
-    const rows = await ktx.db
-      .selectFrom('kernel_reach_rulings')
-      .select(['place', 'ruling'])
-      .where('work', '=', by.work)
-      .where(
-        'place',
-        'in',
-        keyed.map((entry) => entry.key),
-      )
-      .execute();
+      return [key, { ...entry, key }];
+    }),
+  );
 
-    const known = new Map(rows.map((row) => [row.place, row.ruling]));
-
-    return keyed.filter((entry) => known.get(entry.key) !== entry.ruling);
-  };
+  const keyed = [...byKey.values()];
 
   if (keyed.length === 0) {
     return;
   }
 
   // Most looks find nothing new, and a read keeps them out of the write queue.
-  const changed = await context.read((ktx) => readChanged(ktx));
+  const changed = await context.read((ktx) => readChanged(ktx, by, keyed));
 
   if (changed.length === 0) {
     return;
   }
 
   await write(async (ktx) => {
-    for (const entry of await readChanged(ktx)) {
+    for (const entry of await readChanged(ktx, by, keyed)) {
+      const copies = collectTouched({ reads: entry.copies, writes: [] });
+
+      const isForgotten = await readIsAnyErased(ktx, context.log, copies);
+
       await ktx.append({
         kind: REACH_RULED,
         subject: { type: 'kernel.worker', id: ktx.newID() },
+        references: isForgotten ? [] : copies.map((target) => ({ role: 'copies', target })),
         clear: { work: by.work, ruling: entry.ruling, place: entry.key },
         payload: {
           feature: by.feature,
-          origin: entry.place.origin,
-          within: entry.place.within,
-          reason: ktx.scrubText(entry.reason),
+
+          // What was forgotten since the work read it is kept nowhere.
+          origin: isForgotten ? null : entry.place.origin,
+          within: isForgotten ? null : entry.place.within,
+          reason: isForgotten ? null : ktx.scrubText(entry.reason),
         },
       });
     }
@@ -77,4 +78,45 @@ function buildPlaceKey(
   const bytes = new TextEncoder().encode(JSON.stringify([by.feature, place.origin, place.within]));
 
   return context.fingerprint('kernel.reach', bytes).toHex();
+}
+
+interface KeyedRuling extends ReachRuling {
+  readonly key: string;
+}
+
+async function readChanged(
+  ktx: Pick<KernelWriteTx, 'db'>,
+  by: FeatureWork,
+  keyed: readonly KeyedRuling[],
+): Promise<readonly KeyedRuling[]> {
+  const rows = await ktx.db
+    .selectFrom('kernel_reach_rulings')
+    .select(['place', 'ruling'])
+    .where('work', '=', by.work)
+    .where(
+      'place',
+      'in',
+      keyed.map((entry) => entry.key),
+    )
+    .execute();
+
+  const known = new Map(rows.map((row) => [row.place, row.ruling]));
+
+  return keyed.filter((entry) => known.get(entry.key) !== entry.ruling);
+}
+
+async function readIsAnyErased(
+  ktx: KernelWriteTx,
+  log: KernelContext['log'],
+  subjects: readonly SubjectRef[],
+): Promise<boolean> {
+  for (const subject of subjects) {
+    const isErased = await log.readIsErased(ktx.tx, subject);
+
+    if (isErased) {
+      return true;
+    }
+  }
+
+  return false;
 }

@@ -91,6 +91,10 @@ export interface NetworkAsked {
   readonly work: Effect;
   readonly reaches: readonly Reach[];
 
+  // The work goes on while nixie is held, such as a call that answers the user. Other work reaches
+  // nothing while a restored store waits for the user.
+  readonly runsWhileHeld?: boolean;
+
   // Ends the network when the work ends.
   readonly signal: AbortSignal;
 }

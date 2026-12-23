@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { createTestPassNetwork } from '../../test-utils/create-test-pass-network.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
-import type { ActionResult, Reach, Ruling } from '../../types.ts';
+import type { ActionResult, Ruling } from '../../types.ts';
 
 async function setupTest(options: { workers?: 'running' } = {}) {
   const kit = defineFeature<object>()({
@@ -27,15 +27,15 @@ async function setupTest(options: { workers?: 'running' } = {}) {
     apply: (tx) => Promise.resolve(done({ letterID: tx.newSubject('mail.letter').id })),
   });
 
-  type Work = Parameters<typeof kit.worker>[0]['work'];
+  type Mail = Parameters<typeof kit.worker>[0];
 
   const net = createTestPassNetwork();
   const letter = { type: 'mail.letter', id: 'letter-1' } as const;
   const rounds: number[] = [];
 
   // What the poll names, and what it does each round.
-  const poll: { reaches: readonly Reach[]; work: Work } = {
-    reaches: [{ origin: 'https://mail.example' }],
+  const poll: { reaches: NonNullable<Mail['reaches']>; work: Mail['work'] } = {
+    reaches: () => [{ origin: 'https://mail.example' }],
     work: async (context) => {
       await context.network.fetch('https://mail.example/changes');
     },
@@ -45,12 +45,22 @@ async function setupTest(options: { workers?: 'running' } = {}) {
 
   const mail = kit.feature({
     operations: { 'mail.file': file },
+    projections: [
+      {
+        name: 'mail-moves',
+        version: 1,
+        kinds: ['mail.moved'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      },
+    ],
     workers: [
       kit.worker({
         name: 'poll',
         everyMs: 30_000,
         backOffMs: { first: 60_000, longest: 3_600_000 },
-        reaches: () => poll.reaches,
+        reaches: (tx) => poll.reaches(tx),
         work: (context) => {
           rounds.push(context.atMs);
 
@@ -88,6 +98,15 @@ async function setupTest(options: { workers?: 'running' } = {}) {
         await waitForQuiet();
       }
     },
+    readOnceKeys: () =>
+      testHost.store.withReadTransaction(async (tx) => {
+        const actions = await KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_actions')
+          .select('once_key')
+          .execute();
+
+        return actions.map((action) => action.once_key);
+      }),
     countEvents: () =>
       testHost.store.withReadTransaction(async (tx) => {
         const events = await EVENTS_OWNER.toTables(tx)
@@ -317,7 +336,60 @@ test('it asks the rules again within a minute, so a deny stops a poll', async ()
 
   await ctx.advanceBy(90_000);
 
-  await waitFor(() => {
-    expect(ctx.net.requests).toBeArrayOfSize(1);
+  const ruled = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  // The rounds go on at their own interval, because a refused place is no failure.
+  expect({
+    rounds: ctx.rounds,
+    requests: ctx.net.requests.length,
+    ruled: ruled.length,
+  }).toStrictEqual({
+    rounds: [0, 30_000, 60_000, 90_000],
+    requests: 1,
+    ruled: 2,
   });
+});
+
+test('it keeps the key of an action out of the clear part of the store', async () => {
+  const ctx = await setupTest();
+
+  ctx.poll.work = async (context) => {
+    await context.act('mail.file', {}, { once: 'https://mail.example/letters/7' });
+  };
+
+  await ctx.runWorker('mail.poll');
+
+  const keys = await ctx.readOnceKeys();
+
+  expect(keys).toStrictEqual([expect.stringMatching(/^system\/mail\/[\da-f]+$/u)]);
+});
+
+test('it erases the place from the record of a ruling with what the round read it from', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.write(ctx.mail, async (tx) => {
+    const subject = tx.newSubject('mail.letter');
+
+    const event = await tx.append({
+      kind: 'mail.moved',
+      subject,
+      clear: {},
+      payload: { origin: 'https://mail.example' },
+    });
+
+    return { subject, eventID: event.eventID };
+  });
+
+  ctx.poll.reaches = async (tx) => {
+    await tx.readPayload(written.eventID);
+
+    return [{ origin: 'https://mail.example' }];
+  };
+
+  await ctx.runWorker('mail.poll');
+  await ctx.write(ctx.mail, (tx) => tx.forget(written.subject));
+
+  const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
+
+  expect(payloads).toMatchObject([{ kind: 'erased' }]);
 });

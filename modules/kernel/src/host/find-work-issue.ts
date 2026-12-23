@@ -1,10 +1,14 @@
-// Why start refuses a name for work with no action that an operation has too, or null. A rule on that
-// name would speak of both.
+import type { InstalledOperation } from '../kernel-parts.ts';
+
+// Why start refuses a name for work with no action, or null. An operation has the name too, or lists it
+// among its effects, so a rule on it would speak of both.
 export function findWorkIssue(
   works: ReadonlySet<string>,
-  hasOperation: (name: string) => boolean,
+  operations: readonly Pick<InstalledOperation, 'name' | 'effects'>[],
 ): string | null {
-  const clash = [...works].find((work) => hasOperation(work));
+  const taken = new Set(operations.flatMap((operation) => [operation.name, ...operation.effects]));
+
+  const clash = [...works].find((work) => taken.has(work));
 
   return clash === undefined
     ? null

@@ -32,7 +32,10 @@ test('it keeps the places of another feature when one names its own afresh', () 
   const place = { origin: 'https://mail.example', within: null };
 
   refused.add({ feature: 'mail', work: 'secrets.renew' }, place, 'denied');
-  refused.keepNamed({ feature: 'calls', work: 'secrets.renew' }, []);
+
+  const release = refused.keepNamed({ feature: 'calls', work: 'secrets.renew' }, []);
+
+  release();
 
   expect(refused.list()).toBeArrayOfSize(1);
 });

@@ -166,6 +166,9 @@ export async function runStep(
     feature: deps.binding.feature,
     work: `${deps.binding.feature}.step`,
     reaches: await readReaches(deps, ctx),
+
+    // A step starts only when its runner may run now.
+    runsWhileHeld: true,
     signal: stopped,
   });
 
