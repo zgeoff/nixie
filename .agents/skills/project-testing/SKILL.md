@@ -53,10 +53,9 @@ metadata:
   the pull never counts against a test's limit.
 - When you change what an imp test covers, run `test-imp` on your branch, as
   [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says, because no pull
-  request or push runs it. Before you run an imp test yourself, set up its impd and variables as
-  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says. Put a test of what a
-  sandbox's guest runs or reaches in the imp lane: `startHostImpd` runs each guest command on the
-  host.
+  request or push runs it. Before you run an imp test from your own machine, set up an impd and the
+  variables as the same runbook says. Put a test of what a sandbox's guest runs or reaches in the
+  imp lane, because `startHostImpd` runs each guest command on the host.
 - Expect one test in
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that

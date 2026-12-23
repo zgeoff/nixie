@@ -5,15 +5,15 @@ sandboxes service it runs. The suites create real imps on an impd, and check wha
 what survives a sleep, and how each sandbox kind lives.
 
 To run every suite on a branch, push the branch and start the `test-imp` job of
-[`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so it
-needs none of the setup below:
+[`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so you
+need none of the setup below:
 
 ```bash
 gh workflow run main.yml --ref <branch> -f tests=test-imp
 ```
 
-Expect: the `test-imp` job passes, and its log shows 0 failed tests. CI also runs the job every day
-on the default branch.
+Expect: the `test-imp` job passes, and its log lists every suite in the table below, with no failed
+or skipped test. CI also runs the job every day on the default branch.
 
 To run one suite from your machine, such as while you debug a failure, use an impd of your own as
 the sections below say.

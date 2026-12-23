@@ -38,8 +38,8 @@ metadata:
 - Keep the step in `test-docker` and `test-e2e` that pulls the tests' image before the tests start,
   because a cold pull would count against the first test's limit.
 - Keep `test-imp` at `daily`, because it boots a VM per test and depends on two outside registries.
-  GitHub starts a schedule only from the default branch, so the daily run never tests `v2/standard`:
-  run `gh workflow run main.yml --ref v2/standard -f tests=test-imp` for that.
+  To test `v2/standard`, run `gh workflow run main.yml --ref v2/standard -f tests=test-imp`. The
+  daily run never tests it, because GitHub starts a schedule only from the default branch.
 - Give `test-imp` no secret. It installs a throwaway impd on its own runner, at the version of the
   `@impz/client` pin, and reads the token that impd made.
 - Keep `check-kvm.sh` in `scripts/test-imp/` a shell script, though under `ci-design` you'd write it
