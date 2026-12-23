@@ -53,7 +53,10 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
     },
   },
   { title: 'once its forget was answered on another device', outcome: { kind: 'gone' } },
-  { title: 'once nixie runs a forget that a pause held', outcome: { kind: 'released' } },
+  {
+    title: 'once nixie runs a forget that a pause held',
+    outcome: { kind: 'released', choice: 'approve' },
+  },
 ])('it takes the words nixie erased off the card $title', async (row) => {
   const rendered = renderWithRouter(
     <QuestionCard

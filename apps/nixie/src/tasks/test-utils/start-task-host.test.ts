@@ -356,7 +356,7 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
   });
 });
 
-test('it closes the open questions of a task that ends itself', async () => {
+test('it leaves the question of a task that ends itself open, and tells the conversation what your yes did', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
@@ -380,18 +380,21 @@ test('it closes the open questions of a task that ends itself', async () => {
 
   await ctx.pass(3_600_000);
 
-  const last = ctx.requests.findLast((request) => ctx.isFor('Pea watch')(request));
+  const ended = await ctx.readTask(taskID);
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.answer('approve');
+  await ctx.settle();
 
   expect({
+    state: ended.state,
     asked: await ctx.readQuestions(),
-    results: last?.messages.filter(
-      (message) => message.role === 'result' && message.name === 'tasks_end',
-    ),
-    task: await ctx.readTask(taskID),
+    heard: ctx.readConversationInput(),
   }).toStrictEqual({
+    state: 'ended',
     asked: [],
-    results: [expect.objectContaining({ isError: false })],
-    task: expect.objectContaining({ state: 'ended' }),
+    heard: expect.stringMatching(/"tool":"yard_plant","status":"done"/u),
   });
 });
 
@@ -982,7 +985,7 @@ test('it finishes a task that meets three passing errors with answers in between
   });
 });
 
-test('it closes the open questions of a run that failed', async () => {
+test('it leaves the open questions of a run that failed for you to answer', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.script(
@@ -996,10 +999,11 @@ test('it closes the open questions of a run that failed', async () => {
 
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const task = await ctx.readTask(taskID);
+  const questions = await ctx.readQuestions();
 
-  expect({ state: task.state, asked: await ctx.readQuestions() }).toStrictEqual({
+  expect({ state: task.state, asked: questions.length }).toStrictEqual({
     state: 'failed',
-    asked: [],
+    asked: 1,
   });
 });
 

@@ -4,8 +4,7 @@
 - Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
-- Not built yet: web fetch, in [Web search and fetch](../design/features/web-search-and-fetch.md),
-  and the new key after a refusal, in [Sends](../design/core/sends.md)
+- Not built yet: web fetch, in [Web search and fetch](../design/features/web-search-and-fetch.md)
 
 ## Decision
 

@@ -337,6 +337,8 @@ test.each([
 
     const second = await crashed;
 
+    await waitForQuiet();
+
     const atRestart = await second
       .capability()
       .act(row.operation, { text: 'north' }, { once: 'thread-1/call-1' });
@@ -394,6 +396,8 @@ test('it asks the owner, and sends nothing more, at the third unknown outcome in
   ctx.reply(200);
 
   const second = await crashed;
+
+  await waitForQuiet();
 
   second.clock.advance(30_000);
 

@@ -453,7 +453,10 @@ test("#stop aborts the signal of a worker's round once the grace is over, and no
   const report = await stopping;
 
   expect({ report, steps: ctx.steps }).toStrictEqual({
-    report: { abandoned: [], errors: [] },
+    report: {
+      abandoned: [],
+      errors: ['grace: work under way outlived the 30000 ms a stop allows, so it was aborted'],
+    },
     steps: ['scrubbed', 'aborted at 30000', 'scrubbed', 'store closed'],
   });
 });

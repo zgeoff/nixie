@@ -94,7 +94,7 @@ test('it asks for the last answer again after a kill while the model holds it', 
 
   await ctx.post(ctx.nixie.connect(first, token));
 
-  await asked;
+  await asked.arrived;
 
   const exitCode = await first.stop('SIGKILL');
 

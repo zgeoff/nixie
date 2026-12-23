@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
+import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import { buildTestTower } from '../test-utils/build-test-tower.ts';
 import type { Belfry } from '../test-utils/build-test-tower.ts';
 
@@ -16,6 +17,9 @@ async function setupTest() {
     ring: (tune: string) => testHost.capability().actByName('bell.ring', { tune }),
     readQuestionsAfterRestart: async () => {
       const restarted = await testHost.restart();
+
+      await waitForQuiet();
+
       const listed = await restarted.capability().act('kernel.questions', { state: 'open' });
 
       invariant(listed.kind === 'done', 'the questions read');

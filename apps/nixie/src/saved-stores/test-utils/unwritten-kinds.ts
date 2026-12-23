@@ -48,6 +48,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-restored': NO_PART,
   'kernel.send-retry-scheduled': NO_PART,
   'kernel.send-unknown': NO_PART,
+  'kernel.send-working': NO_PART,
   'kernel.worker-failed': NO_PART,
   'kernel.worker-failing': NO_PART,
   'kernel.worker-recovered': NO_PART,

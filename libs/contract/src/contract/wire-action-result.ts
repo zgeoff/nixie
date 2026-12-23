@@ -20,9 +20,16 @@ const withdrawnBySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('asker') }),
 ]);
 
+const holdSchema = z.object({ subject: subjectRef, reason: z.string(), sinceMs: z.int() });
+
 const outcomeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), sent: z.unknown(), confirmedBy: z.string().nullable() }),
-  z.object({ kind: z.literal('failed'), reason: z.string() }),
+  z.object({
+    kind: z.literal('failed'),
+    reason: z.string(),
+    tooLate: z.literal(true).optional(),
+    mayHaveGone: z.literal(true).optional(),
+  }),
   z.object({ kind: z.literal('unknown'), attempts: z.int() }),
   z.object({
     kind: z.literal('abandoned'),
@@ -69,6 +76,7 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     kind: z.literal('sending'),
     actionID,
     sendID: z.string(),
+    heldBy: z.array(holdSchema).readonly().optional(),
   }),
   z.object({
     kind: z.literal('sent'),

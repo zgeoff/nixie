@@ -21,6 +21,11 @@ function setupTest() {
       actionID,
       outcome: { kind: 'unknown', attempts: 1 },
     } satisfies ActionResult,
+    lost: {
+      kind: 'sent',
+      actionID,
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    } satisfies ActionResult,
     cut: {
       kind: 'failed',
       actionID,
@@ -51,6 +56,7 @@ test("it renders each proposal and action in v1's words, and claims no approval 
       { operation: 'mail.send', result: ctx.expired, shortID: 'act_c3d4', questionShortID: 'c3d4' },
       { operation: 'mail.send', result: ctx.done, shortID: 'p4t8', questionShortID: 'm3q9' },
       { operation: 'mail.archive', result: ctx.unknown, shortID: 'w2n6', questionShortID: null },
+      { operation: 'mail.archive', result: ctx.lost, shortID: 'w2n7', questionShortID: null },
       { operation: 'garden.dig', result: ctx.cut, shortID: null, questionShortID: null },
       { operation: 'garden.dig', result: ctx.failed, shortID: null, questionShortID: null },
       { operation: 'garden.dig', result: ctx.forgotten, shortID: null, questionShortID: 'h5j7' },
@@ -68,6 +74,7 @@ test("it renders each proposal and action in v1's words, and claims no approval 
     'Actions:',
     '- action p4t8 (mail.send): done',
     '- action w2n6 (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    '- action w2n7 (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
     '- action (garden.dig): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
     '- action (garden.dig): failed',
     '- action (garden.dig): failed',

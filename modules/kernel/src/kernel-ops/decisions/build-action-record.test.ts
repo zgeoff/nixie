@@ -112,7 +112,7 @@ test.each([
 ] as const)('it shows a %s send as %s', (state, outcome) => {
   const facts = buildMockActionRecordFacts({
     state: 'sending',
-    sends: [{ sendID: toTagged<SendID>('s-1'), state, mayHaveGone: false }],
+    sends: [{ sendID: toTagged<SendID>('s-1'), state, mayHaveGone: false, tooLate: false }],
   });
 
   const sends: unknown = buildActionRecord(facts).sends;
@@ -123,7 +123,9 @@ test.each([
 test('it says that an abandoned send may have gone when its outcome says so', () => {
   const facts = buildMockActionRecordFacts({
     state: 'sent',
-    sends: [{ sendID: toTagged<SendID>('s-1'), state: 'abandoned', mayHaveGone: true }],
+    sends: [
+      { sendID: toTagged<SendID>('s-1'), state: 'abandoned', mayHaveGone: true, tooLate: false },
+    ],
   });
 
   const sends: unknown = buildActionRecord(facts).sends;

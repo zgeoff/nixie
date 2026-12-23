@@ -41,7 +41,7 @@ test.each([
 
 test('it collects nothing for a send nixie lost track of', () => {
   const question = buildMockQuestion({
-    reason: { kind: 'unknown-send', sendID: 'send-1', attempts: 2 },
+    reason: { kind: 'unknown-send', sendID: 'send-1', attempts: 2, why: 'no-retry', probes: [] },
   });
 
   expect(collectFailedConditions(question)).toStrictEqual([]);

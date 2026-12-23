@@ -7,6 +7,7 @@ import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { runSmallCommand } from './run-small-command.ts';
+import type { SmallCommandIO } from './run-small-command.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'small-command-'));
@@ -26,18 +27,24 @@ function setupTest() {
 
   return {
     dataPath,
+    clock: io.clock,
     lines,
     stop: stop.resolve,
-    run: (command: string, env: Readonly<Record<string, string>> = {}, ids = io.ids) =>
+    run: (
+      command: string,
+      env: Readonly<Record<string, string>> = {},
+      parts: Partial<Pick<SmallCommandIO, 'clock' | 'ids' | 'print'>> = {},
+    ) =>
       runSmallCommand({
         ...io,
-        ids,
+        fetch,
         argv: [command],
         env: { SMALL_DATA_PATH: dataPath, SMALL_ROOT_KEY_PATH: rootKeyPath, ...env },
         print: (line) => {
           lines.push(line);
         },
         stopRequested: stop.promise,
+        ...parts,
       }),
   };
 }
@@ -78,7 +85,7 @@ test('it prints a sign-in code that lasts 15 minutes', async () => {
   });
 });
 
-test('it refuses a sign-in code while a start holds the store', async () => {
+test('it prints a sign-in code while a start runs', async () => {
   const ctx = setupTest();
 
   await ctx.run('install');
@@ -98,8 +105,10 @@ test('it refuses a sign-in code while a start holds the store', async () => {
   await running;
 
   expect({ code, line }).toStrictEqual({
-    code: 1,
-    line: `refused store-locked: ${ctx.dataPath}`,
+    code: 0,
+    line: expect.stringMatching(
+      /^enrolment code \S+, works once until 2031-03-03T09:15:00\.000Z$/u,
+    ),
   });
 });
 
@@ -169,9 +178,11 @@ test('it lets the store go when making the sign-in code throws', async () => {
       'enrol-code',
       {},
       {
-        ...createTestIDs(),
-        bytes: () => {
-          throw new Error('no more random bytes');
+        ids: {
+          ...createTestIDs(),
+          bytes: () => {
+            throw new Error('no more random bytes');
+          },
         },
       },
     ),
@@ -204,5 +215,53 @@ test('it prints the code and exits 1 when the store closes with a scrub left to 
       expect.stringMatching(/^enrolment code /u),
       expect.stringMatching(/^stop left undone: scrub/u),
     ],
+  });
+});
+
+test('it leaves no socket or lock after a start that throws once the host runs', async () => {
+  const ctx = setupTest();
+
+  await ctx.run('install');
+
+  const failed = await toSettledResult(
+    ctx.run(
+      'start',
+      {},
+      {
+        print: () => {
+          throw new Error('the output is closed');
+        },
+      },
+    ),
+  );
+
+  const socket = existsSync(`${ctx.dataPath}.host.sock`);
+
+  const code = await ctx.run('enrol-code');
+
+  expect({ failed: failed.status, socket, code }).toStrictEqual({
+    failed: 'rejected',
+    socket: false,
+    code: 0,
+  });
+});
+
+test('it refuses a sign-in code that the policy gives no answer for in time', async () => {
+  const ctx = setupTest();
+
+  await ctx.run('install');
+
+  // Ends the policy's 5 seconds at once.
+  const clock = {
+    ...ctx.clock,
+    sleep: (delayMs: number, signal: AbortSignal) =>
+      delayMs === 5000 ? Promise.resolve() : ctx.clock.sleep(delayMs, signal),
+  };
+
+  const code = await ctx.run('enrol-code', {}, { clock });
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 1,
+    line: 'refused failed: the code ended denied',
   });
 });
