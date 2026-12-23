@@ -53,6 +53,9 @@ export interface StoryNixie {
   // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
+
+  // Stops nixie, which cuts a model request still open, and starts it again on the same store.
+  readonly restart: () => Promise<void>;
 }
 
 export interface StoryRead {

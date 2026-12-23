@@ -56,6 +56,13 @@ function markAnswer(answer: ScriptedReply): ScriptedReply {
   return {
     ...answer,
     ...(answer.text === undefined ? {} : { text: markText(answer.text) }),
+    ...(answer.reasoning === undefined
+      ? {}
+      : {
+          reasoning: answer.reasoning.map((part) =>
+            part.text === '' ? part : { ...part, text: markText(part.text) },
+          ),
+        }),
     ...(answer.fail === undefined
       ? {}
       : { fail: { ...answer.fail, detail: markText(answer.fail.detail) } }),

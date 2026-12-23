@@ -27,6 +27,7 @@ function setupTest() {
     },
     runWorker: () => Promise.resolve(),
     addRead: () => {},
+    restart: () => Promise.resolve(),
     advance: () => {},
     queueAnswers: (...queued) => {
       answers.push(...queued);
@@ -119,4 +120,37 @@ test("it marks a model answer's text, its failure and what it gives a tool", () 
     },
     { fail: { error: 'overloaded', detail: `${STORY_MARK} the shed is full ${STORY_MARK}` } },
   ]);
+});
+
+test('it marks what the model thinks, and leaves a part that shows no text', () => {
+  const ctx = setupTest();
+
+  ctx.nixie.queueAnswers({
+    reasoning: [
+      { type: 'reasoning', text: 'The frost first.', signature: 'signed-1' },
+      { type: 'reasoning', text: '', signature: 'signed-2', isRedacted: true },
+    ],
+  });
+
+  expect(ctx.answers).toStrictEqual([
+    {
+      reasoning: [
+        {
+          type: 'reasoning',
+          text: `${STORY_MARK} The frost first. ${STORY_MARK}`,
+          signature: 'signed-1',
+        },
+        { type: 'reasoning', text: '', signature: 'signed-2', isRedacted: true },
+      ],
+    },
+  ]);
+});
+
+test('it leaves a text that holds the mark already', async () => {
+  const ctx = setupTest();
+  const text = `---\nname: hoeing\n---\n${STORY_MARK} Hoe between the rows.`;
+
+  await ctx.nixie.act('skills.write', { text });
+
+  expect(ctx.acted).toStrictEqual([{ text }]);
 });

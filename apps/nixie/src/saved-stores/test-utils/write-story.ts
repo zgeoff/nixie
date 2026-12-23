@@ -1,13 +1,11 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
-import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { systemIDs } from '../../start/system-ids.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
@@ -23,24 +21,23 @@ export interface WrittenStory {
   // The line of shapes.txt for each shape that the story wrote.
   readonly lines: readonly string[];
 
-  // Every line of nixie's log, those of the lowest level too.
+  // Every line that nixie logs after its install, those of the lowest level too.
   readonly logged: readonly string[];
 }
 
-// Installs nixie in a new folder and writes the part's events there. Then acts the part's reads, and
-// stops nixie, so the data file holds the whole store. dataKeys holds each feature's paths, because
-// a part also writes events of the features that its own works with.
+// Copies a new install of nixie into a new folder and writes the part's events there. Then acts the
+// part's reads, and stops nixie, so the data file holds the whole store. dataKeys holds each
+// feature's paths, because a part also writes events of the features that its own works with.
 export async function writeStory(
   folder: string,
   part: StoryPart,
   dataKeys: ReadonlyMap<string, readonly string[]>,
 ): Promise<WrittenStory> {
-  const dataPath = join(folder, 'nixie.db');
-  const rootKeyPath = join(folder, 'root.key');
   const clock = manualClock(STORY_START_MS);
 
   await mkdir(folder, { recursive: true });
-  await writeFile(rootKeyPath, STORY_ROOT_KEY, { mode: 0o600 });
+
+  const store = await writeInstalledStore(folder, STORY_START_MS, STORY_ROOT_KEY);
 
   const logged: string[] = [];
 
@@ -57,21 +54,30 @@ export async function writeStory(
     throwHookFailure(event, fields);
   };
 
-  const installed = await installNixieHost(
-    { dataPath, rootKeyPath, zone: 'UTC' },
-    { clock, ids: systemIDs, log },
-  );
+  const dataPath = store.dataPath;
 
-  invariant(installed.kind === 'installed', () => `not installed: ${JSON.stringify(installed)}`);
+  const start = async () => {
+    const started = await startStoredNixie({
+      dataPath,
+      clock,
+      purpose: 'write',
+      log,
+    });
 
-  const nixie = await startStoredNixie({
-    dataPath,
-    clock,
-    purpose: 'write',
-    log,
-  });
+    invariant(started.kind === 'started', () => `not started: ${JSON.stringify(started)}`);
 
-  invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
+    return started;
+  };
+
+  const throwAnswersIssue = () => {
+    const issue = nixie.findAnswersIssue();
+
+    if (issue !== null) {
+      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
+    }
+  };
+
+  let nixie = await start();
 
   const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
@@ -80,25 +86,30 @@ export async function writeStory(
   try {
     await part.write(
       markTexts({
-        act: nixie.act,
-        actAs: nixie.actAs,
-        actOn: nixie.actOn,
-        checkToken: nixie.checkToken,
-        upload: nixie.upload,
-        runWorker: nixie.runWorker,
+        act: (operation, input) => nixie.act(operation, input),
+        actAs: (caller, operation, input) => nixie.actAs(caller, operation, input),
+        actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, input),
+        checkToken: (token) => nixie.checkToken(token),
+        upload: (file) => nixie.upload(file),
+        runWorker: (name) => nixie.runWorker(name),
         addRead: (read) => {
           added.push(read);
         },
         advance: clock.advance,
-        queueAnswers: nixie.queueAnswers,
+        queueAnswers: (...answers) => {
+          nixie.queueAnswers(...answers);
+        },
+        restart: async () => {
+          throwAnswersIssue();
+
+          await nixie.stop();
+
+          nixie = await start();
+        },
       }),
     );
 
-    const issue = nixie.findAnswersIssue();
-
-    if (issue !== null) {
-      throw new Error(`the ${part.feature} part went wrong: ${issue}`);
-    }
+    throwAnswersIssue();
 
     for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);

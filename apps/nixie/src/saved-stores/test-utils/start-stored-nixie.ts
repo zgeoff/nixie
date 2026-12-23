@@ -26,7 +26,7 @@ import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
-import { JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
 interface StoredNixiePlan {
@@ -105,6 +105,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       log: plan.log,
       fileStorage: createStoreStorage(store),
       model: buildStoryModel(scripted.provider),
+      wakeAfterMs: IDLE_WAKE_MS,
       network: {
         fetch: answerStoryRequest,
         connect: () => Promise.reject(new Error('the story opens no socket')),
@@ -129,6 +130,10 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   }
 
   const host = started.host;
+
+  // The host runs no worker loop of its own, so a stop ends the rounds still under way here.
+  const stopping = new AbortController();
+  const rounds = new Set<Promise<number | null>>();
 
   await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
 
@@ -180,7 +185,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     runWorker: async (name) => {
-      await started.runWorker(name);
+      const round = started.runWorker(name, stopping.signal);
+
+      rounds.add(round);
+
+      try {
+        await round;
+      } finally {
+        rounds.delete(round);
+      }
     },
     queueAnswers: (...answers) => {
       queued.count += answers.length;
@@ -196,6 +209,10 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
     },
     stop: async () => {
+      stopping.abort();
+
+      await Promise.allSettled(rounds);
+
       const report = await host.stop({ graceMs: 0 });
 
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);

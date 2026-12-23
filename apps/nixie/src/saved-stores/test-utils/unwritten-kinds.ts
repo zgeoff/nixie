@@ -4,14 +4,8 @@ const NO_PART = 'the part of the story for its owner is not written yet';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cleared': NO_PART,
-  'agent.compacted': NO_PART,
-  'agent.cursor': NO_PART,
-  'agent.heads-up': NO_PART,
-  'agent.limited': NO_PART,
-  'agent.renewed': NO_PART,
-  'agent.task-state': NO_PART,
-  'agent.wake': NO_PART,
+  'agent.cursor':
+    'only the import of a v1 store writes it, and the story starts from a new install',
   'code.ran': NO_PART,
   'code.run-imported': NO_PART,
   'conversation.quiet-armed': NO_PART,
@@ -22,7 +16,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'instructions.prompt-retired': 'no operation, worker or import of instructions retires a prompt',
   'kernel.action-edited': NO_PART,
   'kernel.answer-held': NO_PART,
-  'kernel.held': NO_PART,
   'kernel.held-answer-dropped': NO_PART,
   'kernel.let-through': NO_PART,
   'kernel.notice-dropped': NO_PART,
@@ -52,7 +45,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.ending': NO_PART,
-  'tasks.limit-reached': NO_PART,
   'tasks.limits-raised': NO_PART,
   'tasks.settings-changed': NO_PART,
   'tasks.tool-gone': NO_PART,
