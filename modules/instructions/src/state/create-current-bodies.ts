@@ -1,6 +1,6 @@
-import type { MemoryProjection } from '@heynixie/kernel';
-import { isRecord } from '@zgeoff/std';
-import type { z } from 'zod';
+import { UnreadableEventError } from '@heynixie/kernel';
+import type { EventEnvelope, JsonObject, MemoryProjection } from '@heynixie/kernel';
+import { parseVersionsClear } from '@heynixie/versions';
 
 interface CurrentBody<Body> {
   readonly itemID: string;
@@ -13,10 +13,12 @@ interface Held<Body> {
   readonly seq: number;
   readonly bodyEventID: string;
 
-  // true once the body it holds is erased, until a later version arrives
-  readonly erased: boolean;
+  // true once the current version is erased, or can't be read, until a later version arrives
+  readonly isHidden: boolean;
   readonly current: CurrentBody<Body>;
 }
+
+type ParseBody<Body> = (eventKind: string, payload: JsonObject) => Body;
 
 export interface CurrentBodies<Body> {
   readonly projection: MemoryProjection;
@@ -24,21 +26,36 @@ export interface CurrentBodies<Body> {
 }
 
 // The current body and state of each item of one versioned type, held in memory after each commit
-// and rebuilt by the replay at start. An erased current version drops its item, as a read of it
-// answers forgotten.
+// and rebuilt by the replay at start. An item whose current version is erased, or can't be read, is
+// left out, as a read of it answers forgotten or damaged.
 export function createCurrentBodies<Body>(
   subjectType: string,
-  body: z.ZodType<Body>,
+  parseBody: ParseBody<Body>,
 ): CurrentBodies<Body> {
   const held = new Map<string, Held<Body>>();
 
-  // the state of items whose first version the replay erased before any body arrived
+  // the state of items whose first version was erased or couldn't be read, before any body arrived
   const unheld = new Map<string, 'active' | 'retired'>();
 
   const prefix = `${subjectType}-`;
 
+  // The item stays, hidden, so a later version keeps the state it had.
+  const hideItem = (event: EventEnvelope) => {
+    const before = held.get(event.subject.id);
+
+    if (before !== undefined) {
+      held.set(event.subject.id, {
+        ...before,
+        seq: Math.max(before.seq, event.seq),
+        isHidden: true,
+      });
+    } else if (!unheld.has(event.subject.id)) {
+      unheld.set(event.subject.id, 'active');
+    }
+  };
+
   return {
-    list: () => [...held.values()].filter((entry) => !entry.erased).map((entry) => entry.current),
+    list: () => [...held.values()].filter((entry) => !entry.isHidden).map((entry) => entry.current),
     projection: {
       name: `${subjectType}-current`,
       kinds: ['written', 'edited', 'retired', 'restored'].map((suffix) => `${prefix}${suffix}`),
@@ -49,14 +66,13 @@ export function createCurrentBodies<Body>(
           return;
         }
 
-        const version = readVersion(event.clear);
         const suffix = event.kind.slice(prefix.length);
 
         if (suffix === 'written' || suffix === 'edited') {
-          const parsed = body.safeParse(event.data['body']);
+          const picked = pickReadableVersion(parseBody, event);
 
-          if (!parsed.success || version === null) {
-            held.delete(event.subject.id);
+          if (picked.kind === 'unreadable') {
+            hideItem(event);
 
             return;
           }
@@ -68,12 +84,12 @@ export function createCurrentBodies<Body>(
           held.set(event.subject.id, {
             seq: event.seq,
             bodyEventID: event.eventID,
-            erased: false,
+            isHidden: false,
             current: {
               itemID: event.subject.id,
-              version,
+              version: picked.version,
               state: before?.current.state ?? waiting ?? 'active',
-              body: parsed.data,
+              body: picked.body,
             },
           });
 
@@ -95,26 +111,16 @@ export function createCurrentBodies<Body>(
         }
       },
 
-      // The replay feeds an erased version to forget alone, in its place among the others. The item
-      // stays, hidden, so a later version keeps the first writer and the state it had live.
+      // The replay feeds an erased version to forget alone, in its place among the others.
       forget: (event) => {
         const before = held.get(event.subject.id);
         const isBody = /-(?:written|edited)$/u.test(event.kind);
 
-        if (before === undefined && isBody && !unheld.has(event.subject.id)) {
-          unheld.set(event.subject.id, 'active');
-        }
+        const isCurrent =
+          before === undefined || before.bodyEventID === event.eventID || event.seq > before.seq;
 
-        if (
-          before !== undefined &&
-          isBody &&
-          (before.bodyEventID === event.eventID || event.seq > before.seq)
-        ) {
-          held.set(event.subject.id, {
-            ...before,
-            seq: Math.max(before.seq, event.seq),
-            erased: true,
-          });
+        if (isBody && isCurrent) {
+          hideItem(event);
         }
       },
 
@@ -126,9 +132,25 @@ export function createCurrentBodies<Body>(
   };
 }
 
-function readVersion(clear: Readonly<Record<string, unknown>>): number | null {
-  const versions = clear['versions'];
-  const version = isRecord(versions) ? versions['version'] : undefined;
+type PickedVersion<Body> =
+  | { readonly kind: 'read'; readonly version: number; readonly body: Body }
+  | { readonly kind: 'unreadable' };
 
-  return typeof version === 'number' ? version : null;
+function pickReadableVersion<Body>(
+  parseBody: ParseBody<Body>,
+  event: Pick<EventEnvelope, 'kind' | 'clear'> & { readonly data: JsonObject },
+): PickedVersion<Body> {
+  try {
+    return {
+      kind: 'read',
+      version: parseVersionsClear(event.kind, event.clear).version,
+      body: parseBody(event.kind, event.data),
+    };
+  } catch (error) {
+    if (error instanceof UnreadableEventError) {
+      return { kind: 'unreadable' };
+    }
+
+    throw error;
+  }
 }

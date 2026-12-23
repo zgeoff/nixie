@@ -1,7 +1,9 @@
+import { endRestoredSessions } from '@heynixie/devices';
 import { openInstallation, startHost } from '@heynixie/kernel';
 import type { Actor, Clock, Feature, HostPlan, IDSource, Log, Service } from '@heynixie/kernel';
 import { createDiskCheck, createStoreCheck, openInstalledStore } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
+import { toSettledResult } from '@zgeoff/std';
 import { buildSmall } from './build-small.ts';
 import type { SmallOptions } from './build-small.ts';
 import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
@@ -21,9 +23,27 @@ export async function startSmall(parts: SmallParts) {
     return started;
   }
 
+  const host = started.host;
+  const hostCommands = host.capability(started.actors.host, started.built.capabilities.for('host'));
+
+  const sessions = await endRestoredSessions({
+    restoredFrom: host.restoredFrom,
+    signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),
+  }).catch(async (error: unknown) => {
+    await toSettledResult(host.stop({ graceMs: 0 }));
+
+    throw error;
+  });
+
+  if (sessions.kind === 'refused') {
+    await host.stop({ graceMs: 0 });
+
+    return sessions;
+  }
+
   return {
     kind: started.kind,
-    host: started.host,
+    host,
     actors: started.actors,
     capabilities: started.built.capabilities,
     signedIn: started.built.signedIn,
@@ -32,7 +52,8 @@ export async function startSmall(parts: SmallParts) {
   };
 }
 
-// The same start, on the roles and the plan that the caller gives.
+// The same start, on the roles and the plan that the caller gives. It ends no session of a restored
+// store.
 export async function startOnStore<
   const Role extends string,
   const Features extends readonly Feature[],

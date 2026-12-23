@@ -61,8 +61,17 @@ export type UnsentState =
   // posted by this page, which shows it until the page reads the message itself
   | 'sent';
 
+// What a message became once nixie posted it.
+export interface UnsentPost {
+  // what nixie answered
+  readonly value: unknown;
+
+  // Its first answer was lost, so its turn may have ended before this one came.
+  readonly isEarlier: boolean;
+}
+
 // A message as a page shows it.
-export interface UnsentEntry {
+export interface UnsentEntry extends Partial<UnsentPost> {
   readonly message: UnsentMessage;
   readonly state: UnsentState;
 
@@ -71,9 +80,6 @@ export interface UnsentEntry {
 
   // whether a reload keeps it
   readonly isStored: boolean;
-
-  // what nixie answered once it was posted
-  readonly value?: unknown;
 }
 
 // What you wrote, for the operation that posts it.
@@ -110,4 +116,27 @@ interface TabFiles {
   readonly read: (id: string) => Promise<readonly File[]>;
   readonly remove: (id: string) => Promise<void>;
   readonly clear: () => Promise<void>;
+}
+
+export interface UnsentSender {
+  // Every message that waits, then each one this page posted. The same array until one changes.
+  readonly list: () => readonly UnsentEntry[];
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly add: (draft: UnsentDraft) => void;
+
+  // Sends a message that waits for you, or one that waits to try again, now.
+  readonly send: (clientActionID: string) => void;
+  readonly discard: (clientActionID: string) => void;
+
+  // Tries every message that waits to try again, now.
+  readonly wake: () => void;
+
+  // Asks nixie again about each message, after something was forgotten.
+  readonly lookAgain: () => void;
+
+  // Asks nixie again about each message that waits for your approval, after an action ended.
+  readonly lookAtAsked: () => void;
+
+  // Sends what waits until the returned function runs.
+  readonly start: () => () => void;
 }

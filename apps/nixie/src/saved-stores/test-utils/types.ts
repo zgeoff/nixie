@@ -9,8 +9,9 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. End a path in
-  // .** when the whole value is data, such as the JSON Schema of a tool.
+  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
+  // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
+  // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
 

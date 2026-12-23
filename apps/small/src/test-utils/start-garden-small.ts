@@ -130,6 +130,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       webDir,
       socketPath: readSocketPath(parts.files.dataPath),
       clock: parts.clock,
+      log: parts.log,
     });
 
     invariant(served.kind === 'serving', `it did not serve: ${JSON.stringify(served)}`);

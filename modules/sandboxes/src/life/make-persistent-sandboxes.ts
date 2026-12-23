@@ -9,6 +9,7 @@ import { sleepSandbox } from './sleep-sandbox.ts';
 import { toEndableGuest } from './to-endable-guest.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
+import { watchAnswer } from './watch-answer.ts';
 import { watchRuntime } from './watch-runtime.ts';
 import { writeFailure } from './write-failure.ts';
 
@@ -324,8 +325,9 @@ async function wakeSandbox(
   current: NotedSandbox,
   request: ReadyRequest,
 ): Promise<Guest | null> {
-  const waking = life.runtime.open(current.id, current.spec, request.answer);
   const kind = request.fresh.kind;
+  const answer = watchAnswer(life, { sandboxID: current.id, kind }, request.answer);
+  const waking = life.runtime.open(current.id, current.spec, answer);
 
   void watchRuntime(life, { sandboxID: current.id, doing: 'wake', kind }, waking);
 

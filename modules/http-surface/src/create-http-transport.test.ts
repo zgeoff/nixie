@@ -43,6 +43,8 @@ function setupTest() {
 
   const actedOn: string[] = [];
   const refusals: { failure: string | null } = { failure: null };
+  const head: { failure: string | null } = { failure: null };
+  const acts: { failure: string | null } = { failure: null };
 
   // The session of each capability that the transport opened.
   const opened: string[] = [];
@@ -121,7 +123,9 @@ function setupTest() {
         actByName: (operation, input, options) => {
           actedOn.push(name);
 
-          return capability.actByName(operation, input, options);
+          return acts.failure === null
+            ? capability.actByName(operation, input, options)
+            : Promise.reject(new RangeError(acts.failure));
         },
       };
     },
@@ -133,7 +137,8 @@ function setupTest() {
           ? sessions.recordRefusedToken(sessionID)
           : Promise.reject(new Error(refusals.failure)),
     },
-    readHeadSeq: you.readHeadSeq,
+    readHeadSeq: () =>
+      head.failure === null ? you.readHeadSeq() : Promise.reject(new Error(head.failure)),
     readCurrentPreviews: () => Promise.resolve([]),
     verifyPresence: (_request, check) => {
       const verified = check.evidence === `tap-for-${check.inputDigest}`;
@@ -218,6 +223,12 @@ function setupTest() {
   };
 
   return {
+    failActs: (reason: string) => {
+      acts.failure = reason;
+    },
+    failHeadSeq: (reason: string) => {
+      head.failure = reason;
+    },
     failRefusals: (reason: string) => {
       refusals.failure = reason;
     },
@@ -946,6 +957,67 @@ test('#operations.download answers NOT_DONE with the result when the action did 
       data: { kind: 'failed', actionID: 'action-4', reason: 'no such file' },
     }),
     status: 409,
+  });
+});
+
+test('it logs the class of an error that a call did not refuse with, and nothing for a refusal', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  // Refused, because the operation gives no file.
+  await signedIn.client.operations
+    .download({ operation: 'example.write', input: {} })
+    .catch((error: unknown) => error);
+
+  ctx.failActs('the marrowfat bed flooded');
+
+  const failure = await signedIn.client.operations
+    .act({ operation: 'example.write', input: { text: 'hi' } })
+    .catch((error: unknown) => error);
+
+  expect({ status: readErrorStatus(failure), lines: ctx.lines }).toStrictEqual({
+    status: 500,
+    lines: [{ event: 'web.request_failed', error: 'RangeError' }],
+  });
+});
+
+test('#live.follow logs a session check that fails as the feed opens', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.failOpen(new RangeError('the marrowfat bed flooded'));
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).not.toBeNull();
+  });
+
+  expect(ctx.lines).toStrictEqual([
+    { event: 'web.session_check_failed', step: 'read-session', error: 'RangeError' },
+  ]);
+});
+
+test('#live.follow logs the class of the error alone when an open feed breaks, and tells the client no more', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.failHeadSeq('the marrowfat bed flooded');
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.state.error).not.toBeNull();
+  });
+
+  const told = String(live.state.error);
+
+  expect({ isLeaked: told.includes('marrowfat'), lines: ctx.lines }).toStrictEqual({
+    isLeaked: false,
+    lines: [{ event: 'web.request_failed', error: 'Error' }],
   });
 });
 
