@@ -1,24 +1,20 @@
-import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import {
   ACTION_DESCRIBED,
-  ACTION_DESCRIBED_CLEAR,
   ACTION_EDITED,
   ACTION_RULED,
-  ACTION_RULED_CLEAR,
   ACTION_SETTLED,
-  ACTION_SETTLED_CLEAR,
   ACTION_STARTED,
-  ACTION_STARTED_CLEAR,
 } from './constants.ts';
+import { parseActionClear } from './parse-action-clear.ts';
 
 // Each table row comes from an event's clear fields, which an erasure keeps, so a forget writes what
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: 14,
+  version: 15,
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -46,7 +42,7 @@ async function writeActionEvent(
   event: EventEnvelope,
 ): Promise<void> {
   if (event.kind === ACTION_STARTED) {
-    const clear = parseStored(event.kind, ACTION_STARTED_CLEAR, event.clear);
+    const clear = parseActionClear(ACTION_STARTED, event.clear);
 
     await db
       .insertInto('kernel_actions')
@@ -103,7 +99,7 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_DESCRIBED) {
-    const clear = parseStored(event.kind, ACTION_DESCRIBED_CLEAR, event.clear);
+    const clear = parseActionClear(ACTION_DESCRIBED, event.clear);
 
     await db
       .updateTable('kernel_actions')
@@ -118,7 +114,7 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_RULED) {
-    const clear = parseStored(event.kind, ACTION_RULED_CLEAR, event.clear);
+    const clear = parseActionClear(ACTION_RULED, event.clear);
 
     await db
       .insertInto('kernel_rulings')
@@ -137,7 +133,7 @@ async function writeActionEvent(
     return;
   }
 
-  const clear = parseStored(event.kind, ACTION_SETTLED_CLEAR, event.clear);
+  const clear = parseActionClear(ACTION_SETTLED, event.clear);
 
   await db
     .updateTable('kernel_actions')

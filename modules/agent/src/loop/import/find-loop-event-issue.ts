@@ -6,7 +6,6 @@ import { parseLoopPayload } from '../turn/parse-loop-payload.ts';
 
 interface ImportedLoopEvent {
   readonly kind: string;
-  readonly atMs: number;
   readonly clear: JsonObject;
 
   // null when the payload is erased or would not open.

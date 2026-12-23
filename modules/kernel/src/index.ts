@@ -104,6 +104,7 @@ export type {
   ResultOf,
   RetryRule,
   Ruling,
+  RulingReason,
   RunningService,
   Scope,
   SendID,

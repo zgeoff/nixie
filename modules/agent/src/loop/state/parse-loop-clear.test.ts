@@ -15,7 +15,7 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
     {
       kind: 'input',
@@ -29,19 +29,24 @@ test.each([
       sinceTurnMs: 60,
       sinceOwnerMs: 70,
       scopeID: 'r-1',
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
     },
   ],
   [
     'agent.input',
-    { turnID: 't-1', messageID: 'm-1', source: { type: 'threads.message', id: 'm-1' } },
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 900,
+    },
     {
       kind: 'input',
       wake: false,
       turnID: 't-1',
       messageID: 'm-1',
       source: { type: 'threads.message', id: 'm-1' },
-      sentAtMs: 1000,
+      sentAtMs: 900,
     },
   ],
   [
@@ -53,13 +58,13 @@ test.each([
   ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
   [
     'agent.context',
-    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }] },
-    { kind: 'context', turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], marks: [] },
-  ],
-  [
-    'agent.context',
-    { turnID: 't-1', sources: [], marks: null },
-    { kind: 'context', turnID: 't-1', sources: [], marks: [] },
+    { turnID: 't-1', sources: [{ type: 'notes.note', id: 'n-1' }], shownItems: ['skills:k3f9@4'] },
+    {
+      kind: 'context',
+      turnID: 't-1',
+      sources: [{ type: 'notes.note', id: 'n-1' }],
+      shownItems: ['skills:k3f9@4'],
+    },
   ],
   [
     'agent.opened',
@@ -130,7 +135,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       private: true,
       untraced: true,
       endsTurn: true,
@@ -142,7 +147,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'asked',
       sources: [{ type: 'notes.note', id: 'n-1' }],
-      marks: ['skills:k3f9@4'],
+      shownItems: ['skills:k3f9@4'],
       isPrivate: true,
       isUntraced: true,
       endsTurn: true,
@@ -158,7 +163,7 @@ test.each([
       toolUseID: 'u-1',
       outcome: 'done',
       sources: [],
-      marks: [],
+      shownItems: [],
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -203,7 +208,11 @@ test.each([
     { turnID: 't-1', requestID: 'q-1' },
     { kind: 'compacted', turnID: 't-1', requestID: 'q-1' },
   ],
-  ['agent.compacted', {}, { kind: 'compacted', turnID: null, requestID: null }],
+  [
+    'agent.compacted',
+    { turnID: null, requestID: null },
+    { kind: 'compacted', turnID: null, requestID: null },
+  ],
   ['agent.cleared', { reason: 'fresh' }, { kind: 'cleared', reason: 'fresh' }],
   [
     'agent.renewed',
@@ -223,7 +232,7 @@ test.each([
   ],
   ['agent.task-state', { turnID: 't-1' }, { kind: 'task-state', turnID: 't-1' }],
 ])('it reads %s with %o', (kind, clear, record) => {
-  const parsed: unknown = parseLoopClear({ kind, atMs: 1000, clear });
+  const parsed: unknown = parseLoopClear({ kind, clear });
 
   expect(parsed).toStrictEqual(record);
 });
@@ -231,9 +240,9 @@ test.each([
 test('it drops a field it does not know, at every level', () => {
   const parsed = parseLoopClear({
     kind: 'agent.renewed',
-    atMs: 1000,
     clear: {
       reason: 'import',
+      afterMessageID: null,
       sources: [{ type: 'threads.message', id: 'm-1', stale: true }],
       stale: true,
     },
@@ -250,13 +259,20 @@ test('it drops a field it does not know, at every level', () => {
 test.each([
   ['agent.input', { messageID: 'm-1' }, 'turnID'],
   ['agent.input', { turnID: 't-1', messageID: 'm-1', source: { id: 'm-1' } }, 'source.type'],
+  [
+    'agent.input',
+    { turnID: 't-1', messageID: 'm-1', source: { type: 'threads.message', id: 'm-1' } },
+    'sentAtMs',
+  ],
   ['agent.input', { turnID: 't-1', wake: true }, 'key'],
   ['agent.wake', {}, 'key'],
   ['agent.cursor', {}, 'messageID'],
   ['agent.context', { turnID: 't-1' }, 'sources'],
+  ['agent.context', { turnID: 't-1', sources: [] }, 'shownItems'],
   ['agent.opened', { reason: 'bored', digest: 'd-1', model: 'fern' }, 'reason'],
   ['agent.heads-up', {}, 'turnID'],
   ['agent.request-started', { turnID: 't-1', requestID: 'q-1' }, 'purpose'],
+  ['agent.request-started', { turnID: 't-1', requestID: 'q-1', purpose: 'turn' }, 'contextWindow'],
   [
     'agent.message',
     { turnID: 't-1', requestID: 'q-1', stop: 'end', toolUses: [{ id: 'u-1' }] },
@@ -271,22 +287,48 @@ test.each([
   ],
   ['agent.request-ended', { turnID: 't-1', requestID: 'q-1', purpose: 'turn' }, 'outcome'],
   ['agent.turn-ended', { turnID: 't-1' }, 'outcome'],
-  ['agent.compacted', { turnID: 7 }, 'turnID'],
+  ['agent.compacted', { requestID: null }, 'turnID'],
+  ['agent.compacted', { turnID: null }, 'requestID'],
   ['agent.cleared', {}, 'reason'],
-  ['agent.renewed', { reason: 'forget' }, 'sources'],
+  ['agent.renewed', { reason: 'forget', sources: [] }, 'afterMessageID'],
+  ['agent.renewed', { reason: 'forget', afterMessageID: null }, 'sources'],
   ['agent.limited', { turnID: 't-1' }, 'requestID'],
   ['agent.interrupt', {}, 'turnID'],
   ['agent.news', { turnID: 't-1', version: '2.0.0' }, 'persona'],
   ['agent.task-state', null, 'content'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
-  expect(() => parseLoopClear({ kind, atMs: 1000, clear })).toThrowWithMessage(
+  expect(() => parseLoopClear({ kind, clear })).toThrowWithMessage(
     UnreadableEventError,
     `${kind} has no usable ${field}`,
   );
 });
 
 test("it refuses a kind that is no transcript's event", () => {
-  expect(() => parseLoopClear({ kind: 'agent.slept', atMs: 1000, clear: {} })).toThrow(
+  expect(() => parseLoopClear({ kind: 'agent.slept', clear: {} })).toThrow(
     'agent.slept is not a transcript event kind',
   );
+});
+
+test.each([
+  ['agent.input', { turnID: 't-1', wake: true, key: 'idle:1' }],
+  [
+    'agent.input',
+    {
+      turnID: 't-1',
+      messageID: 'm-1',
+      source: { type: 'threads.message', id: 'm-1' },
+      sentAtMs: 1000,
+    },
+  ],
+  ['agent.context', { turnID: 't-1', sources: [], shownItems: [] }],
+  ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }],
+  ['agent.heads-up', { turnID: 't-1' }],
+  ['agent.compacted', { turnID: null, requestID: null }],
+  ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }],
+  ['agent.news', { turnID: 't-1', version: 'v-1', persona: 'p-1' }],
+  ['agent.task-state', { turnID: 't-1' }],
+])('it reads the zone that %s was written in', (kind, clear) => {
+  const record = parseLoopClear({ kind, clear: { ...clear, zone: 'Asia/Tokyo' } });
+
+  expect(record.zone).toBe('Asia/Tokyo');
 });

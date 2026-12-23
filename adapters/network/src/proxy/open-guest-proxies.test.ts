@@ -60,6 +60,7 @@ function setupTest() {
   return {
     arrived,
     scanned,
+    scan,
     end,
     site: `pages.test:${String(site.port)}`,
     startProxy: (canTunnel: boolean) => startOn(openTestGuestProxies(), canTunnel),
@@ -117,6 +118,18 @@ test('it forwards a plain request, scans all of it first, and names the host its
   });
 });
 
+test('it scans a body that is no UTF-8 as latin1 too, apart from the first reading', async () => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(false);
+
+  const head = `POST http://${ctx.site}/up HTTP/1.1\r\nContent-Length: 9\r\n\r\n`;
+
+  await askProxy(port, Buffer.from(`${head}plumÿpear`, 'latin1'));
+
+  expect(ctx.scanned.map((request) => request.body)).toStrictEqual(['plum\u{FFFD}pear\0plumÿpear']);
+});
+
 test('it tunnels a CONNECT and scans its host', async () => {
   const ctx = setupTest();
 
@@ -129,7 +142,9 @@ test('it tunnels a CONNECT and scans its host', async () => {
 
   expect({ reply, scanned: ctx.scanned }).toStrictEqual({
     reply: expect.stringMatching(/^HTTP\/1\.1 200 Connection Established\r\n\r\n.*"path":"\/x"/su),
-    scanned: [{ url: `https://${ctx.site}/`, headers: '', body: '', isPage: true }],
+    scanned: [
+      { url: `https://${ctx.site}/`, headers: `Host: ${ctx.site}`, body: '', isPage: true },
+    ],
   });
 });
 
@@ -153,13 +168,84 @@ test.each([
   });
 });
 
-test('it refuses a tunnel whose host holds a secret', async () => {
+test('it scans the very bytes and the length that it sends, however the guest wrote them', async () => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(false);
+
+  const reply = await askProxy(
+    port,
+    `POST http://${ctx.site}/x/%2E%2E/up HTTP/1.1\r\nX-Note: crème\r\nContent-Length: 0006\r\n\r\ncrème`,
+  );
+
+  expect({ reply, scanned: ctx.scanned }).toStrictEqual({
+    reply: expect.stringMatching(/"path":"\/up".*"body":"crème"/su),
+    scanned: [
+      {
+        url: `http://${ctx.site}/x/%2E%2E/up`,
+        headers: `POST /up HTTP/1.1\r\nHost: ${ctx.site}\r\nX-Note: crème\r\nContent-Length: 6\r\nConnection: close\r\n\r\n`,
+        body: 'crème',
+        isPage: false,
+      },
+    ],
+  });
+});
+
+test('it scans the port that a tunnel goes to, also when it is the default one', async () => {
   const ctx = setupTest();
 
   const port = await ctx.startProxy(true);
-  const reply = await askProxy(port, 'CONNECT marrowfat.pages.test:443 HTTP/1.1\r\n\r\n');
+
+  await askProxy(port, 'CONNECT Pages.test:0443 HTTP/1.1\r\n\r\n');
+
+  expect(ctx.scanned).toStrictEqual([
+    { url: 'https://Pages.test:0443/', headers: 'Host: pages.test:443', body: '', isPage: true },
+  ]);
+});
+
+test.each([
+  { form: 'as it is', host: 'marrowfat.pages.test' },
+  { form: 'in capitals', host: 'MARROWFAT.pages.test' },
+  { form: 'percent-encoded', host: '%6Darrowfat.pages.test' },
+  { form: 'in full-width letters', host: '%EF%BD%8Darrowfat.pages.test' },
+])('it refuses a tunnel whose host holds a secret $form', async (row) => {
+  const ctx = setupTest();
+
+  const port = await ctx.startProxy(true);
+  const reply = await askProxy(port, `CONNECT ${row.host}:443 HTTP/1.1\r\n\r\n`);
 
   expect(reply).toMatch(/^HTTP\/1\.1 403 Forbidden.*the request holds a secret$/su);
+});
+
+test('it scans the host of a tunnel as it is looked up, and as the guest wrote it', async () => {
+  const ctx = setupTest();
+  const lookedUp: string[] = [];
+
+  const proxy = await openGuestProxies({
+    resolveHost: (host) => {
+      lookedUp.push(host);
+
+      return Promise.resolve(['127.0.0.1']);
+    },
+    hostAddresses: [],
+    deniedRanges: [],
+  }).start({ scan: ctx.scan, canTunnel: true, signal: ctx.end.signal });
+
+  onTestFinished(proxy.close);
+
+  await askProxy(proxy.port, 'CONNECT %EF%BD%82EANS.test:443 HTTP/1.1\r\n\r\n');
+
+  expect({ scanned: ctx.scanned, lookedUp }).toStrictEqual({
+    scanned: [
+      {
+        url: 'https://%EF%BD%82EANS.test/',
+        headers: 'Host: beans.test:443',
+        body: '',
+        isPage: true,
+      },
+    ],
+    lookedUp: ['beans.test'],
+  });
 });
 
 test.each([

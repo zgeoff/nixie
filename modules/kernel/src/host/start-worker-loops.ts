@@ -1,19 +1,18 @@
-import { toErrorFields } from '@heynixie/logger';
 import type { ErrorFields } from '@heynixie/logger';
-import { describeError } from '../act/describe-error.ts';
 import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import type { Commit, CommitWakes } from '../wake/types.ts';
+import { runLoopWork } from './run-loop-work.ts';
 import { pickFailureWaitMs } from './workers/pick-failure-wait-ms.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
 import type { BackOff } from './workers/types.ts';
 
 // isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
-interface LoopWake extends NextWake {
+export interface LoopWake extends NextWake {
   readonly isWaiting?: boolean;
 }
 
-interface LoopSignals {
+export interface LoopSignals {
   // Aborts when the host begins to stop. The round goes on, and takes no more work.
   readonly closing: AbortSignal;
 
@@ -63,14 +62,18 @@ export interface WorkerFence {
   readonly waitUntilFree: () => Promise<void>;
 }
 
-export interface WorkerLoopsDeps {
-  readonly clock: Clock;
-  readonly fence: WorkerFence;
-  readonly wakes: CommitWakes;
+// Hears how each round of a worker ended.
+export interface RoundReports {
   readonly onFailure: (failure: WorkerFailure) => Promise<void>;
 
   // A round that ran and succeeded, so the worker no longer fails.
   readonly onSuccess: (worker: string) => void;
+}
+
+export interface WorkerLoopsDeps extends RoundReports {
+  readonly clock: Clock;
+  readonly fence: WorkerFence;
+  readonly wakes: CommitWakes;
 }
 
 // Does each loop's work at once, then again after everyMs, at the due time the work returned or at
@@ -146,7 +149,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 
     const release = loop.batchesWakes === true ? deps.wakes.hold(loop.name) : null;
 
-    const ended = await runWork(loop, deps, atMs);
+    const ended = await runLoopWork(loop, deps, atMs);
 
     round.isWaiting = ended.kind === 'ended' && ended.wake.isWaiting === true;
 
@@ -203,34 +206,6 @@ function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
     subjectTypes.some((type) => commit.subjectTypes.has(type)) ||
     (loop.wakesOn?.forgets === true && commit.hasForgotten)
   );
-}
-
-type RoundEnd =
-  | { readonly kind: 'ended'; readonly wake: LoopWake }
-  | { readonly kind: 'failed'; readonly error: unknown };
-
-// Returns the error of work that failed, once the failure is reported.
-async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<RoundEnd> {
-  try {
-    const ended = await loop.work(atMs, { closing: deps.closing, signal: deps.signal });
-
-    // A round a hold kept from running neither failed nor succeeded.
-    if (ended?.isWaiting !== true) {
-      deps.onSuccess(loop.name);
-    }
-
-    return { kind: 'ended', wake: ended ?? { nextAtMs: null } };
-  } catch (error) {
-    await deps
-      .onFailure({
-        worker: loop.name,
-        reason: describeError(error),
-        error: toErrorFields(error),
-      })
-      .catch(() => {});
-
-    return { kind: 'failed', error };
-  }
 }
 
 async function waitAtMost(work: Promise<unknown>, timeoutMs: number, clock: Clock): Promise<void> {

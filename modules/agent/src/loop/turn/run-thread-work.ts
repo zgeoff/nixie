@@ -97,7 +97,7 @@ export async function runThreadWork(
     const waitsFor = found !== null && 'waitsFor' in found ? found.waitsFor : null;
     const model = found !== null && 'waitsFor' in found ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
-    const readDefinitions = makeDefinitionsReader(runtime, thread);
+    const readDefinitions = makeDefinitionsReader(runtime);
 
     let step = pickStep(records, {
       model: model?.model ?? null,
@@ -206,14 +206,11 @@ function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRu
 }
 
 // Reads the prompt and tools at most once, however many parts of a step ask.
-function makeDefinitionsReader(
-  runtime: LoopRuntime,
-  thread: LoopThread,
-): () => Promise<Definitions> {
+function makeDefinitionsReader(runtime: LoopRuntime): () => Promise<Definitions> {
   const held: { reading: Promise<Definitions> | null } = { reading: null };
 
   return () => {
-    held.reading ??= runtime.readDefinitions(thread);
+    held.reading ??= runtime.readDefinitions();
 
     return held.reading;
   };
@@ -339,7 +336,11 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))
     .with({ kind: 'heads-up' }, async (headsUp) => {
       await writeLoopEvent(run, LOOP_KINDS.headsUp, {
-        clear: { turnID: headsUp.turnID, tokensLeft: headsUp.tokensLeft },
+        clear: {
+          turnID: headsUp.turnID,
+          tokensLeft: headsUp.tokensLeft,
+          zone: run.runtime.timeZone,
+        },
         payload: {
           text: renderHeadsUp(headsUp.tokensLeft, run.runtime.settings.compactionThreshold),
         },

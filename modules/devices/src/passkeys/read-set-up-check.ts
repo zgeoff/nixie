@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import type { InputTimes } from '../lock/create-input-times.ts';
 import { readCode } from '../state/read-code.ts';
 import { readPasskey } from '../state/read-passkey.ts';
 import type { DeviceScope, PasskeyRefusal, PasskeyRow, SetUp } from '../types.ts';
@@ -18,11 +19,19 @@ export type SetUpCheck =
   | { readonly kind: 'refused'; readonly why: PasskeyRefusal };
 
 // Whether the session may add a passkey now, by the room for one first and then by what allows it.
-export async function readSetUpCheck(tx: ReadTx<DeviceScope>, setUp: SetUp): Promise<SetUpCheck> {
-  const room = await readPasskeyRoom(tx, setUp);
+export async function readSetUpCheck(
+  tx: ReadTx<DeviceScope>,
+  inputs: InputTimes,
+  setUp: SetUp,
+): Promise<SetUpCheck> {
+  const room = await readPasskeyRoom(tx, inputs, setUp);
 
   if (room.kind === 'refused') {
     return room;
+  }
+
+  if (room.lockNumber !== setUp.lockNumber) {
+    return { kind: 'refused', why: 'session-changed' };
   }
 
   const live = room.live;

@@ -1,9 +1,8 @@
-import { CancelledError, useQueries, useQueryClient } from '@tanstack/react-query';
-import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { useQueries } from '@tanstack/react-query';
 import { hasFirstTryEnded } from '../act/has-first-try-ended.ts';
-import type { ReadAct, SubjectRef } from '../modules/types.ts';
+import { useReadAct } from '../act/use-read-act.ts';
+import type { SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { buildSubjectNameKey } from './build-subject-name-key.ts';
 import { formatSubject } from './format-subject.ts';
 import { pickSubjectNamer } from './pick-subject-namer.ts';
@@ -19,28 +18,8 @@ export interface SubjectName {
 // names, or one still loading, shows by its type and ID. Names of one type are read again when
 // the owning module's watch fires.
 export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly SubjectName[] {
-  const nixie = useNixieClient();
   const modules = useWebModules();
-  const queryClient = useQueryClient();
-
-  // The name's own query tries again. A retry in here would hide its first failure. A live event
-  // cancels a first read to start it over, which is no failure, so the name reads again at once.
-  const read: ReadAct = async (name, input) => {
-    try {
-      return await queryClient.query({
-        ...buildOperationQuery(nixie, name, input),
-        retry: false,
-        staleTime: Number.POSITIVE_INFINITY,
-      });
-    } catch (error) {
-      if (error instanceof CancelledError) {
-        return read(name, input);
-      }
-
-      throw error;
-    }
-  };
-
+  const read = useReadAct();
   const namers = subjects.map((subject) => pickSubjectNamer(modules, subject));
 
   const reads = useQueries({

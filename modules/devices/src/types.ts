@@ -14,9 +14,12 @@ import type { buildIssueCode } from './operations/build-issue-code.ts';
 import type { buildIssueOperatorCode } from './operations/build-issue-operator-code.ts';
 import type { buildListPasskeys } from './operations/build-list-passkeys.ts';
 import type { buildListSessions } from './operations/build-list-sessions.ts';
+import type { buildLock } from './operations/build-lock.ts';
+import type { buildReadLock } from './operations/build-read-lock.ts';
 import type { buildRename } from './operations/build-rename.ts';
 import type { buildRevokePasskey } from './operations/build-revoke-passkey.ts';
 import type { buildRevoke } from './operations/build-revoke.ts';
+import type { buildSetAutoLock } from './operations/build-set-auto-lock.ts';
 import type { buildSignOutAll } from './operations/build-sign-out-all.ts';
 import type { buildSignOut } from './operations/build-sign-out.ts';
 
@@ -32,14 +35,25 @@ export interface DeviceTables {
     last_used_at_ms: number;
     revoked_at_ms: number | null;
 
-    // Null for one from before nixie had kinds of session, which is of the first kind.
-    session_kind: string | null;
+    session_kind: string;
 
     // The session whose code signed this one in, or null for a code from the host.
     issued_on: string | null;
 
     // The newest rename, or null while the device keeps the name it signed in with.
     renamed_event_id: string | null;
+
+    // Goes up by one at each change of the lock, so a tap or an unlock for an older one counts no more.
+    lock_number: number;
+
+    // When you pressed Lock, or null since the last unlock. An idle lock leaves it null.
+    locked_at_ms: number | null;
+
+    // Null while the browser never locks itself.
+    auto_lock_minutes: number | null;
+
+    // At most a minute older than the last input.
+    last_input_at_ms: number;
   };
   devices_codes: {
     code_id: string;
@@ -47,7 +61,7 @@ export interface DeviceTables {
     issued_by: string | null;
     expires_at_ms: number;
     used_by: string | null;
-    session_kind: string | null;
+    session_kind: string;
     issued_on: string | null;
     ended_at_ms: number | null;
 
@@ -130,6 +144,37 @@ export interface SessionKind {
 // every other one because its store was restored.
 export type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
 
+// How a session is locked: not at all, by a lock you pressed, or by itself after its idle time.
+export type LockedBy = 'open' | 'by-user' | 'idle';
+
+// The lock of a session, for its page.
+export interface LockView {
+  readonly isLocked: boolean;
+
+  // Names this lock in an unlock and in an input. Any change of the lock gives it the next number.
+  readonly lockNumber: number;
+
+  // Null when the browser never locks itself.
+  readonly afterMinutes: number | null;
+
+  // On nixie's clock, or null while it is locked and when it never locks itself.
+  readonly locksAtMs: number | null;
+  readonly nowMs: number;
+}
+
+export type UnlockEnd =
+  | { readonly kind: 'open'; readonly lock: LockView }
+  | { readonly kind: 'refused'; readonly why: TapRefusal }
+
+  // The lock changed since the tap was asked for, and this is how it stands.
+  | { readonly kind: 'refused'; readonly why: 'newer-lock'; readonly lock: LockView };
+
+// What a locked session may still run: after an idle lock alone, or after a lock you press too.
+interface AllowedWhileLocked {
+  readonly operation: string;
+  readonly by: 'idle' | 'any';
+}
+
 export interface FixedToken {
   readonly sessionKind: string;
 
@@ -144,6 +189,9 @@ export interface DevicesOptions {
   // Tokens that the settings hold. Each reaches what its kind reaches, and has no session.
   readonly fixedTokens?: readonly FixedToken[];
 
+  // Beside signing out, and reading and pressing the lock, which every locked session may run.
+  readonly whileLocked?: readonly AllowedWhileLocked[];
+
   // Where browsers reach nixie, such as https://nixie.example, or null for a nixie that serves none. A
   // passkey belongs to this address, and one with no host name takes none.
   readonly origin: string | null;
@@ -153,6 +201,9 @@ export interface DevicesOptions {
 
   // Each runs in the write that ends a session.
   readonly onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
+
+  // Each runs in the write of a lock you press, and never for an idle lock.
+  readonly onLockByHand?: readonly WiredPort<[sessionID: string], void>[];
 }
 
 export type CheckedSession =
@@ -162,6 +213,9 @@ export type CheckedSession =
       // Null for a fixed token.
       readonly sessionID: string | null;
       readonly sessionKind: string;
+
+      // Always open for a fixed token.
+      readonly lock: LockedBy;
     }
 
   // The ended session, or null for a token nixie never issued.
@@ -183,12 +237,17 @@ interface CheckOptions {
   readonly for: 'call' | 'open';
 }
 
-interface WaitRequest {
+export interface WaitRequest {
   readonly sessionID: string;
-  readonly until: 'ended';
+
+  // With ended, a lock doesn't answer the wait.
+  readonly until: 'ended' | 'locked';
 
   // Rejects the wait with its reason.
   readonly signal: AbortSignal;
+
+  // Hears of the close before the wait answers, in the same moment that the wait ends.
+  readonly onClose?: (close: 'ended' | 'locked') => void;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
@@ -203,6 +262,9 @@ export type DeviceOperations = {
   readonly 'devices.sign-out-all': ReturnType<typeof buildSignOutAll>;
   readonly 'devices.list-passkeys': ReturnType<typeof buildListPasskeys>;
   readonly 'devices.revoke-passkey': ReturnType<typeof buildRevokePasskey>;
+  readonly 'devices.read-lock': ReturnType<typeof buildReadLock>;
+  readonly 'devices.lock': ReturnType<typeof buildLock>;
+  readonly 'devices.set-auto-lock': ReturnType<typeof buildSetAutoLock>;
 };
 
 // recent takes a tap or the window that one opened, and fresh a tap alone.
@@ -211,6 +273,7 @@ export type TapLevel = 'recent' | 'fresh';
 // What one tap is for. A tap asked for one purpose serves no other.
 export type TapPurpose =
   | { readonly kind: 'act'; readonly operation: string; readonly inputDigest: string }
+  | { readonly kind: 'unlock'; readonly lockNumber: number }
   | { readonly kind: 'add-passkey' };
 
 export type TapRefusal =
@@ -296,9 +359,9 @@ type AllowedBy =
   | { readonly kind: 'host-code'; readonly code: string }
   | { readonly kind: 'tap'; readonly evidence: unknown };
 
-// bad-address: the address has no host name, or is neither https nor localhost. other-address: a live
-// passkey belongs to an address nixie had before, and endsOthers is the way on, as for too-many.
-// session-changed: the session ended, or it isn't one of the user's own browsers.
+// bad-address: it has no host name, or is neither https nor localhost. other-address: a live passkey
+// belongs to an earlier address, and endsOthers is the way on, as for too-many. session-changed: the
+// session ended, its lock changed since begin, or it isn't one of the user's own browsers.
 export type PasskeyRefusal =
   | 'bad-address'
   | 'other-address'
@@ -347,6 +410,12 @@ export interface PasskeyPort {
   readonly finish: (request: MadePasskey) => Promise<AddedPasskey>;
 }
 
+interface UnlockRequest {
+  readonly sessionID: string;
+  readonly lockNumber: number;
+  readonly evidence: unknown;
+}
+
 export interface DevicesService extends Service<
   typeof DEVICES_SERVICE,
   Feature<DeviceScope, DeviceOperations>
@@ -365,13 +434,34 @@ export interface DevicesService extends Service<
     // The name of the device that the session signed in on, or null for a session nixie doesn't
     // know or whose name can't be read.
     readonly readDeviceName: (sessionID: string) => Promise<string | null>;
+
+    // The lock as the session's page reads it, or null for a session that has ended.
+    readonly readLock: (sessionID: string) => Promise<LockView | null>;
   };
 
   // Notes that an ended session's token came again, or, with null, one nixie never issued.
   readonly recordRefusedToken: (sessionID: string | null) => Promise<void>;
 
-  // Resolves once the session has ended, at once when it already has. A stop of nixie rejects it.
-  readonly waitForClose: (request: WaitRequest) => Promise<'ended'>;
+  // Resolves once the session has ended or, when asked for, is locked, at once when it already is. A
+  // stop of nixie rejects it.
+  readonly waitForClose: (request: WaitRequest) => Promise<'ended' | 'locked'>;
+
+  // How a session closed that something waits on until its lock, or null while it is open. It answers
+  // at once, where the wait tells of it a moment later.
+  readonly findClose: (sessionID: string) => 'ended' | 'locked' | null;
+
+  // Opens a transaction of its own. Notes that somebody touched the browser, and answers when it now
+  // locks itself, or null for an input that came after the lock or names an older one.
+  readonly recordInput: (
+    sessionID: string,
+    lockNumber: number,
+  ) => Promise<{ readonly locksAtMs: number | null } | null>;
+
+  // Opens transactions of its own. evidence answers a tap asked for with the purpose unlock.
+  readonly unlock: (request: UnlockRequest) => Promise<UnlockEnd>;
+
+  // Whether a session that is locked that way may still run the operation.
+  readonly canRunLocked: (operation: string, lockedBy: Exclude<LockedBy, 'open'>) => boolean;
 
   // Each opens a transaction of its own, so never call one inside another.
   readonly taps: TapPort;
@@ -383,12 +473,18 @@ export interface DevicesService extends Service<
   // As the distribution declared them, the first kind first.
   readonly sessionKinds: DevicesOptions['sessionKinds'];
 
-  // The distribution's policy, which then judges no action of a session that has ended, and hears of
-  // no tap whose passkey or window has.
+  // The distribution's policy, which then judges no action of a session that has ended or is locked,
+  // and hears of no tap whose passkey, window or lock has changed.
   readonly guard: (policy: Policy) => Policy;
 
   // These run in the caller's transaction.
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
+
+  // Whether the session is signed in and not locked now, for whatever only an open browser may get.
+  readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;
+
+  // Whether the browser is locked now or locks itself, for what shows outside its page.
+  readonly hasLock: WiredReadPort<[sessionID: string], boolean>;
   readonly readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 }
 
@@ -405,4 +501,7 @@ export interface SetUp {
   readonly firstKind: string;
   readonly endsOthers: boolean;
   readonly by: SetUpAllowance;
+
+  // The lock as the browser began.
+  readonly lockNumber: number;
 }

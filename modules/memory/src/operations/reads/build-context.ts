@@ -8,7 +8,7 @@ import {
   PINNED_FLAG,
   READS_MEMORY,
 } from '../../constants.ts';
-import { toContextMark } from '../../context/to-context-mark.ts';
+import { toShownMemory } from '../../context/to-shown-memory.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput, ToldPin } from '../../inputs/context-input.ts';
 import { countTokens } from '../../items/count-tokens.ts';
@@ -101,7 +101,7 @@ export function buildContext(
           return (
             item !== undefined &&
             !pinnedIDs.has(item.itemID) &&
-            !given.has(toContextMark(item.itemID, item.version))
+            !given.has(toShownMemory(item.itemID, item.version))
           );
         },
       });

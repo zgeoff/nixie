@@ -32,7 +32,12 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   const questions = await ctx.you.act('kernel.questions', {});
 
   expect({ session, devices, questions }).toStrictEqual({
-    session: { kind: 'live', sessionID: enrolled.value.sessionID, sessionKind: 'app' },
+    session: {
+      kind: 'live',
+      sessionID: enrolled.value.sessionID,
+      sessionKind: 'app',
+      lock: 'open',
+    },
     devices: {
       kind: 'done',
       actionID: expect.any(String),
@@ -45,6 +50,7 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
           sessionKind: 'app',
           isThisOne: false,
           issuedOn: null,
+          lock: 'open',
         },
       ],
       sources: [{ type: 'devices.session', id: enrolled.value.sessionID }],

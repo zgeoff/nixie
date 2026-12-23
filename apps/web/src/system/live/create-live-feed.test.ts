@@ -19,6 +19,7 @@ function setupTest(isShownFirst = true) {
 
   const page = buildStubPage(isShownFirst);
   const onRefused = mock<() => void>();
+  const onLocked = mock<() => void>();
   const wake = { listeners: new Set<() => void>() };
 
   const feed = createLiveFeed({
@@ -32,6 +33,7 @@ function setupTest(isShownFirst = true) {
       },
     ],
     onRefused,
+    onLocked,
     page: page.view,
     subscribeToWake: (onWake) => {
       wake.listeners.add(onWake);
@@ -46,6 +48,7 @@ function setupTest(isShownFirst = true) {
     feed,
     invalidate,
     onRefused,
+    onLocked,
     page,
     streams,
     timer,
@@ -382,6 +385,25 @@ test('it stops following for good and reports the refusal when the API refuses t
   });
 
   expect(ctx.timer.countPending()).toBe(0);
+});
+
+test('it says that the browser is locked, reads nothing, and follows again later', async () => {
+  const ctx = setupTest();
+
+  ctx.streams.refuseNext(new ORPCError('SESSION_LOCKED'), 1);
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.onLocked).toHaveBeenCalledOnce();
+  });
+
+  expect(ctx.invalidate).not.toHaveBeenCalled();
+
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(1);
+  });
 });
 
 test('it opens no stream for a page that opened in the background until it is shown', async () => {

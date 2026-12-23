@@ -1,24 +1,22 @@
-import type { ActionResult, Scope, ShortIDs, WiredRead } from '@heynixie/kernel';
+import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
 import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { match } from 'ts-pattern';
-import type { RequestVerdict, ThreadMessage, ToolSurfaceFor, ToolUse } from '../../types.ts';
+import { actOnce } from '../../act-once.ts';
+import type { RequestVerdict, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
-import type {
-  KeyedUse,
-  KnownTurn,
-  LoopThread,
-  ProcessStart,
-  UnreadMessage,
-} from '../turn/types.ts';
+import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
+// Asks for the action of one tool use.
+type AskAction = (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
+
 export interface StepThreadParts {
-  readonly tools: ToolSurfaceFor;
+  readonly forStep: (step: ToolStep) => ToolSurface;
 
   // The operations that only a context source runs, so the model is offered none of them.
   readonly hiddenOperations: readonly string[];
-  readonly wordMessage: (message: Message) => Promise<ThreadMessage>;
+  readonly wordMessages: (messages: readonly Message[]) => Promise<readonly ThreadMessage[]>;
   readonly readShortID: ShortIDs['readShortID'];
   readonly start: ProcessStart;
   readonly knownTurns: Map<string, KnownTurn>;
@@ -38,7 +36,7 @@ export function buildStepThread<S extends Scope>(
   step: Step<S>,
   options: ModelThreadsOptions<S>,
   parts: StepThreadParts,
-): LoopThread {
+): { readonly thread: LoopThread; readonly tools: ToolSurface } {
   const threadID = step.thread.id;
   const run = step.thread.run;
   const idleWake = options.idleWake;
@@ -47,20 +45,47 @@ export function buildStepThread<S extends Scope>(
 
   const held = new Map<string, Message>();
 
-  const shared = {
-    cause: step.capability.cause,
-    onlyUses: step.capability.onlyUses,
-    listOffered: async (wired: WiredRead) => {
-      const offered = await step.capability.listOffered(wired);
+  // How each tool use under way asks for its action, by the use's ID.
+  const asks = new Map<string, AskAction>();
 
-      return offered.filter((listing) => !parts.hiddenOperations.includes(listing.operation));
-    },
-    findListing: (name: string) => {
-      const found = step.capability.findListing(name);
+  // What each tool use under way learns from its action, by the use's ID.
+  const hearings = new Map<string, (result: ActionResult) => void>();
 
-      return found === null || parts.hiddenOperations.includes(found.operation) ? null : found;
-    },
+  const readBegun = async (key: string, operation: string) => {
+    const found = await step.findAction(key, operation);
+
+    if (found !== null) {
+      hearings.get(key)?.(found);
+    }
+
+    return found;
   };
+
+  const tools = parts.forStep({
+    thread: step.thread,
+    stopped: step.stopped,
+    findAction: readBegun,
+    act: (key, operation, input) => {
+      const ask = asks.get(key);
+
+      return ask === undefined
+        ? Promise.reject(new Error('a tool acts only for a use under way, under its ID'))
+        : ask(operation, input);
+    },
+    capability: {
+      ...step.capability,
+      listOffered: async (wired) => {
+        const offered = await step.capability.listOffered(wired);
+
+        return offered.filter((listing) => !parts.hiddenOperations.includes(listing.operation));
+      },
+      findListing: (name) => {
+        const found = step.capability.findListing(name);
+
+        return found === null || parts.hiddenOperations.includes(found.operation) ? null : found;
+      },
+    },
+  });
 
   // One use through the surface, with each action asked for as ask says. It returns null when ask
   // found no action.
@@ -74,28 +99,28 @@ export function buildStepThread<S extends Scope>(
       questionShortID: null,
     };
 
-    const surface = parts.tools({
-      threadID,
-      capability: {
-        ...shared,
-        actByName: async (operation, input) => {
-          const result = await ask(operation, input);
+    const hearResult = (result: ActionResult | OverLimit) => {
+      heard.isCut = result.kind === 'failed' && result.reason === CUT_ACTION_TEXT;
+      heard.questionShortID = result.kind === 'asked' ? result.shortID : null;
+    };
 
-          if (result === null) {
-            heard.isMissing = true;
+    hearings.set(use.toolUseID, hearResult);
 
-            return { kind: 'unreachable', operation };
-          }
+    asks.set(use.toolUseID, async (operation, input) => {
+      const result = await ask(operation, input);
 
-          heard.isCut = result.kind === 'failed' && result.reason === CUT_ACTION_TEXT;
-          heard.questionShortID = result.kind === 'asked' ? result.shortID : null;
+      if (result === null) {
+        heard.isMissing = true;
 
-          return result;
-        },
-      },
+        return { kind: 'unreachable', operation };
+      }
+
+      hearResult(result);
+
+      return result;
     });
 
-    const outcome = await surface.use(use);
+    const outcome = await tools.use(use);
 
     return heard.isMissing
       ? null
@@ -104,17 +129,18 @@ export function buildStepThread<S extends Scope>(
 
   // Runs a use, and stops waiting for it once the user interrupts. An action already over still
   // gives its result, and one that never began never begins.
-  const runUncut = (key: string, use: ToolUse, interrupted: AbortSignal) => {
+  const runUncut = (use: ToolUse, interrupted: AbortSignal) => {
     const action: { state: 'waiting' | 'running' | 'over' } = { state: 'waiting' };
+    const signal = AbortSignal.any([use.signal, interrupted]);
 
-    const using = useThrough(use, async (operation, input) => {
+    const using = useThrough({ ...use, signal }, async (operation, input) => {
       if (interrupted.aborted) {
         return null;
       }
 
       action.state = 'running';
 
-      const result = await runOnce(step, key, operation, input);
+      const result = await actOnce(step, use.toolUseID, operation, input);
 
       action.state = 'over';
 
@@ -135,14 +161,11 @@ export function buildStepThread<S extends Scope>(
     return Promise.race([using, waitForCut()]);
   };
 
-  return {
+  const thread: LoopThread = {
     threadID,
+    cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
     ...(idleWake === undefined ? {} : { idleWake }),
-    capability: {
-      ...shared,
-      actByName: () => Promise.reject(new Error('a step acts only under a key')),
-    },
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
         const copies = await options.onReplied?.(tx, {
@@ -216,40 +239,29 @@ export function buildStepThread<S extends Scope>(
           held.set(message.id, message);
         }
 
-        return Promise.all(unread.map((message) => wordUnread(message, parts.wordMessage)));
+        const worded = await parts.wordMessages(unread);
+
+        return worded.flatMap((message, index) => {
+          const wakesAtMs = unread[index]?.wakesAtMs;
+
+          return wakesAtMs === undefined ? [] : [{ ...message, wakesAtMs }];
+        });
       },
       readPast: async (afterMessageID, limit) => {
         const past = await step.readPast(afterMessageID, limit);
 
-        return Promise.all(past.map((message) => parts.wordMessage(message)));
+        return parts.wordMessages(past);
       },
       take: (wired, messages) =>
         step.within(wired, (tx) =>
           tx.take(messages.flatMap((message) => held.get(message.messageID) ?? [])),
         ),
       runKeyed: runUncut,
-      readKeyed: (key, use) => useThrough(use, (operation) => step.findAction(key, operation)),
+      readKeyed: (use) => useThrough(use, (operation) => step.findAction(use.toolUseID, operation)),
     },
   };
-}
 
-// An action whose input reads differently after a restart, such as a time in a zone that changed,
-// still counts as the one its key began.
-async function runOnce<S extends Scope>(
-  step: Step<S>,
-  key: string,
-  operation: string,
-  input: unknown,
-): Promise<ActionResult | OverLimit> {
-  const result = await step.act(key, operation, input);
-
-  if (result.kind !== 'diverged') {
-    return result;
-  }
-
-  const began = await step.findAction(key, operation);
-
-  return began ?? result;
+  return { thread, tools };
 }
 
 function readActionID(
@@ -263,13 +275,4 @@ function readActionID(
   return 'actionID' in result
     ? readShortID({ type: 'kernel.action', id: result.actionID })
     : Promise.resolve(null);
-}
-
-async function wordUnread(
-  message: Message,
-  wordMessage: StepThreadParts['wordMessage'],
-): Promise<UnreadMessage> {
-  const worded = await wordMessage(message);
-
-  return { ...worded, wakesAtMs: message.wakesAtMs };
 }

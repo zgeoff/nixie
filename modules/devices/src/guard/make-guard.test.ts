@@ -19,6 +19,7 @@ async function setupTest() {
     sessionKinds: [{ name: 'app', actor: owner }],
     origin: 'https://nixie.example',
     transport: 'http',
+    whileLocked: [{ operation: 'garden.sow', by: 'idle' }],
   });
 
   const sown: string[] = [];
@@ -237,6 +238,32 @@ async function setupTest() {
       );
 
       return enrolled.value.sessionID;
+    },
+    lock: async (sessionID: string): Promise<void> => {
+      const locked = await testHost
+        .capability(undefined, { cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }] })
+        .act('devices.lock', {});
+
+      invariant(locked.kind === 'done', 'the browser locks');
+    },
+    setAutoLock: async (sessionID: string, afterMinutes: number): Promise<void> => {
+      await testHost
+        .capability(undefined, { cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }] })
+        .act('devices.set-auto-lock', { afterMinutes });
+    },
+    unlock: async (
+      sessionID: string,
+      authenticator: TestAuthenticator,
+      lockNumber: number,
+    ): Promise<void> => {
+      const asked = await signedIn.taps.ask({ sessionID, purpose: { kind: 'unlock', lockNumber } });
+
+      invariant(asked.kind === 'asked', 'a passkey can answer');
+
+      const evidence = await authenticator.assert(asked.options);
+      const opened = await signedIn.unlock({ sessionID, lockNumber, evidence });
+
+      invariant(opened.kind === 'open', 'the passkey opens the browser');
     },
     revoke: async (sessionID: string): Promise<void> => {
       await testHost.capability().act('devices.revoke', { sessionID });
@@ -584,5 +611,111 @@ test('it holds no answer of a browser that was signed out before the hold', asyn
     answered: 'denied',
     sown: [],
     stillOpen: approval,
+  });
+});
+
+test('it writes nothing for an action whose browser was locked while it prepared', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+
+  await ctx.addPasskey(laptop);
+
+  ctx.garden.whilePreparing = () => ctx.lock(laptop);
+
+  const result = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' });
+
+  expect({ result, sown: ctx.sown }).toStrictEqual({
+    result: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'The browser that asked for this is locked.', credits: [] },
+    },
+    sown: [],
+  });
+});
+
+test('it uses up no key for an action of a locked browser, so the same press goes through once it is open', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+
+  await ctx.lock(laptop);
+
+  const locked = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { once: 'press-1' });
+
+  await ctx.unlock(laptop, passkey.authenticator, 1);
+
+  const opened = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { once: 'press-1' });
+
+  expect({ locked: locked.kind, opened: opened.kind, sown: ctx.sown }).toStrictEqual({
+    locked: 'denied',
+    opened: 'done',
+    sown: ['herbs'],
+  });
+});
+
+test('it runs what a browser may still do after an idle lock, and not after a lock you press', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+
+  await ctx.addPasskey(laptop);
+  await ctx.setAutoLock(laptop, 1);
+
+  ctx.advance(60_000);
+
+  const idle = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' });
+  const other = await ctx.asOwner(laptop).act('kernel.questions', { state: 'open' });
+
+  await ctx.lock(laptop);
+
+  const pressed = await ctx.asOwner(laptop).act('garden.sow', { bed: 'roses' });
+
+  expect({ idle: idle.kind, other: other.kind, pressed: pressed.kind }).toStrictEqual({
+    idle: 'done',
+    other: 'denied',
+    pressed: 'denied',
+  });
+});
+
+test('it takes no answer to a card from a locked browser, whatever the card is about', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const desk = await ctx.enrol('Desk');
+
+  await ctx.addPasskey(laptop);
+  await ctx.setAutoLock(laptop, 1);
+
+  ctx.garden.ruling = 'ask';
+
+  await ctx.asOwner(desk).act('garden.sow', { bed: 'herbs' });
+
+  const approval = await ctx.readApproval(desk);
+
+  ctx.advance(60_000);
+
+  const answered = await ctx.asOwner(laptop).act('kernel.answer', approval);
+
+  expect({ answered: answered.kind, sown: ctx.sown }).toStrictEqual({
+    answered: 'denied',
+    sown: [],
+  });
+});
+
+test('it commits nothing after an unlock for a window that was read before the lock', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.enrol('Laptop');
+  const passkey = await ctx.addPasskey(laptop);
+  const presence = await ctx.openWindow(laptop, passkey.authenticator);
+
+  ctx.garden.takesTap = true;
+
+  await ctx.lock(laptop);
+  await ctx.unlock(laptop, passkey.authenticator, 1);
+
+  const refused = await ctx.asOwner(laptop).act('garden.sow', { bed: 'herbs' }, { presence });
+
+  expect({ refused, sown: ctx.sown }).toMatchObject({
+    refused: { kind: 'denied', reason: { text: 'it needs a tap' } },
+    sown: [],
   });
 });

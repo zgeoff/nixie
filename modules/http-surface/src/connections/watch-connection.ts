@@ -5,6 +5,7 @@ import { endWithSession } from './end-with-session.ts';
 
 interface Watched {
   readonly session: RequestSession;
+  readonly staysWhenLocked: boolean;
   readonly ping: () => void;
 
   // When the client last answered a ping, or when it connected.
@@ -21,7 +22,7 @@ export async function watchConnection(
   // Apart, so a check that waits on the store holds up no ping.
   await Promise.all([
     pingUntilSilent(ports.clock, life, watched),
-    recheckUntilEnded(ports, life, watched.session),
+    recheckUntilEnded(ports, life, watched),
   ]);
 }
 
@@ -61,7 +62,7 @@ async function pingUntilSilent(
 async function recheckUntilEnded(
   ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signedIn'>,
   life: ConnectionLife,
-  session: RequestSession,
+  watched: Watched,
 ): Promise<void> {
   const clock = ports.clock;
   let checkAtMs = clock.now() + ports.sessionRecheckMs;
@@ -73,7 +74,10 @@ async function recheckUntilEnded(
       // From the start of the check, so a slow one puts off no later one.
       checkAtMs = clock.now() + ports.sessionRecheckMs;
 
-      await endWithSession(ports, life, session);
+      await endWithSession(ports, life, {
+        session: watched.session,
+        staysWhen: () => watched.staysWhenLocked,
+      });
     }
   }
 }

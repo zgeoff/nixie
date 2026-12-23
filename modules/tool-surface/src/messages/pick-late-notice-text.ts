@@ -1,0 +1,190 @@
+import type { ActionResult, LateNotice } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { pickHoldText } from '../render/pick-hold-text.ts';
+
+// How v1 sent the message: as what became of an action, or as the user's word on a question.
+type LateNoticeType = 'outcome' | 'approval';
+
+export interface LateSettledText {
+  readonly kind: 'settled';
+  readonly status: 'done' | 'failed' | 'unknown';
+
+  // Why the action failed, by v1's name where v1 had one, and as v1 said it.
+  readonly failure?: { readonly reason?: string; readonly sentence: string };
+
+  // What the action or the far side said as it failed, which no reader may take for nixie's words.
+  readonly detail?: string;
+
+  // Whether the result follows, as the regular tools show it.
+  readonly showsResult: boolean;
+
+  // nixie gave the send up, and an attempt before that may have reached the far side.
+  readonly mayHaveGone?: true;
+}
+
+// The words a thread reads; an end that v1 reported as a settled action; a result that only the
+// regular tools have words for; or a wait for an action that has not settled, which the outbox offers
+// again.
+export type LateNoticeText =
+  | { readonly kind: 'text'; readonly text: string; readonly type: LateNoticeType }
+  | LateSettledText
+  | { readonly kind: 'result' }
+  | { readonly kind: 'wait'; readonly reason: string };
+
+export interface LateSettled {
+  readonly operation: string;
+
+  // The name the thread calls the operation by.
+  readonly toolName: string;
+  readonly result: ActionResult;
+
+  // The question that closed last, as the kernel's late notice says.
+  readonly question?: LateNotice['question'];
+
+  // The user put the question off, as the kernel's late notice says.
+  readonly later?: LateNotice['later'];
+}
+
+const WAIT: LateNoticeText = { kind: 'wait', reason: 'the action has not settled yet' };
+const NOT_COMPLETED = 'it did not run to completion';
+
+// What a thread reads when an action it started settles after the call returned. Each end that v1 had
+// keeps v1's words.
+export function pickLateNoticeText(
+  settled: LateSettled,
+
+  // A time as the thread reads it in a message.
+  formatTime: (atMs: number) => string,
+): LateNoticeText {
+  const call = `Your call to ${settled.operation} that waited for the owner`;
+  const shortID = settled.question?.shortID;
+
+  return match(settled.result)
+    .returnType<LateNoticeText>()
+    .with({ kind: 'done' }, () => ({ kind: 'settled', status: 'done', showsResult: true }))
+    .with({ kind: 'sent' }, (sent) => pickSentText(sent.outcome))
+    .with({ kind: 'refused' }, () => ({
+      ...buildFailed('the call was refused', 'refused'),
+      showsResult: true,
+    }))
+    .with({ kind: 'denied' }, () => buildFailed('a rule denied it', 'rule_denied'))
+    .with({ kind: 'failed' }, (failed) => ({
+      ...buildFailed(NOT_COMPLETED),
+      detail: failed.reason,
+    }))
+    .with({ kind: 'rejected' }, (rejected) =>
+      shortID === undefined
+        ? outcome(withNote(`${call} was rejected by the owner, so it did not run.`, rejected.note))
+        : approval(withNote(`Declined \`${shortID}\`.`, rejected.note)),
+    )
+    .with({ kind: 'expired' }, () =>
+      approval(
+        `Your action ${shortID === undefined ? '' : `${shortID} `}(${settled.toolName}) lapsed.`,
+      ),
+    )
+    .with({ kind: 'asked' }, () => pickLaterText(settled.later, formatTime))
+    .with({ kind: 'sending' }, (sending) =>
+      outcome(`${call} was approved. ${pickStanding(sending)} You hear how it went when it ends.`),
+    )
+    .with({ kind: 'invalid' }, () =>
+      outcome(`${call} was approved, but its input was refused when it ran.`),
+    )
+    .with({ kind: 'withdrawn' }, () =>
+      outcome(
+        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
+      ),
+    )
+    .with({ kind: 'stopped' }, () => WAIT)
+    .with({ kind: 'unreachable' }, { kind: 'revoked' }, { kind: 'diverged' }, () => ({
+      kind: 'result',
+    }))
+    .exhaustive();
+}
+
+type SentOutcome = Extract<ActionResult, { readonly kind: 'sent' }>['outcome'];
+
+function pickSentText(sent: SentOutcome): LateSettledText {
+  return match(sent)
+    .returnType<LateSettledText>()
+    .with({ kind: 'done' }, () => ({ kind: 'settled', status: 'done', showsResult: true }))
+    .with({ kind: 'failed', mayHaveGone: true }, (failed) => ({
+      ...buildFailed(NOT_COMPLETED),
+      status: 'unknown',
+      detail: failed.reason,
+      mayHaveGone: true,
+    }))
+    .with({ kind: 'failed', tooLate: true }, () =>
+      buildFailed('the time to send it had passed, so it was not sent', 'too_late'),
+    )
+    .with({ kind: 'failed' }, (failed) => ({
+      ...buildFailed(NOT_COMPLETED),
+      detail: failed.reason,
+    }))
+    .with({ kind: 'unknown' }, () => ({ kind: 'settled', status: 'unknown', showsResult: true }))
+    .with({ kind: 'abandoned', mayHaveGone: true }, (abandoned) => ({
+      ...pickAbandonedText(abandoned.by),
+      status: 'unknown',
+      showsResult: false,
+      mayHaveGone: true,
+    }))
+    .with({ kind: 'abandoned' }, (abandoned) => pickAbandonedText(abandoned.by))
+    .exhaustive();
+}
+
+function buildFailed(sentence: string, reason?: string): LateSettledText {
+  return {
+    kind: 'settled',
+    status: 'failed',
+    failure: { sentence, ...(reason === undefined ? {} : { reason }) },
+    showsResult: false,
+  };
+}
+
+type AbandonedBy = Extract<SentOutcome, { readonly kind: 'abandoned' }>['by'];
+
+function pickAbandonedText(by: AbandonedBy): LateSettledText {
+  return match(by)
+    .returnType<LateSettledText>()
+    .with('owner', () => buildFailed('the user dropped it', 'dropped'))
+    .with('ruling', () => buildFailed('a rule denied it', 'rule_denied'))
+    .with('stop', 'forget', () => ({ ...buildFailed(NOT_COMPLETED), showsResult: true }))
+    .exhaustive();
+}
+
+function outcome(text: string): LateNoticeText {
+  return { kind: 'text', text, type: 'outcome' };
+}
+
+function withNote(sentence: string, note: string | undefined): string {
+  return note === undefined ? sentence : `${sentence} ${note}`;
+}
+
+function approval(text: string): LateNoticeText {
+  return { kind: 'text', text, type: 'approval' };
+}
+
+// v1's words for a proposal the owner deferred, and for its return.
+function pickLaterText(
+  later: LateNotice['later'],
+  formatTime: (atMs: number) => string,
+): LateNoticeText {
+  if (later === undefined) {
+    return WAIT;
+  }
+
+  if (later.isBack) {
+    return approval(`The deferred proposal \`${later.shortID}\` is waiting for an answer again.`);
+  }
+
+  const until = formatTime(later.untilMs);
+
+  return approval(
+    withNote(`Deferred \`${later.shortID}\` until ${until}. It is not answered yet.`, later.note),
+  );
+}
+
+function pickStanding(sending: Extract<ActionResult, { readonly kind: 'sending' }>): string {
+  const why = pickHoldText(sending.heldBy ?? []);
+
+  return why === null ? 'It is still being sent.' : `It waits, because ${why}.`;
+}

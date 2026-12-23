@@ -13,11 +13,11 @@ function setupTest() {
   });
 }
 
-test('it stops a covered call, and names the skills it shows as sources and marks', async () => {
+test('it stops a covered call, and names the skills it shows as sources and shown items', async () => {
   const gate = setupTest();
 
   const decision = await gate(
-    { threadID: 'conversation', name: 'notebook_write', seenMarks: [] },
+    { threadID: 'conversation', name: 'notebook_write', seenItems: [] },
     new AbortController().signal,
   );
 
@@ -28,7 +28,7 @@ test('it stops a covered call, and names the skills it shows as sources and mark
       { type: 'skills.skill', id: 'garden' },
       { type: 'skills.skill', id: 'orchard' },
     ],
-    marks: ['skills:garden@2', 'skills:orchard@1'],
+    shownItems: ['skills:garden@2', 'skills:orchard@1'],
   });
 });
 
@@ -39,7 +39,7 @@ test('it shows only the covering skills of which the model holds no version', as
     {
       threadID: 'conversation',
       name: 'notebook_write',
-      seenMarks: ['skills:garden@1', 'skills-catalog:orchard@1', 'notebook:orchard@1'],
+      seenItems: ['skills:garden@1', 'skills-catalog:orchard@1', 'notebook:orchard@1'],
     },
     new AbortController().signal,
   );
@@ -48,7 +48,7 @@ test('it shows only the covering skills of which the model holds no version', as
     kind: 'stop',
     text: expect.stringContaining('The skill orchard covers it.'),
     sources: [{ type: 'skills.skill', id: 'orchard' }],
-    marks: ['skills:orchard@1'],
+    shownItems: ['skills:orchard@1'],
   });
 });
 
@@ -66,10 +66,10 @@ test.each([
     'notebook_write',
     [],
   ],
-])('it lets %s run', async (_case, threadID, name, seenMarks) => {
+])('it lets %s run', async (_case, threadID, name, seenItems) => {
   const gate = setupTest();
 
-  const decision = await gate({ threadID, name, seenMarks }, new AbortController().signal);
+  const decision = await gate({ threadID, name, seenItems }, new AbortController().signal);
 
   expect(decision).toStrictEqual({ kind: 'run' });
 });

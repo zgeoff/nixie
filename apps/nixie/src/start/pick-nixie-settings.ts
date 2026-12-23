@@ -2,6 +2,7 @@ import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import type { NixiePlanOptions } from './build-nixie.ts';
+import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 
@@ -14,6 +15,9 @@ interface BackupSettings {
 interface NixieServeSettings {
   // 0 picks a free port.
   readonly port: number;
+
+  // The IP address that the server listens on.
+  readonly hostname: string;
 
   // The address that browsers open. Null takes this machine's own, at the port nixie serves on.
   readonly origin: string | null;
@@ -113,6 +117,17 @@ export function pickNixieSettings(
     };
   }
 
+  const serve = pickServeSettings(settings);
+
+  if (serve !== null && serve.origin === null && !isThisMachineAlone(serve.hostname)) {
+    return {
+      kind: 'refused',
+      reason: 'no-origin',
+      detail:
+        'NIXIE_LISTEN lets other machines reach nixie, so set NIXIE_ORIGIN to the https address your browser opens, or unset NIXIE_LISTEN',
+    };
+  }
+
   const model = pickModelSettings(settings);
 
   if (model.kind === 'invalid') {
@@ -135,7 +150,7 @@ export function pickNixieSettings(
       dataPath,
       rootKeyPath,
       zone,
-      serve: pickServeSettings(settings),
+      serve,
       readerTokensPath: settings.NIXIE_READER_TOKENS ?? null,
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
@@ -151,7 +166,13 @@ export function pickNixieSettings(
 function pickServeSettings(settings: NixieEnvSettings): NixieServeSettings | null {
   const port = settings.NIXIE_PORT;
 
-  return port === undefined ? null : { port, origin: settings.NIXIE_ORIGIN ?? null };
+  return port === undefined
+    ? null
+    : {
+        port,
+        hostname: settings.NIXIE_LISTEN ?? '127.0.0.1',
+        origin: settings.NIXIE_ORIGIN ?? null,
+      };
 }
 
 const DEFAULT_BACKUP_EVERY_MS = 60 * 60 * 1000;

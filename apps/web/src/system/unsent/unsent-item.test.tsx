@@ -25,6 +25,7 @@ function setupTest() {
           operation: 'conversation.post',
           text: 'Water the ferns.',
           sessionID: 'session-1',
+          writtenAtMs: 0,
           ...change,
         }),
       );
@@ -52,7 +53,7 @@ test.each([
   { state: 'waiting', change: {}, says: 'Waiting to send', buttons: ['Retry', 'Discard'] },
   {
     state: 'held',
-    change: { writtenAtMs: 0 },
+    change: {},
     says: 'Not sent, written 2 h ago',
     buttons: ['Send', 'Discard'],
   },
@@ -99,7 +100,7 @@ test('it says that nixie may have a message of another session already', async (
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent(
-    'Not sent from this sign-in, written earlier. nixie may have it already, so look for it first.',
+    'Not sent from this sign-in, written 2 h ago. nixie may have it already, so look for it first.',
   );
 });
 

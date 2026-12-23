@@ -11,6 +11,7 @@ test.each([
   ['INTERNAL_SERVER_ERROR', 0, true],
   ['INTERNAL_SERVER_ERROR', 1, false],
   ['UNAUTHORIZED', 0, false],
+  ['SESSION_LOCKED', 0, false],
 ])('it retries %s after %i failures: %p', (code, failureCount, expected) => {
   expect(shouldRetryQuery(failureCount, new ORPCError(code))).toBe(expected);
 });

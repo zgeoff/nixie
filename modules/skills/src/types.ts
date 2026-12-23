@@ -66,15 +66,15 @@ export interface CatalogQuery {
   // as in v1.
   readonly contextWindow: number;
 
-  // the marks of every block the model's next request still carries
-  readonly givenMarks: readonly string[];
+  // the shown items of every block the model's next request still carries
+  readonly givenItems: readonly string[];
 }
 
 export interface CatalogBlock {
   readonly title: string;
   readonly text: string;
   readonly sources: readonly SubjectRef[];
-  readonly marks: readonly string[];
+  readonly shownItems: readonly string[];
 }
 
 // What the model loop asks the gate before a call runs, and the decision it gets back.
@@ -84,8 +84,8 @@ export interface GateQuery {
   // the name the model calls the tool by
   readonly name: string;
 
-  // the marks of every result the model's next request still carries
-  readonly seenMarks: readonly string[];
+  // the shown items of every result the model's next request still carries
+  readonly seenItems: readonly string[];
 }
 
 export type GateDecision =
@@ -94,5 +94,5 @@ export type GateDecision =
       readonly kind: 'stop';
       readonly text: string;
       readonly sources: readonly SubjectRef[];
-      readonly marks: readonly string[];
+      readonly shownItems: readonly string[];
     };

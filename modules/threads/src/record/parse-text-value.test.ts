@@ -5,8 +5,8 @@ test('it keeps no spans of a stored text whose spans overlap, as a delivery keep
   const pasted = Array.from({ length: 600 }, () => ({ start: 0, end: 1, source: 'pasted' }));
 
   const value = parseTextValue(
-    { from_kind: 'user', type: 'threads.text' },
-    { kind: 'present', payload: { value: { text: 'x', pasted } } },
+    { from_kind: 'user' },
+    { kind: 'present', payload: { type: 'threads.text', value: { text: 'x', pasted } } },
   );
 
   expect(value).toStrictEqual({ text: 'x', pasted: [] });
@@ -19,10 +19,10 @@ test('it keeps the spans of a stored text that each lie after the one before', (
   ] as const;
 
   const value = parseTextValue(
-    { from_kind: 'user', type: 'threads.text' },
+    { from_kind: 'user' },
     {
       kind: 'present',
-      payload: { value: { text: 'sow it', pasted } },
+      payload: { type: 'threads.text', value: { text: 'sow it', pasted } },
     },
   );
 
@@ -31,7 +31,7 @@ test('it keeps the spans of a stored text that each lie after the one before', (
 
 test('it reads no words from a typed value that holds none', () => {
   const value = parseTextValue(
-    { from_kind: 'feature', type: 'letters.arrived' },
+    { from_kind: 'feature' },
     { kind: 'present', payload: { type: 'letters.arrived', value: { sender: 'Ida' } } },
   );
 

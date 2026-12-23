@@ -1,10 +1,17 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { WireLiveEvent } from '@heynixie/contract';
 import { ORPCError, withEventMeta } from '@orpc/server';
+import { match } from 'ts-pattern';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
 import { waitForEnd } from '../sessions/wait-for-end.ts';
 import { writeCheckFailure } from '../sessions/write-check-failure.ts';
-import type { EventEnvelope, FeedEnd, HTTPTransportOptions, RequestSession } from '../types.ts';
+import type {
+  EventEnvelope,
+  FeedEnd,
+  HTTPTransportOptions,
+  RequestSession,
+  SessionPort,
+} from '../types.ts';
 import type { LiveHub } from './hub-key.ts';
 import { toWireEvent } from './to-wire-event.ts';
 
@@ -19,11 +26,12 @@ interface FollowErrors {
   readonly UNAUTHORIZED: () => Error;
   readonly STOPPED: () => Error;
   readonly NOT_FOUND: () => Error;
+  readonly SESSION_LOCKED: () => Error;
 }
 
-// Joins the hub and waits on the session's end before the first read, so nothing that commits after
-// opened is missed, and checks the session again after that, so one revoked in between gets no event. No action runs on this path, so
-// following leaves nothing in activity.
+// Joins the hub and waits on the session's end or lock before the first read, so nothing that commits
+// after opened is missed, and checks the session again after that, so one that closed in between gets
+// no event. No action runs on this path, so following leaves nothing in activity.
 export async function* readLiveEvents(
   ports: HTTPTransportOptions,
   hub: LiveHub,
@@ -40,18 +48,15 @@ export async function* readLiveEvents(
 
   follow.signal.addEventListener('abort', onAbort, { once: true });
 
-  const endWithSession = async () => {
-    const end = await waitForEnd(ports, follow.session.sessionID, stop.signal);
-
-    if (end !== null) {
-      subscription.end(end);
-    }
-  };
-
-  void endWithSession();
+  void waitForEnd(
+    ports,
+    { sessionID: follow.session.sessionID, until: 'locked', onEnd: subscription.end },
+    stop.signal,
+  );
 
   const throwIfEnded = () => {
-    const end = subscription.readEnd();
+    // The lock itself, because the wait above tells of it a moment later.
+    const end = subscription.readEnd() ?? readClosed(ports.signedIn, follow.session.sessionID);
 
     if (end !== null) {
       throw toEndError(end, errors);
@@ -89,6 +94,10 @@ export async function* readLiveEvents(
 
     if (opening.kind === 'refused') {
       throw errors.UNAUTHORIZED();
+    }
+
+    if (opening.lock !== 'open') {
+      throw errors.SESSION_LOCKED();
     }
 
     throwIfEnded();
@@ -151,6 +160,10 @@ export async function* readLiveEvents(
         if (checked.kind === 'failed') {
           writeCheckFailure(ports.log, checked);
         }
+
+        if (checked.kind === 'live' && checked.lock !== 'open') {
+          throw errors.SESSION_LOCKED();
+        }
       }
     }
   } catch (error) {
@@ -164,8 +177,18 @@ export async function* readLiveEvents(
   }
 }
 
+function readClosed(signedIn: SessionPort, sessionID: string): FeedEnd | null {
+  const close = signedIn.findClose(sessionID);
+
+  return close === 'ended' ? 'signed-out' : close;
+}
+
 function toEndError(end: FeedEnd, errors: FollowErrors): Error {
-  return end === 'stopped' ? errors.STOPPED() : errors.UNAUTHORIZED();
+  return match(end)
+    .with('stopped', () => errors.STOPPED())
+    .with('locked', () => errors.SESSION_LOCKED())
+    .with('signed-out', () => errors.UNAUTHORIZED())
+    .exhaustive();
 }
 
 // Asks the log for one event only once the last one was sent, so a slow client from an early cursor

@@ -2,6 +2,8 @@ import type { Scope, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../../constants.ts';
+import type { ThreadMessage } from '../../types.ts';
+import { bindShortIDs } from '../../words/bind-short-ids.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -54,10 +56,9 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
   const knownTurns = new Map<string, KnownTurn>();
 
-  const held: { reads: Pick<AgentService, 'readOpenTurnID' | 'readRetry'> | null } = {
-    reads: null,
-  };
+  type Reads = Pick<AgentService, 'readOpenTurnID' | 'readRetry' | 'wordForUser'>;
 
+  const held: { reads: Reads | null } = { reads: null };
   const contextOperations = options.contextOperations ?? [];
 
   return {
@@ -74,9 +75,28 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
       return held.reads.readRetry(threadID);
     },
     readModelWait: (threadID) => knownTurns.get(threadID)?.waitsFor ?? null,
+    wordForUser: (wired, message, threadID) => {
+      invariant(held.reads !== null, 'the agent has not started');
+
+      return held.reads.wordForUser(wired, message, threadID);
+    },
     access: 'feature-code',
     start: (uses, context) => {
-      const surface = options.buildSurface(context);
+      const words = options.words;
+
+      words[bindShortIDs](context.shortIDs);
+
+      const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
+        context.read((tx) => work(tx.wired));
+
+      const surface = options.buildSurface({
+        findOperation: context.findOperation,
+        shortIDs: context.shortIDs,
+        clock: context.clock,
+        words,
+        newFence: options.newFence,
+        read,
+      });
 
       const processStart: ProcessStart = {
         atMs: context.clock.now(),
@@ -100,10 +120,16 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
         readOpenTurnID: (threadID) =>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) => readTranscript(threadID, pickRetry),
-      };
+        wordForUser: async (wired, message, threadID) => {
+          const worded = await surface.wordMessage(wired, message, {
+            threadID,
+            findOperation: context.findOperation,
+            isForUser: true,
+          });
 
-      const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
-        context.read((tx) => work(tx.wired));
+          return worded.text;
+        },
+      };
 
       const runTurns = async <S extends Scope>(step: Step<S>, running: RunningThreads<S>) => {
         const threadID = step.thread.id;
@@ -111,11 +137,32 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
         const started = await read(async (wired) => ({
           sources: await options.readContext(wired, feature, threadID),
-          tools: await surface.readTools(wired, threadID),
+          zone: await words.readZone(wired),
         }));
 
         const guests = createGuestHolder(guest);
-        const reader: MessageReader = { threadID, findOperation: context.findOperation };
+        const zone = started.zone;
+        const reader: MessageReader = { threadID, findOperation: context.findOperation, zone };
+
+        const built = buildStepThread(step, running.options, {
+          forStep: surface.forStep,
+          hiddenOperations: contextOperations,
+          wordMessages: (messages) =>
+            read(async (wired) => {
+              const worded: ThreadMessage[] = [];
+
+              for (const message of messages) {
+                const one = await surface.wordMessage(wired, message, reader);
+
+                worded.push(one);
+              }
+
+              return worded;
+            }),
+          readShortID: context.shortIDs.readShortID,
+          start: processStart,
+          knownTurns,
+        });
 
         const ctx: WorkContext = {
           act: () => Promise.reject(new Error('a step acts only under a key')),
@@ -155,21 +202,19 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           guests,
 
           // Read for each turn, since a step may run several, and the user may change either between them.
-          readDefinitions: async (holder) => {
+          readDefinitions: async () => {
             const now = await read(async (wired) => {
               const system = await running.options.renderSystem(
                 running.binding.enterRead(wired),
                 threadID,
               );
 
-              const tools = await surface.readTools(wired, threadID);
-
-              return { system, specs: await tools(holder).specs(wired) };
+              return { system, list: await built.tools.readTools({ wired }) };
             });
 
             return {
               system: now.system,
-              tools: [...now.specs, buildSilentEndTool(options.ownerName)],
+              tools: [...now.list.loaded, buildSilentEndTool(options.ownerName)],
             };
           },
           context: started.sources,
@@ -186,24 +231,16 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
           },
           onUpdate: options.onUpdate ?? (() => {}),
           settings: DEFAULT_LOOP_SETTINGS,
-          timeZone: options.zone,
+          timeZone: zone,
+          homeZone: options.homeZone,
           ownerName: options.ownerName,
           active,
         };
 
-        const thread = buildStepThread(step, running.options, {
-          tools: started.tools,
-          hiddenOperations: contextOperations,
-          wordMessage: (message) => surface.wordMessage(message, reader),
-          readShortID: context.shortIDs.readShortID,
-          start: processStart,
-          knownTurns,
-        });
-
         try {
           const ended = await runUntilHeard({
             interrupted: step.interrupted,
-            runWork: () => runThreadWork(ctx, runtime, thread),
+            runWork: () => runThreadWork(ctx, runtime, built.thread),
             writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
           });
 

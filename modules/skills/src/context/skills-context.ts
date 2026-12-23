@@ -1,5 +1,5 @@
 import type { CatalogBlock, CatalogQuery, ListedSkill } from '../types.ts';
-import { buildCatalogMark } from './build-catalog-mark.ts';
+import { buildShownCatalog } from './build-shown-catalog.ts';
 import { renderSkillCatalog } from './render-skill-catalog.ts';
 
 export interface SkillsContextOptions {
@@ -38,8 +38,8 @@ function collectCatalogBlocks(
     return [];
   }
 
-  const mark = buildCatalogMark(skills);
-  const isGiven = query.givenMarks.includes(mark);
+  const shownItem = buildShownCatalog(skills);
+  const isGiven = query.givenItems.includes(shownItem);
 
   return isGiven
     ? []
@@ -48,7 +48,7 @@ function collectCatalogBlocks(
           title: 'Skills',
           text: catalog,
           sources: skills.map((skill) => skill.item),
-          marks: [mark],
+          shownItems: [shownItem],
         },
       ];
 }

@@ -73,7 +73,10 @@ const kit = defineFeature<WebTables>()({
 interface WebPorts {
   wasTyped: WiredReadPort<[action: ActionOrigin, text: string], boolean>;
   readTranscript: WiredReadPort<[action: ActionOrigin], TranscriptRef | null>;
-  scanText: (text: string, options: { shapes: boolean }) => { rule: string } | null;
+  scanText: (
+    text: string,
+    options: { shapes: boolean; isAddress: boolean },
+  ) => { rule: string } | null;
   paid: PaidPort;
 }
 ```
@@ -109,7 +112,9 @@ const fetchPage = kit.operation({
     // whether you typed the URL yourself, outside any pasted text
     const isTyped = await ports.wasTyped(tx.wired, tx.action, address.url);
 
-    if (!isTyped && address.all.some((url) => ports.scanText(url, { shapes: true }) !== null)) {
+    const scan = { shapes: true, isAddress: true };
+
+    if (!isTyped && address.all.some((url) => ports.scanText(url, scan) !== null)) {
       return refuse({
         kind: 'refused',
         message: 'The URL holds a secret, so nixie did not send it.',

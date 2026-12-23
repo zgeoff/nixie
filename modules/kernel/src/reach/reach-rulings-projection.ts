@@ -1,18 +1,18 @@
-import { parseStored } from '@heynixie/events';
 import type { Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
-import { REACH_RULED, REACH_RULED_CLEAR } from './constants.ts';
+import { REACH_RULED } from './constants.ts';
+import { parseReachRuledClear } from './parse-reach-ruled-clear.ts';
 
 // Reads only clear fields, which an erase keeps, so a forget leaves every row as it was.
 export const REACH_RULINGS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-reach-rulings',
-  version: 1,
+  version: 2,
   kinds: [REACH_RULED],
   reset: async (db) => {
     await db.deleteFrom('kernel_reach_rulings').execute();
   },
   apply: async (db, event) => {
-    const ruled = parseStored(REACH_RULED, REACH_RULED_CLEAR, event.clear);
+    const ruled = parseReachRuledClear(event.clear);
 
     await db
       .insertInto('kernel_reach_rulings')

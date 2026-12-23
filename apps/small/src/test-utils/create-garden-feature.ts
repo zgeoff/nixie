@@ -21,7 +21,7 @@ interface Ticket {
 }
 
 // A made-up feature that watches a bed over a live connection, and shows a page of it in a frame.
-export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLive'>) {
+export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpen'>) {
   const kit = defineFeature<object>()({ name: 'garden', subjects: {}, migrations: [] });
 
   // A ticket lasts a minute, so none needs to outlive a restart.
@@ -64,7 +64,8 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
     },
   });
 
-  // Uses a ticket up, and says whether it opens the page. Its session must still be signed in.
+  // Uses a ticket up, and says whether it opens the page. Its session must still be signed in, in a
+  // browser that is not locked.
   const takeTicket = kit.port(async (tx, ticket: string) => {
     const found = tickets.get(ticket);
 
@@ -72,13 +73,13 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionLiv
       return false;
     }
 
-    const isLive = await signedIn.isSessionLive(tx.wired, found.sessionID);
+    const isOpen = await signedIn.isSessionOpen(tx.wired, found.sessionID);
 
     tx.afterCommit(() => {
       tickets.delete(ticket);
     });
 
-    return isLive;
+    return isOpen;
   });
 
   const live: LiveConnection = {

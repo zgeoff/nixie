@@ -6,6 +6,7 @@ import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { readSetText } from '../state/read-set-text.ts';
 import type { RemindersScope } from '../types.ts';
 import { formatLateLine } from './format-late-line.ts';
+import { parseDuePayload } from './parse-due-payload.ts';
 import { pickDueStep } from './pick-due-step.ts';
 import type { reminderDue } from './reminder-due.ts';
 
@@ -24,18 +25,15 @@ export async function writeDueReminder(
   due: DueTime,
   ports: DueReminderPorts,
 ): Promise<void> {
-  const reminderID = due.payload['reminderID'];
+  const payload = parseDuePayload(due.payload);
 
-  const row =
-    typeof reminderID === 'string'
-      ? await tx.db
-          .selectFrom('reminders_items')
-          .selectAll()
-          .where('reminder_id', '=', reminderID)
-          .executeTakeFirst()
-      : undefined;
+  const row = await tx.db
+    .selectFrom('reminders_items')
+    .selectAll()
+    .where('reminder_id', '=', payload.reminderID)
+    .executeTakeFirst();
 
-  const step = pickDueStep(row, due.payload);
+  const step = pickDueStep(row, payload);
 
   if (step.kind === 'skip') {
     return;

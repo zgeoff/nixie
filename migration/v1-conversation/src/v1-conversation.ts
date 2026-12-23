@@ -6,7 +6,6 @@ import type { ReadTransaction } from '@heynixie/storage';
 import {
   MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
-  TEXT_TYPE,
   THREAD_KINDS,
   parseMessagePayload,
   parseThreadClear,
@@ -270,7 +269,10 @@ async function readStagedMessage(
   const read = await log.readPayload(tx, envelope.eventID);
 
   const message = pickMessageFacts(envelope);
-  const value = read.kind === 'present' ? parseMessagePayload(message, read.payload).value : null;
+
+  const value =
+    read.kind === 'present' ? parseMessagePayload(message.kind, read.payload).value : null;
+
   const text = isJsonObject(value) ? value['text'] : null;
 
   return {
@@ -289,7 +291,6 @@ type MessageKind = typeof THREAD_KINDS.said | typeof THREAD_KINDS.delivered;
 
 interface MessageFacts {
   readonly kind: MessageKind;
-  readonly type: string;
   readonly threadID: string;
   readonly from: StagedMessage['from'];
 }
@@ -298,13 +299,11 @@ function pickMessageFacts(envelope: EventEnvelope): MessageFacts {
   return match<ParsedClear, MessageFacts>(parseThreadClear(envelope.kind, envelope.clear))
     .with({ kind: THREAD_KINDS.said }, (said) => ({
       kind: said.kind,
-      type: TEXT_TYPE,
       threadID: said.clear.threadID,
       from: 'assistant',
     }))
     .with({ kind: THREAD_KINDS.delivered }, (delivered) => ({
       kind: delivered.kind,
-      type: delivered.clear.type,
       threadID: delivered.clear.threadID,
       from: delivered.clear.from.kind === 'user' ? 'user' : 'task',
     }))

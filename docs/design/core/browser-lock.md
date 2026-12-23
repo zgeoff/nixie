@@ -41,16 +41,21 @@ flowchart LR
 
 ```ts
 await act('devices.read-lock', {}); // → { isLocked, lockNumber, afterMinutes: 10, locksAtMs, nowMs }
-await act('devices.lock', {}); // → done, or refused { kind: 'no-passkey' }
+await act('devices.lock', {}); // → done, or refused { kind: 'no-passkey' } or { kind: 'wrong-session' }
 await act('devices.set-auto-lock', { afterMinutes: 10 }); // 1 to 1440, or null to turn it off
 
 // The devices module. Each of these two opens a write of its own.
 await signedIn.recordInput(sessionID, 3); // → { locksAtMs } or null when that lock isn't current
 await signedIn.unlock({ sessionID, lockNumber, evidence });
-// → { kind: 'open', lock } or { kind: 'refused', why }: a TapRefusal, or 'newer-lock'
+// → { kind: 'open', lock }, { kind: 'refused', why: TapRefusal },
+//   or { kind: 'refused', why: 'newer-lock', lock }. lock is what devices.read-lock answers
+
+// The same view with no action, for session.current. null for a session that has ended.
+await signedIn.sessions.readLock(sessionID);
 
 // These open none.
 await signedIn.waitForClose({ sessionID, until: 'locked', signal }); // → 'locked' | 'ended'
+signedIn.findClose(sessionID); // the same for a session waited on, at once, or null while it is open
 signedIn.canRunLocked('calls.hang-up', 'idle'); // → true
 
 type LockedBy = 'open' | 'by-user' | 'idle'; // the lock of a checked session
@@ -73,12 +78,19 @@ type LockEvents = {
 - An idle lock falls when the time passes, with no write, so a crash can't miss it. The exact
   deadline lives in memory. A restart may lock up to one minute early and never late.
 - Input that names an older lock, or that comes after the deadline, changes nothing.
-- `canRunLocked` is always true for `devices.read-lock` and `devices.sign-out`, and otherwise reads
-  the `whileLocked` option. The web server and the guard both ask it.
+- `canRunLocked` is always true for `devices.read-lock`, `devices.lock` and `devices.sign-out`, and
+  otherwise reads the `whileLocked` option. The web server and the guard both ask it.
+- A locked browser can lock again, so a lock that you pressed offline still cancels an unlock on its
+  way.
+- The lock number goes up by one at each lock you press, each unlock and each change of the idle
+  time. An idle lock leaves it as it is.
+- Only a session of the first kind locks. Any other gets `wrong-session`.
 - `waitForClose` with `until: 'locked'` answers at a lock or an end, and at once when either has
   happened. With `until: 'ended'` a lock doesn't answer it.
 - `onLockByHand` runs in the write of a lock you press, and never for an idle lock.
-- An unlock takes a fresh tap for that lock's number, and opens no tap window.
+- An unlock takes a tap that was asked for after that lock fell, and opens no tap window.
+- An idle lock that nixie saw fall stays when the clock is set back.
+- The result of an action that was running when the lock fell waits until the browser is open.
 - Health checks never depend on a lock.
 
 ### In the page
@@ -91,10 +103,13 @@ type LockEvents = {
 - When the page can't time the deadline, it locks.
 - A lock you press offline covers at once and is sent on reconnect. It is kept in memory too, so
   full or refused storage never stops it.
-- "Lock now" asks first when a call in any tab of this browser would end.
+- "Lock now" asks first when a call in any tab of this browser would end. Each module says so with
+  `describeLock`.
 - The page sends your input at most every 10 seconds.
-- The cover offers the passkey and "Sign out". On a page that a locked session can still use, such
-  as a call's "Hang up", it offers that too.
+- The cover offers the passkey and "Sign out". It also shows the `OnCover` part of each module, such
+  as a call's "Hang up".
+- After a lock, the page drops everything below the cover. What must go on after an idle lock, such
+  as the sound of a call, lives in its module and not in a component.
 
 ### What arrives in the middle
 
@@ -125,6 +140,12 @@ type LockEvents = {
 
 - **A stolen session can send input and put off the idle lock.** Signing it out ends it.
 - **A disconnected tab follows the last deadline it knew.** Another tab can be locked before it.
+- **A clock set back can put off an idle lock that nixie didn't see fall**, because no page was open
+  or nixie restarted meanwhile. A clock set back past your last input locks the browser.
+- **An upload whose bytes came before the lock can still be stored.** Nothing can use the file until
+  the browser opens, and nixie removes one that you never send.
+- **A lock you press keeps the page under its cover for up to 2 seconds**, until nixie answers, so a
+  lock that nixie refuses loses nothing you typed. Somebody at the browser could read it there.
 - **Unsent messages stay in the browser's own storage while it is locked.** Somebody who can read
   that storage can read them.
 

@@ -38,6 +38,34 @@ test('#createTestStore gives each test its own database', async () => {
   expect(rows).toStrictEqual([]);
 });
 
+test('#createTestStore opens a copy of the bytes of a file in write-ahead log mode', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeItem('item-1', 'spade');
+
+  // the 2 in bytes 18 and 19 that SQLite writes for a write-ahead log
+  const bytes = ctx.store.readBytes().fill(2, 18, 20);
+
+  const copy = await createTestStore([demoOwner], { bytes });
+
+  await copy.withWriteTransaction(async (tx) => {
+    await demoOwner
+      .toTables(tx)
+      .insertInto('demo_items')
+      .values({ id: 'item-2', label: null })
+      .execute();
+  });
+
+  const copied = await ctx.readIDs(copy);
+  const original = await ctx.readIDs(ctx.store);
+
+  expect({ copied, original, mode: bytes.slice(18, 20) }).toStrictEqual({
+    copied: [{ id: 'item-1' }, { id: 'item-2' }],
+    original: [{ id: 'item-1' }],
+    mode: new Uint8Array([2, 2]),
+  });
+});
+
 async function setupTest() {
   const store = await createTestStore([demoOwner]);
 
@@ -50,6 +78,10 @@ async function setupTest() {
       store.withWriteTransaction(async (tx) => {
         await demoOwner.toTables(tx).insertInto('demo_items').values({ id, label }).execute();
       }),
+    readIDs: (from: TestStore) =>
+      from.withReadTransaction((tx) =>
+        demoOwner.toTables(tx).selectFrom('demo_items').select('id').orderBy('id').execute(),
+      ),
     countMarker: () => new TextDecoder('latin1').decode(store.readBytes()).split(marker).length - 1,
   };
 }

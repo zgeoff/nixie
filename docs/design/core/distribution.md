@@ -63,8 +63,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
     readAskedAction: ports.readAskedAction,
     opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
-    isSessionLive: signedIn.isSessionLive,
-    hasLock: signedIn.hasLock,
+    isSessionOpen: signedIn.isSessionOpen,
     returnURL: buildSignInReturnURL(parts.origin),
   });
   const log = scrubLog(parts.log, vault.scrubText);
@@ -72,7 +71,9 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     runtime: parts.sandboxRuntime,
     guestProxies: parts.guestProxies,
     scan: ({ url, headers, body, isPage }) =>
-      vault.scanText([url, headers, body].join('\n'), { shapes: !isPage }),
+      vault.scanText(url, { shapes: !isPage, isAddress: true }) ??
+      vault.scanText(headers, { shapes: !isPage }) ??
+      vault.scanText(body, { shapes: !isPage }),
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),

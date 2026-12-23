@@ -119,6 +119,26 @@ test('it serves the page of a ticket once, to anyone who holds it', async () => 
   expect([first.status, body, second.status]).toStrictEqual([200, '<p>north bed</p>', 404]);
 });
 
+test('it stops serving a page when the browser that opened it locks', async () => {
+  const ctx = await setupTest();
+  const app = await ctx.signIn('app');
+
+  await app.lockAfterMinute();
+
+  ctx.clock.advance(30_000);
+
+  const early = await app.openPage();
+  const late = await app.openPage();
+  const before = await fetch(`${ctx.origin}/rpc/pages/garden/${early}`);
+
+  // the ticket itself has half a minute to go
+  ctx.clock.advance(30_000);
+
+  const after = await fetch(`${ctx.origin}/rpc/pages/garden/${late}`);
+
+  expect([before.status, after.status]).toStrictEqual([200, 404]);
+});
+
 test('it stops serving the page of a ticket once its session is signed out', async () => {
   const ctx = await setupTest();
   const screen = await ctx.signIn('screen');

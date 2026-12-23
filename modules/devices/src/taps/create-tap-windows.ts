@@ -1,11 +1,18 @@
-import { TAP_WINDOW_MS, UNLOCKED_NUMBER } from '../constants.ts';
+import { TAP_WINDOW_MS } from '../constants.ts';
 import type { TapEvidence } from './tap-evidence.ts';
 
 type WindowEvidence = Extract<TapEvidence, { kind: 'window' }>;
 
+interface WindowTap {
+  readonly passkeyID: string;
+
+  // The lock as it stood at the tap. A window ends with any change of it.
+  readonly lockNumber: number;
+}
+
 export interface TapWindows {
   // Opens the session's window, or starts it again.
-  readonly open: (sessionID: string, passkeyID: string) => void;
+  readonly open: (sessionID: string, tap: WindowTap) => void;
 
   // The session's window while it lasts, or null. A read never moves its end.
   readonly read: (sessionID: string) => WindowEvidence | null;
@@ -20,11 +27,11 @@ export function createTapWindows(now: () => number): TapWindows {
   const windows = new Map<string, WindowEvidence>();
 
   return {
-    open: (sessionID, passkeyID) => {
+    open: (sessionID, tap) => {
       windows.set(sessionID, {
         kind: 'window',
-        passkeyID,
-        lockNumber: UNLOCKED_NUMBER,
+        passkeyID: tap.passkeyID,
+        lockNumber: tap.lockNumber,
         untilMs: now() + TAP_WINDOW_MS,
       });
     },

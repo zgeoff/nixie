@@ -3,6 +3,7 @@ import { isRecord } from '@zgeoff/std';
 import type {
   Caller,
   CheckedSession,
+  LockedBy,
   OpenCapability,
   OperationCapability,
   SessionPort,
@@ -18,11 +19,23 @@ export interface SessionStandIn extends SessionPort {
   // Ends a session the way a revoke made anywhere would.
   readonly revoke: (sessionID: string) => void;
 
+  // Locks a session, by a lock you press unless it says idle, and tells whoever waits.
+  readonly lock: (sessionID: string, by?: 'by-user' | 'idle') => void;
+
+  // Locks a session with nobody told, as when the wait for its lock is late.
+  readonly lockQuietly: (sessionID: string, by?: 'by-user' | 'idle') => void;
+
+  // Lets a session run the operation while it is locked that way.
+  readonly allowWhileLocked: (operation: string, by: 'by-user' | 'idle') => void;
+
   // Ends the session with nobody told, as one that went unused for too long.
   readonly lapse: (sessionID: string) => void;
 
   // Ends the session once its next check has answered live, as a revoke that lands in between does.
   readonly revokeAfterNextCheck: (sessionID: string) => void;
+
+  // Locks the browser once its next check has answered open, as a lock that falls in between does.
+  readonly lockAfterNextCheck: (sessionID: string) => void;
 
   // Makes every later call answer stopped, as a host that is stopping does.
   readonly stop: () => void;
@@ -37,11 +50,11 @@ export interface SessionStandIn extends SessionPort {
   // function it returns is called.
   readonly holdChecks: () => () => void;
 
-  // Makes every wait for the end of a session fail.
+  // Makes every wait for the end or the lock of a session fail.
   readonly failWaits: (reason: string) => void;
 
   // Opens the capability for each caller, with the sign-in and the sign-out of this stand-in beside
-  // its operations, and denies whatever an ended session asks, as the devices guard does.
+  // its operations, and denies whatever an ended or a locked session asks, as the devices guard does.
   readonly openOver: (capability: OperationCapability) => OpenCapability;
 
   // How many waits for the end of a session are open.
@@ -59,6 +72,8 @@ interface StandInSession {
   readonly sessionKind: string;
   readonly deviceName: string;
   live: boolean;
+  lock: LockedBy;
+  lockNumber: number;
 }
 
 interface StandInState {
@@ -87,10 +102,21 @@ export function createSessionStandIn(): SessionStandIn {
 
   const refusals: (string | null)[] = [];
 
-  const waits = new Set<{ sessionID: string; closed: PromiseWithResolvers<'ended'> }>();
+  const waits = new Set<{
+    sessionID: string;
+    until: 'ended' | 'locked';
+    closed: PromiseWithResolvers<'ended' | 'locked'>;
+  }>();
+
+  // How each session closed that the waits were told of.
+  const told = new Map<string, 'ended' | 'locked'>();
+  const allowed = new Set<string>(['devices.read-lock by-user', 'devices.read-lock idle']);
 
   // The sessions that a check still finds live, and the next one doesn't.
   const leaving = new Set<string>();
+
+  // The same for a lock.
+  const locking = new Set<string>();
 
   const state: StandInState = {
     askedCount: 0,
@@ -116,12 +142,46 @@ export function createSessionStandIn(): SessionStandIn {
   const revoke = (sessionID: string) => {
     lapse(sessionID);
 
+    told.set(sessionID, 'ended');
+
     for (const wait of waits) {
       if (wait.sessionID === sessionID) {
         wait.closed.resolve('ended');
       }
     }
   };
+
+  const lockQuietly = (sessionID: string, by: 'by-user' | 'idle' = 'by-user') => {
+    const session = findSession(sessionID);
+
+    if (session !== undefined) {
+      session.lock = by;
+      session.lockNumber += by === 'by-user' ? 1 : 0;
+    }
+  };
+
+  const lock: SessionStandIn['lock'] = (sessionID, by) => {
+    lockQuietly(sessionID, by);
+
+    told.set(sessionID, 'locked');
+
+    for (const wait of waits) {
+      if (wait.sessionID === sessionID && wait.until === 'locked') {
+        wait.closed.resolve('locked');
+      }
+    }
+  };
+
+  const readLockOf = (session: StandInSession) => ({
+    isLocked: session.lock !== 'open',
+    lockNumber: session.lockNumber,
+    afterMinutes: null,
+    locksAtMs: null,
+    nowMs: 1000,
+  });
+
+  const canRunLocked: SessionStandIn['canRunLocked'] = (operation, by) =>
+    allowed.has(`${operation} ${by}`);
 
   const enrol = (input: unknown): unknown => {
     const fields = isRecord(input) ? input : {};
@@ -150,6 +210,8 @@ export function createSessionStandIn(): SessionStandIn {
       sessionKind,
       deviceName: String(fields['deviceName']),
       live: true,
+      lock: 'open',
+      lockNumber: 0,
     });
 
     return { kind: 'enrolled', ...session };
@@ -172,6 +234,22 @@ export function createSessionStandIn(): SessionStandIn {
         kind: 'denied',
         actionID: 'action-denied',
         reason: { text: 'The device that asked for this was signed out.', credits: [] },
+      };
+    }
+
+    const by = caller.kind === 'session' ? findSession(caller.sessionID)?.lock : 'open';
+
+    if (
+      by !== undefined &&
+      by !== 'open' &&
+      name !== 'devices.sign-out' &&
+      !canRunLocked(name, by)
+    ) {
+      return {
+        kind: 'denied',
+        actionID: 'action-locked',
+        reason: { text: 'The browser that asked for this is locked.', credits: [] },
+        canRetry: true,
       };
     }
 
@@ -205,14 +283,56 @@ export function createSessionStandIn(): SessionStandIn {
         sessionKind,
         deviceName: 'Laptop',
         live: true,
+        lock: 'open',
+        lockNumber: 0,
       });
 
       return signedIn;
     },
     revoke,
+    lock,
+    lockQuietly,
+    allowWhileLocked: (operation, by) => {
+      allowed.add(`${operation} ${by}`);
+    },
+    canRunLocked,
+    unlock: (request) => {
+      const session = findSession(request.sessionID);
+
+      if (session === undefined || session.lockNumber !== request.lockNumber) {
+        return Promise.resolve({
+          kind: 'refused',
+          why: 'newer-lock',
+          lock: {
+            isLocked: true,
+            lockNumber: session?.lockNumber ?? 0,
+            afterMinutes: null,
+            locksAtMs: null,
+            nowMs: 1000,
+          },
+        });
+      }
+
+      session.lock = 'open';
+      session.lockNumber += 1;
+
+      told.delete(request.sessionID);
+
+      return Promise.resolve({ kind: 'open', lock: readLockOf(session) });
+    },
+    findClose: (sessionID) => told.get(sessionID) ?? null,
+    recordInput: (sessionID, lockNumber) => {
+      const isCurrent = findSession(sessionID)?.lockNumber === lockNumber;
+      const recorded = isCurrent ? { locksAtMs: 61_000 } : null;
+
+      return Promise.resolve(recorded);
+    },
     lapse,
     revokeAfterNextCheck: (sessionID) => {
       leaving.add(sessionID);
+    },
+    lockAfterNextCheck: (sessionID) => {
+      locking.add(sessionID);
     },
     stop: () => {
       state.isStopped = true;
@@ -264,18 +384,27 @@ export function createSessionStandIn(): SessionStandIn {
         }
 
         if (token === READER_TOKEN) {
-          return { kind: 'live', sessionID: null, sessionKind: 'reader' };
+          return { kind: 'live', sessionID: null, sessionKind: 'reader', lock: 'open' };
         }
 
         const session = sessions.get(token);
 
         const checked: CheckedSession =
           session?.live === true
-            ? { kind: 'live', sessionID: session.sessionID, sessionKind: session.sessionKind }
+            ? {
+                kind: 'live',
+                sessionID: session.sessionID,
+                sessionKind: session.sessionKind,
+                lock: session.lock,
+              }
             : { kind: 'refused', sessionID: session?.sessionID ?? null };
 
         if (session !== undefined && leaving.delete(session.sessionID)) {
           revoke(session.sessionID);
+        }
+
+        if (session !== undefined && locking.delete(session.sessionID)) {
+          lock(session.sessionID);
         }
 
         await state.held;
@@ -292,6 +421,12 @@ export function createSessionStandIn(): SessionStandIn {
         return Promise.resolve(checked);
       },
       readDeviceName: (sessionID) => Promise.resolve(findSession(sessionID)?.deviceName ?? null),
+      readLock: (sessionID) => {
+        const session = findSession(sessionID);
+        const view = session?.live === true ? readLockOf(session) : null;
+
+        return Promise.resolve(view);
+      },
     },
     removePasskey: () => {
       state.hasPasskey = false;
@@ -369,11 +504,27 @@ export function createSessionStandIn(): SessionStandIn {
         throw new Error(state.waitFailure);
       }
 
-      if (findSession(request.sessionID)?.live !== true) {
-        return 'ended';
+      const session = findSession(request.sessionID);
+
+      const answer = (close: 'ended' | 'locked') => {
+        request.onClose?.(close);
+
+        return close;
+      };
+
+      if (session?.live !== true) {
+        return answer('ended');
       }
 
-      const wait = { sessionID: request.sessionID, closed: Promise.withResolvers<'ended'>() };
+      if (request.until === 'locked' && session.lock !== 'open') {
+        return answer('locked');
+      }
+
+      const wait = {
+        sessionID: request.sessionID,
+        until: request.until,
+        closed: Promise.withResolvers<'ended' | 'locked'>(),
+      };
 
       const onAbort = () => {
         wait.closed.reject(new Error('the wait was given up'));
@@ -383,7 +534,9 @@ export function createSessionStandIn(): SessionStandIn {
       request.signal.addEventListener('abort', onAbort, { once: true });
 
       try {
-        return await wait.closed.promise;
+        const close = await wait.closed.promise;
+
+        return answer(close);
       } finally {
         waits.delete(wait);
         request.signal.removeEventListener('abort', onAbort);

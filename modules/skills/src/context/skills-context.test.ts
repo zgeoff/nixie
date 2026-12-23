@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockListedSkill } from '../test-utils/build-mock-listed-skill.ts';
-import { buildCatalogMark } from './build-catalog-mark.ts';
+import { buildShownCatalog } from './build-shown-catalog.ts';
 import { skillsContext } from './skills-context.ts';
 
 function setupTest() {
@@ -18,11 +18,11 @@ function setupTest() {
   };
 }
 
-test('it gives the conversation the catalog with each skill as a source and one mark', async () => {
+test('it gives the conversation the catalog with each skill as a source and one shown item', async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -34,20 +34,20 @@ test('it gives the conversation the catalog with each skill as a source and one 
         { type: 'skills.skill', id: 'garden' },
         { type: 'skills.skill', id: 'orchard' },
       ],
-      marks: [buildCatalogMark(ctx.skills)],
+      shownItems: [buildShownCatalog(ctx.skills)],
     },
   ]);
 });
 
 test('it gives nothing while the model holds the current catalog beside an older one', async () => {
   const ctx = setupTest();
-  const older = buildCatalogMark([buildMockListedSkill({ name: 'garden', number: 1 })]);
+  const older = buildShownCatalog([buildMockListedSkill({ name: 'garden', number: 1 })]);
 
   const blocks = await ctx.catalog(
     {
       threadID: 'conversation',
       contextWindow: 50_000,
-      givenMarks: [older, buildCatalogMark(ctx.skills)],
+      givenItems: [older, buildShownCatalog(ctx.skills)],
     },
     new AbortController().signal,
   );
@@ -57,10 +57,10 @@ test('it gives nothing while the model holds the current catalog beside an older
 
 test('it gives the catalog again when the model holds only an older one', async () => {
   const ctx = setupTest();
-  const older = buildCatalogMark([buildMockListedSkill({ name: 'garden', number: 1 })]);
+  const older = buildShownCatalog([buildMockListedSkill({ name: 'garden', number: 1 })]);
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenMarks: [older] },
+    { threadID: 'conversation', contextWindow: 50_000, givenItems: [older] },
     new AbortController().signal,
   );
 
@@ -71,7 +71,7 @@ test("it gives a task's thread no catalog, as v1 gave a task without a skill lis
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'task-7', contextWindow: 50_000, givenMarks: [] },
+    { threadID: 'task-7', contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -82,7 +82,7 @@ test("it cuts the catalog at 2% of the model's context window", async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 4500, givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 4500, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -95,12 +95,12 @@ test("it fits the catalog to each query's window, so a model change takes effect
   const ctx = setupTest();
 
   await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 4500, givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 4500, givenItems: [] },
     new AbortController().signal,
   );
 

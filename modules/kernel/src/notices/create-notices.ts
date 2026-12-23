@@ -2,7 +2,7 @@ import { describeError } from '../act/describe-error.ts';
 import type { KernelContext, KernelParts, KernelWriteTx, Notices } from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { ActionID, LateNotice, Outbox, OutboxReceipt } from '../types.ts';
-import { NOTICE_GONE } from './notice-schemas.ts';
+import { NOTICE_GONE } from './constants.ts';
 import { pickNoticeRetryAt } from './pick-notice-retry-at.ts';
 import type { NoticesTables } from './types.ts';
 

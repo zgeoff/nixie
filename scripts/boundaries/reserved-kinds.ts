@@ -18,5 +18,6 @@ export const reservedKinds: Readonly<Record<string, PackageKind>> = {
   'modules/storage': 'core',
   'modules/threads': 'core',
   'modules/timers': 'core',
+  'modules/tool-surface': 'core',
   'modules/versions': 'core',
 };

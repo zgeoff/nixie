@@ -1,8 +1,8 @@
-import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
-import { ACTION_SETTLED, ACTION_SETTLED_CLEAR } from './constants.ts';
+import { ACTION_SETTLED } from './constants.ts';
+import { parseActionClear } from './parse-action-clear.ts';
 import { readActionResult } from './read-action-result.ts';
 import type { ActDeps } from './types.ts';
 
@@ -61,8 +61,7 @@ export async function readOnceReplay(
 
   // An operation that has gone can't say which of its fields are secret, so the event says it too.
   const isDigested =
-    settled !== null &&
-    parseStored(ACTION_SETTLED, ACTION_SETTLED_CLEAR, settled.clear).isDigested === true;
+    settled !== null && parseActionClear(ACTION_SETTLED, settled.clear).isDigested === true;
 
   // The log keeps only digests of a secret output, which would read as the real value.
   return result.kind === 'done' && (isDigested || secretFields.length > 0)

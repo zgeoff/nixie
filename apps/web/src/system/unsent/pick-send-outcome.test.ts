@@ -8,7 +8,7 @@ test('it retries a send that never reached nixie', () => {
   expect(pickSendOutcome(new TypeError('Failed to fetch'))).toStrictEqual({ status: 'unanswered' });
 });
 
-test.each(['STOPPED', 'INTERNAL_SERVER_ERROR', 'TOO_MANY_REQUESTS'])(
+test.each(['STOPPED', 'INTERNAL_SERVER_ERROR', 'TOO_MANY_REQUESTS', 'SESSION_LOCKED'])(
   'it retries a send that nixie answered with %s',
   (code) => {
     expect(pickSendOutcome(new ORPCError(code))).toStrictEqual({ status: 'unanswered' });

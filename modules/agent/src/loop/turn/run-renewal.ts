@@ -56,7 +56,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     await run.runtime.guests.giveUp(tx.wired, oldKey);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
-      clear: { reason, afterMessageID: anchor, sources },
+      clear: { reason, afterMessageID: anchor, sources, zone: run.runtime.timeZone },
       payload: {
         messages: items,
         ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),

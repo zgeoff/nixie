@@ -8,7 +8,13 @@ test.each([
   { name: 'null while nixie has made none', value: undefined, expected: null },
 ])('it picks $name', (row) => {
   const message = parseUnsentMessage(
-    JSON.stringify({ clientActionID: 'press-1', operation: 'conversation.post', text: 'Ferns.' }),
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Ferns.',
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+    }),
   );
 
   invariant(message !== null, 'the message parses');

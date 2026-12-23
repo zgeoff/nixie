@@ -4,16 +4,16 @@ import { collectCarriedContext } from './collect-carried-context.ts';
 
 export interface GivenContext {
   readonly given: readonly SubjectRef[];
-  readonly givenMarks: readonly string[];
+  readonly givenItems: readonly string[];
 }
 
-// The sources and marks of the context the model's next request carries, so a source sends again
+// The sources and shown items of the context the model's next request carries, so a source sends again
 // only what a compaction, a renewal or a forget took out.
 export function collectGivenSources(records: readonly LoopRecord[]): GivenContext {
   const carried = collectCarriedContext(records);
 
   return {
     given: carried.flatMap((record) => record.sources),
-    givenMarks: carried.flatMap((record) => record.marks),
+    givenItems: carried.flatMap((record) => record.shownItems),
   };
 }

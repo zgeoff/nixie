@@ -1,12 +1,12 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import { MEMORY_ITEM_TYPE, PINS_TOLD_MARK } from '../constants.ts';
+import { ALL_PINS_SHOWN, MEMORY_ITEM_TYPE } from '../constants.ts';
 import type { ToldPin } from '../inputs/context-input.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
 import type { MemorySubject, RecalledItem } from '../types.ts';
 import { formatItemCount } from './format-item-count.ts';
-import { toContextMark } from './to-context-mark.ts';
-import { toPinMark } from './to-pin-mark.ts';
-import { toUnreadPinMark } from './to-unread-pin-mark.ts';
+import { toShownMemory } from './to-shown-memory.ts';
+import { toShownPin } from './to-shown-pin.ts';
+import { toShownUnreadPin } from './to-shown-unread-pin.ts';
 
 export type ContextItems = Omit<ContextOutput, 'searchMode' | 'fallback'>;
 
@@ -14,7 +14,7 @@ export interface MemoryContextBlock {
   readonly title: string;
   readonly text: string;
   readonly sources: readonly SubjectRef[];
-  readonly marks: readonly string[];
+  readonly shownItems: readonly string[];
 
   // The type that the block takes in a transcript that it opens.
   readonly opensAs?: string;
@@ -31,7 +31,7 @@ export interface ContextView {
 
 // One block for the pinned items and one for the items that match the turn, each line naming the
 // item's short ID and version so the model can edit it. Each item is a source, so forgetting it
-// erases the transcript's copy, and each line's mark names the version it holds.
+// erases the transcript's copy, and each line's shown item names the version it holds.
 export function collectContextBlocks(
   output: ContextItems,
   view: ContextView,
@@ -50,14 +50,14 @@ export function collectContextBlocks(
             text: pins,
             ...(told === null ? { opensAs: 'pinned-memory' } : {}),
             sources: toSources(pinned),
-            marks: [
-              ...(told === null ? [PINS_TOLD_MARK] : []),
+            shownItems: [
+              ...(told === null ? [ALL_PINS_SHOWN] : []),
               ...pinned.flatMap((item) => [
-                toContextMark(item.itemID, item.version),
-                toPinMark(item.itemID, item.version),
+                toShownMemory(item.itemID, item.version),
+                toShownPin(item.itemID, item.version),
               ]),
-              ...output.unread.map((item) => toUnreadPinMark(item.itemID, item.version)),
-              ...output.unpinned.map((item) => toPinMark(item.itemID, 0)),
+              ...output.unread.map((item) => toShownUnreadPin(item.itemID, item.version)),
+              ...output.unpinned.map((item) => toShownPin(item.itemID, 0)),
             ],
           },
         ]),
@@ -68,7 +68,7 @@ export function collectContextBlocks(
             title: 'Memory that may bear on this turn',
             text: triggered.map((item) => formatLine(item, view)).join('\n'),
             sources: toSources(triggered),
-            marks: triggered.map((item) => toContextMark(item.itemID, item.version)),
+            shownItems: triggered.map((item) => toShownMemory(item.itemID, item.version)),
           },
         ]),
   ];

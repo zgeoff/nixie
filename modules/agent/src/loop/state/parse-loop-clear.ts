@@ -79,9 +79,12 @@ const FAILURE_KINDS = [
 ] as const satisfies readonly FailureKind[];
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
-const marks = z.array(z.string());
-const keptMarks = marks.nullish().transform((kept) => kept ?? []);
+const shownItems = z.array(z.string());
+
+// Absent in an event of a version that didn't record it.
+const zone = z.string().exactOptional();
 const turn = z.object({ turnID: z.string() });
+const zonedTurn = z.object({ turnID: z.string(), zone });
 const request = z.object({ turnID: z.string(), requestID: z.string() });
 const queuedWake = z.object({ key: z.string() });
 const cursor = z.object({ messageID: z.string() });
@@ -89,17 +92,23 @@ const cursor = z.object({ messageID: z.string() });
 const context = z.object({
   turnID: z.string(),
   sources: z.array(subjectRef),
-  marks: keptMarks,
+  shownItems,
+  zone,
 });
 
-const opened = z.object({ reason: z.enum(OPENING_REASONS), digest: z.string(), model: z.string() });
+const opened = z.object({
+  reason: z.enum(OPENING_REASONS),
+  digest: z.string(),
+  model: z.string(),
+  zone,
+});
 
 const requestStarted = z.object({
   turnID: z.string(),
   requestID: z.string(),
   purpose: z.enum(PURPOSES),
   cutBy: z.string().exactOptional(),
-  contextWindow: z.number().exactOptional(),
+  contextWindow: z.number(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -121,7 +130,7 @@ const toolUseEnded = z.object({
   toolUseID: z.string(),
   outcome: z.enum(TOOL_USE_OUTCOMES),
   sources: z.array(subjectRef).default([]),
-  marks: keptMarks,
+  shownItems: shownItems.default([]),
   private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),
@@ -145,16 +154,18 @@ const turnEnded = z.object({
 
 // A summary that an import wrote names no turn and no request.
 const compacted = z.object({
-  turnID: z.string().nullable().default(null),
-  requestID: z.string().nullable().default(null),
+  turnID: z.string().nullable(),
+  requestID: z.string().nullable(),
+  zone,
 });
 
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 
 const renewed = z.object({
   reason: z.enum(RENEWAL_REASONS),
-  afterMessageID: z.string().nullable().default(null),
+  afterMessageID: z.string().nullable(),
   sources: z.array(subjectRef),
+  zone,
 });
 
 const news = z.object({
@@ -162,22 +173,21 @@ const news = z.object({
   version: z.string(),
   persona: z.string(),
   outageToMs: z.number().nullable().default(null),
+  zone,
 });
 
 interface LoopEvent {
   readonly kind: string;
-  readonly atMs: number;
   readonly clear: unknown;
 }
 
-type WithoutBase<T> = T extends unknown ? Omit<T, keyof RecordBase> : never;
+type WithoutBase<T> = T extends unknown ? Omit<T, Exclude<keyof RecordBase, 'zone'>> : never;
 
 // What a transcript event keeps in the clear: a record, apart from its place in the log.
 export type LoopClear = WithoutBase<LoopRecord>;
 
-// The one reader of what each transcript event keeps in the clear, in every shape a kept store holds.
-// It throws UnreadableEventError for one that doesn't fit. An older message with no time of its own
-// takes its event's.
+// The one reader of what each transcript event keeps in the clear. It throws UnreadableEventError for
+// one that doesn't fit.
 export function parseLoopClear(event: LoopEvent): LoopClear {
   const clear = event.clear;
 
@@ -188,7 +198,10 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.cursor, (kind) => ({ kind: 'cursor', ...parseStored(kind, cursor, clear) }))
     .with(LOOP_KINDS.context, (kind) => ({ kind: 'context', ...parseStored(kind, context, clear) }))
     .with(LOOP_KINDS.opened, (kind) => ({ kind: 'opened', ...parseStored(kind, opened, clear) }))
-    .with(LOOP_KINDS.headsUp, (kind) => ({ kind: 'heads-up', ...parseStored(kind, turn, clear) }))
+    .with(LOOP_KINDS.headsUp, (kind) => ({
+      kind: 'heads-up',
+      ...parseStored(kind, zonedTurn, clear),
+    }))
     .with(LOOP_KINDS.requestStarted, (kind) => ({
       kind: 'request-started',
       ...parseStored(kind, requestStarted, clear),
@@ -229,7 +242,7 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.news, (kind) => ({ kind: 'news', ...parseStored(kind, news, clear) }))
     .with(LOOP_KINDS.taskState, (kind) => ({
       kind: 'task-state',
-      ...parseStored(kind, turn, clear),
+      ...parseStored(kind, zonedTurn, clear),
     }))
     .otherwise((kind) => {
       throw new Error(`${kind} is not a transcript event kind`);
@@ -243,19 +256,21 @@ const wakeInput = z.object({
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
+  zone,
 });
 
 const messageInput = z.object({
   turnID: z.string(),
   messageID: z.string(),
   source: subjectRef,
-  sentAtMs: z.number().optional(),
+  sentAtMs: z.number(),
   shortID: z.string().exactOptional(),
   messageType: z.string().exactOptional(),
   sinceTurnMs: z.number().exactOptional(),
   sinceOwnerMs: z.number().exactOptional(),
   scopeID: z.string().exactOptional(),
-  marks: marks.exactOptional(),
+  shownItems: shownItems.exactOptional(),
+  zone,
 });
 
 function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear {
@@ -263,7 +278,5 @@ function parseInput(kind: typeof LOOP_KINDS.input, event: LoopEvent): LoopClear 
     return { kind: 'input', wake: true, ...parseStored(kind, wakeInput, event.clear) };
   }
 
-  const { sentAtMs = event.atMs, ...input } = parseStored(kind, messageInput, event.clear);
-
-  return { kind: 'input', wake: false, ...input, sentAtMs };
+  return { kind: 'input', wake: false, ...parseStored(kind, messageInput, event.clear) };
 }

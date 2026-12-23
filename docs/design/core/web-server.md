@@ -165,7 +165,7 @@ session.current({}); // → { sessionID, sessionKind, deviceName, actor, lock }
 // …with a null deviceName when nixie can't read it
 session.signOut({}); // → { ended: ['laptop', 'kitchen screen'] }, as devices.sign-out answers
 session.askTap({ purpose }); // also { kind: 'unlock', lockNumber } and { kind: 'add-passkey' }
-session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why }
+session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why, lock? }
 session.beginPasskey({ by, endsOthers }); // → Begun, from devices
 session.finishPasskey({ clientActionID, response, label, lockCopy }); // → Added, from devices
 session.recordInput({ lockNumber }); // → { locksAtMs } or null

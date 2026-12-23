@@ -6,14 +6,17 @@ import { z } from 'zod';
 import { transportImplementer } from '../transport-implementer.ts';
 import type { HTTPTransportOptions, SessionPort, SignIn } from '../types.ts';
 import { pickEnrolment } from './pick-enrolment.ts';
-import { readHasEnded } from './read-has-ended.ts';
+import { readClose } from './read-close.ts';
+import { requireFirstKind } from './require-first-kind.ts';
+import { requireLockableSession } from './require-lockable-session.ts';
 import { requireSession } from './require-session.ts';
 import { toSessionCaller } from './to-session-caller.ts';
 
 const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
 
-// Sign-in and sign-out. Each runs as an action, on the caller before sign-in and on the session that
-// signs out, and only the token and the cookie are the transport's own part.
+// Sign-in, sign-out and the lock. The first two each run as an action, on the caller before sign-in and
+// on the session that signs out, and only the token and the cookie are the transport's own part. The
+// devices service judges an unlock and an input.
 export function createSessionProcedures(ports: HTTPTransportOptions) {
   return {
     enrol: transportImplementer.session.enrol.handler(async (options) => {
@@ -62,24 +65,54 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
     }),
 
     current: transportImplementer.session.current.handler(async (options) => {
-      const session = requireSession(options.context.signIn, options.errors);
+      const session = requireLockableSession(options.context.signIn, options.errors);
       const kind = ports.signedIn.sessionKinds.find((item) => item.name === session.sessionKind);
 
       if (kind === undefined) {
         throw new Error(`no kind of session is named ${session.sessionKind}`);
       }
 
+      const deviceName = await ports.signedIn.sessions.readDeviceName(session.sessionID);
+
+      // after the name, which a browser that locked meanwhile doesn't get
+      const lock = await ports.signedIn.sessions.readLock(session.sessionID);
+
+      if (lock === null) {
+        throw options.errors.UNAUTHORIZED();
+      }
+
       return {
         sessionID: session.sessionID,
         sessionKind: session.sessionKind,
-        deviceName: await ports.signedIn.sessions.readDeviceName(session.sessionID),
+        deviceName: lock.isLocked ? null : deviceName,
         actor: { id: kind.actor.id, label: kind.actor.label },
+        lock,
       };
+    }),
+
+    unlock: transportImplementer.session.unlock.handler((options) => {
+      const session = requireFirstKind(
+        ports.signedIn,
+        requireLockableSession(options.context.signIn, options.errors),
+        options.errors,
+      );
+
+      return ports.signedIn.unlock({ ...options.input, sessionID: session.sessionID });
+    }),
+
+    recordInput: transportImplementer.session.recordInput.handler((options) => {
+      const session = requireFirstKind(
+        ports.signedIn,
+        requireSession(options.context.signIn, options.errors),
+        options.errors,
+      );
+
+      return ports.signedIn.recordInput(session.sessionID, options.input.lockNumber);
     }),
 
     signOut: transportImplementer.session.signOut.handler(async (options) => {
       const errors = options.errors;
-      const session = requireSession(options.context.signIn, errors);
+      const session = requireLockableSession(options.context.signIn, errors);
       const capability = ports.openCapability(toSessionCaller(session));
 
       const result = await capability.actByName('devices.sign-out', {});
@@ -89,10 +122,12 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
       }
 
       if (result.kind !== 'done') {
-        const hasEnded = await readHasEnded(ports.signedIn, session);
+        const close = await readClose(ports.signedIn, session, () => true);
 
         // Another device signed this one out first.
-        throw hasEnded ? errors.UNAUTHORIZED() : new Error(`devices.sign-out ended ${result.kind}`);
+        throw close === 'signed-out'
+          ? errors.UNAUTHORIZED()
+          : new Error(`devices.sign-out ended ${result.kind}`);
       }
 
       if (session.tokenSource === 'cookie') {
@@ -106,6 +141,7 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
 
 interface EnrolErrors {
   readonly FORBIDDEN: () => Error;
+  readonly SESSION_LOCKED: () => Error;
   readonly STOPPED: () => Error;
 }
 
@@ -117,6 +153,11 @@ function refuseOtherKind(signIn: SignIn, signedIn: SessionPort, errors: EnrolErr
     .with({ kind: 'signed-in' }, (current) => {
       if (current.session.sessionKind !== signedIn.sessionKinds[0].name) {
         throw errors.FORBIDDEN();
+      }
+
+      // Its cover offers to sign out first.
+      if (current.session.lock !== 'open') {
+        throw errors.SESSION_LOCKED();
       }
     })
     .with({ kind: 'reader' }, () => {

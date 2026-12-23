@@ -24,6 +24,15 @@ test.each([
   expect(isSamePurpose(asked, row.given)).toBe(row.isSame);
 });
 
+test.each([
+  { given: 3, isSame: true },
+  { given: 4, isSame: false },
+])('it answers $isSame when a tap for lock 3 comes for lock $given', (row) => {
+  const given = { kind: 'unlock', lockNumber: row.given } as const;
+
+  expect(isSamePurpose({ kind: 'unlock', lockNumber: 3 }, given)).toBe(row.isSame);
+});
+
 test('it takes a tap for a new passkey for one', () => {
   expect(isSamePurpose({ kind: 'add-passkey' }, { kind: 'add-passkey' })).toBeTrue();
 });

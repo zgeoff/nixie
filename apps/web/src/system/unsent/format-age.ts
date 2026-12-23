@@ -1,9 +1,5 @@
 // How long ago you wrote a message, in the largest whole unit.
-export function formatAge(writtenAtMs: number | null, nowMs: number): string {
-  if (writtenAtMs === null) {
-    return 'written earlier';
-  }
-
+export function formatAge(writtenAtMs: number, nowMs: number): string {
   const minutes = Math.max(Math.floor((nowMs - writtenAtMs) / 60_000), 0);
 
   if (minutes < 60) {

@@ -6,6 +6,7 @@ export const DEVICE_MIGRATIONS: readonly Migration[] = [
   { name: 'create-sessions', up: createDeviceTables },
   { name: 'add-session-kinds', up: addSessionKinds },
   { name: 'add-passkeys', up: addPasskeys },
+  { name: 'add-locks', up: addLocks },
 ];
 
 async function createDeviceTables(db: Kysely<unknown>): Promise<void> {
@@ -80,5 +81,24 @@ async function addPasskeys(db: Kysely<unknown>): Promise<void> {
     .addColumn('ended_at_ms', 'integer')
     .addColumn('ended_by', 'text')
     .modifyEnd(sql`strict`)
+    .execute();
+}
+
+async function addLocks(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .alterTable('devices_sessions')
+    .addColumn('lock_number', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema.alterTable('devices_sessions').addColumn('locked_at_ms', 'integer').execute();
+
+  await db.schema
+    .alterTable('devices_sessions')
+    .addColumn('auto_lock_minutes', 'integer')
+    .execute();
+
+  await db.schema
+    .alterTable('devices_sessions')
+    .addColumn('last_input_at_ms', 'integer', (column) => column.notNull().defaultTo(0))
     .execute();
 }

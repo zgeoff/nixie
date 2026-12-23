@@ -1,6 +1,5 @@
 import { UNKNOWN_RESULT_TEXT } from '../constants.ts';
 import { buildToolUse } from './build-tool-use.ts';
-import { getUseKey } from './get-use-key.ts';
 import type { Step } from './pick-step.ts';
 import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
@@ -30,7 +29,7 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
   }
 
   const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-  const found = await run.thread.step.readKeyed(getUseKey(run.records, ref.id), use);
+  const found = await run.thread.step.readKeyed(use);
 
   return found === null
     ? runSkippedToolUse(run, turnID, ref, cut.stop)

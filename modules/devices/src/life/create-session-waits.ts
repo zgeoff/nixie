@@ -1,16 +1,36 @@
-// How a wait closed: its session ended, its caller gave up, or nixie stopped.
-type WaitClose = 'ended' | 'aborted' | 'stopped';
+import type { SessionRow } from '../types.ts';
 
-interface SessionWait {
-  readonly closed: Promise<WaitClose>;
+// How a wait closed: its session ended or was locked, its caller gave up, or nixie stopped.
+type WaitClose = 'ended' | 'locked' | 'aborted' | 'stopped';
+
+export interface SessionWait {
+  // Resolves at the next close, or once the session has another time to lock itself at. Each call
+  // takes the place of the last one.
+  readonly waitForChange: () => Promise<undefined>;
+  readonly readClose: () => WaitClose | null;
+
+  // Keeps how the session was last read, so a lock that falls with the time shows at once.
+  readonly keep: (session: SessionRow) => void;
 
   // Ends the wait, whatever came of it.
   readonly leave: () => void;
 }
 
+type WaitUntil = 'ended' | 'locked';
+
 export interface SessionWaits {
-  readonly start: (sessionID: string, signal: AbortSignal) => SessionWait;
+  readonly start: (sessionID: string, until: WaitUntil, signal: AbortSignal) => SessionWait;
   readonly end: (sessionID: string) => void;
+
+  // Closes each wait that a lock ends.
+  readonly lock: (sessionID: string) => void;
+  readonly change: (sessionID: string) => void;
+
+  // How a session that something waits on until its lock has closed, or null while it is open.
+  readonly findClose: (
+    sessionID: string,
+    isLocked: (session: SessionRow) => boolean,
+  ) => 'ended' | 'locked' | null;
 
   // Closes every wait still open.
   readonly stop: () => void;
@@ -18,19 +38,34 @@ export interface SessionWaits {
 
 interface Waiting {
   readonly sessionID: string;
-  readonly closed: PromiseWithResolvers<WaitClose>;
+  readonly until: WaitUntil;
+  close: WaitClose | null;
+  session: SessionRow | null;
+  changed: PromiseWithResolvers<undefined>;
 }
 
-// Who waits for the end of each session. It lives in memory, since a restart ends every wait.
+// Who waits for the end or the lock of each session. It lives in memory, since a restart ends every wait.
 export function createSessionWaits(): SessionWaits {
   const waiting = new Set<Waiting>();
 
+  const closeEntry = (entry: Waiting, close: WaitClose): void => {
+    entry.close ??= close;
+
+    entry.changed.resolve(undefined);
+  };
+
   return {
-    start: (sessionID, signal) => {
-      const entry: Waiting = { sessionID, closed: Promise.withResolvers<WaitClose>() };
+    start: (sessionID, until, signal) => {
+      const entry: Waiting = {
+        sessionID,
+        until,
+        close: null,
+        session: null,
+        changed: Promise.withResolvers<undefined>(),
+      };
 
       const onAbort = () => {
-        entry.closed.resolve('aborted');
+        closeEntry(entry, 'aborted');
       };
 
       waiting.add(entry);
@@ -42,7 +77,16 @@ export function createSessionWaits(): SessionWaits {
       signal.addEventListener('abort', onAbort, { once: true });
 
       return {
-        closed: entry.closed.promise,
+        waitForChange: () => {
+          // A new one each time, because a promise keeps everything that ever waited on it.
+          entry.changed = Promise.withResolvers<undefined>();
+
+          return entry.changed.promise;
+        },
+        readClose: () => entry.close,
+        keep: (session) => {
+          entry.session = session;
+        },
         leave: () => {
           waiting.delete(entry);
           signal.removeEventListener('abort', onAbort);
@@ -52,13 +96,44 @@ export function createSessionWaits(): SessionWaits {
     end: (sessionID) => {
       for (const entry of waiting) {
         if (entry.sessionID === sessionID) {
-          entry.closed.resolve('ended');
+          closeEntry(entry, 'ended');
         }
       }
     },
+    lock: (sessionID) => {
+      for (const entry of waiting) {
+        if (entry.sessionID === sessionID && entry.until === 'locked') {
+          closeEntry(entry, 'locked');
+        }
+      }
+    },
+    change: (sessionID) => {
+      for (const entry of waiting) {
+        if (entry.sessionID === sessionID) {
+          entry.session = null;
+
+          entry.changed.resolve(undefined);
+        }
+      }
+    },
+    findClose: (sessionID, isLocked) => {
+      for (const entry of waiting) {
+        if (entry.sessionID === sessionID && entry.until === 'locked') {
+          if (entry.close === 'ended' || entry.close === 'locked') {
+            return entry.close;
+          }
+
+          if (entry.session !== null && isLocked(entry.session)) {
+            return 'locked';
+          }
+        }
+      }
+
+      return null;
+    },
     stop: () => {
       for (const entry of waiting) {
-        entry.closed.resolve('stopped');
+        closeEntry(entry, 'stopped');
       }
     },
   };

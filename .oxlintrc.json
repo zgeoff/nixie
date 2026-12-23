@@ -62,7 +62,7 @@
           "module": ["modules/**"],
           // the packages that scripts/boundaries/reserved-kinds.ts names as core
           "core": [
-            "modules/{agent,devices,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,versions}{,/**}"
+            "modules/{agent,devices,events,files,http-surface,kernel,sandboxes,search,secrets,settings,storage,threads,timers,tool-surface,versions}{,/**}"
           ],
           "storage": ["modules/storage{,/**}"],
           "events": ["modules/events{,/**}"],
@@ -72,6 +72,7 @@
           ],
           "threads": ["modules/threads{,/**}"],
           "agent": ["modules/agent{,/**}"],
+          "tool-surface": ["modules/tool-surface{,/**}"],
           "search": ["modules/search{,/**}"],
           "timers": ["modules/timers{,/**}"],
           "adapter": ["adapters/**"],
@@ -178,6 +179,13 @@
             "allow": ["kernel", "events", "storage", "threads", "lib"],
             "allowWithin": "*/*",
             "reason": "the agent runs a model on each thread, so threads is the one service it uses"
+          },
+          {
+            "name": "tool-surface",
+            "from": ["tool-surface"],
+            "allow": ["kernel", "threads", "agent", "lib"],
+            "allowWithin": "*/*",
+            "reason": "the tool surface words the agent's tools and messages, and the distribution passes in every other service's words"
           },
           {
             "name": "adapter",
@@ -381,13 +389,6 @@
               {
                 "movedBy": "8d",
                 "files": ["apps/nixie/src/model-guest/pick-model-settings.ts"]
-              },
-              {
-                "movedBy": "9a",
-                "files": [
-                  "apps/nixie/src/tools/render/render-outside-text.ts",
-                  "apps/nixie/src/tools/resolve-tool-outcome.ts"
-                ]
               },
               {
                 "movedBy": "the end of the core",

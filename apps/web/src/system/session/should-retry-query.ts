@@ -6,7 +6,7 @@ import { pickSessionFailure } from './pick-session-failure.ts';
 const waitingTries = 20;
 
 // Whether a read tries again after a failure. A stopping or restarting nixie gets many tries, a
-// refused session none, and a fault one more. An answered action ends the same way each time, and
+// refused session or a locked browser none, and a fault one more. An answered action ends the same way each time, and
 // a read that ended as a send would send again, so neither retries.
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (error instanceof ActionFailureError || error instanceof SendEndingError) {
@@ -14,7 +14,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
   }
 
   return match(pickSessionFailure(error))
-    .with('signed-out', () => false)
+    .with('signed-out', 'locked', () => false)
     .with('stopped', 'unreachable', () => failureCount < waitingTries)
     .with('failed', () => failureCount < 1)
     .exhaustive();

@@ -5,6 +5,7 @@ export type {
   AgentOptions,
   AgentService,
   AgentSurface,
+  AssistantTools,
   ChosenModel,
   MessageReader,
   ModelReply,
@@ -13,7 +14,30 @@ export type {
   ModelThreadsOptions,
   ModelTurnEnd,
   SurfaceHost,
+  ToolListOptions,
 } from './loop/service/types.ts';
+
+export { actOnce } from './act-once.ts';
+export { createModelWords } from './words/create-model-words.ts';
+export type { ModelWordsOptions } from './words/create-model-words.ts';
+export { renderOutsideFields } from './words/render/render-outside-fields.ts';
+export { renderOutsideText } from './words/render/render-outside-text.ts';
+export { buildReplacedValue } from './words/translate/build-replaced-value.ts';
+export { UnwordableError } from './words/unwordable-error.ts';
+
+export type {
+  DamagedFile,
+  ModelWords,
+  OutsideWords,
+  SchemaNode,
+  ShownOutput,
+  ThreadFiles,
+  ThreadFileInfo,
+  TranslatedInput,
+  ValuePath,
+  WordsPlace,
+  WordsReader,
+} from './words/types.ts';
 
 export type { Outage } from './loop/turn/types.ts';
 export { formatClockText } from './loop/time/format-clock-text.ts';

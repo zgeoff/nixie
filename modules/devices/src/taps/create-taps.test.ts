@@ -93,6 +93,18 @@ test('it gives the presence of the passkey that tapped, and records its use', as
   });
 });
 
+test('it ties a tap to the lock it was asked under, and not to the one that stands when it comes', async () => {
+  const ctx = await setupTest();
+  const evidence = await ctx.answer();
+
+  await ctx.call('devices.lock', {}, ctx.laptop);
+  await ctx.unlock(ctx.laptop, ctx.passkey.authenticator, 1);
+
+  const tap = await ctx.verify(evidence);
+
+  expect(tap).toMatchObject({ presence: { evidence: { lockNumber: 0 } } });
+});
+
 test('it takes one try for each tap it asked for, passed or failed', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask(ctx.laptop, ctx.sow);
@@ -312,4 +324,42 @@ test('it ends the window with its browser and with a restart', async () => {
     signedOut: null,
     restarted: null,
   });
+});
+
+test('it ends the window with an idle lock that nobody noticed, and an unlock opens none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.call('devices.set-auto-lock', { afterMinutes: 1 }, ctx.laptop);
+  await ctx.tapAndDo();
+
+  const open = await ctx.readWindow();
+
+  ctx.clock.advance(60_000);
+
+  const locked = await ctx.readWindow();
+
+  await ctx.unlock(ctx.laptop, ctx.passkey.authenticator, 1);
+
+  const unlocked = await ctx.readWindow();
+
+  expect({ wasOpen: open !== null, locked, unlocked }).toStrictEqual({
+    wasOpen: true,
+    locked: null,
+    unlocked: null,
+  });
+});
+
+test('it opens no window for the tap that set when the browser locks itself', async () => {
+  const ctx = await setupTest();
+  const evidence = await ctx.answer();
+  const tap = await ctx.verify(evidence);
+
+  invariant(tap.kind === 'tapped', 'the passkey answers');
+
+  await ctx.call('devices.set-auto-lock', { afterMinutes: 10 }, ctx.laptop);
+  await tap.settle(true);
+
+  const result = await ctx.readWindow();
+
+  expect(result).toBeNull();
 });
