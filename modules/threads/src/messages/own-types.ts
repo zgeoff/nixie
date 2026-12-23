@@ -1,6 +1,7 @@
 import { field } from '@heynixie/kernel';
 import type { ActionResult } from '@heynixie/kernel';
 import { z } from 'zod';
+import { WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { PastedSpan } from '../types.ts';
 import { createMessageType } from './create-message-type.ts';
 
@@ -61,4 +62,20 @@ export const wakeLimitReached = createMessageType({
   value: z.object({ from: z.string(), to: z.string(), times: z.int() }),
 });
 
-export const OWN_TYPES = { text, lateResult, runStopped, wakeLimitReached } as const;
+// A wait of the thread can no longer fire, and why. It stays, and goes on by itself when what broke it
+// is mended.
+export const waitBroken = createMessageType({
+  value: z.object({
+    waitID: field.id(WAIT_SUBJECT_TYPE),
+    on: z.string(),
+    reason: z.enum(['match', 'source-gone', 'refused', 'missed']),
+  }),
+});
+
+export const OWN_TYPES = {
+  text,
+  lateResult,
+  runStopped,
+  wakeLimitReached,
+  'wait-broken': waitBroken,
+} as const;

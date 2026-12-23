@@ -20,12 +20,15 @@ async function setupTest() {
           kind: 'threads.wait-set',
           subject: { type: 'threads.wait', id: waitID },
           clear: {
+            owner: 'waiter',
             feature: 'chores',
             key: 'water',
+            threadID: null,
             on: 'clock.daily',
             kind: 'chores',
             operations: null,
             ceiling: null,
+            onlyUses: [],
             cause: [],
             sinceMs: 1_800_000_000_000,
             untilMs,
@@ -43,6 +46,39 @@ async function setupTest() {
           clear: { keyDigest: 'digest-1', threadID: 'chores/water', wakeAtMs: null, refused },
         },
         1_800_000_000_300,
+      ),
+    setForThread: (waitID: string) =>
+      projection.append(
+        {
+          kind: 'threads.wait-set',
+          subject: { type: 'threads.wait', id: waitID },
+          clear: {
+            owner: 'asker',
+            feature: 'post',
+            key: 'sent-1',
+            threadID: 'chores/water',
+            on: 'post.arrived',
+            kind: 'chores',
+            operations: null,
+            ceiling: null,
+            onlyUses: [{ type: 'post.box', in: ['red'] }],
+            cause: [{ type: 'threads.thread', id: 'chores/water' }],
+            sinceMs: 1_800_000_000_000,
+            untilMs: null,
+            windowMs: 0,
+          },
+          payload: { match: { sender: 'wren' } },
+        },
+        1_800_000_000_000,
+      ),
+    setUntil: (waitID: string, untilMs: number) =>
+      projection.append(
+        {
+          kind: 'threads.wait-until-set',
+          subject: { type: 'threads.wait', id: waitID },
+          clear: { untilMs },
+        },
+        1_800_000_000_100,
       ),
     end: (waitID: string) =>
       projection.append(
@@ -65,13 +101,16 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
     wait_id: 'wait-1',
     event_id: second.eventID,
     set_seq: second.seq,
+    owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
+    thread_id: null,
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
     ceiling_kind: null,
     ceiling_withheld: '[]',
+    only_uses: '[]',
     cause: '[]',
     since_ms: 1_800_000_000_000,
     until_ms: 1_800_000_002_000,
@@ -98,13 +137,16 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
     wait_id: 'wait-1',
     event_id: second.eventID,
     set_seq: second.seq,
+    owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
+    thread_id: null,
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
     ceiling_kind: null,
     ceiling_withheld: '[]',
+    only_uses: '[]',
     cause: '[]',
     since_ms: 1_800_000_000_000,
     until_ms: 1_800_000_002_000,
@@ -134,13 +176,16 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
     wait_id: 'wait-2',
     event_id: next.eventID,
     set_seq: next.seq,
+    owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
+    thread_id: null,
     trigger_name: 'clock.daily',
     kind: 'chores',
     operations: null,
     ceiling_kind: null,
     ceiling_withheld: '[]',
+    only_uses: '[]',
     cause: '[]',
     since_ms: 1_800_000_000_000,
     until_ms: 1_800_000_002_000,
@@ -168,13 +213,16 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
       wait_id: 'wait-1',
       event_id: set.eventID,
       set_seq: set.seq,
+      owner: 'waiter' as const,
       feature: 'chores',
       key: 'water',
+      thread_id: null,
       trigger_name: 'clock.daily',
       kind: 'chores',
       operations: null,
       ceiling_kind: null,
       ceiling_withheld: '[]',
+      only_uses: '[]',
       cause: '[]',
       since_ms: 1_800_000_000_000,
       until_ms: 1_800_000_001_000,
@@ -190,3 +238,38 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
     expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
   },
 );
+
+test('it keeps a wait of a thread with the end it got later, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.setForThread('wait-1');
+
+  await ctx.setUntil('wait-1', 1_800_000_009_000);
+
+  const kept = {
+    wait_id: 'wait-1',
+    event_id: set.eventID,
+    set_seq: set.seq,
+    owner: 'asker' as const,
+    feature: 'post',
+    key: 'sent-1',
+    thread_id: 'chores/water',
+    trigger_name: 'post.arrived',
+    kind: 'chores',
+    operations: null,
+    ceiling_kind: null,
+    ceiling_withheld: '[]',
+    only_uses: '[{"type":"post.box","in":["red"]}]',
+    cause: '[{"type":"threads.thread","id":"chores/water"}]',
+    since_ms: 1_800_000_000_000,
+    until_ms: 1_800_000_009_000,
+    window_ms: 0,
+    last_wake_at_ms: null,
+    gone_since_ms: null,
+    broken: null,
+    is_forgotten: 0 as const,
+  };
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+});

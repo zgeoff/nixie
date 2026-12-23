@@ -1,6 +1,15 @@
 export { findMessageType } from './messages/find-message-type.ts';
-export { lateResult, runStopped, text, wakeLimitReached } from './messages/own-types.ts';
-export type { ThreadsOptions, ThreadsService } from './service/create-threads-service.ts';
+
+export {
+  lateResult,
+  runStopped,
+  text,
+  waitBroken,
+  wakeLimitReached,
+} from './messages/own-types.ts';
+
+export type { ThreadsOptions, ThreadsService } from './service/types.ts';
+export type { WaitDefaults, WordRecent } from './triggers/types.ts';
 export { StepOverError } from './steps/step-over-error.ts';
 export { threads } from './threads.ts';
 export type * from './types.ts';

@@ -24,6 +24,12 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly contextWindow?: number;
   readonly slots?: number;
   readonly idleWake?: IdleWake;
+
+  // What goes on of the garden's threads while nixie is held. Left out, nothing does.
+  readonly runsWhileHeld?: true | 'user';
+
+  // Whether the garden has the operation that orders seeds from outside nixie.
+  readonly hasOrdering?: boolean;
   readonly readContext?: () => readonly ContextSource[];
   readonly onRequestEnded?: (end: ModelRequestEnd) => RequestVerdict;
 

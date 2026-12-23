@@ -3,7 +3,7 @@ import { defineFeature, field } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { threads } from '../threads.ts';
-import type { ThreadsOptions } from './create-threads-service.ts';
+import type { ThreadsOptions } from './types.ts';
 
 function setupTest() {
   return {

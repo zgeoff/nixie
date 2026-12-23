@@ -248,13 +248,19 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### The job
 
-- It works in this order: keys, floor, data, floor, thin out the data while removing the older keys
-  and checking that they went, receipt. Nothing older goes before the last read of the floor passes,
-  so a withdrawn set removes only its own two snapshots and leaves no receipt.
+- It works in this order: keys, floor, data, floor, take the `unfinished` tag off the data, thin out
+  the data while removing the older keys and checking that they went, receipt. Nothing older goes
+  before the last read of the floor passes, so a withdrawn set removes only its own two snapshots
+  and leaves no receipt.
+- Each data snapshot carries the tag `unfinished` until the last read of the floor passes. A job
+  that fails or is killed can leave a tagged snapshot behind. No fetch takes that snapshot, by
+  default or by name. Once the floor passes for a later set, the job removes the snapshot before it
+  thins out the data.
 - The job refuses with `no-folder` when the files folder isn't there, because a missing mount looks
   the same as a nixie with no files. nixie makes the folder when it starts.
-- It makes no key repository while the data repository holds backups. Otherwise a mistyped address
-  would get new keys, and the old ones would stay with nobody told.
+- It writes no first keys while the data repository holds a finished backup. Otherwise a mistyped
+  address would get new keys, and the old ones would stay with nobody told. Unfinished data doesn't
+  count, because withdrawing the first set can leave some at the right address with no keys.
 - When the data fails after the keys were written, the job still removes the older keys, once the
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the

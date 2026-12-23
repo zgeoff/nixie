@@ -6,11 +6,15 @@ import { parseLogLines } from '@heynixie/logger';
 import { HostSilentError } from '@heynixie/sandbox';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
+import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { startMemoryJourney } from './start-memory-journey.ts';
+import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import { writeInstalledStore } from './write-installed-store.ts';
@@ -37,6 +41,16 @@ async function setupTest() {
 
   return {
     writeModel,
+
+    // the last message as you read it, or null for none or one that is gone
+    readLast: async (journey: MemoryJourney) => {
+      const read = await journey.you.act('conversation.read', {});
+
+      const last = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+      return last?.state === 'present' ? last.text : null;
+    },
+    startInMemory: (model: JourneyModel) => startMemoryJourney(store, { model, clock }),
 
     // A model whose sandbox host answers until the test silences it.
     writeModelOnSilentHost: async (turns: readonly JourneyTurn[]) => {
@@ -168,6 +182,42 @@ async function setupTest() {
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
       return read.value.map((record) => record.kind).filter((kind) => kind.startsWith('request-'));
+    },
+
+    // Backs up the store of a nixie that has stopped, and restores that backup over it.
+    restoreStore: async () => {
+      const paths = { dataPath: store.dataPath, filesDir: null, rootKeyPath: null };
+      const saved = join(folder, 'saved');
+
+      const opened = await openSqliteStore(store.dataPath, { log: () => {} });
+
+      invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
+
+      try {
+        const written = await writeBackup(opened.store, {
+          ...paths,
+          clock,
+          ids: systemIDs,
+          folder: saved,
+        });
+
+        invariant(written.kind === 'written', `the backup ended ${written.kind}`);
+      } finally {
+        await opened.store.close();
+      }
+
+      const restored = await restoreBackup({
+        ...paths,
+        clock,
+        ids: systemIDs,
+        from: saved,
+        backupDir: null,
+        isConfirmed: true,
+        warn: () => {},
+        log: () => {},
+      });
+
+      invariant(restored.kind === 'restored', `the restore ended ${restored.kind}`);
     },
 
     // The clock every nixie in the test reads, pinned so the dates are the same on every run.
@@ -342,37 +392,32 @@ test('it brings a pinned memory into the model request after a restart, and leav
     }),
   ]);
 
-  const first = await ctx.start(0, { model });
-  const laptop = await first.enrol('Laptop');
+  const first = await ctx.startInMemory(model);
 
-  const readLast = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
+  await first.you.act('conversation.post', { text: 'Remember where my bees are.' });
 
-    const last = read.kind === 'done' ? read.value.at(-1) : undefined;
-
-    return last?.state === 'present' ? last.text : null;
-  };
-
-  await first
-    .client(laptop.token)
-    .act('conversation.post', { text: 'Remember where my bees are.' });
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
 
   await waitFor(async () => {
-    const last = await readLast(first);
+    const last = await ctx.readLast(first);
 
     expect(last).toBe('Noted.');
   });
 
-  await first.stop();
+  const second = await first.restart();
 
-  const second = await ctx.start(first.port, { model });
-
-  const you = second.client(laptop.token);
+  const you = second.you;
 
   await you.act('conversation.post', { text: 'Where are my bees?' });
 
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(3);
+  });
+
   await waitFor(async () => {
-    const last = await readLast(second);
+    const last = await ctx.readLast(second);
 
     expect(last).toBe('Your bees are at the mark.');
   });
@@ -386,8 +431,12 @@ test('it brings a pinned memory into the model request after a restart, and leav
   await you.act('memory.forget', { item: item.itemID, version: item.version });
   await you.act('conversation.post', { text: 'And now, where are my bees?' });
 
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(4);
+  });
+
   await waitFor(async () => {
-    const last = await readLast(second);
+    const last = await ctx.readLast(second);
 
     expect(last).toBe('I hold nothing about your bees.');
   });
@@ -937,5 +986,53 @@ test('it begins no model request while one of your rules denies models.step, and
     refused: [{ work: 'models.step', origin: String(model.env['NIXIE_MODEL_BASE_URL']) }],
     requests: [],
     sent: [],
+  });
+});
+
+test('it answers you in the conversation while a restored store waits for you to resume', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const first = await ctx.start(0, { model });
+
+  await first.stop();
+  await ctx.restoreStore();
+
+  const second = await ctx.start(0, { model });
+  const laptop = await second.enrol('Laptop');
+
+  const you = second.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'When do I sow the peas?' });
+
+  await waitFor(
+    () => {
+      expect(model.requests).toHaveLength(1);
+    },
+    { timeoutMs: 1500, label: 'the model request of the conversation' },
+  );
+
+  const texts = await waitFor(async () => {
+    const read = await you.act('conversation.read', {});
+
+    const messages = read.kind === 'done' ? read.value : [];
+
+    expect(messages).toHaveLength(2);
+
+    return messages.map((message) => (message.state === 'present' ? message.text : null));
+  });
+
+  const status = await you.act('kernel.status', {});
+
+  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+  const holds = status.value.holds.map((hold) => hold.reason);
+
+  expect({ texts, holds }).toStrictEqual({
+    texts: ['When do I sow the peas?', 'Sow them in April.'],
+    holds: ['kernel.restored'],
   });
 });

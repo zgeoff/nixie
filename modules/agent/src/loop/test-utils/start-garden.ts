@@ -30,6 +30,7 @@ export async function startGarden(options: GardenOptions = {}) {
   const scripted = buildScriptedProvider();
   const updates: LoopUpdate[] = [];
   const dug: string[] = [];
+  const ordered: string[] = [];
   const looks = { count: 0 };
   const hooks: GardenHooks = {};
   const surface = buildScriptedSurface(options.tools ?? []);
@@ -61,6 +62,7 @@ export async function startGarden(options: GardenOptions = {}) {
       options,
       hooks,
       dug,
+      ordered,
       looks,
       facts,
       turnEnds,
@@ -257,6 +259,9 @@ export async function startGarden(options: GardenOptions = {}) {
 
     // Each bed dug outside nixie, in order.
     dug,
+
+    // Each bed that seeds were ordered for outside nixie, in order.
+    ordered,
     hooks,
     model,
     zone,
@@ -360,6 +365,9 @@ export async function startGarden(options: GardenOptions = {}) {
     },
     pause: () => testHost.capability().act('kernel.pause', {}),
     resume: () => testHost.capability().act('kernel.resume', {}),
+
+    // Holds nixie as a start on a restored store does, until the user resumes.
+    writeRestored: () => testHost.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
     readRetry: () => parts.running.readRetry('bed'),
     readModelWait: () => parts.running.readModelWait('bed'),
     readLog: () =>

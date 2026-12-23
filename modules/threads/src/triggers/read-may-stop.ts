@@ -1,16 +1,19 @@
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
+import { STOP_WAIT_OPERATION } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
+import { selectStandingWaits } from './select-standing-waits.ts';
 import type { TriggerDeps } from './types.ts';
 
 export interface StopQuery {
   // The feature that offers the trigger, which the service knows from the use.
   readonly feature: string;
   readonly waitID: string;
-  readonly by: Pick<ActionOrigin, 'actor' | 'cause'>;
+  readonly by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>;
 }
 
-// Whether whoever acts may stop a wait for one of the feature's triggers. Its waiter says, and only
-// the user may stop one whose waiter says nothing.
+// Whether whoever acts may stop a wait for one of the feature's triggers. A feature's own waiter
+// says, and only the user may stop one whose waiter says nothing. Any other wait is for whoever may
+// stop waits at all.
 export async function readMayStop(
   tx: ReadTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
@@ -19,14 +22,14 @@ export async function readMayStop(
 ): Promise<boolean> {
   const known = deps.getKnown();
 
-  const row = await tx.db
-    .selectFrom('threads_waits')
-    .select(['wait_id', 'feature', 'key', 'trigger_name'])
-    .where('wait_id', '=', query.waitID)
-    .executeTakeFirst();
+  const row = await selectStandingWaits(tx).where('wait_id', '=', query.waitID).executeTakeFirst();
 
   if (row === undefined || known.offers.get(row.trigger_name)?.feature !== query.feature) {
     return false;
+  }
+
+  if (row.owner !== 'waiter') {
+    return query.by.holds(STOP_WAIT_OPERATION);
   }
 
   const waiting = known.waiters.get(row.feature)?.waiting;

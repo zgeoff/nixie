@@ -62,7 +62,9 @@ await act('mcp.connect', { server: 'garden', url: 'https://garden.example.org/mc
 // { kind: 'done', value: { server: 'garden', state: 'listing' } }
 await act('garden.dig', { bed: 'roses', depthCm: 20 });
 // { kind: 'sent', outcome: { kind: 'done', … } }, { text: 'Dug 20 cm.' }
-await act('threads.wait', { on: 'mcp.event', match: { server: 'garden', event: 'bed-dry' } });
+await act('threads.wait', {
+  when: { on: 'mcp.event', match: { server: 'garden', event: 'bed-dry' } },
+});
 ```
 
 ```ts

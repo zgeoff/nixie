@@ -5,6 +5,9 @@ import { parseReceipt } from '@heynixie/backup-set';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
+import { openResticRepository } from '../src/restic/open-restic-repository.ts';
+import { startRestic } from '../src/start-restic.ts';
+import { seedPublishedSet } from '../src/test-utils/seed-published-set.ts';
 import { writeStagedSet } from '../src/test-utils/write-staged-set.ts';
 
 // CI installs the restic that it names, so there a missing one fails the test.
@@ -40,6 +43,16 @@ async function setupTest() {
       },
     });
 
+  const openRepository = (label: 'data' | 'keys', address: string, password: string) =>
+    openResticRepository({
+      label,
+      settings: { address: join(folder, address), password },
+      resticPath: Bun.which(restic) ?? restic,
+      storageEnv: {},
+      access: 'writes',
+      startRestic,
+    });
+
   const readKeys = async (args: readonly string[]) => {
     const ended = await run([restic, '--no-cache', '--no-lock'], {
       args,
@@ -52,6 +65,28 @@ async function setupTest() {
   return {
     folder,
     runJob,
+    repositories: {
+      data: openRepository('data', 'data-repository', 'data-word'),
+      keys: openRepository('keys', 'key-repository', 'key-word'),
+    },
+
+    // Drops a key snapshot as restic does before it prunes, where a kill leaves the bytes behind.
+    removeKeySnapshotAlone: async (snapshotID: string) => {
+      await run([restic, '--no-cache'], {
+        args: ['forget', snapshotID],
+        env: { RESTIC_REPOSITORY: join(folder, 'key-repository'), RESTIC_PASSWORD: 'key-word' },
+      });
+    },
+    readData: async () => {
+      const ended = await run([restic, '--no-cache', '--no-lock'], {
+        args: ['snapshots', '--json'],
+        env: { RESTIC_REPOSITORY: join(folder, 'data-repository'), RESTIC_PASSWORD: 'data-word' },
+      });
+
+      const listed: unknown = JSON.parse(ended.stdout);
+
+      return listed;
+    },
     stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
     writeFile: (name: string, text: string) => {
       writeFileSync(join(filesDir, name), text);
@@ -78,23 +113,77 @@ test.skipIf(isResticMissing)(
   async () => {
     const ctx = await setupTest();
 
-    ctx.stage(1, 100);
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
+
     ctx.stage(2, 200);
 
     const job = await ctx.runJob(['run']);
-    const blobs = await ctx.readKeyBlobs();
+    const [blobs, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
 
     expect({
       exitCode: job.exitCode,
-      receipts: [ctx.readReceipt('000000000001'), ctx.readReceipt('000000000002')],
+      receipt: ctx.readReceipt('000000000002'),
       blobs,
+      data,
     }).toStrictEqual({
       exitCode: 0,
-      receipts: [
-        { format: 1, set: 1, outcome: 'published', publish: 1 },
-        { format: 1, set: 2, outcome: 'published', publish: 2 },
-      ],
+      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
       blobs: ['keys at 200'],
+      data: [
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-1']) }),
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-2']) }),
+      ],
+    });
+  },
+);
+
+test.skipIf(isResticMissing)(
+  'it publishes the next set, and leaves no key of the first, after a job was killed while it withdrew the first',
+  async () => {
+    const ctx = await setupTest();
+
+    const data = ctx.repositories.data;
+    const keys = ctx.repositories.keys;
+    const first = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
+
+    const mark = {
+      publish: 1,
+      logSeq: 100,
+      copyID: 'copy-1',
+      lines: [{ lineID: 'first', fromSeq: 0 }],
+    };
+
+    await Promise.all([
+      data.create().then(() => data.writePaths([join(first, 'nixie.db')], mark)),
+      keys
+        .create()
+        .then(() => keys.writeFile(join(first, 'keys.db'), 'keys.db', mark))
+        .then((snapshotID) => ctx.removeKeySnapshotAlone(snapshotID)),
+    ]);
+
+    ctx.stage(2, 200);
+
+    const job = await ctx.runJob(['run']);
+    const [blobs, listed] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
+
+    expect({
+      exitCode: job.exitCode,
+      receipt: ctx.readReceipt('000000000002'),
+      blobs,
+      data: listed,
+    }).toStrictEqual({
+      exitCode: 0,
+      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
+      blobs: ['keys at 200'],
+      data: [
+        expect.objectContaining({
+          tags: ['publish-2', 'seq-200', 'copy-copy-2', 'line-0-0-first'],
+        }),
+      ],
     });
   },
 );

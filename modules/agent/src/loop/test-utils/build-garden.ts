@@ -9,6 +9,7 @@ export interface GardenParts {
   readonly options: GardenOptions;
   readonly hooks: GardenHooks;
   readonly dug: string[];
+  readonly ordered: string[];
   readonly looks: { count: number };
   readonly facts: GardenStart;
   readonly turnEnds: ModelTurnEnd[];
@@ -27,8 +28,8 @@ interface GardenScope {
   readonly subjects: 'garden.season' | 'garden.bed';
 }
 
-// The garden's feature: it digs, plants and looks over beds, and keeps a line for each reply and each
-// end of a turn.
+// The garden's feature: it digs, plants, orders for and looks over beds, and keeps a line for each
+// reply and each end of a turn.
 export function buildGarden(parts: GardenParts) {
   const options = parts.options;
   const hooks = parts.hooks;
@@ -40,6 +41,7 @@ export function buildGarden(parts: GardenParts) {
     slots: options.slots ?? 1,
     renderSystem: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
+    ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     onReplied: async (tx, reply) => {
       await tx.append({
         kind: 'garden.logged',
@@ -127,6 +129,33 @@ export function buildGarden(parts: GardenParts) {
     apply: (_tx, input) => done(`The ${input.bed} bed is planted.`),
   });
 
+  const order = kit.operation({
+    description: 'Orders seeds for a bed.',
+    input: BED,
+    output: z.string(),
+    impact: () => ({ ...pickImpact(), contacts: ['https://seeds.garden.test'] }),
+    describe: (input) => ({ sentence: `Order seeds for the ${input.bed} bed`, fields: [] }),
+    apply: (tx, input) => tx.send(input),
+    send: {
+      intent: BED,
+      retry: { kind: 'never' },
+      waitMs: 0,
+      attempt: (input) => {
+        parts.ordered.push(input.bed);
+
+        return Promise.resolve(input.bed);
+      },
+      record: (_tx, _intent, outcome) => {
+        const answer =
+          outcome.kind === 'done'
+            ? done(`Seeds for the ${outcome.sent} bed are ordered.`)
+            : undefined;
+
+        return Promise.resolve(answer);
+      },
+    },
+  });
+
   const look = kit.operation({
     description: 'Looks over the garden.',
     input: z.object({}),
@@ -160,6 +189,7 @@ export function buildGarden(parts: GardenParts) {
       'garden.dig': dig,
       'garden.look': look,
       ...(facts.hasPlanting ? { 'garden.plant': plant } : {}),
+      ...(options.hasOrdering === true ? { 'garden.order': order } : {}),
     },
     projections: [log],
   });

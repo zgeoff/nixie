@@ -52,7 +52,7 @@ test('it fetches the newest pair with the files into a new folder', async () => 
   const ended = await ctx.fetch();
 
   expect({ ended, fetched: ctx.readFetched(), hasPartial: ctx.readHasPartial() }).toStrictEqual({
-    ended: { kind: 'fetched', folder: ctx.to, dataSnapshotID: 'data-2' },
+    ended: { kind: 'fetched', folder: ctx.to, dataSnapshotID: 'data-2-finished' },
     fetched: {
       names: ['files', 'keys.db', 'nixie.db'],
       data: 'data at 200',

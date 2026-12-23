@@ -19,6 +19,10 @@ export interface Snapshot {
   // Null for a snapshot that this job didn't write.
   readonly mark: SnapshotMark | null;
 
+  // Whether this job wrote it for a set that may still be withdrawn, or was cut short, so it is no
+  // backup.
+  readonly isUnfinished: boolean;
+
   // Where in the snapshot each file or folder is that it was taken of.
   readonly paths: readonly string[];
 }
@@ -37,12 +41,21 @@ export interface Repository {
   // Throws when there is no repository.
   readonly listSnapshots: () => Promise<readonly Snapshot[]>;
 
-  // Each resolves to the new snapshot's ID. One that can't read all it was given leaves none.
+  // Each resolves to the new snapshot's ID. One that can't read all it was given leaves none, unless
+  // its removal fails too.
   readonly writeFile: (path: string, name: string, mark: SnapshotMark) => Promise<string>;
+
+  // Unfinished, because its set may still be withdrawn.
   readonly writePaths: (paths: readonly string[], mark: SnapshotMark) => Promise<string>;
 
-  // Leaves none of their bytes behind.
+  // Gives the snapshot another ID. Storage can refuse it with no error, so list the snapshots after it.
+  readonly finishSnapshot: (snapshotID: string) => Promise<void>;
+
+  // Leaves none of their bytes behind. One cut short can leave them with no snapshot.
   readonly removeSnapshots: (snapshotIDs: readonly string[]) => Promise<void>;
+
+  // Removes every byte that no snapshot holds.
+  readonly prune: () => Promise<void>;
 
   // Never removes the newest, whatever the clock says of its age.
   readonly removeOldSnapshots: (retention: Retention, newest: SnapshotMark) => Promise<void>;

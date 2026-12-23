@@ -116,12 +116,18 @@ export function buildChores(options: ChoresOptions) {
             return null;
           }
 
-          if (fired.whileRunning === 'skip' && (await countRunning(tx, fired.key)) > 0) {
+          const isRunning = (await countRunning(tx, fired.key)) > 0;
+
+          if (fired.whileRunning === 'skip' && isRunning) {
             return null;
           }
 
           // Kept only when the thread takes the firing, which a test reads from the log.
           await tx.append({ kind: 'chores.picked', subject: toChore(fired.key) });
+
+          if (fired.whileRunning === 'wait' && isRunning) {
+            return { kind: 'busy' };
+          }
 
           const threadID =
             chore.is_ongoing === 1 ? toThreadID(fired.key) : await writeOneOff(tx, fired.key);
@@ -267,6 +273,7 @@ export function buildChores(options: ChoresOptions) {
             key: chore.id,
             when: input.when,
             cause: tx.action.cause,
+            onlyUses: tx.action.onlyUses,
             copies: [chore],
             ...(input.actions === undefined ? {} : { operations: input.actions }),
             ...(input.windowMs === undefined ? {} : { windowMs: input.windowMs }),

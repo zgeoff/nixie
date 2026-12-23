@@ -1614,8 +1614,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.limits',
     'tasks.raise-limits',
     'tasks.set-limits',
+    'threads.list-waits',
     'threads.read',
     'threads.read-restored',
+    'threads.stop-wait',
+    'threads.wait',
   ]);
 });
 

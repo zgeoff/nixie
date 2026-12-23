@@ -72,6 +72,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // The record of every thread, with what was said on it.
     'threads.read': ['you', ...threads],
 
+    // What a thread waits for, itself or for another, and every wait of every thread.
+    'threads.wait': ['you', ...threads],
+    'threads.list-waits': ['you', ...threads],
+    'threads.stop-wait': ['you', ...threads],
+
     // What a restore cut, for the page that shows it.
     'threads.read-restored': ['you'],
 

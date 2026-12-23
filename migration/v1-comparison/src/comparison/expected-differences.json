@@ -1409,6 +1409,57 @@
       ]
     },
     {
+      "what": "v2 offers threads_wait, threads_list_waits and threads_stop_wait to the conversation and to tasks, where v1 offers its wake tools only with a mailbox or a phone number",
+      "why": {
+        "kind": "decision",
+        "decision": "Any thread can set, list and stop waits with the same three operations of the threads service"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool threads_wait",
+          "digest": "92b7c356ea10",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool threads_list_waits",
+          "digest": "62baa4d215c9",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool threads_stop_wait",
+          "digest": "52a7e16505ad",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool threads_wait",
+          "digest": "92b7c356ea10",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool threads_list_waits",
+          "digest": "62baa4d215c9",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool threads_stop_wait",
+          "digest": "52a7e16505ad",
+          "steps": [6]
+        }
+      ]
+    },
+    {
       "what": "v1 and v2 describe log_read differently: v2's reads what was said on a thread, and leaves what a tool returned to kernel_activity",
       "why": {
         "kind": "decision",
@@ -1563,7 +1614,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "550569980076",
+          "digest": "c8ba7fa33e62",
           "steps": [6]
         },
         {

@@ -123,4 +123,40 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       ) STRICT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills the table at the next start. SQLite can't drop a UNIQUE, and
+    // a wait past its end stays beside the next one under its key.
+    name: 'keep-ended-waits',
+    up: async (db) => {
+      await sql`DROP TABLE threads_waits`.execute(db);
+
+      await sql`CREATE TABLE threads_waits (
+        wait_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        set_seq INTEGER NOT NULL,
+        owner TEXT NOT NULL CHECK (owner IN ('waiter', 'asker', 'thread')),
+        feature TEXT NOT NULL,
+        key TEXT NOT NULL,
+        thread_id TEXT,
+        trigger_name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        operations TEXT,
+        ceiling_kind TEXT,
+        ceiling_withheld TEXT NOT NULL,
+        only_uses TEXT NOT NULL,
+        cause TEXT NOT NULL,
+        since_ms INTEGER NOT NULL,
+        until_ms INTEGER,
+        window_ms INTEGER NOT NULL,
+        last_wake_at_ms INTEGER,
+        gone_since_ms INTEGER,
+        broken TEXT CHECK (broken IN ('match', 'source-gone', 'refused', 'missed')),
+        is_forgotten INTEGER NOT NULL
+      ) STRICT`.execute(db);
+
+      await sql`CREATE INDEX threads_waits_trigger ON threads_waits (trigger_name)`.execute(db);
+      await sql`CREATE INDEX threads_waits_key ON threads_waits (owner, feature, key)`.execute(db);
+      await sql`CREATE INDEX threads_waits_thread ON threads_waits (thread_id)`.execute(db);
+    },
+  },
 ];

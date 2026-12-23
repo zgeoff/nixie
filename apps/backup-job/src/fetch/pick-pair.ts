@@ -30,7 +30,9 @@ export function pickPair(
     return refuse('no-key-snapshot', 'the key repository holds no keys');
   }
 
-  const data = dataSnapshots.filter((snapshot) => isMarked(snapshot));
+  const data = dataSnapshots
+    .filter((snapshot) => isMarked(snapshot))
+    .filter((snapshot) => !snapshot.isUnfinished);
 
   return dataSnapshotID === null
     ? pickOwnData(keys, data)
@@ -97,7 +99,7 @@ function pickNamedData(
   if (named === undefined) {
     return refuse(
       'no-such-data-snapshot',
-      `the data repository holds no backup with the whole ID ${dataSnapshotID}; ${formatFitting(keys, data)}`,
+      `the data repository holds no finished backup with the whole ID ${dataSnapshotID}; ${formatFitting(keys, data)}`,
     );
   }
 

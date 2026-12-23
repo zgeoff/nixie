@@ -2,14 +2,20 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildNixieClient, clientHeaderName, readErrorStatus } from '@heynixie/contract';
-import type { InputOf, NixieClient, OperationName } from '@heynixie/contract';
+import {
+  buildNixieClient,
+  buildRPCLink,
+  clientHeaderName,
+  readErrorStatus,
+} from '@heynixie/contract';
+import type { ContractClient, InputOf, NixieClient, OperationName } from '@heynixie/contract';
 import { digestFixedToken } from '@heynixie/devices';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { HTTPTransport } from '@heynixie/http-surface';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { createORPCClient } from '@orpc/client';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -83,6 +89,7 @@ async function setupTest() {
 
   return {
     clock,
+    live,
     attach,
     network,
 
@@ -183,6 +190,78 @@ async function setupTest() {
       });
 
       return { sessionID: page.sessionID, reading };
+    },
+
+    // Signs a browser in with a passkey and a lock after one idle minute, and has its page say that it
+    // is on screen. Its feed stays open until leave.
+    openShownPage: async (nixie: NixieHost) => {
+      const device = await signInDevice(nixie, 'kitchen tablet');
+
+      const client = createORPCClient<ContractClient>(
+        buildRPCLink({
+          baseURL: 'http://nixie.test',
+          fetch: send,
+          headers: {
+            [clientHeaderName]: 'test-page',
+            authorization: `Bearer ${device.token}`,
+          },
+        }),
+      );
+
+      const authenticator = await createTestAuthenticator();
+
+      const begun = await client.session.beginPasskey({
+        by: { kind: 'sign-in-code' },
+        endsOthers: false,
+      });
+
+      invariant(begun.kind === 'begun', 'the passkey was refused');
+
+      const response = await authenticator.register(begun.options);
+
+      await client.session.finishPasskey({
+        clientActionID: 'add-passkey',
+        response: z.json().parse(response),
+        label: null,
+      });
+
+      const act = { operation: 'devices.set-auto-lock', input: { afterMinutes: 1 } };
+
+      const asked = await client.session.askTap({ purpose: { kind: 'act', ...act } });
+
+      invariant(asked.kind === 'asked', 'no passkey can answer');
+
+      const evidence = await authenticator.assert(asked.options);
+
+      const set = await client.operations.act({
+        ...act,
+        clientActionID: 'set-auto-lock',
+        tap: { evidence: z.json().parse(evidence) },
+      });
+
+      invariant(set.kind === 'done', `the setting ended ${set.kind}`);
+
+      const controller = new AbortController();
+
+      const stream = await client.live.follow({}, { signal: controller.signal });
+
+      const events = stream[Symbol.asyncIterator]();
+
+      const opened = await events.next();
+
+      invariant(opened.done !== true && opened.value.kind === 'opened', 'the feed did not open');
+
+      await client.live.show({ feedID: opened.value.feedID, threadID: 'thread-1' });
+
+      const leave = async () => {
+        controller.abort();
+
+        await toSettledResult(events.next());
+      };
+
+      onTestFinished(leave);
+
+      return { client, leave };
     },
 
     // Starts nixie on the test's installed store, as a start does once every service is ready.
@@ -748,3 +827,56 @@ test('it approves a card with a tap, and opens no window for a card that had cha
     },
   });
 });
+
+type Ctx = Awaited<ReturnType<typeof setupTest>>;
+
+type ShownPage = Awaited<ReturnType<Ctx['openShownPage']>>;
+
+test.each([
+  {
+    title: 'by hand',
+    lock: async (_ctx: Ctx, page: ShownPage) => {
+      await page.client.operations.act({ operation: 'devices.lock', input: {} });
+    },
+  },
+  {
+    title: 'by itself',
+    lock: (ctx: Ctx) => {
+      ctx.clock.advance(60_000);
+
+      return Promise.resolve();
+    },
+  },
+])(
+  'it counts you as gone once your browser is locked $title, also when its feed closed first',
+  async (row) => {
+    const ctx = await setupTest();
+    const nixie = await ctx.startHost();
+
+    ctx.attach(nixie);
+
+    const page = await ctx.openShownPage(nixie);
+
+    await page.leave();
+
+    // the server has dropped the feed once nobody watches its thread
+    await waitFor(() => {
+      expect(ctx.live.watchers.read('thread-1')).toBe(0);
+    });
+
+    const shownAtMs = ctx.live.readLastShownAtMs();
+
+    await row.lock(ctx, page);
+
+    // before any other request, because nobody asks for an idle lock
+    const lastShownAtMs = ctx.live.readLastShownAtMs();
+
+    const current = await page.client.session.current({});
+
+    expect({
+      shownAtMs,
+      isLocked: current.lock.isLocked,
+      lastShownAtMs,
+    }).toStrictEqual({ shownAtMs: Date.UTC(2031, 2, 3), isLocked: true, lastShownAtMs: null });
+  },
+);

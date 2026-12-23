@@ -2,11 +2,19 @@ import { expect } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
-import { signInDevice, startAssistantTestHost } from '@heynixie/nixie/test-utils';
+import {
+  readInstalledStore,
+  signInDevice,
+  startAssistantTestHost,
+} from '@heynixie/nixie/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { parseV2Recording } from '../recording/parse-v2-recording.ts';
 import type { Transcript } from '../types.ts';
+
+// The test host starts on a copy of this install. It takes about a quarter of the time of the
+// conversation, so it runs while the test file loads.
+await readInstalledStore();
 
 const TASK_NAME = 'Seed count';
 

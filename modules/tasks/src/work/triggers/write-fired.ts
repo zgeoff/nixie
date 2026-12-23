@@ -20,7 +20,7 @@ export async function writeFired(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   fired: Fired,
-): Promise<string | null> {
+): Promise<string | null | { readonly kind: 'busy' }> {
   const taskID = fired.key;
 
   const task = await readTask(tx, taskID);
@@ -46,6 +46,10 @@ export async function writeFired(
     const threadID = task.is_ongoing === 1 ? toTaskThreadID(taskID, null) : runs[0]?.thread_id;
 
     return threadID ?? writeOneOffOpened(tx, parts, task, { wakes: false });
+  }
+
+  if (reason === 'busy') {
+    return { kind: 'busy' };
   }
 
   await tx.append({
