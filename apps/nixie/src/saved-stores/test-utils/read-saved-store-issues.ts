@@ -67,7 +67,13 @@ export async function readSavedStoreIssues(
       return [`refused ${nixie.reason}: ${nixie.detail}`, ...logIssues];
     }
 
-    const issues = await readAnswerIssues(nixie, saved).finally(() => nixie.stop());
+    let issues: readonly string[] = [];
+
+    try {
+      issues = await readAnswerIssues(nixie, saved);
+    } finally {
+      await nixie.stop();
+    }
 
     return [...logIssues, ...issues];
   } finally {
