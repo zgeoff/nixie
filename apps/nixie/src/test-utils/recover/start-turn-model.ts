@@ -10,12 +10,18 @@ export interface ToolCall {
   readonly input: Readonly<Record<string, unknown>>;
 }
 
+interface HeldAnswer {
+  // Resolves when the request arrives.
+  readonly arrived: Promise<void>;
+  readonly release: () => void;
+}
+
 export interface TurnModel extends Pick<StubServer, 'url' | 'requests'> {
   // The model settings of nixie start, pointed at this server.
   readonly env: Readonly<Record<string, string>>;
 
-  // Leaves the next request for the last answer open for good, and resolves when it arrives.
-  readonly holdLastAnswer: () => Promise<void>;
+  // Leaves the next request for the last answer open until the test releases it.
+  readonly holdLastAnswer: () => HeldAnswer;
 }
 
 export interface TurnModelOptions {
@@ -24,6 +30,11 @@ export interface TurnModelOptions {
 }
 
 const CALL_ID = 'toolu_1';
+
+interface Hold {
+  readonly arrived: PromiseWithResolvers<void>;
+  readonly gate: PromiseWithResolvers<void>;
+}
 
 // Serves the model's API for turns of one tool call, and refuses any other request. It answers by
 // whether a request holds the call's result, so a turn that nixie repeats after a restart gets the
@@ -34,7 +45,7 @@ export async function startTurnModel(
   lastAnswer: string,
   options: TurnModelOptions = {},
 ): Promise<TurnModel> {
-  const hold: { arrived: PromiseWithResolvers<void> | null } = { arrived: null };
+  const hold: { next: Hold | null } = { next: null };
   const keyPath = join(folder, 'model.key');
   const tokenPath = join(folder, 'impd.token');
 
@@ -54,14 +65,14 @@ export async function startTurnModel(
     const body = await request.text();
 
     const hasResult = readModelToolResult(body, CALL_ID) !== null;
-    const arrived = hold.arrived;
+    const held = hold.next;
 
-    if (hasResult && arrived !== null) {
-      hold.arrived = null;
+    if (hasResult && held !== null) {
+      hold.next = null;
 
-      arrived.resolve();
+      held.arrived.resolve();
 
-      return new Promise<never>(() => {});
+      await held.gate.promise;
     }
 
     const isAnswered = hasResult || !body.includes(options.callsFor ?? '');
@@ -94,9 +105,14 @@ export async function startTurnModel(
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     },
     holdLastAnswer: () => {
-      hold.arrived = Promise.withResolvers<void>();
+      const held: Hold = {
+        arrived: Promise.withResolvers<void>(),
+        gate: Promise.withResolvers<void>(),
+      };
 
-      return hold.arrived.promise;
+      hold.next = held;
+
+      return { arrived: held.arrived.promise, release: held.gate.resolve };
     },
   };
 }

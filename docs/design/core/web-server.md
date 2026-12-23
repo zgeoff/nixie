@@ -85,14 +85,19 @@ const web = createHTTPTransport({
 });
 
 // adapters/local-server owns the socket and the web client's files.
-const listening = await serveStarting({
-  listen: { hostname: '127.0.0.1', port: 7300 },
+// → { kind: 'refused', reason: 'already-running' | 'host-socket' | 'port', detail } when it can't serve
+const { listening } = await serveStarting({
+  listen: { hostname: '127.0.0.1', port: 7300 }, // null opens the host socket alone
   origin,
   webDir,
+  socketPath, // beside the store, for the host commands
+  clock,
 });
 listening.attach({ web, health, commands }); // until then health answers, and all else gets 503
 // commands: openHostCommands(host), the host actor's column. Until now the socket answered 'starting'
-await listening.stop(); // ends feeds and connections with STOPPED, then the socket
+listening.endRequests(); // ends feeds and connections with STOPPED, and answers a new request 503
+await host.stop({ graceMs }); // an action under way still gets its answer
+await listening.stop(); // closes the port, then the socket
 ```
 
 ```ts

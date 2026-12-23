@@ -48,7 +48,7 @@ export async function createFaultNixie(
             NIXIE_PORT: String(port),
             NIXIE_FAULT_POINT: faultPoint ?? undefined,
           }),
-        ready: { stdout: /^serving /u },
+        ready: { stdout: /"event":"nixie\.serving"/u },
       }),
     enrol: async (nixie) => {
       const requested = await requestOperatorCode(`${store.dataPath}.host.sock`, fetch);

@@ -36,6 +36,23 @@
         "onnxruntime-node": "catalog:",
       },
     },
+    "adapters/local-server": {
+      "name": "@heynixie/local-server",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/contract": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@orpc/server": "catalog:",
+        "@zgeoff/std": "catalog:",
+      },
+      "devDependencies": {
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/model-provider": {
       "name": "@heynixie/model-provider",
       "version": "0.0.0",
@@ -125,6 +142,7 @@
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
@@ -1102,6 +1120,8 @@
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
+
+    "@heynixie/local-server": ["@heynixie/local-server@workspace:adapters/local-server"],
 
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 

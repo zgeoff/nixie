@@ -40,21 +40,35 @@ const exportAnswer = z.discriminatedUnion('kind', [
 
 export type ExportAnswer = z.output<typeof exportAnswer>;
 
+const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
+
+export type OperatorCode = z.output<typeof operatorCode>;
+
+// Every call but health answers STARTING until the host runs.
+const hostCall = oc.errors({
+  STARTING: { message: 'nixie is still starting; run the command again once it serves' },
+});
+
 // What the operator may ask the running host for over its socket. None of it is served on the
 // network.
 export const hostContract = {
+  // The status word, from the moment nixie opens the socket, which is before it opens the store.
+  health: oc
+    .input(z.object({}))
+    .output(z.object({ status: z.enum(['ready', 'degraded', 'unready']) })),
+
   // A code that enrols one device, whether or not another device is signed in.
-  issueCode: oc.input(z.object({})).output(z.object({ code: z.string(), expiresAtMs: z.int() })),
+  issueCode: hostCall.input(z.object({})).output(operatorCode),
 
   // An empty answer, so a caller can tell a host that answers from a socket that never does before
   // it asks for work with a long deadline.
-  ping: oc.input(z.object({})).output(z.object({})),
+  ping: hostCall.input(z.object({})).output(z.object({})),
 
   // A copy of the store the host holds, into a new folder named by its absolute path. A backup is
   // machine work, like the copy before an upgrade, so it runs no operation and meets no rule.
-  backup: oc.input(z.object({ folder: z.string() })).output(backupAnswer),
+  backup: hostCall.input(z.object({ folder: z.string() })).output(backupAnswer),
 
   // The whole log in clear text, into a new file named by its absolute path. The rules judge it like
   // any other action.
-  exportLog: oc.input(z.object({ path: z.string() })).output(exportAnswer),
+  exportLog: hostCall.input(z.object({ path: z.string() })).output(exportAnswer),
 };

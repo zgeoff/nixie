@@ -24,6 +24,7 @@
     "@heynixie/http-surface": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/local-server": "workspace:*",
     "@heynixie/log-export": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",

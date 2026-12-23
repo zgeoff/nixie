@@ -1,7 +1,7 @@
 import { buildRPCLink } from '@heynixie/contract';
+import type { hostContract } from '@heynixie/contract/host';
 import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
-import type { hostContract } from './host-contract.ts';
 
 // A client for the running host's socket, which sends each call through the platform's fetch. The
 // platform's idle limit would cut the answer to a backup of a large store, so each call sets its

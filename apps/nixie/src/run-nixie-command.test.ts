@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
@@ -21,8 +22,9 @@ import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { openRootKeyRing, openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { openBusyReader, readTableRows } from '@heynixie/store-sqlite/test-utils';
-import { systemClock } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { openNodeFolder } from './files/open-node-folder.ts';
@@ -33,6 +35,7 @@ import { createNixieInstallation } from './start/install-nixie-host.ts';
 import { openImpdRuntime } from './start/open-impd-runtime.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
+import { findServingURL } from './test-utils/find-serving-url.ts';
 import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
 function setupTest() {
@@ -56,7 +59,7 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'openRuntime' | 'stopRequested'>> = {},
+    io: Partial<Pick<CommandIO, 'openRuntime' | 'print' | 'stopRequested'>> = {},
   ) =>
     runNixieCommand({
       argv,
@@ -133,9 +136,36 @@ function setupTest() {
 
       invariant(lock.kind === 'held', `the writer lock was not taken: ${lock.kind}`);
 
-      stack.defer(() => {
-        lock.release();
+      const held = { isHeld: true };
+
+      const release = () => {
+        if (held.isHeld) {
+          held.isHeld = false;
+
+          lock.release();
+        }
+      };
+
+      stack.defer(release);
+
+      return { release };
+    },
+
+    // tries to connect to a port of this machine
+    connect: (port: number): Promise<string> => {
+      const answered = Promise.withResolvers<string>();
+      const socket = createConnection({ host: '127.0.0.1', port });
+
+      socket.once('connect', () => {
+        socket.destroy();
+        answered.resolve('connected');
       });
+
+      socket.once('error', (error) => {
+        answered.resolve(String(Reflect.get(error, 'code')));
+      });
+
+      return answered.promise;
     },
 
     // stands for the socket a killed nixie leaves: a listener removes only the name it opened, so
@@ -297,11 +327,11 @@ function setupTest() {
       const started = startUntilStopped({ NIXIE_PORT: '0' });
 
       const url = await waitFor(() => {
-        const serving = lines.find((line) => line.startsWith('serving '));
+        const serving = findServingURL(lines);
 
-        invariant(serving !== undefined, `nixie does not serve yet: ${lines.join('\n')}`);
+        invariant(serving !== null, `nixie does not serve yet: ${lines.join('\n')}`);
 
-        return serving.slice('serving '.length);
+        return serving;
       });
 
       const buildClient = (headers: Readonly<Record<string, string>>) =>
@@ -1467,7 +1497,7 @@ test('it refuses check-encoder without NIXIE_ENCODER_DIR with the usage line and
   });
 });
 
-test('it stops the host and exits 1 when the host socket cannot open, and a later start works', async () => {
+test('it exits 1 when the host socket cannot open, and a later start works', async () => {
   const ctx = setupTest();
   const socketPath = `${ctx.dataPath}.host.sock`;
 
@@ -1486,7 +1516,7 @@ test('it stops the host and exits 1 when the host socket cannot open, and a late
     failed: 1,
     started: 0,
     lines: [
-      expect.stringMatching(/^start failed at host-socket: .*host\.sock: /u),
+      expect.stringMatching(/^refused host-socket: .*host\.sock: /u),
       `running ${ctx.dataPath}`,
       'stopped',
     ],
@@ -2049,13 +2079,13 @@ test('it frees the store, before the host starts, when the port is taken', async
     store: await ctx.reopenStore(),
   }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^start failed at serve: port \d+: /u),
+    line: expect.stringMatching(/^refused port: port \d+: /u),
     hostSocket: false,
     store: 'opened',
   });
 });
 
-test('it refuses a second start of a running store as store-locked, before it opens the sandbox runtime', async () => {
+test('it refuses a second start on a running store as already-running, before it opens the sandbox runtime', async () => {
   const ctx = setupTest();
 
   const second = await ctx.startFakeModel();
@@ -2067,7 +2097,122 @@ test('it refuses a second start of a running store as store-locked, before it op
 
   expect({ code, line: ctx.lines.at(-1), adds: second.readImageAdds() }).toStrictEqual({
     code: 1,
-    line: expect.stringMatching(/^refused store-locked: /u),
+    line: expect.stringMatching(/^refused already-running: /u),
     adds: [],
   });
+});
+
+type StartContext = ReturnType<typeof setupTest>;
+
+test.each([
+  {
+    title: 'has no root key',
+    refusal: 'missing-root',
+    env: {},
+    arrange: (ctx: StartContext) => {
+      rmSync(ctx.rootKeyPath);
+    },
+  },
+  {
+    title: 'has another root key',
+    refusal: 'key',
+    env: {},
+    arrange: (ctx: StartContext) => {
+      writeFileSync(ctx.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+    },
+  },
+  {
+    title: 'has a model it cannot open',
+    refusal: 'model',
+    env: {
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+    },
+    arrange: () => {},
+  },
+  {
+    title: 'has a store that a newer release wrote',
+    refusal: 'newer-store',
+    env: {},
+    arrange: (ctx: StartContext) => ctx.writeNewerVersion(),
+  },
+])('it leaves no port, socket or lock after a start that $title', async (row) => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+  await row.arrange(ctx);
+
+  const code = await ctx.run(['start'], { NIXIE_PORT: String(port), ...row.env });
+
+  expect({
+    code,
+    refused: ctx.lines.filter((line) => line.startsWith(`refused ${row.refusal}: `)).length,
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({ code: 1, refused: 1, port: 'ECONNREFUSED', socket: false, store: 'opened' });
+});
+
+test('it leaves no port or socket after a start on a store that a restore holds, and leaves the lock to the restore', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+
+  const lock = ctx.holdWriterLock();
+
+  const code = await ctx.run(['start'], { NIXIE_PORT: String(port) });
+  const whileHeld = await ctx.reopenStore();
+
+  lock.release();
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    whileHeld,
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused store-locked: /u),
+    port: 'ECONNREFUSED',
+    socket: false,
+    whileHeld: 'locked',
+    store: 'opened',
+  });
+});
+
+test('it leaves no port, socket or lock after a start that throws once the host runs', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.run(['install']);
+
+  const ended = await toSettledResult(
+    ctx.run(
+      ['start'],
+      { NIXIE_PORT: String(port) },
+      {
+        print: (line) => {
+          invariant(!line.startsWith('running '), 'the output is closed');
+        },
+      },
+    ),
+  );
+
+  expect({
+    ended: ended.status,
+    port: await ctx.connect(port),
+    socket: existsSync(ctx.socketPath),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({ ended: 'rejected', port: 'ECONNREFUSED', socket: false, store: 'opened' });
 });

@@ -40,7 +40,8 @@ const read = readNixieSettings(process.env);
 if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with nothing opened
 
 const parts = openParts(read.settings); // makes the adapters, and reaches nothing
-const listening = await serveStarting(parts.listen); // health answers from here on, all else 503
+// health answers from here on, all else 503. A second nixie or a taken port refuses here
+const listening = openedOrExit(await serveStarting(parts.listening));
 const store = await openStore(parts.dataPath, { log: parts.log }); // takes the writer lock
 const upgrade = createUpgradeCopy(store, parts);
 // openedOrExit logs a refusal, closes what was opened and exits 1.
@@ -127,8 +128,9 @@ These settings join the ones built. A deployment changes nothing else from outsi
 - Each step that can refuse gives `{ kind: 'refused', reason, detail }`. The start logs it, closes
   what it opened, last first, and exits 1.
 - The host socket opens before the store and answers `health` from then on. Every other command gets
-  `starting` until the host runs. A start that finds a socket which answers refuses with
-  `already-running`, and never takes it over.
+  `starting` until the host runs. A start that finds a socket which takes a connection refuses with
+  `already-running`, even when that nixie is frozen and answers nothing. It never takes the socket
+  over.
 - With no `NIXIE_ORIGIN`, the start passes `http://localhost:<port>` to devices and logs that
   address, so a passkey works with no setting.
 - `nixie start` writes log lines alone, and says where it serves in
@@ -143,7 +145,8 @@ On SIGTERM, in this order:
 2. `host.stop({ graceMs: 30_000 })` starts nothing new: no step, worker round or send. What is under
    way keeps its signal and may commit.
 3. After 30 seconds the signals abort, and the next start treats the rest as cut by a crash.
-4. The host socket, the network and the store close.
+4. The network and the store close with the host. The port and the host socket close last, so
+   another start refuses with `already-running` until this nixie is gone.
 
 - The start exits 0 when nothing was aborted and no step failed, and 1 otherwise.
 - The deployment recipes allow 45 seconds or more.
@@ -156,7 +159,7 @@ On SIGTERM, in this order:
 | a pause                | can't                                                                                             | The hold is in the store. The host starts, and workers wait as they did                 |
 | a crash or restart     | The store stays unfinished. The next install refuses the file by name, and a start refuses it too | The next start begins again. An upgrade's copy is taken once for each store and version |
 | a silent service       | can't: install reaches nothing                                                                    | The sandbox host or the model may be down. The start goes on, and health shows it       |
-| the same request twice | The second refuses, because a file is there                                                       | The second refuses, because the first holds the writer lock                             |
+| the same request twice | The second refuses, because a file is there                                                       | The second refuses, because the first holds the host socket                             |
 | an older store         | refuses it                                                                                        | copies it, upgrades it, then runs. A failure names the copy                             |
 
 ## Contracts shared with other pieces
@@ -201,10 +204,11 @@ On SIGTERM, in this order:
 2. Add `adapters/local-server`, with `serveStarting` and the host socket. Move the `enrol-code` of
    [the small distribution](distribution.md) onto that socket, so it works while that distribution
    is running.
-3. Build the kernel's `stop({ graceMs })`, then the order of the stop.
+3. Build the order of the stop on the kernel's `stop({ graceMs })`, which is built.
 4. Join the start as above, all but `endRestoredSessions`, which
    [backup and restore](backup-and-health.md) adds. Change the verify CLI to read the
-   `nixie.serving` line in the same change.
+   `nixie.serving` line in the same change. The other lines of `nixie start` become log lines once
+   [the logger](health-and-logs.md) is built.
 
 **Write these tests first:**
 

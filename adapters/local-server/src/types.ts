@@ -1,0 +1,61 @@
+import type { BackupAnswer, ExportAnswer, OperatorCode } from '@heynixie/contract/host';
+import type { HTTPTransport } from '@heynixie/http-surface';
+import type { Clock, HealthPort } from '@heynixie/kernel';
+
+export interface ListenAddress {
+  readonly hostname: string;
+
+  // 0 picks a free port.
+  readonly port: number;
+}
+
+export interface ServeStartingOptions {
+  // Null opens the host socket alone.
+  readonly listen: ListenAddress | null;
+
+  // The folder of the web client's build. Null serves the API alone.
+  readonly webDir: string | null;
+  readonly socketPath: string;
+
+  // Times how long a stop waits for the last answers to leave.
+  readonly clock: Clock;
+}
+
+// What the operator's commands run on the host.
+export interface HostCommands {
+  readonly issueCode: () => Promise<OperatorCode>;
+  readonly backup: (folder: string) => Promise<BackupAnswer>;
+  readonly exportLog: (path: string) => Promise<ExportAnswer>;
+}
+
+// The parts of a host that runs.
+export interface AttachedParts {
+  readonly web: HTTPTransport;
+  readonly health: HealthPort;
+  readonly commands: HostCommands;
+}
+
+export interface Listening {
+  // The port it serves on, or null with no address to listen on.
+  readonly port: number | null;
+
+  // Serves the host. Until then health answers unready, and anything else is refused as starting.
+  readonly attach: (parts: AttachedParts) => void;
+
+  // Ends every feed and refuses each new web request. One under way goes on, and so do the host's
+  // commands, so the host can stop before its answers are cut.
+  readonly endRequests: () => void;
+
+  // Lets the last answers leave, then closes the port and the socket.
+  readonly stop: () => Promise<void>;
+}
+
+export interface ServeRefusal {
+  readonly kind: 'refused';
+  readonly reason: 'already-running' | 'host-socket' | 'port';
+  readonly detail: string;
+}
+
+export type ServedStart =
+  | { readonly kind: 'serving'; readonly listening: Listening }
+  | ServeRefusal;
