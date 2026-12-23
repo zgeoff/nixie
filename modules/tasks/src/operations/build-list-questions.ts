@@ -3,8 +3,9 @@ import type { Operation, Question, ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
-import { findEventText } from '../state/find-event-text.ts';
+import { pickEventWords } from '../state/pick-event-words.ts';
 import type { QuestionFamily, TasksScope } from '../types.ts';
+import { parseCreatedPayload } from '../work/state/parse-created-payload.ts';
 
 const FAMILIES = ['action', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
 
@@ -145,7 +146,7 @@ async function readTaskQuestions(
 
     const opened = await tx.readPayload(one.eventID);
 
-    const task = findEventText(opened, 'name') ?? one.taskID;
+    const task = pickEventWords(opened, parseCreatedPayload)?.name ?? one.taskID;
 
     for (const question of questions) {
       listed.push({ question, task });

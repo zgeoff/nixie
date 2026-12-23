@@ -73,7 +73,7 @@ export function Conversation(): ReactNode {
     messages: conversation.messages,
     turn,
     endedTurns: conversation.endedTurns,
-    hasPendingSend: outbox.entries.some((entry) => entry.status === 'sending'),
+    hasPendingSend: outbox.entries.some((entry) => entry.state === 'sending'),
     sentMessageID: outbox.sentMessageID,
     youID: actors.youID,
   });
@@ -157,7 +157,7 @@ export function Conversation(): ReactNode {
           notes={notes.sets}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
-          onRetry={outbox.retry}
+          onSend={outbox.send}
           turn={turn}
         />
       </ConversationScroller>

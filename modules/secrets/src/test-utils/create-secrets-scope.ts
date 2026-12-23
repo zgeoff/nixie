@@ -92,6 +92,15 @@ export async function createSecretsScope<
         abandonedSends: 0,
       };
     },
+    dropWords: async (subject) => {
+      const dropped = await log.dropWords(
+        tx,
+        { type: subject.type, id: subject.id },
+        { actorID: 'owner', atMs: 0 },
+      );
+
+      return dropped.erasedEventIDs.length;
+    },
     newSubject: (type) => ({ type, id: toSubjectID(type, crypto.randomUUID()) }),
     append: async (event) => {
       const named = await log.readShortID(tx, event.subject);
@@ -126,6 +135,14 @@ export async function createSecretsScope<
           write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
         })
         .mark(base, { isUnsure, isEnded: false }),
+    renew: (ref: SecretRef, value: string, base: number) =>
+      secrets
+        .slot(ref, {
+          read: (work) => store.withReadTransaction((tx) => work(toReadTx(tx))),
+          write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
+        })
+        .write(value, base),
+    readLastForgetSeq: () => store.withReadTransaction((tx) => log.readLastForgetSeq(tx)),
     withdraw: (ref: SecretRef) =>
       store.withWriteTransaction((tx) => secrets.withdraw(toWriteTx(tx), ref)),
     readLast: (ref: SecretRef) =>
@@ -208,7 +225,7 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   }
 
   if (read.kind === 'erased') {
-    return { kind: 'erased' };
+    return { kind: 'erased', why: read.why };
   }
 
   return { kind: 'damaged', detail: `the payload of ${eventID} is missing` };

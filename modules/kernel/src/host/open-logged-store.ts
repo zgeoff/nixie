@@ -1,7 +1,13 @@
 import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import type { ActionsEnv } from '../act/types.ts';
-import type { EventLog, ProjectionVersions, StoppedProjection, Store } from '../core-tier/types.ts';
+import type {
+  EventLog,
+  MarkedProjection,
+  ProjectionVersions,
+  StoppedProjection,
+  Store,
+} from '../core-tier/types.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -29,6 +35,9 @@ export interface OpenPoints {
   // Runs in a commit hook for each index in memory that stops, so it only changes memory.
   readonly onProjectionStopped?: (stopped: StoppedProjection) => void;
 
+  // Runs in a commit hook for each projection that skipped an event, so it only changes memory.
+  readonly onProjectionMarked?: (marked: MarkedProjection) => void;
+
   // Runs before an upgrade changes a store, on one with migrations to run, or with a projection that
   // another version built.
   readonly beforeUpgrade?: () => Promise<void>;
@@ -51,7 +60,7 @@ export async function openLoggedStore(
     keyRing: plan.keyRing,
     ids: { uuid: () => plan.ids.uuid() },
     projections: [
-      buildOwnedProjections(KERNEL_OWNER, KERNEL_PROJECTIONS),
+      buildOwnedProjections(KERNEL_OWNER, KERNEL_PROJECTIONS, { mustForget: true }),
       ...plan.features.map((feature) =>
         buildOwnedProjections(readOwner(owners, feature.name), feature.projections),
       ),
@@ -60,6 +69,9 @@ export async function openLoggedStore(
     ...(points.onProjectionStopped === undefined
       ? {}
       : { onProjectionStopped: points.onProjectionStopped }),
+    ...(points.onProjectionMarked === undefined
+      ? {}
+      : { onProjectionMarked: points.onProjectionMarked }),
   });
 
   const ledger = await plan.store.readMigrations(schemas);
@@ -150,14 +162,7 @@ async function readyLog(
         throw new StartRefusedError('projection', describeSync(synced));
       }
 
-      const replayed = await log.replayInMemory(tx);
-
-      if (replayed.kind === 'failed') {
-        throw new StartRefusedError(
-          'projection',
-          `${replayed.name} can't read event ${replayed.eventID}: ${replayed.detail}`,
-        );
-      }
+      await log.replayInMemory(tx);
 
       return installation;
     });

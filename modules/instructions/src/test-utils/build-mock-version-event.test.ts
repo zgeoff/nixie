@@ -14,7 +14,7 @@ test('it builds an event with the version in its clear fields and the body in it
     seq: 2,
     kind: 'garden.bed-edited',
     subject: { type: 'garden.bed', id: 'bed-1' },
-    clear: { versions: { version: 2 } },
+    clear: { versions: { change: 'edit', version: 2 } },
     data: { body: { text: 'Beans.' } },
   });
 });

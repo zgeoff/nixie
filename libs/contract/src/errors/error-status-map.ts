@@ -10,6 +10,7 @@ type DeclaredCode<T> = T extends { '~orpc': { errorMap: infer TErrorMap } }
 const declaredStatuses = {
   ENROLMENT_CODE_INVALID: 400,
   UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
   NOT_FOUND: 404,
   CLIENT_ACTION_ID_REUSED: 409,
   NOT_DONE: 409,

@@ -1,8 +1,9 @@
 import type { SecretScrub } from '../types.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
-import { findSecretShortID } from './find-secret-short-id.ts';
-import { findSecretLabel, readCurrentRow } from './read-secret-value.ts';
+import { findSecretPayload } from './find-secret-payload.ts';
+import { readCurrentRow } from './read-secret-value.ts';
 import type {
+  SecretPayload,
   SecretReplace,
   SecretTableNames,
   SecretsScope,
@@ -16,14 +17,6 @@ export interface SecretContext<Owner extends string, Type extends string> {
   readonly renewalKind: `${Owner}.${Type}-renewal`;
   readonly names: SecretTableNames;
   readonly scrub: SecretScrub;
-}
-
-// What the event seals: the value, and the label the user wrote for it, which is null once a
-// replace finds the version before it damaged.
-export interface SecretPayload {
-  readonly value: string;
-  readonly label: string | null;
-  readonly shortID: string | null;
 }
 
 export interface SecretVersion {
@@ -67,11 +60,15 @@ export interface SecretReplaceRequest {
   readonly ref: string;
   readonly value: string;
   readonly base: number;
+
+  // What becomes of the value replaced. A sign-in that nixie renews by itself drops it, which counts
+  // as no forget.
+  readonly old: 'forgotten' | 'dropped';
 }
 
 // Compare-and-set against the version the caller read, so an earlier refresh can't overwrite a
-// renewed or forgotten secret. The replaced version is forgotten in the same write, so its value
-// leaves the log; its audit line stays.
+// renewed or forgotten secret. The replaced value leaves the log in the same write; its audit line
+// stays.
 export async function writeSecretReplace<
   Owner extends string,
   Type extends string,
@@ -93,14 +90,17 @@ export async function writeSecretReplace<
 
   const opened = await tx.readPayload(row.event_id);
 
-  const label = findSecretLabel(opened);
-  const shortID = findSecretShortID(opened);
+  const before = findSecretPayload(context.kind, opened);
   const version = row.version + 1;
 
   await writeSecretVersion(
     tx,
     context,
-    { value: request.value, label, shortID },
+    {
+      value: request.value,
+      label: before?.label ?? null,
+      shortID: before?.shortID ?? null,
+    },
     {
       ref: request.ref,
       version,
@@ -108,7 +108,9 @@ export async function writeSecretReplace<
     },
   );
 
-  await tx.forget({ type: context.subjectType, id: row.subject_id });
+  const replaced = { type: context.subjectType, id: row.subject_id };
+
+  await (request.old === 'dropped' ? tx.dropWords(replaced) : tx.forget(replaced));
 
   return { kind: 'applied', version };
 }
@@ -131,24 +133,26 @@ export async function writeSecretWithdrawal<
 
   const opened = await tx.readPayload(row.event_id);
 
-  if (opened.kind !== 'present' || typeof opened.payload['value'] !== 'string') {
+  const sealed = findSecretPayload(context.kind, opened);
+  const value = sealed?.value ?? null;
+
+  if (sealed === null || value === null) {
     return { kind: 'missing' };
   }
 
   const version = row.version + 1;
 
-  const sealed = {
-    value: opened.payload['value'],
-    label: findSecretLabel(opened),
-    shortID: findSecretShortID(opened),
-  };
-
-  await writeSecretVersion(tx, context, sealed, {
-    ref,
-    version,
-    change: 'withdrawn',
-    isUnsure: row.is_unsure === 1,
-  });
+  await writeSecretVersion(
+    tx,
+    context,
+    { ...sealed, value },
+    {
+      ref,
+      version,
+      change: 'withdrawn',
+      isUnsure: row.is_unsure === 1,
+    },
+  );
 
   await tx.forget({ type: context.subjectType, id: row.subject_id });
 

@@ -1,9 +1,7 @@
 import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import { parseStoredContacts } from '../places/parse-stored-contacts.ts';
 import type { ActionID, JudgedImpact } from '../types.ts';
-import { ACTION_RULED } from './constants.ts';
-import { parseActionPayload } from './parse-action-payload.ts';
-import { parseOrNull } from './parse-or-null.ts';
 
 // The contacts of the action's latest ruling, leaving out a place that an attempt found. Null for a
 // ruling an older nixie wrote, which kept none, and once a forget erased them.
@@ -22,17 +20,8 @@ export async function readRuledContacts(
   for (const row of rows) {
     const read = await log.readPayload(ktx.tx, row.event_id);
 
-    const ruled =
-      read.kind === 'present'
-        ? parseOrNull(() => parseActionPayload(ACTION_RULED, read.payload))
-        : null;
-
-    if (ruled?.contacts === undefined) {
-      return null;
-    }
-
-    if (ruled.destination === undefined) {
-      return ruled.contacts;
+    if (read.kind !== 'present' || read.payload['destination'] === undefined) {
+      return parseStoredContacts(read);
     }
   }
 

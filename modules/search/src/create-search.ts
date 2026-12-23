@@ -204,6 +204,9 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     forget: (envelope) => {
       parts.index.forget(envelope);
     },
+    clear: () => {
+      parts.index.clear();
+    },
   };
 
   // Set only once the stored vectors load, so a failed read loads them again on the next round.

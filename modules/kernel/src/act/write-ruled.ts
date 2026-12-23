@@ -1,5 +1,6 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
+import { toStoredContacts } from '../places/to-stored-contacts.ts';
 import type { ActionID, Check, Destination, JudgedImpact, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
 
@@ -43,10 +44,7 @@ export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise
         item: { type: credit.item.type, id: credit.item.id },
         version: credit.version,
       })),
-      contacts:
-        entry.contacts === 'any'
-          ? 'any'
-          : entry.contacts.map((contact) => ({ origin: contact.origin, within: contact.within })),
+      contacts: toStoredContacts(entry.contacts),
       ...(entry.destination === undefined
         ? {}
         : { destination: { kind: entry.destination.kind, id: entry.destination.id } }),

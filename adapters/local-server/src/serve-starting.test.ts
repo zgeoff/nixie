@@ -58,6 +58,10 @@ function setupTest() {
     health: { readStatus: () => health.status },
     commands: {
       issueCode: () => Promise.resolve({ code: 'BEANS-PEAS1', expiresAtMs: 9000 }),
+      readHealth: () => ({
+        status: health.status,
+        parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds beds is 93% full' }],
+      }),
       backup: (to) => Promise.resolve({ kind: 'written', copyID: to, copyMs: 4 }),
       exportLog: () => Promise.resolve({ kind: 'asked' }),
     },
@@ -169,7 +173,7 @@ test('it answers health on the host socket, and every other command as starting,
   );
 
   expect({ health, refused }).toStrictEqual({
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
     refused: Array.from({ length: 4 }, () => expect.objectContaining({ code: 'STARTING' })),
   });
 });
@@ -182,7 +186,10 @@ test('it refuses each command that the attached host does not have', async () =>
   open.listening.attach({
     web: null,
     health: ctx.parts.health,
-    commands: { issueCode: ctx.parts.commands.issueCode },
+    commands: {
+      issueCode: ctx.parts.commands.issueCode,
+      readHealth: ctx.parts.commands.readHealth,
+    },
   });
 
   const issued = await ctx.host.issueCode({});
@@ -212,7 +219,10 @@ test('it runs the commands of the host that is attached', async () => {
   ];
 
   expect(answers).toStrictEqual([
-    { status: 'ready' },
+    {
+      status: 'ready',
+      parts: [{ part: 'disk', isReady: false, reason: 'the volume that holds beds is 93% full' }],
+    },
     {},
     { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
     { kind: 'written', copyID: '/beds', copyMs: 4 },
@@ -395,7 +405,7 @@ test('it opens the host socket alone when it has no address to listen on', async
 
   expect({ port: open.listening.port, health }).toStrictEqual({
     port: null,
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 
@@ -448,7 +458,7 @@ test('it lets one of two that start at once serve, and refuses the other', async
 
   expect({ kinds: starts.map((started) => started.kind).toSorted(), health }).toStrictEqual({
     kinds: ['refused', 'serving'],
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 
@@ -461,7 +471,7 @@ test('it takes over the socket that a killed nixie left', async () => {
 
   const health = await ctx.host.health({});
 
-  expect(health).toStrictEqual({ status: 'unready' });
+  expect(health).toStrictEqual({ status: 'unready', parts: [] });
 });
 
 test('it refuses a folder at the path of the socket, and leaves it there', async () => {
@@ -524,7 +534,7 @@ test('it stops listening on the socket when another start holds the lock and han
       detail: expect.stringContaining(ctx.socketPath),
     },
     next: expect.any(Number),
-    health: { status: 'unready' },
+    health: { status: 'unready', parts: [] },
   });
 });
 

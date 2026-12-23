@@ -1,4 +1,4 @@
-import type { WriteTransaction } from '../core-tier/types.ts';
+import type { WhyErased, WriteTransaction } from '../core-tier/types.ts';
 import type { Commit, CommitListener, CommitWakes } from './types.ts';
 
 const ERASED_KIND = 'events.erased';
@@ -6,6 +6,7 @@ const ERASED_KIND = 'events.erased';
 interface Touched {
   readonly kinds: Set<string>;
   readonly subjectTypes: Set<string>;
+  hasForgotten: boolean;
 }
 
 export function createCommitWakes(): CommitWakes {
@@ -25,7 +26,13 @@ export function createCommitWakes(): CommitWakes {
 
   // Each append queues a hook of its own, since a savepoint that rolls back drops the hooks queued
   // in it, and with them what its appends touched.
-  const queueTell = (tx: WriteTransaction, kind: string, subjectTypes: readonly string[]): void => {
+  const queueTell = (
+    tx: WriteTransaction,
+    kind: string,
+    subjectTypes: readonly string[],
+    why: WhyErased | null = null,
+  ): void => {
+    const hasForgotten = why === 'forget';
     const signal = tx.signal;
 
     tx.queueCommitHook(() => {
@@ -33,12 +40,19 @@ export function createCommitWakes(): CommitWakes {
       const holding = loop === null ? undefined : held.get(loop);
 
       if (holding === undefined) {
-        tellListeners({ loop, kinds: new Set([kind]), subjectTypes: new Set(subjectTypes) });
+        tellListeners({
+          loop,
+          kinds: new Set([kind]),
+          subjectTypes: new Set(subjectTypes),
+          hasForgotten,
+        });
 
         return;
       }
 
       holding.kinds.add(kind);
+
+      holding.hasForgotten ||= hasForgotten;
 
       for (const subjectType of subjectTypes) {
         holding.subjectTypes.add(subjectType);
@@ -60,7 +74,7 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.erase(tx, target, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes, by.why ?? 'forget');
         }
 
         return erased;
@@ -69,7 +83,16 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.eraseQuotes(tx, subject, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes, by.why ?? 'forget');
+        }
+
+        return erased;
+      },
+      dropWords: async (tx, subject, by) => {
+        const erased = await log.dropWords(tx, subject, by);
+
+        if (erased.erasedEventIDs.length > 0) {
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes, 'dropped');
         }
 
         return erased;
@@ -79,7 +102,7 @@ export function createCommitWakes(): CommitWakes {
       claims.set(tx.signal, loop);
     },
     hold: (loop) => {
-      held.set(loop, { kinds: new Set(), subjectTypes: new Set() });
+      held.set(loop, { kinds: new Set(), subjectTypes: new Set(), hasForgotten: false });
 
       return () => {
         const touched = held.get(loop);

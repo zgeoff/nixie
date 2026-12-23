@@ -26,6 +26,7 @@ test("it adds a service's projection to the feature whose events it keeps", () =
     kinds: ['garden.planted'],
     apply: () => {},
     forget: () => {},
+    clear: () => {},
   };
 
   const added = addUseProjections(

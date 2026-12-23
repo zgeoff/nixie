@@ -11,5 +11,8 @@ export const LIMITS = {
   resultsKeptMs: 365 * 24 * 60 * 60 * 1000,
 } as const;
 
+// How much of a volume is used, in percent, from which health says it is full.
+export const DISK_FULL_PERCENT = 90;
+
 // How long the work under way may go on once a stop is asked for, before its signals abort.
 export const STOP_GRACE_MS = 30_000;

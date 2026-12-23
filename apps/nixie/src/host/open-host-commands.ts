@@ -6,9 +6,11 @@ import { runLogExport } from './run-log-export.ts';
 // The operator's commands on a host that runs, which act as the host commands' own actor. A backup is
 // machine work, so it runs no operation.
 export function openHostCommands(
-  hostCommands: NixieHost['hostCommands'],
+  nixie: Pick<NixieHost, 'hostCommands' | 'health'>,
   backup: (folder: string) => Promise<BackupAnswer>,
 ): HostCommands {
+  const hostCommands = nixie.hostCommands;
+
   return {
     issueCode: async () => {
       const issued = await hostCommands.act('devices.issue-operator-code', {});
@@ -19,6 +21,7 @@ export function openHostCommands(
 
       return { code: issued.value.code, expiresAtMs: issued.value.expiresAtMs };
     },
+    readHealth: nixie.health.readReport,
     backup,
     exportLog: (path) => runLogExport(hostCommands, path),
   };
