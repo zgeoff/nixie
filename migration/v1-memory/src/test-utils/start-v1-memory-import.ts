@@ -131,7 +131,7 @@ export async function startV1MemoryImport() {
       policyTimeoutMs: 5000,
       scrubText: (text: string) => text,
       scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+      outbox: () => Promise.resolve({ kind: 'delivered' as const }),
     };
   };
 

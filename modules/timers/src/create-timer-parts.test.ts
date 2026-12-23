@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import { createDeferred, defineFeature } from '@heynixie/kernel';
+import { defineFeature } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { OutsideWaitError } from '@heynixie/storage';
@@ -26,18 +26,15 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
   // Each start builds fresh features, as a restarted process would, over the same answers.
   const createFeatures = () => {
     const garden = buildGardenFeature();
-    const timers = createDeferred<Timers>();
 
     const handlers = Object.fromEntries(
       Object.entries(answers).map(([topic, answer]) => [
         topic,
-        garden.handler((tx, due) => answer(tx, due, timers.get())),
+        garden.handler((tx, due): Promise<DueResult> => answer(tx, due, scheduled.timers)),
       ]),
     );
 
     const scheduled = createTimerParts({ handlers });
-
-    timers.resolve(scheduled.timers);
 
     return { garden, scheduled, features: [scheduled.feature, garden.feature] as const };
   };

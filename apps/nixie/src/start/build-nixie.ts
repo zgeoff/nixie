@@ -130,6 +130,6 @@ export function assembleNixie(built: NixieFeatures): Nixie {
     readFileFacts: built.files.readFileFacts,
     scrubText: built.vault.scrubText,
     scrubPayload: built.vault.scrubPayload,
-    outbox: { get: () => built.assistant.outbox },
+    outbox: built.assistant.outbox,
   };
 }
