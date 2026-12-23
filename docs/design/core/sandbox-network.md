@@ -2,7 +2,7 @@
 
 - **Decision records:** [0059](../../decisions/0059-the-rules-are-the-consent.md)
 - **Read with:** [outside access](outside-access.md), which owns contacts and the pass, and
-  [built services](built-services.md#sandboxes), which owns the sandboxes service
+  [sandboxes](../../architecture/sandboxes.md), which says how the sandboxes service works
 
 Code in a sandbox isn't nixie's, so nothing it says about where it goes can be trusted. Most
 sandboxes have no network, and what they need comes through the host. The browser's desktop needs

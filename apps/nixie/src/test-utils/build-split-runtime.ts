@@ -26,5 +26,10 @@ export function buildSplitRuntime(plan: SplitRuntimePlan): SandboxRuntime {
     open: (id, spec, answer) => resolveRuntime(id).open(id, spec, answer),
     sleep: (id) => resolveRuntime(id).sleep(id),
     destroy: (id) => resolveRuntime(id).destroy(id),
+    ping: (signal) => plan.code.ping(signal),
+    takeImage: (image, signal) =>
+      image === plan.images.model.name
+        ? plan.processes.takeImage(image, signal)
+        : plan.code.takeImage(plan.images.code?.ref ?? image, signal),
   };
 }

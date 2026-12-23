@@ -64,7 +64,7 @@ async function setupTest() {
       return ended.signal;
     },
 
-    // Starts again on the new image and opens the desk once the clean-up has run.
+    // Starts again on the new image, and opens the desk once one sandbox on it is left.
     resume: async () => {
       const ended = await runChild(['resume', 'docker', dataPath, nextImage]);
 
@@ -116,7 +116,7 @@ test.each([
 
     expect({ signal, end, containers }).toStrictEqual({
       signal: 'SIGKILL',
-      end: { profile: 'signed in', notes: ['studio.desk ready'] },
+      end: { profile: 'signed in', notes: [`studio.desk ready ${ctx.nextImage}`] },
       containers: [ctx.nextImage],
     });
   },

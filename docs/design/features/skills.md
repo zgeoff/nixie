@@ -108,7 +108,7 @@ refused by name, before a sandbox opens.
 - The `tool-surface` design: the `gate` before a tool's first use, in a script too.
 - [The agent](../core/agent.md): the catalog as a context source, and `changed` for related
   memories.
-- [Built services](../core/built-services.md): versions.
+- [Settings and versions](../../architecture/settings-and-versions.md): versions.
 
 ## Open choices
 

@@ -12,6 +12,8 @@ const LISTED_RUNTIME: SandboxRuntime = {
   open: refuseListed,
   sleep: refuseListed,
   destroy: refuseListed,
+  ping: refuseListed,
+  takeImage: refuseListed,
 };
 
 // Each service's owner migrates before the features, as a start installs it. A start with a

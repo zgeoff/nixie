@@ -1,4 +1,5 @@
-import { runDocker } from './run-docker.ts';
+import { probeImage } from './probe-image.ts';
+import { askDocker } from './run-docker.ts';
 
 const pulls = new Map<string, Promise<void>>();
 
@@ -21,13 +22,13 @@ export function requireImage(dockerPath: string, image: string): Promise<void> {
 }
 
 async function pullMissingImage(dockerPath: string, image: string): Promise<void> {
-  const inspected = await runDocker(dockerPath, ['image', 'inspect', '--format', '{{.Id}}', image]);
+  const isHeld = await probeImage(dockerPath, image);
 
-  if (inspected.code === 0) {
+  if (isHeld) {
     return;
   }
 
-  const pulled = await runDocker(dockerPath, ['pull', '--quiet', image]);
+  const pulled = await askDocker(dockerPath, ['pull', '--quiet', image]);
 
   if (pulled.code !== 0) {
     throw new Error(

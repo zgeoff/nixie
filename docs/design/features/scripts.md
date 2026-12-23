@@ -133,6 +133,6 @@ A script asks `code.run` for a chart of a note. The sandbox is open when somethi
 - [Kernel actions](../core/kernel-actions.md): `holds`, and an action cut off in `prepare`.
 - [Files](../core/files.md) and [pictures](../core/agent-pictures.md): staged files, and pictures in
   a result.
-- [Built services](../core/built-services.md) and [sandbox network](../core/sandbox-network.md): the
-  sealed sandbox.
+- [Sandboxes](../../architecture/sandboxes.md) and [sandbox network](../core/sandbox-network.md):
+  the sealed sandbox.
 - [The web client](../core/web-client.md): `describeFile` and `describeForget`.

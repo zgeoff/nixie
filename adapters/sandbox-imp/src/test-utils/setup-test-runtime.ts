@@ -59,6 +59,8 @@ export async function setupTestRuntime(): Promise<TestRuntime> {
       open: (id, spec, answer) => imp.open(toID(id), spec, answer),
       sleep: (id) => imp.sleep(toID(id)),
       destroy: (id) => imp.destroy(toID(id)),
+      ping: imp.ping,
+      takeImage: imp.takeImage,
     },
   };
 }
