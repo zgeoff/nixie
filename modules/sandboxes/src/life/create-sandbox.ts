@@ -34,7 +34,14 @@ export async function createSandbox(
 
   const limitEndsAtMs = life.clock.now() + RUNTIME_WAIT_MS;
   const watched = watchAnswer(life, { sandboxID: id, kind: sandbox.kind }, answer);
-  const creating = life.runtime.create(id, sandbox.spec, watched);
+
+  // The caller may give up while the note is written, and then the runtime makes nothing.
+  const creating = Promise.try(() => {
+    request.signal?.throwIfAborted();
+
+    return life.runtime.create(id, sandbox.spec, watched);
+  });
+
   const outcome: CreateOutcome = { isPending: true };
 
   // Started before any wait on the create, so a create that settled is never read as pending.
@@ -47,6 +54,8 @@ export async function createSandbox(
       limitMs: RUNTIME_WAIT_MS,
       signal: request.signal,
     });
+
+    life.memory.watch({ id, kind: sandbox.kind, guest, isNew: true });
 
     return { id, guest };
   } catch (error) {

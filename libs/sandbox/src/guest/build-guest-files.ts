@@ -21,24 +21,26 @@ export function buildGuestFiles(guest: GuestProcesses): GuestFiles {
   const startProcess = guest.startProcess;
 
   return {
-    copyIn: async (files) => {
+    copyIn: async (files, signal) => {
       for (const file of files) {
+        signal?.throwIfAborted();
         requireGuestPath(file.path);
 
         const io = await startProcess({ argv: ['sh', '-c', COPY_IN_SCRIPT, 'sh', file.path] });
-        const result = await runCommand(io, file.content, undefined);
+        const result = await runCommand(io, file.content, signal);
 
         requireSuccess(result, `copy into ${file.path}`);
       }
     },
-    copyOut: (paths) => Promise.all(paths.map((path) => readGuestFile(startProcess, path))),
+    copyOut: (paths, signal) =>
+      Promise.all(paths.map((path) => readGuestFile(startProcess, path, signal))),
     readFilePaths: async (directory, options = {}) => {
       requireGuestPath(directory);
 
       const depth = options.maxDepth === undefined ? [] : ['-maxdepth', String(options.maxDepth)];
 
       const io = await startProcess({ argv: ['sh', '-c', LIST_SCRIPT, 'sh', directory, ...depth] });
-      const result = await runCommand(io, undefined, undefined);
+      const result = await runCommand(io, undefined, options.signal);
 
       requireSuccess(result, `listing ${directory}`);
 
@@ -74,7 +76,11 @@ function requireSuccess(result: ExecResult, action: string): void {
 
 const COPY_OUT_LIMIT_BYTES = 64 * 1024 * 1024;
 
-async function readGuestFile(startProcess: StartGuestProcess, path: string): Promise<FileSpec> {
+async function readGuestFile(
+  startProcess: StartGuestProcess,
+  path: string,
+  signal: AbortSignal | undefined,
+): Promise<FileSpec> {
   requireGuestPath(path);
 
   const io = await startProcess({
@@ -83,7 +89,7 @@ async function readGuestFile(startProcess: StartGuestProcess, path: string): Pro
 
   const [content, result] = await Promise.all([
     readStreamOutput(io.stdout, COPY_OUT_LIMIT_BYTES),
-    runCommand({ ...io, stdout: new Blob().stream() }, undefined, undefined),
+    runCommand({ ...io, stdout: new Blob().stream() }, undefined, signal),
   ]);
 
   requireSuccess(result, `copy out of ${path}`);

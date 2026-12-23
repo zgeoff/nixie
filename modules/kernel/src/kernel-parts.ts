@@ -5,8 +5,7 @@ import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { readActionFacts } from './act/read-action-facts.ts';
-import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
-import type { UseLimit } from './authoring/is-use-allowed.ts';
+import type { ActionView, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -114,6 +113,9 @@ export interface FeatureTxScope {
   // The subjects whose payloads an action read, and those it appended to; null outside an action.
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
+
+  // Notes an event that the scope appends, so one of a kind its port names passes in a read.
+  readonly markAppended: (eventID: string, kind: string) => void;
   readonly wire: (tx: WriteTransaction) => WiredTx;
   readonly wireRead: (tx: ReadTransaction) => WiredRead;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
@@ -142,6 +144,9 @@ export interface ForgetRequest {
 export interface InstalledOperation {
   readonly name: string;
   readonly feature: string;
+
+  // One line that says what the feature is, or null.
+  readonly about: string | null;
   readonly operation: AnyOperation;
   readonly effects: readonly Effect[];
 
@@ -305,6 +310,9 @@ export interface KernelContext {
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
 
+  // The log's head as nixie started, which tells an action that a crash cut from one that runs.
+  readonly startedAt: { seq: number };
+
   // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
@@ -328,25 +336,6 @@ export type KernelParts = () => {
 
 // ---------------------------------------------------------------------------------------------
 // act/ (kernel lead): the action path, the record, keyed repeats, policy calls.
-export interface ActionView {
-  readonly id: ActionID;
-  readonly shortID: string;
-  readonly operation: string;
-  readonly actor: Actor;
-  readonly cause: readonly SubjectRef[];
-
-  // The key the caller acted under, or null when it gave none.
-  readonly once: string | null;
-
-  // What the work that asked may use, so an approval is judged under the same limits.
-  readonly onlyUses: readonly UseLimit[];
-  readonly askedAtMs: number;
-  readonly startedSeq: number;
-  readonly input: ActionInput;
-  readonly state: KernelTables['kernel_actions']['state'];
-  readonly value: unknown;
-}
-
 export interface ResumeRequest {
   readonly actionID: ActionID;
   readonly answer: Answer;

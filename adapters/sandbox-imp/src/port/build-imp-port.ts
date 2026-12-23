@@ -1,7 +1,9 @@
+import { HostSilentError } from '@heynixie/sandbox';
 import type { ImpClient } from '@impz/client';
 import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
 import { isRecord, toExactOptional } from '@zgeoff/std';
 import type { ImpExec, ImpPort } from '../types.ts';
+import { isConnectionFailure } from './is-connection-failure.ts';
 
 export interface ImpConnection {
   readonly url: string;
@@ -9,7 +11,7 @@ export interface ImpConnection {
 }
 
 // The one place that speaks @impz/client. impd can quote the token in an error, so each error leaves
-// here without it.
+// here without it. A call that reached no impd fails as a HostSilentError.
 export function buildImpPort(connection: ImpConnection): ImpPort {
   const port = buildClientPort(connection);
   const token = connection.token;
@@ -191,6 +193,11 @@ async function waitWithoutToken<T>(work: Promise<T>, token: string): Promise<T> 
     return await work;
   } catch (error) {
     removeToken(error, token);
+
+    if (error instanceof Error && isConnectionFailure(error)) {
+      throw new HostSilentError(error.message, { cause: error });
+    }
+
     throw error;
   }
 }

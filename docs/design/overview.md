@@ -211,7 +211,6 @@ with nothing left to say is not a condition.
 | What nixie keeps         | [Events and forgetting](core/events-and-forgetting.md)               | the log, and erasing every copy                           |
 |                          | [Stored shapes](core/stored-shapes.md)                               | opening a store that an older release wrote               |
 |                          | [Files](core/files.md)                                               | keeping, listing and showing them                         |
-|                          | [Built services](core/built-services.md)                             | storage, settings, versions, search and sandboxes         |
 | The web and your devices | [Web server](core/web-server.md)                                     | everything a device asks for, as that device              |
 |                          | [Web connections](core/web-connections.md)                           | live connections, frames and sign-in returns              |
 |                          | [Web client](core/web-client.md)                                     | the shared half of the page, and each feature's half      |

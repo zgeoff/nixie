@@ -42,7 +42,7 @@ async function writeBegan(tx: WriteTx<SandboxesScope>, sandbox: NewSandbox): Pro
 }
 
 // Puts a persistent sandbox in its key's place, and sends away the one that had it, in one step.
-// False when the key was given up meanwhile.
+// False when the key was given up meanwhile, or the one it replaces no longer has the key.
 async function writeReady(
   tx: WriteTx<SandboxesScope>,
   id: string,
@@ -56,6 +56,18 @@ async function writeReady(
 
   if (row?.state !== 'began') {
     return false;
+  }
+
+  if (replaces !== null) {
+    const old = await tx.db
+      .selectFrom('sandboxes_sandboxes')
+      .select('state')
+      .where('sandbox_id', '=', replaces)
+      .executeTakeFirst();
+
+    if (old?.state !== 'ready') {
+      return false;
+    }
   }
 
   await tx.append({
@@ -107,8 +119,11 @@ async function writeKeyRemoved(
   tx: WriteTx<SandboxesScope>,
   kind: string,
   key: string,
+  onGone: () => void,
 ): Promise<void> {
   const rows = await readKeyRows(tx, kind, key);
+
+  tx.afterCommit(onGone);
 
   await writeLeaving(
     tx,

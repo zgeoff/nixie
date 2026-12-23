@@ -20,6 +20,7 @@ function setupTest() {
 
   const listing: Listing = {
     operation: 'garden.snap',
+    group: { name: 'garden', about: null },
     toolName: 'garden_snap',
     description: 'Takes a picture of a bed.',
     input: z.toJSONSchema(z.object({})),
@@ -27,6 +28,7 @@ function setupTest() {
     refusal: z.toJSONSchema(z.never()),
     effects: [],
     content: null,
+    pins: {},
     keepsResult: true,
   };
 
@@ -71,6 +73,7 @@ test('it says that it could not show a result it can not word, with what the res
   const outcome = await resolveToolOutcome(
     {
       operation: 'garden.dig',
+      group: { name: 'garden', about: null },
       toolName: 'garden_dig',
       description: 'Digs a bed.',
       input: z.toJSONSchema(z.object({})),
@@ -78,6 +81,7 @@ test('it says that it could not show a result it can not word, with what the res
       refusal: z.toJSONSchema(z.never()),
       effects: [],
       content: null,
+      pins: {},
       keepsResult: true,
     },
     {
@@ -110,6 +114,7 @@ test('it gives the caller why its own private call failed, and hides nothing els
   const outcome = await resolveToolOutcome(
     {
       operation: 'garden.dig',
+      group: { name: 'garden', about: null },
       toolName: 'garden_dig',
       description: 'Digs a bed.',
       input: z.toJSONSchema(z.object({})),
@@ -117,6 +122,7 @@ test('it gives the caller why its own private call failed, and hides nothing els
       refusal: z.toJSONSchema(z.never()),
       effects: [],
       content: null,
+      pins: {},
       keepsResult: true,
     },
     {

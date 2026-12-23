@@ -141,17 +141,20 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
 
           // Read for each turn, since a step may run several, and the user may change either between them.
           readDefinitions: async (holder) => {
-            const now = await read(async (wired) => ({
-              system: await running.options.renderSystem(
+            const now = await read(async (wired) => {
+              const system = await running.options.renderSystem(
                 running.binding.enterRead(wired),
                 threadID,
-              ),
-              tools: await surface.readTools(wired, threadID),
-            }));
+              );
+
+              const tools = await surface.readTools(wired, threadID);
+
+              return { system, specs: await tools(holder).specs(wired) };
+            });
 
             return {
               system: now.system,
-              tools: [...now.tools(holder).specs(), buildSilentEndTool(options.ownerName)],
+              tools: [...now.specs, buildSilentEndTool(options.ownerName)],
             };
           },
           context: started.sources,

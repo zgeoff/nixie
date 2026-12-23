@@ -133,7 +133,8 @@ it on a card.
 - [Files](../core/files.md): `files.look`, and the export as a file.
 - [Events and forgetting](../core/events-and-forgetting.md): `copies`, and a forget of many items.
 - [The web client](../core/web-client.md): `describeForget`, for the memories that cite a message.
-- [Built services](../core/built-services.md): versions and search.
+- [Settings and versions](../../architecture/settings-and-versions.md) and
+  [search](../../architecture/search.md): versions and search.
 
 ## Open choices
 

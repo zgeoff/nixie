@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { PlaceRefusedError } from '../network/place-refused-error.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestFerry } from '../test-utils/build-test-ferry.ts';
 import type { Harbour } from '../test-utils/build-test-ferry.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
@@ -63,7 +64,10 @@ async function setupTest() {
 
       return Promise.resolve({
         kind: isReach && placeKind !== 'fault' ? placeKind : callKind,
-        reason: { text: 'the test says so', credits: [] },
+        reason: {
+          text: 'the test says so',
+          credits: isReach ? [{ item: { type: 'ferry.route', id: 'rule-1' }, version: 1 }] : [],
+        },
       });
     },
   });
@@ -94,6 +98,10 @@ async function setupTest() {
         ...changes,
       });
     },
+    readCredits: () =>
+      testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx).selectFrom('kernel_credits').selectAll().execute(),
+      ),
     readRefused: async () => {
       const status = await you.act('kernel.status', {});
 
@@ -344,6 +352,33 @@ test('it records a ruling that is new or has changed, and no other', async () =>
       },
     },
   ]);
+});
+
+test('it counts for the rule that decided on a place, as of when its ruling changed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open([{ origin: 'https://north.example' }]);
+
+  ctx.clock.advance(120_000);
+
+  await ctx.open([{ origin: 'https://north.example' }]);
+
+  const unchanged = await ctx.readCredits();
+
+  const changedAtMs = ctx.clock.now();
+
+  ctx.rules.places.set('https://north.example', 'deny');
+
+  await ctx.open([{ origin: 'https://north.example' }]);
+
+  const changed = await ctx.readCredits();
+
+  expect({ unchanged, changed }).toStrictEqual({
+    unchanged: [
+      { subject_type: 'ferry.route', subject_id: 'rule-1', last_at_ms: changedAtMs - 120_000 },
+    ],
+    changed: [{ subject_type: 'ferry.route', subject_id: 'rule-1', last_at_ms: changedAtMs }],
+  });
 });
 
 test('it refuses a place and records nothing when the rules can not say', async () => {

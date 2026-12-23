@@ -9,4 +9,5 @@ export type {
   PersistentKind,
   RefusingSandboxes,
   SandboxFailure,
+  SandboxHost,
 } from './types.ts';

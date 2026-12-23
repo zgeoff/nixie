@@ -27,6 +27,9 @@ export interface CapabilityStandIn extends OperationCapability {
   readonly append: (event: Pick<EventEnvelope, 'kind' | 'subject' | 'clear'>) => EventEnvelope;
   readonly readHeadSeq: () => Promise<number>;
 
+  // Every operation, as a session's client is shown them.
+  readonly listOffered: () => readonly Listing[];
+
   // How many events the capability's follow has handed out, across every follower.
   readonly readFollowedCount: () => number;
 
@@ -48,18 +51,26 @@ export function createCapabilityStandIn(
 
   let followedCount = 0;
 
+  const findListing = (name: string): Listing | null => {
+    const item = operations[name];
+
+    return item === undefined
+      ? null
+      : {
+          operation: name,
+          toolName: name.replaceAll('.', '_'),
+          description: item.listing.description,
+          input: item.listing.input,
+          output: item.listing.output,
+          refusal: item.listing.refusal,
+          effects: [name],
+        };
+  };
+
   return {
     acts,
-    list: () =>
-      Object.entries(operations).map(([operation, item]) => ({
-        operation,
-        toolName: operation.replaceAll('.', '_'),
-        description: item.listing.description,
-        input: item.listing.input,
-        output: item.listing.output,
-        refusal: item.listing.refusal,
-        effects: [operation],
-      })),
+    findListing,
+    listOffered: () => Object.keys(operations).flatMap((name) => findListing(name) ?? []),
     actByName: (name, input, options) => {
       const once = options?.once ?? null;
 

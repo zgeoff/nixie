@@ -81,6 +81,7 @@ async function setupTest() {
       {
         name: 'garden.water',
         feature: 'garden',
+        about: null,
         operation: water,
         effects: [],
         outside: null,
@@ -94,6 +95,7 @@ async function setupTest() {
       {
         name: 'garden.stamp',
         feature: 'garden',
+        about: null,
         operation: stamp,
         effects: [],
         outside: null,
@@ -141,6 +143,7 @@ async function setupTest() {
       policyTimeoutMs: 1000,
       you: 'owner',
       refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),
+      startedAt: { seq: 0 },
       network: null,
       whenUnknown: { read: 'fail', change: 'ask' },
       fingerprint: () => new Uint8Array(32),

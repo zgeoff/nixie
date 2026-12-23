@@ -234,13 +234,11 @@ test('#act holds an operation the policy asks about, with the reason for the hol
   });
 });
 
-test('#list leaves unnamed keys open for a plain object input, which act drops', async () => {
+test('#listOffered leaves unnamed keys open for a plain object input, which act drops', async () => {
   const ctx = await setupTest();
+  const offered = await ctx.host.readPorts((wired) => ctx.capability().listOffered(wired));
 
-  const listings = ctx
-    .capability()
-    .list()
-    .filter((listing) => listing.operation.startsWith('garden.'));
+  const listings = offered.filter((listing) => listing.operation.startsWith('garden.'));
 
   expect(listings.map((listing) => [listing.toolName, listing.input])).toStrictEqual([
     [
@@ -269,14 +267,16 @@ test('#act tells the policy which input fields the operation marks as content', 
   expect(seen).toStrictEqual([['name'], ['name']]);
 });
 
-test('#act gives prepare the actor and the cause of the action', async () => {
+test('#act gives prepare who asks for the action, and its cause', async () => {
   const ctx = await setupTest();
 
   const cause = [{ type: 'garden.bed', id: 'bed-1' }];
 
   await ctx.capability(['garden.plant'], { cause }).act('garden.plant', { name: 'north' });
 
-  expect(ctx.preparedFor).toStrictEqual([{ actor: { id: 'owner', label: 'Owner' }, cause }]);
+  expect(ctx.preparedFor).toStrictEqual([
+    { actor: { id: 'owner', label: 'Owner' }, cause, onlyUses: [], holds: expect.any(Function) },
+  ]);
 });
 
 test('#capability acts for a cause whose type a core package declares, such as a thread of the agent', async () => {

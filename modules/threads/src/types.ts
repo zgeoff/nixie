@@ -112,7 +112,7 @@ export type Sender =
   | { readonly kind: 'thread'; readonly threadID: string }
   | { readonly kind: 'feature'; readonly name: string };
 
-export interface SendingAction extends ActionOrigin {
+export interface SendingAction extends Pick<ActionOrigin, 'actor' | 'cause'> {
   readonly id: string;
 }
 
@@ -190,7 +190,10 @@ export interface Step<S extends Scope = AnyScope> {
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing. It leaves out each operation whose result nixie keeps no copy of, since a
   // repeat could not give it back.
-  readonly capability: Pick<UntypedCapability, 'actor' | 'list' | 'onlyUses' | 'cause'>;
+  readonly capability: Pick<
+    UntypedCapability,
+    'actor' | 'listOffered' | 'findListing' | 'onlyUses' | 'cause'
+  >;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;
@@ -478,7 +481,11 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   // Whether whoever acts may stop a wait for one of this feature's triggers, as its waiter says. An
   // operation that changes what a wait hears, such as one that skips a time, asks this first. false
   // for a wait that nixie doesn't know, or one for another feature's trigger.
-  readonly mayStop: (wired: WiredRead, waitID: string, by: ActionOrigin) => Promise<boolean>;
+  readonly mayStop: (
+    wired: WiredRead,
+    waitID: string,
+    by: Pick<ActionOrigin, 'actor' | 'cause'>,
+  ) => Promise<boolean>;
 }
 
 // The waiter's own key, as it set the wait, with what the trigger is worth while its run works.
@@ -516,7 +523,7 @@ export interface WaitUseOptions<S extends Scope> {
   readonly mayStop?: (
     tx: ReadTx<S>,
     wait: Pick<Fired, 'key' | 'waitID'>,
-    by: ActionOrigin,
+    by: Pick<ActionOrigin, 'actor' | 'cause'>,
   ) => Promise<boolean>;
 }
 

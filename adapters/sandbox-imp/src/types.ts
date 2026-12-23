@@ -107,3 +107,9 @@ export interface ImpPort {
     onConnection: (accept: (handlers: ImpRelayHandlers) => ImpRelay) => void,
   ) => ImpForward;
 }
+
+// An image as impd holds it: under a name, at the digest that its reference is pinned by.
+export interface PinnedImage {
+  readonly name: string;
+  readonly ref: string;
+}

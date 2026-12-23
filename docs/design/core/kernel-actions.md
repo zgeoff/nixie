@@ -125,11 +125,15 @@ type Pin = 'exact' | 'first-words' | 'any'; // an argument with no pin here is '
 
 interface UntypedCapability {
   listOffered: (wired: WiredRead) => Promise<readonly Listing[]>; // replaces list()
+  // One operation by its own name or its tool name, hidden or not, or null. A caller that runs what
+  // a model named uses it, because the operation may have been hidden since the model read its list.
+  findListing: (name: string) => Listing | null;
 }
 
 interface Listing {
   // …existing fields
   group: { name: string; about: string | null }; // the feature
+  pins: Readonly<Partial<Record<string, Pin>>>; // as the operation gives them
 }
 
 interface WriteTx<S extends Scope> {
@@ -153,7 +157,8 @@ interface WorkerContext<S extends Scope> {
 interface ReadTx<S extends Scope> {
   // …existing members
   // When each of the feature's own subjects last decided a ruling, by ID. No entry for never.
-  readLastCredited: (subjects: readonly OwnSubject<S>[]) => Promise<ReadonlyMap<string, number>>;
+  // Another owner's subject throws.
+  readLastCredited: (subjects: readonly SubjectRef[]) => Promise<ReadonlyMap<string, number>>;
 }
 
 interface WiredRead {
@@ -220,10 +225,13 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
 ### Who is asking
 
 - `holds` answers for the capability that asked for the action: its operations, and its limits on
-  what they may use. A question keeps both, so an action that runs after your answer gets the same
-  reply.
+  what they may use. The kernel keeps both with an action that waits on a card or that made a send.
+  So `apply` after your answer, and each attempt of a send, get the same reply, across a restart
+  too.
+- The kept operations are names in clear, on the event that settles the action as asked or sending.
+  All that a connected server brings is one name.
 - Narrowing a thread later doesn't change what a waiting action holds. The rules still judge it.
-- `holds` is false for an operation that has gone, and for a question of an older store that kept no
+- `holds` is false for an operation that has gone, and for an action of an older store that kept no
   operations.
 - `holds` never asks the rules. A feature uses it to leave something out, and never to allow
   something.
@@ -236,16 +244,19 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
   only of its own feature or, for `kernel.result`, of the kernel. Any other event fails it, as
   today.
 - Such an action may also append, through a port, the kinds that the port names in its own
-  `recordsUse`. Each is a kind of the port's own feature, or the start refuses it. So a paid search
-  charges and a mail's links get their IDs, and neither feature names the other.
+  `recordsUse`. A port that names none may append none, whatever another port names. Each is a kind
+  of the port's own feature, or the start refuses it. So a paid search charges and a mail's links
+  get their IDs, and neither feature names the other.
 - Such an action is still a read to the rules, and still routine in activity.
 
 ### Offered operations
 
 - `isOffered` hides an operation from `listOffered` alone. A request for it by name still runs its
-  check and the rules. When `isOffered` throws, the operation shows.
+  check and the rules. When `isOffered` throws, the operation shows, and the log says which one
+  failed.
 - `findAction` answers for an operation that a release removed or that a feature took away. Today it
-  does so only while some feature brings operations of others.
+  does so only while some feature brings operations of others. It answers only the actor that asked,
+  because no reach says who may use an operation that has gone, and it never gives a secret result.
 - The kernel's own operations carry no word for a model about a thread or a task, and no `toolName`.
   The assistant's tools name and word them, exactly as they read now.
 - `first-words` fits a text argument alone. `any` needs another limit: a destination on the action,
@@ -262,6 +273,11 @@ collectMarkedValues(schema, value); // → [{ path: ['photo'], mark: { kind: 'fi
   rest as cut by a crash.
 - `kernel.activity({ about, state: 'open' })` lists the actions of that work that haven't ended,
   each with its sends and their states. A page can then say which of them a stop cancels.
+- An open action waits on a card, prepares, or has a send still to end. An approved one prepares
+  from the moment its card closes. One that prepares reads as `preparing`, and shows only when it
+  has a key or your approval, because any other is recorded as it commits. A send that is `queued`
+  or `waiting-answer` hasn't begun, so a stop cancels it. One that is `attempting` or `working` ends
+  by itself.
 - The kernel keeps the newest time of a ruling for each item in its `credits`, in clear, because a
   credit is an ID and a version. A place judged for background work counts when its ruling changes.
 - `kernel.activity({ actionID })` returns that one record, however old, with a null summary when its

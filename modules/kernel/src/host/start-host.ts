@@ -446,6 +446,10 @@ async function runStart<
     await plan.store.removeCopyMark();
   }
 
+  opened.context.startedAt.seq = await opened.context.read((ktx) =>
+    opened.context.log.readHeadSeq(ktx.tx),
+  );
+
   opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
 
   // The start sweep probes sends, which a conversion never reaches out for.

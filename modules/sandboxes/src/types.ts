@@ -46,12 +46,17 @@ export interface DisposableKind extends SandboxKind {
 }
 
 // Brings what matters from the old disk to the new one when the image or a limit changed, and
-// throws unless the new one holds it all. The old sandbox goes only after it returns.
+// throws unless the new one holds it all. The old sandbox goes only after it returns. Each command it
+// runs ends within 120 seconds, and the whole has no limit.
 export type CarryOver = (from: Guest, to: Guest) => Promise<void>;
 
 export interface PersistentKind extends SandboxKind {
   // Null when the kind keeps nothing that matters, so a sandbox that nobody opens for a day goes.
   readonly carryOver: CarryOver | null;
+
+  // How long a sandbox stays awake after the last one closes it, so an open in that time finds it as
+  // it was. Left out, it sleeps at once.
+  readonly idleMs?: number;
 }
 
 export interface OpenOptions {
@@ -69,9 +74,25 @@ export interface RefusingSandboxes {
   readonly open: (options?: OpenOptions) => Promise<OpenSandbox | null>;
 }
 
+// What an open answers while the key's files move to a new image. One that waits never answers then.
+export interface MovingAnswers {
+  readonly wait: never;
+  readonly refuse: null;
+}
+
+export interface PersistentOpenOptions<
+  When extends keyof MovingAnswers = keyof MovingAnswers,
+> extends OpenOptions {
+  // wait, the default, waits for the move, and refuse answers null at once.
+  readonly whenMoving?: When;
+}
+
 export interface PersistentSandboxes {
   // Finds the key's sandbox and wakes it, or makes it. Those who have it open share it.
-  readonly open: (key: string, options?: OpenOptions) => Promise<OpenSandbox>;
+  readonly open: <When extends keyof MovingAnswers = 'wait'>(
+    key: string,
+    options?: PersistentOpenOptions<When>,
+  ) => Promise<OpenSandbox | MovingAnswers[When]>;
 
   // Gives the key's sandbox up, with everything in it, once this transaction commits.
   readonly remove: (wired: WiredTx, key: string) => Promise<void>;
@@ -115,13 +136,25 @@ export interface SandboxRow {
   readonly sleptAtMs: number | null;
 }
 
+// How the sandbox host is, from the last thing it said.
+export interface SandboxHost {
+  readonly isReady: boolean;
+
+  // Null until the host first answers.
+  readonly lastAnswerAtMs: number | null;
+
+  // The runtime's own message, and null while the host is ready.
+  readonly reason: string | null;
+}
+
 // What the runtime failed to do, for the operator. A caller of a failed create or wake may know only
-// that it has no sandbox, and nobody waits on a destroy or a sleep.
+// that it has no sandbox, and nobody waits on a destroy, a sleep, an image or a carry-over.
 export type SandboxFailure =
+  | { readonly doing: 'take-image'; readonly image: string; readonly error: unknown }
   | { readonly sandboxID: string; readonly doing: 'destroy' | 'sleep'; readonly error: unknown }
   | {
       readonly sandboxID: string;
-      readonly doing: 'create' | 'wake' | 'answer';
+      readonly doing: 'create' | 'wake' | 'carry-over' | 'answer';
 
       // <owner>.<name>, such as press.run.
       readonly kind: string;

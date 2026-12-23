@@ -1,4 +1,4 @@
-import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,30 +26,7 @@ async function setupTest() {
 
   const mountedSecrets = new Set<string>();
 
-  // Each time limit that a call starts, which ends when a test says so.
-  const limits: AbortController[] = [];
-  const limitsMs: number[] = [];
-
-  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation((limitMs) => {
-    const limit = new AbortController();
-
-    limits.push(limit);
-    limitsMs.push(limitMs);
-
-    return limit.signal;
-  });
-
-  onTestFinished(() => {
-    timeout.mockRestore();
-  });
-
   return {
-    limitsMs,
-    endLimits: () => {
-      for (const limit of limits) {
-        limit.abort(new DOMException('it took too long', 'TimeoutError'));
-      }
-    },
     countImageAdds: () =>
       imp.impd.calls.filter((call) => call.procedure.replace('/', '.') === 'images.add').length,
     impd: imp.impd,
@@ -97,62 +74,34 @@ test('it is a late runtime while impd is not serving, and connects once impd ser
   });
 });
 
-test('it stops waiting for an image that impd never adds after 30 s at the start, and after an hour once nixie runs', async () => {
+test('it opens on an impd that refuses its image, and only the take of that image fails', async () => {
   const ctx = await setupTest();
 
-  ctx.impd.stall('images/add');
+  ctx.impd.fail('images/add', { code: 'BAD_REQUEST', status: 400, message: 'manifest unknown' });
 
-  const opening = ctx.open();
+  const runtime = await ctx.open();
 
-  await waitFor(() => {
-    expect(ctx.countImageAdds()).toBe(1);
-  });
+  invariant('takeImage' in runtime, 'impd was serving at the start');
 
-  ctx.endLimits();
+  const taking = runtime.takeImage(ctx.image.name, ctx.signal);
 
-  const late = await opening;
-
-  invariant('connect' in late, 'impd had not added the image at the start');
-
-  const connecting = Promise.allSettled([late.connect(ctx.signal)]);
-
-  await waitFor(() => {
-    expect(ctx.countImageAdds()).toBe(2);
-  });
-
-  ctx.endLimits();
-
-  const [connected] = await connecting;
-
-  const notAdded = `impd did not add the image nixie-model-guest from ${ctx.image.ref}: it took too long`;
-
-  // Each open asks what impd offers and what it holds, 5 s each, before it adds the image.
-  expect({
-    reason: late.reason,
-    connected: connected.status === 'rejected' ? String(connected.reason) : 'connected',
-    limitsMs: ctx.limitsMs,
-  }).toStrictEqual({
-    reason: notAdded,
-    connected: `Error: ${notAdded}`,
-    limitsMs: [5000, 5000, 30_000, 5000, 5000, 3_600_000],
-  });
+  await expect(taking).rejects.toThrow(
+    `impd did not add the image nixie-model-guest from ${ctx.image.ref}: manifest unknown`,
+  );
 });
 
 test('it stops waiting for an image once nixie stops', async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail('system/info', { status: 503, body: {} });
-
-  const late = await ctx.open();
-
-  invariant('connect' in late, 'impd was not serving at the start');
-
-  ctx.impd.clearFaults();
   ctx.impd.stall('images/add');
+
+  const runtime = await ctx.open();
+
+  invariant('takeImage' in runtime, 'impd was serving at the start');
 
   const stop = new AbortController();
 
-  const connecting = Promise.allSettled([late.connect(stop.signal)]);
+  const taking = Promise.allSettled([runtime.takeImage(ctx.image.name, stop.signal)]);
 
   await waitFor(() => {
     expect(ctx.countImageAdds()).toBe(1);
@@ -160,33 +109,12 @@ test('it stops waiting for an image once nixie stops', async () => {
 
   stop.abort(new Error('nixie stopped'));
 
-  const [connected] = await connecting;
+  const [taken] = await taking;
 
-  expect(connected).toMatchObject({
+  expect(taken).toStrictEqual({
     status: 'rejected',
-    reason: { message: expect.stringContaining('nixie stopped') },
+    reason: expect.objectContaining({ message: expect.stringContaining('nixie stopped') }),
   });
-});
-
-test('it refuses an image that impd refuses, at the start and when impd serves only later', async () => {
-  const ctx = await setupTest();
-
-  ctx.impd.fail('system/info', { status: 503, body: {} });
-
-  const late = await ctx.open();
-
-  invariant('connect' in late, 'impd was not serving at the start');
-
-  ctx.impd.clearFaults();
-  ctx.impd.fail('images/add', { code: 'BAD_REQUEST', status: 400, message: 'manifest unknown' });
-
-  const settled = await Promise.allSettled([late.connect(ctx.signal), ctx.open()]);
-
-  const reason = `Error: impd did not add the image nixie-model-guest from ${ctx.image.ref}: manifest unknown`;
-
-  expect(
-    settled.map((opened) => (opened.status === 'rejected' ? String(opened.reason) : 'opened')),
-  ).toStrictEqual([reason, reason]);
 });
 
 test.each([

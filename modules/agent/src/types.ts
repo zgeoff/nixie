@@ -3,6 +3,7 @@ import type {
   JsonObject,
   SubjectRef,
   UntypedCapability,
+  WiredRead,
   WiredTx,
   useKey,
 } from '@heynixie/kernel';
@@ -110,7 +111,10 @@ export interface IdleWake {
 // reference.
 export interface ToolHolder {
   readonly threadID: string;
-  readonly capability: Pick<UntypedCapability, 'actByName' | 'cause' | 'list' | 'onlyUses'>;
+  readonly capability: Pick<
+    UntypedCapability,
+    'actByName' | 'cause' | 'listOffered' | 'findListing' | 'onlyUses'
+  >;
 }
 
 // Context sources, such as memory and the skill catalog.
@@ -248,7 +252,7 @@ export interface ToolOutcome {
 }
 
 export interface ToolSurface {
-  readonly specs: () => readonly ToolSpec[];
+  readonly specs: (wired: WiredRead) => Promise<readonly ToolSpec[]>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 }
 

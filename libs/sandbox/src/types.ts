@@ -57,6 +57,7 @@ export interface FileSpec {
 
 export interface ReadFilePathsOptions {
   readonly maxDepth?: number;
+  readonly signal?: AbortSignal;
 }
 
 // A count is the kills since the sandbox started, which never falls. Unsupported means the guest
@@ -76,12 +77,16 @@ export interface RuntimeSpec {
   readonly network: NetworkAccess;
 }
 
-// A guest's commands and files, with no say over its sandbox's life.
+// A guest's commands and files, with no say over its sandbox's life. A signal ends the call and what
+// it runs in the guest.
 export interface Guest {
   readonly exec: (command: RunSpec, signal?: AbortSignal) => Promise<ExecResult>;
   readonly spawn: (command: SpawnSpec) => Promise<ExecStream>;
-  readonly copyIn: (files: readonly FileSpec[]) => Promise<void>;
-  readonly copyOut: (paths: readonly string[]) => Promise<readonly FileSpec[]>;
+  readonly copyIn: (files: readonly FileSpec[], signal?: AbortSignal) => Promise<void>;
+  readonly copyOut: (
+    paths: readonly string[],
+    signal?: AbortSignal,
+  ) => Promise<readonly FileSpec[]>;
   readonly readFilePaths: (
     directory: string,
     options?: ReadFilePathsOptions,
@@ -96,7 +101,8 @@ export interface Guest {
 export type AnswerGuest = (request: Request) => Promise<Response>;
 
 // What the sandboxes service asks of a runtime, such as impd or Docker. A runtime holds no
-// credential: what a guest needs from outside comes through its answer.
+// credential: what a guest needs from outside comes through its answer. Any call that can't reach the
+// host rejects with a HostSilentError.
 export interface SandboxRuntime {
   // The kinds of network access it can enforce. The service refuses at start a kind that needs more.
   readonly networks: readonly ('none' | 'public' | 'hosts')[];
@@ -115,6 +121,13 @@ export interface SandboxRuntime {
   // Keeps the disk, and stops the answer's port. One that is gone or asleep is no error.
   readonly sleep: (id: string) => Promise<void>;
 
-  // One that is gone is no error.
+  // One that is gone is no error. It never waits behind another call for the same sandbox, such as a
+  // wake that hangs.
   readonly destroy: (id: string) => Promise<void>;
+
+  // Settles when the host answers. It touches no sandbox.
+  readonly ping: (signal: AbortSignal) => Promise<void>;
+
+  // Settles once the host holds the image, which it may have to pull first.
+  readonly takeImage: (image: string, signal: AbortSignal) => Promise<void>;
 }

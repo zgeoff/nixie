@@ -66,6 +66,7 @@ test('it gives the policy each operation as its listing', async () => {
 
   expect(installed.operations.find((listed) => listed.operation === 'garden.sow')).toStrictEqual({
     operation: 'garden.sow',
+    group: { name: 'garden', about: null },
     toolName: 'garden_sow',
     description: 'Sows a bed.',
     input: expect.objectContaining({ type: 'object' }),
@@ -73,6 +74,7 @@ test('it gives the policy each operation as its listing', async () => {
     refusal: null,
     effects: ['garden.sow'],
     content: ['crop'],
+    pins: {},
     keepsResult: true,
   });
 });

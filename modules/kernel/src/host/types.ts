@@ -5,6 +5,7 @@ import type { PassNetwork } from '../network/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
+  ActionOrigin,
   Actor,
   AnyOperation,
   Clock,
@@ -22,6 +23,7 @@ import type {
   Outcome,
   OutputOf,
   OwnOperationsOf,
+  Pin,
   Presence,
   QuestionID,
   RefusalOf,
@@ -33,13 +35,15 @@ import type {
   WiredReadPort,
   WiredTx,
 } from '../types.ts';
+import type { ActivityPage, ActivityRequest } from './activity/types.ts';
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
 import type { Status } from './health/types.ts';
 import type { Outbox } from './outbox/types.ts';
 import type { ScrubPayload, TableFacts } from './plan/types.ts';
-import type { ActionCheck, Policy, Ruling, RulingReason } from './policy/types.ts';
+import type { Policy, RulingReason } from './policy/types.ts';
 import type { KernelPorts } from './ports/types.ts';
 
+export type * from './activity/types.ts';
 export type * from './asks/types.ts';
 export type * from './outbox/types.ts';
 export type * from './plan/types.ts';
@@ -216,79 +220,6 @@ export interface QuestionsFilter {
   readonly state?: QuestionState<string>['kind'];
 }
 
-// Oldest first after afterSeq, or, with newestFirst, newest first before beforeSeq (from the newest
-// when beforeSeq is left out).
-export interface ActivityRequest {
-  readonly afterSeq?: number;
-  readonly newestFirst?: true;
-  readonly beforeSeq?: number;
-  readonly limit?: number;
-
-  // Only the actions asked from fromMs on, and before toMs.
-  readonly fromMs?: number;
-  readonly toMs?: number;
-
-  // Only the actions done for this subject, as their cause, or that read it or drew on it.
-  readonly about?: SubjectRef;
-
-  // Only the actions whose result or summary holds every word, in any case, a part word included.
-  readonly query?: string;
-}
-
-// nextAfterSeq is the newest seq on the page, to follow new records from; nextBeforeSeq is the
-// oldest, to page back from. Each keeps the caller's cursor on an empty page. hasMore says whether
-// a record already waits past this page in its order.
-export interface ActivityPage {
-  readonly records: readonly ActionRecord[];
-  readonly nextAfterSeq: number;
-  readonly nextBeforeSeq: number | null;
-  readonly hasMore: boolean;
-
-  // True when a query read its most actions before it filled the page; the cursor then points at
-  // the last action it read.
-  readonly isStoppedEarly: boolean;
-}
-
-// ---------------------------------------------------------------------------------------------
-export interface ActionRecord {
-  readonly id: ActionID;
-  readonly shortID: string;
-  readonly operation: string;
-
-  // What the action does, in the words its feature described it with as it ran. Null when none were
-  // kept, when a forget erased them, or when only the actor who asked may read them.
-  readonly summary: {
-    readonly sentence: string;
-    readonly fields: readonly { readonly label: string; readonly value: string }[];
-  } | null;
-  readonly actorID: string;
-  readonly cause: readonly SubjectRef[];
-  readonly atMs: number;
-  readonly rulings: readonly {
-    readonly check: ActionCheck['kind'];
-    readonly phase: 'before-prepare' | 'commit';
-    readonly ruling: Ruling;
-    readonly atMs: number;
-  }[];
-  readonly reads: readonly SubjectRef[];
-  readonly sources: readonly SubjectRef[] | 'untraced';
-  readonly result: ActionResult['kind'];
-
-  // The question the user rejected earlier in the same work, when nixie asked nothing this time.
-  readonly earlierShortID?: string;
-  readonly sends: readonly {
-    readonly sendID: SendID;
-    readonly outcome: Outcome<unknown>['kind'] | 'pending';
-
-    // For a send that was abandoned or failed: an attempt may have reached the service.
-    readonly mayHaveGone?: true;
-
-    // The time to send it had passed.
-    readonly tooLate?: true;
-    readonly sources: readonly SubjectRef[];
-  }[];
-}
-
 // ---------------------------------------------------------------------------------------------
 // Capabilities.
 export interface ActOptions {
@@ -304,6 +235,9 @@ export interface ActOptions {
 
 export interface Listing {
   readonly operation: string;
+
+  // The feature the operation belongs to, with one line that says what the feature is, or null.
+  readonly group: { readonly name: string; readonly about: string | null };
   readonly toolName: string;
   readonly description: string;
 
@@ -315,6 +249,9 @@ export interface Listing {
 
   // The input's fields that hold free text, or null when the operation marks none.
   readonly content: readonly string[] | null;
+
+  // How a rule offered on a card pins each argument. One it leaves out is pinned exactly.
+  readonly pins: Readonly<Partial<Record<string, Pin>>>;
 
   // False when a repeat under the same key can't give the result again, such as a secret one. A
   // caller that may have to repeat its work refuses such an operation before it acts.
@@ -330,6 +267,9 @@ export interface UntypedCapability {
 
   // What its actions may use, beside what they may do. Narrowing only adds limits.
   readonly onlyUses: readonly UseLimit[];
+
+  // The caller, for a service that uses a feature's port in the caller's name.
+  readonly origin: ActionOrigin;
   readonly actByName: (name: string, input: unknown, options?: ActOptions) => Promise<ActionResult>;
   readonly digest: (
     name: string,
@@ -337,7 +277,13 @@ export interface UntypedCapability {
   ) =>
     | { readonly kind: 'parsed'; readonly inputDigest: string }
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
-  readonly list: () => readonly Listing[];
+
+  // The operations to show the caller now, read in the caller's own transaction. One whose isOffered
+  // hides it is left out, and the caller may still ask for it by name.
+  readonly listOffered: (wired: WiredRead) => Promise<readonly Listing[]>;
+
+  // One operation the caller may ask for, by its name or its tool name, shown or hidden, or null.
+  readonly findListing: (name: string) => Listing | null;
 
   // The listing's keepsResult for one operation, read without building any listing. An operation
   // outside the capability counts as kept, so acting on it answers that it is unreachable.

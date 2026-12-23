@@ -32,12 +32,18 @@ export const ACTION_STARTED_CLEAR = z.object({
   routine: z.literal(true).optional(),
 });
 
+export const CREDITS = z.array(z.object({ item: subjectRef, version: z.number() }));
+
 export const ACTION_RULED_CLEAR = z.object({
   position: z.int(),
   check: z.enum(['new', 'answer', 'attempt']),
   phase: z.enum(['before-prepare', 'commit']),
   ruling: z.enum(['allow', 'ask', 'deny']),
   routine: z.literal(true).optional(),
+
+  // The items that decided the ruling. An older ruling kept them in its payload alone, and counts for
+  // none of them.
+  credits: CREDITS.optional(),
 });
 
 export const ACTION_SETTLED_CLEAR = z.object({
@@ -63,6 +69,13 @@ export const ACTION_SETTLED_CLEAR = z.object({
 
   // The action was refused in a way that better evidence may lift, so its key acts anew.
   freesKey: z.literal(true).optional(),
+
+  // The kept result holds digests in place of secret fields, so nobody may read it as the result.
+  isDigested: z.literal(true).optional(),
+
+  // What the work that asked could ask for, on an action that a card or a send leaves unfinished. An
+  // older one kept none, and reads as holding nothing.
+  reach: z.array(z.string()).optional(),
 });
 
 // The operation may keep its result from everyone but the actor who asked, so its summary too.

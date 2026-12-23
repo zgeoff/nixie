@@ -151,6 +151,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     },
     signal: opening.signal,
     grants: createCauseGrants(),
+    startedAt: { seq: 0 },
     allHeld: { isHeld: false },
     restored: { copyID: null },
     prepares: createPreparesInFlight(),
@@ -257,6 +258,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed.set(name, {
       name,
       feature: 'kernel',
+      about: null,
       operation: entry.operation,
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,

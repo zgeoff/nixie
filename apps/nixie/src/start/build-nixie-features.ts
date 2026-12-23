@@ -171,12 +171,6 @@ export function assembleNixieFeatures(
   const capabilities = tables.capabilities;
   const searching = buildNixieSearch(options.encoder, options.ownerName, parts.log);
 
-  const own = buildNixieServices(
-    options.zone(),
-    pickSandboxRuntime(options),
-    parts.sandboxLog.logSandboxFailure,
-  );
-
   const assistantOptions = {
     ...options,
     model:
@@ -187,7 +181,7 @@ export function assembleNixieFeatures(
             send: options.model.send,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
-            readIsHostReady: own.readIsHostReady,
+            readHost: parts.own.readHost,
           },
     prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
     readDeviceName: parts.signedIn.readDeviceName,
@@ -226,7 +220,7 @@ export function assembleNixieFeatures(
     search: searching,
     services: [
       parts.signedIn,
-      ...own.services,
+      ...parts.own.services,
       searching,
       parts.files,
       parts.vault,
@@ -289,10 +283,16 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     onCodeFailure: sandboxLog.logCodeFailure,
   });
 
+  const own = buildNixieServices(
+    options.zone(),
+    pickSandboxRuntime(options),
+    sandboxLog.logSandboxFailure,
+  );
+
   const ports = createKernelPorts();
 
   const health = createHealth({
-    checks: [...options.checks, createWorkCheck(ports.readStatus)],
+    checks: [...options.checks, ...own.checks, createWorkCheck(ports.readStatus)],
     clock: options.clock,
   });
 
@@ -312,7 +312,7 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
     log,
     ports,
     health,
-    sandboxLog,
+    own,
     assistant,
 
     // What the rules read a task from, bound once the tasks feature is built.

@@ -29,11 +29,14 @@ export function buildFeatureWriteTx(
       const shortID = await mintShortID(tx, scope, event.subject);
 
       scope.writes?.push(event.subject, ...collectCopied(event.references ?? []));
+      const eventID = scope.ids.uuid();
+
+      scope.markAppended(eventID, event.kind);
 
       return scope.log.append(tx, {
         ...event,
         payload: event.payload ?? {},
-        eventID: scope.ids.uuid(),
+        eventID,
         atMs: scope.nowMs,
         actorID: scope.actorID,
         shortID,

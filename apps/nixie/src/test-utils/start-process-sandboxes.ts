@@ -69,6 +69,8 @@ export function startProcessSandboxes(folder: string): ProcessSandboxes {
       await rest(id);
       await rm(toFolder(id), { recursive: true, force: true });
     },
+    ping: () => Promise.resolve(),
+    takeImage: () => Promise.resolve(),
   };
 }
 

@@ -12,6 +12,7 @@ import { toSessionCaller } from '../sessions/to-session-caller.ts';
 import { transportImplementer } from '../transport-implementer.ts';
 import type {
   ActOptions,
+  Caller,
   DigestResult,
   Diverged,
   HTTPTransportOptions,
@@ -38,23 +39,23 @@ export function createOperationProcedures(ports: HTTPTransportOptions) {
   const openScope = (context: RequestContext, errors: SignInErrors): ActScope => {
     const signedIn = requireSignedIn(context.signIn, errors);
 
-    return signedIn.kind === 'reader'
-      ? { ports, context, errors, session: null, capability: ports.openCapability(signedIn) }
-      : {
-          ports,
-          context,
-          errors,
-          session: signedIn.session,
-          capability: ports.openCapability(toSessionCaller(signedIn.session)),
-        };
+    return {
+      ports,
+      context,
+      errors,
+      session: signedIn.kind === 'reader' ? null : signedIn.session,
+      capability: ports.openCapability(toCaller(signedIn)),
+    };
   };
 
   return {
-    list: transportImplementer.operations.list.handler((options) => {
-      const capability = openScope(options.context, options.errors).capability;
+    list: transportImplementer.operations.list.handler(async (options) => {
+      const signedIn = requireSignedIn(options.context.signIn, options.errors);
+
+      const offered = await ports.listOffered(toCaller(signedIn));
 
       return {
-        operations: capability.list().map((listing) => toWireListing(listing)),
+        operations: offered.map((listing) => toWireListing(listing)),
       };
     }),
 
@@ -102,12 +103,9 @@ export function createOperationProcedures(ports: HTTPTransportOptions) {
     download: transportImplementer.operations.download.handler(async (options) => {
       const errors = options.errors;
       const scope = openScope(options.context, errors);
+      const listing = scope.capability.findListing(options.input.operation);
 
-      const listing = scope.capability
-        .list()
-        .find((item) => item.operation === options.input.operation);
-
-      if (listing === undefined || !isFileOutput(listing.output)) {
+      if (listing === null || !isFileOutput(listing.output)) {
         throw errors.NOT_A_FILE();
       }
 
@@ -128,6 +126,10 @@ export function createOperationProcedures(ports: HTTPTransportOptions) {
       });
     }),
   };
+}
+
+function toCaller(signedIn: ReturnType<typeof requireSignedIn>): Caller {
+  return signedIn.kind === 'reader' ? signedIn : toSessionCaller(signedIn.session);
 }
 
 const KEEPS_NO_RESULT = {

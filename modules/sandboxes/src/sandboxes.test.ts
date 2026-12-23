@@ -138,6 +138,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       return { reached: reached.promise, release: gate.resolve };
     },
     cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
+    moveFiles: () => running.host.runWorker('sandboxes.carry-over.studio.desktop'),
     restart: async () => {
       cut.at = null;
       cut.reached = Promise.withResolvers();
@@ -1127,7 +1128,7 @@ test('it wakes a persistent sandbox with its files after a restart', async () =>
   });
 });
 
-test('it carries a persistent sandbox over to a new image, then destroys the old one', async () => {
+test('it carries a persistent sandbox over to a new image with nobody opening it, then destroys the old one', async () => {
   const ctx = await setupTest();
 
   await ctx.getParts().studio.write('profile', 'signed in');
@@ -1135,11 +1136,16 @@ test('it carries a persistent sandbox over to a new image, then destroys the old
   ctx.settings.image = 'studio:2';
 
   await ctx.restart();
+  await ctx.cleanUp();
+  await ctx.moveFiles();
+
+  const moved = ctx.listHeld();
 
   const profile = await ctx.getParts().studio.read('profile');
   const isNew = await ctx.getParts().studio.readIsNew();
 
-  expect({ profile, isNew, held: ctx.listHeld() }).toStrictEqual({
+  expect({ moved, profile, isNew, held: ctx.listHeld() }).toStrictEqual({
+    moved: ['studio:2 asleep'],
     profile: 'signed in',
     isNew: false,
     held: ['studio:2 awake'],
@@ -1161,14 +1167,16 @@ test.each([
   ctx.settings.image = 'studio:2';
 
   await ctx.restart();
+  await ctx.cleanUp();
 
   ctx.cut.at = row.moment;
-  void ctx.getParts().studio.read('profile');
+  void ctx.moveFiles();
 
   await ctx.cut.reached.promise;
 
   await ctx.restart();
   await ctx.cleanUp();
+  await ctx.moveFiles();
 
   const profile = await ctx.getParts().studio.read('profile');
   const notes = await ctx.readNotes();
@@ -1180,7 +1188,7 @@ test.each([
   });
 });
 
-test('it keeps the old sandbox when the carry-over fails, and tries again at the next use', async () => {
+test('it keeps the old sandbox when the carry-over fails, and tries again only once somebody used it and it sleeps', async () => {
   const ctx = await setupTest();
 
   await ctx.getParts().studio.write('profile', 'signed in');
@@ -1188,6 +1196,7 @@ test('it keeps the old sandbox when the carry-over fails, and tries again at the
   ctx.settings.image = 'studio:2';
 
   await ctx.restart();
+  await ctx.cleanUp();
 
   // The old one stops answering as its files are read.
   ctx.fake.at = (moment: RuntimeMoment) => {
@@ -1200,23 +1209,43 @@ test('it keeps the old sandbox when the carry-over fails, and tries again at the
     return Promise.resolve();
   };
 
-  const [failed] = await Promise.allSettled([ctx.getParts().studio.read('profile')]);
+  await ctx.moveFiles();
 
-  const held = ctx.listHeld();
+  const afterFailure = ctx.listHeld();
 
   ctx.fake.at = () => Promise.resolve();
 
+  await ctx.moveFiles();
+
+  const unused = ctx.listHeld();
+
   const profile = await ctx.getParts().studio.read('profile');
 
-  expect({ failed: failed.status, held, profile, after: ctx.listHeld() }).toStrictEqual({
-    failed: 'rejected',
-    held: ['studio:1 asleep'],
+  await ctx.moveFiles();
+
+  const inUse = ctx.listHeld();
+
+  await ctx.getParts().studio.close();
+  await ctx.moveFiles();
+
+  expect({
+    failures: ctx.failures.map((failure) => failure.doing),
+    afterFailure,
+    unused,
+    profile,
+    inUse,
+    afterUse: ctx.listHeld(),
+  }).toStrictEqual({
+    failures: ['carry-over'],
+    afterFailure: ['studio:1 asleep'],
+    unused: ['studio:1 asleep'],
     profile: 'signed in',
-    after: ['studio:2 awake'],
+    inUse: ['studio:1 awake'],
+    afterUse: ['studio:2 asleep'],
   });
 });
 
-test('it ends a carry-over that never answers at the 120 s limit, and carries over at the next use', async () => {
+test('it ends a command of a carry-over that never answers at the 120 s limit, and keeps the old sandbox', async () => {
   const ctx = await setupTest();
 
   await ctx.getParts().studio.write('profile', 'signed in');
@@ -1224,25 +1253,30 @@ test('it ends a carry-over that never answers at the 120 s limit, and carries ov
   ctx.settings.image = 'studio:2';
 
   await ctx.restart();
+  await ctx.cleanUp();
 
-  ctx.cut.at = 'carried';
+  ctx.cut.at = 'copy-out';
 
-  const reading = Promise.allSettled([ctx.getParts().studio.read('profile')]);
+  const moving = ctx.moveFiles();
 
   await ctx.cut.reached.promise;
 
   ctx.clock.advance(120_000);
 
-  const [failed] = await reading;
+  await moving;
 
   ctx.cut.at = null;
 
   const profile = await ctx.getParts().studio.read('profile');
 
-  expect({ failed: failed.status, profile, held: ctx.listHeld() }).toStrictEqual({
-    failed: 'rejected',
+  expect({
+    failures: ctx.failures.map((failure) => failure.doing),
+    profile,
+    held: ctx.listHeld(),
+  }).toStrictEqual({
+    failures: ['carry-over'],
     profile: 'signed in',
-    held: ['studio:2 awake'],
+    held: ['studio:1 awake'],
   });
 });
 
@@ -1254,11 +1288,12 @@ test('it puts the old sandbox back to sleep when the runtime refuses the new one
   ctx.settings.image = 'studio:2';
 
   await ctx.restart();
+  await ctx.cleanUp();
 
   ctx.fake.at = (moment: RuntimeMoment) =>
     moment === 'create' ? Promise.reject(new Error('no such image')) : Promise.resolve();
 
-  const [failed] = await Promise.allSettled([ctx.getParts().studio.read('profile')]);
+  await ctx.moveFiles();
 
   await waitFor(async () => {
     const notes = await ctx.readNotes();
@@ -1266,10 +1301,7 @@ test('it puts the old sandbox back to sleep when the runtime refuses the new one
     expect(notes).toStrictEqual(['studio.desktop ready']);
   });
 
-  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
-    failed: 'rejected',
-    held: ['studio:1 asleep'],
-  });
+  expect(ctx.listHeld()).toStrictEqual(['studio:1 asleep']);
 });
 
 test('it puts a sandbox back to sleep when the runtime wakes it and then fails the open', async () => {

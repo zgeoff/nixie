@@ -32,6 +32,12 @@ export function makeDisposableSandboxes(
 
   return {
     open: async (options) => {
+      const issue = life.findKindIssue(name);
+
+      if (issue !== null) {
+        throw new Error(issue);
+      }
+
       const signal = options.signal;
       const release = kind.whenFull === 'refuse' ? slots.takeFree() : await slots.take(signal);
 

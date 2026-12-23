@@ -83,6 +83,7 @@ async function setupTest() {
 
   const transport = createHTTPTransport({
     openCapability: nixie.openCapability,
+    listOffered: nixie.listOffered,
     live: createLiveFeeds({ clock: systemClock, ids: systemIDs, log: () => {} }),
     signedIn: nixie.signedIn,
     readHeadSeq: () => nixie.host.readHeadSeq(),
