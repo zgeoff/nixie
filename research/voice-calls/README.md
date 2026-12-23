@@ -30,7 +30,7 @@ details. The trial never connects to a nixie deployment.
 ```sh
 cd research/voice-calls
 bun test ./tools.test.ts ./interrupt.test.js ./audio.test.js ./turns.test.ts
-bun run typecheck
+bun run --cwd ../.. typecheck
 op read 'op://<vault>/<item>/<field>' | bun server.ts
 ```
 
