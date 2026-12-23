@@ -190,7 +190,7 @@ After a restore:
 
 - The first start under the restored hold writes one `threads.restored` event: each thread with an
   open task run or an open step, and each whose actions hadn't ended, with their number. A later
-  start of the same copy writes no second one.
+  start writes no second one.
 - No thread steps before that event is written.
 
 ## When something arrives in the middle

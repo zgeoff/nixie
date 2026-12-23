@@ -329,7 +329,6 @@ account ends every wait on it; a stopped task run leaves its waits standing.
       of their timers.
 - [ ] A search of the store for a match's address finds it in no clear field.
 - [ ] A task on a repeat keeps its waits after its first run ends.
-- [ ] `countWaits` counts the waits of a thread that can still fire, and no other.
 - [ ] The conversation and a task use the same three operations, and a table with no row for them
       has none.
 - [ ] Each v1 test named under Behaviours passes on v2.

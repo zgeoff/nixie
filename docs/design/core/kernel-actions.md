@@ -160,8 +160,8 @@ interface ReadTx<S extends Scope> {
   // Another owner's subject throws.
   readLastCredited: (subjects: readonly SubjectRef[]) => Promise<ReadonlyMap<string, number>>;
 
-  // How many actions that haven't ended each subject of one of the feature's own types caused, by ID.
-  // No entry for none. Another owner's type throws.
+  // How many actions each subject caused that haven't ended, by ID, for one of the feature's own
+  // types. No entry for none. Another owner's type throws.
   readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
 }
 
