@@ -1,0 +1,80 @@
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { manualClock } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
+import { installNixieHost } from '../../start/install-nixie-host.ts';
+import { systemIDs } from '../../start/system-ids.ts';
+import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
+import { readEventShapes } from './read-event-shapes.ts';
+import { startStoredNixie } from './start-stored-nixie.ts';
+import type { SavedRead, SavedReads, StoryPart } from './types.ts';
+
+export interface WrittenStory {
+  readonly dataPath: string;
+  readonly saved: SavedReads;
+
+  // The line of shapes.txt for each shape that the story wrote.
+  readonly lines: readonly string[];
+}
+
+// Installs nixie in a new folder and writes every part's events there, in the order given. Then
+// acts each part's reads, and stops nixie, so the data file holds the whole store.
+export async function writeStory(
+  folder: string,
+  parts: readonly StoryPart[],
+): Promise<WrittenStory> {
+  const dataPath = join(folder, 'nixie.db');
+  const rootKeyPath = join(folder, 'root.key');
+  const clock = manualClock(STORY_START_MS);
+
+  await mkdir(folder, { recursive: true });
+  await writeFile(rootKeyPath, STORY_ROOT_KEY, { mode: 0o600 });
+
+  const installed = await installNixieHost(
+    { dataPath, rootKeyPath, zone: 'UTC' },
+    { clock, ids: systemIDs, onCommitHookError: throwHookError },
+  );
+
+  invariant(installed.kind === 'installed', () => `not installed: ${JSON.stringify(installed)}`);
+
+  const nixie = await startStoredNixie({
+    dataPath,
+    clock,
+    purpose: 'write',
+    onCommitHookError: throwHookError,
+  });
+
+  invariant(nixie.kind === 'started', () => `not started: ${JSON.stringify(nixie)}`);
+
+  const reads: SavedRead[] = [];
+  let lines: readonly string[] = [];
+
+  try {
+    for (const part of parts) {
+      await part.write({ act: nixie.act, runWorker: nixie.runWorker, advance: clock.advance });
+    }
+
+    for (const read of parts.flatMap((part) => part.reads)) {
+      const output = await nixie.act(read.operation, read.input);
+
+      reads.push({ ...read, output });
+    }
+
+    lines = await readEventShapes(
+      nixie.source,
+      new Map(parts.map((part) => [part.feature, part.dataKeys ?? []])),
+    );
+  } finally {
+    await nixie.stop();
+  }
+
+  // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
+  invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
+
+  return { dataPath, saved: { atMs: clock.now(), reads }, lines };
+}
+
+function throwHookError(error: unknown): never {
+  throw error;
+}

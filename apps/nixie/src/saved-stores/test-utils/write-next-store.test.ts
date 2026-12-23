@@ -1,0 +1,72 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { REMINDERS_STORY } from './reminders-story.ts';
+import type { StoryPart } from './types.ts';
+import { writeNextStore } from './write-next-store.ts';
+
+async function setupTest() {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-next-store-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  // Lists the reminders, and writes none.
+  const empty: StoryPart = { ...REMINDERS_STORY, write: () => Promise.resolve() };
+
+  return { folder, empty };
+}
+
+test('it writes shapes.txt and saves no store until the first is asked for', async () => {
+  const ctx = await setupTest();
+  const step = await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: false });
+  const names = await readdir(ctx.folder);
+
+  expect({ kind: step.kind, names }).toStrictEqual({ kind: 'rewrite', names: ['shapes.txt'] });
+});
+
+test('it saves the next store when the story writes a new shape, and nothing when it writes none', async () => {
+  const ctx = await setupTest();
+
+  const parts = [REMINDERS_STORY];
+
+  await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
+
+  const saved = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+  const again = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+  const names = await readdir(ctx.folder, { recursive: true });
+
+  expect({ steps: [saved.kind, again.kind], names: names.toSorted() }).toStrictEqual({
+    steps: ['save', 'nothing'],
+    names: [
+      '0001',
+      '0001/reads.json',
+      '0001/store.db.gz',
+      '0002',
+      '0002/reads.json',
+      '0002/store.db.gz',
+      'shapes.txt',
+    ],
+  });
+});
+
+test('it saves the store on the next try when a save failed', async () => {
+  const ctx = await setupTest();
+
+  const parts = [REMINDERS_STORY];
+
+  await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
+
+  // A folder that takes no new file makes the save fail.
+  await chmod(ctx.folder, 0o500);
+
+  await expect(writeNextStore({ folder: ctx.folder, parts, isFirst: false })).rejects.toThrow(
+    /EACCES/u,
+  );
+
+  await chmod(ctx.folder, 0o700);
+
+  const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
+
+  expect(retried).toStrictEqual({ kind: 'save', store: '0002', lines: expect.any(Array) });
+});

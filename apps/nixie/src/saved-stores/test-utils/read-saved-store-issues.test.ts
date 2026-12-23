@@ -1,0 +1,168 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseStored } from '@heynixie/kernel';
+import type { Feature, JsonObject } from '@heynixie/kernel';
+import { z } from 'zod';
+import { SAVED_FILES, SAVED_STORES_FOLDER } from './constants.ts';
+import { readSavedStoreIssues } from './read-saved-store-issues.ts';
+import { REMINDERS_STORY } from './reminders-story.ts';
+import { writeSavedStore } from './write-saved-store.ts';
+import { writeStory } from './write-story.ts';
+
+async function setupTest() {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-saved-store-test-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  const story = await writeStory(join(folder, 'story'), [REMINDERS_STORY]);
+
+  const saved = join(folder, '0001');
+
+  await writeSavedStore(saved, story);
+
+  return {
+    saved,
+
+    // A later release's reminders, whose projection reads the payload of reminders.set through this.
+    changeReader:
+      (read: (payload: JsonObject) => JsonObject) =>
+      (features: readonly Feature[]): readonly Feature[] =>
+        features.map((feature) =>
+          feature.name === 'reminders'
+            ? {
+                ...feature,
+                projections: feature.projections.map((projection) => ({
+                  ...projection,
+                  version: projection.version + 1,
+                  apply: (db, event) => {
+                    const data = event.kind === 'reminders.set' ? read(event.data) : event.data;
+
+                    return projection.apply(db, { ...event, data });
+                  },
+                })),
+              }
+            : feature,
+        ),
+  };
+}
+
+test('it finds nothing wrong with any saved store of the repo', async () => {
+  const names = await readdir(SAVED_STORES_FOLDER);
+
+  const stores = names.filter((name) => /^\d{4}$/u.test(name)).toSorted();
+
+  const issues = await Promise.all(
+    stores.map(async (name) => {
+      const found = await readSavedStoreIssues(join(SAVED_STORES_FOLDER, name));
+
+      return found.map((issue) => `${name}: ${issue}`);
+    }),
+  );
+
+  expect(issues.flat()).toStrictEqual([]);
+});
+
+test('it finds nothing wrong with a store that the same code saved', async () => {
+  const ctx = await setupTest();
+  const issues = await readSavedStoreIssues(ctx.saved);
+
+  expect(issues).toStrictEqual([]);
+});
+
+test('it opens a saved store whose reminder holds the old field name', async () => {
+  const ctx = await setupTest();
+
+  const words = z.string().optional();
+
+  const renamed = z
+    .looseObject({ words, text: words })
+    .refine((stored) => (stored.words ?? stored.text) !== undefined, { path: ['words'] });
+
+  const issues = await readSavedStoreIssues(
+    ctx.saved,
+    ctx.changeReader((payload) => {
+      const stored = parseStored('reminders.set', renamed, payload);
+
+      return { ...payload, text: stored.words ?? stored.text ?? '' };
+    }),
+  );
+
+  expect(issues).toStrictEqual([]);
+});
+
+test.each([
+  { name: 'a renamed field read by its new name alone', field: 'words' },
+  { name: 'a new required field', field: 'zone' },
+])('it reports $name as a refused start that names the kind and the field', async (row) => {
+  const ctx = await setupTest();
+
+  const changed = z.looseObject({ [row.field]: z.string() });
+
+  const issues = await readSavedStoreIssues(
+    ctx.saved,
+    ctx.changeReader((payload) => {
+      parseStored('reminders.set', changed, payload);
+
+      return payload;
+    }),
+  );
+
+  expect(issues).toStrictEqual([
+    expect.stringMatching(
+      new RegExp(
+        `^refused projection: reminders\\.\\w+ can't read event \\S+: reminders\\.set has no usable ${row.field}$`,
+        'u',
+      ),
+    ),
+  ]);
+});
+
+test('it reports an answer that changed', async () => {
+  const ctx = await setupTest();
+
+  const reads = join(ctx.saved, SAVED_FILES.reads);
+
+  const text = await readFile(reads, 'utf8');
+
+  await writeFile(reads, text.replaceAll('Order the seed potatoes', 'Order the onion sets'));
+
+  const change = 'is "Order the seed potatoes", and was "Order the onion sets"';
+
+  const issues = await readSavedStoreIssues(ctx.saved);
+
+  expect(issues).toStrictEqual([
+    `reminders.list {}: the answer[0].text ${change}`,
+    `reminders.list {"include":"all"}: the answer[2].text ${change}`,
+  ]);
+});
+
+test('it reports an index in memory that stopped on the store', async () => {
+  const ctx = await setupTest();
+
+  const issues = await readSavedStoreIssues(ctx.saved, (features) =>
+    features.map((feature) =>
+      feature.name === 'reminders'
+        ? {
+            ...feature,
+            inMemory: [
+              {
+                name: 'words',
+                kinds: ['reminders.set'],
+                apply: () => {
+                  throw new Error('the index is full');
+                },
+                forget: () => {},
+              },
+            ],
+          }
+        : feature,
+    ),
+  );
+
+  expect(issues).toStrictEqual([
+    expect.stringMatching(/^a commit hook threw: .*the index is full/u),
+    expect.stringMatching(/^words is failing: .*the index is full/u),
+  ]);
+});

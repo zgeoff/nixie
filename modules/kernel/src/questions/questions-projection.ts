@@ -1,3 +1,4 @@
+import { parseStored } from '@heynixie/events';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -18,7 +19,7 @@ const QUESTION_EVENT_KINDS = [
 
 export const QUESTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-questions',
-  version: 4,
+  version: 5,
   kinds: QUESTION_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('kernel_questions').execute();
@@ -38,7 +39,7 @@ async function writeQuestionEvent(
 
   await match(event.kind)
     .with('kernel.question-raised', async () => {
-      const clear = QUESTION_SCHEMAS.raisedClear.parse(event.clear);
+      const clear = parseStored(event.kind, QUESTION_SCHEMAS.raisedClear, event.clear);
 
       invariant(event.shortID !== null, "the kernel mints a short ID on a question's first event");
 
@@ -74,7 +75,7 @@ async function writeQuestionEvent(
         .execute();
     })
     .with('kernel.question-answered', async () => {
-      const clear = QUESTION_SCHEMAS.answeredClear.parse(event.clear);
+      const clear = parseStored(event.kind, QUESTION_SCHEMAS.answeredClear, event.clear);
 
       await db
         .updateTable('kernel_questions')
@@ -89,7 +90,7 @@ async function writeQuestionEvent(
         .execute();
     })
     .with('kernel.question-expired', async () => {
-      QUESTION_SCHEMAS.expiredClear.parse(event.clear);
+      parseStored(event.kind, QUESTION_SCHEMAS.expiredClear, event.clear);
 
       await db
         .updateTable('kernel_questions')
@@ -98,7 +99,7 @@ async function writeQuestionEvent(
         .execute();
     })
     .with('kernel.question-withdrawn', async () => {
-      const clear = QUESTION_SCHEMAS.withdrawnClear.parse(event.clear);
+      const clear = parseStored(event.kind, QUESTION_SCHEMAS.withdrawnClear, event.clear);
 
       await db
         .updateTable('kernel_questions')
@@ -107,7 +108,7 @@ async function writeQuestionEvent(
         .execute();
     })
     .with('kernel.question-put-off', async () => {
-      const clear = QUESTION_SCHEMAS.laterClear.parse(event.clear);
+      const clear = parseStored(event.kind, QUESTION_SCHEMAS.laterClear, event.clear);
 
       await db
         .updateTable('kernel_questions')
@@ -124,7 +125,7 @@ async function writeQuestionEvent(
 
     // The approval no longer fits the card, so the question is put to the user again.
     .with(HELD_ANSWER_DROPPED, async () => {
-      const reopened = QUESTION_SCHEMAS.droppedClear.parse(event.clear).reopened;
+      const reopened = parseStored(event.kind, QUESTION_SCHEMAS.droppedClear, event.clear).reopened;
 
       if (reopened === undefined) {
         return;
@@ -143,7 +144,7 @@ async function writeQuestionEvent(
 
     // Only the first time a card was on screen counts.
     .with('kernel.question-seen', async () => {
-      const clear = QUESTION_SCHEMAS.seenClear.parse(event.clear);
+      const clear = parseStored(event.kind, QUESTION_SCHEMAS.seenClear, event.clear);
 
       await db
         .updateTable('kernel_questions')

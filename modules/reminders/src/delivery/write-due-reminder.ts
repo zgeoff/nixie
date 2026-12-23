@@ -3,7 +3,7 @@ import type { Threads } from '@heynixie/threads';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
-import { readEventText } from '../state/read-event-text.ts';
+import { readSetText } from '../state/read-set-text.ts';
 import type { RemindersScope } from '../types.ts';
 import { formatLateLine } from './format-late-line.ts';
 import { pickDueStep } from './pick-due-step.ts';
@@ -43,7 +43,7 @@ export async function writeDueReminder(
 
   const source = { type: REMINDER_SUBJECT_TYPE, id: step.row.reminder_id } as const;
 
-  const text = await readEventText(tx, step.row.set_event_id, 'text');
+  const text = await readSetText(tx, step.row.set_event_id);
 
   if (text.kind === 'erased') {
     return;

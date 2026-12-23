@@ -1,6 +1,9 @@
+import { parseStored } from '@heynixie/events';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { ACTION_SETTLED, ACTION_SETTLED_CLEAR } from '../../act/constants.ts';
+import { parseSummary } from '../../act/parse-summary.ts';
 import type { EventEnvelope, PayloadRead } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import { sendClearSchemas } from '../../sends/sends-projection.ts';
@@ -12,7 +15,6 @@ import type { PageRequest } from '../decisions/build-activity-page.ts';
 import { collectActionText } from '../decisions/collect-action-text.ts';
 import { hasEveryWord } from '../decisions/has-every-word.ts';
 import { parseQueryWords } from '../decisions/parse-query-words.ts';
-import { parseSummary } from '../decisions/parse-summary.ts';
 import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
 
 export interface ActivityRead {
@@ -376,13 +378,12 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
   };
 }
 
-const SETTLED_CLEAR = z.object({
-  sources: SUBJECTS.optional(),
-  earlierShortID: z.string().optional(),
-});
-
-function parseSettledClear(envelope: EventEnvelope | undefined): z.infer<typeof SETTLED_CLEAR> {
-  return envelope === undefined ? {} : SETTLED_CLEAR.parse(envelope.clear);
+function parseSettledClear(
+  envelope: EventEnvelope | undefined,
+): Pick<z.infer<typeof ACTION_SETTLED_CLEAR>, 'sources' | 'earlierShortID'> {
+  return envelope === undefined
+    ? {}
+    : parseStored(ACTION_SETTLED, ACTION_SETTLED_CLEAR, envelope.clear);
 }
 
 const CREDIT = z.object({
@@ -408,6 +409,7 @@ function parseRulingReason(read: PayloadRead | undefined): StoredReason {
 function isMaybeGone(outcome: EventEnvelope | undefined): boolean {
   return (
     outcome !== undefined &&
-    sendClearSchemas['kernel.send-outcome'].parse(outcome.clear).mayHaveGone === true
+    parseStored('kernel.send-outcome', sendClearSchemas['kernel.send-outcome'], outcome.clear)
+      .mayHaveGone === true
   );
 }

@@ -155,7 +155,7 @@ async function readyLog(
       if (replayed.kind === 'failed') {
         throw new StartRefusedError(
           'projection',
-          `${replayed.name} failed on ${replayed.eventID}: ${replayed.detail}`,
+          `${replayed.name} can't read event ${replayed.eventID}: ${replayed.detail}`,
         );
       }
 

@@ -52,6 +52,11 @@ test.each([
   ],
   ['nothing from a kind-only result', { kept: 'kind' }, []],
   ['nothing from a routine read', { routine: true }, []],
+  [
+    'nothing from a result that is damaged',
+    { result: { kind: 'failed', actionID: 'a-1', reason: 42 } },
+    [],
+  ],
 ])('#collectActionText collects %s', (_name, payload, expected) => {
   expect(
     collectActionText({
