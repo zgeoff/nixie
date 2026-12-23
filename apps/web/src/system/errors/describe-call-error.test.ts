@@ -119,6 +119,22 @@ test.each<[UnfinishedResult, string]>([
     },
     'It may have gone through. nixie will not try to send it again.',
   ],
+  [
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'failed', reason: 'it got no answer', mayHaveGone: true },
+    },
+    'It may have gone through, and nixie will not try to send it again: it got no answer. Check before you try it again.',
+  ],
+  [
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+    },
+    'The time to send it had passed, so it did not go through.',
+  ],
 ])('it describes an action that ended %o', (result, expected) => {
   expect(describeCallError(new ActionFailureError('garden.water', result))).toBe(expected);
 });

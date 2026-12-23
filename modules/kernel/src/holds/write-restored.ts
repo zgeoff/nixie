@@ -1,8 +1,11 @@
+import invariant from 'tiny-invariant';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import { closeQuestion } from '../questions/close-question.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
-import { writeSendUnknown } from '../sends/steps/write-send-unknown.ts';
-import type { SendsDeps } from '../sends/types.ts';
+import { writeSendLost } from '../sends/steps/write-send-lost.ts';
+import { writeSendOutcome } from '../sends/steps/write-send-outcome.ts';
+import { writeSendWorking } from '../sends/steps/write-send-working.ts';
+import type { SendRow, SendsDeps } from '../sends/types.ts';
 import { EVERYTHING, HOLD_KINDS, RESTORED_REASON } from './constants.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
 import { writeHold } from './write-hold.ts';
@@ -12,9 +15,9 @@ export interface StoreCopy {
   readonly takenAtMs: number;
 }
 
-// The store is an old copy, so what was about to go out may have gone since. One transaction holds
-// everything, counts each waiting send as tried, and asks each held answer's question again. No work
-// starts before the store's mark is gone, so a start cut in between runs this again.
+// The store is an old copy, so what was about to go out may have gone since. Each open send counts as
+// one that may have gone, and its probe goes first once the user resumes nixie. No work starts before
+// the store's mark is gone, so a start cut in between runs this again.
 export async function writeRestored(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -43,38 +46,57 @@ export async function writeRestored(
     reason: RESTORED_REASON,
   });
 
-  const waiting = await ktx.db
+  const open = await ktx.db
     .selectFrom('kernel_sends')
-    .select(['send_id', 'state'])
-    .where('state', 'in', ['queued', 'attempting', 'waiting-answer'])
+    .selectAll()
+    .where('state', 'in', ['queued', 'attempting', 'waiting-answer', 'unknown', 'working'])
     .orderBy('queued_at_ms')
     .orderBy('send_id')
     .execute();
 
-  for (const row of waiting) {
-    await ktx.append({
-      kind: 'kernel.send-restored',
-      subject: { type: 'kernel.send', id: row.send_id },
-      clear: { takenAtMs: copy.takenAtMs },
-    });
+  for (const row of open) {
+    await writeRestoredSend(ktx, deps, row, copy.takenAtMs);
 
-    const question =
-      row.state === 'waiting-answer'
-        ? await ktx.db
-            .selectFrom('kernel_questions')
-            .selectAll()
-            .where('send_id', '=', row.send_id)
-            .where('state', '=', 'open')
-            .executeTakeFirst()
-        : undefined;
+    const question = await ktx.db
+      .selectFrom('kernel_questions')
+      .selectAll()
+      .where('send_id', '=', row.send_id)
+      .where('state', '=', 'open')
+      .executeTakeFirst();
 
-    const restored = await readSendRow(ktx, row.send_id);
-
+    // The send has moved on by now, so closing its question changes nothing else.
     if (question !== undefined) {
-      // Its attempt question closes as expired, and sends asks instead whether the send happened.
       await closeQuestion(ktx, deps.parts, question, { kind: 'expired', source: 'policy' });
-    } else if (restored !== undefined) {
-      await writeSendUnknown(ktx, deps, restored);
     }
+  }
+}
+
+async function writeRestoredSend(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  held: SendRow,
+  takenAtMs: number,
+): Promise<void> {
+  await ktx.append({
+    kind: 'kernel.send-restored',
+    subject: { type: 'kernel.send', id: held.send_id },
+    clear: { takenAtMs },
+  });
+
+  const row = await readSendRow(ktx, held.send_id);
+
+  invariant(row !== undefined, 'a send that was restored is still recorded');
+
+  const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
+    type: 'kernel.action',
+    id: row.action_id,
+  });
+
+  if (isForgotten) {
+    await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'forget' });
+  } else if (row.state === 'working') {
+    await writeSendWorking(ktx, deps, row, ktx.nowMs);
+  } else {
+    await writeSendLost(ktx, deps, row);
   }
 }

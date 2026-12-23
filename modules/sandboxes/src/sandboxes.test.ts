@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { SANDBOX_KINDS } from './constants.ts';
 import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
@@ -2082,4 +2083,83 @@ test('it types the open of a disposable kind as one that may answer null unless 
 
   expectTypeOf(unknown.open).returns.toEqualTypeOf<Promise<OpenSandbox | null>>();
   expectTypeOf(waits.open).returns.toEqualTypeOf<Promise<OpenSandbox>>();
+});
+
+test('it refuses the next call of a send attempt past its limit, and serves the others who have it open', async () => {
+  const fake = createFakeRuntime();
+
+  const kit = defineFeature<object>()({
+    name: 'crier',
+    subjects: {},
+    migrations: [],
+    uses: {
+      tower: sandboxes.persistent({
+        name: 'tower',
+        image: 'tower:1',
+        limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+        carryOver: null,
+      }),
+    },
+  });
+
+  const late = Promise.withResolvers<PromiseSettledResult<unknown>>();
+
+  const cry = kit.operation({
+    description: 'Cries the news from the tower.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'town' }],
+      widensAccess: false,
+    }),
+    describe: () => ({ sentence: 'Cry the news.', fields: [] }),
+    apply: (tx) => tx.send({}),
+    send: {
+      intent: z.object({}),
+      retry: { kind: 'never' },
+      attempt: async (_intent, context) => {
+        const box = await kit.uses.tower.open('tower-1', { signal: context.signal });
+
+        const cut = Promise.withResolvers<undefined>();
+
+        context.signal.addEventListener('abort', () => {
+          cut.resolve(undefined);
+        });
+
+        await cut.promise;
+
+        const [next] = await Promise.allSettled([box.exec({ argv: ['cry'] })]);
+
+        late.resolve(next);
+
+        return null;
+      },
+      record: () => Promise.resolve(),
+    },
+  });
+
+  const host = await startTestHost({
+    features: [kit.feature({ operations: { 'crier.cry': cry } })],
+    services: [sandboxes.create({ runtime: fake.runtime, onFailure: () => {} })],
+  });
+
+  await host.capability().act('crier.cry', {});
+
+  await waitForQuiet();
+
+  const other = await kit.uses.tower.open('tower-1');
+
+  host.clock.advance(60_000);
+
+  const refused = await late.promise;
+  const served = await other.exec({ argv: ['ring'] });
+
+  await other.close();
+
+  expect({ refused, served: served.code }).toStrictEqual({
+    refused: { status: 'rejected', reason: new Error('the use of this sandbox has ended') },
+    served: 0,
+  });
 });

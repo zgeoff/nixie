@@ -8,6 +8,7 @@ import { buildQuestionState } from './decisions/build-question.ts';
 import type { AnswerFacts, AnswerSnapshot, QuestionTarget } from './decisions/pick-answer-step.ts';
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readCanRetry } from './read-can-retry.ts';
 import type { ClaimInput, ClosedState, QuestionRow, WriterClaim } from './types.ts';
 import { writeLater } from './write-later.ts';
 
@@ -115,23 +116,24 @@ export async function readAnswerFacts(
   const nowMs = heldAtMs ?? ktx.nowMs;
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
+  const canRetry = await readCanRetry(ktx, parts, row);
   const stored = await parts().actions.readInput(ktx, actionID);
 
   if (stored.kind === 'erased') {
-    return { stored, facts: { nowMs, input: 'erased', current: null } };
+    return { stored, facts: { nowMs, input: 'erased', current: null, canRetry } };
   }
 
   // Nothing of a gone operation can run, so its input answers as one nixie cannot read.
   if (stored.kind === 'unreadable' || stored.kind === 'gone') {
     return {
       stored,
-      facts: { nowMs, input: { unreadable: stored.detail }, current: null },
+      facts: { nowMs, input: { unreadable: stored.detail }, current: null, canRetry },
     };
   }
 
   const current = await readCurrentDescription(ktx, parts, row, stored.input);
 
-  return { stored, facts: { nowMs, input: 'present', current } };
+  return { stored, facts: { nowMs, input: 'present', current, canRetry } };
 }
 
 export async function readCurrentDescription(

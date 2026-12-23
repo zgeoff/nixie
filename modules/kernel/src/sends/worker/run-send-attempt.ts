@@ -1,5 +1,6 @@
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
+import { StillWorkingError } from '../../authoring/still-working-error.ts';
 import type { AnyOperation, AttemptContext } from '../../types.ts';
 import type { AttemptResult } from '../types.ts';
 
@@ -14,7 +15,16 @@ export async function runSendAttempt(
     return { kind: 'sent', sent: await send.attempt(intent, context) };
   } catch (error) {
     if (error instanceof NeedsUserError) {
-      return { kind: 'held', sentence: error.message, fields: error.fields };
+      return {
+        kind: 'held',
+        sentence: error.message,
+        fields: error.fields,
+        mayHaveChanged: error.mayHaveChanged,
+      };
+    }
+
+    if (error instanceof StillWorkingError) {
+      return { kind: 'working', lookAtMs: error.lookAtMs };
     }
 
     if (error instanceof SendRefusedError) {
@@ -23,6 +33,7 @@ export async function runSendAttempt(
         reason: error.message,
         canClear: error.canClear,
         retryAfterMs: error.retryAfterMs,
+        mayHaveChanged: error.mayHaveChanged,
       };
     }
 

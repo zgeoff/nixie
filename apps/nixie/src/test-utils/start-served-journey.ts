@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { runNixieCommand } from '../run-nixie-command.ts';
 import { openImpdRuntime } from '../start/open-impd-runtime.ts';
 import { readGuestScript } from '../start/read-guest-script.ts';
+import { findServingURL } from './find-serving-url.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyModel } from './write-journey-model.ts';
 
@@ -27,10 +28,6 @@ export interface ServedJourneyOptions {
 
 export interface ServedJourney {
   readonly url: string;
-
-  // The web client's address. The session cookie is Secure, which Chrome keeps on plain HTTP only
-  // for localhost.
-  readonly webURL: string;
 
   // The port it serves on, which a restart passes again so an enrolled device reaches it.
   readonly port: number;
@@ -88,17 +85,17 @@ export async function startServedJourney(
   const exited = run(['start'], stopRequested.promise, { NIXIE_PORT: String(port) });
 
   const url = await waitFor(async () => {
-    const serving = lines.find((line) => line.startsWith('serving '));
+    const serving = findServingURL(lines);
 
-    if (serving === undefined) {
+    if (serving === null) {
       const early = await Promise.race([exited, Promise.resolve(null)]);
 
       invariant(early === null, `nixie start exited ${String(early)}: ${lines.join('\n')}`);
     }
 
-    invariant(serving !== undefined, `nixie does not serve yet: ${lines.join('\n')}`);
+    invariant(serving !== null, `nixie does not serve yet: ${lines.join('\n')}`);
 
-    return serving.slice('serving '.length);
+    return serving;
   });
 
   const client = (token: string | null): NixieClient =>
@@ -141,7 +138,6 @@ export async function startServedJourney(
 
   return {
     url,
-    webURL: url.replace('127.0.0.1', 'localhost'),
     port: Number(new URL(url).port),
     issueCode,
     enrol,

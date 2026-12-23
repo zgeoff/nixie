@@ -1,40 +1,49 @@
 import { match } from 'ts-pattern';
-import type { ProbeResult, RetryRule } from '../../types.ts';
+import type { ProbeResult } from '../../types.ts';
 import { retryDelaysMs } from '../constants.ts';
-import { hasRetryLeft } from '../has-retry-left.ts';
 import type { UnknownReason } from '../types.ts';
+import { pickLookAt } from './pick-look-at.ts';
+import { pickNextTryAt } from './pick-next-try-at.ts';
+import { pickRepeatStep } from './pick-repeat-step.ts';
+import type { RepeatFacts } from './pick-repeat-step.ts';
 
 export type ProbeStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent | null }
   | { readonly kind: 'retry'; readonly atMs: number }
-  | { readonly kind: 'ask'; readonly reason: UnknownReason };
 
-export interface ProbeFacts {
-  readonly retry: RetryRule;
-  readonly attempts: number;
-  readonly nowMs: number;
+  // Proven that nothing went out, with no try left.
+  | { readonly kind: 'never-went' }
+  | { readonly kind: 'look-again'; readonly atMs: number }
+  | { readonly kind: 'give-up'; readonly reason: UnknownReason };
+
+export interface ProbeFacts extends Omit<RepeatFacts, 'hasProbe'> {
+  // an attempt or a probe said that the service has the work
+  readonly isWorking: boolean;
+
+  // the probes in a row before this one that could not tell since
+  readonly failedLooks: number;
 }
 
-// A missing send is attempted again at once while the schedule allows. An unknown answer goes to the
-// owner, except for a repeatable send, which the kernel repeats after the schedule's delay.
 export function pickProbeStep<Sent>(probe: ProbeResult<Sent>, facts: ProbeFacts): ProbeStep<Sent> {
-  const canRetry = hasRetryLeft(facts.attempts);
-
   return match<ProbeResult<Sent>, ProbeStep<Sent>>(probe)
     .with({ kind: 'landed' }, (landed) => ({ kind: 'done', sent: landed.sent }))
     .with({ kind: 'missing' }, () =>
-      canRetry
-        ? { kind: 'retry', atMs: facts.nowMs }
-        : { kind: 'ask', reason: 'retries-exhausted' },
+      facts.attempts < facts.tries
+        ? { kind: 'retry', atMs: pickNextTryAt(facts.nowMs, facts.attempts) }
+        : { kind: 'never-went' },
     )
+    .with({ kind: 'working' }, (working) => ({
+      kind: 'look-again',
+      atMs: pickLookAt(working.lookAtMs, facts.nowMs),
+    }))
     .with({ kind: 'unknown' }, () => {
-      if (!canRetry) {
-        return { kind: 'ask', reason: 'retries-exhausted' };
+      if (!facts.isWorking) {
+        return pickRepeatStep({ ...facts, hasProbe: true });
       }
 
-      return facts.retry.kind === 'repeatable'
-        ? { kind: 'retry', atMs: facts.nowMs + (retryDelaysMs[facts.attempts - 1] ?? 0) }
-        : { kind: 'ask', reason: 'probe-unknown' };
+      return facts.failedLooks < retryDelaysMs.length
+        ? { kind: 'look-again', atMs: pickNextTryAt(facts.nowMs, facts.failedLooks + 1) }
+        : { kind: 'give-up', reason: 'probe-unknown' };
     })
     .exhaustive();
 }

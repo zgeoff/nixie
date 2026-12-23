@@ -22,7 +22,7 @@ test('it returns what the service sent', async () => {
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
@@ -52,7 +52,7 @@ test('it maps a refusal error to refused, with when to try again', async () => {
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
@@ -66,6 +66,7 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     reason: 'rate limited',
     canClear: true,
     retryAfterMs: 90_000,
+    mayHaveChanged: false,
   });
 });
 
@@ -89,7 +90,7 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
@@ -102,6 +103,7 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
     kind: 'held',
     sentence: 'garden asks: How deep?',
     fields: [{ label: 'depth', edit: { path: ['depth'], kind: 'text' } }],
+    mayHaveChanged: false,
   });
 });
 
@@ -120,7 +122,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
@@ -153,7 +155,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: controller.signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
@@ -186,7 +188,7 @@ test('it passes the key it is given to the service', async () => {
       action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 2,
-      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      times: { approvedAtMs: null, queuedAtMs: 0, startedAtMs: 1000 },
       given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
