@@ -130,7 +130,7 @@ export interface SecretHandle {
 }
 
 // Starts a sign-in in the browser of whoever acts. It throws for one that nixie can't keep safe.
-export type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
+type BeginFor = (tx: BeginTx, asked: BeginSignIn) => Promise<BegunSignIn>;
 
 export interface AttachedHandle extends SecretHandle {
   readonly begin: BeginFor;

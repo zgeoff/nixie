@@ -18,7 +18,7 @@ export interface ServiceScope {
   readonly subjects: 'secrets.secret' | 'secrets.sign-in';
 }
 
-export interface TokenToKeep {
+interface TokenToKeep {
   readonly value: string;
   readonly label: string;
   readonly sites: Sites;
