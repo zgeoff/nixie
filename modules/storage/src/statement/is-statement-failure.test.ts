@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { createTestStore } from '../test-utils/create-test-store.ts';
 import { demoOwner, seedItems, seedItemsOrRollBack } from '../test-utils/demo-owner.ts';
 import { readRejection } from '../test-utils/read-rejection.ts';
-import { isStatementFailure } from './run-statement.ts';
+import { isStatementFailure } from './is-statement-failure.ts';
 
-test('#isStatementFailure tells the failure of a statement from an error that the work threw', async () => {
+test('it tells the failure of a statement from an error that the work threw', async () => {
   const store = await createTestStore([demoOwner]);
 
   const item = { id: 'i-1', label: null };
@@ -23,7 +23,7 @@ test('#isStatementFailure tells the failure of a statement from an error that th
   }).toStrictEqual({ failed: true, refused: false });
 });
 
-test('#isStatementFailure knows a savepoint that failed because the database undid the whole write', async () => {
+test('it knows a savepoint that failed because the database undid the whole write', async () => {
   const store = await createTestStore([demoOwner]);
 
   const caught: unknown[] = [];

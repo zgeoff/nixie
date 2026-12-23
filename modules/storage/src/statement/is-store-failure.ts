@@ -1,4 +1,4 @@
-import { isStatementFailure } from './run-statement.ts';
+import { isStatementFailure } from './is-statement-failure.ts';
 
 // SQLite's codes for a statement that is wrong by itself, on a store that works. A trigger is no
 // part of any schema here, so its refusal stands for the store's own.

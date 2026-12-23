@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { buildTestOrchard } from './build-test-orchard.ts';
 
@@ -12,7 +11,7 @@ test.each([
         times: 1,
         sinceMs: 0,
         reason: 'no such tree',
-        needsRebuild: true,
+        needsRebuild: true as const,
       },
     ],
   },
@@ -34,8 +33,11 @@ test.each([
 
     const status = await host.capability().act('kernel.status', {});
 
-    invariant(status.kind === 'done', `the status read ended ${status.kind}`);
-
-    expect(status.value.failing).toStrictEqual(row.failing);
+    expect(status).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { holds: [], failing: [...row.failing], leftOut: [] },
+      sources: [],
+    });
   },
 );

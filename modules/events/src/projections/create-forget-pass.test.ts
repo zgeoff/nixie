@@ -53,6 +53,13 @@ async function setupTest() {
     marked,
     openLog,
     log,
+    readLabels: async () => {
+      const rows = await store.withReadTransaction((tx) =>
+        NOTES_OWNER.toTables(tx).selectFrom('notes_items').select('label').orderBy('seq').execute(),
+      );
+
+      return rows.map((row) => row.label);
+    },
     readTexts: async () => {
       const rows = await store.withReadTransaction((tx) =>
         NOTES_OWNER.toTables(tx).selectFrom('notes_items').selectAll().orderBy('seq').execute(),
@@ -164,6 +171,47 @@ test('it rebuilds a marked projection whole at the next sync once its forget wor
     texts: [null, 'e-2', 'e-3'],
     marked: [],
     again: { kind: 'synced', rebuilt: [] },
+  });
+});
+
+test('it keeps a row by the reason its words went, the same live and rebuilt, through a drop and a forget', async () => {
+  const ctx = await setupTest();
+
+  const buildListed = (version: number): Projection<NotesTables> => ({
+    ...ctx.notes,
+    version,
+    forget: (db, event) => {
+      const why = event.payload.kind === 'erased' ? event.payload.why : null;
+
+      return ctx.notes.forget(db, { ...event, clear: { label: why } });
+    },
+  });
+
+  const log = ctx.openLog(buildListed(1));
+
+  const rebuildLabels = async (version: number) => {
+    const live = await ctx.readLabels();
+
+    const next = ctx.openLog(buildListed(version));
+
+    await ctx.store.withWriteTransaction((tx) => next.syncProjections(tx));
+
+    return { live, rebuilt: await ctx.readLabels() };
+  };
+
+  const page = { type: 'notes.note', id: 'e-1' };
+
+  await ctx.store.withWriteTransaction((tx) => log.dropWords(tx, page, ctx.by));
+
+  const dropped = await rebuildLabels(2);
+
+  await ctx.store.withWriteTransaction((tx) => log.erase(tx, { subject: page }, ctx.by));
+
+  const forgotten = await rebuildLabels(3);
+
+  expect({ dropped, forgotten }).toStrictEqual({
+    dropped: { live: ['dropped', null, null], rebuilt: ['dropped', null, null] },
+    forgotten: { live: ['forget', null, null], rebuilt: ['forget', null, null] },
   });
 });
 

@@ -1654,6 +1654,55 @@ test('it fails a step that leaves a waking message unread, even when it asks to 
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it fails a step that took nothing, when one of two messages that woke it was forgotten under it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const [oldest] = await step.unread();
+
+    await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: oldest?.id } });
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.tell('job', 'and sow the peas');
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+});
+
+test('it lets a step leave a message beside the late result that it heard from a repeated call', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  const steps: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    const result = await step.act('call-1', 'yard.plant', { seed: 'peas' });
+
+    steps.push(result.kind);
+
+    // The second step hears the result, and takes no message.
+    if (steps.length !== 2) {
+      const unread = await step.unread();
+
+      await step.commit((tx) => tx.take(unread));
+    }
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'plant');
+  await ctx.runBench();
+  await ctx.approve();
+  await ctx.runDue();
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(steps).toStrictEqual(['asked', 'done', 'done']);
+});
+
 test('it steps a thread again at once for the message that a step left beside the one it took', async () => {
   const ctx = await setupTest();
 

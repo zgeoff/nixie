@@ -261,24 +261,69 @@ test('it finishes a forget with the feature left out, and lists its projection u
   const back = await without.restart([buildTestOrchard({ isForgetBroken: false })]);
   const later = await back.capability().act('kernel.status', {});
 
-  invariant(status.kind === 'done' && later.kind === 'done', 'both status reads are done');
+  const read = { kind: 'done' as const, actionID: expect.any(String), sources: [] };
 
-  expect({
-    forgotten: forgotten.kind,
-    failing: status.value.failing,
-    later: later.value.failing,
-  }).toStrictEqual({
+  const waiting = {
+    worker: 'orchard.trees',
+    times: 1,
+    sinceMs: 0,
+    reason: expect.any(String),
+    needsRebuild: true as const,
+  };
+
+  expect({ forgotten: forgotten.kind, status, later }).toStrictEqual({
     forgotten: 'done',
-    failing: [
-      {
-        worker: 'orchard.trees',
-        times: 1,
-        sinceMs: 0,
-        reason: expect.any(String),
-        needsRebuild: true,
+    status: { ...read, value: { holds: [], failing: [waiting], leftOut: [] } },
+    later: { ...read, value: { holds: [], failing: [], leftOut: [] } },
+  });
+});
+
+test('it starts after a forget with the feature left out and a damaged record beside it', async () => {
+  const orchard = buildTestOrchard({ isForgetBroken: false });
+
+  const host = await startTestHost({ features: [orchard], onCommitHookError: () => {} });
+
+  const [pear, plum] = await host.write(orchard, async (tx) => [
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+    await tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
+  ]);
+
+  invariant(pear !== undefined && plum !== undefined, 'both trees were planted');
+
+  await seedDamagedPayload(host.store, plum.eventID);
+
+  const without = await host.restart([]);
+
+  const forgotten = await without
+    .capability()
+    .act('kernel.forget', { subject: { type: 'orchard.tree', id: pear.subject.id } });
+
+  const still = await without.restart([]);
+  const back = await still.restart([buildTestOrchard({ isForgetBroken: false })]);
+  const status = await back.capability().act('kernel.status', {});
+
+  const damaged = {
+    times: 1,
+    sinceMs: 0,
+    reason: expect.stringContaining(plum.eventID),
+    needsRebuild: true as const,
+  };
+
+  expect({ forgotten: forgotten.kind, status }).toStrictEqual({
+    forgotten: 'done',
+    status: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        holds: [],
+        failing: [
+          { worker: 'orchard.trees', ...damaged },
+          { worker: 'orchard.index', ...damaged },
+        ],
+        leftOut: [],
       },
-    ],
-    later: [],
+      sources: [],
+    },
   });
 });
 
