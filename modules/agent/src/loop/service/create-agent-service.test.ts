@@ -590,6 +590,77 @@ test('it tells the model once how long a pause of nixie held its work', async ()
   expect(counts).toStrictEqual([1, 1]);
 });
 
+test.each([
+  { title: 'asks the model nothing more for a runner that a hold stops', options: {}, asked: 1 },
+  {
+    title: 'goes on asking the model for a runner that answers the user in a hold',
+    options: { runsWhileHeld: 'user' },
+    asked: 2,
+  },
+  {
+    title: 'goes on asking the model for a runner that no hold stops',
+    options: { runsWhileHeld: true },
+    asked: 2,
+  },
+] as const)('it $title, once a restored store is held during a turn', async (row) => {
+  const ctx = await setupTest(row.options);
+
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
+
+  ctx.hooks.digging = ctx.writeRestored;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  expect({ dug: ctx.dug, asked: ctx.requests.length }).toStrictEqual({
+    dug: ['north'],
+    asked: row.asked,
+  });
+});
+
+test('it tries a busy model again for the user while a restored store is held', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user' });
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } }, { text: 'Hello.' });
+
+  await ctx.writeRestored();
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(3_600_000);
+
+  await ctx.settle();
+
+  expect({ asked: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    asked: 2,
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
+test('it answers the user while a restored store is held, and sends nothing else outside until they resume', async () => {
+  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
+    { text: 'The order waits for you.' },
+    { text: 'The seeds are ordered.' },
+  );
+
+  await ctx.writeRestored();
+  await ctx.say('Order seeds for the north bed.');
+  await ctx.settle();
+
+  const held = { log: await ctx.readLog(), ordered: [...ctx.ordered] };
+
+  await ctx.resume();
+  await ctx.settle();
+
+  expect({ held, ordered: ctx.ordered }).toStrictEqual({
+    held: { log: ['said: The order waits for you.', 'turn finished'], ordered: [] },
+    ordered: ['north'],
+  });
+});
+
 test('it ends an interrupted turn at once, and the thread answers its next message', async () => {
   const ctx = await setupTest();
 
