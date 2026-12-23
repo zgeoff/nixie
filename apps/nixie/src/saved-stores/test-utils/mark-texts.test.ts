@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createDevices } from '@heynixie/devices';
 import type { JsonValue } from '@heynixie/kernel';
 import { STORY_MARK } from './constants.ts';
@@ -42,6 +43,7 @@ function setupTest() {
     addRead: () => {},
     restart: () => Promise.resolve(),
     loseSandboxes: () => {},
+    backupJob: createTestStaging(),
     restoreBackup: () => Promise.resolve(),
     advance: () => {},
     queueAnswers: (...queued) => {

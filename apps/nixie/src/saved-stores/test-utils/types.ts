@@ -1,4 +1,5 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue } from '@heynixie/kernel';
 
@@ -75,6 +76,10 @@ export interface StoryNixie {
 
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
+
+  // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
+  // the backup job does.
+  readonly backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>;
 
   // Backs nixie up, stops it, restores that backup and starts nixie on it, which holds all its work.
   readonly restoreBackup: () => Promise<void>;

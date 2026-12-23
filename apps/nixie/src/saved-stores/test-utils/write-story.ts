@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -61,6 +62,7 @@ export async function writeStory(
 
   const dataPath = store.dataPath;
   const boxes = createFakeCodeRuntime(runFakeLines);
+  const staging = createTestStaging();
 
   const start = async () => {
     const started = await startStoredNixie({
@@ -68,6 +70,7 @@ export async function writeStory(
       clock,
       purpose: 'write',
       runtime: boxes.runtime,
+      staging,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
     });
@@ -125,6 +128,7 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();
           await writeStoryBackup(nixie.source.store, place);

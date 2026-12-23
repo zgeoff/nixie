@@ -1,4 +1,5 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import type { BackupStaging } from '@heynixie/backup-set';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
@@ -27,7 +28,7 @@ import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
-import { IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
 interface StoredNixiePlan {
@@ -41,6 +42,9 @@ interface StoredNixiePlan {
 
   // Holds the sandboxes, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The folder nixie shares with the backup job, which outlives a restart too.
+  readonly staging: BackupStaging;
 
   // Gets each line, such as one for a commit hook that threw in an index in memory.
   readonly log: Log;
@@ -71,10 +75,12 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
+// The line of history that each copy of the store is on.
+const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
+// only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps secrets and saves files, and
 // no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
@@ -103,6 +109,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     return installation;
   }
 
+  const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
@@ -118,6 +125,17 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
       wakeAfterMs: IDLE_WAKE_MS,
+      backups: {
+        everyMs: HOUR_MS,
+        staging: plan.staging,
+        copyStore: async () => {
+          const logSeq = await store.withReadTransaction((tx) => log.readHeadSeq(tx));
+
+          return { copyID: 'copy', logSeq, lines: [{ lineID: LINE_ID, fromSeq: 0 }] };
+        },
+        readLineID: () => Promise.resolve(LINE_ID),
+        openCopy: () => Promise.resolve({ kind: 'opens', takenAtMs: plan.clock.now() }),
+      },
       network: {
         localOrigins: new Set(),
         fetch: async (pass, url) => {
@@ -231,10 +249,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       // The store writes in order, so this one lands after those that nixie began.
       await host.writePorts(() => Promise.resolve());
     },
-    source: {
-      store,
-      log: openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] }),
-    },
+    source: { store, log },
     stop: async () => {
       stopping.abort();
 

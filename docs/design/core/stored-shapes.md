@@ -134,6 +134,7 @@ interface StoryNixie {
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
   restart: () => Promise<void>; // stops nixie, which cuts an open model request, and starts it again
   loseSandboxes: () => void; // as after the sandbox host's disk is lost
+  backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>; // answers as the backup job does
   restoreBackup: () => Promise<void>; // backs nixie up, restores that backup and starts on it, held
 }
 
