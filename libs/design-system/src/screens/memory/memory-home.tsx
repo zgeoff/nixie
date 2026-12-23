@@ -68,7 +68,7 @@ interface MemoryHomeProps {
   readonly isPhone: boolean;
   readonly memories: readonly RememberedMemory[];
   readonly onGo: (place: MemoryPlace) => void;
-  readonly onOpen: (group: MemoryGroup, id: string) => void;
+  readonly onOpen: (place: MemoryPlace, id: string) => void;
   readonly today: Day;
 }
 
@@ -155,7 +155,7 @@ export function MemoryHome(props: MemoryHomeProps) {
               maxRows={isPhone ? 3 : 2}
               memories={kept.map((memory) => ({ id: memory.id, name: memory.name ?? memory.text }))}
               onOpen={(id) => {
-                props.onOpen('kept', id);
+                props.onOpen({ group: 'kept', kind: 'group' }, id);
               }}
               {...(!isPhone && {
                 onSeeAll: () => {
@@ -192,7 +192,12 @@ export function MemoryHome(props: MemoryHomeProps) {
                     detail={formatDay(memory.learnedAt, today)}
                     label={memory.text}
                     onClick={() => {
-                      props.onOpen('new', memory.id);
+                      // an old memory is in no group, so the topic is where to find it
+                      const place: MemoryPlace = isSmall
+                        ? { kind: 'topic', topic: memory.topic }
+                        : { group: 'new', kind: 'group' };
+
+                      props.onOpen(place, memory.id);
                     }}
                   />
                 </li>
@@ -219,9 +224,9 @@ export function MemoryHome(props: MemoryHomeProps) {
             </div>
           </Column>
         )}
-        {!isSmall && (
+        {(!isSmall || putAwayCount > 0) && (
           <div className={lastColumnStyles}>
-            {worthALook.length > 0 && (
+            {!isSmall && worthALook.length > 0 && (
               <Column title="Worth a look">
                 <ul className={rowsStyles}>
                   {worthALook.map((group) => (

@@ -1,6 +1,6 @@
 import { memoryPhrases } from './memory-phrases.ts';
 import { moreMemoryPhrases } from './more-memory-phrases.ts';
-import type { Day, MemoryDraft, Phrases, RememberedMemory, WrittenMemory } from './types.ts';
+import type { Day, Phrases, RememberedMemory, WrittenMemory } from './types.ts';
 
 interface MemoryPlan {
   // how many memories each topic holds, the written ones included
@@ -40,6 +40,8 @@ export function buildMemories(plan: MemoryPlan): readonly RememberedMemory[] {
 }
 
 const phrases: Readonly<Record<string, Phrases>> = { ...memoryPhrases, ...moreMemoryPhrases };
+
+type MemoryDraft = Pick<RememberedMemory, 'text' | 'topic'>;
 
 function buildDrafts(topic: string, count: number): MemoryDraft[] {
   const facts = phrases[topic]?.facts ?? [];

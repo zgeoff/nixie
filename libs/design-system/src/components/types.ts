@@ -1,3 +1,12 @@
+export interface Topic {
+  readonly count: number;
+  readonly id: string;
+
+  // one level in, under the topic before it
+  readonly isInside?: boolean;
+  readonly name: string;
+}
+
 export type MemorySource = 'email' | 'guess' | 'told' | 'web';
 
 // One thing nixie remembers

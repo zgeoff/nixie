@@ -194,8 +194,8 @@ export function MemoryPage(props: MemoryPageProps) {
           isPhone={isPhone}
           memories={memories}
           onGo={goTo}
-          onOpen={(group, id) => {
-            goTo({ group, kind: 'group' });
+          onOpen={(next, id) => {
+            goTo(next);
             setOpenID(id);
           }}
           today={TODAY}

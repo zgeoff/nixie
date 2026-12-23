@@ -2,8 +2,7 @@ import { css, cva, cx } from '@heynixie/styled-system';
 import type { ComponentProps } from 'react';
 
 // 44 high to the touch, and 8 past the words on each side, with the extra pulled back, so it takes
-// the room of its words alone. The
-// ring goes round the words.
+// the room of its words alone. The ring goes round the words.
 const actionStyles = css({
   '&:is(:focus-visible, [data-focus-visible]) > span': {
     outlineColor: 'border.focus',

@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { focusRingStyles } from '../focus-ring/focus-ring-styles.ts';
 import { Icon } from '../icon/icon.tsx';
 import { SlippedName } from '../slipped-name/slipped-name.tsx';
+import type { Topic } from '../types.ts';
 
 // the margin is the room the selected topic's outline needs beside the names
 const listStyles = css({ marginLeft: '[-14px]' });
@@ -41,15 +42,6 @@ const nameStyles = css({
 });
 
 const countStyles = css({ color: 'text.muted', textStyle: 'listDetail' });
-
-export interface Topic {
-  readonly count: number;
-  readonly id: string;
-
-  // one level in, under the topic before it
-  readonly isInside?: boolean;
-  readonly name: string;
-}
 
 export interface TopicListProps extends Omit<
   ComponentProps<'nav'>,

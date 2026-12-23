@@ -70,7 +70,7 @@ interface NamedMemory {
 
 export interface MemoryBlocksProps extends Omit<
   ComponentProps<'div'>,
-  'children' | 'className' | 'style'
+  'children' | 'className' | 'ref' | 'style'
 > {
   readonly maxRows: number;
   readonly memories: readonly NamedMemory[];

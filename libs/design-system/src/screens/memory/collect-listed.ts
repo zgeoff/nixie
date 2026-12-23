@@ -1,9 +1,10 @@
 import { match } from 'ts-pattern';
-import type { Topic } from '../../components/topic-list/topic-list.tsx';
 import { collectGroup } from './collect-group.ts';
-import { collectTopics, collectTopicsInside, isInTopic } from './collect-topics.ts';
+import { collectTopicsInside } from './collect-topics-inside.ts';
+import { collectTopics } from './collect-topics.ts';
+import { isInTopic } from './is-in-topic.ts';
 import { rankMemories } from './rank-memories.ts';
-import type { Day, MemoryPlace, RememberedMemory } from './types.ts';
+import type { Day, Listed, MemoryPlace, RememberedMemory } from './types.ts';
 
 interface ListRequest {
   readonly memories: readonly RememberedMemory[];
@@ -13,16 +14,6 @@ interface ListRequest {
   readonly place: MemoryPlace;
   readonly today: Day;
   readonly words: string;
-}
-
-export interface Listed {
-  readonly memories: readonly RememberedMemory[];
-
-  // how many more match and are put away
-  readonly putAwayCount: number;
-  readonly selectedID: string;
-  readonly title: string;
-  readonly topics: readonly Topic[];
 }
 
 const groupTitles = {
@@ -40,11 +31,12 @@ export function collectListed(request: ListRequest): Listed {
   const known = request.memories.filter((memory) => !memory.isPutAway);
 
   if (words !== '') {
-    const found = rankMemories(known, words);
+    const ranked = rankMemories(request.memories, words);
+    const found = ranked.filter((memory) => !memory.isPutAway);
 
     return {
       ...narrowList(found, request.narrowedTo),
-      putAwayCount: rankMemories(request.memories, words).length - found.length,
+      putAwayCount: ranked.length - found.length,
       title: `About ${words}`,
     };
   }

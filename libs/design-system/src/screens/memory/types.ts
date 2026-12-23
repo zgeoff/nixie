@@ -1,4 +1,4 @@
-import type { MemorySource } from '../../components/types.ts';
+import type { MemorySource, Topic } from '../../components/types.ts';
 
 // a day as `2026-11-10`, which sorts as text
 export type Day = string;
@@ -25,7 +25,15 @@ export interface RememberedMemory {
   readonly usedAt: Day;
 }
 
-export type MemoryDraft = Pick<RememberedMemory, 'text' | 'topic'>;
+export interface Listed {
+  readonly memories: readonly RememberedMemory[];
+
+  // how many more match and are put away
+  readonly putAwayCount: number;
+  readonly selectedID: string;
+  readonly title: string;
+  readonly topics: readonly Topic[];
+}
 
 // what an invented memory says of itself. The rest is filled in when the page's list is made.
 export type WrittenMemory = Omit<RememberedMemory, 'id' | 'isKept' | 'isPutAway' | 'usedAt'> & {
