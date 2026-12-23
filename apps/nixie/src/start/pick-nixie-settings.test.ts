@@ -55,7 +55,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       dataPath: '/data/nixie.db',
       rootKeyPath: '/keys/root.key',
       zone: 'Australia/Sydney',
-      serve: { port: 8080, webDir: '/web' },
+      serve: { port: 8080 },
       model: null,
       encoderDir: null,
       filesDir: null,

@@ -1,10 +1,10 @@
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { NixieClient } from '@heynixie/contract';
+import { requestOperatorCode } from '@heynixie/local-server';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { start } from '@zgeoff/testing/process';
 import type { ProcessHandle } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
-import { requestOperatorCode } from '../../host/request-operator-code.ts';
 import { writeInstalledStore } from '../write-installed-store.ts';
 import { buildFaultEnv } from './build-fault-env.ts';
 
@@ -48,7 +48,7 @@ export async function createFaultNixie(
             NIXIE_PORT: String(port),
             NIXIE_FAULT_POINT: faultPoint ?? undefined,
           }),
-        ready: { stdout: /^serving /u },
+        ready: { stdout: /"event":"nixie\.serving"/u },
       }),
     enrol: async (nixie) => {
       const requested = await requestOperatorCode(`${store.dataPath}.host.sock`, fetch);

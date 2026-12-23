@@ -13,3 +13,10 @@ export interface HealthCheck {
 export type PartReport =
   | { readonly isReady: true; readonly note?: string }
   | { readonly isReady: false; readonly reason: string };
+
+// The status of the whole of nixie. unready means that a required part fails, and degraded that a
+// part fails which nixie can run without.
+export interface HealthPort {
+  // From memory, so an answer never waits for a part.
+  readonly readStatus: () => 'ready' | 'degraded' | 'unready';
+}

@@ -1,6 +1,6 @@
-import { buildRPCLink } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
+import { buildRPCLink } from '../link/build-rpc-link.ts';
 import type { hostContract } from './host-contract.ts';
 
 // A client for the running host's socket, which sends each call through the platform's fetch. The

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createLiveFeeds } from '@heynixie/http-surface';
+import type { HTTPTransport } from '@heynixie/http-surface';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -12,7 +13,7 @@ import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
-import { openStartingServer } from './open-starting-server.ts';
+import { serveWeb } from './serve-web.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-starting-'));
@@ -23,10 +24,18 @@ function setupTest() {
 
   const clock = createFakeClock({ startMs: Date.UTC(2031, 2, 3) });
   const live = createLiveFeeds({ clock, ids: systemIDs, printFailure: () => {} });
-  const opened = openStartingServer({ port: 0 }, { clock, print: () => {}, live });
+  const served: { web: HTTPTransport | null } = { web: null };
 
-  invariant(opened.kind === 'open', 'the server did not open');
-  onTestFinished(() => opened.server.stop());
+  const attach = (nixie: NixieHost) => {
+    served.web = serveWeb(nixie, { clock, print: () => {}, live });
+  };
+
+  // Sends a client's request to the web server with no port between.
+  const send = (input: string, init: RequestInit): Promise<Response> => {
+    invariant(served.web !== null, 'no host is attached');
+
+    return served.web.answerRequest(new Request(input, init));
+  };
 
   const signIn = async (nixie: NixieHost, deviceName: string) => {
     const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
@@ -42,8 +51,8 @@ function setupTest() {
     invariant(enrolled.kind === 'enrolled', `the enrolment ended ${enrolled.kind}`);
 
     const client = buildNixieClient({
-      baseURL: opened.server.url,
-      fetch: (input, init) => fetch(input, init),
+      baseURL: 'http://nixie.test',
+      fetch: send,
       headers: { [clientHeaderName]: 'test-page', authorization: `Bearer ${enrolled.token}` },
     });
 
@@ -52,13 +61,13 @@ function setupTest() {
 
   return {
     clock,
-    attach: opened.attach,
+    attach,
 
     // Serves the host, and counts the session checks that the server has had an answer to.
     attachCounted: (nixie: NixieHost) => {
       const checks = { answered: 0 };
 
-      opened.attach({
+      attach({
         ...nixie,
         sessions: {
           ...nixie.sessions,
@@ -126,39 +135,8 @@ function setupTest() {
 
       return started.nixie;
     },
-    read: async (path: string) => {
-      const response = await fetch(`${opened.server.url}${path}`, { method: 'GET' });
-
-      return { status: response.status, body: await response.text() };
-    },
   };
 }
-
-test('it answers readiness and the API as unready, with 503, and liveness as ready, until the host joins', async () => {
-  const ctx = setupTest();
-
-  const answers = await Promise.all(
-    ['/health/ready', '/rpc/kernel/activity', '/health/live'].map((path) => ctx.read(path)),
-  );
-
-  expect(answers).toStrictEqual([
-    { status: 503, body: '{"status":"unready"}' },
-    { status: 503, body: '{"status":"unready"}' },
-    { status: 200, body: '{"status":"ready"}' },
-  ]);
-});
-
-test('it answers readiness as ready once the host joins', async () => {
-  const ctx = setupTest();
-
-  const nixie = await ctx.startHost();
-
-  ctx.attach(nixie);
-
-  const health = await ctx.read('/health/ready');
-
-  expect(health).toStrictEqual({ status: 200, body: '{"status":"ready"}' });
-});
 
 test('it adds nothing to the log while a page sits idle for 10 minutes of session checks', async () => {
   const ctx = setupTest();

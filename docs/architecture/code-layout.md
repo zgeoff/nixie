@@ -58,11 +58,12 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/skills`            | feature      | the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers                                          | `./import`                     |
 | `modules/tasks`             | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do                     |                                |
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                            |                                |
-| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./test-utils`                 |
+| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./host`, `./test-utils`       |
 | `libs/environment`          | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                              |                                |
 | `libs/sandbox`              | lib          | what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills                                         | `./test-utils`                 |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                         |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                             |                                |
+| `adapters/local-server`     | adapter      | the listener on this machine: the web server's port, the web client's files, and the socket for host commands                                    |                                |
 | `adapters/model-provider`   | adapter      | the model APIs, the program that calls them from a sandbox, and the way out that adds the credential                                             | `./test-utils`, `./guest-main` |
 | `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                                                     | `./test-utils`                 |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                 |
@@ -184,7 +185,7 @@ config for a whole file, or in a disable comment above a single line.
 - an API contract that differs from
   [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json), or a host
   socket contract that differs from
-  [`apps/nixie/src/host/host-contract-snapshot.json`](../../apps/nixie/src/host/host-contract-snapshot.json).
+  [`libs/contract/src/host/host-contract-snapshot.json`](../../libs/contract/src/host/host-contract-snapshot.json).
   Run `bun run contract:snapshot`, and review the diff for a break;
 - a change to the edges that lets through an import that
   [`import-edges.test.ts`](../../import-edges.test.ts) lists as refused;
