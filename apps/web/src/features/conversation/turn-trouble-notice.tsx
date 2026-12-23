@@ -104,7 +104,7 @@ function RetryControl(props: RetryControlProps): ReactNode {
           {describePressError('The retry did not go through.', retry.error)}
         </span>
       ) : null}
-      <PressWait state={press.state} />
+      <PressWait press={press} />
     </div>
   );
 }

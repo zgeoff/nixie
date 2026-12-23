@@ -10,6 +10,9 @@ import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { WebModulesContext } from '../modules/web-modules-context.ts';
+import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
+import { createPasskeyDesk } from '../passkeys/create-passkey-desk.ts';
+import { PasskeyGate } from '../passkeys/passkey-gate.tsx';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
@@ -34,6 +37,9 @@ export interface SignedInAppProps {
   // the actor this session acts as
   readonly you: Actor;
   readonly sessionID: string;
+
+  // whether you signed in on this page just now, so nixie offers to add a passkey
+  readonly isNewlySignedIn?: boolean;
 
   // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
   // signs out, with none
@@ -75,11 +81,14 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       }
     };
 
+    const desk = createPasskeyDesk();
+
     const nixie: NixieClient = {
       client: props.client,
       now: props.now,
       storage: browserTabStorage,
       page: browserPageView,
+      passkeys: { prompts: browserPasskeyPrompts, request: desk.request },
 
       // a press that waits to go out again ends with the session that made it
       startTimer: (onTimeout, delayMs) =>
@@ -125,7 +134,13 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       clearPage(null);
     };
 
-    return { nixie, queryClient, router: buildRouter({ signOut }, props.modules), endSession };
+    return {
+      nixie,
+      desk,
+      queryClient,
+      router: buildRouter({ signOut }, props.modules),
+      endSession,
+    };
   });
 
   // a module whose provider throws loses its own pages alone
@@ -153,6 +168,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             <LiveProvider onRefused={app.endSession}>
               <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
                 {pages}
+                <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
               </UnsentProvider>
             </LiveProvider>
           </WebModulesContext>

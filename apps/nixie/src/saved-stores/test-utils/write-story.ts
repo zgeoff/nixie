@@ -62,6 +62,7 @@ export async function writeStory(
       dataPath,
       clock,
       purpose: 'write',
+      ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
     });
 
@@ -92,6 +93,7 @@ export async function writeStory(
         actOn: (sessionID, operation, input) => nixie.actOn(sessionID, operation, input),
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
+        signedIn: () => nixie.signedIn(),
         runWorker: (name) => nixie.runWorker(name),
         addRead: (read) => {
           added.push(read);

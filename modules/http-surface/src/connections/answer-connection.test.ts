@@ -69,7 +69,6 @@ function setupTest(options: Partial<Pick<HTTPTransportOptions, 'origin'>> = {}) 
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
-    verifyPresence: null,
     clock,
     sessionRecheckMs: 45_000,
     files: null,

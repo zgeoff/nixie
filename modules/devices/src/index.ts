@@ -10,4 +10,7 @@ export type {
   FixedToken,
   SessionEnd,
   SessionKind,
+  TapLevel,
+  TapPurpose,
+  TapRefusal,
 } from './types.ts';

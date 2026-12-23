@@ -5,6 +5,7 @@ import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
 import { isSessionLive } from '../state/is-session-live.ts';
 import { readSession } from '../state/read-session.ts';
 import type { DeviceKit } from '../types.ts';
+import { readStandingInput } from './read-standing-input.ts';
 
 const SIGNED_OUT: Ruling = {
   kind: 'deny',
@@ -18,9 +19,14 @@ const SIGN_OUT_ALL: Ruling = {
   reason: { text: 'The host may always sign every device out.', credits: [] },
 };
 
-// Puts the check of a session in front of the distribution's policy. The kernel asks the policy again
-// in the write that commits, so an action whose session ended while it prepared writes nothing.
-export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy) => Policy {
+// Puts the check of a session, and of the passkey behind a tap, in front of the distribution's
+// policy. The kernel asks the policy again in the write that commits, so an action whose session ended
+// while it prepared writes nothing.
+export function makeGuard(
+  kit: DeviceKit,
+  kinds: SessionKinds,
+  transport: string,
+): (policy: Policy) => Policy {
   return (policy) =>
     kit.policy(async (input, tx) => {
       const sessionID = findActingSession(input, kinds.actorIDs);
@@ -33,9 +39,13 @@ export function makeGuard(kit: DeviceKit, kinds: SessionKinds): (policy: Policy)
         }
       }
 
-      return input.operation === 'devices.sign-out-all' && !kinds.actorIDs.has(input.actor.id)
-        ? SIGN_OUT_ALL
-        : policy(tx.wired, input);
+      if (input.operation === 'devices.sign-out-all' && !kinds.actorIDs.has(input.actor.id)) {
+        return SIGN_OUT_ALL;
+      }
+
+      const standing = await readStandingInput(tx, input, transport);
+
+      return policy(tx.wired, standing);
     });
 }
 

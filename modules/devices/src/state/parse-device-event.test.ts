@@ -54,6 +54,21 @@ test.each<DeviceEvent>([
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: 'd-1' } },
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null } },
   { kind: 'devices.revoked', payload: { revokedBy: 'a-1', actionDigest: null, how: 'lapsed' } },
+  {
+    kind: 'devices.passkey-added',
+    payload: {
+      credentialID: 'cr-1',
+      publicKey: 'key',
+      counter: 0,
+      origin: 'https://nixie.example',
+      label: 'Desk',
+      isSynced: true,
+      actionDigest: 'd-1',
+      allowedBy: { kind: 'host-code', codeID: 'o-1' },
+    },
+  },
+  { kind: 'devices.passkey-used', payload: { counter: 3 } },
+  { kind: 'devices.passkey-ended', payload: { how: 'replaced', by: 'p-2' } },
 ])('it reads $kind with $payload, and drops a field it does not know', (event) => {
   const parsed = parseDeviceEvent(event.kind, { ...event.payload, stale: true });
 
@@ -70,6 +85,8 @@ test.each([
   ],
   ['devices.token-replaced', {}, 'tokenDigest'],
   ['devices.revoked', { actionDigest: null }, 'revokedBy'],
+  ['devices.passkey-used', {}, 'counter'],
+  ['devices.passkey-ended', { how: 'lost', by: 'p-2' }, 'how'],
 ])('it refuses %s with %o, and names the field', (kind, payload, field) => {
   expect(() => parseDeviceEvent(kind, payload)).toThrowWithMessage(
     UnreadableEventError,

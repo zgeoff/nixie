@@ -17,6 +17,7 @@
   "dependencies": {
     "@heynixie/contract": "workspace:*",
     "@orpc/client": "catalog:",
+    "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@zgeoff/std": "catalog:",

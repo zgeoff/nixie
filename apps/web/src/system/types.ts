@@ -3,6 +3,8 @@ import type {
   WireActionResult,
   WireLiveEvent,
 } from '@heynixie/contract';
+import type { PasskeyAnswer } from './passkeys/create-passkey-desk.ts';
+import type { PasskeyPrompts } from './passkeys/types.ts';
 import type { TabStorage } from './unsent/types.ts';
 import type { StartTimer } from './utils/start-platform-timer.ts';
 
@@ -23,6 +25,12 @@ export interface NixieClient {
   readonly page: PageView;
   readonly startTimer: StartTimer;
   readonly storage: TabStorage;
+  readonly passkeys: {
+    readonly prompts: PasskeyPrompts;
+
+    // opens the page that adds a passkey, and answers once you are through it
+    readonly request: () => Promise<PasskeyAnswer>;
+  };
 }
 
 export type LiveEvent = WireLiveEvent;

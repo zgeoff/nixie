@@ -1,7 +1,11 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
+import { invalidResult } from './invalid-result.ts';
+import { passkeyOptions } from './passkey-options.ts';
 import { forbidden, open, signedIn } from './signed-in.ts';
-import { digestResult, wireActionResult } from './wire-action-result.ts';
+import { tapAnswer } from './tap-answer.ts';
+import { tapOptions } from './tap-options.ts';
+import { wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
 
@@ -15,7 +19,61 @@ const clientActionIDReused = {
 };
 
 const operationSchema = z.string().min(1).max(200);
-const presenceSchema = z.object({ evidence: z.json() });
+
+// What a passkey answered, as the browser gives it.
+const tapSchema = z.object({ evidence: z.json() });
+
+const tapPurposeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('act'), operation: operationSchema, input: z.unknown() }),
+  z.object({ kind: z.literal('add-passkey') }),
+]);
+
+const askedTapSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('asked'), options: tapOptions }),
+  z.object({ kind: z.literal('no-passkey') }),
+  invalidResult,
+]);
+
+// What lets this session add a passkey: the host's code that signed it in, one that you typed, or a
+// tap asked for with the purpose add-passkey.
+const allowedBySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sign-in-code') }),
+  z.object({ kind: z.literal('host-code'), code: z.string().min(1).max(100) }),
+  z.object({ kind: z.literal('tap'), evidence: z.json() }),
+]);
+
+const passkeyRefusedSchema = z.object({
+  kind: z.literal('refused'),
+  why: z.enum([
+    'bad-address',
+    'other-address',
+    'too-many',
+    'bad-code',
+    'code-used',
+    'no-proof',
+    'lapsed',
+    'session-changed',
+  ]),
+});
+
+const begunPasskeySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('begun'), options: passkeyOptions }),
+  passkeyRefusedSchema,
+]);
+
+const endedNamesSchema = z.array(z.string().nullable()).readonly();
+
+const addedPasskeySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('added'),
+    passkeyID: z.string(),
+
+    // The name of each passkey that this one replaced.
+    ended: endedNamesSchema,
+  }),
+  passkeyRefusedSchema,
+]);
+
 const sessionActorSchema = z.object({ id: z.string(), label: z.string() });
 
 const currentSessionSchema = z.object({
@@ -60,13 +118,33 @@ export const contract = {
 
     // It also signs out every device whose code this one made.
     signOut: signedIn.input(z.object({})).output(signedOutSchema),
+
+    // The options for one tap, which covers this input and no other. One try uses them up.
+    askTap: signedIn.input(z.object({ purpose: tapPurposeSchema })).output(askedTapSchema),
+
+    // The options that the browser makes a passkey from. No code is spent until finishPasskey.
+    beginPasskey: signedIn
+      .input(z.object({ by: allowedBySchema, endsOthers: z.boolean() }))
+      .output(begunPasskeySchema),
+
+    // A retry with the same clientActionID answers the same passkey. A null label names it after this
+    // browser.
+    finishPasskey: signedIn
+      .input(
+        z.object({
+          clientActionID: clientActionIDSchema,
+          response: z.json(),
+          label: z.string().trim().min(1).max(64).nullable(),
+        }),
+      )
+      .output(addedPasskeySchema),
   },
   operations: {
     list: signedIn.input(z.object({})).output(listedSchema),
 
     // clientActionID names one press of the session, and a read carries none. A repeat of the press
-    // answers what the first became. presence is opaque evidence a transport that can verify it checks
-    // against the input's digest; a nixie that verifies none acts without it.
+    // answers what the first became. tap is the passkey's answer to the options that session.askTap gave
+    // for this same input.
     act: signedIn
       .errors({ CLIENT_ACTION_ID_REUSED: clientActionIDReused })
       .input(
@@ -74,21 +152,17 @@ export const contract = {
           operation: operationSchema,
           input: z.unknown(),
           clientActionID: clientActionIDSchema.optional(),
-          presence: presenceSchema.optional(),
+          tap: tapSchema.optional(),
           waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
         }),
       )
-      .output(wireActionResult),
+      .output(z.discriminatedUnion('kind', [...wireActionResult.options, ...tapAnswer.options])),
 
     // What the press under this session's clientActionID became, or null when none began. It never
     // acts.
     find: signedIn
       .input(z.object({ operation: operationSchema, clientActionID: clientActionIDSchema }))
       .output(wireActionResult.nullable()),
-
-    digest: signedIn
-      .input(z.object({ operation: operationSchema, input: z.unknown() }))
-      .output(digestResult),
 
     // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
     // application/octet-stream with its stored name, so a client downloads it and never opens it in

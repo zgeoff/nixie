@@ -28,7 +28,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE } from './constants.ts';
+import { MAX_MANDATE_HOURS, READER_KIND, TASKS_FEATURE, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, UntypedFeature } from './types.ts';
@@ -68,6 +68,9 @@ export interface NixieFeatureOptions extends Omit<
 
   // Each secret the start read from a mounted file, which grows when it reads another.
   readonly mountedSecrets: ReadonlySet<string>;
+
+  // The address that browsers reach nixie at. null for install and a plan that serves none.
+  readonly origin: string | null;
 
   // The SHA-256 of each token that may read the conversation and the tasks, and do nothing else.
   readonly readerTokenDigests: readonly string[];
@@ -137,6 +140,7 @@ const NO_MODEL: NixieFeatureOptions = {
   fileStorage: null,
   guestProxies: null,
   mountedSecrets: new Set(),
+  origin: null,
   readerTokenDigests: [],
   logExport: null,
   log: () => {},
@@ -255,24 +259,29 @@ function pickSandboxRuntime(
 export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
   const held: { readTaskGrant: ReadTaskGrant } = { readTaskGrant: () => Promise.resolve(null) };
 
-  // The rules come before the capabilities table, and the tasks a card offers rules for after it.
-  const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    consent: buildNixieConsent(actors),
-    readZone: () => Promise.resolve(options.zone()),
-    readTask: async (wired, taskID) => {
-      const grant = await held.readTaskGrant(wired, taskID);
-
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
-    },
-  });
-
   const signedIn = createDevices({
     sessionKinds: listSessionKinds(actors, options.readerTokenDigests.length > 0),
     fixedTokens: options.readerTokenDigests.map((digest) => ({
       sessionKind: READER_KIND,
       digest,
     })),
+    origin: options.origin,
+    transport: WEB_TRANSPORT,
+  });
+
+  // The rules come before the capabilities table, and the tasks a card offers rules for after it.
+  const ruling = createRules({
+    maxMandateHours: MAX_MANDATE_HOURS,
+    consent: buildNixieConsent(actors, {
+      canTap: options.origin !== null,
+      isPresent: signedIn.isPresent,
+    }),
+    readZone: () => Promise.resolve(options.zone()),
+    readTask: async (wired, taskID) => {
+      const grant = await held.readTaskGrant(wired, taskID);
+
+      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+    },
   });
 
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);

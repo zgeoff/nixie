@@ -146,3 +146,13 @@ test('it answers with the new whole result of an operation after a change', asyn
 
   expect(result).toStrictEqual({ kind: 'stopped', hasBegun: false });
 });
+
+test('it answers a page that asks for a tap with what the test gives', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateAskedTap({ kind: 'no-passkey' });
+
+  const asked = await stub.nixie.client.session.askTap({ purpose: { kind: 'add-passkey' } });
+
+  expect(asked).toStrictEqual({ kind: 'no-passkey' });
+});

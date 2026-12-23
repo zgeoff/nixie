@@ -33,7 +33,6 @@ function setupTest() {
     signedIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve(current.previews),
-    verifyPresence: null,
     clock,
     sessionRecheckMs: 60_000,
     files: null,

@@ -184,7 +184,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const rules = createRules({
       maxMandateHours: 24,
-      consent: buildNixieConsent(ACTORS),
+      consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
       readZone: () => Promise.resolve(ZONE),
       readTask: async (wired, taskID) => {
         const grant = await tasks.readTaskGrant(wired, taskID);

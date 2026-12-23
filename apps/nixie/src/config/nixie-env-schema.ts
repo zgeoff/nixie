@@ -5,6 +5,7 @@ import { isTimeZone } from '../start/is-time-zone.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
+import { parseOrigin } from './parse-origin.ts';
 
 const text = z.string().optional();
 
@@ -16,6 +17,11 @@ const duration = buildSetting('must be a duration such as 500ms, 5s, 10m or 24h'
 
 const port = buildSetting('must be a port from 1 to 65535, or 0 for any free port', (value) =>
   parseWholeNumber(value, 0, 65_535),
+);
+
+const origin = buildSetting(
+  'must be the address your browser opens, such as https://nixie.example, with no path. It is https, or http on localhost',
+  parseOrigin,
 );
 
 const contextWindow = buildSetting(
@@ -47,6 +53,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_DEFINITIONS_DIR: text,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
+  NIXIE_ORIGIN: origin,
   NIXIE_READER_TOKENS: text,
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,

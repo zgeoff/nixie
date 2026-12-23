@@ -1,5 +1,6 @@
 import { buildActionOrigin } from '../act/build-action-origin.ts';
 import { buildInputDigest } from '../act/build-input-digest.ts';
+import { buildOpenInput } from '../act/build-open-input.ts';
 import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
@@ -178,9 +179,11 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         return parsed;
       }
 
+      const open = buildOpenInput(parsed.plain, entry.operation.secret?.input ?? []);
+
       return {
         kind: 'parsed',
-        inputDigest: buildInputDigest(entry.name, parsed.plain, deps.env.fingerprint),
+        inputDigest: buildInputDigest(entry.name, open, deps.env.fingerprint),
       };
     },
     listOffered: async (wired) => {

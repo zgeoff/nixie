@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
+import { TapEndError } from '../act/tap-end-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 
@@ -21,6 +22,10 @@ export function describeCallError(error: unknown): string {
     return 'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.';
   }
 
+  if (error instanceof TapEndError) {
+    return describeTapEnd(error.end);
+  }
+
   if (!(error instanceof ORPCError)) {
     return 'nixie could not be reached. Check the connection, then try again.';
   }
@@ -33,6 +38,7 @@ export function describeCallError(error: unknown): string {
       'UNAUTHORIZED',
       () => 'Your session ended. Enrol this browser again with a code from nixie enrol-code.',
     )
+    .with('FORBIDDEN', () => 'This screen may not do that, so nothing changed.')
     .with(
       'ENROLMENT_CODE_INVALID',
       () => 'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
@@ -99,6 +105,26 @@ function describeSendEnding(ending: 'sent' | 'sending'): string {
   return match(ending)
     .with('sent', () => 'nixie sent it. It has nothing to show here.')
     .with('sending', () => 'nixie is still sending it. Activity shows the result when it comes.')
+    .exhaustive();
+}
+
+// Why no passkey tap allowed a press, which then did nothing.
+function describeTapEnd(end: TapEndError['end']): string {
+  return match(end)
+    .with(
+      { kind: 'needs-tap' },
+      () => 'This takes your passkey, so nothing changed. Press again to use it.',
+    )
+    .with({ kind: 'tap-cancelled' }, () => 'You closed the passkey sheet, so nothing changed.')
+    .with({ kind: 'no-passkey' }, () => 'This takes a passkey, so nothing changed. Add one first.')
+    .with(
+      { kind: 'tap-refused', why: P.union('lapsed', 'unknown-challenge') },
+      () => 'The passkey tap came too late, so nothing changed. Press again.',
+    )
+    .with(
+      { kind: 'tap-refused' },
+      () => 'The passkey did not pass the check, so nothing changed. Press again.',
+    )
     .exhaustive();
 }
 

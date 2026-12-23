@@ -1,0 +1,19 @@
+import { z } from 'zod';
+
+// What an act answers when a passkey tap decides it, in place of an action's result. Neither uses up
+// the press, so it is sent again under its clientActionID.
+export const tapAnswer = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('needs-tap'),
+
+    // recent takes a tap or the ten minutes after one, and fresh a tap of its own.
+    level: z.enum(['recent', 'fresh']),
+
+    // False sends the page to add a passkey first.
+    hasPasskey: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('tap-refused'),
+    why: z.enum(['malformed', 'unknown-challenge', 'lapsed', 'other-purpose', 'no-proof']),
+  }),
+]);

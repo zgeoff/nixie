@@ -17,9 +17,15 @@ async function setupTest() {
     reader: { id: 'reader', label: 'a reader' },
   };
 
+  // The evidence of a tap that the test's own transport took.
+  const presence = { transport: 'test', evidence: 'tapped' };
+
   const ruling = createRules({
     maxMandateHours: 24,
-    consent: buildNixieConsent(actors),
+    consent: buildNixieConsent(actors, {
+      canTap: true,
+      isPresent: (given) => given.evidence === 'tapped',
+    }),
     readZone: () => Promise.resolve('UTC'),
   });
 
@@ -69,11 +75,11 @@ async function setupTest() {
     startMs: 1_800_000_000_000,
   });
 
-  const you = testHost.host.capability(actors.owner, [
-    'rules.change',
-    'kernel.questions',
-    'kernel.answer',
-  ]);
+  const you = testHost.host.capability(
+    actors.owner,
+    ['rules.change', 'kernel.questions', 'kernel.answer'],
+    { transport: 'test' },
+  );
 
   const assistant = testHost.host.capability(actors.assistant, ['post.deliver', 'rules.change']);
 
@@ -87,7 +93,8 @@ async function setupTest() {
     },
     runDue: () => testHost.runWorker('kernel.due'),
     post: (text: string) => assistant.act('post.deliver', { text }),
-    writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
+    writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }, { presence }),
+    writeRuleWithoutTap: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
     proposeRule: (body: RuleBody) => assistant.act('rules.change', { kind: 'write', body }),
     readOpenQuestions: async () => {
       const questions = await you.act('kernel.questions', { state: 'open' });
@@ -105,11 +112,15 @@ async function setupTest() {
 
       invariant(question?.description.kind === 'drawn', 'one open question has its description');
 
-      return you.act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-      });
+      return you.act(
+        'kernel.answer',
+        {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        },
+        { presence },
+      );
     },
   };
 }
@@ -168,4 +179,30 @@ test('it gives a question about a rule change 14 days to wait for an answer', as
     atMs: 1_800_000_000_000 + 14 * 24 * 60 * 60 * 1000,
     source: 'policy',
   });
+});
+
+test('it takes a tap for a rule of yours that lets the assistant do more', async () => {
+  const ctx = await setupTest();
+
+  const body: RuleBody = { name: 'posts', ruling: 'allow', effects: ['post.deliver'] };
+
+  const refused = await ctx.writeRuleWithoutTap(body);
+  const written = await ctx.writeRule(body);
+
+  expect({ refused, written: written.kind }).toMatchObject({
+    refused: { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
+    written: 'done',
+  });
+});
+
+test('it takes no tap for a rule of yours that lets the assistant do less', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.writeRuleWithoutTap({
+    name: 'no posts',
+    ruling: 'deny',
+    effects: ['post.deliver'],
+  });
+
+  expect(written.kind).toBe('done');
 });

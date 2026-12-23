@@ -5,6 +5,7 @@ import type {
 } from '@orpc/contract';
 import type { z } from 'zod';
 import type { contract } from './contract/contract.ts';
+import type { tapAnswer } from './contract/tap-answer.ts';
 import type { wireActionResult } from './contract/wire-action-result.ts';
 import type { wireListing } from './contract/wire-listing.ts';
 import type { wireEvent, wireLiveEvent } from './contract/wire-live-event.ts';
@@ -18,6 +19,9 @@ export type ContractInputs = InferContractRouterInputs<typeof contract>;
 export type ContractOutputs = InferContractRouterOutputs<typeof contract>;
 
 export type WireActionResult = z.infer<typeof wireActionResult>;
+
+// An act that a passkey tap decides, which began no action.
+export type TapAnswer = z.infer<typeof tapAnswer>;
 
 export type WireListing = z.infer<typeof wireListing>;
 
@@ -42,3 +46,6 @@ export type ResultOf<Name extends OperationName> =
   | Exclude<WireActionResult, { kind: Typed }>
   | (Extract<WireActionResult, { kind: 'done' }> & { readonly value: OutputOf<Name> })
   | (Extract<WireActionResult, { kind: 'refused' }> & { readonly refusal: RefusalOf<Name> });
+
+// What an act answers: the action's result, or that it takes a passkey tap.
+export type ActAnswerOf<Name extends OperationName> = ResultOf<Name> | TapAnswer;

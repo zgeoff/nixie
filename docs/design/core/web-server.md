@@ -232,6 +232,7 @@ type WirePreview =
 - The server looks up a repeated `clientActionID` before it takes a tap. When it finds an action, it
   acts under the same key with no tap, so the kernel compares the input and answers.
 - Two acts of one session under one `clientActionID` go one after the other.
+- Only a session of the first kind asks for a tap or adds a passkey. Any other answers `FORBIDDEN`.
 - Evidence that fails refuses the act, also while a window is open.
 - An act that brings no tap takes `taps.readWindow`, and never restarts the window.
 - `isNewAndDone` is true when the lookup found nothing and the action ended `done`, `sending` or
@@ -356,7 +357,8 @@ devices, files and secrets.
    the conversation, the web client and the verify tool.
 4. Add the kinds of session and reader tokens.
 5. Add taps, once devices has passkeys, and the retry of a press under the same `clientActionID`.
-   Until then `tapLevels` asks for none.
+   Until then `tapLevels` asks for none. `lock`, `unlock`, `recordInput`, `readLock` and a tap's
+   `key` wait for the two steps after it.
 6. Add the lock.
 7. Add `locks`, once secrets has them.
 

@@ -127,7 +127,7 @@ function ReminderRow(props: ReminderRowProps): ReactNode {
           </button>
         </div>
       ) : null}
-      <PressWait state={press.state} />
+      <PressWait press={press} />
       {cancel.isError ? (
         <p role="alert">{describePressError('The reminder did not cancel.', cancel.error)}</p>
       ) : null}
