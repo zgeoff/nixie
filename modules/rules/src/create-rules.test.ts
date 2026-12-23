@@ -656,8 +656,16 @@ test.each([
       row.act === 'write'
         ? {
             held: { by: 'no-rule', effects: ['notebook.write'] },
-            always: expect.objectContaining({ name: 'always notebook.write' }),
-            alwaysWords: expect.any(String),
+            always: {
+              name: 'always notebook.write',
+              ruling: 'allow',
+              effects: ['notebook.write'],
+              actors: ['assistant'],
+              checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
+              impact: { destinations: 'none' },
+            },
+            alwaysWords:
+              '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
           }
         : {};
 
