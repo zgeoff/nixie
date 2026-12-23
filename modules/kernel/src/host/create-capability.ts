@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { buildInputDigest } from '../act/build-input-digest.ts';
 import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
@@ -8,8 +7,8 @@ import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
-import { buildToolName } from './build-tool-name.ts';
+import type { ActOptions, Actor, UntypedCapability } from '../types.ts';
+import { buildListing, isEntryResultKept } from './build-listing.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
 
 export interface CapabilityDeps {
@@ -216,28 +215,6 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   }
 
   return entry;
-}
-
-export function buildListing(entry: InstalledOperation): Listing {
-  const operation = entry.operation;
-
-  return {
-    operation: entry.name,
-    toolName: buildToolName(entry.name, operation.toolName),
-    description: operation.description,
-    input: z.toJSONSchema(operation.input, { io: 'input' }),
-    output: z.toJSONSchema(operation.output, { io: 'output' }),
-    refusal: operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal),
-    effects: entry.effects,
-    content: operation.content ?? null,
-    keepsResult: isEntryResultKept(entry),
-  };
-}
-
-// Whether a repeat under the same key gives a result again: what the first became, or a new read of a
-// live view. A secret comes back only once.
-function isEntryResultKept(entry: InstalledOperation): boolean {
-  return (entry.operation.secret?.output?.length ?? 0) === 0;
 }
 
 const FOLLOW_EVERY_MS = 250;

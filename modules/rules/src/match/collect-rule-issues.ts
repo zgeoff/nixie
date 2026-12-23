@@ -11,12 +11,9 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
   const blocks = [body, ...(body.except ?? [])];
   const patterns = blocks.flatMap((fields) => fields.effects ?? []);
 
-  const unknownEffects =
-    known === null
-      ? []
-      : [...new Set(patterns)].filter(
-          (pattern) => ![...known].some((effect) => isPatternMatch(pattern, effect)),
-        );
+  const unknownEffects = [...new Set(patterns)].filter(
+    (pattern) => ![...known].some((effect) => isPatternMatch(pattern, effect)),
+  );
 
   const issues = unknownEffects.map(
     (pattern) =>
@@ -60,20 +57,15 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
   return issues;
 }
 
-// A rule names a cause by its type alone or as one exact subject. The kernel's own types are always
-// there, though the distribution doesn't list them.
+// A rule names a cause by its type alone or as one exact subject.
 function collectUnknownCauses(
   blocks: readonly MatchFields[],
-  causeTypes: ReadonlySet<string> | null,
+  causeTypes: ReadonlySet<string>,
 ): readonly string[] {
-  if (causeTypes === null) {
-    return [];
-  }
-
   const named = blocks.flatMap((fields) => [
     ...(fields.cause ?? []),
     ...(fields.subjects ?? []).map((subject) => subject.type),
   ]);
 
-  return [...new Set(named)].filter((type) => !type.startsWith('kernel.') && !causeTypes.has(type));
+  return [...new Set(named)].filter((type) => !causeTypes.has(type));
 }

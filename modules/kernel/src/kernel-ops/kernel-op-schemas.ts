@@ -66,7 +66,12 @@ const actionResult = z.discriminatedUnion('kind', [
     sentence: z.string().exactOptional(),
     isPrivate,
   }),
-  z.object({ kind: z.literal('denied'), actionID, reason: rulingReason }),
+  z.object({
+    kind: z.literal('denied'),
+    actionID,
+    reason: rulingReason,
+    canRetry: z.literal(true).exactOptional(),
+  }),
   z.object({
     kind: z.literal('rejected'),
     actionID,

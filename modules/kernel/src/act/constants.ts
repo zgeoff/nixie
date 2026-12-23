@@ -60,6 +60,9 @@ export const ACTION_SETTLED_CLEAR = z.object({
   // The short ID of the question whose rejection settled this action too.
   earlierShortID: z.string().optional(),
   routine: z.literal(true).optional(),
+
+  // The action was refused in a way that better evidence may lift, so its key acts anew.
+  freesKey: z.literal(true).optional(),
 });
 
 // The operation may keep its result from everyone but the actor who asked, so its summary too.

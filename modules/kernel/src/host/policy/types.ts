@@ -3,6 +3,7 @@ import type {
   Actor,
   Effect,
   Impact,
+  Listing,
   Presence,
   QuestionID,
   SendID,
@@ -17,6 +18,9 @@ export type Check =
       readonly questionID: QuestionID;
       readonly answeredBy: Actor;
       readonly presence: Presence | null;
+
+      // The cause of the work that answered, such as your page, and not of the action it answers.
+      readonly cause: readonly SubjectRef[];
       readonly atMs: number;
     }
   | {
@@ -40,6 +44,16 @@ export interface PolicyInput {
   readonly cause: readonly SubjectRef[];
   readonly presence: Presence | null;
   readonly atMs: number;
+
+  // For an answer that lets a held action run: that action, whose impact this input carries.
+  readonly answers?: AnsweredAction;
+}
+
+export interface AnsweredAction {
+  readonly operation: string;
+
+  // What the action does, out of what its operation declares.
+  readonly effects: readonly Effect[];
 }
 
 export interface RulingReason {
@@ -50,7 +64,24 @@ export interface RulingReason {
 
 export type Ruling =
   | { readonly kind: 'allow'; readonly reason: RulingReason }
-  | { readonly kind: 'deny'; readonly reason: RulingReason }
+
+  // canRetry: better evidence may let the same request through, so it uses up no key.
+  | { readonly kind: 'deny'; readonly reason: RulingReason; readonly canRetry?: true }
   | { readonly kind: 'ask'; readonly reason: RulingReason; readonly expiresAtMs?: number };
+
+export interface Installed {
+  readonly operations: readonly InstalledListing[];
+
+  // Every type a cause may name, the kernel's own included.
+  readonly subjectTypes: ReadonlySet<string>;
+
+  // The names of the workers, runners and services that go outside, such as mail.poll.
+  readonly works: ReadonlySet<string>;
+}
+
+interface InstalledListing extends Listing {
+  // The feature that brought it while nixie runs; left out for one there from the start.
+  readonly broughtBy?: string;
+}
 
 export type Policy = WiredReadPort<[input: PolicyInput], Ruling>;

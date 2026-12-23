@@ -31,6 +31,7 @@ import type {
   Actor,
   Answer,
   AnswerResult,
+  AnsweredAction,
   AnyOperation,
   AnyScope,
   Applied,
@@ -182,11 +183,22 @@ export interface OutsideResult {
 
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
+
+  // The work was refused in a way that better evidence may lift, so the caller may ask again under
+  // the same key.
+  readonly canRetry?: true;
 }
 
 // An impact read through the kernel's own tables, for an operation whose impact is that of
 // another action, such as an answer that runs the action it approves.
-type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<Impact>;
+type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<BorrowedImpact>;
+
+export interface BorrowedImpact {
+  readonly impact: Impact;
+
+  // The action whose impact it is, or null when nothing is borrowed.
+  readonly answers: AnsweredAction | null;
+}
 
 export interface OutsideAction {
   readonly presence: Presence | null;
@@ -430,6 +442,9 @@ export type Claim =
 export interface Answerer {
   readonly actor: Actor;
   readonly presence: Presence | null;
+
+  // The cause of the work that answers.
+  readonly cause: readonly SubjectRef[];
 }
 
 export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;

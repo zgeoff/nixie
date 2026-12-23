@@ -559,7 +559,11 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
       actionID: expect.any(String),
       questionID: expect.any(String),
       shortID: expect.stringMatching(/^qst_/u),
-      reason: { text: 'it widens access, so it always asks', credits: [] },
+      reason: {
+        text: 'it widens access, so it always asks',
+        credits: [],
+        detail: { answerTakes: 'none' },
+      },
     },
   });
 });
@@ -1151,7 +1155,7 @@ test('it asks before the assistant forgets a memory, because no starter rule all
     reason: {
       text: 'no rule allows memory.forget',
       credits: [],
-      detail: { held: { by: 'no-rule', effects: ['memory.forget'] } },
+      detail: { answerTakes: 'none', held: { by: 'no-rule', effects: ['memory.forget'] } },
     },
   });
 });

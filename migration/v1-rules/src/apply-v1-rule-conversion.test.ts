@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done, listOperations } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { changeInputSchema, createRules } from '@heynixie/rules';
 import { z } from 'zod';
@@ -27,7 +27,21 @@ async function setupTest() {
   });
 
   const mail = kit.feature({ operations: { 'mail.send': send, 'mail.read': send } });
-  const ruling = createRules({ maxMandateHours: 24 });
+
+  const ruling = createRules({
+    maxMandateHours: 24,
+    readZone: () => Promise.resolve('UTC'),
+    consent: {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [],
+      tapLevels: 'none',
+      isPresent: () => false,
+      latestWordWins: true,
+      questionLimitMs: 60_000,
+    },
+  });
+
   const features = [ruling.feature, mail];
 
   const testHost = await startTestHost({
@@ -36,18 +50,7 @@ async function setupTest() {
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
     ],
-    policy: ruling.policy({
-      you: 'owner',
-      readZone: () => 'UTC',
-      isBrought: () => false,
-      isFreshTap: () => false,
-      widensAccess: 'ask',
-      widenByRule: [],
-      presence: 'none',
-      latestWordWins: true,
-      questionLimitMs: 60_000,
-      operations: () => listOperations(features),
-    }),
+    policy: ruling.policy,
     startMs: Date.UTC(2026, 11, 10),
   });
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { SendRefusedError, defineFeature, listOperations } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createRules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
@@ -9,7 +9,19 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { Actors } from './types.ts';
 
 async function setupTest() {
-  const ruling = createRules({ maxMandateHours: 24 });
+  const actors: Actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+    'sign-in': { id: 'sign-in', label: 'sign-in' },
+  };
+
+  const ruling = createRules({
+    maxMandateHours: 24,
+    consent: buildNixieConsent(actors),
+    readZone: () => Promise.resolve('UTC'),
+  });
+
   const attempts: string[] = [];
   let isRefusing = true;
   const note = z.object({ text: z.string() });
@@ -49,25 +61,9 @@ async function setupTest() {
 
   const features = [ruling.feature, post] as const;
 
-  const actors: Actors = {
-    owner: { id: 'owner', label: 'you' },
-    assistant: { id: 'assistant', label: 'the assistant' },
-    host: { id: 'host', label: 'the host' },
-    'sign-in': { id: 'sign-in', label: 'sign-in' },
-  };
-
   const testHost = await startTestHost({
     features,
-    policy: ruling.policy(
-      buildNixieConsent(
-        actors,
-        () => 'UTC',
-        () => listOperations(features),
-        {
-          isBrought: () => false,
-        },
-      ),
-    ),
+    policy: ruling.policy,
     actors: Object.values(actors),
     startMs: 1_800_000_000_000,
   });

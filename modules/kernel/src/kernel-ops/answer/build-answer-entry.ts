@@ -78,7 +78,17 @@ async function runAnswer(
 
   const result = await kit
     .parts()
-    .questions.answer({ actor: action.actor, presence: action.presence }, answer);
+    .questions.answer(
+      { actor: action.actor, presence: action.presence, cause: action.cause },
+      answer,
+    );
 
-  return { applied: { kind: 'done', value: buildSharedAnswerResult(result) }, sources };
+  const canRetry =
+    result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
+
+  return {
+    applied: { kind: 'done', value: buildSharedAnswerResult(result) },
+    sources,
+    ...(canRetry ? { canRetry } : {}),
+  };
 }

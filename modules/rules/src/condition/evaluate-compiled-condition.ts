@@ -1,5 +1,6 @@
 import type { ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionContext } from './build-condition-context.ts';
+import { conditionWork } from './condition-work.ts';
 import { hasExceededConditionWork } from './has-exceeded-condition-work.ts';
 import { startConditionWork } from './start-condition-work.ts';
 import type { CompiledCondition, ConditionInput, ConditionResult } from './types.ts';
@@ -23,7 +24,11 @@ export function evaluateCompiledCondition(
 
   const result = runCompiled(compiled.run, built.context);
 
-  return hasExceededConditionWork() ? { kind: 'error', code: 'condition_too_costly' } : result;
+  if (hasExceededConditionWork()) {
+    return { kind: 'error', code: 'condition_too_costly' };
+  }
+
+  return conditionWork.missedZone ? { kind: 'error', code: 'evaluation_failed' } : result;
 }
 
 function runCompiled(run: ParseResult, context: Record<string, unknown>): ConditionResult {

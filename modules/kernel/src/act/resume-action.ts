@@ -1,3 +1,4 @@
+import { pick } from '@zgeoff/std';
 import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import type {
@@ -103,6 +104,10 @@ async function writeResume(
       return { kind: 'not-run', result: { kind: 'stopped', hasBegun: plan.isClaimed } };
     }
 
+    if (error instanceof LiftableDenyError) {
+      return writeRefusedAnswer(deps, request, { phase: 'commit', ruling: error.ruling });
+    }
+
     throw error;
   }
 }
@@ -151,6 +156,68 @@ async function readUnclaimed(
   return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
 }
 
+// Thrown inside the commit transaction to roll the claim back, so the question stays open for an
+// answer with better evidence.
+class LiftableDenyError extends Error {
+  readonly ruling: Deny;
+
+  constructor(ruling: Deny) {
+    super('the policy refused the answer at its commit, and better evidence may lift that');
+
+    this.name = 'LiftableDenyError';
+    this.ruling = ruling;
+  }
+}
+
+type Deny = Extract<Ruling, { kind: 'deny' }>;
+
+interface RefusedAnswer {
+  readonly phase: 'before-prepare' | 'commit';
+  readonly ruling: Deny;
+}
+
+// An answer refused before anything began runs nothing and leaves the question open; the
+// ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
+// an ask refuses too.
+async function writeRefusedAnswer(
+  deps: ActDeps,
+  request: ResumeRequest,
+  refused: RefusedAnswer,
+): Promise<ResumeResult> {
+  const ruling = refused.ruling;
+
+  await deps.context.write(async (ktx) => {
+    await writeRuled(ktx, {
+      actionID: request.actionID,
+      position: await readRulingCount(ktx, request.actionID),
+      check: request.check.kind,
+      phase: refused.phase,
+      ruling,
+      routine: false,
+    });
+  });
+
+  return {
+    kind: 'not-run',
+    result: {
+      kind: 'denied',
+      actionID: request.actionID,
+      reason: ruling.reason,
+      ...pick(ruling, ['canRetry']),
+    },
+  };
+}
+
+async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<number> {
+  const row = await ktx.db
+    .selectFrom('kernel_rulings')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('action_id', '=', actionID)
+    .executeTakeFirstOrThrow();
+
+  return row.count;
+}
+
 interface Approval {
   readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
   readonly installed: InstalledOperation;
@@ -197,7 +264,7 @@ async function runApproval(
   }
 
   if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, judged.ruling);
+    return writeRefusedAnswer(deps, request, { phase: 'before-prepare', ruling: judged.ruling });
   }
 
   const uses = judged.impact.uses ?? [];
@@ -256,44 +323,10 @@ async function runApproval(
       inputDigest,
       prepared,
       before: judged.ruling,
+      isClaimed,
       run: approval.run,
     }),
   );
-}
-
-// An answer the policy refuses before prepare runs nothing and leaves the question open; the
-// ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
-// an ask refuses too.
-async function writeRefusedAnswer(
-  deps: ActDeps,
-  request: ResumeRequest,
-  ruling: Extract<Ruling, { kind: 'deny' }>,
-): Promise<ResumeResult> {
-  await deps.context.write(async (ktx) => {
-    await writeRuled(ktx, {
-      actionID: request.actionID,
-      position: await readRulingCount(ktx, request.actionID),
-      check: request.check.kind,
-      phase: 'before-prepare',
-      ruling,
-      routine: false,
-    });
-  });
-
-  return {
-    kind: 'not-run',
-    result: { kind: 'denied', actionID: request.actionID, reason: ruling.reason },
-  };
-}
-
-async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<number> {
-  const row = await ktx.db
-    .selectFrom('kernel_rulings')
-    .select((eb) => eb.fn.countAll<number>().as('count'))
-    .where('action_id', '=', actionID)
-    .executeTakeFirstOrThrow();
-
-  return row.count;
 }
 
 // A stop before the claim leaves the question open, since nothing of the action began.
@@ -322,6 +355,9 @@ interface Approved {
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
   readonly before: Ruling;
+
+  // The question is already claimed, so no better answer can come to it.
+  readonly isClaimed: boolean;
   readonly run: CauseRun;
 }
 
@@ -377,6 +413,10 @@ async function writeApproved(
       { kind: 'failed', actionID: request.actionID, reason: judged.reason },
       [...approved.prepared.reads, ...judged.reads],
     );
+  }
+
+  if (judged.ruling.kind === 'deny' && judged.ruling.canRetry === true && !approved.isClaimed) {
+    throw new LiftableDenyError(judged.ruling);
   }
 
   await writeRuled(ktx, {

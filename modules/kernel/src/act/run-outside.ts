@@ -24,7 +24,9 @@ export interface OutsideRequest {
 // Runs a kernel operation's work after its rulings committed, then settles the action in a
 // transaction of its own.
 export async function runOutside(deps: ActDeps, request: OutsideRequest): Promise<ActionResult> {
-  const result = await readOutsideResult(request);
+  const ran = await readOutsideResult(request);
+
+  const result = ran.result;
 
   const digest = (text: string) =>
     buildTextDigest(deps.env.fingerprint, request.installed.feature, text);
@@ -32,11 +34,22 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
   const stored = pickStoredForm(request.installed, result, digest);
 
   return deps.context.write((ktx) =>
-    writeSettledAs(ktx, { actionID: request.actionID, result, reads: [], stored }),
+    writeSettledAs(ktx, {
+      actionID: request.actionID,
+      result,
+      reads: [],
+      stored,
+      ...(ran.canRetry ? { freesKey: true } : {}),
+    }),
   );
 }
 
-async function readOutsideResult(request: OutsideRequest): Promise<SettledResult> {
+interface RanOutside {
+  readonly result: SettledResult;
+  readonly canRetry: boolean;
+}
+
+async function readOutsideResult(request: OutsideRequest): Promise<RanOutside> {
   const actionID = request.actionID;
 
   try {
@@ -52,17 +65,26 @@ async function readOutsideResult(request: OutsideRequest): Promise<SettledResult
 
     if (applied.kind === 'refused') {
       return {
-        kind: 'refused',
-        actionID,
-        refusal: applied.refusal,
-        ...pickRefusalSentence(request.installed, applied.refusal),
+        result: {
+          kind: 'refused',
+          actionID,
+          refusal: applied.refusal,
+          ...pickRefusalSentence(request.installed, applied.refusal),
+        },
+        canRetry: false,
       };
     }
 
     const sources = returned.sources.map((source) => ({ type: source.type, id: source.id }));
 
-    return { kind: 'done', actionID, value: applied.value, sources };
+    return {
+      result: { kind: 'done', actionID, value: applied.value, sources },
+      canRetry: returned.canRetry === true,
+    };
   } catch (error) {
-    return { kind: 'failed', actionID, reason: describeError(error) };
+    return {
+      result: { kind: 'failed', actionID, reason: describeError(error) },
+      canRetry: false,
+    };
   }
 }

@@ -20,6 +20,7 @@ import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
+import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -238,6 +239,8 @@ export function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOpti
   // The rules come before the capabilities table, and the tasks a card offers rules for after it.
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
+    consent: buildNixieConsent(actors),
+    readZone: () => Promise.resolve(options.zone()),
     readTask: async (wired, taskID) => {
       const grant = await held.readTaskGrant(wired, taskID);
 

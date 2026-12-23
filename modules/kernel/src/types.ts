@@ -19,7 +19,6 @@ import type {
 } from './core-tier/types.ts';
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
-import type { wiredKey } from './feature-kit/wired-key.ts';
 import type { PastHold, StoreHold } from './holds/types.ts';
 import type {
   FileFacts,
@@ -32,10 +31,12 @@ import type {
 import type { Worker } from './host/workers/types.ts';
 import type { Send } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
+import type { WiredRead, WiredTx } from './transactions/types.ts';
 
 export type * from './host/types.ts';
 export type * from './host/workers/types.ts';
 export type * from './service/types.ts';
+export type * from './transactions/types.ts';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -234,14 +235,6 @@ type ScopeTables<S extends Scope> = Extract<
 export interface AnyScope extends Scope {
   // oxlint-disable-next-line typescript/no-explicit-any -- tables differ per feature, and Kysely's tables are invariant
   readonly tables: any;
-}
-
-export interface WiredTx {
-  readonly [wiredKey]: 'write';
-}
-
-export interface WiredRead {
-  readonly [wiredKey]: 'read' | 'write';
 }
 
 export interface ReadTx<S extends Scope> {

@@ -110,6 +110,7 @@ export async function answerQuestion(
       questionID: answer.questionID,
       answeredBy: answerer.actor,
       presence: answerer.presence,
+      cause: answerer.cause,
       atMs: before.reading.facts.nowMs,
     },
     heldAtMs,
