@@ -20,12 +20,15 @@ function setupTest(api: ProviderAPI, credential: ProviderCredential) {
   const send = makeBrokerSend({
     profile,
     readSecret: () => Promise.resolve(secret),
-    send: scripted.send,
-    scrubReply: (reply, value) =>
-      new Response(reply.body, { headers: { 'x-scrubbed-of': value }, status: reply.status }),
   });
 
-  return { secret, scripted, send };
+  const network = { fetch: (url: string, init?: RequestInit) => scripted.send(url, init ?? {}) };
+
+  return {
+    secret,
+    scripted,
+    send: (url: string, init: RequestInit) => send(network, url, init),
+  };
 }
 
 test.each<{
@@ -59,7 +62,7 @@ test.each<{
 ])('it swaps the $credential.kind stand-in for the secret in $header', async (row) => {
   const ctx = setupTest(row.api, row.credential);
 
-  const reply = await ctx.send('https://model.test/v1/messages', {
+  await ctx.send('https://model.test/v1/messages', {
     method: 'POST',
     headers: { [row.header]: row.carried },
     body: '{}',
@@ -67,10 +70,7 @@ test.each<{
 
   const expected = row.bearer ? `Bearer ${ctx.secret}` : ctx.secret;
 
-  expect({
-    sent: ctx.scripted.requests[0]?.headers[row.header],
-    scrubbedOf: reply.headers.get('x-scrubbed-of'),
-  }).toStrictEqual({ sent: expected, scrubbedOf: ctx.secret });
+  expect(ctx.scripted.requests[0]?.headers[row.header]).toBe(expected);
 });
 
 test.each([

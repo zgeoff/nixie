@@ -250,7 +250,6 @@ async function openModel(
     const model = await openNixieModel(settings.model, {
       openRuntime: io.openRuntime,
       readGuestScript: io.readGuestScript,
-      send: io.fetch,
       mountedSecrets,
     });
 

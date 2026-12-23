@@ -70,7 +70,7 @@ export async function startCallHost(plan: CallHostPlan) {
           },
           contextWindow: 200_000,
         },
-        send: fetch,
+        send: () => Promise.reject(new Error('the scripted model sends nothing')),
         harness: () => plan.provider,
       },
     },

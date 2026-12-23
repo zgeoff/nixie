@@ -1,6 +1,8 @@
 import type {
+  FeatureNetwork,
   ForgetResult,
   Listing,
+  Reach,
   ReadTx,
   Scope,
   Service,
@@ -57,8 +59,11 @@ export interface ChosenModel<Profile> extends Pick<
 > {
   readonly profile: Profile;
 
-  // Sends with the profile's credential on the request.
-  readonly send: SendOut;
+  // Where the model is. A request goes out only while the rules allow each place.
+  readonly reaches: readonly Reach[];
+
+  // Sends on the network of the request, with the profile's credential added.
+  readonly send: (network: FeatureNetwork, ...sent: Parameters<SendOut>) => Promise<Response>;
 }
 
 export interface AgentOptions<Profile> {

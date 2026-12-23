@@ -41,6 +41,7 @@ export async function startGarden(options: GardenOptions = {}) {
     waitsFor: null,
     contextWindow: options.contextWindow ?? 200_000,
     isCurrent: () => true,
+    isAllowed: true,
   };
 
   let facts: GardenStart = {
@@ -88,6 +89,7 @@ export async function startGarden(options: GardenOptions = {}) {
           model: model.name,
           contextWindow: model.contextWindow,
           isCurrent: () => Promise.resolve(model.isCurrent()),
+          reaches: [{ origin: 'https://models.garden.test' }],
           send: () => Promise.reject(new Error('the scripted model sends nothing')),
         };
 
@@ -130,6 +132,13 @@ export async function startGarden(options: GardenOptions = {}) {
     ],
     workers: 'running',
     policy: (_wired, input) => {
+      if (input.check.kind === 'reach' && !model.isAllowed) {
+        return Promise.resolve({
+          kind: 'deny',
+          reason: { text: 'The gate is shut.', credits: [] },
+        });
+      }
+
       const kind = options.asks?.includes(input.operation) === true ? 'ask' : 'allow';
 
       return Promise.resolve({ kind, reason: { text: 'The garden says so.', credits: [] } });

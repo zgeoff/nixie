@@ -1,4 +1,4 @@
-import type { Harness, SendOut } from '@heynixie/agent';
+import type { Harness } from '@heynixie/agent';
 import { createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
@@ -8,7 +8,8 @@ import type { Feature, HealthCheck, Log, OperationsOf, WiredReadPort } from '@he
 import { createLogExport } from '@heynixie/log-export';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
-import type { ProviderProfile } from '@heynixie/model-provider';
+import { pickModelReach } from '@heynixie/model-provider';
+import type { BrokerSend, ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { Encoder } from '@heynixie/search';
@@ -39,7 +40,7 @@ export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
 
   // Adds the deployment's key to a request on its way out.
-  readonly send: SendOut;
+  readonly send: BrokerSend;
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
@@ -185,6 +186,7 @@ export function assembleNixieFeatures(
         : {
             readRole: parts.modelChoice.readRole,
             send: options.model.send,
+            pickReach: pickModelReach,
             harness: options.model.harness,
             guest: options.model.sandboxes?.kind ?? null,
             readHost: parts.own.readHost,

@@ -137,7 +137,7 @@ export async function startAssistantTestHost(
       },
       contextWindow: 200_000,
     },
-    send: fetch,
+    send: () => Promise.reject(new Error('the scripted model sends nothing')),
     harness: (profile) => ({
       stream: (request, signal) => {
         usedModels.push(profile.model);

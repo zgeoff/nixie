@@ -47,7 +47,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       },
       contextWindow: 200_000,
     },
-    send: fetch,
+    send: () => Promise.reject(new Error('the import sends nothing')),
     harness: () => scripted.provider,
   };
 

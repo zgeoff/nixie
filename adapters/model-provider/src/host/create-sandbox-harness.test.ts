@@ -118,11 +118,15 @@ function setupTest() {
       const send = makeBrokerSend({
         profile: own,
         readSecret: () => Promise.resolve(`${name}-secret`),
-        send: api.send,
-        scrubReply: (reply) => reply,
       });
 
-      return { profile: own, send, requests: api.requests };
+      const network = { fetch: (url: string, init?: RequestInit) => api.send(url, init ?? {}) };
+
+      return {
+        profile: own,
+        send: (url: string, init: RequestInit) => send(network, url, init),
+        requests: api.requests,
+      };
     },
     readEvents: (
       way: WayOut,

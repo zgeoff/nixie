@@ -19,8 +19,12 @@ import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
 import { createGuestHolder } from './create-guest-holder.ts';
+import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import type { AgentOptions, AgentService, MessageReader } from './types.ts';
+
+// What the rules know a model's request by.
+const MODEL_WORK = 'models.step';
 
 // The agent as a service: it owns the transcript and agent.thread, and runs no worker of its own. A
 // feature's runner, which the threads service steps, calls it for each step.
@@ -131,7 +135,18 @@ export function createAgentService<Profile>(options: AgentOptions<Profile>): Age
             return chosen === null || 'waitsFor' in chosen
               ? chosen
               : {
-                  provider: options.harness(chosen.profile, chosen.send, guests.open),
+                  openProvider: (signal) =>
+                    openChosenProvider(chosen, {
+                      harness: options.harness,
+                      openGuest: guests.open,
+                      openNetwork: () =>
+                        context.openNetwork({
+                          feature,
+                          work: MODEL_WORK,
+                          reaches: chosen.reaches,
+                          signal,
+                        }),
+                    }),
                   model: chosen.model,
                   contextWindow: chosen.contextWindow,
                   ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),

@@ -1,7 +1,5 @@
 import { createSandboxHarness, makeBrokerSend } from '@heynixie/model-provider';
-import type { SendRequest } from '@heynixie/model-provider';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
-import { scrubReply } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -27,9 +25,6 @@ export interface NixieModelPorts {
 
   // Reads the bundled program that sends each model request from its sandbox.
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;
-
-  // The platform's fetch, which the model's requests leave nixie through.
-  readonly send: SendRequest;
 
   // Gets each secret that is read from a mounted file, for the vault to scrub.
   readonly mountedSecrets: Set<string>;
@@ -63,8 +58,6 @@ export async function openNixieModel(
       send: makeBrokerSend({
         profile: settings.profile,
         readSecret: () => readMountedSecret(settings.keyPath, ports.mountedSecrets),
-        send: ports.send,
-        scrubReply,
       }),
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },

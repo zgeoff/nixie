@@ -19,15 +19,15 @@ export interface ModelProviderPlan {
 // For the offline test stage only: it runs the guest half in this process, so it doesn't meet the
 // decision to parse provider streams in a sandbox. Never wire it as a distribution's provider.
 export function inProcessModelProvider(plan: ModelProviderPlan): ModelProvider {
-  const send = makeBrokerSend({
-    profile: plan.profile,
-    readSecret: plan.readSecret,
-    send: plan.send ?? ((url, init) => fetch(url, init)),
-    scrubReply: (reply) => reply,
-  });
+  const broker = makeBrokerSend({ profile: plan.profile, readSecret: plan.readSecret });
+
+  const network = {
+    fetch: (url: string, init: RequestInit = {}) => (plan.send ?? fetch)(url, init),
+  };
 
   return {
-    stream: (request, signal) => streamFrames(plan.profile, request, send, signal),
+    stream: (request, signal) =>
+      streamFrames(plan.profile, request, (url, init) => broker(network, url, init), signal),
   };
 }
 

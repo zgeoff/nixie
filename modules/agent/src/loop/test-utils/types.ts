@@ -85,4 +85,7 @@ export interface GardenModel {
 
   // Whether the model a step read is still the one to send to.
   isCurrent: () => boolean;
+
+  // Whether the rules let a request go to the place the model is at.
+  isAllowed: boolean;
 }

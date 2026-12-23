@@ -354,7 +354,8 @@ export interface ModelProvider {
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 
-// Sends a harness's request, with the credential added on the way out.
+// Sends a harness's request on the network of that one request, with the credential added on the way
+// out.
 export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
 // The sandbox a request runs in. A key's next sandbox has another ID, and starts from its image with

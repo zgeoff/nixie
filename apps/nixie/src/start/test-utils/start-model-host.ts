@@ -74,7 +74,6 @@ export async function startModelHost(plan: ModelHostPlan) {
             plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
         }),
       readGuestScript: plan.readGuestScript ?? readModelGuest,
-      send: fetch,
       mountedSecrets,
     },
   );
