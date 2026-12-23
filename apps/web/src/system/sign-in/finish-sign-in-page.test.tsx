@@ -36,7 +36,7 @@ test('it opens the page that the sign-in started on, in place of this one', asyn
     expect(rendered.router.state.location.href).toBe('/garden?bed=north');
   });
 
-  expect(rendered.router.history.length).toBe(1);
+  expect(rendered.router).toHaveProperty('history.length', 1);
 });
 
 test('it tries again when you press the button, after nixie could not reach the service', async () => {

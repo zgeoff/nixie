@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect } from 'react';
 import invariant from 'tiny-invariant';
@@ -14,7 +14,7 @@ export function FinishSignInPage(): ReactNode {
 
   invariant(finishSignIn, 'render inside the app, which provides the sign-in to finish');
 
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const finishing = useQuery({
     queryKey: ['finished-sign-in'],
@@ -29,9 +29,9 @@ export function FinishSignInPage(): ReactNode {
 
   useEffect(() => {
     if (to !== null) {
-      router.history.replace(to);
+      void navigate({ href: to, replace: true });
     }
-  }, [router, to]);
+  }, [navigate, to]);
 
   const refusal = finished?.kind === 'refused' ? finished.reason : null;
   const canTryAgain = finishing.isError || refusal === 'try-again';
