@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
@@ -78,6 +78,22 @@ test.skipIf(isModelMissing)(
     const chunks = ctx.encoder.splitText?.('The boiler hums. '.repeat(200)) ?? [];
 
     expect(chunks.length).toBeGreaterThan(1);
+  },
+);
+
+test.skipIf(isModelMissing || process.platform !== 'linux')(
+  'it encodes on 2 threads, the calling one and 1 more, however many cores the host has',
+  async () => {
+    // the first encoder of a process also starts the runtime's own threads
+    await setupTest();
+
+    const before = await readdir('/proc/self/task');
+
+    await setupTest();
+
+    const after = await readdir('/proc/self/task');
+
+    expect(after.length - before.length).toBe(1);
   },
 );
 
