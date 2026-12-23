@@ -4,6 +4,7 @@ import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { MemoryItemView } from './memory-item-view.tsx';
+import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 
 test('it lets you open no change of an item while the page catches up', async () => {
   const stub = buildStubNixie({
@@ -95,4 +96,58 @@ test('it says a message that quotes the forgotten item may stay when a record of
   expect(status).toHaveTextContent(
     'The item is forgotten. One of its records was damaged, so a message that quotes it may stay.',
   );
+});
+
+test('it retires an item under a new ID once the page showed it retired, and you restored it', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    {
+      'kernel.actors': [],
+      'memory.recall': { kind: 'recalled', items: [buildMockMemoryItem()], missing: [] },
+    },
+    {
+      'memory.retire': { kind: 'stopped', hasBegun: false },
+      'memory.restore': { kind: 'done', actionID: 'action-1', value: {} },
+    },
+  );
+
+  const rendered = render(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const press = async (name: string): Promise<void> => {
+    const button = await rendered.findByRole('button', { name });
+
+    await user.click(button);
+  };
+
+  await press('Retire');
+
+  // the read after the press finds the item retired, though the press got no answer
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ state: 'retired' })],
+    missing: [],
+  });
+
+  await press('Retire this item');
+  await press('Keep it as it is');
+  await press('Restore');
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem()],
+    missing: [],
+  });
+
+  await press('Restore this item');
+  await press('Retire');
+  await press('Retire this item');
+
+  const ids = stub.calls
+    .filter((call) => call.operation === 'memory.retire')
+    .map((call) => call.clientActionID);
+
+  expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({ presses: 2, names: 2 });
 });
