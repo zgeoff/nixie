@@ -25,11 +25,13 @@ test('it reads back a message with its files, its age and why nixie refused it',
   expect(parsed).toStrictEqual(message);
 });
 
-test('it reads a copy with only the ID, the operation and the words', () => {
+test('it reads a copy with only the fields every message needs', () => {
   const text = JSON.stringify({
     clientActionID: 'press-1',
     operation: 'conversation.post',
     text: 'Water the ferns.',
+    sessionID: 'session-1',
+    writtenAtMs: 1_800_000_000_000,
     refusal: { kind: 'lost' },
     files: 'leaf.png',
   });
@@ -38,10 +40,10 @@ test('it reads a copy with only the ID, the operation and the words', () => {
     clientActionID: 'press-1',
     operation: 'conversation.post',
     about: null,
-    sessionID: null,
+    sessionID: 'session-1',
     text: 'Water the ferns.',
     zone: 'UTC',
-    writtenAtMs: null,
+    writtenAtMs: 1_800_000_000_000,
     filesID: 'press-1',
     files: [],
     order: 0,
@@ -53,9 +55,21 @@ test('it reads a copy with only the ID, the operation and the words', () => {
   });
 });
 
-test.each(['', 'not JSON', '[]', '{"text":"Water the ferns."}', '{"clientActionID":"press-1"}'])(
-  'it reads no message from %j',
-  (text) => {
-    expect(parseUnsentMessage(text)).toBeNull();
+test.each(['', 'not JSON', '[]'])('it reads no message from %j', (text) => {
+  expect(parseUnsentMessage(text)).toBeNull();
+});
+
+test.each(['clientActionID', 'operation', 'text', 'sessionID', 'writtenAtMs'])(
+  'it reads no message from a copy without its %s',
+  (field) => {
+    const message = {
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+    };
+
+    expect(parseUnsentMessage(JSON.stringify({ ...message, [field]: undefined }))).toBeNull();
   },
 );

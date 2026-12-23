@@ -2,7 +2,7 @@ import { isOneOf, isRecord } from '@zgeoff/std';
 import type { UnsentMessage, UnsentRefusal } from './types.ts';
 
 // The message a stored text holds, or null for a text that is none. A message needs its ID, its
-// operation and its words. A copy without its time or its session is held for you.
+// operation, its words, its session and its time.
 export function parseUnsentMessage(text: string): UnsentMessage | null {
   const stored = parseJSON(text);
 
@@ -10,7 +10,9 @@ export function parseUnsentMessage(text: string): UnsentMessage | null {
     !isRecord(stored) ||
     typeof stored['clientActionID'] !== 'string' ||
     typeof stored['operation'] !== 'string' ||
-    typeof stored['text'] !== 'string'
+    typeof stored['text'] !== 'string' ||
+    typeof stored['sessionID'] !== 'string' ||
+    typeof stored['writtenAtMs'] !== 'number'
   ) {
     return null;
   }
@@ -20,9 +22,9 @@ export function parseUnsentMessage(text: string): UnsentMessage | null {
     operation: stored['operation'],
     text: stored['text'],
     about: parseAbout(stored['about']),
-    sessionID: pickText(stored['sessionID']),
+    sessionID: stored['sessionID'],
     zone: pickText(stored['zone']) ?? 'UTC',
-    writtenAtMs: pickNumber(stored['writtenAtMs']),
+    writtenAtMs: stored['writtenAtMs'],
     filesID: pickText(stored['filesID']) ?? stored['clientActionID'],
     files: parseFiles(stored['files']),
     order: pickNumber(stored['order']) ?? 0,
@@ -52,10 +54,6 @@ function pickText(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-function pickNumber(value: unknown): number | null {
-  return typeof value === 'number' ? value : null;
-}
-
 function parseFiles(value: unknown): UnsentMessage['files'] {
   return Array.isArray(value)
     ? value
@@ -66,6 +64,10 @@ function parseFiles(value: unknown): UnsentMessage['files'] {
           uploadedAs: pickText(file['uploadedAs']),
         }))
     : [];
+}
+
+function pickNumber(value: unknown): number | null {
+  return typeof value === 'number' ? value : null;
 }
 
 const refusalKinds = ['refused', 'asked', 'maybe-sent', 'files-missing'] as const;

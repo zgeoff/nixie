@@ -25,11 +25,11 @@ export interface UnsentMessage {
   // whose page you wrote it on, such as a task. null for the conversation
   readonly about: SubjectRef | null;
 
-  // The ID protects only the session that made it. null when the stored copy names none.
-  readonly sessionID: string | null;
+  // The ID protects only the session that made it.
+  readonly sessionID: string;
   readonly text: string;
   readonly zone: string;
-  readonly writtenAtMs: number | null;
+  readonly writtenAtMs: number;
 
   // Its first ID, which stays when it takes a new one: the key of its files in the browser's
   // database, and what a discard names.

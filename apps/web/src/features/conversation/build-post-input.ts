@@ -8,6 +8,6 @@ export function buildPostInput(message: WrittenMessage): InputOf<'conversation.p
     text: message.text,
     zone: message.zone,
     ...(message.files.length === 0 ? {} : { files: message.files }),
-    ...(message.writtenAtMs === null ? {} : { writtenAtMs: message.writtenAtMs }),
+    writtenAtMs: message.writtenAtMs,
   };
 }
