@@ -26,8 +26,13 @@ export async function writeWaitChecked(
     return;
   }
 
+  const offer = deps.getKnown().offers.get(row.trigger_name);
+
   if (row.is_forgotten === 1) {
-    await writeWaitStopped(tx, deps, row);
+    // Kept while nothing offers its trigger, so its source still hears of it and drops its timers.
+    if (offer !== undefined) {
+      await writeWaitStopped(tx, deps, row);
+    }
 
     return;
   }
@@ -41,7 +46,6 @@ export async function writeWaitChecked(
   }
 
   const subject = { type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const;
-  const offer = deps.getKnown().offers.get(row.trigger_name);
 
   if (offer === undefined && row.gone_since_ms === null) {
     await tx.append({ kind: WAIT_KINDS.gone, subject, clear: { goneSinceMs: tx.nowMs } });

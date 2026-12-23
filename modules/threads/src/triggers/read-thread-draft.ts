@@ -5,6 +5,7 @@ import { pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope, When } from '../types.ts';
 import { formatSortedJSON } from './format-sorted-json.ts';
+import type { WaitGrant } from './pick-wait-triggers.ts';
 import { readCallingThread } from './read-calling-thread.ts';
 import { toLastingCause } from './to-lasting-cause.ts';
 import type { TriggerDeps, WaitDraft } from './types.ts';
@@ -19,12 +20,12 @@ export interface ThreadWait {
 }
 
 export type ThreadDraft =
-  | { readonly kind: 'draft'; readonly draft: WaitDraft }
+  | { readonly kind: 'draft'; readonly threadID: string; readonly draft: WaitDraft }
   | { readonly kind: 'refused'; readonly path: 'thread'; readonly reason: string };
 
 // A wait that a thread sets for itself or for another, or that the user sets for one. Its key is a
-// digest of what it asks for, so asking for the same again finds the same wait and nothing in the
-// clear holds a part of the match.
+// digest of what it asks for and the limits it hears under, so asking for the same again finds the
+// same wait, a caller with other limits changes no wait but its own, and the match stays sealed.
 export async function readThreadDraft(
   tx: ReadTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'operationsFor' | 'waits'>,
@@ -57,33 +58,43 @@ export async function readThreadDraft(
   const allowed = pickAllowed(woken, deps.operationsFor, () => false);
   const isOwn = caller?.thread_id === woken.thread_id;
 
+  const grant: WaitGrant = {
+    kind: pickColumnKind(woken),
+
+    // null while nothing narrows the thread, so a row that the table gains later counts.
+    operations: allowed.operations.length === column.length ? null : allowed.operations,
+    ceiling:
+      caller === null || isOwn
+        ? null
+        : { kind: pickColumnKind(caller), withheld: collectWithheld(caller, deps.operationsFor) },
+    onlyUses: isOwn ? action.onlyUses : [...action.onlyUses, ...allowed.onlyUses],
+  };
+
   return {
     kind: 'draft',
+    threadID,
     draft: {
       owner: 'thread',
       feature: THREADS_SERVICE,
-      key: tx.fingerprint(formatSortedJSON([wait.when.on, threadID, wait.when.match])),
+      key: tx.fingerprint(
+        formatSortedJSON([wait.when.on, threadID, wait.when.match, toPlainLimits(grant)]),
+      ),
       threadID,
       when: wait.when,
-      grant: {
-        kind: pickColumnKind(woken),
-
-        // null while nothing narrows the thread, so a row that the table gains later counts.
-        operations: allowed.operations.length === column.length ? null : allowed.operations,
-        ceiling:
-          caller === null || isOwn
-            ? null
-            : {
-                kind: pickColumnKind(caller),
-                withheld: collectWithheld(caller, deps.operationsFor),
-              },
-        onlyUses: isOwn ? action.onlyUses : [...action.onlyUses, ...allowed.onlyUses],
-      },
+      grant,
       cause: caller === null ? action.cause : toLastingCause(action.cause, caller),
       copies: [],
       windowMs: wait.windowMs ?? pickDefaultWindow(deps.waits.windowMs, wait.untilMs, tx.nowMs),
       untilMs: wait.untilMs,
     },
+  };
+}
+
+function toPlainLimits(grant: WaitGrant) {
+  return {
+    operations: grant.operations,
+    ceiling: grant.ceiling === null ? null : { ...grant.ceiling },
+    onlyUses: grant.onlyUses.map((limit) => ({ type: limit.type, in: limit.in })),
   };
 }
 

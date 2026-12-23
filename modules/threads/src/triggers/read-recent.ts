@@ -19,6 +19,12 @@ export async function readRecent(
     return [];
   }
 
+  const type = offer.type;
+
+  if (type === null) {
+    throw new Error(`${offer.on} is offered, and its feature declares no message type for it`);
+  }
+
   const sinceMs = tx.nowMs - deps.waits.recentMs;
   const match: unknown = offer.trigger.match.parse(draft.when.match);
 
@@ -29,9 +35,6 @@ export async function readRecent(
     limit: deps.waits.recentCount,
     onlyUses: draft.grant.onlyUses,
   });
-
-  // The service's check refuses a trigger whose message type the feature declares nowhere.
-  const type = offer.type ?? offer.on;
 
   return found
     .filter((one) => one.atMs >= sinceMs)

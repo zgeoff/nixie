@@ -82,7 +82,7 @@ export async function writeWaitSet(
       onlyUses: draft.grant.onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
       cause: draft.cause.map((one) => ({ type: one.type, id: one.id })),
       sinceMs: row !== null && isSameMatch ? row.since_ms : tx.nowMs,
-      untilMs: draft.untilMs ?? null,
+      untilMs: draft.untilMs ?? pickKeptEnd(row, draft, isSameMatch),
       windowMs: draft.windowMs ?? 0,
     },
     payload: { match: when.match },
@@ -141,4 +141,9 @@ function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
   const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
 
   return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
+}
+
+// The end that the asker's feature gave the wait, which asking for the same again leaves as it is.
+function pickKeptEnd(row: WaitRow | null, draft: WaitDraft, isSameMatch: boolean): number | null {
+  return row !== null && isSameMatch && draft.owner === 'asker' ? row.until_ms : null;
 }

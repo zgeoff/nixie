@@ -186,7 +186,7 @@ export type FireResult = { readonly kind: 'fired' } | { readonly kind: 'busy' };
 
 // A wait that a feature sets for whoever asked it to act.
 export interface AskerWait<Name extends string = string> {
-  // The offering feature's own key.
+  // The offering feature's own key, kept in the clear, so it holds no part of the match.
   readonly key: string;
 
   // The trigger's name, without the feature's.
@@ -278,8 +278,8 @@ export interface WaitUseOptions<S extends Scope> {
 }
 
 export interface NewWait {
-  // The waiter's own key. The same key again asks for something else, and keeps the wait when its
-  // trigger is the same.
+  // The waiter's own key, kept in the clear, so it holds no part of the match. The same key again
+  // asks for something else, and keeps the wait when its trigger is the same.
   readonly key: string;
   readonly when: When;
 

@@ -762,6 +762,37 @@ test('it tells the model by the short ID that its wait missed the one thing it w
   expect(last).toMatch(/Your wait wai_\w+ for time\.at is in trouble, because the one thing/u);
 });
 
+test('it lists a wait that missed the one thing it waited for as one that can fire no more', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_wait',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+    { text: 'I missed it.' },
+  );
+
+  const allowed = ctx.columns.get('conversation') ?? [];
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  ctx.columns.set('conversation', ['threads.wait']);
+
+  await ctx.pass(3_600_000);
+
+  ctx.columns.set('conversation', allowed);
+
+  const waits = await ctx.act('threads.list-waits', {});
+
+  expect(waits).toMatchObject([{ canFire: false, broken: 'missed' }]);
+});
+
 test('it keeps the waits of an ongoing task on a repeat after its first run ends, and still starts it each day', async () => {
   const ctx = await setupTest();
 

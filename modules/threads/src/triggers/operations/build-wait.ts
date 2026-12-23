@@ -91,18 +91,22 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
     apply: async (tx, request) => {
       const read = await readThreadDraft(tx, deps, tx.action, toThreadWait(request));
 
-      const set = read.kind === 'refused' ? read : await writeWaitSet(tx, deps, read.draft);
-
       // Something changed while a card waited for the user, such as the thread, which ended.
+      if (read.kind === 'refused') {
+        return refuse({ kind: 'wait-refused', sentence: read.reason } as const);
+      }
+
+      const set = await writeWaitSet(tx, deps, read.draft);
+
       if (set.kind === 'refused') {
         return refuse({ kind: 'wait-refused', sentence: set.reason } as const);
       }
 
-      const threadID = read.kind === 'draft' ? read.draft.threadID : null;
+      const threadID = read.threadID;
       const recent: { atMs: number; text: string }[] = [];
 
       for (const one of set.recent) {
-        const text = await (deps.wordRecent === undefined || threadID === null
+        const text = await (deps.wordRecent === undefined
           ? formatRecent(deps, request.when.on, one)
           : deps.wordRecent(tx.wired, one, threadID));
 

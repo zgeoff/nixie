@@ -166,6 +166,17 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
       const restarted = await host.restart([next.chores.feature], next.services);
 
       return {
+        // Starts nixie once more, with the post back.
+        restartWithPost: async () => {
+          const last = buildAll();
+
+          const back = await restarted.restart(
+            [last.chores.feature, last.post.feature],
+            last.services,
+          );
+
+          await back.runWorker('threads.waits');
+        },
         runWaits: () => restarted.runWorker('threads.waits'),
         countWaits: (threadID: string) =>
           restarted.read(next.chores.feature, (tx) =>
@@ -930,6 +941,62 @@ test('it ends a forgotten wait and its timer as the forget lands, in a pause of 
   await ctx.forgetBox('red');
 
   await waitForQuiet();
+
+  const after = await ctx.listTimers();
+
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+});
+
+test('it keeps the waits of one thread apart when their limits differ, so neither hears more than it was set with', async () => {
+  const ctx = await setupTest();
+
+  const input = { when: { on: 'post.arrived', match: { sender: 'wren' } } };
+
+  await ctx.open('chores/a');
+
+  const first = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['red'] }]);
+  const second = await ctx.setWait('chores/a', input, [{ type: 'post.box', in: ['blue'] }]);
+
+  await ctx.actAs('chores/a', 'threads.stop-wait', { wait: second.waitID });
+  await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'beans', takenAtMs: 0 });
+
+  const unread = await ctx.readUnread('chores/a');
+
+  expect({ isNew: [first.isNew, second.isNew], unread }).toStrictEqual({
+    isNew: [true, true],
+    unread: 0,
+  });
+});
+
+test('it keeps the end that a sender gave the wait for a reply, when the sender asks for it again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
+  await ctx.act('post.delivered', { key: 'sent-1', untilMs: 300_000 });
+  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
+
+  ctx.host.clock.advance(1_200_000);
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'no', takenAtMs: 360_000 });
+
+  const unread = await ctx.readUnread('chores/a');
+
+  expect(unread).toBe(0);
+});
+
+test('it leaves no timer of a forgotten wait, when its source was away as the wait was checked', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'red' } } });
+  await ctx.forgetBox('red');
+
+  const before = await ctx.listTimers();
+  const away = await ctx.restartWithoutPost();
+
+  await away.runWaits();
+  await away.restartWithPost();
 
   const after = await ctx.listTimers();
 

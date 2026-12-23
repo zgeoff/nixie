@@ -29,7 +29,13 @@ export async function runWaitsCheck(
   }
 
   const left = await ctx.read((tx) =>
-    tx.db.selectFrom('threads_waits').select(['until_ms', 'gone_since_ms', 'broken']).execute(),
+    tx.db
+      .selectFrom('threads_waits')
+      .select(['until_ms', 'gone_since_ms', 'broken'])
+
+      // One left forgotten waits for its source to come back, which a start brings and no time does.
+      .where('is_forgotten', '=', 0)
+      .execute(),
   );
 
   return { nextAtMs: pickNextCheck(left, sourceGoneMs) };

@@ -236,7 +236,11 @@ Hearing:
 Setting and ending:
 
 - No event or table holds a part of a match in the clear. The key of a `threads.wait` is
-  `tx.fingerprint` of the trigger, the woken thread and the match with its keys in order.
+  `tx.fingerprint` of the trigger, the woken thread, the match with its keys in order, and the
+  limits it hears under. Asking under other limits sets a wait of its own, and leaves the first as
+  it is.
+- The key that a feature gives `waits.set` or `setForAsker` is kept in the clear, so the feature
+  puts no part of the match in it.
 - Every way to set a wait adds what `readCopies` returns to its `copies`.
 - Setting a standing wait again keeps its ID, its start and its last wake, and `isNew` is false.
   When only the end or the window differs, `onWaitSet` is called only for a wait that was broken,
@@ -304,6 +308,14 @@ Setting and ending:
   The window is one poll, and longer while a source fails. `recent` can't show it, because nixie
   hasn't read it yet.
 - **An ended wait costs a row for 7 days.**
+- **A wait that a task set for another thread stays when you pause or stop the task.** You see that
+  thread wake, and `threads.stop-wait` ends the wait.
+- **A wait set on an idle ongoing task hears by the task's column, and not by the fewer actions its
+  next task run gets.** Whoever set it may hear the same news, and could pass it on in a message.
+- **An approval card for a wait shows its match after a forget of what the match is about,** until
+  you answer the card. `checkWait` then refuses the wait, because the account is gone.
+- **A thread that may no longer hear a trigger is still told that its one firing came.** It learns
+  that the time passed, and nothing of the message.
 
 ## Builder decides
 
@@ -338,6 +350,6 @@ account ends every wait on it; a stopped task run leaves its waits standing.
       of their timers.
 - [ ] A search of the store for a match's address finds it in no clear field.
 - [ ] A task on a repeat keeps its waits after its first run ends.
-- [ ] The conversation and a task use the same three operations, and a table with no row for them
-      has none.
+- [ ] The conversation and a task use the same three operations, and a thread has none of them when
+      the table's rows don't name its kind.
 - [ ] Each v1 test named under Behaviours passes on v2.

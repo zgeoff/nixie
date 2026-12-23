@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { THREAD_SUBJECT_TYPE, WAIT_SUBJECT_TYPE } from '../../constants.ts';
 import type { ThreadsScope } from '../../types.ts';
-import { canWaitFire } from '../can-wait-fire.ts';
+import { readCanWake } from '../read-can-wake.ts';
 import { readWaitMatch } from '../read-wait-match.ts';
 import { selectStandingWaits } from '../select-standing-waits.ts';
 import type { TriggerDeps } from '../types.ts';
@@ -62,6 +62,8 @@ export function buildListWaits(
           continue;
         }
 
+        const canFire = await readCanWake(tx, deps, row);
+
         listed.push({
           waitID: row.wait_id,
           threadID: row.thread_id,
@@ -71,7 +73,7 @@ export function buildListWaits(
           until: row.until_ms,
           setAtMs: row.since_ms,
           lastWakeAtMs: row.last_wake_at_ms,
-          canFire: canWaitFire(deps, row),
+          canFire,
           broken: row.broken,
         });
       }
