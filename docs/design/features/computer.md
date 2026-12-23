@@ -183,10 +183,12 @@ kit.worker({
 ```
 
 - **During a move,** each act and read opens with `whenMoving: 'refuse'`, and on `null` throws a
-  `SendRefusedError` that can clear. An approved act then goes by itself after the move. One that
-  waited in `open` would pass its time limit, and nixie would ask you whether it happened.
+  `SendRefusedError` that can clear. An approved act then goes by itself after the move, and fails
+  when the move outlasts its 5 tries, about 40 minutes. One that waited in `open` would pass its
+  time limit, and nixie would ask you whether it happened.
 - **The page that saw `moving`** opens the connection again every 2 seconds, also after a try that
-  failed. It stops when the desktop shows, or when nixie answers that it has no computer.
+  failed, and says how the last try ended. It stops when the desktop shows, or when nixie answers
+  that it has no computer.
 - **A hand-back** is a send too. It reads the open pages and windows, and its `record` releases the
   hold and delivers `handedBack`, however the send ended. Open questions stay, and each act checks
   itself.

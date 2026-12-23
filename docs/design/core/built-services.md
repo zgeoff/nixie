@@ -40,7 +40,7 @@ are services that the distribution starts.
 | Rebuilds every vector at each start                                                   | changed, built                  | Vectors are stored sealed beside their event, so a restart loads them and a forget takes them                 |
 | Destroys at start what an earlier process left                                        | kept, built                     | `it destroys the code sandbox of a call that a restart cut short`                                             |
 | Replaces a kept sandbox whose image has changed                                       | kept, built                     | `it destroys a kept owner’s sandbox on an image the release does not hold`                                    |
-| Moves the files to a new image before anyone opens the sandbox                        | kept, not built                 | The tests of a background move in `ready-sandbox.heavy.test.ts`                                               |
+| Moves the files to a new image before anyone opens the sandbox                        | kept, not built                 | The tests of a background move in `ready-sandbox.heavy.test.ts`, and `copy-computer-folder.heavy.test.ts`     |
 | Tries every 60 seconds to destroy a code run's sandbox, and holds its slot until then | kept, built, for every kind     | `it retries a failed destroy every 60 s, and holds the slot until it succeeds`                                |
 | Starts while the sandbox host is down, and works once it answers                      | kept, built                     | `it builds a release bundle that answers live, and degraded while impd does not answer`                       |
 | Logs when the kernel killed a program in a sandbox for its memory                     | kept, not built, for every kind | `it logs one memory kill line for a turn that ends after the count rose, and none when the count is the same` |
@@ -215,14 +215,15 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
 - Each command that a carry-over runs in either sandbox ends within 120 seconds. The whole copy has
   no limit, because a large disk takes minutes.
 - An open waits for a carry-over that is under way. One with `whenMoving: 'refuse'` gets `null` at
-  once. So the key's turn covers only the start of a carry-over and the switch to the new sandbox,
-  never the copy.
+  once, before its contacts are checked. The key's turn covers only the start of a carry-over and
+  the switch to the new sandbox.
 - A carry-over that fails leaves the old sandbox in use. The service tries again once somebody has
   used the old sandbox and it sleeps again, and at the next start. An open never starts a copy, so a
   page that keeps asking doesn't either.
 - Once a `remove` commits, no carry-over starts for its key. The worker ends the running command of
   one under way and refuses the next. It waits at most 120 seconds for the copy to settle, then
-  destroys both sandboxes, and the new one never takes over. It never waits inside the transaction.
+  destroys both sandboxes. The switch commits only while the old sandbox is still the key's own, so
+  the new one never takes over after a `remove`. It never waits inside the transaction.
 - A kind with no `carryOver` loses its sandbox after 24 hours unused.
 - Each call to the runtime ends within 120 seconds.
 - `destroy` never waits behind another call for the same sandbox. The Docker runtime runs the calls
@@ -309,9 +310,9 @@ class HostSilentError extends Error {} // thrown by any call that can't reach th
   A retry works.
 - **A host that fails shows as ready for up to a minute.** Whoever opens a sandbox in that minute
   sees the failure first.
-- **After a failed carry-over, a live view left open keeps the old sandbox awake, so no copy is
-  tried until it closes.** The computer works on its old image meanwhile, and the log names the
-  failure.
+- **After a failed carry-over, the computer works on its old image until it next sleeps.** A live
+  view left open keeps it awake. The log names the failure, and closing the view lets the copy run
+  again.
 
 ## Builder decides
 
