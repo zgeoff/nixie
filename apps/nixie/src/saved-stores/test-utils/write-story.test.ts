@@ -35,3 +35,24 @@ test("it opens the store that every feature's part wrote, and each read answers 
 
   expect(issues).toStrictEqual([]);
 });
+
+test("it saves a read that a part adds while it writes, after the parts' own reads", async () => {
+  const ctx = await setupTest();
+
+  const story = await writeStory(ctx.story, [
+    {
+      feature: 'reminders',
+      reads: [{ operation: 'reminders.list', input: {} }],
+      write: (nixie) => {
+        nixie.addRead('rules.list', { state: 'retired' });
+
+        return Promise.resolve();
+      },
+    },
+  ]);
+
+  expect(story.saved.reads).toStrictEqual([
+    { operation: 'reminders.list', input: {}, output: expect.anything() },
+    { operation: 'rules.list', input: { state: 'retired' }, output: [] },
+  ]);
+});
