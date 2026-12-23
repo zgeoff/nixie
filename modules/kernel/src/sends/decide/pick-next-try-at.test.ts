@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { pickNextTryAt } from './pick-next-try-at.ts';
 
 test.each([
+  { failures: 0, atMs: 1000 + 30_000 },
   { failures: 1, atMs: 1000 + 30_000 },
   { failures: 2, atMs: 1000 + 120_000 },
   { failures: 3, atMs: 1000 + 480_000 },
