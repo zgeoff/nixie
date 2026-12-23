@@ -1,13 +1,16 @@
-import { defineFeature, done } from '@heynixie/kernel';
+import { files } from '@heynixie/files';
+import { defineFeature, done, field } from '@heynixie/kernel';
 import type { Impact } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { AddToNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { STORY_FILES } from './story-files.ts';
 import { STORY_SECRETS } from './story-secrets.ts';
 
 const NAMED = z.object({ name: z.string() });
 const REF = z.object({ ref: z.string() });
+const SAVED = z.object({ file: field.file() });
 const NOTHING = z.object({});
 
 const CHANGES: Impact = {
@@ -17,15 +20,16 @@ const CHANGES: Impact = {
   widensAccess: false,
 };
 
-// Holds the story's secrets, because no feature of the standard distribution keeps one. A saved store
-// names its operations and its type of secret, so both stay for good. An action takes the name of a
-// secret and never its value, as the value would otherwise be stored in the action too.
+// Keeps the story's secrets, and saves files with options that you can't give. A saved store names its
+// operations and its type of secret, so both stay for good. An action takes the name of a secret and
+// never its value, as the value would otherwise be stored in the action too.
 export function buildStoryShed(): ReturnType<AddToNixie> {
   const kit = defineFeature<object>()({
     name: 'shed',
     subjects: {},
     migrations: [],
     uses: {
+      files: files.use(),
       keys: secrets.use({
         type: 'key',
         sites: {
@@ -38,6 +42,7 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
   });
 
   const keys = kit.uses.keys;
+  const shedFiles = kit.uses.files;
 
   const feature = kit.feature({
     operations: {
@@ -81,6 +86,27 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
           return done(isRemoved);
         },
       }),
+      'shed.save-file': kit.operation({
+        description: "Saves one of the story's files.",
+        input: NAMED,
+        output: SAVED,
+        impact: () => CHANGES,
+        describe: (input) => ({ sentence: `Save ${input.name}.`, fields: [] }),
+        prepare: (input) => {
+          const file = pickStoryFile(input.name);
+
+          return shedFiles.stage({
+            name: input.name,
+            mediaType: file.mediaType,
+            bytes: new TextEncoder().encode(file.text),
+          });
+        },
+        apply: async (tx, input, staged) => {
+          const saved = await shedFiles.save(tx.wired, staged, pickStoryFile(input.name).options);
+
+          return done({ file: saved.id });
+        },
+      }),
       'shed.list': kit.operation({
         description: 'Lists the secrets, with where each may go.',
         input: NOTHING,
@@ -112,6 +138,15 @@ export function buildStoryShed(): ReturnType<AddToNixie> {
       'shed.replace': ['you'],
       'shed.remove': ['you'],
       'shed.list': ['you'],
+      'shed.save-file': ['you'],
     },
   };
+}
+
+function pickStoryFile(name: string) {
+  const file = STORY_FILES.get(name);
+
+  invariant(file !== undefined, `the story has no file ${name}`);
+
+  return file;
 }

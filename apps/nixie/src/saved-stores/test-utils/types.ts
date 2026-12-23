@@ -1,4 +1,5 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import type { UploadedFile } from '@heynixie/files';
 import type { Feature, JsonValue } from '@heynixie/kernel';
 
 // What one feature adds to the story that every saved store holds.
@@ -17,6 +18,9 @@ export interface StoryPart {
 export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
+
+  // Sends the bytes of an upload that files.upload made room for, and throws unless they are stored.
+  readonly writeUpload: (fileID: string, upload: UploadedFile) => Promise<void>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

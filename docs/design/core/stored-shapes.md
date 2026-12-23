@@ -119,6 +119,7 @@ interface StoryPart {
 
 interface StoryNixie {
   act: (operation: string, input: JsonValue) => Promise<JsonValue>; // as the user. Throws unless done
+  writeUpload: (fileID: string, upload: UploadedFile) => Promise<void>; // the bytes of files.upload
   runWorker: (name: string) => Promise<void>;
   advance: (ms: number) => void;
   queueAnswers: (...answers: ScriptedReply[]) => void; // what the model says next, tool uses included
@@ -216,7 +217,8 @@ Give each one its reader's default, its projection's new version and its line in
   and object ID of each file, in its compare step.
 - A saved store holds invented text only, and a fixed root key that the test code states.
 - No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
-  The check adds it too, because a saved store names its operations.
+  It also saves files, because running the program that saves one needs a sandbox. The check adds it
+  too, because a saved store names its operations.
 
 ### What arrives in the middle of a start
 

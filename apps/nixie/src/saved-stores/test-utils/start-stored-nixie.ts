@@ -35,6 +35,7 @@ export type StoredNixie =
   | {
       readonly kind: 'started';
       readonly act: StoryNixie['act'];
+      readonly writeUpload: StoryNixie['writeUpload'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -48,8 +49,8 @@ export type StoredNixie =
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, a stand-in for the network, a feature that keeps secrets, and no worker
-// running. The caller stops it.
+// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
+// no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: plan.onCommitHookError,
@@ -131,6 +132,11 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       }
 
       return JSON_VALUE.parse(result.value);
+    },
+    writeUpload: async (fileID, upload) => {
+      const written = await nixie.built.files.web.writeUpload(fileID, upload);
+
+      invariant(written.kind === 'stored', () => `the upload was not stored: ${written.kind}`);
     },
     runWorker: async (name) => {
       await started.runWorker(name);
