@@ -38,8 +38,7 @@ export const FILES_STORY: StoryPart = {
 
     await nixie.act('shed.save-file', { name: 'plan.txt' });
     await nixie.act('shed.save-file', { name: 'draft.txt' });
-
-    await writeUpload(nixie, { ...photo, name: 'unsent.png' });
+    await nixie.upload({ ...photo, name: 'unsent.png' });
 
     // An upload that no message holds is dropped after an hour.
     nixie.advance(2 * HOUR_MS);
@@ -52,29 +51,12 @@ export const FILES_STORY: StoryPart = {
   ],
 };
 
-interface Upload {
-  readonly name: string;
-  readonly mediaType: string;
-  readonly bytes: Uint8Array;
-}
+type Upload = Parameters<StoryNixie['upload']>[0];
 
 async function sendUpload(nixie: StoryNixie, text: string, upload: Upload): Promise<string> {
-  const file = await writeUpload(nixie, upload);
+  const file = await nixie.upload(upload);
 
   await nixie.act('conversation.post', { text, files: [file] });
-
-  return file;
-}
-
-async function writeUpload(nixie: StoryNixie, upload: Upload): Promise<string> {
-  const room = await nixie.act('files.upload', {
-    mediaType: upload.mediaType,
-    bytes: upload.bytes.length,
-  });
-
-  const file = storedFile.parse(room).file;
-
-  await nixie.writeUpload(file, { name: upload.name, bytes: upload.bytes });
 
   return file;
 }

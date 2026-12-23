@@ -8,6 +8,8 @@ import { digestAction } from '../secrets/digest-action.ts';
 import { digestCode } from '../secrets/digest-code.ts';
 import { digestToken } from '../secrets/digest-token.ts';
 import { normalizeEnrolmentCode } from '../secrets/normalize-enrolment-code.ts';
+import type { SessionKinds } from '../session-kinds/resolve-session-kinds.ts';
+import { isCodeOpen } from '../state/is-code-open.ts';
 import { readAction } from '../state/read-action.ts';
 import { readCode } from '../state/read-code.ts';
 import { readSession } from '../state/read-session.ts';
@@ -21,7 +23,7 @@ const output = z.discriminatedUnion('kind', [
 
 // Claims a code for a new session. A retry with the same action ID and input answers the same
 // session with a fresh token that replaces the first, while the code has not lapsed.
-export function buildEnrol(kit: DeviceKit) {
+export function buildEnrol(kit: DeviceKit, kinds: SessionKinds) {
   return kit.operation({
     description:
       'Signs a device in with an enrolment code and returns its session and token. A retry with the same clientActionID and input answers the same session with a new token.',
@@ -48,7 +50,14 @@ export function buildEnrol(kit: DeviceKit) {
 
       const code = await readCode(tx, 'code_digest', digestCode(tx, input.code));
 
-      if (code === undefined || code.used_by !== null || code.expires_at_ms <= tx.nowMs) {
+      if (code === undefined || !isCodeOpen(code, tx.nowMs)) {
+        return done({ kind: 'invalid-code' as const });
+      }
+
+      const sessionKind = kinds.findKind(code.session_kind)?.name;
+
+      // The distribution dropped the kind, or gave it to a fixed token, since the code was made.
+      if (sessionKind === undefined || !kinds.byCode.includes(sessionKind)) {
         return done({ kind: 'invalid-code' as const });
       }
 
@@ -64,6 +73,8 @@ export function buildEnrol(kit: DeviceKit) {
           tokenDigest: digestToken(tx, token),
           actionDigest,
           inputDigest,
+          sessionKind,
+          ...(code.issued_on === null ? {} : { issuedOn: code.issued_on }),
         },
       });
 
@@ -91,6 +102,7 @@ async function writeRetriedEnrolment(
     session === undefined ||
     session.revoked_at_ms !== null ||
     code === undefined ||
+    code.ended_at_ms !== null ||
     code.expires_at_ms <= tx.nowMs
   ) {
     return { kind: 'invalid-code' };

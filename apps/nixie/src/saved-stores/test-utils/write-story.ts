@@ -83,8 +83,8 @@ export async function writeStory(
         act: nixie.act,
         actAs: nixie.actAs,
         actOn: nixie.actOn,
-        recordUse: nixie.recordUse,
-        writeUpload: nixie.writeUpload,
+        checkToken: nixie.checkToken,
+        upload: nixie.upload,
         runWorker: nixie.runWorker,
         addRead: (read) => {
           added.push(read);

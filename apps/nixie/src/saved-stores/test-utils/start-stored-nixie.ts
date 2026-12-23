@@ -18,6 +18,7 @@ import { startManualHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -46,8 +47,8 @@ export type StoredNixie =
       readonly act: StoryNixie['act'];
       readonly actAs: StoryNixie['actAs'];
       readonly actOn: StoryNixie['actOn'];
-      readonly recordUse: StoryNixie['recordUse'];
-      readonly writeUpload: StoryNixie['writeUpload'];
+      readonly checkToken: StoryNixie['checkToken'];
+      readonly upload: StoryNixie['upload'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
 
@@ -59,6 +60,8 @@ export type StoredNixie =
       readonly stop: () => Promise<void>;
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+const uploadRoom = z.object({ file: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
 // only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
@@ -149,12 +152,32 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ),
     actOn: (sessionID, operation, input) =>
       runAct(makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]), operation, input),
-    recordUse: (sessionID) =>
-      host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
-    writeUpload: async (fileID, upload) => {
-      const written = await nixie.built.files.web.writeUpload(fileID, upload);
+    checkToken: async (token) => {
+      const signedIn = nixie.built.signedIn;
 
-      invariant(written.kind === 'stored', () => `the upload was not stored: ${written.kind}`);
+      const checked = await signedIn.sessions.check(token, { for: 'call' });
+
+      if (checked.kind === 'refused') {
+        await signedIn.recordRefusedToken(checked.sessionID);
+
+        return;
+      }
+
+      invariant(checked.kind === 'live', () => `the token was not checked: ${checked.kind}`);
+    },
+    upload: async (file) => {
+      const room = await runAct(you, 'files.upload', {
+        mediaType: file.mediaType,
+        bytes: file.bytes.length,
+      });
+
+      const fileID = uploadRoom.parse(room).file;
+
+      const written = await nixie.built.files.web.writeUpload(fileID, file);
+
+      invariant(written.kind === 'stored', () => `${file.name} was not stored: ${written.kind}`);
+
+      return fileID;
     },
     runWorker: async (name) => {
       await started.runWorker(name);

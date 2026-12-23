@@ -14,6 +14,7 @@ async function setupTest() {
     assistant: { id: 'assistant', label: 'the assistant' },
     host: { id: 'host', label: 'the host' },
     'sign-in': { id: 'sign-in', label: 'sign-in' },
+    reader: { id: 'reader', label: 'a reader' },
   };
 
   const ruling = createRules({

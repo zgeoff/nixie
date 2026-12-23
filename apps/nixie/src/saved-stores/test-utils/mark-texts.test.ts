@@ -19,11 +19,11 @@ function setupTest() {
     act: (_operation, input) => recordInput(input),
     actAs: (_caller, _operation, input) => recordInput(input),
     actOn: (_sessionID, _operation, input) => recordInput(input),
-    recordUse: () => Promise.resolve(),
-    writeUpload: (_fileID, upload) => {
-      uploads.push(upload.name);
+    checkToken: () => Promise.resolve(),
+    upload: (file) => {
+      uploads.push(file.name);
 
-      return Promise.resolve();
+      return Promise.resolve('file-1');
     },
     runWorker: () => Promise.resolve(),
     addRead: () => {},
@@ -70,12 +70,16 @@ test('it marks a text that a signed-in device writes', async () => {
   expect(ctx.acted).toStrictEqual([{ why: `${STORY_MARK} to be sure ${STORY_MARK}` }]);
 });
 
-test('it marks the name of an upload', async () => {
+test.each([
+  ['hedge.png', `${STORY_MARK}-hedge.png`],
+  ['garden/spring/hedge.png', `garden/spring/${STORY_MARK}-hedge.png`],
+  [`garden/${STORY_MARK}.png`, `garden/${STORY_MARK}.png`],
+])('it uploads the file %s as %s', async (name, marked) => {
   const ctx = setupTest();
 
-  await ctx.nixie.writeUpload('file-1', { name: 'hedge.png', bytes: new Uint8Array() });
+  await ctx.nixie.upload({ name, mediaType: 'image/png', bytes: new Uint8Array() });
 
-  expect(ctx.uploads).toStrictEqual([`${STORY_MARK}-hedge.png`]);
+  expect(ctx.uploads).toStrictEqual([marked]);
 });
 
 test('it leaves a text that holds the mark already', async () => {
